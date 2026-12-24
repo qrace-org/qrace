@@ -55,7 +55,8 @@ impl Device {
         wake_workers(&self.settings, "heavy");
     }
 
-    /// Readies the device's folders, database and keys, and restarts its recalibration
+    /// Readies the device's folders, database and keys, restarts its recalibration, and
+    /// makes the schedules of its recipes follow its config
     pub async fn start(settings: DeviceSettings) -> Result<Self, StartError> {
         create_device_folders(&settings)?;
         // one API at a time, as starting a device migrates its database and restarts its
@@ -80,6 +81,8 @@ impl Device {
             settings,
         };
         bcc_recalibration::restart(&device.db, &device.settings).await?;
+        let recipes = &device.backend_config.recipes;
+        bcc_recalibration::sync_recipes(&device.db, &device.settings, recipes).await?;
         Ok(device)
     }
 }

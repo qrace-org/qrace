@@ -23,6 +23,9 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 
 ### Changed
 
+- Changed `/recalibration/init` and `/recalibration/cancel` to touch only the full
+  recalibration's schedule, not recipes', and `/recalibration/info` to show only it
+- Changed a recalibration's status, `RecalibrationStatus`, to take `cancelled`
 - Moved `docs/rust/parity.md` to `docs/python_parity.md`
 - Moved the example configs into `examples/`, `.env.example` to `examples/env.example`,
   `DESIGN.md` and `ROADMAP.md` to `docs/design.md` and `docs/roadmap.md`, and `renovate.json`

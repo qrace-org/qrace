@@ -13,6 +13,7 @@
 //! Recalibration with rfqontrol-tuner, on the rfqontrol executor's clusters or twin
 
 mod calibration;
+mod cancellation;
 mod recipes;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,10 +24,14 @@ use bcc_config::ConfigError;
 use bcc_config::datetime::utc_now_str;
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
 use rfqontrol::qblox::HardwareConfig;
-use rfqontrol_tuner::{DeviceConfig, DeviceState, NodeConfig, Session, SessionConfig, SpiConfig};
+use rfqontrol_tuner::nodes::Graph;
+use rfqontrol_tuner::{
+    DeviceConfig, DeviceState, ErrorKind, NodeConfig, Session, SessionConfig, SpiConfig,
+};
 use serde_json::{Map, Value};
 
 pub use calibration::get_calibration;
+pub use cancellation::Cancellation;
 pub use recipes::check_recipes;
 pub use rfqontrol_tuner;
 
@@ -97,6 +102,9 @@ pub enum CalibratorError {
     Tuner(#[from] rfqontrol_tuner::Error),
     #[error(transparent)]
     Config(#[from] ConfigError),
+    /// Stopped as its [`Cancellation`] asked
+    #[error("the recalibration was cancelled")]
+    Cancelled,
     #[error("{}: {error}", file.display())]
     Io {
         file: PathBuf,
@@ -105,6 +113,30 @@ pub enum CalibratorError {
     /// A tuner's value that is no calibration value
     #[error("{0}")]
     Invalid(String),
+}
+
+/// What a recalibration found: the device's new calibration, and the tuner's device state,
+/// which the next starts from once [`TunerResults::save`] writes it
+#[derive(Debug)]
+pub struct Recalibrated {
+    pub calibration: DeviceCalibration,
+    pub results: TunerResults,
+}
+
+/// The tuner's device state of a recalibration, not yet written to its file
+#[derive(Debug)]
+pub struct TunerResults {
+    file: PathBuf,
+    state_json: String,
+}
+
+impl TunerResults {
+    pub fn save(&self) -> Result<(), CalibratorError> {
+        std::fs::write(&self.file, &self.state_json).map_err(|error| CalibratorError::Io {
+            file: self.file.clone(),
+            error,
+        })
+    }
 }
 
 /// Recalibrates the device with rfqontrol-tuner, from tergite-tuner's configs
@@ -148,36 +180,62 @@ impl RfqontrolTunerCalibrator {
     /// Recalibrates the device, from the tuner's device state of the last recalibration,
     /// or from its device config the first time
     ///
-    /// Its couplers are recalibrated where an SPI rack sets their currents; without one,
-    /// they keep the calibration the device has. It blocks for as long as the nodes run.
+    /// It runs a recipe's nodes, or without one every node of a full recalibration. Its
+    /// couplers are recalibrated where an SPI rack sets their currents; without one, they
+    /// keep the calibration the device has. It blocks for as long as the nodes run, unless
+    /// `cancellation` asks it to stop, which returns [`CalibratorError::Cancelled`]. None if
+    /// the recipe has no node that can run on the device.
+    ///
+    /// The tuner's device state is not written: the caller saves it if it keeps the result.
     pub fn recalibrate(
         &self,
         hardware: &CalibrationHardware<'_>,
-    ) -> Result<DeviceCalibration, CalibratorError> {
+        recipe_nodes: Option<&[String]>,
+        cancellation: &Cancellation,
+    ) -> Result<Option<Recalibrated>, CalibratorError> {
         let backend_config = hardware.backend_config;
         let device = &backend_config.device_config;
         let couplers = self.couplers_to_tune(hardware);
+        let nodes = nodes_to_run(recipe_nodes, !couplers.is_empty());
+        if nodes.is_empty() {
+            return Ok(None);
+        }
         let results_file = self.results_file();
         let start = if results_file.exists() {
             Some(DeviceState::read(&results_file)?)
         } else {
             None
         };
-        let nodes = nodes_to_run(!couplers.is_empty());
         tracing::info!("recalibrating {:?} and {couplers:?}...", device.qubit_ids);
-        let state = self.run_nodes(hardware, &couplers, start, &nodes)?;
-        std::fs::write(&results_file, to_compact_json(&state)?).map_err(|error| {
-            CalibratorError::Io {
-                file: results_file.clone(),
-                error,
-            }
-        })?;
-        get_calibration(
+        let state = self.run_nodes(hardware, &couplers, start, &nodes, cancellation)?;
+        let results = TunerResults {
+            file: results_file,
+            state_json: to_compact_json(&state)?,
+        };
+        // a recipe without coupler nodes leaves the couplers' calibration as it was
+        let tuned_couplers = if nodes.iter().any(|node| is_coupler_node(node)) {
+            couplers.into_iter().collect()
+        } else {
+            BTreeSet::new()
+        };
+        let calibration = get_calibration(
             &state,
             backend_config,
             &self.coupler_roles(),
-            Some(&couplers.into_iter().collect::<BTreeSet<_>>()),
-        )
+            Some(&tuned_couplers),
+        );
+        match calibration {
+            Ok(calibration) => Ok(Some(Recalibrated {
+                calibration,
+                results,
+            })),
+            // what was measured is kept for the next recalibration, though it gave no
+            // calibration
+            Err(error) => {
+                results.save()?;
+                Err(error)
+            }
+        }
     }
 
     /// The device's couplers, where an SPI rack and its config can set their currents
@@ -199,6 +257,7 @@ impl RfqontrolTunerCalibrator {
         couplers: &[String],
         start: Option<DeviceState>,
         nodes: &[&str],
+        cancellation: &Cancellation,
     ) -> Result<DeviceState, CalibratorError> {
         // the SPI rack is opened only for couplers
         let (spi, spi_port) = if couplers.is_empty() {
@@ -225,7 +284,19 @@ impl RfqontrolTunerCalibrator {
             timeout: hardware.timeout.unwrap_or(SessionConfig::DEFAULT_TIMEOUT),
             depends_on: BTreeMap::new(),
         })?;
-        for (node, run) in session.run_nodes(nodes)? {
+        cancellation.watch(session.get_stopper());
+        // the session does not remember a stop asked for before it runs
+        if cancellation.is_requested() {
+            return Err(CalibratorError::Cancelled);
+        }
+        let runs = match session.run_nodes(nodes) {
+            Ok(runs) => runs,
+            Err(error) if error.kind == ErrorKind::Stopped && cancellation.is_requested() => {
+                return Err(CalibratorError::Cancelled);
+            }
+            Err(error) => return Err(error.into()),
+        };
+        for (node, run) in runs {
             for (element, fits) in &run.fits {
                 if let Err(failure) = fits {
                     tracing::warn!("{node}: {element} not calibrated: {failure}");
@@ -251,14 +322,37 @@ impl RfqontrolTunerCalibrator {
     }
 }
 
-/// The nodes of a recalibration, in order
-fn nodes_to_run(has_couplers: bool) -> Vec<&'static str> {
+/// The nodes of a recalibration, in order: a recipe's, or every node of a full one. Coupler
+/// nodes are left out where no couplers are tuned
+fn nodes_to_run(recipe_nodes: Option<&[String]>, has_couplers: bool) -> Vec<&str> {
+    let Some(recipe_nodes) = recipe_nodes else {
+        return full_recalibration_nodes(has_couplers);
+    };
+    let mut nodes = Vec::new();
+    for node in recipe_nodes {
+        if is_coupler_node(node) && !has_couplers {
+            tracing::warn!("skipping {node}: the device has no couplers to tune");
+            continue;
+        }
+        nodes.push(node.as_str());
+    }
+    nodes
+}
+
+fn full_recalibration_nodes(has_couplers: bool) -> Vec<&'static str> {
     let mut nodes = QUBIT_NODES.to_vec();
     if has_couplers {
         nodes.extend(COUPLER_NODES);
     }
     nodes.extend(BENCHMARKING_NODES);
     nodes
+}
+
+fn is_coupler_node(name: &str) -> bool {
+    // an unknown name is no coupler's: the tuner refuses it when run
+    Graph::default()
+        .get_node(name)
+        .is_ok_and(|node| node.element.is_coupler())
 }
 
 /// The state as the Python binding's `to_json` writes it: compact, every table's keys
@@ -290,5 +384,34 @@ fn sorted_value(value: Value) -> Value {
         Value::Object(table) => Value::Object(sorted(table)),
         Value::Array(items) => Value::Array(items.into_iter().map(sorted_value).collect()),
         other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_recipe_runs_its_nodes_in_its_order() {
+        let recipe = ["t1", "cz_rb", "rabi_oscillations"].map(str::to_owned);
+
+        let with_couplers = nodes_to_run(Some(&recipe), true);
+        let without_couplers = nodes_to_run(Some(&recipe), false);
+
+        assert_eq!(with_couplers, ["t1", "cz_rb", "rabi_oscillations"]);
+        assert_eq!(without_couplers, ["t1", "rabi_oscillations"]);
+    }
+
+    #[test]
+    fn a_recipe_of_coupler_nodes_alone_runs_nothing_without_couplers() {
+        let recipe = ["cz_chevron".to_owned()];
+
+        assert!(nodes_to_run(Some(&recipe), false).is_empty());
+    }
+
+    #[test]
+    fn no_recipe_runs_every_node_of_a_full_recalibration() {
+        assert_eq!(nodes_to_run(None, true).len(), 22);
+        assert_eq!(nodes_to_run(None, false).len(), 18);
     }
 }

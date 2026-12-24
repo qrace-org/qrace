@@ -14,12 +14,14 @@
 //! each went
 
 mod due;
+mod recipes;
 mod run;
 mod store;
 
 pub use due::{restart, schedule_next};
+pub use recipes::sync_recipes;
 pub use run::{RecalibrationError, delete_expired, fail_abandoned, run_due};
 pub use store::{
-    Recalibration, claim_due, current, delete_ended_before, end, fail_started, next, previous,
-    schedule, stop,
+    CancelOutcome, Claimed, Recalibration, cancel, claim_due, current, delete_ended_before, end,
+    fail_started, find, is_cancel_requested, list, next, previous, queue_run, schedule, stop,
 };

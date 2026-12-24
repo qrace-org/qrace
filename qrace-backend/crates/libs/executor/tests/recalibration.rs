@@ -20,7 +20,7 @@
 mod common;
 
 use bcc_config::Calibrator;
-use bcc_executor::RfqontrolExecutor;
+use bcc_executor::{Cancellation, RfqontrolExecutor};
 use common::{BELL_STATE, check_shares, chip_options, fixture, on_large_stack};
 
 #[test]
@@ -36,7 +36,11 @@ fn rfqontrol_tuner_calibrates_the_chip_from_rough_guesses() {
         let chip = options.backend_config.simulator.clone().unwrap().chip;
         let mut executor = RfqontrolExecutor::new(options).unwrap();
 
-        let calibration = executor.recalibrate().unwrap().expect("a calibration");
+        let calibration = executor
+            .recalibrate(None, &Cancellation::default())
+            .unwrap()
+            .expect("a calibration");
+        executor.keep_calibration(&calibration).unwrap();
 
         for qubit in &calibration.qubits {
             let name = format!("q{}", qubit.id.unwrap());

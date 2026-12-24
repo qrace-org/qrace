@@ -22,7 +22,7 @@ use bcc_circuits::{CircuitJobParams, QasmCircuit};
 use bcc_config::Calibrator;
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
 use bcc_executor::{
-    ExecutorError, ExecutorOptions, RfqontrolExecutor, Timeouts, UNEXPECTED_ERROR,
+    Cancellation, ExecutorError, ExecutorOptions, RfqontrolExecutor, Timeouts, UNEXPECTED_ERROR,
     get_expt_metadata_file, preprocess_circuits, run_job,
 };
 use bcc_results::{MeasLevel, get_job_result, read_job_from_hdf5};
@@ -163,7 +163,12 @@ fn an_executor_without_a_calibrator_never_recalibrates() {
     let folder = tempfile::tempdir().unwrap();
     let mut executor = RfqontrolExecutor::new(options(folder.path())).unwrap();
 
-    assert!(executor.recalibrate().unwrap().is_none());
+    assert!(
+        executor
+            .recalibrate(None, &Cancellation::default())
+            .unwrap()
+            .is_none()
+    );
     executor.close();
 }
 

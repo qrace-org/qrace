@@ -16,6 +16,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use bcc_calibrator::Cancellation;
 use bcc_circuits::CircuitJobParams;
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
 
@@ -44,8 +45,14 @@ pub trait Executor: Send {
     /// Runs the preprocessed job, and gets the path of its results file
     fn run(&self, job_id: &str, inputs_folder: &Path) -> Result<PathBuf, ExecutorError>;
 
-    /// The device's new calibration, or none if it does not recalibrate
-    fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError>;
+    /// Recalibrates with a recipe's nodes, or every node without one, and gets the device's
+    /// new calibration, or none if nothing recalibrates it. It keeps nothing:
+    /// [`Executor::keep_calibration`] does
+    fn recalibrate(
+        &mut self,
+        recipe_nodes: Option<&[String]>,
+        cancellation: &Cancellation,
+    ) -> Result<Option<DeviceCalibration>, ExecutorError>;
 
     /// Keeps a new calibration, as one that the recalibration found
     fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError>;
@@ -83,8 +90,12 @@ impl Executor for RfqontrolExecutor {
         run_job(self, job_id, inputs_folder)
     }
 
-    fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError> {
-        RfqontrolExecutor::recalibrate(self)
+    fn recalibrate(
+        &mut self,
+        recipe_nodes: Option<&[String]>,
+        cancellation: &Cancellation,
+    ) -> Result<Option<DeviceCalibration>, ExecutorError> {
+        RfqontrolExecutor::recalibrate(self, recipe_nodes, cancellation)
     }
 
     fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError> {

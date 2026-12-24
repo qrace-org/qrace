@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use bcc_calibrator::{
-    CalibrationFiles, CalibrationHardware, CalibratorError, RfqontrolTunerCalibrator,
+    CalibrationFiles, CalibrationHardware, CalibratorError, Cancellation, RfqontrolTunerCalibrator,
     rfqontrol_tuner::ErrorKind,
 };
 use bcc_config::device_parameters::BackendConfig;
@@ -92,15 +92,16 @@ fn check(device: &Device) {
         .collect();
     let rack = format!("socket://{address}");
 
+    let hardware = CalibrationHardware {
+        backend_config: &backend_config,
+        hardware_config: &hardware_config,
+        clusters: &clusters,
+        spi_port: Some(&rack),
+        data_dir: folder.path(),
+        timeout: Some(Duration::from_secs(1)),
+    };
     let error = calibrator
-        .recalibrate(&CalibrationHardware {
-            backend_config: &backend_config,
-            hardware_config: &hardware_config,
-            clusters: &clusters,
-            spi_port: Some(&rack),
-            data_dir: folder.path(),
-            timeout: Some(Duration::from_secs(1)),
-        })
+        .recalibrate(&hardware, None, &Cancellation::default())
         .expect_err("nothing answers");
 
     let CalibratorError::Tuner(error) = error else {

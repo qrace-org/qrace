@@ -19,68 +19,89 @@ use chrono::{DateTime, TimeDelta, Utc};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Recalibration {
     pub id: String,
-    /// `scheduled`, `started`, `finished` or `failed`
+    /// the recipe it runs; none for the full recalibration
+    pub recipe: Option<String>,
+    /// `scheduled`, `started`, `finished`, `failed` or `cancelled`
     pub status: String,
     pub due_at: DateTime<Utc>,
     pub interval: Option<f64>,
     pub started_at: Option<DateTime<Utc>>,
     pub ended_at: Option<DateTime<Utc>>,
     pub error: Option<String>,
+    /// whether an admin asked for the run under way to stop
+    pub is_cancel_requested: bool,
 }
 
-const SELECT: &str = "SELECT id, status, due_at, interval, started_at, ended_at, error \
-                      FROM recalibration WHERE device_name = $1 AND";
+const SELECT: &str = "SELECT id, recipe, status, due_at, interval, started_at, ended_at, error, \
+                      is_cancel_requested FROM recalibration WHERE device_name = $1";
 
 fn recalibration(row: &Row) -> Result<Recalibration, DbError> {
     Ok(Recalibration {
         id: row.text(0)?,
-        status: row.text(1)?,
-        due_at: row.time(2)?,
-        interval: row.opt_float(3)?,
-        started_at: row.opt_time(4)?,
-        ended_at: row.opt_time(5)?,
-        error: row.opt_text(6)?,
+        recipe: row.opt_text(1)?,
+        status: row.text(2)?,
+        due_at: row.time(3)?,
+        interval: row.opt_float(4)?,
+        started_at: row.opt_time(5)?,
+        ended_at: row.opt_time(6)?,
+        error: row.opt_text(7)?,
+        is_cancel_requested: row.bool(8)?,
     })
 }
 
-const UNSCHEDULE: &str =
-    "DELETE FROM recalibration WHERE device_name = $1 AND status = 'scheduled'";
+// these two are of the full recalibration's schedule, and leave recipes' rows alone
+const UNSCHEDULE: &str = "DELETE FROM recalibration WHERE device_name = $1 \
+                          AND recipe IS NULL AND status = 'scheduled'";
 /// one under way schedules no next
-const STOP_REPEATING: &str =
-    "UPDATE recalibration SET interval = NULL WHERE device_name = $1 AND status = 'started'";
+const STOP_REPEATING: &str = "UPDATE recalibration SET interval = NULL WHERE device_name = $1 \
+                              AND recipe IS NULL AND status = 'started'";
 
+/// The first of the full recalibration's rows that the clause picks
 async fn first_recalibration(
     db: &Db,
     device_name: &str,
     clause: &str,
 ) -> Result<Option<Recalibration>, DbError> {
-    let rows = db
-        .fetch(&format!("{SELECT} {clause} LIMIT 1"), &[device_name.into()])
-        .await?;
+    let sql = format!("{SELECT} AND recipe IS NULL AND {clause} LIMIT 1");
+    let rows = db.fetch(&sql, &[device_name.into()]).await?;
     rows.first().map(recalibration).transpose()
 }
 
-/// The one under way
+/// The full recalibration under way
 pub async fn current(db: &Db, device_name: &str) -> Result<Option<Recalibration>, DbError> {
     first_recalibration(db, device_name, "status = 'started'").await
 }
 
-/// The one that ended last
+/// The full recalibration that ended last
 pub async fn previous(db: &Db, device_name: &str) -> Result<Option<Recalibration>, DbError> {
     first_recalibration(
         db,
         device_name,
-        "status IN ('finished', 'failed') ORDER BY ended_at DESC",
+        "status IN ('finished', 'failed', 'cancelled') ORDER BY ended_at DESC",
     )
     .await
 }
 
-/// The one due first
+/// The full recalibration due first
 pub async fn next(db: &Db, device_name: &str) -> Result<Option<Recalibration>, DbError> {
     first_recalibration(db, device_name, "status = 'scheduled' ORDER BY due_at").await
 }
 
-/// Schedules the device's next recalibration in place of those scheduled
+/// Every recalibration of the device, of every recipe, the latest due first
+pub async fn list(db: &Db, device_name: &str) -> Result<Vec<Recalibration>, DbError> {
+    let sql = format!("{SELECT} ORDER BY due_at DESC, id");
+    let rows = db.fetch(&sql, &[device_name.into()]).await?;
+    rows.iter().map(recalibration).collect()
+}
+
+/// The device's recalibration of the id
+pub async fn find(db: &Db, device_name: &str, id: &str) -> Result<Option<Recalibration>, DbError> {
+    let sql = format!("{SELECT} AND id = $2");
+    let rows = db.fetch(&sql, &[device_name.into(), id.into()]).await?;
+    rows.first().map(recalibration).transpose()
+}
+
+/// Schedules the device's next full recalibration in place of those scheduled
 pub async fn schedule(
     db: &Db,
     device_name: &str,
@@ -92,24 +113,50 @@ pub async fn schedule(
     let mut transaction = db.begin_immediate().await?;
     transaction.execute(UNSCHEDULE, &device).await?;
     transaction.execute(STOP_REPEATING, &device).await?;
-    insert_scheduled(&mut transaction, id, device_name, due_at, interval).await?;
+    insert_scheduled(&mut transaction, id, device_name, None, due_at, interval).await?;
     transaction.commit().await
 }
 
-async fn insert_scheduled(
+/// Queues one run of the recipe, due at once and not repeating; false, having queued
+/// nothing, if a run of it queued by hand is still to start, or one is under way
+pub async fn queue_run(
+    db: &Db,
+    device_name: &str,
+    id: &str,
+    recipe: &str,
+    now: DateTime<Utc>,
+) -> Result<bool, DbError> {
+    let mut transaction = db.begin_immediate().await?;
+    let sql = "SELECT id FROM recalibration WHERE device_name = $1 AND recipe = $2 \
+               AND (status = 'started' OR (status = 'scheduled' AND interval IS NULL))";
+    let rows = transaction
+        .fetch(sql, &[device_name.into(), recipe.into()])
+        .await?;
+    if !rows.is_empty() {
+        return Ok(false);
+    }
+    insert_scheduled(&mut transaction, id, device_name, Some(recipe), now, None).await?;
+    transaction.commit().await?;
+    Ok(true)
+}
+
+/// Inserts a `scheduled` row of the recipe, none being the full recalibration
+pub(crate) async fn insert_scheduled(
     transaction: &mut ImmediateTransaction,
     id: &str,
     device_name: &str,
+    recipe: Option<&str>,
     due_at: DateTime<Utc>,
     interval: Option<f64>,
 ) -> Result<(), DbError> {
     transaction
         .execute(
-            "INSERT INTO recalibration (id, device_name, status, due_at, interval) \
-             VALUES ($1, $2, 'scheduled', $3, $4)",
+            "INSERT INTO recalibration (id, device_name, recipe, status, due_at, interval) \
+             VALUES ($1, $2, $3, 'scheduled', $4, $5)",
             &[
                 id.into(),
                 device_name.into(),
+                recipe.into(),
                 due_at.into(),
                 interval.into(),
             ],
@@ -126,6 +173,7 @@ fn seconds_after(time: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
     time.checked_add_signed(delta).unwrap_or(time)
 }
 
+/// Cancels the full recalibration's schedule
 pub async fn stop(db: &Db, device_name: &str) -> Result<(), DbError> {
     let device: [Value; 1] = [device_name.into()];
     let mut transaction = db.begin_immediate().await?;
@@ -134,17 +182,85 @@ pub async fn stop(db: &Db, device_name: &str) -> Result<(), DbError> {
     transaction.commit().await
 }
 
-/// Starts the device's recalibration due first, if one is due, having scheduled the
-/// next of one that repeats; gives its id
+/// What became of a request to cancel one recalibration
+#[derive(Debug, Clone, PartialEq)]
+pub enum CancelOutcome {
+    /// the device has none of the id
+    NotFound,
+    /// it had ended, so there was nothing to cancel
+    AlreadyEnded,
+    /// the recalibration as the request leaves it: `cancelled` if it had not started, else
+    /// `started` with the request for its worker to stop it
+    Cancelled(Recalibration),
+}
+
+/// Ends a scheduled recalibration as `cancelled`, or asks the worker to stop a started one
+pub async fn cancel(
+    db: &Db,
+    device_name: &str,
+    id: &str,
+    now: DateTime<Utc>,
+) -> Result<CancelOutcome, DbError> {
+    let mut transaction = db.begin_immediate().await?;
+    let sql = format!(
+        "SELECT status FROM recalibration WHERE device_name = $1 AND id = $2{}",
+        db.for_update()
+    );
+    let rows = transaction
+        .fetch(&sql, &[device_name.into(), id.into()])
+        .await?;
+    let Some(row) = rows.first() else {
+        return Ok(CancelOutcome::NotFound);
+    };
+    match row.text(0)?.as_str() {
+        "scheduled" => {
+            let sql = "UPDATE recalibration SET status = 'cancelled', ended_at = $1 WHERE id = $2";
+            transaction.execute(sql, &[now.into(), id.into()]).await?;
+        }
+        "started" => {
+            let sql = "UPDATE recalibration SET is_cancel_requested = $1 WHERE id = $2";
+            transaction.execute(sql, &[true.into(), id.into()]).await?;
+        }
+        _ => return Ok(CancelOutcome::AlreadyEnded),
+    }
+    transaction.commit().await?;
+    match find(db, device_name, id).await? {
+        Some(recalibration) => Ok(CancelOutcome::Cancelled(recalibration)),
+        None => Ok(CancelOutcome::NotFound),
+    }
+}
+
+/// Whether an admin asked for the recalibration to stop
+pub async fn is_cancel_requested(db: &Db, id: &str) -> Result<bool, DbError> {
+    let sql = "SELECT is_cancel_requested FROM recalibration WHERE id = $1";
+    let rows = db.fetch(sql, &[id.into()]).await?;
+    let Some(row) = rows.first() else {
+        return Ok(false);
+    };
+    row.bool(0)
+}
+
+/// A recalibration that a worker claimed to run
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Claimed {
+    pub id: String,
+    /// the recipe to run; none for the full recalibration
+    pub recipe: Option<String>,
+}
+
+/// Starts the device's recalibration due first, of whatever recipe, if one is due, having
+/// scheduled the next of one that repeats. A recipe not among `recipes`, those
+/// configured, gets no next one
 pub async fn claim_due(
     db: &Db,
     device_name: &str,
     next_id: &str,
     now: DateTime<Utc>,
-) -> Result<Option<String>, DbError> {
+    recipes: &[&str],
+) -> Result<Option<Claimed>, DbError> {
     let mut transaction = db.begin_immediate().await?;
     let sql = format!(
-        "SELECT id, interval FROM recalibration WHERE device_name = $1 \
+        "SELECT id, recipe, interval FROM recalibration WHERE device_name = $1 \
          AND status = 'scheduled' AND due_at <= $2 ORDER BY due_at LIMIT 1{}",
         db.for_update()
     );
@@ -154,22 +270,40 @@ pub async fn claim_due(
     let Some(row) = rows.first() else {
         return Ok(None);
     };
-    let (id, interval) = (row.text(0)?, row.opt_float(1)?);
+    let claimed = Claimed {
+        id: row.text(0)?,
+        recipe: row.opt_text(1)?,
+    };
+    let interval = row.opt_float(2)?;
     transaction
         .execute(
             "UPDATE recalibration SET status = 'started', started_at = $1 WHERE id = $2",
-            &[now.into(), (&id).into()],
+            &[now.into(), (&claimed.id).into()],
         )
         .await?;
+    let recipe = claimed.recipe.as_deref();
+    let is_configured = match recipe {
+        Some(name) => recipes.contains(&name),
+        None => true,
+    };
     // an interval of 0 is none
     if let Some(seconds) = interval
         && seconds != 0.0
+        && is_configured
     {
         let due_at = seconds_after(now, seconds);
-        insert_scheduled(&mut transaction, next_id, device_name, due_at, interval).await?;
+        insert_scheduled(
+            &mut transaction,
+            next_id,
+            device_name,
+            recipe,
+            due_at,
+            interval,
+        )
+        .await?;
     }
     transaction.commit().await?;
-    Ok(Some(id))
+    Ok(Some(claimed))
 }
 
 pub async fn end(
@@ -202,27 +336,24 @@ pub async fn fail_started(
     .await
 }
 
-/// Deletes the device's recalibrations that ended before the time, but the last ended
+/// Deletes the device's recalibrations that ended before the time, but the last ended of
+/// each recipe, and of the full recalibration
 pub async fn delete_ended_before(
     db: &Db,
     device_name: &str,
     time: DateTime<Utc>,
 ) -> Result<(), DbError> {
-    let last = db
-        .fetch(
-            "SELECT id FROM recalibration WHERE device_name = $1 \
-             AND status IN ('finished', 'failed') ORDER BY ended_at DESC LIMIT 1",
-            &[device_name.into()],
-        )
-        .await?;
-    let Some(last) = last.first() else {
-        return Ok(());
-    };
-    let last = last.text(0)?;
+    // a row goes only if another of its recipe ended after it. `COALESCE` so that the
+    // full recalibration's rows, of no recipe, compare equal to one another
     db.execute(
         "DELETE FROM recalibration WHERE device_name = $1 \
-         AND status IN ('finished', 'failed') AND ended_at <= $2 AND id != $3",
-        &[device_name.into(), time.into(), (&last).into()],
+         AND status IN ('finished', 'failed', 'cancelled') AND ended_at <= $2 \
+         AND EXISTS (SELECT 1 FROM recalibration AS later \
+         WHERE later.device_name = recalibration.device_name \
+         AND COALESCE(later.recipe, '') = COALESCE(recalibration.recipe, '') \
+         AND later.status IN ('finished', 'failed', 'cancelled') \
+         AND later.ended_at > recalibration.ended_at)",
+        &[device_name.into(), time.into()],
     )
     .await?;
     Ok(())

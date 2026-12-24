@@ -21,7 +21,8 @@ twin of a simulated chip. A heavy worker drives it through the `Executor` trait
 | --- | --- |
 | `preprocess` | compiles a job's circuits into experiments and estimates their duration |
 | `run` | runs the experiments and writes the IQ points |
-| `recalibrate` | recalibrates the device, or returns `None` |
+| `recalibrate` | recalibrates the device, with a recipe's nodes or all of them, until asked to stop; returns the calibration it found, or `None` |
+| `keep_calibration` | keeps that calibration, which `recalibrate` does not, so a cancelled one leaves no trace |
 | `close` | releases the instruments |
 
 A job goes through it in three steps:

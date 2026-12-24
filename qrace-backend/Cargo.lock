@@ -428,6 +428,7 @@ dependencies = [
  "bcc-scheduler",
  "chrono",
  "thiserror",
+ "tokio",
  "tracing",
  "uuid",
 ]

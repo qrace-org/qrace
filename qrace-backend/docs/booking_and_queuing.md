@@ -250,8 +250,9 @@ _Note: The user must specify the backend they are booking when submitting reques
 
 ### Recalibration
 
-- A recalibration is a row with a due time. A heavy worker runs it when its device has no job to
-  run, having first scheduled the next one interval later.
+- A recalibration is a row with a due time, of the full recalibration or of a
+  [recipe](./configuration.md#recalibration-recipes). A heavy worker runs it when its device has
+  no job to run, having first scheduled the next one interval later.
 
 ## Constraints
 

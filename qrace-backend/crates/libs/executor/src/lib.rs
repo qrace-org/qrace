@@ -24,7 +24,7 @@ mod jobs;
 mod shared;
 pub mod twin;
 
-pub use bcc_calibrator::check_recipes;
+pub use bcc_calibrator::{CalibratorError, Cancellation, check_recipes};
 pub use error::{ExecutorError, UNEXPECTED_ERROR};
 pub use executor::{ExecutorOptions, RfqontrolExecutor, Timeouts};
 pub use folders::{ExperimentLogger, create_exp_folder, generate_tuid, locate_experiment_folder};
