@@ -32,13 +32,12 @@
 
 //! A hanger resonator's S21: its dip, as quantify-core's `ResonatorModel`.
 
+use std::collections::BTreeMap;
 use std::f64::consts::FRAC_PI_2;
 
 use num_complex::Complex64;
 
 use crate::Error;
-use std::collections::BTreeMap;
-
 use crate::least_squares::{self, Fit, Fitted, Parameter};
 
 /// The model's parameters, in the order `get_s21` takes them.
@@ -94,39 +93,15 @@ pub fn guess(frequencies: &[f64], s21: &[Complex64]) -> Result<Vec<Parameter>, E
 /// the second fitted again as the model is from where it ended, for the errors of `phi_0`.
 pub fn fit(frequencies: &[f64], s21: &[Complex64]) -> Result<Fitted, Error> {
     let parameters = guess(frequencies, s21)?;
-    let residuals = |values: &[f64]| -> Vec<f64> {
-        let Ok(values) = <&[f64; 8]>::try_from(values) else {
-            return vec![f64::NAN; 2 * s21.len()];
-        };
-        (frequencies.iter().zip(s21))
-            .flat_map(|(&frequency, measured)| {
-                let difference = get_s21(frequency, values) - measured;
-                [difference.re, difference.im]
-            })
-            .collect()
-    };
+    let residuals = |values: &[f64]| get_residuals(frequencies, s21, values);
     let direct = least_squares::fit(&parameters, residuals)?;
     let (f_min, f_max) = get_range(frequencies);
     let middle = (f_min + f_max) / 2.0;
     let (phi_v, phi_0) = (5, 6);
     debug_assert_eq!((PARAMETERS[phi_v], PARAMETERS[phi_0]), ("phi_v", "phi_0"));
-    let moved = |parameters: &[Parameter], values: &BTreeMap<String, Fit>, sign: f64| {
-        let value = |parameter: &Parameter| {
-            values
-                .get(&parameter.name)
-                .map_or(parameter.value, |fit| fit.value)
-        };
-        (parameters.iter())
-            .map(|parameter| Parameter {
-                value: match parameter.name.as_str() {
-                    "phi_0" => value(parameter) + sign * value(&parameters[phi_v]) * middle,
-                    _ => value(parameter),
-                },
-                ..parameter.clone()
-            })
-            .collect::<Vec<Parameter>>()
-    };
-    let centred = least_squares::fit(&moved(&parameters, &direct.parameters, 1.0), |values| {
+    // The same fit with `phi_0` replaced by the phase at the middle, from where the direct fit ended.
+    let start = move_phase(&parameters, &direct.parameters, middle);
+    let centred = least_squares::fit(&start, |values| {
         let mut values = values.to_vec();
         values[phi_0] -= values[phi_v] * middle;
         residuals(&values)
@@ -137,9 +112,51 @@ pub fn fit(frequencies: &[f64], s21: &[Complex64]) -> Result<Fitted, Error> {
     if centred.chi_square >= direct.chi_square {
         return Ok(direct);
     }
-    let mut fitted = least_squares::fit(&moved(&parameters, &centred.parameters, -1.0), residuals)?;
+    let start = move_phase(&parameters, &centred.parameters, -middle);
+    let mut fitted = least_squares::fit(&start, residuals)?;
     fitted.evaluations += direct.evaluations + centred.evaluations;
     Ok(fitted)
+}
+
+/// The differences between the model at `values` and `s21`: the real and imaginary part of each point.
+fn get_residuals(frequencies: &[f64], s21: &[Complex64], values: &[f64]) -> Vec<f64> {
+    // The fit gives as many values as there are parameters, as an array of that length.
+    let Ok(values) = <&[f64; 8]>::try_from(values) else {
+        return vec![f64::NAN; 2 * s21.len()];
+    };
+    // The fit's inner loop: `flat_map` turns each point into its two residuals.
+    (frequencies.iter().zip(s21))
+        .flat_map(|(&frequency, measured)| {
+            let difference = get_s21(frequency, values) - measured;
+            [difference.re, difference.im]
+        })
+        .collect()
+}
+
+/// The `parameters` starting at the fitted `values`, `phi_0` moved by `phi_v` times `by`.
+fn move_phase(parameters: &[Parameter], values: &BTreeMap<String, Fit>, by: f64) -> Vec<Parameter> {
+    let get_value = |parameter: &Parameter| match values.get(&parameter.name) {
+        Some(fit) => fit.value,
+        None => parameter.value,
+    };
+    let mut phi_v = 0.0;
+    for parameter in parameters {
+        if parameter.name == "phi_v" {
+            phi_v = get_value(parameter);
+        }
+    }
+    let mut moved = Vec::new();
+    for parameter in parameters {
+        let mut value = get_value(parameter);
+        if parameter.name == "phi_0" {
+            value += phi_v * by;
+        }
+        moved.push(Parameter {
+            value,
+            ..parameter.clone()
+        });
+    }
+    moved
 }
 
 /// The index of the smallest `|s21|`.
@@ -183,11 +200,10 @@ fn check_sweep(frequencies: &[f64], s21: &[Complex64]) -> Result<(), Error> {
 }
 
 fn get_range(frequencies: &[f64]) -> (f64, f64) {
-    let min = frequencies.iter().copied().fold(f64::INFINITY, f64::min);
-    let max = frequencies
-        .iter()
-        .copied()
-        .fold(f64::NEG_INFINITY, f64::max);
+    let (mut min, mut max) = (f64::INFINITY, f64::NEG_INFINITY);
+    for &frequency in frequencies {
+        (min, max) = (min.min(frequency), max.max(frequency));
+    }
     (min, max)
 }
 

@@ -42,11 +42,10 @@ pub fn get_decaying_cosine(x: f64, parameters: &[f64; 5]) -> f64 {
 pub fn guess_cosine(x: &[f64], y: &[f64]) -> Result<Vec<Parameter>, Error> {
     check(x, y, COSINE.len())?;
     let (frequency, phase) = guess_frequency(x, y);
-    let (min, max) = y
-        .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(min, max), &value| {
-            (min.min(value), max.max(value))
-        });
+    let (mut min, mut max) = (f64::INFINITY, f64::NEG_INFINITY);
+    for &value in y {
+        (min, max) = (min.min(value), max.max(value));
+    }
     let mean = y.iter().sum::<f64>() / y.len() as f64;
     Ok(vec![
         Parameter::bounded("amplitude", (max - min) / 2.0, 0.0, f64::INFINITY),

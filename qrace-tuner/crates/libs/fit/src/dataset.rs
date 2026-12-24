@@ -111,38 +111,13 @@ pub fn read(folder: &Path) -> Result<Dataset, Error> {
         attributes: description.attributes,
         ..Dataset::default()
     };
+    // The axes first: each variable's shape is checked against them.
     for (name, axis) in description.axes {
-        check_name(&name)?;
-        let values = match read_array(folder, &name)? {
-            (shape, Values::Real(values)) if shape.len() == 1 => values,
-            (shape, Values::Real(_)) => {
-                return Err(Error::invalid_input(format!(
-                    "axis {name} has the shape {shape:?}; an axis has one dimension"
-                )));
-            }
-            (_, Values::Complex(_)) => {
-                return Err(Error::invalid_input(format!("axis {name} is complex")));
-            }
-        };
-        let attributes = axis.attributes;
-        dataset.axes.insert(name, Axis { values, attributes });
+        let axis = read_axis(folder, &name, axis)?;
+        dataset.axes.insert(name, axis);
     }
     for (name, variable) in description.variables {
-        check_name(&name)?;
-        let (shape, values) = read_array(folder, &name)?;
-        let expected = get_shape(&dataset, &name, &variable.axes)?;
-        if shape != expected {
-            return Err(Error::invalid_input(format!(
-                "{name}.npy has the shape {shape:?}, but its axes {:?} have {expected:?}",
-                variable.axes
-            )));
-        }
-        let (axes, attributes) = (variable.axes, variable.attributes);
-        let variable = Variable {
-            axes,
-            values,
-            attributes,
-        };
+        let variable = read_variable(folder, &dataset, &name, variable)?;
         dataset.variables.insert(name, variable);
     }
     check(&dataset)?;
@@ -196,13 +171,18 @@ pub fn check(dataset: &Dataset) -> Result<(), Error> {
 }
 
 /// The values of the axis a variable is over, when it is over one.
+// `'a`: the values returned are the dataset's own, borrowed, not a copy; they do not borrow from `variable`.
 pub fn get_axis<'a>(dataset: &'a Dataset, variable: &Variable) -> Result<&'a [f64], Error> {
-    match variable.axes.as_slice() {
-        [axis] => (dataset.axes.get(axis))
-            .map(|axis| axis.values.as_slice())
-            .ok_or_else(|| Error::invalid_input(format!("{axis} is not an axis of the dataset"))),
-        axes => Err(Error::invalid_input(format!(
-            "a variable over one axis was expected, not over {axes:?}"
+    let [axis] = variable.axes.as_slice() else {
+        return Err(Error::invalid_input(format!(
+            "a variable over one axis was expected, not over {:?}",
+            variable.axes
+        )));
+    };
+    match dataset.axes.get(axis) {
+        Some(axis) => Ok(axis.values.as_slice()),
+        None => Err(Error::invalid_input(format!(
+            "{axis} is not an axis of the dataset"
         ))),
     }
 }
@@ -225,6 +205,46 @@ fn check_name(name: &str) -> Result<(), Error> {
         )));
     }
     Ok(())
+}
+
+fn read_axis(folder: &Path, name: &str, description: AxisDescription) -> Result<Axis, Error> {
+    check_name(name)?;
+    let values = match read_array(folder, name)? {
+        (shape, Values::Real(values)) if shape.len() == 1 => values,
+        (shape, Values::Real(_)) => {
+            return Err(Error::invalid_input(format!(
+                "axis {name} has the shape {shape:?}; an axis has one dimension"
+            )));
+        }
+        (_, Values::Complex(_)) => {
+            return Err(Error::invalid_input(format!("axis {name} is complex")));
+        }
+    };
+    let attributes = description.attributes;
+    Ok(Axis { values, attributes })
+}
+
+fn read_variable(
+    folder: &Path,
+    dataset: &Dataset,
+    name: &str,
+    description: VariableDescription,
+) -> Result<Variable, Error> {
+    check_name(name)?;
+    let (shape, values) = read_array(folder, name)?;
+    let expected = get_shape(dataset, name, &description.axes)?;
+    if shape != expected {
+        return Err(Error::invalid_input(format!(
+            "{name}.npy has the shape {shape:?}, but its axes {:?} have {expected:?}",
+            description.axes
+        )));
+    }
+    let (axes, attributes) = (description.axes, description.attributes);
+    Ok(Variable {
+        axes,
+        values,
+        attributes,
+    })
 }
 
 fn read_array(folder: &Path, name: &str) -> Result<(Vec<usize>, Values), Error> {
@@ -252,33 +272,34 @@ fn read_array(folder: &Path, name: &str) -> Result<(Vec<usize>, Values), Error> 
     Ok((shape, values.map_err(|error| invalid(error.to_string()))?))
 }
 
+/// How many points each of the `axes` of the variable `name` has.
 fn get_shape(dataset: &Dataset, name: &str, axes: &[String]) -> Result<Vec<usize>, Error> {
-    axes.iter()
-        .map(|axis| {
-            dataset
-                .axes
-                .get(axis)
-                .map(|axis| axis.values.len())
-                .ok_or_else(|| {
-                    Error::invalid_input(format!("{name} is over {axis}, which is not an axis"))
-                })
-        })
-        .collect()
+    let mut shape = Vec::new();
+    for axis in axes {
+        let Some(found) = dataset.axes.get(axis) else {
+            return Err(Error::invalid_input(format!(
+                "{name} is over {axis}, which is not an axis"
+            )));
+        };
+        shape.push(found.values.len());
+    }
+    Ok(shape)
 }
 
 fn write_array(folder: &Path, name: &str, shape: &[usize], values: &Values) -> Result<(), Error> {
     let path = folder.join(format!("{name}.npy"));
     let shape: Vec<u64> = shape.iter().map(|&length| length as u64).collect();
     let mut bytes = Vec::new();
-    let result = match values {
+    let encoded = match values {
         Values::Real(values) => write_values(&mut bytes, &shape, values),
         Values::Complex(values) => write_values(&mut bytes, &shape, values),
     };
-    result
-        .and_then(|()| fs::write(&path, bytes))
-        .map_err(|error| get_io_error(&path, error))
+    encoded.map_err(|error| get_io_error(&path, error))?;
+    fs::write(&path, bytes).map_err(|error| get_io_error(&path, error))
 }
 
+/// Writes `values` as the bytes of a `.npy` file of `shape`.
+// `T: AutoSerialize` is any type `npyz` knows how to write: here `f64` and `Complex64`.
 fn write_values<T: npyz::AutoSerialize>(
     bytes: &mut Vec<u8>,
     shape: &[u64],

@@ -65,55 +65,13 @@ struct Statistics {
 impl Statistics {
     fn new(shots: &[Complex64], states: &[u8], count: u8) -> Result<Self, Error> {
         check_states(shots, states, count)?;
-        if shots
-            .iter()
-            .any(|shot| !shot.re.is_finite() || !shot.im.is_finite())
-        {
-            return Err(Error::invalid_input("a shot is not finite"));
-        }
-        let counts: Vec<usize> = (0..count)
-            .map(|state| states.iter().filter(|shot| **shot == state).count())
-            .collect();
-        if counts.iter().any(|count| *count < 2) {
-            return Err(Error::invalid_input(format!(
-                "the states have {counts:?} shots: give each at least 2"
-            )));
-        }
-        let scale = (shots.iter())
-            .map(|shot| shot.re.abs().max(shot.im.abs()))
-            .fold(0.0, f64::max);
-        if scale == 0.0 {
-            return Err(Error::invalid_input(
-                "every shot is 0, so the shots do not spread over the IQ plane",
-            ));
-        }
+        check_finite(shots)?;
+        let counts = count_shots(states, count)?;
+        let scale = get_largest_component(shots)?;
         let shots: Vec<Complex64> = shots.iter().map(|shot| shot / scale).collect();
-        let means: Vec<Complex64> = (0..count)
-            .map(|state| {
-                let sum: Complex64 = (shots.iter().zip(states))
-                    .filter(|(_, shot)| **shot == state)
-                    .map(|(value, _)| value)
-                    .sum();
-                sum / counts[usize::from(state)] as f64
-            })
-            .collect();
-        let mut scatter = [0.0; 3];
-        for (shot, state) in shots.iter().zip(states) {
-            let deviation = shot - means[usize::from(*state)];
-            scatter[0] += deviation.re * deviation.re;
-            scatter[1] += deviation.re * deviation.im;
-            scatter[2] += deviation.im * deviation.im;
-        }
-        let degrees = (shots.len() - usize::from(count)) as f64;
-        let covariance = scatter.map(|value| value / degrees);
-        let [ii, iq, qq] = covariance;
-        let determinant = ii * qq - iq * iq;
-        if determinant.is_nan() || determinant <= f64::EPSILON * (ii * qq).max(f64::MIN_POSITIVE) {
-            return Err(Error::invalid_input(
-                "the shots do not spread over the IQ plane, so no covariance of them can be inverted; \
-                 scikit-learn would fit them in the one direction they spread along",
-            ));
-        }
+        let means = get_means(&shots, states, &counts);
+        let covariance = get_covariance(&shots, states, &means);
+        let determinant = get_determinant(covariance)?;
         let total = shots.len() as f64;
         let priors = counts.iter().map(|count| *count as f64 / total).collect();
         Ok(Self {
@@ -170,6 +128,79 @@ impl Discriminant {
         let confusion = self.get_confusion(shots, states)?;
         Ok((confusion[0][0] + confusion[1][1]) / 2.0)
     }
+}
+
+fn check_finite(shots: &[Complex64]) -> Result<(), Error> {
+    for shot in shots {
+        if !shot.re.is_finite() || !shot.im.is_finite() {
+            return Err(Error::invalid_input("a shot is not finite"));
+        }
+    }
+    Ok(())
+}
+
+/// How many shots each state has: each needs at least 2.
+fn count_shots(states: &[u8], count: u8) -> Result<Vec<usize>, Error> {
+    let counts: Vec<usize> = (0..count)
+        .map(|state| states.iter().filter(|shot| **shot == state).count())
+        .collect();
+    if counts.iter().any(|count| *count < 2) {
+        return Err(Error::invalid_input(format!(
+            "the states have {counts:?} shots: give each at least 2"
+        )));
+    }
+    Ok(counts)
+}
+
+/// The largest `I` or `Q` of any shot, either way, to scale the shots by.
+fn get_largest_component(shots: &[Complex64]) -> Result<f64, Error> {
+    let mut largest = 0.0;
+    for shot in shots {
+        largest = f64::max(largest, shot.re.abs().max(shot.im.abs()));
+    }
+    if largest == 0.0 {
+        return Err(Error::invalid_input(
+            "every shot is 0, so the shots do not spread over the IQ plane",
+        ));
+    }
+    Ok(largest)
+}
+
+fn get_means(shots: &[Complex64], states: &[u8], counts: &[usize]) -> Vec<Complex64> {
+    let mut means = Vec::new();
+    for (state, count) in counts.iter().enumerate() {
+        let sum: Complex64 = (shots.iter().zip(states))
+            .filter(|(_, shot)| usize::from(**shot) == state)
+            .map(|(value, _)| value)
+            .sum();
+        means.push(sum / *count as f64);
+    }
+    means
+}
+
+/// The covariance of the shots about their states' means, pooled: II, IQ and QQ.
+fn get_covariance(shots: &[Complex64], states: &[u8], means: &[Complex64]) -> [f64; 3] {
+    let mut scatter = [0.0; 3];
+    for (shot, state) in shots.iter().zip(states) {
+        let deviation = shot - means[usize::from(*state)];
+        scatter[0] += deviation.re * deviation.re;
+        scatter[1] += deviation.re * deviation.im;
+        scatter[2] += deviation.im * deviation.im;
+    }
+    let degrees = (shots.len() - means.len()) as f64;
+    scatter.map(|value| value / degrees)
+}
+
+/// The covariance's determinant, which must be far enough from 0 for the covariance to be inverted.
+fn get_determinant([ii, iq, qq]: [f64; 3]) -> Result<f64, Error> {
+    let determinant = ii * qq - iq * iq;
+    if determinant.is_nan() || determinant <= f64::EPSILON * (ii * qq).max(f64::MIN_POSITIVE) {
+        return Err(Error::invalid_input(
+            "the shots do not spread over the IQ plane, so no covariance of them can be inverted; \
+             scikit-learn would fit them in the one direction they spread along",
+        ));
+    }
+    Ok(determinant)
 }
 
 /// A state, from 0 to `count - 1`, for each shot.
@@ -268,49 +299,54 @@ impl ThreeStates {
         Ok((confusion[0][0] + confusion[1][1] + confusion[2][2]) / 3.0)
     }
 
-    /// Its three boundaries as rays from where they meet, as tergite-tuner stores them. They are the true
-    /// boundaries: tergite-tuner meets the lines where each state's score is 0, which are the boundaries only
-    /// when the states have as many shots each, as its nodes and these give them.
     pub fn get_sectors(&self) -> Result<Sectors, Error> {
-        let difference = |a: usize, b: usize| {
-            (
-                [0, 1].map(|axis| self.coefficients[a][axis] - self.coefficients[b][axis]),
-                self.intercepts[b] - self.intercepts[a],
-            )
-        };
-        // Where the scores of 0 and 1, and of 1 and 2, are equal: a linear system of two equations, each
-        // divided by the size of its coefficients, so that coefficients of any magnitude neither overflow nor
-        // underflow.
+        let centroid = self.find_centroid()?;
+        let omegas = [
+            self.get_boundary_angle(0, 1, 2),
+            self.get_boundary_angle(1, 2, 0),
+            self.get_boundary_angle(2, 0, 1),
+        ];
+        Ok(Sectors { centroid, omegas })
+    }
+
+    /// The line where the scores of the states `a` and `b` are equal, as its normal and offset.
+    fn get_boundary(&self, a: usize, b: usize) -> ([f64; 2], f64) {
+        let normal = [0, 1].map(|axis| self.coefficients[a][axis] - self.coefficients[b][axis]);
+        (normal, self.intercepts[b] - self.intercepts[a])
+    }
+
+    /// Where the three boundaries meet: where the scores of 0 and 1, and of 1 and 2, are equal. A linear
+    /// system of two equations, each divided by the size of its coefficients, so that coefficients of any
+    /// magnitude neither overflow nor underflow.
+    fn find_centroid(&self) -> Result<Complex64, Error> {
         let normalise = |(normal, offset): ([f64; 2], f64)| {
             let size = normal[0].hypot(normal[1]);
             (normal.map(|value| value / size), offset / size)
         };
-        let ((a, e), (b, f)) = (normalise(difference(0, 1)), normalise(difference(1, 2)));
+        let (a, e) = normalise(self.get_boundary(0, 1));
+        let (b, f) = normalise(self.get_boundary(1, 2));
         let determinant = a[0] * b[1] - a[1] * b[0];
         if determinant.is_nan() || determinant.abs() <= 1e-12 {
             return Err(Error::invalid_input(
                 "the boundaries between the states are parallel, so they do not meet",
             ));
         }
-        let centroid = Complex64::new(
+        Ok(Complex64::new(
             (e * b[1] - f * a[1]) / determinant,
             (a[0] * f - b[0] * e) / determinant,
-        );
-        // The boundary of a and b runs across their coefficients' difference, away from the third.
-        let get_omega = |a: usize, b: usize, third: usize| {
-            let (normal, _) = difference(a, b);
-            let mut direction = Complex64::new(-normal[1], normal[0]);
-            let toward =
-                [0, 1].map(|axis| self.coefficients[a][axis] - self.coefficients[third][axis]);
-            if dot(toward, direction) < 0.0 {
-                direction = -direction;
-            }
-            direction.arg().to_degrees().rem_euclid(360.0)
-        };
-        Ok(Sectors {
-            centroid,
-            omegas: [get_omega(0, 1, 2), get_omega(1, 2, 0), get_omega(2, 0, 1)],
-        })
+        ))
+    }
+
+    /// The angle of the boundary of `a` and `b`, in degrees: it runs across their coefficients' difference,
+    /// away from the `third` state.
+    fn get_boundary_angle(&self, a: usize, b: usize, third: usize) -> f64 {
+        let (normal, _) = self.get_boundary(a, b);
+        let mut direction = Complex64::new(-normal[1], normal[0]);
+        let toward = [0, 1].map(|axis| self.coefficients[a][axis] - self.coefficients[third][axis]);
+        if dot(toward, direction) < 0.0 {
+            direction = -direction;
+        }
+        direction.arg().to_degrees().rem_euclid(360.0)
     }
 }
 

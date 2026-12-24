@@ -92,12 +92,20 @@ pub struct Fitted {
 
 /// The parameters that minimise the sum of the squares of `residuals`, which is given every parameter's
 /// value in the order of `parameters`.
+// `impl Fn`: `residuals` is any function or closure from the values to the residuals.
 pub fn fit(
     parameters: &[Parameter],
     residuals: impl Fn(&[f64]) -> Vec<f64>,
 ) -> Result<Fitted, Error> {
     check_parameters(parameters)?;
     let start = Problem::new(parameters, &residuals);
+    check_start(&start)?;
+    let (problem, evaluations) = minimise(start)?;
+    get_fitted(&problem, evaluations)
+}
+
+/// That there are more residuals than varying parameters, each finite.
+fn check_start<F: Fn(&[f64]) -> Vec<f64>>(start: &Problem<'_, F>) -> Result<(), Error> {
     let first = start.get_residuals();
     let varying = start.internal.len();
     if first.len() <= varying {
@@ -111,12 +119,22 @@ pub fn fit(
             "the residuals are not finite at the start: start the parameters elsewhere",
         ));
     }
-    let budget = EVALUATIONS_PER_PARAMETER * (varying + 1);
+    Ok(())
+}
+
+/// Minimises from the start, then again from where it stopped while the chi-square falls: the problem where it
+/// ended, and how many times the residuals were evaluated.
+// `F` is the type of the residuals' closure, which the compiler makes one of this function for.
+fn minimise<F: Fn(&[f64]) -> Vec<f64>>(
+    start: Problem<'_, F>,
+) -> Result<(Problem<'_, F>, usize), Error> {
+    let budget = EVALUATIONS_PER_PARAMETER * (start.internal.len() + 1);
     let minimizer = LevenbergMarquardt::new()
         .with_xtol(TOLERANCE)
         .with_ftol(TOLERANCE)
         .with_gtol(TOLERANCE)
         .with_patience(EVALUATIONS_PER_PARAMETER);
+    // The minimizer takes the problem and hands it back, moved to where it stopped.
     let (mut problem, mut report) = minimizer.minimize(start);
     let mut evaluations = report.number_of_evaluations;
     for _ in 0..MAX_RESTARTS {
@@ -136,7 +154,7 @@ pub fn fit(
             format!("the fit did not converge: {:?}", report.termination),
         ));
     }
-    get_fitted(&problem, evaluations)
+    Ok((problem, evaluations))
 }
 
 fn check_parameters(parameters: &[Parameter]) -> Result<(), Error> {
@@ -164,6 +182,8 @@ fn check_parameters(parameters: &[Parameter]) -> Result<(), Error> {
 }
 
 /// The fit seen from inside: the varying parameters as lmfit's change of variables gives them, unbounded.
+// `'a`: the parameters and the residuals' closure are borrowed from `fit`'s caller while the fit runs. `F` is
+// the closure's own type: each closure has one, so the struct is generic over it.
 struct Problem<'a, F> {
     parameters: &'a [Parameter],
     residuals: &'a F,
@@ -248,6 +268,8 @@ impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
     }
 }
 
+/// What the `levenberg_marquardt` crate asks of a problem. `Dyn` says that the numbers of residuals and of
+/// parameters are known only when it runs, and `Owned` that the vectors are the problem's own.
 impl<F: Fn(&[f64]) -> Vec<f64>> LeastSquaresProblem<f64, Dyn, Dyn> for Problem<'_, F> {
     type ResidualStorage = Owned<f64, Dyn>;
     type JacobianStorage = Owned<f64, Dyn, Dyn>;
@@ -345,14 +367,17 @@ fn get_fitted<F: Fn(&[f64]) -> Vec<f64>>(
     let degrees_of_freedom = residuals.len().saturating_sub(problem.varying.len()).max(1);
     let reduced_chi_square = chi_square / degrees_of_freedom as f64;
     let errors = get_errors(problem, reduced_chi_square);
-    let parameters = (problem.parameters.iter().enumerate())
-        .map(|(index, parameter)| {
-            let error = (problem.varying.iter().position(|&varying| varying == index))
-                .and_then(|position| errors.as_ref().map(|errors| errors[position]));
-            let value = values[index];
-            (parameter.name.clone(), Fit { value, error })
-        })
-        .collect();
+    let mut parameters = BTreeMap::new();
+    for (index, parameter) in problem.parameters.iter().enumerate() {
+        // Only a varying parameter has an error.
+        let mut error = None;
+        let position = (problem.varying.iter()).position(|&varying| varying == index);
+        if let (Some(position), Some(errors)) = (position, &errors) {
+            error = Some(errors[position]);
+        }
+        let value = values[index];
+        parameters.insert(parameter.name.clone(), Fit { value, error });
+    }
     Ok(Fitted {
         parameters,
         chi_square,
