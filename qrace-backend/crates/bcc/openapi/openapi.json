@@ -3402,14 +3402,14 @@
         "summary": "Get Recalibration Runs"
       }
     },
-    "/recalibration/runs/{id}/cancel": {
+    "/recalibration/runs/{run_id}/cancel": {
       "post": {
         "description": "Cancels a scheduled recalibration, or asks for one under way to be stopped\n\nOnly MSS admin users can cancel one. Refused with 404 for an unknown id, and 409 for a recalibration that has ended",
         "operationId": "cancel_recalibration_run_recalibration_runs__id__cancel_post",
         "parameters": [
           {
             "in": "path",
-            "name": "id",
+            "name": "run_id",
             "required": true,
             "schema": {
               "title": "Id",

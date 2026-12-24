@@ -280,7 +280,7 @@ recalibration. Each of them has a schedule of its own.
   one of its recipe an interval later, in one transaction. It runs under the executor lock and
   `BCC_MAX_RECALIBRATION_QUEUE_TIME`, one at a time for a device. A row of a recipe that the
   worker's config does not have ends `failed`, and schedules no next.
-- **Cancelling** (`POST /recalibration/runs/{id}/cancel`) ends a scheduled row `cancelled`. For
+- **Cancelling** (`POST /recalibration/runs/{run_id}/cancel`) ends a scheduled row `cancelled`. For
   a started one it sets `is_cancel_requested`, which the worker reads every second while the
   run lasts, and stops the tuner before its next node, or a coupler node before its next
   current. The row ends `cancelled`, and nothing of the run is saved or sent. The next row

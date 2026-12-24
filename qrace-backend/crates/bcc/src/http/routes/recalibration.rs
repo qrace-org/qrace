@@ -33,7 +33,7 @@ pub(super) const ROUTES: &[Route] = routes![
     GET "/recalibration/recipes" => recipes(device, request),
     POST "/recalibration/recipes/{name}/run" => run_recipe(device, request, name),
     GET "/recalibration/runs" => runs(device, request),
-    POST "/recalibration/runs/{id}/cancel" => cancel_run(device, request, id),
+    POST "/recalibration/runs/{run_id}/cancel" => cancel_run(device, request, run_id),
 ];
 
 fn time<S: Serializer>(time: &Option<DateTime<Utc>>, serializer: S) -> Result<S::Ok, S::Error> {
@@ -205,16 +205,16 @@ async fn runs(device: &Device, request: &Request) -> Result<Reply, ApiError> {
 }
 
 /// Cancels a recalibration that is scheduled, or asks the worker to stop one under way
-async fn cancel_run(device: &Device, request: &Request, id: &str) -> Result<Reply, ApiError> {
+async fn cancel_run(device: &Device, request: &Request, run_id: &str) -> Result<Reply, ApiError> {
     mss_admin(device, request).await?;
-    let outcome = bcc_recalibration::cancel(&device.db, device.name(), id, Utc::now()).await?;
+    let outcome = bcc_recalibration::cancel(&device.db, device.name(), run_id, Utc::now()).await?;
     match outcome {
         CancelOutcome::Cancelled(recalibration) => model(&Run::from(recalibration)),
         CancelOutcome::AlreadyEnded => {
-            let message = format!("recalibration {id} has already ended");
+            let message = format!("recalibration {run_id} has already ended");
             Err(conflict(message))
         }
-        CancelOutcome::NotFound => Err(run_not_found(id)),
+        CancelOutcome::NotFound => Err(run_not_found(run_id)),
     }
 }
 
