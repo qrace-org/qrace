@@ -24,7 +24,7 @@ use bcc::cli::worker::{Dispatcher, load};
 use bcc_circuits::{CircuitJobParams, CircuitPool};
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration};
 use bcc_devices::DeviceResources;
-use bcc_executor::{Executor, ExecutorError, SharedExecutor, share};
+use bcc_executor::{Cancellation, Executor, ExecutorError, SharedExecutor, share};
 use bcc_jobs::Job;
 use bcc_scheduler::{RunOutcome, Scheduler};
 use chrono::Utc;
@@ -49,8 +49,13 @@ fn call(hook: &Option<Hook>, job_id: &str) -> Result<(), ExecutorError> {
     hook.as_ref().map_or(Ok(()), |hook| hook(job_id))
 }
 
-pub type Calibrate =
-    Arc<dyn Fn() -> Result<Option<DeviceCalibration>, ExecutorError> + Send + Sync>;
+/// Stands in for the calibrator: given the nodes of the recipe run, none for the full
+/// recalibration, and what asks it to stop
+pub type Calibrate = Arc<
+    dyn Fn(Option<&[String]>, &Cancellation) -> Result<Option<DeviceCalibration>, ExecutorError>
+        + Send
+        + Sync,
+>;
 
 /// Finds the calibration of expected_recalibration.seed.toml, as the Python tests' fake
 /// calibrator does
@@ -129,15 +134,16 @@ impl Executor for Watched {
         Ok(results)
     }
 
-    fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError> {
+    fn recalibrate(
+        &mut self,
+        recipe_nodes: Option<&[String]>,
+        cancellation: &Cancellation,
+    ) -> Result<Option<DeviceCalibration>, ExecutorError> {
         let Some(calibrate) = self.hooks().calibrator else {
-            return self.inner.lock().unwrap().recalibrate();
+            let mut inner = self.inner.lock().unwrap();
+            return inner.recalibrate(recipe_nodes, cancellation);
         };
-        let calibration = calibrate()?;
-        if let Some(calibration) = &calibration {
-            self.keep_calibration(calibration)?;
-        }
-        Ok(calibration)
+        calibrate(recipe_nodes, cancellation)
     }
 
     fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError> {

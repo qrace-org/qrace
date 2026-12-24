@@ -16,6 +16,7 @@ mod calibration;
 mod chip;
 mod config;
 mod device;
+mod recipes;
 
 pub use calibration::{
     CalibrationValue, CouplerCalibration, DeviceCalibration, FrameKind, GateDefcal, PulseFrame,
@@ -26,6 +27,7 @@ pub use config::{
     BackendConfig, CalibrationConfig, DeviceConfig, GeneralConfig, PhaseDirection, PulseLimits,
 };
 pub use device::{Device, GATE_LEVEL_BASIS_GATES};
+pub use recipes::Recipe;
 
 use serde_json::Value;
 

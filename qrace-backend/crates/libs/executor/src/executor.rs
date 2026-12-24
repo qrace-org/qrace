@@ -18,7 +18,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use bcc_calibrator::{CalibrationFiles, CalibrationHardware, RfqontrolTunerCalibrator};
+use bcc_calibrator::{
+    CalibrationFiles, CalibrationHardware, Cancellation, RfqontrolTunerCalibrator, TunerResults,
+};
 use bcc_circuits::{CircuitExperiment, CompiledProgram, Compiler, QasmCircuit};
 use bcc_config::device_parameters::{BackendConfig, DeviceCalibration, save_calibration_seed};
 use bcc_config::hardware::load_hardware_config;
@@ -112,6 +114,8 @@ pub struct RfqontrolExecutor {
     data_dir: PathBuf,
     seed_file: PathBuf,
     calibrator: Option<RfqontrolTunerCalibrator>,
+    /// the tuner's results of a recalibration whose calibration is yet to be kept
+    unsaved_results: Option<TunerResults>,
     timeouts: Timeouts,
     experiment_delay: Duration,
     /// each cluster's address, by its name
@@ -144,6 +148,7 @@ impl RfqontrolExecutor {
             data_dir: options.data_dir,
             seed_file: options.calibration.seed_file,
             calibrator,
+            unsaved_results: None,
             timeouts: options.timeouts,
             experiment_delay: experiment_delay_of(&instruments)?,
             addresses: BTreeMap::new(),
@@ -301,30 +306,46 @@ impl RfqontrolExecutor {
         Ok(self.compiler.add_pulse_calibration(calibration)?)
     }
 
-    /// Recalibrates the device with its calibrator, on its clusters or twin, and keeps the
-    /// calibration in the seed file and for the jobs after it; none if the device has no
-    /// calibrator
-    pub fn recalibrate(&mut self) -> Result<Option<DeviceCalibration>, ExecutorError> {
+    /// Recalibrates the device with its calibrator, on its clusters or twin: a recipe's
+    /// nodes, or every node without one. None if the device has no calibrator, or the recipe
+    /// has no node that can run on it
+    ///
+    /// Nothing is kept until [`RfqontrolExecutor::keep_calibration`], so that a
+    /// recalibration cancelled meanwhile leaves no trace.
+    pub fn recalibrate(
+        &mut self,
+        recipe_nodes: Option<&[String]>,
+        cancellation: &Cancellation,
+    ) -> Result<Option<DeviceCalibration>, ExecutorError> {
+        self.unsaved_results = None;
         let Some(calibrator) = &self.calibrator else {
             return Ok(None);
         };
-        let calibration = calibrator.recalibrate(&CalibrationHardware {
+        let hardware = CalibrationHardware {
             backend_config: self.compiler.backend_config(),
             hardware_config: self.compiler.hardware(),
             clusters: &self.addresses,
             spi_port: self.spi_port.as_deref(),
             data_dir: &self.data_dir,
             timeout: self.twin.is_some().then_some(self.timeouts.tuner_twin),
-        })?;
-        self.keep_calibration(&calibration)?;
-        Ok(Some(calibration))
+        };
+        let found = calibrator.recalibrate(&hardware, recipe_nodes, cancellation)?;
+        let Some(recalibrated) = found else {
+            return Ok(None);
+        };
+        self.unsaved_results = Some(recalibrated.results);
+        Ok(Some(recalibrated.calibration))
     }
 
-    /// Keeps a new calibration in the seed file, and runs the jobs after it on it
+    /// Keeps a new calibration in the seed file, and the tuner's results it came from, and
+    /// runs the jobs after it on it
     pub fn keep_calibration(
         &mut self,
         calibration: &DeviceCalibration,
     ) -> Result<(), ExecutorError> {
+        if let Some(results) = self.unsaved_results.take() {
+            results.save()?;
+        }
         tracing::info!(
             "calibration complete. Saving to {}...",
             self.seed_file.display()

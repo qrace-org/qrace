@@ -161,7 +161,7 @@ async fn recalibrating() -> (TestApi, TestWorker) {
     .await;
     let worker = TestWorker::start(&api).await;
     worker.hook(|hooks| {
-        hooks.calibrator = Some(Arc::new(|| Ok(Some(fake_calibration()))));
+        hooks.calibrator = Some(Arc::new(|_, _| Ok(Some(fake_calibration()))));
     });
     (api, worker)
 }
@@ -210,7 +210,7 @@ async fn recalibration_reaches_what_the_device_runs_and_serves() {
 #[tokio::test]
 async fn failed_recalibration_schedules_the_next() {
     let (api, mut worker) = recalibrating().await;
-    worker.hook(|hooks| hooks.calibrator = Some(Arc::new(|| Err(unexpected()))));
+    worker.hook(|hooks| hooks.calibrator = Some(Arc::new(|_, _| Err(unexpected()))));
     worker.run_one().await;
     let [failed, upcoming] = &recalibrations(&api).await[..] else {
         panic!("two recalibrations");
@@ -225,7 +225,7 @@ async fn a_recalibration_that_swallows_errors_still_stops_at_its_time_limit() {
     let (api, mut worker) = recalibrating().await;
     worker.set(|settings| settings.max_recalibration_queue_time = 1);
     worker.hook(|hooks| {
-        hooks.calibrator = Some(Arc::new(|| {
+        hooks.calibrator = Some(Arc::new(|_, _| {
             // nothing ends the thread it is on
             std::thread::sleep(std::time::Duration::from_secs(8));
             Ok(None)
@@ -253,7 +253,7 @@ async fn ended_recalibrations_expire_after_their_ttl_but_the_last() {
     for (ttl, kept) in [(3600.0, vec![0, 1, 2]), (0.001, vec![1, 2])] {
         let api = TestApi::start().await;
         let mut worker = TestWorker::start(&api).await;
-        worker.hook(|hooks| hooks.calibrator = Some(Arc::new(|| Ok(None))));
+        worker.hook(|hooks| hooks.calibrator = Some(Arc::new(|_, _| Ok(None))));
         for _ in 0..2 {
             assert_eq!(init(&api, "").await.status, 200);
             worker.run_one().await;
@@ -277,10 +277,11 @@ async fn ended_recalibrations_expire_after_their_ttl_but_the_last() {
 #[tokio::test]
 async fn recalibration_left_started_by_a_dead_worker_fails_as_a_new_one_starts() {
     let (api, _worker) = recalibrating().await;
-    let started = bcc_recalibration::claim_due(&api.db, &api.device, &uuid4(), Utc::now())
+    let claimed = bcc_recalibration::claim_due(&api.db, &api.device, &uuid4(), Utc::now(), &[])
         .await
         .unwrap()
         .expect("one due");
+    let started = claimed.id;
     let _restarted = TestWorker::start(&api).await;
     let shown = info(&api).await;
     let rows = recalibrations(&api).await;
@@ -298,7 +299,7 @@ async fn cancel_recalibration_while_one_runs() {
     let device = api.device.clone();
     let runtime = tokio::runtime::Handle::current();
     worker.hook(|hooks| {
-        hooks.calibrator = Some(Arc::new(move || {
+        hooks.calibrator = Some(Arc::new(move |_, _| {
             runtime
                 .block_on(bcc_recalibration::stop(&db, &device))
                 .expect("a cancellation");

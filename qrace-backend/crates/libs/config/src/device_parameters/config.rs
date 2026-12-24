@@ -12,6 +12,7 @@
 
 //! The backend config, backend_config.toml, with its calibration seed
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use indexmap::IndexMap;
@@ -21,6 +22,7 @@ use serde_json::{Map, Value};
 use super::calibration::{FrameKind, Scalar};
 use super::chip::SimulatorConfig;
 use super::read_toml;
+use super::recipes::{Recipe, read_recipes};
 use crate::datetime::utc_now_str;
 use crate::lax::{Coerced, Fields, coerce_at, to_float, to_int, to_str};
 use crate::pyjson::float_repr;
@@ -621,6 +623,10 @@ pub struct BackendConfig {
     pub pulse_limits: Option<PulseLimits>,
     /// a simulated device's chip; none of a chip on clusters
     pub simulator: Option<SimulatorConfig>,
+    /// the recalibration recipes, by name
+    // left out where there are none, so that a config without them serialises as before
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub recipes: BTreeMap<String, Recipe>,
 }
 
 impl BackendConfig {
@@ -643,6 +649,7 @@ impl BackendConfig {
             calibration_config,
             config.get("pulse_limits"),
             config.get("simulator"),
+            config.get("recalibration"),
         )?)
     }
 
@@ -654,10 +661,11 @@ impl BackendConfig {
         calibration_config: Option<CalibrationConfig>,
         pulse_limits: Option<&Value>,
         simulator: Option<&Value>,
+        recalibration: Option<&Value>,
     ) -> Result<Self, ValidationError> {
         const TITLE: &str = "BackendConfig";
-        let (pulse_limits, simulator) = validated(TITLE, |errors| {
-            // both are read before either is refused, so that all their errors are listed
+        let (pulse_limits, simulator, recipes) = validated(TITLE, |errors| {
+            // all are read before any is refused, so that all their errors are listed
             let pulse_limits = pulse_limits.map(|value| {
                 let loc = vec!["pulse_limits".into()];
                 PulseLimits::read(&mut Fields::at(value, loc, errors))
@@ -666,7 +674,11 @@ impl BackendConfig {
                 Some(value) => SimulatorConfig::read(value, vec!["simulator".into()], errors),
                 None => None,
             };
-            (pulse_limits, simulator)
+            let recipes = match recalibration {
+                Some(section) => read_recipes(section, errors),
+                None => BTreeMap::new(),
+            };
+            (pulse_limits, simulator, recipes)
         })?;
         if general_config.simulator && calibration_config.is_none() {
             return Err(ValidationError::value(
@@ -682,6 +694,7 @@ impl BackendConfig {
             calibration_config,
             pulse_limits,
             simulator,
+            recipes,
         })
     }
 }

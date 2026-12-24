@@ -259,16 +259,32 @@ notifies the watchdog itself, from a thread, while its deadline holds.
 ## Recalibration
 
 A recalibration is a row of the `recalibration` table: `scheduled` with a `due_at`, then
-`started`, then `finished` or `failed`.
+`started`, then `finished`, `failed` or `cancelled`. Its `recipe` is the name of the
+[recalibration recipe](./configuration.md#recalibration-recipes) it runs, NULL being the full
+recalibration. Each of them has a schedule of its own.
 
-- **Scheduling** one replaces the device's scheduled rows and stops the running one from
-  repeating. The new row is due now unless given a time, and repeats every
-  `BCC_DEFAULT_RECALIBRATION_INTERVAL` unless given an interval. The API schedules one at
-  every start, due now or, without `BCC_SHOULD_RECALIBRATE_AT_START`, an interval later,
-  unless the one already scheduled is due sooner; stopping leaves it scheduled.
-- **Running**: a heavy worker starts the earliest due row and inserts the next one an
-  interval later, in one transaction. It runs under the executor lock and
-  `BCC_MAX_RECALIBRATION_QUEUE_TIME`.
+- **Scheduling** the full recalibration replaces its scheduled rows and stops the running one
+  from repeating; recipes' rows are left alone. The new row is due now unless given a time, and
+  repeats every `BCC_DEFAULT_RECALIBRATION_INTERVAL` unless given an interval. The API
+  schedules one at every start, due now or, without `BCC_SHOULD_RECALIBRATE_AT_START`, an
+  interval later, unless the one already scheduled is due sooner; stopping leaves it scheduled.
+- **Recipes' schedules follow the config** at every start of the API. Each scheduled recipe
+  gets one repeating row, due an interval later; one that is there already is kept, or, where
+  the interval changed, takes the new one and is due no later than an interval from now. The
+  scheduled rows of recipes no longer configured are deleted, as are the repeating ones of a
+  recipe made manual, and a run under way of either does not repeat. A run queued by hand is
+  kept while its recipe is configured.
+- **Running by hand** (`POST /recalibration/recipes/{name}/run`) queues a row due now that
+  does not repeat, at most one of a recipe queued or under way.
+- **Running**: a heavy worker starts the earliest due row, of any recipe, and inserts the next
+  one of its recipe an interval later, in one transaction. It runs under the executor lock and
+  `BCC_MAX_RECALIBRATION_QUEUE_TIME`, one at a time for a device. A row of a recipe that the
+  worker's config does not have ends `failed`, and schedules no next.
+- **Cancelling** (`POST /recalibration/runs/{run_id}/cancel`) ends a scheduled row `cancelled`. For
+  a started one it sets `is_cancel_requested`, which the worker reads every second while the
+  run lasts, and stops the tuner before its next node, or a coupler node before its next
+  current. The row ends `cancelled`, and nothing of the run is saved or sent. The next row
+  scheduled as it started stays.
 - **The result** is saved as the device's calibration, sent to MSS as `recalibrated`, and
   written to the calibration seed file so a restart keeps it. Later jobs use its frequencies,
   and the light workers discriminate with it.
@@ -276,8 +292,8 @@ A recalibration is a row of the `recalibration` table: `scheduled` with a `due_a
   stopped, unless another heavy worker holds the executor
   lock.
 - **Expiry**: an ended row is deleted `BCC_RECALIBRATIONS_TTL` seconds after it ended, by the
-  next worker pass; the device's last ended row is kept,
-  as `/recalibration/info` shows it.
+  next worker pass; the last ended row of each recipe, and of the full recalibration, is kept,
+  as `/recalibration/info` shows the latter.
 
 ## The executor lock
 

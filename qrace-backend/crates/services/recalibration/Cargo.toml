@@ -16,6 +16,7 @@ bcc-executor.workspace = true
 bcc-scheduler.workspace = true
 chrono.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
 

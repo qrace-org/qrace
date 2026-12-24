@@ -96,6 +96,21 @@ coupling_map = [ [ 0, 1], [1, 0] ]
 qasm_def = "gate x q { U(pi, 0, pi) q; }"
 parameters = [ ]
 
+# Recalibration recipes: named lists of the calibrator's nodes that MSS's admins run from
+# the dashboard, each by hand (trigger = "manual") or also every `interval` seconds
+# (trigger = "scheduled"). See docs/configuration.md.
+#
+# [recalibration.recipes.benchmark_only]
+# label = "Randomized benchmarking only"
+# nodes = ["randomized_benchmarking"]
+# trigger = "manual"
+#
+# [recalibration.recipes.readout_hourly]
+# label = "Readout, hourly"
+# nodes = ["resonator_spectroscopy", "ro_frequency_two_state_optimization", "ro_amplitude_two_state_optimization"]
+# trigger = "scheduled"
+# interval = 3600
+
 # Makes this a simulated device, a chip of these true parameters behind rfqontrol-twin's digital twin of its
 # dummy cluster, which the calibration does not see; tests/fixtures/backend_config.simq2.toml
 # has a whole one.
