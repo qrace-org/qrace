@@ -81,6 +81,7 @@ pub struct RfqTunerRack {
 
 /// A running twin.
 pub struct RfqTunerTwin {
+    // Kept only so that the twin runs for as long as this handle: dropping it stops it.
     _emulators: Emulators,
     cluster: CString,
     racks: Vec<(CString, CString)>,

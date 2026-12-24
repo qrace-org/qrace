@@ -35,6 +35,7 @@ pub enum RfqFormat {
 }
 
 /// tergite-tuner's `device_config.toml`, checked.
+// Each handle is a type of its own around the Rust value, which C sees only as a pointer.
 pub struct RfqTunerDeviceConfig(pub(crate) DeviceConfig);
 
 /// tergite-tuner's `node_config.toml`, checked.
@@ -321,6 +322,8 @@ pub(crate) fn get_format(format: RfqFormat, what: &str) -> Result<Format, Error>
 /// # Safety
 ///
 /// `handle` is null or a live handle; `json` is null or can be written to.
+// `H` is any handle's type, and `T` what it holds, which `value` borrows from it: `T: Serialize` says that it
+// can be written as JSON.
 pub(crate) unsafe fn to_json<H, T: Serialize>(
     handle: *const H,
     name: &str,

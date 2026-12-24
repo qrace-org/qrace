@@ -18,7 +18,7 @@
 use std::ffi::{CString, c_char};
 use std::path::Path;
 
-use rfqontrol_tuner::fit::dataset::{self, Attributes, Dataset, Values};
+use rfqontrol_tuner::fit::dataset::{self, Attributes, Axis, Dataset, Values, Variable};
 use rfqontrol_tuner::{Error, Fit, Fits, NodeRun, nodes};
 
 use crate::{
@@ -83,6 +83,7 @@ struct AxisEntry {
     attributes: CString,
 }
 
+// C is given pointers into these, so each is kept here for as long as the dataset is.
 struct VariableEntry {
     name: CString,
     /// The names of its axes, which `axis_names` points to.
@@ -122,29 +123,34 @@ pub struct RfqTunerVariable {
 
 impl RfqTunerRun {
     pub(crate) fn new(node: &str, run: &NodeRun) -> Result<Self, Error> {
-        let outcomes = (run.fits.iter())
-            .map(|(element, result)| {
-                let element = get_c_string(element)?;
-                Ok(match result {
-                    Ok(fits) => Outcome {
-                        element,
-                        status: RfqTunerStatus::RFQ_TUNER_OK,
-                        message: None,
-                        fits: Some(RfqTunerFits::new(fits)?),
-                    },
-                    Err(error) => Outcome {
-                        element,
-                        status: get_status(error.kind),
-                        message: Some(get_c_string(&error.to_string().replace('\0', " "))?),
-                        fits: None,
-                    },
-                })
-            })
-            .collect::<Result<_, Error>>()?;
+        let mut outcomes = Vec::new();
+        for (element, result) in &run.fits {
+            outcomes.push(Outcome::new(element, result)?);
+        }
         Ok(Self {
             node: get_c_string(node)?,
             outcomes,
             dataset: RfqTunerDataset::new(run.dataset.clone())?,
+        })
+    }
+}
+
+impl Outcome {
+    fn new(element: &str, result: &Result<Fits, Error>) -> Result<Self, Error> {
+        let element = get_c_string(element)?;
+        Ok(match result {
+            Ok(fits) => Self {
+                element,
+                status: RfqTunerStatus::RFQ_TUNER_OK,
+                message: None,
+                fits: Some(RfqTunerFits::new(fits)?),
+            },
+            Err(error) => Self {
+                element,
+                status: get_status(error.kind),
+                message: Some(get_c_string(&error.to_string().replace('\0', " "))?),
+                fits: None,
+            },
         })
     }
 }
@@ -160,40 +166,52 @@ impl RfqTunerFits {
 
 impl RfqTunerDataset {
     fn new(dataset: Dataset) -> Result<Self, Error> {
-        let axes = (dataset.axes.iter())
-            .map(|(name, axis)| {
-                Ok(AxisEntry {
-                    name: get_c_string(name)?,
-                    values: axis.values.clone(),
-                    attributes: get_attributes(&axis.attributes)?,
-                })
-            })
-            .collect::<Result<_, Error>>()?;
-        let variables = (dataset.variables.iter())
-            .map(|(name, variable)| {
-                let axes = get_c_strings(&variable.axes)?;
-                let (real, imaginary) = match &variable.values {
-                    Values::Real(values) => (values.clone(), Vec::new()),
-                    Values::Complex(values) => (
-                        values.iter().map(|value| value.re).collect(),
-                        values.iter().map(|value| value.im).collect(),
-                    ),
-                };
-                Ok(VariableEntry {
-                    name: get_c_string(name)?,
-                    axis_names: axes.iter().map(|axis| axis.as_ptr()).collect(),
-                    _axes: axes,
-                    real,
-                    imaginary,
-                    attributes: get_attributes(&variable.attributes)?,
-                })
-            })
-            .collect::<Result<_, Error>>()?;
+        let mut axes = Vec::new();
+        for (name, axis) in &dataset.axes {
+            axes.push(AxisEntry::new(name, axis)?);
+        }
+        let mut variables = Vec::new();
+        for (name, variable) in &dataset.variables {
+            variables.push(VariableEntry::new(name, variable)?);
+        }
         Ok(Self {
             attributes: get_attributes(&dataset.attributes)?,
             dataset,
             axes,
             variables,
+        })
+    }
+}
+
+impl AxisEntry {
+    fn new(name: &str, axis: &Axis) -> Result<Self, Error> {
+        Ok(Self {
+            name: get_c_string(name)?,
+            values: axis.values.clone(),
+            attributes: get_attributes(&axis.attributes)?,
+        })
+    }
+}
+
+impl VariableEntry {
+    fn new(name: &str, variable: &Variable) -> Result<Self, Error> {
+        let axes = get_c_strings(&variable.axes)?;
+        // C reads the real and the imaginary parts as two arrays.
+        let (real, imaginary) = match &variable.values {
+            Values::Real(values) => (values.clone(), Vec::new()),
+            Values::Complex(values) => (
+                values.iter().map(|value| value.re).collect(),
+                values.iter().map(|value| value.im).collect(),
+            ),
+        };
+        Ok(Self {
+            name: get_c_string(name)?,
+            // The pointers stay good as `axes` moves into `_axes`: each string is on the heap, and stays.
+            axis_names: axes.iter().map(|axis| axis.as_ptr()).collect(),
+            _axes: axes,
+            real,
+            imaginary,
+            attributes: get_attributes(&variable.attributes)?,
         })
     }
 }
@@ -249,14 +267,14 @@ pub unsafe extern "C" fn rfq_tuner_run_get(
         let written = RfqTunerOutcome {
             element: entry.element.as_ptr(),
             status: entry.status,
-            message: entry
-                .message
-                .as_ref()
-                .map_or(std::ptr::null(), |message| message.as_ptr()),
-            fits: entry
-                .fits
-                .as_ref()
-                .map_or(std::ptr::null(), |fits| fits as *const RfqTunerFits),
+            message: match &entry.message {
+                Some(message) => message.as_ptr(),
+                None => std::ptr::null(),
+            },
+            fits: match &entry.fits {
+                Some(fits) => fits as *const RfqTunerFits,
+                None => std::ptr::null(),
+            },
         };
         // SAFETY: as the caller guarantees.
         unsafe { write(outcome, "outcome", written) }
@@ -505,6 +523,7 @@ pub unsafe extern "C" fn rfq_tuner_analyse(
 }
 
 /// The entry at `index`, or an error that says how many there are.
+// `'a`: the entry returned is borrowed from `entries`, not copied; `T` is any kind of entry.
 fn get_entry<'a, T>(entries: &'a [T], index: usize, what: &str) -> Result<&'a T, Error> {
     entries.get(index).ok_or_else(|| {
         Error::invalid_input(format!(
