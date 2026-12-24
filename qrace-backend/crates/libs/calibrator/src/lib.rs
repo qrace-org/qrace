@@ -105,6 +105,9 @@ pub enum CalibratorError {
     /// Stopped as its [`Cancellation`] asked
     #[error("the recalibration was cancelled")]
     Cancelled,
+    /// A recipe asked of a device that no full recalibration has calibrated yet
+    #[error("a recipe needs a full recalibration first: {} not found", .0.display())]
+    NoFullRecalibration(PathBuf),
     #[error("{}: {error}", file.display())]
     Io {
         file: PathBuf,
@@ -178,7 +181,7 @@ impl RfqontrolTunerCalibrator {
     }
 
     /// Recalibrates the device, from the tuner's device state of the last recalibration,
-    /// or from its device config the first time
+    /// or from its device config the first time, which a recipe refuses
     ///
     /// It runs a recipe's nodes, or without one every node of a full recalibration. Its
     /// couplers are recalibrated where an SPI rack sets their currents; without one, they
@@ -203,6 +206,10 @@ impl RfqontrolTunerCalibrator {
         let results_file = self.results_file();
         let start = if results_file.exists() {
             Some(DeviceState::read(&results_file)?)
+        } else if recipe_nodes.is_some() {
+            // from the device config's first guesses, a recipe would save them over the
+            // calibration for all it does not measure
+            return Err(CalibratorError::NoFullRecalibration(results_file));
         } else {
             None
         };

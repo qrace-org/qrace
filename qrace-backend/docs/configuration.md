@@ -130,10 +130,9 @@ recipe starts from the results of the last recalibration, as a full one does, an
 calibration is saved, applied and sent to MSS as a full one's. The couplers' calibration is
 kept where the recipe runs none of their nodes.
 
-Run a full recalibration before a device's first recipe. Until then there are no results to
-start from, only the guesses of the calibrator's device config: a recipe without the readout
-optimisation nodes then fails, for lack of discriminators, and one with them saves the
-guesses for what it did not measure.
+A recipe needs a full recalibration first: until one has saved its results, there is nothing
+to start from but the guesses of the calibrator's device config, which the recipe would save
+for all it does not measure. A recipe's run before then fails, saying so.
 
 A wrong recipe, one naming a node the calibrator does not have, or any recipe with
 `BCC_CALIBRATOR=none` stops the start, naming the recipe and the field. The schedules follow
