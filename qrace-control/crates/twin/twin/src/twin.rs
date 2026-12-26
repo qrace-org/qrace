@@ -35,7 +35,7 @@ use rfqontrol_emulator::spirack::{
 use crate::chip::TwinChip;
 use crate::config::Chip;
 use crate::resonator::DressedResonator;
-use crate::wiring::{Feedline, Wiring};
+use crate::wiring::{BiasLine, Clusters, Feedline, Wiring};
 use crate::{Error, Result};
 
 /// The slots of a cluster.
@@ -213,37 +213,15 @@ impl Twin {
         racks: BTreeMap<String, SpiRack>,
     ) -> Result<Self> {
         check_clusters(&chip, &wiring, clusters)?;
-        let modules = racks
-            .iter()
-            .map(|(name, rack)| (name.clone(), rack.modules.clone()))
-            .collect();
-        wiring.check_biases(&modules)?;
-        let (random, mixtures, drifts) = match chip.noise_seed {
-            Some(seed) => (
-                SmallRng::seed_from_u64(seed),
-                SmallRng::seed_from_u64(seed ^ MIXTURE_SEED),
-                SmallRng::seed_from_u64(seed ^ DRIFT_SEED),
-            ),
-            None => (
-                SmallRng::from_os_rng(),
-                SmallRng::from_os_rng(),
-                SmallRng::from_os_rng(),
-            ),
-        };
-        let offsets = chip
-            .transmons
-            .iter()
-            .filter(|(_, transmon)| transmon.frequency_drift > 0.0)
-            .map(|(name, _)| (name.clone(), 0.0))
-            .collect();
+        check_rack_modules(&wiring, &racks)?;
+        let [random, mixtures, drifts] = get_generators(chip.noise_seed);
+        let offsets = get_starting_offsets(&chip);
+        let names = clusters.iter().map(|(name, _)| (*name).to_owned());
         let mut twin = Self {
             chip: TwinChip::new(chip),
             feedlines: wiring.feedlines.clone().into(),
             wiring,
-            clusters: clusters
-                .iter()
-                .map(|(name, _)| (*name).to_owned())
-                .collect(),
+            clusters: names.collect(),
             racks,
             resonators: BTreeMap::new(),
             run: Run::default(),
@@ -289,32 +267,11 @@ impl Twin {
     ) -> Result<Emulators> {
         check_clusters(&chip, &wiring, clusters)?;
         wiring.check_biases(&wiring.get_racks())?;
-        let mut racks = BTreeMap::new();
-        let mut emulators = BTreeMap::new();
-        for (name, modules) in wiring.get_racks() {
-            let rack_config = RackConfig {
-                modules: modules.clone(),
-                ..RackConfig::default()
-            };
-            let emulator = Arc::new(TcpRackEmulator::start(&rack_config, 0).map_err(|error| {
-                Error::listening(format!("the SPI rack {name} cannot listen: {error}"))
-            })?);
-            let dacs: Arc<dyn Dacs> = emulator.clone();
-            racks.insert(name.clone(), SpiRack { modules, dacs });
-            emulators.insert(name, emulator);
-        }
-        let synq: Vec<usize> = wiring
-            .synq
-            .iter()
-            .filter_map(|joined| clusters.iter().position(|(name, _)| name == joined))
-            .collect();
+        let (racks, emulators) = start_racks(&wiring)?;
+        let synq = get_synq_indices(&wiring, clusters);
         let twin = Self::new_with_clusters(chip, wiring, clusters, racks)?;
-        let configs: Vec<ClusterConfig> = clusters
-            .iter()
-            .map(|(_, config)| (*config).clone())
-            .collect();
-        let mut started = ClusterEmulator::start_together(&configs, &synq)
-            .map_err(|error| Error::listening(format!("the cluster cannot listen: {error}")))?;
+        let mut started = start_cluster_emulators(clusters, &synq)?;
+        // `Box`: the cluster owns the twin from here on, as any kind of `Link`.
         started[0].set_link(Box::new(twin));
         let cluster = started.remove(0);
         let names = clusters.iter().skip(1).map(|(name, _)| (*name).to_owned());
@@ -325,22 +282,29 @@ impl Twin {
         })
     }
 
-    /// Takes the current of each coupler's bias from its rack.
+    /// Moves the chip on as a run starts: its frequencies drift, and its couplers take the
+    /// currents of their biases.
+    fn move_chip(&mut self) -> Result<()> {
+        self.drift()?;
+        self.take_currents()
+    }
+
     /// Moves the frequency of each transmon that drifts by a step of a random walk over the time
     /// the chip played since the last step: of a standard deviation of its drift times the
     /// square root of that time in seconds.
     fn drift(&mut self) -> Result<()> {
+        // `take` gives the value and leaves 0 in its place.
         let seconds = std::mem::take(&mut self.played) as f64 * 1e-9;
         if seconds == 0.0 {
             return Ok(());
         }
         let mut is_changed = false;
+        // A copy of the names, as `offsets` is changed in the loop.
         let names: Vec<String> = self.offsets.keys().cloned().collect();
         for name in names {
             let drift = self.chip.get_chip().transmons[&name].frequency_drift;
-            let first: f64 = 1.0 - self.drifts.random::<f64>();
-            let second: f64 = self.drifts.random();
-            let normal = (-2.0 * first.ln()).sqrt() * (TAU * second).cos();
+            let (radius, angle) = draw_box_muller(&mut self.drifts);
+            let normal = radius * angle.cos();
             let offset = self.offsets[&name] + drift * seconds.sqrt() * normal;
             self.offsets.insert(name.clone(), offset);
             is_changed |= self.chip.set_drift(&name, offset);
@@ -351,17 +315,14 @@ impl Twin {
         Ok(())
     }
 
+    /// Takes the current of each coupler's bias from its rack.
     fn take_currents(&mut self) -> Result<()> {
         let mut is_changed = false;
         for (coupler, line) in &self.wiring.biases {
             let Some(rack) = self.racks.get(&line.component) else {
                 continue;
             };
-            let current = rack
-                .dacs
-                .get_dac(line.module, line.dac)
-                .and_then(|state| get_value(rack.modules.get(&line.module)?, state))
-                .map_or(0.0, |value| value / line.resistance.unwrap_or(1.0));
+            let current = get_current(rack, line);
             is_changed |= self.chip.set_current(coupler, current);
         }
         if is_changed {
@@ -382,7 +343,18 @@ impl Twin {
     /// Learns which flux lines and drive lines play in the run, as far as it is known, and
     /// groups the transmons again if they changed.
     fn update_groups(&mut self, outputs: &dyn Outputs) {
-        let mut is_changed = self.run.groups.is_empty();
+        let is_first = self.run.groups.is_empty();
+        let has_new_flux = self.note_played_fluxes(outputs);
+        let has_new_drive = self.note_played_drives(outputs);
+        if is_first || has_new_flux || has_new_drive {
+            let links = self.get_links();
+            self.run.groups = self.get_new_groups(&links);
+        }
+    }
+
+    /// Marks the couplers whose flux lines play as active. Whether any was not before.
+    fn note_played_fluxes(&mut self, outputs: &dyn Outputs) -> bool {
+        let mut is_changed = false;
         for (coupler, line) in &self.wiring.fluxes {
             if !self.run.active.contains(coupler)
                 && outputs.is_played(line.port.get_port(&self.clusters), 0, i64::MAX)
@@ -391,6 +363,13 @@ impl Twin {
                 is_changed = true;
             }
         }
+        is_changed
+    }
+
+    /// Marks the transmons that a drive line reaches, its own or by crosstalk, as driven.
+    /// Whether any was not before.
+    fn note_played_drives(&mut self, outputs: &dyn Outputs) -> bool {
+        let mut is_changed = false;
         for (transmon, drive) in &self.wiring.drives {
             if !self.run.driven.contains(transmon)
                 && outputs.is_played(drive.get_port(&self.clusters), 0, i64::MAX)
@@ -400,65 +379,107 @@ impl Twin {
             }
         }
         for crosstalk in &self.wiring.crosstalk {
+            let drive = &self.wiring.drives[&crosstalk.line];
             if !self.run.driven.contains(&crosstalk.transmon)
-                && outputs.is_played(
-                    self.wiring.drives[&crosstalk.line].get_port(&self.clusters),
-                    0,
-                    i64::MAX,
-                )
+                && outputs.is_played(drive.get_port(&self.clusters), 0, i64::MAX)
             {
                 self.run.driven.insert(crosstalk.transmon.clone());
                 is_changed = true;
             }
         }
-        if !is_changed {
-            return;
-        }
+        is_changed
+    }
+
+    /// The couplers that join transmons into groups: those whose flux lines play, and, with a
+    /// static ZZ, those parked between two driven transmons.
+    fn get_links(&self) -> BTreeSet<String> {
         let chip = self.chip.get_chip();
+        let mut links = self.run.active.clone();
+        if !chip.static_zz {
+            return links;
+        }
+        // The transmons of an active coupler count as driven.
         let mut driven = self.run.driven.clone();
         for coupler in &self.run.active {
             driven.extend(chip.couplers[coupler].transmons.iter().cloned());
         }
-        let mut links = self.run.active.clone();
-        if chip.static_zz {
-            links.extend(
-                chip.couplers
-                    .iter()
-                    .filter(|(name, coupler)| {
-                        !self.run.active.contains(*name)
-                            && coupler
-                                .transmons
-                                .iter()
-                                .all(|transmon| driven.contains(transmon))
-                    })
-                    .map(|(name, _)| name.clone()),
-            );
+        for (name, coupler) in &chip.couplers {
+            let is_between_driven = coupler
+                .transmons
+                .iter()
+                .all(|transmon| driven.contains(transmon));
+            if !self.run.active.contains(name) && is_between_driven {
+                links.insert(name.clone());
+            }
         }
-        self.run.groups = self
-            .chip
-            .get_groups(&links)
-            .into_iter()
-            .map(|(transmons, couplers)| Group {
-                replayed: transmons
-                    .iter()
-                    .filter_map(|name| self.run.readings.get(name))
-                    .flat_map(|levels| levels.keys().copied())
-                    .collect(),
+        links
+    }
+
+    /// The groups the linking couplers make, none of them played yet.
+    fn get_new_groups(&self, links: &BTreeSet<String>) -> Vec<Group> {
+        let mut groups = Vec::new();
+        for (transmons, couplers) in self.chip.get_groups(links) {
+            groups.push(Group {
+                replayed: self.get_read_times(&transmons),
                 transmons,
                 couplers,
                 state: None,
                 time: 0,
                 levels: BTreeMap::new(),
-            })
-            .collect();
+            });
+        }
+        groups
     }
 
-    /// A complex number whose real and imaginary parts are each drawn from the normal
-    /// distribution, by the method of Box and Muller.
-    fn get_normal(&mut self) -> Complex64 {
-        let first: f64 = 1.0 - self.random.random::<f64>();
-        let second: f64 = self.random.random();
-        Complex64::from_polar((-2.0 * first.ln()).sqrt(), TAU * second)
+    /// The times any of some transmons was read at in the run.
+    fn get_read_times(&self, transmons: &[String]) -> BTreeSet<i64> {
+        let mut times = BTreeSet::new();
+        for name in transmons {
+            if let Some(levels) = self.run.readings.get(name) {
+                times.extend(levels.keys().copied());
+            }
+        }
+        times
+    }
+
+    /// What a feedline brings back to its input from `start` until `stop`, reading the
+    /// transmons its tones probe.
+    fn get_returned(
+        &mut self,
+        outputs: &dyn Outputs,
+        line: &Feedline,
+        start: i64,
+        stop: i64,
+    ) -> Result<Vec<Tone>> {
+        let sent = outputs.get_tones(
+            line.source.get_port(&self.clusters),
+            start - line.delay,
+            stop - line.delay,
+        );
+        let levels = self.read_levels(outputs, line, &sent, start)?;
+        Ok(self.get_passed(line, &levels, sent))
+    }
+
+    /// The level of each transmon of a feedline at a time: a new reading of those the tones
+    /// probe, the last one of the others.
+    fn read_levels(
+        &mut self,
+        outputs: &dyn Outputs,
+        line: &Feedline,
+        sent: &[Tone],
+        time: i64,
+    ) -> Result<Vec<usize>> {
+        let probed = self.get_probed(line, sent);
+        let mut levels = Vec::with_capacity(probed.len());
+        for (name, is_probed) in line.transmons.iter().zip(probed) {
+            let level = if is_probed {
+                self.read(outputs, name, time)?
+            } else {
+                self.get_last_level(name, time)
+            };
+            levels.push(level);
+        }
+        Ok(levels)
     }
 }
 
@@ -466,7 +487,7 @@ impl Link for Twin {
     fn start_run(&mut self) {
         self.played += self.run.end;
         self.run = Run::default();
-        if let Err(error) = self.drift().and_then(|()| self.take_currents()) {
+        if let Err(error) = self.move_chip() {
             self.run.add_error(&error);
         }
     }
@@ -487,37 +508,15 @@ impl Link for Twin {
             return Vec::new();
         }
         let mut arriving = Vec::new();
+        // A second handle (`Arc`) to the feedlines, as a reading changes the twin while the loop
+        // goes through them.
         let feedlines = Arc::clone(&self.feedlines);
         for line in feedlines.iter() {
             if line.sink.get_port(&self.clusters) != input {
                 continue;
             }
-            let sent = outputs.get_tones(
-                line.source.get_port(&self.clusters),
-                start - line.delay,
-                stop - line.delay,
-            );
-            let probed = self.get_probed(line, &sent);
-            let mut levels = Vec::with_capacity(probed.len());
-            let mut result = Ok(());
-            for (name, is_probed) in line.transmons.iter().zip(probed) {
-                let level = if is_probed {
-                    self.read(outputs, name, start)
-                } else {
-                    Ok(self.get_last_level(name, start))
-                };
-                match level {
-                    Ok(level) => levels.push(level),
-                    Err(error) => {
-                        result = Err(error);
-                        break;
-                    }
-                }
-            }
-            match result {
-                Ok(()) => {
-                    arriving.extend(self.get_passed(line, &levels, sent));
-                }
+            match self.get_returned(outputs, line, start, stop) {
+                Ok(returned) => arriving.extend(returned),
                 // The input hears nothing of a chip the twin cannot play.
                 Err(error) => {
                     self.run.add_error(&error);
@@ -532,21 +531,35 @@ impl Link for Twin {
         if self.run.silenced.contains(&input) {
             return 0.0;
         }
-        let line = self
-            .feedlines
-            .iter()
-            .find(|line| line.sink.get_port(&self.clusters) == input);
-        line.map_or(0.0, |line| line.noise * NOISE_INTEGRATION.sqrt())
+        for line in self.feedlines.iter() {
+            if line.sink.get_port(&self.clusters) == input {
+                return line.noise * NOISE_INTEGRATION.sqrt();
+            }
+        }
+        0.0
     }
 
+    /// A complex number whose real and imaginary parts are each drawn from the normal
+    /// distribution.
     fn draw_normal(&mut self) -> Complex64 {
-        self.get_normal()
+        let (radius, angle) = draw_box_muller(&mut self.random);
+        Complex64::from_polar(radius, angle)
     }
 }
 
 /// Requires clusters of names of their own, their modules in slots of a cluster, a chip, and a
 /// wiring that fits both.
 fn check_clusters(chip: &Chip, wiring: &Wiring, clusters: &[(&str, &ClusterConfig)]) -> Result<()> {
+    let modules = get_named_modules(clusters)?;
+    chip.check()?;
+    wiring.check_clusters(chip, &modules)
+}
+
+/// The modules of each cluster by its name, refusing a slot no cluster has, a name given
+/// twice, or no cluster at all.
+///
+/// The `'a` says the map borrows the names and modules of the configs rather than copying them.
+fn get_named_modules<'a>(clusters: &[(&'a str, &'a ClusterConfig)]) -> Result<Clusters<'a>> {
     let mut modules = BTreeMap::new();
     for (name, config) in clusters {
         if let Some(slot) = config.modules.keys().find(|slot| !SLOTS.contains(*slot)) {
@@ -561,8 +574,120 @@ fn check_clusters(chip: &Chip, wiring: &Wiring, clusters: &[(&str, &ClusterConfi
     if modules.is_empty() {
         return Err(Error::new("a twin has at least one cluster"));
     }
-    chip.check()?;
-    wiring.check_clusters(chip, &modules)
+    Ok(modules)
+}
+
+/// Requires each bias of the wiring on an output that the racks have.
+fn check_rack_modules(wiring: &Wiring, racks: &BTreeMap<String, SpiRack>) -> Result<()> {
+    let modules = racks
+        .iter()
+        .map(|(name, rack)| (name.clone(), rack.modules.clone()))
+        .collect();
+    wiring.check_biases(&modules)
+}
+
+/// The generators of the readings, the mixtures and the drifts: the same for the same seed,
+/// fresh without one.
+fn get_generators(noise_seed: Option<u64>) -> [SmallRng; 3] {
+    let Some(seed) = noise_seed else {
+        return [
+            SmallRng::from_os_rng(),
+            SmallRng::from_os_rng(),
+            SmallRng::from_os_rng(),
+        ];
+    };
+    [
+        SmallRng::seed_from_u64(seed),
+        SmallRng::seed_from_u64(seed ^ MIXTURE_SEED),
+        SmallRng::seed_from_u64(seed ^ DRIFT_SEED),
+    ]
+}
+
+/// The offset of each transmon that drifts, before it has.
+fn get_starting_offsets(chip: &Chip) -> BTreeMap<String, f64> {
+    let mut offsets = BTreeMap::new();
+    for (name, transmon) in &chip.transmons {
+        if transmon.frequency_drift > 0.0 {
+            offsets.insert(name.clone(), 0.0);
+        }
+    }
+    offsets
+}
+
+/// The racks of a twin that owns its own: what the twin reads each by, and the emulators.
+type StartedRacks = (
+    BTreeMap<String, SpiRack>,
+    BTreeMap<String, Arc<TcpRackEmulator>>,
+);
+
+/// Starts an emulated SPI rack, on a free local port, for each rack the wiring biases a
+/// coupler from.
+fn start_racks(wiring: &Wiring) -> Result<StartedRacks> {
+    let mut racks = BTreeMap::new();
+    let mut emulators = BTreeMap::new();
+    for (name, modules) in wiring.get_racks() {
+        let rack_config = RackConfig {
+            modules: modules.clone(),
+            ..RackConfig::default()
+        };
+        let started = TcpRackEmulator::start(&rack_config, 0);
+        let emulator = started.map_err(|error| {
+            Error::listening(format!("the SPI rack {name} cannot listen: {error}"))
+        })?;
+        let emulator = Arc::new(emulator);
+        // The same emulator, shared (`Arc`) and seen only as something that has outputs.
+        let dacs: Arc<dyn Dacs> = emulator.clone();
+        racks.insert(name.clone(), SpiRack { modules, dacs });
+        emulators.insert(name, emulator);
+    }
+    Ok((racks, emulators))
+}
+
+/// The indices, among the clusters, of those the wiring's `synq` names.
+fn get_synq_indices(wiring: &Wiring, clusters: &[(&str, &ClusterConfig)]) -> Vec<usize> {
+    let mut indices = Vec::new();
+    for joined in &wiring.synq {
+        if let Some(index) = clusters.iter().position(|(name, _)| name == joined) {
+            indices.push(index);
+        }
+    }
+    indices
+}
+
+/// Starts an emulated cluster for each config, those at the `synq` indices from one start.
+fn start_cluster_emulators(
+    clusters: &[(&str, &ClusterConfig)],
+    synq: &[usize],
+) -> Result<Vec<ClusterEmulator>> {
+    let configs: Vec<ClusterConfig> = clusters
+        .iter()
+        .map(|(_, config)| (*config).clone())
+        .collect();
+    ClusterEmulator::start_together(&configs, synq)
+        .map_err(|error| Error::listening(format!("the cluster cannot listen: {error}")))
+}
+
+/// The current a bias line takes from its rack, in amperes: 0 if the rack has no such output.
+fn get_current(rack: &SpiRack, line: &BiasLine) -> f64 {
+    let Some(state) = rack.dacs.get_dac(line.module, line.dac) else {
+        return 0.0;
+    };
+    let Some(module_type) = rack.modules.get(&line.module) else {
+        return 0.0;
+    };
+    let Some(value) = get_value(module_type, state) else {
+        return 0.0;
+    };
+    value / line.resistance.unwrap_or(1.0)
+}
+
+/// The radius and angle, by the method of Box and Muller, of a point whose coordinates are each
+/// drawn from the normal distribution.
+fn draw_box_muller(random: &mut SmallRng) -> (f64, f64) {
+    // In (0, 1], so that its logarithm is finite.
+    let first: f64 = 1.0 - random.random::<f64>();
+    let second: f64 = random.random();
+    ((-2.0 * first.ln()).sqrt(), TAU * second)
 }
 
 /// The value of a DAC of a module of a type: the current of an S4g, in amperes, or the voltage

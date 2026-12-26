@@ -93,15 +93,7 @@ impl Twin {
         wiring: Wiring,
         options: &Options,
     ) -> Result<Emulators> {
-        if options
-            .idn
-            .contains(|character: char| character.is_control())
-        {
-            return Err(Error::new(format!(
-                "the idn {:?} has a control character, which ends an answer",
-                options.idn
-            )));
-        }
+        check_idn(&options.idn)?;
         if options.seed.is_some() {
             chip.noise_seed = options.seed;
         }
@@ -111,22 +103,7 @@ impl Twin {
                 options.cluster
             )));
         }
-        let others = options.other_clusters.iter();
-        let clusters = std::iter::once((&options.cluster, options.port, &options.modules))
-            .chain(others.map(|(name, other)| (name, other.port, &other.modules)));
-        let mut configs = Vec::new();
-        for (name, port, modules) in clusters {
-            let mut given = BTreeMap::new();
-            for (slot, module) in modules {
-                given.insert(*slot, module.parse::<ModuleType>().map_err(Error::new)?);
-            }
-            let config = ClusterConfig {
-                port,
-                idn: options.idn.clone(),
-                modules: wiring.get_modules(name, &given),
-            };
-            configs.push((name.as_str(), config));
-        }
+        let configs = get_cluster_configs(&wiring, options)?;
         let configs: Vec<(&str, &ClusterConfig)> = configs
             .iter()
             .map(|(name, config)| (*name, config))
@@ -154,6 +131,59 @@ impl Emulators {
             .collect();
         (self.cluster.get_address(), racks)
     }
+}
+
+/// An `*IDN?` answer is one line of text.
+fn check_idn(idn: &str) -> Result<()> {
+    if idn.contains(char::is_control) {
+        return Err(Error::new(format!(
+            "the idn {idn:?} has a control character, which ends an answer"
+        )));
+    }
+    Ok(())
+}
+
+/// The config of each cluster of the options by its name, `cluster` first.
+///
+/// The `'a` says the names are borrowed from the options rather than copied.
+fn get_cluster_configs<'a>(
+    wiring: &Wiring,
+    options: &'a Options,
+) -> Result<Vec<(&'a str, ClusterConfig)>> {
+    let mut configs = Vec::new();
+    let first = get_cluster_config(
+        wiring,
+        &options.cluster,
+        options.port,
+        &options.modules,
+        &options.idn,
+    )?;
+    configs.push((options.cluster.as_str(), first));
+    for (name, other) in &options.other_clusters {
+        let config = get_cluster_config(wiring, name, other.port, &other.modules, &options.idn)?;
+        configs.push((name.as_str(), config));
+    }
+    Ok(configs)
+}
+
+/// The config of a cluster whose modules are given by slot and type name, and those the wiring
+/// needs besides.
+fn get_cluster_config(
+    wiring: &Wiring,
+    name: &str,
+    port: u16,
+    modules: &BTreeMap<u32, String>,
+    idn: &str,
+) -> Result<ClusterConfig> {
+    let mut given = BTreeMap::new();
+    for (slot, module) in modules {
+        given.insert(*slot, module.parse::<ModuleType>().map_err(Error::new)?);
+    }
+    Ok(ClusterConfig {
+        port,
+        idn: idn.to_owned(),
+        modules: wiring.get_modules(name, &given),
+    })
 }
 
 #[cfg(test)]

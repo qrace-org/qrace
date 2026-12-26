@@ -286,9 +286,16 @@ impl Wiring {
         for (coupler, line) in &self.biases {
             line.check(&format!("the bias of {coupler}"))?;
         }
+        self.check_each_crosstalk()?;
+        self.check_synq()
+    }
+
+    /// Requires each crosstalk's values in range, and no line's to a transmon given twice.
+    fn check_each_crosstalk(&self) -> Result<()> {
         let mut pairs = BTreeSet::new();
         for crosstalk in &self.crosstalk {
             crosstalk.check()?;
+            // `insert` is false for a pair the set has.
             if !pairs.insert((&crosstalk.line, &crosstalk.transmon)) {
                 return Err(Error::new(format!(
                     "the crosstalk from {} to {} is given twice",
@@ -296,7 +303,7 @@ impl Wiring {
                 )));
             }
         }
-        self.check_synq()
+        Ok(())
     }
 
     /// Requires `synq` to join two clusters or more, each once.
@@ -344,23 +351,29 @@ impl Wiring {
         cluster: &str,
         given: &BTreeMap<u32, ModuleType>,
     ) -> BTreeMap<u32, ModuleType> {
-        let is_on = |connector: &&Connector| connector.component == cluster;
         let mut modules = BTreeMap::new();
         for line in &self.feedlines {
-            for connector in [&line.source, &line.sink].into_iter().filter(is_on) {
-                modules.insert(connector.slot, ModuleType::QrmRf);
+            for connector in [&line.source, &line.sink] {
+                if connector.component == cluster {
+                    modules.insert(connector.slot, ModuleType::QrmRf);
+                }
             }
         }
-        for drive in self.drives.values().filter(is_on) {
-            modules.entry(drive.slot).or_insert(ModuleType::QcmRf);
+        // `or_insert` leaves a slot that a feedline has taken as it is.
+        for drive in self.drives.values() {
+            if drive.component == cluster {
+                modules.entry(drive.slot).or_insert(ModuleType::QcmRf);
+            }
         }
-        for line in self.fluxes.values().filter(|line| is_on(&&line.port)) {
-            let module_type = if line.mixer_frequency.is_some() {
-                ModuleType::QcmRf
-            } else {
-                ModuleType::Qcm
-            };
-            modules.entry(line.port.slot).or_insert(module_type);
+        for line in self.fluxes.values() {
+            if line.port.component == cluster {
+                let module_type = if line.mixer_frequency.is_some() {
+                    ModuleType::QcmRf
+                } else {
+                    ModuleType::Qcm
+                };
+                modules.entry(line.port.slot).or_insert(module_type);
+            }
         }
         modules.extend(given);
         modules
@@ -391,16 +404,33 @@ impl Wiring {
     /// The wiring and the chip or the clusters do not match.
     pub fn check_clusters(&self, chip: &Chip, clusters: &Clusters<'_>) -> Result<()> {
         self.check_synq()?;
-        if let Some(name) = self
-            .synq
-            .iter()
-            .find(|name| !clusters.contains_key(name.as_str()))
-        {
-            return Err(Error::new(format!(
-                "synq joins {name}, {}",
-                describe(clusters)
-            )));
+        self.check_synq_names(clusters)?;
+        let hung = self.check_feedlines()?;
+        self.check_coupler_names(chip)?;
+        for (coupler, line) in &self.fluxes {
+            check_flux_line(coupler, line, clusters)?;
         }
+        self.check_bias_outputs()?;
+        self.check_crosstalk_lines()?;
+        self.check_transmon_names(chip, &hung)?;
+        self.check_connectors(clusters)
+    }
+
+    fn check_synq_names(&self, clusters: &Clusters<'_>) -> Result<()> {
+        for name in &self.synq {
+            if !clusters.contains_key(name.as_str()) {
+                return Err(Error::new(format!(
+                    "synq joins {name}, {}",
+                    describe_clusters(clusters)
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Requires each feedline's values in range, a transmon on one feedline at most and one
+    /// feedline to an input. Gives the transmons that hang on a feedline.
+    fn check_feedlines(&self) -> Result<BTreeSet<&String>> {
         let mut hung = BTreeSet::new();
         let mut inputs = BTreeSet::new();
         for line in &self.feedlines {
@@ -419,6 +449,11 @@ impl Wiring {
                 )));
             }
         }
+        Ok(hung)
+    }
+
+    /// Requires each coupler with a flux line or a bias to be on the chip.
+    fn check_coupler_names(&self, chip: &Chip) -> Result<()> {
         for coupler in self.fluxes.keys().chain(self.biases.keys()) {
             if !chip.couplers.contains_key(coupler) {
                 return Err(Error::new(format!(
@@ -426,9 +461,11 @@ impl Wiring {
                 )));
             }
         }
-        for (coupler, line) in &self.fluxes {
-            check_flux_line(coupler, line, clusters)?;
-        }
+        Ok(())
+    }
+
+    /// Requires each bias's values in range, and an output of its own.
+    fn check_bias_outputs(&self) -> Result<()> {
         let mut dacs = BTreeMap::new();
         for (coupler, line) in &self.biases {
             line.check(&format!("the bias of {coupler}"))?;
@@ -440,6 +477,11 @@ impl Wiring {
                 )));
             }
         }
+        Ok(())
+    }
+
+    /// Requires each crosstalk's values in range, and its drive line.
+    fn check_crosstalk_lines(&self) -> Result<()> {
         for crosstalk in &self.crosstalk {
             crosstalk.check()?;
             if !self.drives.contains_key(&crosstalk.line) {
@@ -449,8 +491,18 @@ impl Wiring {
                 )));
             }
         }
+        Ok(())
+    }
+
+    /// Requires each transmon with a drive line, on a feedline or reached by crosstalk to be on
+    /// the chip.
+    fn check_transmon_names(&self, chip: &Chip, hung: &BTreeSet<&String>) -> Result<()> {
         let crossed = self.crosstalk.iter().map(|crosstalk| &crosstalk.transmon);
-        let transmons = self.drives.keys().chain(hung).chain(crossed);
+        let transmons = self
+            .drives
+            .keys()
+            .chain(hung.iter().copied())
+            .chain(crossed);
         for transmon in transmons {
             if !chip.transmons.contains_key(transmon) {
                 return Err(Error::new(format!(
@@ -458,34 +510,69 @@ impl Wiring {
                 )));
             }
         }
-        let mut connectors = Vec::new();
-        for (transmon, drive) in &self.drives {
-            connectors.push((format!("the drive line of {transmon}"), drive, false));
-        }
-        for line in &self.feedlines {
-            let name = format!("the feedline of {}", line.transmons.join(", "));
-            connectors.push((name.clone(), &line.source, false));
-            connectors.push((name, &line.sink, true));
-        }
-        for (coupler, line) in &self.fluxes {
-            connectors.push((format!("the flux line of {coupler}"), &line.port, false));
-        }
+        Ok(())
+    }
+
+    /// Requires the drive lines and feedlines on RF modules of the clusters, and each output,
+    /// those of the flux lines too, to have one line.
+    fn check_connectors(&self, clusters: &Clusters<'_>) -> Result<()> {
+        let cables = self.get_cables();
         let mut outputs = BTreeMap::new();
-        for (line, connector, is_input) in &connectors {
-            if !line.starts_with("the flux line") {
-                check_connector(line, connector, *is_input, clusters)?;
+        for cable in &cables {
+            let connector = cable.connector;
+            // A flux line was checked against its module before, by `check_flux_line`.
+            if !cable.is_flux {
+                check_connector(&cable.line, connector, cable.is_input, clusters)?;
             }
-            if !*is_input {
-                let output = (&connector.component, connector.slot, connector.index);
-                if let Some(other) = outputs.insert(output, line) {
-                    return Err(Error::new(format!(
-                        "{other} and {line} are on one output, {} of slot {} of {}; a line has an output of its own",
-                        connector.index, connector.slot, connector.component
-                    )));
-                }
+            if cable.is_input {
+                continue;
+            }
+            let output = (&connector.component, connector.slot, connector.index);
+            if let Some(other) = outputs.insert(output, &cable.line) {
+                return Err(Error::new(format!(
+                    "{other} and {} are on one output, {} of slot {} of {}; a line has an output of its own",
+                    cable.line, connector.index, connector.slot, connector.component
+                )));
             }
         }
         Ok(())
+    }
+
+    /// Every cable to a cluster: those of the drive lines, the feedlines and the flux lines.
+    fn get_cables(&self) -> Vec<Cable<'_>> {
+        let mut cables = Vec::new();
+        for (transmon, drive) in &self.drives {
+            cables.push(Cable {
+                line: format!("the drive line of {transmon}"),
+                connector: drive,
+                is_input: false,
+                is_flux: false,
+            });
+        }
+        for line in &self.feedlines {
+            let name = format!("the feedline of {}", line.transmons.join(", "));
+            cables.push(Cable {
+                line: name.clone(),
+                connector: &line.source,
+                is_input: false,
+                is_flux: false,
+            });
+            cables.push(Cable {
+                line: name,
+                connector: &line.sink,
+                is_input: true,
+                is_flux: false,
+            });
+        }
+        for (coupler, line) in &self.fluxes {
+            cables.push(Cable {
+                line: format!("the flux line of {coupler}"),
+                connector: &line.port,
+                is_input: false,
+                is_flux: true,
+            });
+        }
+        cables
     }
 
     /// The modules each rack needs for the biases: an S4g, or a D5a for a bias through a
@@ -521,28 +608,7 @@ impl Wiring {
                 "the bias of {coupler} to output {} of module {} of {}",
                 line.dac, line.module, line.component
             );
-            let module_type = racks
-                .get(&line.component)
-                .and_then(|modules| modules.get(&line.module));
-            let count = match (module_type, line.resistance) {
-                (Some(RackModuleType::S4g), None) => 4,
-                (Some(RackModuleType::D5a), Some(resistance))
-                    if resistance > 0.0 && resistance.is_finite() =>
-                {
-                    16
-                }
-                (Some(RackModuleType::S4g), Some(_)) => {
-                    return Err(Error::new(format!(
-                        "the wiring takes {place}, an S4g, which drives a current: it takes no resistance"
-                    )));
-                }
-                (Some(RackModuleType::D5a), _) => {
-                    return Err(Error::new(format!(
-                        "the wiring takes {place}, a D5a, which needs a finite resistance above 0 to drive a current"
-                    )));
-                }
-                (None, _) => 0,
-            };
+            let count = count_bias_outputs(racks, line, &place)?;
             if line.dac >= count {
                 return Err(Error::new(format!(
                     "the wiring takes {place}, which the twin's racks do not have"
@@ -556,8 +622,18 @@ impl Wiring {
 /// The twin's clusters, by name: the module in each slot of each.
 pub type Clusters<'a> = BTreeMap<&'a str, &'a BTreeMap<u32, ModuleType>>;
 
+/// One cable between a cluster and the chip.
+struct Cable<'a> {
+    /// The line it is on, as a refusal names it.
+    line: String,
+    /// Borrowed from the wiring (`'a`), which outlives the check.
+    connector: &'a Connector,
+    is_input: bool,
+    is_flux: bool,
+}
+
 /// The clusters a twin has, as a refusal says them after a name it lacks.
-fn describe(clusters: &Clusters<'_>) -> String {
+fn describe_clusters(clusters: &Clusters<'_>) -> String {
     let names: Vec<&str> = clusters.keys().copied().collect();
     match names.as_slice() {
         [name] => format!("and the twin has one cluster, {name}"),
@@ -565,20 +641,50 @@ fn describe(clusters: &Clusters<'_>) -> String {
     }
 }
 
+/// How many outputs the module of a bias has that the bias can take; 0 if the racks lack the
+/// module. A resistance that does not suit the module is refused.
+fn count_bias_outputs(
+    racks: &BTreeMap<String, BTreeMap<u8, RackModuleType>>,
+    line: &BiasLine,
+    place: &str,
+) -> Result<u8> {
+    let module_type = match racks.get(&line.component) {
+        Some(modules) => modules.get(&line.module),
+        None => None,
+    };
+    match (module_type, line.resistance) {
+        (Some(RackModuleType::S4g), None) => Ok(4),
+        (Some(RackModuleType::D5a), Some(resistance))
+            if resistance > 0.0 && resistance.is_finite() =>
+        {
+            Ok(16)
+        }
+        (Some(RackModuleType::S4g), Some(_)) => Err(Error::new(format!(
+            "the wiring takes {place}, an S4g, which drives a current: it takes no resistance"
+        ))),
+        (Some(RackModuleType::D5a), _) => Err(Error::new(format!(
+            "the wiring takes {place}, a D5a, which needs a finite resistance above 0 to drive a current"
+        ))),
+        (None, _) => Ok(0),
+    }
+}
+
 /// The modules of the cluster a connector of a line is on.
+///
+/// The `'a` says they are borrowed from what the clusters borrow, not from the map.
 fn get_cluster_modules<'a>(
     line: &str,
     connector: &Connector,
     clusters: &Clusters<'a>,
 ) -> Result<&'a BTreeMap<u32, ModuleType>> {
-    let modules = clusters.get(connector.component.as_str());
-    modules.copied().ok_or_else(|| {
-        Error::new(format!(
+    let Some(&modules) = clusters.get(connector.component.as_str()) else {
+        return Err(Error::new(format!(
             "the wiring takes {line} to {}, {}",
             connector.component,
-            describe(clusters)
-        ))
-    })
+            describe_clusters(clusters)
+        )));
+    };
+    Ok(modules)
 }
 
 fn check_flux_line(coupler: &str, line: &FluxLine, clusters: &Clusters<'_>) -> Result<()> {

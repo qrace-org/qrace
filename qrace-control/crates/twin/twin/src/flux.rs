@@ -19,8 +19,9 @@ use std::f64::consts::PI;
 
 use crate::config::Coupler;
 
-/// A step is at most this long, in seconds, and at most this part of a carrier's period.
+/// A step is at most this long, in seconds.
 const MAX_STEP: f64 = 0.125e-9;
+/// How many steps a period of a carrier is played in at least.
 const CARRIER_SAMPLES: f64 = 128.0;
 
 /// A coupler's frequency from |0> to |1> at a flux, in flux quanta, as a transmon's of its

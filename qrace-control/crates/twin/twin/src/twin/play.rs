@@ -10,12 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Playing what the instruments send through the chip: tones cut into pulses, and stretches\nkept and played again.
+//! Playing what the instruments send through the chip: tones cut into pulses, and stretches
+//! kept and played again.
 
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 
 use num_complex::Complex64;
+use rand::rngs::SmallRng;
 use rfqontrol_emulator::qblox::link::get_turns;
 use rfqontrol_emulator::qblox::{Outputs, Tone};
 
@@ -25,9 +27,20 @@ use super::{
 };
 use crate::Result;
 use crate::cell::{Cell, Pulse, States, get_digest};
-use crate::chip::{KeptCell, StretchKey};
+use crate::chip::{KeptCell, Stretch, StretchKey};
 use crate::config::PhaseDirection;
-use crate::wiring::Connector;
+use crate::wiring::{Connector, Crosstalk, FluxLine};
+
+/// What stands for all the drive lines of a cell, where they share one phase reference.
+const ALL_DRIVES: usize = usize::MAX;
+
+/// The tones on one line of the chip.
+pub(super) struct Line {
+    /// The transmon the drive line reaches, or the coupler of the flux line.
+    name: String,
+    tones: Vec<Tone>,
+    is_flux: bool,
+}
 
 impl Twin {
     /// Plays a group from its last reading to a time: the wait before its first pulse, which
@@ -47,29 +60,9 @@ impl Twin {
             .chip
             .get_cell(&group.transmons, &group.couplers, &self.run.active)?;
         let before = get_group_state(group, &kept.cell);
-        let frame = kept.cell.get_frame_frequency();
-        let mut played = Vec::new();
-        for (name, tones, is_flux) in &lines {
-            let Some(mode) = kept.cell.get_mode(name) else {
-                continue;
-            };
-            let frame = if *is_flux { None } else { Some(frame) };
-            played.extend(
-                get_cut(tones, from, time, frame)
-                    .into_iter()
-                    .map(|cut| (mode, cut)),
-            );
-        }
+        let mut played = cut_lines(&kept.cell, &lines, from, time);
         let pulses = get_pulses(&mut played);
-        let start = pulses.first().map_or(time, |pulse| pulse.start);
-        let state = if from < start && start < time {
-            let mut waited = play_stretch(kept, &before, &[], from, start);
-            let drawn = draw(&mut self.mixtures, &get_populations(&waited));
-            keep_coherent(&mut waited, drawn);
-            play_stretch(kept, &waited, &pulses, start, time)
-        } else {
-            play_stretch(kept, &before, &pulses, from, time)
-        };
+        let state = play_from_reading(&mut self.mixtures, kept, &before, &pulses, from, time);
         let group = &mut self.run.groups[index];
         group.state = Some(state);
         group.time = time;
@@ -77,7 +70,7 @@ impl Twin {
     }
 
     /// The tones on the drive lines of transmons and the flux lines of couplers from `start`
-    /// until `stop`, at the chip: each line's name, its tones, and whether it is a flux line.
+    /// until `stop`, at the chip, line by line.
     pub(super) fn get_lines(
         &self,
         outputs: &dyn Outputs,
@@ -85,60 +78,135 @@ impl Twin {
         couplers: &[String],
         start: i64,
         stop: i64,
-    ) -> Vec<(String, Vec<Tone>, bool)> {
-        let chip = self.chip.get_chip();
+    ) -> Vec<Line> {
         let mut lines = Vec::new();
-        // A drive line's tones at the chip, the way its transmon turns by a set phase.
-        let get_drive = |line: &str| {
-            let drive = &self.wiring.drives[line];
-            let mut tones = get_scaled(
-                outputs.get_tones(drive.get_port(&self.clusters), start, stop),
-                drive,
-            );
-            if chip.transmons[line].phase_direction == PhaseDirection::Behind {
-                for tone in &mut tones {
-                    tone.phase = (tone.phase - 2.0 * tone.set_phase).rem_euclid(1.0);
-                }
-            }
-            tones
-        };
         for name in transmons {
             if self.wiring.drives.contains_key(name) {
-                lines.push((name.clone(), get_drive(name), false));
+                lines.push(Line {
+                    name: name.clone(),
+                    tones: self.get_drive_tones(outputs, name, start, stop),
+                    is_flux: false,
+                });
             }
             for crosstalk in &self.wiring.crosstalk {
-                if crosstalk.transmon != *name {
-                    continue;
+                if crosstalk.transmon == *name {
+                    lines.push(Line {
+                        name: name.clone(),
+                        tones: self.get_crosstalk_tones(outputs, crosstalk, start, stop),
+                        is_flux: false,
+                    });
                 }
-                let mut tones = get_drive(&crosstalk.line);
-                for tone in &mut tones {
-                    for sample in &mut tone.envelope {
-                        *sample *= crosstalk.gain;
-                    }
-                    tone.phase = (tone.phase + crosstalk.phase / 360.0).rem_euclid(1.0);
-                }
-                lines.push((name.clone(), tones, false));
             }
         }
         for name in couplers {
-            let Some(line) = self.wiring.fluxes.get(name) else {
-                continue;
-            };
-            let tones = get_scaled(
-                outputs.get_tones(line.port.get_port(&self.clusters), start, stop),
-                &line.port,
-            );
-            let tones = match line.mixer_frequency {
-                Some(mixer) => tones
-                    .into_iter()
-                    .map(|tone| get_mixed_down(tone, mixer))
-                    .collect(),
-                None => tones,
-            };
-            lines.push((name.clone(), tones, true));
+            if let Some(line) = self.wiring.fluxes.get(name) {
+                lines.push(Line {
+                    name: name.clone(),
+                    tones: self.get_flux_tones(outputs, line, start, stop),
+                    is_flux: true,
+                });
+            }
         }
         lines
     }
+
+    /// A drive line's tones at the chip, the way its transmon turns by a set phase.
+    fn get_drive_tones(
+        &self,
+        outputs: &dyn Outputs,
+        line: &str,
+        start: i64,
+        stop: i64,
+    ) -> Vec<Tone> {
+        let drive = &self.wiring.drives[line];
+        let sent = outputs.get_tones(drive.get_port(&self.clusters), start, stop);
+        let mut tones = get_scaled(sent, drive);
+        let transmon = &self.chip.get_chip().transmons[line];
+        if transmon.phase_direction == PhaseDirection::Behind {
+            for tone in &mut tones {
+                tone.phase = (tone.phase - 2.0 * tone.set_phase).rem_euclid(1.0);
+            }
+        }
+        tones
+    }
+
+    /// The tones of another drive line as they reach a transmon by crosstalk.
+    fn get_crosstalk_tones(
+        &self,
+        outputs: &dyn Outputs,
+        crosstalk: &Crosstalk,
+        start: i64,
+        stop: i64,
+    ) -> Vec<Tone> {
+        let mut tones = self.get_drive_tones(outputs, &crosstalk.line, start, stop);
+        for tone in &mut tones {
+            for sample in &mut tone.envelope {
+                *sample *= crosstalk.gain;
+            }
+            // The crosstalk's phase is in degrees, a tone's in turns.
+            tone.phase = (tone.phase + crosstalk.phase / 360.0).rem_euclid(1.0);
+        }
+        tones
+    }
+
+    /// A flux line's tones at the chip, after its mixer if it has one.
+    fn get_flux_tones(
+        &self,
+        outputs: &dyn Outputs,
+        line: &FluxLine,
+        start: i64,
+        stop: i64,
+    ) -> Vec<Tone> {
+        let sent = outputs.get_tones(line.port.get_port(&self.clusters), start, stop);
+        let tones = get_scaled(sent, &line.port);
+        let Some(mixer) = line.mixer_frequency else {
+            return tones;
+        };
+        tones
+            .into_iter()
+            .map(|tone| get_mixed_down(tone, mixer))
+            .collect()
+    }
+}
+
+/// The cut tones of the lines that a cell has, each by the mode of its line.
+fn cut_lines(cell: &Cell, lines: &[Line], from: i64, to: i64) -> Vec<(usize, Cut)> {
+    let frame = cell.get_frame_frequency();
+    let mut played = Vec::new();
+    for line in lines {
+        let Some(mode) = cell.get_mode(&line.name) else {
+            continue;
+        };
+        let frame = if line.is_flux { None } else { Some(frame) };
+        for cut in get_cut(&line.tones, from, to, frame) {
+            played.push((mode, cut));
+        }
+    }
+    played
+}
+
+/// Plays a group's pulses from its last reading to a time, on the state that reading left. A
+/// wait before the first pulse is played on its own, and one of the mixtures it leaves drawn.
+fn play_from_reading(
+    mixtures: &mut SmallRng,
+    kept: &mut KeptCell,
+    before: &Dressed,
+    pulses: &[Pulse],
+    from: i64,
+    to: i64,
+) -> Dressed {
+    let start = match pulses.first() {
+        Some(pulse) => pulse.start,
+        None => to,
+    };
+    let is_waiting_first = from < start && start < to;
+    if !is_waiting_first {
+        return play_stretch(kept, before, pulses, from, to);
+    }
+    let mut waited = play_stretch(kept, before, &[], from, start);
+    let drawn = draw(mixtures, &get_populations(&waited));
+    keep_coherent(&mut waited, drawn);
+    play_stretch(kept, &waited, pulses, start, to)
 }
 
 /// Plays the pulses of a stretch between readings on the state the first reading left, and gives
@@ -160,79 +228,151 @@ pub(super) fn play_stretch(
     let binned = get_binned(&kept.cell, pulses);
     let pulses = &binned[..];
     let (key, references) = get_stretch_key(&kept.cell, pulses, from, to);
+    forget_if_full(kept, &key);
+    let factors = get_phase_factors(&kept.cell, &references);
+    let elements = get_held_elements(state);
+    // The stretch is borrowed from `kept.stretches` while `kept.cell` plays what it lacks.
+    let stretch = kept.stretches.entry(key).or_default();
+    let added = play_missing(
+        &mut kept.cell,
+        stretch,
+        &elements,
+        &factors,
+        pulses,
+        from,
+        to,
+    );
+    kept.operators += added;
+    let mut left = sum_operators(stretch, state, &elements, &factors);
+    if !references.is_empty() {
+        turn_back(&mut left, &factors);
+    }
+    let total: f64 = left.diagonal().iter().map(|value| value.re).sum();
+    left / Complex64::new(total, 0.0)
+}
+
+/// Forgets all the stretches of a cell if a new one would be one too many, or if they keep too
+/// many operators.
+fn forget_if_full(kept: &mut KeptCell, key: &StretchKey) {
     let size = kept.cell.get_size();
-    if (kept.stretches.len() >= MAX_STRETCHES && !kept.stretches.contains_key(&key))
-        || kept.operators * size * size > MAX_STRETCH_ELEMENTS
-    {
+    let is_new_one_too_many =
+        kept.stretches.len() >= MAX_STRETCHES && !kept.stretches.contains_key(key);
+    if is_new_one_too_many || kept.operators * size * size > MAX_STRETCH_ELEMENTS {
         kept.stretches.clear();
         kept.operators = 0;
     }
-    // The common phases turn each dressed state by its excitations, of all modes or of each.
-    let factors: Vec<Complex64> = (0..size)
-        .map(|index| {
-            let turns: f64 = references
-                .iter()
-                .map(|(group, phase)| {
-                    let excitations = if *group == usize::MAX {
-                        kept.cell.get_total(index)
-                    } else {
-                        kept.cell.get_level(index, *group)
-                    };
-                    phase * excitations as f64
-                })
-                .sum();
-            Complex64::cis(TAU * turns)
-        })
-        .collect();
-    // What they do to an element of what the stretch leaves of |k><l|.
-    let get_turn = |(first, second): (usize, usize), row: usize, column: usize| {
-        factors[first] * factors[second].conj() * factors[row].conj() * factors[column]
-    };
-    let elements: Vec<(usize, usize)> = (0..size)
-        .flat_map(|row| (row..size).map(move |column| (row, column)))
-        .filter(|(row, column)| {
-            let value = state[(*row, *column)];
-            if row == column {
+}
+
+/// How the common phases turn each dressed state: by its excitations, of all modes or of the
+/// mode of each phase.
+fn get_phase_factors(cell: &Cell, references: &BTreeMap<usize, f64>) -> Vec<Complex64> {
+    let mut factors = Vec::with_capacity(cell.get_size());
+    for index in 0..cell.get_size() {
+        let turns: f64 = references
+            .iter()
+            .map(|(group, phase)| {
+                let excitations = if *group == ALL_DRIVES {
+                    cell.get_total(index)
+                } else {
+                    cell.get_level(index, *group)
+                };
+                phase * excitations as f64
+            })
+            .sum();
+        factors.push(Complex64::cis(TAU * turns));
+    }
+    factors
+}
+
+/// The elements (row, column), row not after column, that a density matrix holds enough of to be
+/// played on.
+fn get_held_elements(state: &Dressed) -> Vec<(usize, usize)> {
+    let size = state.nrows();
+    let mut elements = Vec::new();
+    for row in 0..size {
+        for column in row..size {
+            let value = state[(row, column)];
+            let is_held = if row == column {
                 value.re > 0.0
             } else {
                 value.norm() > LEAST_COHERENCE
+            };
+            if is_held {
+                elements.push((row, column));
             }
-        })
-        .collect();
-    let stretch = kept.stretches.entry(key).or_default();
+        }
+    }
+    elements
+}
+
+/// What the common phases do to the element (row, column) of what a stretch leaves of |k><l|,
+/// where (k, l) is `operator`.
+fn get_turn(
+    factors: &[Complex64],
+    operator: (usize, usize),
+    row: usize,
+    column: usize,
+) -> Complex64 {
+    let (first, second) = operator;
+    factors[first] * factors[second].conj() * factors[row].conj() * factors[column]
+}
+
+/// Plays the pulses on the operators of `elements` that the stretch does not have yet, and keeps
+/// what each leaves, without the common phases. Gives how many it added.
+fn play_missing(
+    cell: &mut Cell,
+    stretch: &mut Stretch,
+    elements: &[(usize, usize)],
+    factors: &[Complex64],
+    pulses: &[Pulse],
+    from: i64,
+    to: i64,
+) -> usize {
     let unplayed: Vec<(usize, usize)> = elements
         .iter()
         .copied()
         .filter(|element| !stretch.contains_key(element))
         .collect();
-    if !unplayed.is_empty() {
-        let dressed = kept.cell.get_dressed();
-        let operators = States::from_fn(size * size, unplayed.len(), |element, column| {
-            let (first, second) = unplayed[column];
-            let value = dressed[(element / size, first)] * dressed[(element % size, second)];
-            Complex64::new(value, 0.0)
-        });
-        let dressed = dressed.map(|value| Complex64::new(value, 0.0));
-        let played = play_through(&mut kept.cell, &operators, pulses, from, to);
-        for (column, element) in unplayed.iter().enumerate() {
-            let bare = Dressed::from_fn(size, size, |row, other| {
-                played[(row * size + other, column)]
-            });
-            let mut left = dressed.transpose() * bare * &dressed;
-            for row in 0..size {
-                for other in 0..size {
-                    left[(row, other)] /= get_turn(*element, row, other);
-                }
-            }
-            stretch.insert(*element, left);
-        }
-        kept.operators += unplayed.len();
+    if unplayed.is_empty() {
+        return 0;
     }
-    // The sum over the elements, each operator turned by the common phases of its k and l, and
-    // then each element of the sum by those of its own.
+    let size = cell.get_size();
+    let dressed = cell.get_dressed();
+    let operators = States::from_fn(size * size, unplayed.len(), |element, column| {
+        let (first, second) = unplayed[column];
+        let value = dressed[(element / size, first)] * dressed[(element % size, second)];
+        Complex64::new(value, 0.0)
+    });
+    let dressed = dressed.map(|value| Complex64::new(value, 0.0));
+    let played = play_through(cell, &operators, pulses, from, to);
+    for (column, element) in unplayed.iter().enumerate() {
+        let bare = Dressed::from_fn(size, size, |row, other| {
+            played[(row * size + other, column)]
+        });
+        let mut left = dressed.transpose() * bare * &dressed;
+        for row in 0..size {
+            for other in 0..size {
+                left[(row, other)] /= get_turn(factors, *element, row, other);
+            }
+        }
+        stretch.insert(*element, left);
+    }
+    unplayed.len()
+}
+
+/// What a stretch does to a density matrix: the sum over its elements of what it does to each
+/// operator, turned by the common phases of its k and l. The lower triangle is the upper one's
+/// adjoint.
+fn sum_operators(
+    stretch: &Stretch,
+    state: &Dressed,
+    elements: &[(usize, usize)],
+    factors: &[Complex64],
+) -> Dressed {
+    let size = state.nrows();
     let mut populations = Dressed::zeros(size, size);
     let mut coherences = Dressed::zeros(size, size);
-    for (first, second) in elements {
+    for &(first, second) in elements {
         let weight = state[(first, second)] * factors[first] * factors[second].conj();
         let operator = &stretch[&(first, second)];
         let sum = if first == second {
@@ -244,16 +384,16 @@ pub(super) fn play_stretch(
             *sum += weight * value;
         }
     }
-    let mut left = populations + coherences.adjoint() + coherences;
-    if !references.is_empty() {
-        for row in 0..size {
-            for other in 0..size {
-                left[(row, other)] *= factors[row].conj() * factors[other];
-            }
+    populations + coherences.adjoint() + coherences
+}
+
+/// Turns each element of a density matrix by the common phases of its row and column.
+fn turn_back(state: &mut Dressed, factors: &[Complex64]) {
+    for row in 0..state.nrows() {
+        for column in 0..state.ncols() {
+            state[(row, column)] *= factors[row].conj() * factors[column];
         }
     }
-    let total: f64 = left.diagonal().iter().map(|value| value.re).sum();
-    left / Complex64::new(total, 0.0)
 }
 
 /// Pulses with each drive line's phase against the line the cell's drives are reckoned from
@@ -269,24 +409,26 @@ pub(super) fn get_binned<'a>(cell: &Cell, pulses: &[Pulse<'a>]) -> Vec<Pulse<'a>
         return pulses.to_vec();
     }
     let mut reference = None;
+    // By drive mode, how far its first pulse's phase is moved into its bin.
     let mut shifts: BTreeMap<usize, f64> = BTreeMap::new();
-    pulses
-        .iter()
-        .map(|pulse| {
-            if cell.is_coupler(pulse.mode) {
-                return *pulse;
-            }
-            let reference = *reference.get_or_insert(pulse.phase);
-            let shift = *shifts.entry(pulse.mode).or_insert_with(|| {
-                let offset = (pulse.phase - reference).rem_euclid(1.0);
-                cell.get_flux_phase(offset) - offset
-            });
-            Pulse {
-                phase: pulse.phase + shift,
-                ..*pulse
-            }
-        })
-        .collect()
+    let mut binned = Vec::with_capacity(pulses.len());
+    for pulse in pulses {
+        if cell.is_coupler(pulse.mode) {
+            binned.push(*pulse);
+            continue;
+        }
+        let reference = *reference.get_or_insert(pulse.phase);
+        // `entry`: works the shift out only for the first pulse of the mode.
+        let shift = *shifts.entry(pulse.mode).or_insert_with(|| {
+            let offset = (pulse.phase - reference).rem_euclid(1.0);
+            cell.get_flux_phase(offset) - offset
+        });
+        binned.push(Pulse {
+            phase: pulse.phase + shift,
+            ..*pulse
+        });
+    }
+    binned
 }
 
 /// What decides what a stretch between readings does to each operator of dressed states: its
@@ -301,30 +443,29 @@ pub(super) fn get_stretch_key(
     to: i64,
 ) -> (StretchKey, BTreeMap<usize, f64>) {
     let mut references: BTreeMap<usize, f64> = BTreeMap::new();
-    let parts = pulses
-        .iter()
-        .map(|pulse| {
-            let turns = if cell.is_coupler(pulse.mode) {
-                cell.get_flux_phase(pulse.phase)
+    let mut parts = Vec::with_capacity(pulses.len());
+    for pulse in pulses {
+        let turns = if cell.is_coupler(pulse.mode) {
+            cell.get_flux_phase(pulse.phase)
+        } else {
+            let group = if cell.is_each_number_kept() {
+                pulse.mode
             } else {
-                let group = if cell.is_each_number_kept() {
-                    pulse.mode
-                } else {
-                    usize::MAX
-                };
-                pulse.phase - *references.entry(group).or_insert(pulse.phase)
+                ALL_DRIVES
             };
-            let bins = (turns.rem_euclid(1.0) * STRETCH_PHASE_BINS).round() as u64
-                % STRETCH_PHASE_BINS as u64;
-            (
-                pulse.mode,
-                pulse.start - from,
-                get_digest(pulse.envelope),
-                pulse.frequency.round() as i64,
-                bins,
-            )
-        })
-        .collect();
+            // The first pulse of a group sets the phase the group is reckoned from.
+            pulse.phase - *references.entry(group).or_insert(pulse.phase)
+        };
+        let bins =
+            (turns.rem_euclid(1.0) * STRETCH_PHASE_BINS).round() as u64 % STRETCH_PHASE_BINS as u64;
+        parts.push((
+            pulse.mode,
+            pulse.start - from,
+            get_digest(pulse.envelope),
+            pulse.frequency.round() as i64,
+            bins,
+        ));
+    }
     ((to - from, parts), references)
 }
 
@@ -343,23 +484,30 @@ pub(super) fn play_through(
     let mut index = 0;
     while index < pulses.len() {
         let start = pulses[index].start;
-        let mut stop = pulses[index].get_stop();
-        let mut last = index + 1;
-        while last < pulses.len() && pulses[last].start < stop {
-            stop = stop.max(pulses[last].get_stop());
-            last += 1;
-        }
-        let cluster = &pulses[index..last];
+        let (end, stop) = find_overlap_end(pulses, index);
+        let overlapping = &pulses[index..end];
         states = cell.idle(&states, start - now);
-        states = if cluster.len() == 1 && !cell.is_coupler(cluster[0].mode) {
-            cell.play_tone(&states, &cluster[0])
+        states = if overlapping.len() == 1 && !cell.is_coupler(overlapping[0].mode) {
+            cell.play_tone(&states, &overlapping[0])
         } else {
-            cell.play_stepped(&states, cluster, start, stop)
+            cell.play_stepped(&states, overlapping, start, stop)
         };
         now = stop;
-        index = last;
+        index = end;
     }
     cell.idle(&states, to - now)
+}
+
+/// Of the pulses that overlap the one at an index, directly or through others: the index after
+/// the last of them, and when they end.
+fn find_overlap_end(pulses: &[Pulse], index: usize) -> (usize, i64) {
+    let mut stop = pulses[index].get_stop();
+    let mut end = index + 1;
+    while end < pulses.len() && pulses[end].start < stop {
+        stop = stop.max(pulses[end].get_stop());
+        end += 1;
+    }
+    (end, stop)
 }
 
 /// The tones of an output at the chip, scaled by the cable's gain.
@@ -391,8 +539,11 @@ pub(super) fn get_cut(tones: &[Tone], from: i64, to: i64, frame: Option<f64>) ->
         if envelope.is_empty() {
             continue;
         }
-        let phase = tone.phase + get_turns(tone.frequency, start - tone.start)
-            - frame.map_or(0.0, |frame| get_turns(frame, start));
+        let frame_turns = match frame {
+            Some(frame) => get_turns(frame, start),
+            None => 0.0,
+        };
+        let phase = tone.phase + get_turns(tone.frequency, start - tone.start) - frame_turns;
         cut.push((start, envelope.to_vec(), tone.frequency, phase));
     }
     cut

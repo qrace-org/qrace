@@ -167,6 +167,18 @@ impl Chip {
     ///
     /// A value is out of its range, or the names do not match.
     pub fn check(&self) -> Result<()> {
+        self.check_flux_phase_bins()?;
+        for (name, transmon) in &self.transmons {
+            transmon.check(&format!("transmon {name}"))?;
+        }
+        for (name, resonator) in &self.resonators {
+            resonator.check(&format!("resonator {name}"))?;
+        }
+        self.check_resonator_names()?;
+        self.check_couplers()
+    }
+
+    fn check_flux_phase_bins(&self) -> Result<()> {
         if let Some(bins) = self.flux_phase_bins
             && !(4..=1 << 20).contains(&bins)
         {
@@ -175,12 +187,11 @@ impl Chip {
                 1 << 20
             )));
         }
-        for (name, transmon) in &self.transmons {
-            transmon.check(&format!("transmon {name}"))?;
-        }
-        for (name, resonator) in &self.resonators {
-            resonator.check(&format!("resonator {name}"))?;
-        }
+        Ok(())
+    }
+
+    /// Requires a resonator for each transmon and a transmon for each resonator.
+    fn check_resonator_names(&self) -> Result<()> {
         let transmons: Vec<&String> = self.transmons.keys().collect();
         let resonators: Vec<&String> = self.resonators.keys().collect();
         if transmons != resonators {
@@ -188,11 +199,18 @@ impl Chip {
                 "the transmons {transmons:?} and the resonators {resonators:?} must be the same names"
             )));
         }
+        Ok(())
+    }
+
+    /// Requires each coupler's values and transmons, and no pair with two couplers.
+    fn check_couplers(&self) -> Result<()> {
         let mut pairs = BTreeMap::new();
         for (name, coupler) in &self.couplers {
             self.check_coupler(name, coupler)?;
             let mut pair = coupler.transmons.clone();
+            // Sorted, so that either order of the two is the same pair.
             pair.sort();
+            // `insert` gives the coupler the pair already had, if any.
             if let Some(other) = pairs.insert(pair, name) {
                 return Err(Error::new(format!(
                     "couplers {other} and {name} couple the same transmons; a pair has one coupler"
@@ -231,18 +249,8 @@ impl Transmon {
             ("t2", self.t2),
         ];
         check_positive(owner, &positive)?;
-        if !(self.anharmonicity < 0.0 && self.anharmonicity.is_finite()) {
-            return Err(Error::new(format!(
-                "the anharmonicity of {owner} is {}, and must be below 0",
-                self.anharmonicity
-            )));
-        }
-        if self.t2 > 2.0 * self.t1 {
-            return Err(Error::new(format!(
-                "the t2 of {owner}, {}, is longer than twice its t1, {}",
-                self.t2, self.t1
-            )));
-        }
+        check_anharmonicity(owner, self.anharmonicity)?;
+        check_dephasing(owner, self.t1, self.t2)?;
         if !(self.frequency_drift >= 0.0 && self.frequency_drift.is_finite()) {
             return Err(Error::new(format!(
                 "the frequency_drift of {owner} is {}, and must be at least 0",
@@ -293,34 +301,9 @@ impl Coupler {
     /// A value is out of its range.
     pub fn check_values(&self, owner: &str) -> Result<()> {
         check_positive(owner, &[("max_frequency", self.max_frequency)])?;
-        if !(self.anharmonicity < 0.0 && self.anharmonicity.is_finite()) {
-            return Err(Error::new(format!(
-                "the anharmonicity of {owner} is {}, and must be below 0",
-                self.anharmonicity
-            )));
-        }
-        let finite = [
-            ("direct_coupling", self.direct_coupling),
-            ("flux_offset", self.flux_offset),
-            ("flux_per_current", self.flux_per_current),
-        ];
-        if let Some((field, value)) = finite.iter().find(|(_, value)| !value.is_finite()) {
-            return Err(Error::new(format!(
-                "the {field} of {owner} is {value}, and must be a number"
-            )));
-        }
-        // A coupler that couples nothing, or a flux line that moves no flux, is a value left out.
-        let nonzero = [
-            ("couplings", self.couplings[0]),
-            ("couplings", self.couplings[1]),
-            ("flux_per_amplitude", self.flux_per_amplitude),
-        ];
-        if let Some((field, value)) = (nonzero.iter()).find(|(_, v)| !(v.is_finite() && *v != 0.0))
-        {
-            return Err(Error::new(format!(
-                "the {field} of {owner} is {value}, and must be a number other than 0"
-            )));
-        }
+        check_anharmonicity(owner, self.anharmonicity)?;
+        self.check_finite(owner)?;
+        self.check_nonzero(owner)?;
         if !(0.0..=1.0).contains(&self.asymmetry) {
             return Err(Error::new(format!(
                 "the asymmetry of {owner} is {}, and must be from 0 to 1",
@@ -333,16 +316,49 @@ impl Coupler {
                 "{owner} couples {first} to itself; a coupler couples two transmons"
             )));
         }
+        self.check_decay(owner)
+    }
+
+    fn check_finite(&self, owner: &str) -> Result<()> {
+        let finite = [
+            ("direct_coupling", self.direct_coupling),
+            ("flux_offset", self.flux_offset),
+            ("flux_per_current", self.flux_per_current),
+        ];
+        for (field, value) in finite {
+            if !value.is_finite() {
+                return Err(Error::new(format!(
+                    "the {field} of {owner} is {value}, and must be a number"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_nonzero(&self, owner: &str) -> Result<()> {
+        // A coupler that couples nothing, or a flux line that moves no flux, is a value left out.
+        let nonzero = [
+            ("couplings", self.couplings[0]),
+            ("couplings", self.couplings[1]),
+            ("flux_per_amplitude", self.flux_per_amplitude),
+        ];
+        for (field, value) in nonzero {
+            if !(value.is_finite() && value != 0.0) {
+                return Err(Error::new(format!(
+                    "the {field} of {owner} is {value}, and must be a number other than 0"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Requires a `t1` and a `t2` in range, or neither, for a coupler that does not decay.
+    fn check_decay(&self, owner: &str) -> Result<()> {
         match (self.t1, self.t2) {
             (None, None) => Ok(()),
             (Some(t1), Some(t2)) => {
                 check_positive(owner, &[("t1", t1), ("t2", t2)])?;
-                if t2 > 2.0 * t1 {
-                    return Err(Error::new(format!(
-                        "the t2 of {owner}, {t2}, is longer than twice its t1, {t1}"
-                    )));
-                }
-                Ok(())
+                check_dephasing(owner, t1, t2)
             }
             _ => Err(Error::new(format!(
                 "{owner} takes its t1 and t2 together, or neither"
@@ -353,6 +369,24 @@ impl Coupler {
 
 fn get_true() -> bool {
     true
+}
+
+fn check_anharmonicity(owner: &str, anharmonicity: f64) -> Result<()> {
+    if !(anharmonicity < 0.0 && anharmonicity.is_finite()) {
+        return Err(Error::new(format!(
+            "the anharmonicity of {owner} is {anharmonicity}, and must be below 0"
+        )));
+    }
+    Ok(())
+}
+
+fn check_dephasing(owner: &str, t1: f64, t2: f64) -> Result<()> {
+    if t2 > 2.0 * t1 {
+        return Err(Error::new(format!(
+            "the t2 of {owner}, {t2}, is longer than twice its t1, {t1}"
+        )));
+    }
+    Ok(())
 }
 
 fn check_positive(owner: &str, values: &[(&str, f64)]) -> Result<()> {
@@ -367,6 +401,8 @@ fn check_positive(owner: &str, values: &[(&str, f64)]) -> Result<()> {
 }
 
 /// Two values, refusing a list of more, which an array would take the first two of.
+///
+/// Generic over the values' type `T`; `'de` is serde's name for how long the text read from lives.
 fn deserialize_pair<'de, D, T>(deserializer: D) -> std::result::Result<[T; 2], D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -403,11 +439,14 @@ impl std::str::FromStr for Format {
 }
 
 /// Reads a file of JSON, YAML or TOML into a value, by its extension.
+///
+/// `for<'de>`: the value owns all it holds, so it can outlive the text it was read from.
 pub(crate) fn read_file<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
     let at = |error: &dyn std::fmt::Display| Error::new(format!("{}: {error}", path.display()));
     let text = std::fs::read_to_string(path).map_err(|error| at(&error))?;
-    let extension = path.extension().and_then(|extension| extension.to_str());
+    let extension = path.extension().unwrap_or_default();
     let format: Format = extension
+        .to_str()
         .unwrap_or_default()
         .parse()
         .map_err(|error| at(&error))?;

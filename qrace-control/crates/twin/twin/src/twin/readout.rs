@@ -10,7 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Reading the transmons out: what a feedline passes, and the levels a reading draws and\nleaves.
+//! Reading the transmons out: what a feedline passes, and the levels a reading draws and
+//! leaves.
 
 use num_complex::Complex64;
 use rand::Rng;
@@ -28,42 +29,54 @@ impl Twin {
     /// level it found; one before the last reading of its group, which a run does not ask for,
     /// the level of the reading before it.
     pub(super) fn read(&mut self, outputs: &dyn Outputs, name: &str, time: i64) -> Result<usize> {
-        if let Some(level) = self
-            .run
-            .readings
-            .get(name)
-            .and_then(|levels| levels.get(&time))
-        {
-            return Ok(*level);
+        if let Some(level) = self.get_reading(name, time) {
+            return Ok(level);
         }
         self.update_groups(outputs);
-        let index = self
-            .run
+        let index = self.get_group_index(name);
+        let level = self.find_level(outputs, index, name, time)?;
+        // `entry`: the readings of a transmon read for the first time are added.
+        let readings = self.run.readings.entry(name.to_owned()).or_default();
+        readings.insert(time, level);
+        Ok(level)
+    }
+
+    /// The level a transmon was found in at a time, if it was read then.
+    fn get_reading(&self, name: &str, time: i64) -> Option<usize> {
+        let levels = self.run.readings.get(name)?;
+        levels.get(&time).copied()
+    }
+
+    fn get_group_index(&self, name: &str) -> usize {
+        self.run
             .groups
             .iter()
             .position(|group| group.transmons.iter().any(|transmon| transmon == name))
-            .expect("each transmon is in a group");
+            .expect("each transmon is in a group")
+    }
+
+    /// The level of a transmon at a time it has not been read at, from the group of an index:
+    /// as the group has drawn it, or by a new reading.
+    fn find_level(
+        &mut self,
+        outputs: &dyn Outputs,
+        index: usize,
+        name: &str,
+        time: i64,
+    ) -> Result<usize> {
         let group = &self.run.groups[index];
-        let level = if let Some(levels) = group.levels.get(&time) {
+        if let Some(levels) = group.levels.get(&time) {
             let level = get_level(levels, name);
             if time == group.time {
                 self.condition(index, &[(name.to_owned(), level)])?;
             }
-            level
-        } else if time < group.time {
-            let readings = self.run.readings.get(name);
-            let before = readings.and_then(|levels| levels.range(..time).next_back());
-            before.map_or(0, |(_, level)| *level)
-        } else {
-            let levels = self.read_group(outputs, index, name, time)?;
-            get_level(&levels, name)
-        };
-        self.run
-            .readings
-            .entry(name.to_owned())
-            .or_default()
-            .insert(time, level);
-        Ok(level)
+            return Ok(level);
+        }
+        if time < group.time {
+            return Ok(self.get_last_level(name, time));
+        }
+        let levels = self.read_group(outputs, index, name, time)?;
+        Ok(get_level(&levels, name))
     }
 
     /// Reads a transmon of a group at a time: plays the group there, again through the readings
@@ -82,6 +95,16 @@ impl Twin {
         name: &str,
         time: i64,
     ) -> Result<Vec<(String, usize)>> {
+        self.replay_readings(outputs, index, time)?;
+        self.play_group(outputs, index, time)?;
+        self.condition_on_readings(index, time)?;
+        self.draw_reading(index, name, time)
+    }
+
+    /// Plays a group through the times before a time that it has yet to play again, each leaving
+    /// it as it found it.
+    fn replay_readings(&mut self, outputs: &dyn Outputs, index: usize, time: i64) -> Result<()> {
+        // Copied out, as playing the group changes it.
         let replayed: Vec<i64> = self.run.groups[index]
             .replayed
             .range(..time)
@@ -97,8 +120,17 @@ impl Twin {
         }
         let group = &mut self.run.groups[index];
         group.replayed.retain(|replayed| *replayed > time);
-        self.play_group(outputs, index, time)?;
-        self.condition_on_readings(index, time)?;
+        Ok(())
+    }
+
+    /// Draws one of the dressed states of a group played to a time, projects the group onto it,
+    /// and keeps and gives each transmon's level in it.
+    fn draw_reading(
+        &mut self,
+        index: usize,
+        name: &str,
+        time: i64,
+    ) -> Result<Vec<(String, usize)>> {
         let group = &mut self.run.groups[index];
         let state = group.state.as_mut().expect("the group is played");
         let drawn = draw(&mut self.random, &get_populations(state));
@@ -111,14 +143,7 @@ impl Twin {
             .into_iter()
             .map(|(name, level)| (name.to_owned(), level))
             .collect();
-        let modes: Vec<usize> = (0..cell.get_mode_count())
-            .filter(|mode| cell.is_coupler(*mode) || cell.get_mode(name) == Some(*mode))
-            .collect();
-        project(state, |other| {
-            modes
-                .iter()
-                .all(|mode| cell.get_level(other, *mode) == cell.get_level(drawn, *mode))
-        });
+        project_onto_drawn(cell, state, name, drawn);
         keep_coherent(state, drawn);
         group.levels.insert(time, levels.clone());
         Ok(levels)
@@ -127,14 +152,12 @@ impl Twin {
     /// Projects a group's state onto the levels its transmons were read in at a time, in the
     /// groups they were in before, where it was last played to.
     pub(super) fn condition_on_readings(&mut self, index: usize, time: i64) -> Result<()> {
-        let read: Vec<(String, usize)> = self.run.groups[index]
-            .transmons
-            .iter()
-            .filter_map(|name| {
-                let level = self.run.readings.get(name)?.get(&time)?;
-                Some((name.clone(), *level))
-            })
-            .collect();
+        let mut read = Vec::new();
+        for name in &self.run.groups[index].transmons {
+            if let Some(level) = self.get_reading(name, time) {
+                read.push((name.clone(), level));
+            }
+        }
         self.condition(index, &read)
     }
 
@@ -164,28 +187,20 @@ impl Twin {
             .iter()
             .map(|name| {
                 let resonator = &self.resonators[name];
-                sent.iter().any(|tone| {
-                    let amplitude = get_peak(&tone.envelope) * source;
-                    if amplitude == 0.0 {
-                        return false;
-                    }
-                    let ground = get_transmission(resonator, tone.frequency, 0, amplitude);
-                    (1..LEVELS).any(|level| {
-                        let passed = get_transmission(resonator, tone.frequency, level, amplitude);
-                        (passed - ground).norm() > LEAST_CONTRAST
-                    })
-                })
+                sent.iter().any(|tone| is_probing(resonator, tone, source))
             })
             .collect()
     }
 
-    /// The level a transmon was last read in before a time: its ground state if it was not.
+    /// The level a transmon was last read in up to a time: its ground state if it was not.
     pub(super) fn get_last_level(&self, name: &str, time: i64) -> usize {
-        self.run
-            .readings
-            .get(name)
-            .and_then(|levels| levels.range(..=time).next_back())
-            .map_or(0, |(_, level)| *level)
+        let Some(levels) = self.run.readings.get(name) else {
+            return 0;
+        };
+        match levels.range(..=time).next_back() {
+            Some((_, level)) => *level,
+            None => 0,
+        }
     }
 
     /// What comes back to a feedline's input of the tones its output sent, its transmons in their
@@ -201,64 +216,99 @@ impl Twin {
             .iter()
             .map(|name| &self.resonators[name])
             .collect();
-        let source = line.source.get_amplitude_gain();
-        let sink = line.sink.get_amplitude_gain();
-        let passed: Vec<Tone> = sent
-            .into_iter()
-            .map(|tone| {
-                // A pulse is mostly runs of equal samples: each run's transmission is worked
-                // out once.
-                let mut envelope = Vec::with_capacity(tone.envelope.len());
-                for run in tone.envelope.chunk_by(|first, second| first == second) {
-                    let at_chip = run[0] * source;
-                    let amplitude = at_chip.norm();
-                    let factor: Complex64 = resonators
-                        .iter()
-                        .zip(levels)
-                        .map(|(resonator, level)| {
-                            get_transmission(resonator, tone.frequency, *level, amplitude)
-                        })
-                        .product();
-                    envelope.resize(envelope.len() + run.len(), at_chip * factor * sink);
-                }
-                Tone {
-                    start: tone.start + line.delay,
-                    envelope,
-                    ..tone
-                }
-            })
-            .collect();
-        passed
+        sent.into_iter()
+            .map(|tone| get_passed_tone(line, &resonators, levels, tone))
+            .collect()
     }
+}
+
+/// Whether a tone, scaled by a gain on its way to the chip, comes back from a resonator
+/// differently for some level of its transmon than for the ground state.
+fn is_probing(resonator: &DressedResonator, tone: &Tone, gain: f64) -> bool {
+    let amplitude = get_peak(&tone.envelope) * gain;
+    if amplitude == 0.0 {
+        return false;
+    }
+    let ground = get_transmission(resonator, tone.frequency, 0, amplitude);
+    (1..LEVELS).any(|level| {
+        let passed = get_transmission(resonator, tone.frequency, level, amplitude);
+        (passed - ground).norm() > LEAST_CONTRAST
+    })
+}
+
+/// A tone as it comes back through the resonators of a feedline, its transmons in their levels.
+fn get_passed_tone(
+    line: &Feedline,
+    resonators: &[&DressedResonator],
+    levels: &[usize],
+    tone: Tone,
+) -> Tone {
+    let source = line.source.get_amplitude_gain();
+    let sink = line.sink.get_amplitude_gain();
+    // A pulse is mostly runs of equal samples: each run's transmission is worked out once.
+    let mut envelope = Vec::with_capacity(tone.envelope.len());
+    for run in tone.envelope.chunk_by(|first, second| first == second) {
+        let at_chip = run[0] * source;
+        let amplitude = at_chip.norm();
+        let factor: Complex64 = resonators
+            .iter()
+            .zip(levels)
+            .map(|(resonator, level)| {
+                get_transmission(resonator, tone.frequency, *level, amplitude)
+            })
+            .product();
+        envelope.resize(envelope.len() + run.len(), at_chip * factor * sink);
+    }
+    Tone {
+        start: tone.start + line.delay,
+        envelope,
+        ..tone
+    }
+}
+
+/// Projects a state of a cell onto the levels that the transmon read and the couplers have in the
+/// dressed state drawn.
+fn project_onto_drawn(cell: &Cell, state: &mut Dressed, name: &str, drawn: usize) {
+    let modes: Vec<usize> = (0..cell.get_mode_count())
+        .filter(|mode| cell.is_coupler(*mode) || cell.get_mode(name) == Some(*mode))
+        .collect();
+    project(state, |other| {
+        modes
+            .iter()
+            .all(|mode| cell.get_level(other, *mode) == cell.get_level(drawn, *mode))
+    });
 }
 
 /// The greatest magnitude of samples.
 pub(super) fn get_peak(samples: &[Complex64]) -> f64 {
-    samples
-        .iter()
-        .map(Complex64::norm_sqr)
-        .fold(0.0, f64::max)
-        .sqrt()
+    let mut greatest_squared = 0.0_f64;
+    for sample in samples {
+        greatest_squared = greatest_squared.max(sample.norm_sqr());
+    }
+    greatest_squared.sqrt()
 }
 
 pub(super) fn get_level(levels: &[(String, usize)], name: &str) -> usize {
-    levels
-        .iter()
-        .find(|(transmon, _)| transmon == name)
-        .map_or(0, |(_, level)| *level)
+    for (transmon, level) in levels {
+        if transmon == name {
+            return *level;
+        }
+    }
+    0
 }
 
 /// A group's state at its last reading: the state its cell rests in before the first.
 pub(super) fn get_group_state(group: &Group, cell: &Cell) -> Dressed {
-    group.state.clone().unwrap_or_else(|| {
-        let populations = cell.get_resting_populations();
-        Dressed::from_fn(populations.len(), populations.len(), |row, column| {
-            if row == column {
-                Complex64::new(populations[row], 0.0)
-            } else {
-                Complex64::ZERO
-            }
-        })
+    if let Some(state) = &group.state {
+        return state.clone();
+    }
+    let populations = cell.get_resting_populations();
+    Dressed::from_fn(populations.len(), populations.len(), |row, column| {
+        if row == column {
+            Complex64::new(populations[row], 0.0)
+        } else {
+            Complex64::ZERO
+        }
     })
 }
 
@@ -322,10 +372,12 @@ pub(super) fn project(state: &mut Dressed, is_kept: impl Fn(usize) -> bool) {
 /// cell's Hamiltonian, so what it leaves does not move between them as the cell idles, and the
 /// chance of the levels is what it keeps of the populations.
 pub(super) fn condition(cell: &Cell, state: &mut Dressed, read: &[(String, usize)]) {
-    let modes: Vec<(usize, usize)> = read
-        .iter()
-        .filter_map(|(name, level)| Some((cell.get_mode(name)?, *level)))
-        .collect();
+    let mut modes = Vec::new();
+    for (name, level) in read {
+        if let Some(mode) = cell.get_mode(name) {
+            modes.push((mode, *level));
+        }
+    }
     project(state, |index| {
         modes
             .iter()

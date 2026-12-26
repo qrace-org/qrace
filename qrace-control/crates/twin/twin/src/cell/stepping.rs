@@ -10,7 +10,10 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Pulses played by stepping through their unitaries: kept for each sample, and taken as a\nfunction of the phase where the same sample comes back.
+//! Pulses played by stepping through their unitaries: kept for each sample, and taken as a
+//! function of the phase where the same sample comes back.
+//!
+//! This file is written for speed first.
 
 use std::f64::consts::TAU;
 use std::sync::Arc;
@@ -20,9 +23,9 @@ use nalgebra::{DMatrix, SymmetricEigen};
 use num_complex::Complex64;
 
 use super::{
-    Cell, DAMPING_CHUNK, FLUX_CHUNK, InSample, MAX_FOLDED_BYTES, MIN_COEFFICIENT, Matrix, Pulse,
-    SAMPLE, SampleKey, States, TABLE_AFTER, TABLE_PHASES, TABLE_TOLERANCE, apply_sparse,
-    get_digest, get_turned_by, keep,
+    Cell, DAMPING_CHUNK, FLUX_CHUNK, FoldKey, InSample, MAX_FOLDED_BYTES, MIN_COEFFICIENT, Matrix,
+    Pulse, SAMPLE, SampleKey, Sparse, States, TABLE_AFTER, TABLE_PHASES, TABLE_TOLERANCE,
+    apply_sparse, get_digest, get_turned_by, keep,
 };
 use crate::flux::{get_coupler_frequency, get_steps_per_sample};
 
@@ -44,45 +47,9 @@ impl Cell {
         let steps = self.get_steps(pulses);
         let mut samples = Vec::with_capacity((stop - start) as usize);
         for time in start..stop {
-            let mut played: Vec<InSample> = (pulses.iter())
-                .filter_map(|pulse| {
-                    let index = usize::try_from(time - pulse.start).ok()?;
-                    let value = *pulse
-                        .envelope
-                        .get(index)
-                        .filter(|value| **value != Complex64::ZERO)?;
-                    let relative = if self.is_coupler(pulse.mode) {
-                        pulse.frequency
-                    } else {
-                        pulse.frequency - self.frame_frequency
-                    };
-                    let phase = pulse.phase + relative * index as f64 * SAMPLE;
-                    Some((pulse.mode, value, pulse.frequency, phase))
-                })
-                .collect();
-            played.sort_by_key(|(mode, ..)| *mode);
-            let fluxes = (played.iter())
-                .filter(|(mode, ..)| self.is_coupler(*mode))
-                .count();
-            let (phase, turn) = match (fluxes, played.as_slice()) {
-                (0, []) => (0.0, 0.0),
-                (1, [(.., phase)]) => (*phase, 0.0),
-                (0, [(.., phase)]) => (0.0, *phase),
-                (0, [(.., first), (.., second)]) => (second - first, *first),
-                _ => return None,
-            };
-            let key: SampleKey = (
-                steps,
-                (played.iter())
-                    .map(|(mode, value, frequency, _)| {
-                        (
-                            *mode,
-                            [value.re.to_bits(), value.im.to_bits()],
-                            frequency.to_bits(),
-                        )
-                    })
-                    .collect(),
-            );
+            let played = self.get_in_sample(pulses, time);
+            let (phase, turn) = self.split_phases(&played)?;
+            let key = get_sample_key(steps, &played);
             let unitary = self.get_sample(key, &played, phase.rem_euclid(1.0));
             samples.push(if turn == 0.0 {
                 unitary
@@ -90,16 +57,43 @@ impl Cell {
                 self.get_turned_unitary(&unitary, turn)
             });
         }
-        let chunks = (samples.chunks(chunk))
-            .map(|chunk| {
-                let mut net = chunk[0].clone();
-                for sample in &chunk[1..] {
-                    net = sample * net;
-                }
-                (chunk.len() as f64 * SAMPLE, net)
-            })
-            .collect();
-        Some(chunks)
+        Some(multiply_chunks(&samples, chunk))
+    }
+
+    /// What of the pulses is played in the sample at a time in ns, by mode, without silence.
+    fn get_in_sample(&self, pulses: &[Pulse], time: i64) -> Vec<InSample> {
+        let mut played: Vec<InSample> = Vec::new();
+        for pulse in pulses {
+            // Not of this pulse if before its start.
+            let Ok(index) = usize::try_from(time - pulse.start) else {
+                continue;
+            };
+            let Some(&value) = pulse.envelope.get(index) else {
+                continue;
+            };
+            if value == Complex64::ZERO {
+                continue;
+            }
+            let phase = pulse.phase + self.get_turning_frequency(pulse) * index as f64 * SAMPLE;
+            played.push((pulse.mode, value, pulse.frequency, phase));
+        }
+        played.sort_by_key(|(mode, ..)| *mode);
+        played
+    }
+
+    /// The phase a sample's unitary is a function of, and the phase the cell is then turned by,
+    /// in turns; none if the sample holds more than a flux pulse alone or two drives.
+    fn split_phases(&self, played: &[InSample]) -> Option<(f64, f64)> {
+        let fluxes = (played.iter())
+            .filter(|(mode, ..)| self.is_coupler(*mode))
+            .count();
+        match (fluxes, played) {
+            (0, []) => Some((0.0, 0.0)),
+            (1, [(.., phase)]) => Some((*phase, 0.0)),
+            (0, [(.., phase)]) => Some((0.0, *phase)),
+            (0, [(.., first), (.., second)]) => Some((second - first, *first)),
+            _ => None,
+        }
     }
 
     /// A flux pulse as one superoperator of the cell's states, its carrier phase rounded to a bin,
@@ -121,12 +115,32 @@ impl Cell {
             ..*pulse
         };
         let chunks = self.get_sampled_unitaries(&[rounded], 0, length, FLUX_CHUNK)?;
+        let dampings = self.get_chunk_dampings(&chunks)?;
+        // `Arc`: the cell keeps the matrix and the caller uses it, without a copy.
+        let fold = Arc::new(self.fold_chunks(&dampings, &chunks));
+        self.keep_fold(key, Arc::clone(&fold));
+        Some(fold)
+    }
+
+    /// The loss to apply around chunks of unitaries: before the first, then after each; none if
+    /// there is no chunk.
+    fn get_chunk_dampings(&mut self, chunks: &[(f64, Matrix)]) -> Option<Vec<Arc<Sparse>>> {
+        let (first, _) = chunks.first()?;
         let mut dampings = Vec::with_capacity(chunks.len() + 1);
-        dampings.push(self.get_damping(chunks.first()?.0 / 2.0));
+        dampings.push(self.get_damping(first / 2.0));
         for (index, (length, _)) in chunks.iter().enumerate() {
-            let next = chunks.get(index + 1).map_or(0.0, |(next, _)| *next);
+            let next = match chunks.get(index + 1) {
+                Some((next, _)) => *next,
+                None => 0.0,
+            };
             dampings.push(self.get_damping((length + next) / 2.0));
         }
+        Some(dampings)
+    }
+
+    /// Chunks of unitaries and the loss around them as one superoperator, its columns worked out
+    /// in parts on several threads.
+    fn fold_chunks(&self, dampings: &[Arc<Sparse>], chunks: &[(f64, Matrix)]) -> Matrix {
         let size = self.get_size();
         let elements = size * size;
         let totals = &self.totals;
@@ -153,29 +167,35 @@ impl Cell {
             fold.columns_mut(part * width, columns.ncols())
                 .copy_from(columns);
         }
-        let fold = Arc::new(fold);
-        let bytes = elements * elements * std::mem::size_of::<Complex64>();
+        fold
+    }
+
+    /// Keeps a folded flux pulse, forgetting all first if it would be past `MAX_FOLDED_BYTES`.
+    fn keep_fold(&mut self, key: FoldKey, fold: Arc<Matrix>) {
+        let bytes = fold.len() * std::mem::size_of::<Complex64>();
         if (self.folds.len() + 1) * bytes > MAX_FOLDED_BYTES {
             self.folds.clear();
         }
-        self.folds.insert(key, Arc::clone(&fold));
-        Some(fold)
+        self.folds.insert(key, fold);
     }
 
     /// How many steps a sample of pulses is played in: as many as the pulse whose frequency
     /// against the cell's frame, or of its carrier on a flux line, needs most.
     pub(super) fn get_steps(&self, pulses: &[Pulse]) -> usize {
         (pulses.iter())
-            .map(|pulse| {
-                let frequency = if self.is_coupler(pulse.mode) {
-                    pulse.frequency
-                } else {
-                    pulse.frequency - self.frame_frequency
-                };
-                get_steps_per_sample(frequency, SAMPLE)
-            })
+            .map(|pulse| get_steps_per_sample(self.get_turning_frequency(pulse), SAMPLE))
             .max()
             .unwrap_or(1)
+    }
+
+    /// The frequency a pulse's phase turns at, in Hz: its carrier's on a flux line, and against
+    /// the cell's frame on a drive line.
+    fn get_turning_frequency(&self, pulse: &Pulse) -> f64 {
+        if self.is_coupler(pulse.mode) {
+            pulse.frequency
+        } else {
+            pulse.frequency - self.frame_frequency
+        }
     }
 
     /// A unitary of the cell turned by a phase in turns, as the cell's frame turns it: `R U R'`,
@@ -216,16 +236,17 @@ impl Cell {
     pub(super) fn step_sample(&self, steps: usize, played: &[InSample], phase: f64) -> Matrix {
         let envelopes: Vec<[Complex64; 1]> = played.iter().map(|(_, value, ..)| [*value]).collect();
         let pulses: Vec<Pulse> = (played.iter().zip(&envelopes).enumerate())
-            .map(|(index, ((mode, _, frequency, _), envelope))| Pulse {
-                mode: *mode,
-                start: 0,
-                envelope,
-                frequency: *frequency,
-                phase: if index + 1 == played.len() && played.len() > 1 || self.is_coupler(*mode) {
-                    phase
-                } else {
-                    0.0
-                },
+            .map(|(index, ((mode, _, frequency, _), envelope))| {
+                // The phase is the flux carrier's, or the second drive's against the first's.
+                let is_second_drive = index + 1 == played.len() && played.len() > 1;
+                let takes_phase = is_second_drive || self.is_coupler(*mode);
+                Pulse {
+                    mode: *mode,
+                    start: 0,
+                    envelope,
+                    frequency: *frequency,
+                    phase: if takes_phase { phase } else { 0.0 },
+                }
             })
             .collect();
         let mut chunks = self.step_through(&pulses, 0, 1, steps);
@@ -244,10 +265,7 @@ impl Cell {
             let errors = get_mapped(count, |index| {
                 let phase = (index as f64 + 0.5) / count as f64;
                 let stepped = self.step_sample(steps, played, phase);
-                (fourier.get(phase) - stepped)
-                    .iter()
-                    .map(|entry| entry.norm())
-                    .fold(0.0, f64::max)
+                get_greatest_magnitude(&(fourier.get(phase) - stepped))
             });
             if errors.iter().all(|error| *error < TABLE_TOLERANCE) {
                 return SampleTable::Smooth(fourier);
@@ -309,16 +327,25 @@ impl Cell {
         pulses: &[Pulse],
         time: f64,
     ) -> Matrix {
+        let (signals, drives) = self.get_signals(pulses, time);
+        let mut hamiltonian = frame.clone();
+        self.add_flux_shifts(&mut hamiltonian, &signals);
+        self.add_drives(&mut hamiltonian, &drives);
+        hamiltonian
+    }
+
+    /// What the pulses put on each mode at a time in ns: the signal on a coupler's flux line,
+    /// and the drive on a transmon, in Hz.
+    fn get_signals(&self, pulses: &[Pulse], time: f64) -> (Vec<f64>, Vec<Complex64>) {
         let modes = self.modes.len();
         let mut signals = vec![0.0; modes];
         let mut drives = vec![Complex64::ZERO; modes];
         for pulse in pulses {
             let elapsed = time - pulse.start as f64;
-            let Some(value) = pulse
-                .envelope
-                .get(elapsed.floor() as usize)
-                .filter(|_| elapsed >= 0.0)
-            else {
+            if elapsed < 0.0 {
+                continue;
+            }
+            let Some(value) = pulse.envelope.get(elapsed.floor() as usize) else {
                 continue;
             };
             let seconds = elapsed * SAMPLE;
@@ -331,7 +358,11 @@ impl Cell {
                     value * Complex64::cis(TAU * turns) * self.rabi_frequencies[pulse.mode] / 2.0;
             }
         }
-        let mut hamiltonian = frame.clone();
+        (signals, drives)
+    }
+
+    /// Moves each coupler's frequency by what the signal on its flux line does to its flux.
+    fn add_flux_shifts(&self, hamiltonian: &mut Matrix, signals: &[f64]) {
         for (coupler, signal) in signals.iter().enumerate().skip(self.transmon_count) {
             if *signal == 0.0 {
                 continue;
@@ -344,14 +375,17 @@ impl Cell {
                 hamiltonian[(index, index)] += shift * state[coupler] as f64;
             }
         }
+    }
+
+    /// Adds the exchange of each driven mode with its drive.
+    fn add_drives(&self, hamiltonian: &mut Matrix, drives: &[Complex64]) {
         for (mode, drive) in drives.iter().enumerate() {
             if *drive == Complex64::ZERO {
                 continue;
             }
             let lowering = self.lowerings[mode].map(|value| Complex64::new(value, 0.0));
-            hamiltonian += lowering.transpose() * drive.conj() + lowering * *drive;
+            *hamiltonian += lowering.transpose() * drive.conj() + lowering * *drive;
         }
-        hamiltonian
     }
 
     /// The unitary of a Hamiltonian that keeps each number of excitations, over a step in
@@ -402,22 +436,7 @@ impl Fourier {
         let entries = (0..rows * columns)
             .filter(|entry| values.iter().any(|value| value[*entry] != Complex64::ZERO))
             .map(|entry| {
-                let mut coefficients: Vec<Complex64> = (0..count as i64)
-                    .map(|offset| {
-                        let frequency = lowest + offset;
-                        (values.iter().enumerate())
-                            .map(|(index, value)| {
-                                let root = (-(frequency * index as i64)).rem_euclid(count as i64);
-                                value[entry] * roots[root as usize]
-                            })
-                            .sum::<Complex64>()
-                            / count as f64
-                    })
-                    .collect();
-                if count.is_multiple_of(2) {
-                    coefficients[0] /= 2.0;
-                    coefficients.push(coefficients[0]);
-                }
+                let coefficients = get_coefficients(values, entry, lowest, &roots);
                 // The coefficients of the highest frequencies of a smooth function are far
                 // below what a matrix is told apart by.
                 let matters = |coefficient: &Complex64| coefficient.norm() > MIN_COEFFICIENT;
@@ -479,24 +498,31 @@ pub(super) fn get_unitary(hamiltonian: &Matrix, time: f64) -> Matrix {
         .map(|energy| Complex64::cis(-TAU * energy * time));
     let mut scaled = vectors.clone();
     for (column, phase) in phases.iter().enumerate() {
-        scaled.column_mut(column).scale_mut_complex(*phase);
+        for value in scaled.column_mut(column).iter_mut() {
+            *value *= *phase;
+        }
     }
     scaled * vectors.adjoint()
 }
 
 /// How many threads the work of a table is shared among.
 pub(super) fn get_threads() -> usize {
-    std::thread::available_parallelism().map_or(1, std::num::NonZero::get)
+    match std::thread::available_parallelism() {
+        Ok(threads) => threads.get(),
+        Err(_) => 1,
+    }
 }
 
 /// The results of a function of each index below a count, in order, from as many threads as
 /// there are cores.
 pub(super) fn get_mapped<T: Send>(count: usize, work: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    // `Send` and `Sync` let the results cross threads and the threads share `work`.
     let threads = get_threads().min(count);
     if threads <= 1 {
         return (0..count).map(work).collect();
     }
     let next = AtomicUsize::new(0);
+    // A scope's threads are joined before it ends, so they may borrow `work` and `next`.
     let mut results: Vec<(usize, T)> = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
             .map(|_| {
@@ -512,27 +538,77 @@ pub(super) fn get_mapped<T: Send>(count: usize, work: impl Fn(usize) -> T + Sync
                 })
             })
             .collect();
-        workers
-            .into_iter()
-            .flat_map(|worker| worker.join().expect("a worker of a table panicked"))
-            .collect()
+        let mut results = Vec::with_capacity(count);
+        for worker in workers {
+            results.extend(worker.join().expect("a worker of a table panicked"));
+        }
+        results
     });
     results.sort_by_key(|(index, _)| *index);
     results.into_iter().map(|(_, result)| result).collect()
 }
 
-trait ScaleComplex {
-    fn scale_mut_complex(&mut self, factor: Complex64);
+/// What tells a sample of pulses apart, but for their phases.
+fn get_sample_key(steps: usize, played: &[InSample]) -> SampleKey {
+    let parts = (played.iter())
+        .map(|(mode, value, frequency, _)| {
+            (
+                *mode,
+                [value.re.to_bits(), value.im.to_bits()],
+                frequency.to_bits(),
+            )
+        })
+        .collect();
+    (steps, parts)
 }
 
-impl<S: nalgebra::StorageMut<Complex64, nalgebra::Dyn, nalgebra::U1>> ScaleComplex
-    for nalgebra::Matrix<Complex64, nalgebra::Dyn, nalgebra::U1, S>
-{
-    fn scale_mut_complex(&mut self, factor: Complex64) {
-        for value in self.iter_mut() {
-            *value *= factor;
-        }
+/// The unitaries of samples multiplied into chunks of them, each with its length in seconds.
+fn multiply_chunks(samples: &[Matrix], chunk: usize) -> Vec<(f64, Matrix)> {
+    (samples.chunks(chunk))
+        .map(|chunk| {
+            let mut net = chunk[0].clone();
+            for sample in &chunk[1..] {
+                net = sample * net;
+            }
+            (chunk.len() as f64 * SAMPLE, net)
+        })
+        .collect()
+}
+
+fn get_greatest_magnitude(matrix: &Matrix) -> f64 {
+    let mut greatest = 0.0_f64;
+    for entry in matrix.iter() {
+        greatest = greatest.max(entry.norm());
     }
+    greatest
+}
+
+/// The Fourier coefficients of one entry of a matrix from its values at evenly spaced phases,
+/// from the lowest frequency up, with `roots` the unit roots at those phases.
+fn get_coefficients(
+    values: &[Matrix],
+    entry: usize,
+    lowest: i64,
+    roots: &[Complex64],
+) -> Vec<Complex64> {
+    let count = values.len();
+    let mut coefficients: Vec<Complex64> = (0..count as i64)
+        .map(|offset| {
+            let frequency = lowest + offset;
+            (values.iter().enumerate())
+                .map(|(index, value)| {
+                    let root = (-(frequency * index as i64)).rem_euclid(count as i64);
+                    value[entry] * roots[root as usize]
+                })
+                .sum::<Complex64>()
+                / count as f64
+        })
+        .collect();
+    if count.is_multiple_of(2) {
+        coefficients[0] /= 2.0;
+        coefficients.push(coefficients[0]);
+    }
+    coefficients
 }
 
 #[cfg(test)]

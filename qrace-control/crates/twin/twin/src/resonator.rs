@@ -85,7 +85,6 @@ pub(crate) fn get_dressed_resonator(
     couplers: &[ParkedCoupler],
 ) -> DressedResonator {
     let bare = resonator.bare_frequency;
-    let configured = get_configured_dips(resonator);
     let coupling = ((resonator.frequency - bare) * (bare - transmon.frequency))
         .abs()
         .sqrt();
@@ -93,27 +92,21 @@ pub(crate) fn get_dressed_resonator(
         return DressedResonator::from(*resonator);
     }
     let moved_dips = get_moved_dips(resonator, transmon, moved);
-    let crossings = couplers
-        .iter()
-        .filter(|coupler| coupler.frequency != coupler.offset_frequency)
-        .map(|coupler| {
-            let ratio = coupler.coupling / coupling;
-            let offset_frequencies =
-                get_pushed_frequencies(coupler, coupler.offset_frequency, transmon);
-            let exchanges = get_exchanges(ratio, &configured, bare);
-            Crossing {
-                frequencies: get_pushed_frequencies(coupler, coupler.frequency, moved),
-                couplings: get_exchanges(ratio, &moved_dips, bare),
-                offset_pushes: std::array::from_fn(|level| {
-                    get_push(
-                        exchanges[level].powi(2),
-                        configured[level] - offset_frequencies[level],
-                    )
-                }),
-                linewidth: coupler.linewidth.max(MIN_LINEWIDTH),
-            }
-        })
-        .collect();
+    let mut crossings = Vec::new();
+    for parked in couplers {
+        if parked.frequency == parked.offset_frequency {
+            continue;
+        }
+        let ratio = parked.coupling / coupling;
+        crossings.push(get_crossing(
+            parked,
+            ratio,
+            resonator,
+            transmon,
+            moved,
+            &moved_dips,
+        ));
+    }
     DressedResonator {
         resonator: *resonator,
         dips: moved_dips,
@@ -142,6 +135,34 @@ pub(crate) fn get_transmission(
         detuning += 2.0 * loaded / dip * (exchange + offset);
     }
     1.0 - (loaded / resonator.coupling_quality) / (1.0 + detuning)
+}
+
+/// How a coupler away from its flux offset crosses a resonator. `ratio` is of its coupling to
+/// the transmon to the resonator's.
+fn get_crossing(
+    coupler: &ParkedCoupler,
+    ratio: f64,
+    resonator: &Resonator,
+    transmon: &Transmon,
+    moved: &Transmon,
+    moved_dips: &[f64; LEVELS],
+) -> Crossing {
+    let bare = resonator.bare_frequency;
+    let configured = get_configured_dips(resonator);
+    let offset_frequencies = get_pushed_frequencies(coupler, coupler.offset_frequency, transmon);
+    let exchanges = get_exchanges(ratio, &configured, bare);
+    let offset_pushes = std::array::from_fn(|level| {
+        get_push(
+            exchanges[level].powi(2),
+            configured[level] - offset_frequencies[level],
+        )
+    });
+    Crossing {
+        frequencies: get_pushed_frequencies(coupler, coupler.frequency, moved),
+        couplings: get_exchanges(ratio, moved_dips, bare),
+        offset_pushes,
+        linewidth: coupler.linewidth.max(MIN_LINEWIDTH),
+    }
 }
 
 /// The dips the chip gives a resonator, by its transmon's level.

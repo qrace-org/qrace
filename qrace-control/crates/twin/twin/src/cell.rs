@@ -36,7 +36,8 @@ use num_complex::Complex64;
 use self::digests::get_runs;
 pub(crate) use self::digests::{get_bits, get_digest};
 use self::hamiltonian::{
-    check_modes, get_basis, get_collapses, get_differences, get_dressed, get_lowering,
+    StaticPair, check_modes, get_basis, get_blocks, get_coherences, get_collapses, get_differences,
+    get_dressed, get_lowering,
 };
 pub(crate) use self::hamiltonian::{get_parked_energies, get_static_energies};
 use self::loss::{apply_blocked, apply_sparse, get_liouvillian, get_turned, get_turned_by};
@@ -132,7 +133,7 @@ impl Pulse<'_> {
 
 /// What a drive tone does: its superoperator, or the unitary of a nanosecond of each run of its
 /// equal samples and the run's length.
-enum Played {
+enum ToneEffect {
     Exact(Matrix),
     Stepped(Vec<(Matrix, usize)>),
 }
@@ -166,7 +167,7 @@ pub(crate) struct Cell {
     /// `Arc` in the maps below: a caller keeps using a matrix while the cell, which is
     /// changed to work out others, holds on to it too, and no copy of it is made.
     dampings: HashMap<i64, Arc<Sparse>>,
-    tones: HashMap<ToneKey, Played>,
+    tones: HashMap<ToneKey, ToneEffect>,
     pulses: HashMap<PulsesKey, Vec<(f64, Matrix)>>,
     samples: HashMap<SampleKey, SampleTable>,
     /// How many bins a turn of a flux pulse's carrier phase is rounded to, if it is.
@@ -184,11 +185,7 @@ impl Cell {
         couplers: &[(String, Coupler, f64)],
         statics: &[([String; 2], [[f64; LEVELS]; LEVELS])],
     ) -> Result<Self> {
-        let modes: Vec<String> = transmons
-            .iter()
-            .map(|(name, _)| name.clone())
-            .chain(couplers.iter().map(|(name, _, _)| name.clone()))
-            .collect();
+        let modes = get_mode_names(transmons, couplers);
         check_modes(&modes, transmons.len(), couplers)?;
         let basis = get_basis(modes.len(), MAX_EXCITATIONS);
         let totals: Vec<usize> = basis.iter().map(|state| state.iter().sum()).collect();
@@ -196,21 +193,7 @@ impl Cell {
             .map(|mode| get_lowering(&basis, mode))
             .collect();
         let size = basis.len();
-        let differences = get_differences(&totals);
-        let coherences = (0..size * size)
-            .map(|element| totals[element / size] as f64 - totals[element % size] as f64)
-            .collect();
-        let most = totals.iter().copied().max().unwrap_or(0);
-        let blocks = (0..=most)
-            .map(|total| (0..size).filter(|index| totals[*index] == total).collect())
-            .collect();
-        let mode_index = |name: &str| modes.iter().position(|mode| mode == name);
-        let statics = statics
-            .iter()
-            .filter_map(|(pair, energies)| {
-                Some(([mode_index(&pair[0])?, mode_index(&pair[1])?], *energies))
-            })
-            .collect();
+        let statics = find_static_pairs(&modes, statics);
         let mut cell = Self {
             transmon_count: transmons.len(),
             couplers: couplers
@@ -218,24 +201,13 @@ impl Cell {
                 .map(|(_, coupler, _)| coupler.clone())
                 .collect(),
             fluxes: couplers.iter().map(|(_, _, flux)| *flux).collect(),
-            rabi_frequencies: transmons
-                .iter()
-                .map(|(_, transmon)| transmon.rabi_frequency)
-                .chain(couplers.iter().map(|_| 0.0))
-                .collect(),
-            frame_frequency: transmons
-                .iter()
-                .map(|(_, transmon)| transmon.frequency)
-                .sum::<f64>()
-                / transmons.len() as f64,
+            rabi_frequencies: get_rabi_frequencies(transmons, couplers.len()),
+            frame_frequency: get_mean_frequency(transmons),
             collapses: get_collapses(transmons, couplers, &lowerings),
-            ratios: transmons
-                .iter()
-                .map(|(_, transmon)| {
-                    transmon.residual_population / (1.0 - transmon.residual_population)
-                })
-                .chain(couplers.iter().map(|_| 0.0))
-                .collect(),
+            ratios: get_bath_ratios(transmons, couplers.len()),
+            differences: get_differences(&totals),
+            coherences: get_coherences(&totals),
+            blocks: get_blocks(&totals),
             modes,
             basis,
             totals,
@@ -243,9 +215,6 @@ impl Cell {
             hamiltonian: DMatrix::zeros(size, size),
             dressed: DMatrix::identity(size, size),
             is_each_number_kept: true,
-            differences,
-            coherences,
-            blocks,
             idles: HashMap::new(),
             dampings: HashMap::new(),
             tones: HashMap::new(),
@@ -254,14 +223,19 @@ impl Cell {
             flux_bins: None,
             folds: HashMap::new(),
         };
-        let bare = cell.fit_bare(transmons, &statics);
-        let fluxes = cell.fluxes.clone();
-        cell.hamiltonian = cell.get_hamiltonian(&bare, &fluxes, &statics);
-        cell.dressed = get_dressed(&cell.hamiltonian);
-        cell.is_each_number_kept = (0..size).all(|row| {
-            (0..size).all(|column| row == column || cell.hamiltonian[(row, column)] == 0.0)
-        });
+        cell.fit_hamiltonian(transmons, &statics);
         Ok(cell)
+    }
+
+    /// Sets the Hamiltonian that gives the transmons their frequencies, and its dressed states.
+    fn fit_hamiltonian(&mut self, transmons: &[(String, Transmon)], statics: &[StaticPair]) {
+        let bare = self.fit_bare(transmons, statics);
+        self.hamiltonian = self.get_hamiltonian(&bare, &self.fluxes, statics);
+        self.dressed = get_dressed(&self.hamiltonian);
+        let size = self.get_size();
+        self.is_each_number_kept = (0..size).all(|row| {
+            (0..size).all(|column| row == column || self.hamiltonian[(row, column)] == 0.0)
+        });
     }
 
     /// Rounds a flux pulse's carrier phase to a number of bins a turn, and plays each pulse at a
@@ -350,19 +324,7 @@ impl Cell {
         let weights: Vec<f64> = self
             .basis
             .iter()
-            .map(|levels| {
-                levels
-                    .iter()
-                    .zip(&self.ratios)
-                    .map(|(level, ratio)| {
-                        if *level == 0 {
-                            1.0
-                        } else {
-                            ratio.powi(*level as i32)
-                        }
-                    })
-                    .product()
-            })
+            .map(|levels| get_weight(levels, &self.ratios))
             .collect();
         let total: f64 = weights.iter().sum();
         weights.iter().map(|weight| weight / total).collect()
@@ -401,24 +363,30 @@ impl Cell {
             pulse.frequency.round() as i64,
         );
         if !self.tones.contains_key(&key) {
-            let played = self.get_played(pulse.mode, pulse.envelope, pulse.frequency);
-            keep(&mut self.tones, key.clone(), played);
+            let effect = self.get_tone_effect(pulse.mode, pulse.envelope, pulse.frequency);
+            keep(&mut self.tones, key.clone(), effect);
         }
         let turns = (pulse.frequency - self.frame_frequency) * pulse.envelope.len() as f64 * SAMPLE
             + pulse.phase;
-        let mut states = get_turned(states, &self.coherences, pulse.phase);
-        states = match &self.tones[&key] {
-            Played::Exact(propagator) => propagator * states,
-            Played::Stepped(runs) => {
+        let turned = get_turned(states, &self.coherences, pulse.phase);
+        let played = match &self.tones[&key] {
+            ToneEffect::Exact(propagator) => propagator * turned,
+            ToneEffect::Stepped(runs) => {
+                // A copy, as playing changes the cell that keeps the runs.
                 let runs: Vec<(Matrix, usize)> = runs.clone();
-                let steps = runs
-                    .iter()
-                    .flat_map(|(unitary, length)| std::iter::repeat_n(unitary, *length));
-                let steps: Vec<(f64, &Matrix)> = steps.map(|unitary| (SAMPLE, unitary)).collect();
-                self.play_damped(&states, &steps)
+                self.play_runs(&turned, &runs)
             }
         };
-        get_turned(&states, &self.coherences, -turns)
+        get_turned(&played, &self.coherences, -turns)
+    }
+
+    /// Plays the runs of a stepped tone, a nanosecond at a time.
+    fn play_runs(&mut self, states: &States, runs: &[(Matrix, usize)]) -> States {
+        let mut steps: Vec<(f64, &Matrix)> = Vec::new();
+        for (unitary, length) in runs {
+            steps.extend(std::iter::repeat_n((SAMPLE, unitary), *length));
+        }
+        self.play_damped(states, &steps)
     }
 
     /// Plays pulses that overlap, or a flux pulse, from a start to a stop in ns, a step at a
@@ -431,45 +399,32 @@ impl Cell {
         start: i64,
         stop: i64,
     ) -> States {
-        if let [pulse] = pulses
-            && self.flux_bins.is_some()
-            && self.is_coupler(pulse.mode)
-            && let Some(fold) = self.get_folded(pulse, stop - start)
-        {
+        if let Some(fold) = self.get_lone_flux_fold(pulses, stop - start) {
+            // `fold` is shared with the cell (`Arc`): `&*fold` is the matrix in it.
             return &*fold * states;
         }
         if let Some(chunks) = self.get_sampled_unitaries(pulses, start, stop, DAMPING_CHUNK) {
-            let chunks: Vec<(f64, &Matrix)> = chunks
-                .iter()
-                .map(|(length, unitary)| (*length, unitary))
-                .collect();
-            return self.play_damped(states, &chunks);
+            return self.play_damped(states, &borrow_unitaries(&chunks));
         }
-        let key = (
-            stop - start,
-            pulses
-                .iter()
-                .map(|pulse| {
-                    (
-                        pulse.mode,
-                        pulse.start - start,
-                        get_bits(pulse.envelope),
-                        pulse.frequency.to_bits(),
-                        pulse.phase.rem_euclid(1.0).to_bits(),
-                    )
-                })
-                .collect(),
-        );
+        let key = get_pulses_key(pulses, start, stop);
         if !self.pulses.contains_key(&key) {
             let chunks = self.get_stepped_unitaries(pulses, start, stop);
             keep(&mut self.pulses, key.clone(), chunks);
         }
+        // A copy, as playing changes the cell that keeps the chunks.
         let chunks: Vec<(f64, Matrix)> = self.pulses[&key].clone();
-        let chunks: Vec<(f64, &Matrix)> = chunks
-            .iter()
-            .map(|(length, unitary)| (*length, unitary))
-            .collect();
-        self.play_damped(states, &chunks)
+        self.play_damped(states, &borrow_unitaries(&chunks))
+    }
+
+    /// The folded superoperator of pulses that are a flux pulse alone, if the cell folds them.
+    fn get_lone_flux_fold(&mut self, pulses: &[Pulse], length: i64) -> Option<Arc<Matrix>> {
+        let [pulse] = pulses else {
+            return None;
+        };
+        if self.flux_bins.is_none() || !self.is_coupler(pulse.mode) {
+            return None;
+        }
+        self.get_folded(pulse, length)
     }
 
     /// Plays unitaries, each its length in seconds, each between halves of the cell's loss over
@@ -482,7 +437,10 @@ impl Cell {
         for (index, (length, unitary)) in chunks.iter().enumerate() {
             states = get_turned_by(&states, unitary, &self.totals);
             // The halves of the loss of neighbouring chunks are applied at once.
-            let next = chunks.get(index + 1).map_or(0.0, |(next, _)| *next);
+            let next = match chunks.get(index + 1) {
+                Some((next, _)) => *next,
+                None => 0.0,
+            };
             let damping = self.get_damping((length + next) / 2.0);
             states = apply_sparse(&damping, &states);
         }
@@ -539,7 +497,7 @@ impl Cell {
             .collect()
     }
 
-    fn get_played(&self, mode: usize, envelope: &[Complex64], frequency: f64) -> Played {
+    fn get_tone_effect(&self, mode: usize, envelope: &[Complex64], frequency: f64) -> ToneEffect {
         let frame = self.get_frame_hamiltonian(frequency);
         let lowering = self.lowerings[mode].map(|value| Complex64::new(value, 0.0));
         let raising = lowering.transpose();
@@ -557,9 +515,9 @@ impl Cell {
                 propagator =
                     (liouvillian * Complex64::new(length as f64 * SAMPLE, 0.0)).exp() * propagator;
             }
-            Played::Exact(propagator)
+            ToneEffect::Exact(propagator)
         } else {
-            Played::Stepped(
+            ToneEffect::Stepped(
                 runs.into_iter()
                     .map(|(value, length)| (get_unitary(&get_hamiltonian(value), SAMPLE), length))
                     .collect(),
@@ -568,7 +526,106 @@ impl Cell {
     }
 }
 
-/// Keeps a value by its key, forgetting all once there are too many.
+/// The names of the modes: the transmons, then the couplers.
+fn get_mode_names(
+    transmons: &[(String, Transmon)],
+    couplers: &[(String, Coupler, f64)],
+) -> Vec<String> {
+    let mut names = Vec::new();
+    for (name, _) in transmons {
+        names.push(name.clone());
+    }
+    for (name, _, _) in couplers {
+        names.push(name.clone());
+    }
+    names
+}
+
+/// The static energies of pairs of transmons by their modes, leaving out pairs not of the cell.
+fn find_static_pairs(
+    modes: &[String],
+    statics: &[([String; 2], [[f64; LEVELS]; LEVELS])],
+) -> Vec<StaticPair> {
+    let find_mode = |name: &str| modes.iter().position(|mode| mode == name);
+    let mut pairs = Vec::new();
+    for ([first, second], energies) in statics {
+        if let (Some(first), Some(second)) = (find_mode(first), find_mode(second)) {
+            pairs.push(([first, second], *energies));
+        }
+    }
+    pairs
+}
+
+/// The Rabi frequency of each mode: 0 for a coupler, which is not driven.
+fn get_rabi_frequencies(transmons: &[(String, Transmon)], coupler_count: usize) -> Vec<f64> {
+    transmons
+        .iter()
+        .map(|(_, transmon)| transmon.rabi_frequency)
+        .chain(std::iter::repeat_n(0.0, coupler_count))
+        .collect()
+}
+
+fn get_mean_frequency(transmons: &[(String, Transmon)]) -> f64 {
+    let total: f64 = transmons
+        .iter()
+        .map(|(_, transmon)| transmon.frequency)
+        .sum();
+    total / transmons.len() as f64
+}
+
+/// The `ratios` of the modes: of the transmons by their residual populations, and 0 for the
+/// couplers.
+fn get_bath_ratios(transmons: &[(String, Transmon)], coupler_count: usize) -> Vec<f64> {
+    transmons
+        .iter()
+        .map(|(_, transmon)| transmon.residual_population / (1.0 - transmon.residual_population))
+        .chain(std::iter::repeat_n(0.0, coupler_count))
+        .collect()
+}
+
+/// The weight of a basis state in what the baths leave: the product, over the modes, of each
+/// mode's ratio once for each of its levels.
+fn get_weight(levels: &[usize], ratios: &[f64]) -> f64 {
+    levels
+        .iter()
+        .zip(ratios)
+        .map(|(level, ratio)| {
+            if *level == 0 {
+                1.0
+            } else {
+                ratio.powi(*level as i32)
+            }
+        })
+        .product()
+}
+
+/// What tells stepped pulses apart, each placed from the start.
+fn get_pulses_key(pulses: &[Pulse], start: i64, stop: i64) -> PulsesKey {
+    let parts = pulses
+        .iter()
+        .map(|pulse| {
+            (
+                pulse.mode,
+                pulse.start - start,
+                get_bits(pulse.envelope),
+                pulse.frequency.to_bits(),
+                pulse.phase.rem_euclid(1.0).to_bits(),
+            )
+        })
+        .collect();
+    (stop - start, parts)
+}
+
+/// Chunks of unitaries as `play_damped` takes them, borrowing each rather than copying it.
+fn borrow_unitaries(chunks: &[(f64, Matrix)]) -> Vec<(f64, &Matrix)> {
+    chunks
+        .iter()
+        .map(|(length, unitary)| (*length, unitary))
+        .collect()
+}
+
+/// Keeps a value by its key, forgetting all once there are too many. Generic over the key `K`
+/// and value `V`, for any of the cell's maps.
 fn keep<K: std::hash::Hash + Eq, V>(kept: &mut HashMap<K, V>, key: K, value: V) {
     if kept.len() >= MAX_KEPT {
         kept.clear();

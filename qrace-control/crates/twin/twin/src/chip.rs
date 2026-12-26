@@ -40,9 +40,17 @@ pub(crate) type Stretch = HashMap<(usize, usize), DMatrix<Complex64>>;
 /// Its length, and each pulse's line, start, the digest of its samples, frequency and phase.
 pub(crate) type StretchKey = (i64, Vec<(usize, i64, [u64; 2], i64, u64)>);
 
-/// The transmons of a cell, its couplers whose flux lines play, those parked between its
-/// transmons, and those parked anywhere, which move its transmons.
-type CellKey = (Vec<String>, Vec<String>, Vec<String>, Vec<String>);
+/// What tells a cell apart.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct CellKey {
+    transmons: Vec<String>,
+    /// The couplers whose flux lines play, which are modes of the cell.
+    played: Vec<String>,
+    /// The couplers parked between its transmons.
+    statics: Vec<String>,
+    /// The couplers parked anywhere, which move its transmons.
+    parked: Vec<String>,
+}
 
 /// A cell, and the stretches it has played.
 pub(crate) struct KeptCell {
@@ -115,20 +123,7 @@ impl TwinChip {
     /// the order of the transmons.
     pub(crate) fn get_groups(&self, links: &BTreeSet<String>) -> Vec<(Vec<String>, Vec<String>)> {
         let names: Vec<&String> = self.chip.transmons.keys().collect();
-        let mut group_of: Vec<usize> = (0..names.len()).collect();
-        let index = |name: &String| names.iter().position(|other| *other == name);
-        for link in links {
-            let [first, second] = &self.chip.couplers[link].transmons;
-            let (Some(first), Some(second)) = (index(first), index(second)) else {
-                continue;
-            };
-            let (keep, merge) = (group_of[first], group_of[second]);
-            for group in &mut group_of {
-                if *group == merge {
-                    *group = keep;
-                }
-            }
-        }
+        let group_of = self.join_linked(&names, links);
         let mut groups: Vec<(Vec<String>, Vec<String>)> = Vec::new();
         let mut seen = Vec::new();
         for group in &group_of {
@@ -150,6 +145,25 @@ impl TwinChip {
         groups
     }
 
+    /// A number for the group of each transmon, the same for those that linking couplers join.
+    fn join_linked(&self, names: &[&String], links: &BTreeSet<String>) -> Vec<usize> {
+        let mut group_of: Vec<usize> = (0..names.len()).collect();
+        let find_index = |name: &String| names.iter().position(|other| *other == name);
+        for link in links {
+            let [first, second] = &self.chip.couplers[link].transmons;
+            let (Some(first), Some(second)) = (find_index(first), find_index(second)) else {
+                continue;
+            };
+            let (keep, merge) = (group_of[first], group_of[second]);
+            for group in &mut group_of {
+                if *group == merge {
+                    *group = keep;
+                }
+            }
+        }
+        group_of
+    }
+
     /// The cell of transmons, of the couplers that join them those whose flux lines play its
     /// modes and the rest static.
     pub(crate) fn get_cell(
@@ -158,62 +172,69 @@ impl TwinChip {
         couplers: &[String],
         active: &BTreeSet<String>,
     ) -> Result<&mut KeptCell> {
-        let modes: Vec<String> = couplers
+        let key = self.get_cell_key(transmons, couplers, active);
+        if !self.cells.contains_key(&key) {
+            let cell = self.make_cell(&key)?;
+            let kept = KeptCell {
+                cell,
+                stretches: HashMap::new(),
+                operators: 0,
+            };
+            self.cells.insert(key.clone(), kept);
+        }
+        Ok(self.cells.get_mut(&key).expect("the cell was just kept"))
+    }
+
+    fn get_cell_key(
+        &self,
+        transmons: &[String],
+        couplers: &[String],
+        active: &BTreeSet<String>,
+    ) -> CellKey {
+        let played = couplers
             .iter()
             .filter(|name| active.contains(*name))
             .cloned()
             .collect();
-        let statics: Vec<String> = couplers
+        let statics = couplers
             .iter()
             .filter(|name| !active.contains(*name))
             .cloned()
             .collect();
-        let parked: Vec<String> = self
+        let parked = self
             .chip
             .couplers
             .keys()
             .filter(|name| !active.contains(*name))
             .cloned()
             .collect();
-        let key = (transmons.to_vec(), modes, statics, parked);
-        if !self.cells.contains_key(&key) {
-            let (_, modes, statics, parked) = &key;
-            let shifted = transmons
-                .iter()
-                .map(|name| Ok((name.clone(), self.get_shifted(name, parked)?)))
-                .collect::<Result<Vec<_>>>()?;
-            let couplers: Vec<_> = modes
-                .iter()
-                .map(|name| {
-                    (
-                        name.clone(),
-                        self.chip.couplers[name].clone(),
-                        self.get_flux(name),
-                    )
-                })
-                .collect();
-            let energies = statics
-                .iter()
-                .map(|name| {
-                    let parked = self.get_parked_energies(name, None)?;
-                    Ok((
-                        self.chip.couplers[name].transmons.clone(),
-                        get_static_energies(&parked),
-                    ))
-                })
-                .collect::<Result<Vec<_>>>()?;
-            let mut cell = Cell::new(&shifted, &couplers, &energies)?;
-            cell.set_flux_bins(self.chip.flux_phase_bins);
-            self.cells.insert(
-                key.clone(),
-                KeptCell {
-                    cell,
-                    stretches: HashMap::new(),
-                    operators: 0,
-                },
-            );
+        CellKey {
+            transmons: transmons.to_vec(),
+            played,
+            statics,
+            parked,
         }
-        Ok(self.cells.get_mut(&key).expect("the cell was just kept"))
+    }
+
+    fn make_cell(&mut self, key: &CellKey) -> Result<Cell> {
+        let mut transmons = Vec::new();
+        for name in &key.transmons {
+            transmons.push((name.clone(), self.get_shifted(name, &key.parked)?));
+        }
+        let mut couplers = Vec::new();
+        for name in &key.played {
+            let coupler = self.chip.couplers[name].clone();
+            couplers.push((name.clone(), coupler, self.get_flux(name)));
+        }
+        let mut statics = Vec::new();
+        for name in &key.statics {
+            let parked = self.get_parked_energies(name, None)?;
+            let pair = self.chip.couplers[name].transmons.clone();
+            statics.push((pair, get_static_energies(&parked)));
+        }
+        let mut cell = Cell::new(&transmons, &couplers, &statics)?;
+        cell.set_flux_bins(self.chip.flux_phase_bins);
+        Ok(cell)
     }
 
     /// A transmon's resonator as the transmon and its couplers' currents leave it, a coupler
@@ -221,13 +242,7 @@ impl TwinChip {
     pub(crate) fn get_resonator(&mut self, name: &str) -> Result<DressedResonator> {
         let resonator = self.chip.resonators[name];
         let transmon = self.chip.transmons[name];
-        let parked: Vec<String> = self
-            .chip
-            .couplers
-            .iter()
-            .filter(|(_, coupler)| coupler.transmons.iter().any(|transmon| transmon == name))
-            .map(|(coupler, _)| coupler.clone())
-            .collect();
+        let parked = self.get_couplers_of(name);
         if parked.is_empty() {
             return Ok(DressedResonator::from(resonator));
         }
@@ -241,18 +256,32 @@ impl TwinChip {
         ))
     }
 
+    /// The names of the couplers that couple a transmon.
+    fn get_couplers_of(&self, transmon: &str) -> Vec<String> {
+        self.chip
+            .couplers
+            .iter()
+            .filter(|(_, coupler)| coupler.transmons.iter().any(|coupled| coupled == transmon))
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
     /// A parked coupler as the resonator of one of its transmons meets it.
     fn get_parked_coupler(&self, name: &str, transmon: &str) -> ParkedCoupler {
         let coupler = &self.chip.couplers[name];
         let side = usize::from(coupler.transmons[0] != transmon);
         let other = &self.chip.transmons[&coupler.transmons[1 - side]];
+        let linewidth = match coupler.t2 {
+            Some(t2) => 1.0 / (TAU * t2),
+            None => 0.0,
+        };
         ParkedCoupler {
             frequency: get_coupler_frequency(coupler, self.get_flux(name)),
             offset_frequency: get_coupler_frequency(coupler, coupler.flux_offset),
             coupling: coupler.couplings[side],
             other_coupling: coupler.couplings[1 - side],
             other_frequency: other.frequency,
-            linewidth: coupler.t2.map_or(0.0, |t2| 1.0 / (TAU * t2)),
+            linewidth,
         }
     }
 
@@ -260,8 +289,10 @@ impl TwinChip {
     pub(crate) fn get_shifted(&mut self, name: &str, parked: &[String]) -> Result<Transmon> {
         let mut transmon = self.chip.transmons[name];
         let mut frequency = transmon.frequency;
+        // The frequency from |0> to |2>.
         let mut second = 2.0 * transmon.frequency + transmon.anharmonicity;
         for coupler in parked {
+            // A copy, as `get_parked_energies` changes the chip.
             let config = self.chip.couplers[coupler].clone();
             let flux = self.get_flux(coupler);
             if !config.transmons.iter().any(|transmon| transmon == name)
@@ -269,15 +300,16 @@ impl TwinChip {
             {
                 continue;
             }
+            // The levels of the coupler's pair with this transmon alone excited.
             let levels = if config.transmons[0] == name {
                 [1, 0]
             } else {
                 [0, 1]
             };
             let now = self.get_parked_energies(coupler, None)?;
-            let offset = self.get_parked_energies(coupler, Some(config.flux_offset))?;
-            frequency += now[levels[0]][levels[1]] - offset[levels[0]][levels[1]];
-            second += now[2 * levels[0]][2 * levels[1]] - offset[2 * levels[0]][2 * levels[1]];
+            let at_offset = self.get_parked_energies(coupler, Some(config.flux_offset))?;
+            frequency += now[levels[0]][levels[1]] - at_offset[levels[0]][levels[1]];
+            second += now[2 * levels[0]][2 * levels[1]] - at_offset[2 * levels[0]][2 * levels[1]];
         }
         transmon.frequency = frequency;
         transmon.anharmonicity = second - 2.0 * frequency;

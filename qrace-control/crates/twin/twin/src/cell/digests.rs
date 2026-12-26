@@ -39,25 +39,25 @@ pub(crate) fn get_bits(samples: &[Complex64]) -> Vec<[u64; 2]> {
 /// bits themselves are a list to build and hash.
 pub(crate) fn get_digest(samples: &[Complex64]) -> [u64; 2] {
     const KEYS: [u64; 2] = [0x9e37_79b9_7f4a_7c15, 0xd6e8_feb8_6659_fd93];
-    let fold = |hash: u64, word: u64, key: u64| {
+    let mix = |hash: u64, word: u64, key: u64| {
         let product = u128::from(hash ^ word) * u128::from(key);
         (product as u64) ^ ((product >> 64) as u64)
     };
     let mut hashes = [samples.len() as u64, !(samples.len() as u64)];
     // A pulse is mostly runs of equal samples: each run is taken once, with its length.
-    let mut runs = samples.chunk_by(|first, second| {
+    let runs = samples.chunk_by(|first, second| {
         (first.re.to_bits(), first.im.to_bits()) == (second.re.to_bits(), second.im.to_bits())
     });
-    for run in &mut runs {
+    for run in runs {
         let (re, im) = (run[0].re.to_bits(), run[0].im.to_bits());
         let length = run.len() as u64;
-        hashes[0] = fold(
-            fold(fold(hashes[0], re, KEYS[0]), im, KEYS[1]),
+        hashes[0] = mix(
+            mix(mix(hashes[0], re, KEYS[0]), im, KEYS[1]),
             length,
             KEYS[0],
         );
-        hashes[1] = fold(
-            fold(fold(hashes[1], im, KEYS[0]), re, KEYS[1]),
+        hashes[1] = mix(
+            mix(mix(hashes[1], im, KEYS[0]), re, KEYS[1]),
             length,
             KEYS[1],
         );
