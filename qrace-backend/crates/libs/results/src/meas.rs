@@ -16,6 +16,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ResultsError, invalid};
 
+/// the samples of a trace
+const TRACE_LENGTH: u64 = 16384;
+
 /// How far measurements are processed: not at all, to IQ points or to states
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "i64", into = "i64")]
@@ -25,9 +28,11 @@ pub enum MeasLevel {
     Discriminated = 2,
 }
 
+// serde reads and writes a `MeasLevel` through this pair of conversions, as its number.
 impl TryFrom<i64> for MeasLevel {
     type Error = String;
 
+    /// The kind of this number
     fn try_from(value: i64) -> Result<Self, String> {
         match value {
             0 => Ok(Self::Raw),
@@ -52,9 +57,11 @@ pub enum MeasReturn {
     Averaged = 1,
 }
 
+// serde reads and writes a `MeasReturn` through this pair of conversions, as its number.
 impl TryFrom<i64> for MeasReturn {
     type Error = String;
 
+    /// The kind of this number
     fn try_from(value: i64) -> Result<Self, String> {
         match value {
             0 => Ok(Self::Appended),
@@ -123,29 +130,14 @@ impl NativeConfig {
         shots: u64,
         n_qubits: u64,
     ) -> Result<Self, ResultsError> {
-        let bin_mode = match meas_return.to_lowercase().as_str() {
-            "avg" | "average" | "averaged" => BinMode::Average,
-            "single" | "append" | "appended" => BinMode::Append,
-            other => return Err(invalid(format!("'{other}'"))),
-        };
+        let bin_mode = parse_bin_mode(meas_return)?;
         let meas_level = MeasLevel::try_from(meas_level).map_err(invalid)?;
         let protocol = if meas_level == MeasLevel::Raw {
             MeasProtocol::Trace
         } else {
             MeasProtocol::SsbIntegrationComplex
         };
-        let (meas_return, meas_return_cols) = match (bin_mode, protocol) {
-            (BinMode::Average, MeasProtocol::SsbIntegrationComplex) => (MeasReturn::Averaged, 1),
-            // the length of a trace
-            (BinMode::Average, MeasProtocol::Trace) => (MeasReturn::Averaged, 16384),
-            (BinMode::Append, MeasProtocol::SsbIntegrationComplex) => (MeasReturn::Appended, shots),
-            (BinMode::Append, MeasProtocol::Trace) => {
-                return Err(invalid(
-                    "Combination (<BinMode.APPEND: 'append'>, <MeasProtocol.TRACE: 'trace'>) is \
-                     not supported.",
-                ));
-            }
-        };
+        let (meas_return, meas_return_cols) = get_return_columns(bin_mode, protocol, shots)?;
         Ok(Self {
             protocol,
             bin_mode,
@@ -155,5 +147,31 @@ impl NativeConfig {
             n_qubits,
             shots,
         })
+    }
+}
+
+/// The bin mode a meas_return names
+fn parse_bin_mode(meas_return: &str) -> Result<BinMode, ResultsError> {
+    match meas_return.to_lowercase().as_str() {
+        "avg" | "average" | "averaged" => Ok(BinMode::Average),
+        "single" | "append" | "appended" => Ok(BinMode::Append),
+        other => Err(invalid(format!("'{other}'"))),
+    }
+}
+
+/// What the measurements return, and how many columns of it each has
+fn get_return_columns(
+    bin_mode: BinMode,
+    protocol: MeasProtocol,
+    shots: u64,
+) -> Result<(MeasReturn, u64), ResultsError> {
+    match (bin_mode, protocol) {
+        (BinMode::Average, MeasProtocol::SsbIntegrationComplex) => Ok((MeasReturn::Averaged, 1)),
+        (BinMode::Average, MeasProtocol::Trace) => Ok((MeasReturn::Averaged, TRACE_LENGTH)),
+        (BinMode::Append, MeasProtocol::SsbIntegrationComplex) => Ok((MeasReturn::Appended, shots)),
+        (BinMode::Append, MeasProtocol::Trace) => Err(invalid(
+            "Combination (<BinMode.APPEND: 'append'>, <MeasProtocol.TRACE: 'trace'>) is not \
+             supported.",
+        )),
     }
 }

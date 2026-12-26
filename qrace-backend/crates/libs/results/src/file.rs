@@ -27,6 +27,8 @@ use crate::{MeasLevel, MeasReturn, ResultsError, invalid};
 const READOUTS_GROUP: &str = "header/readouts";
 const EXPERIMENTS: &str = "experiments";
 const KEY_DELIMITER: &str = "~";
+/// the bits of a register in a file that does not say
+const DEFAULT_MEMORY_SLOT_SIZE: i64 = 100;
 
 /// Saves the job to an HDF5 file, over any file there
 pub fn save_job_in_hdf5(job: &QuantumJob, path: &Path) -> Result<(), ResultsError> {
@@ -39,6 +41,46 @@ pub fn save_job_in_hdf5(job: &QuantumJob, path: &Path) -> Result<(), ResultsErro
     write_experiments(&file, job)
 }
 
+/// Reads the job of a result file
+pub fn read_job_from_hdf5(path: &Path) -> Result<QuantumJob, ResultsError> {
+    let file = File::open(path)?;
+    let tuid = read_string(&file, "tuid")?;
+    let meas_return = read_meas_return(&file)?;
+    let meas_level = read_meas_level(&file)?;
+    let meas_return_cols = read_scalar(&file, "meas_return_cols")?;
+    let n_qubits = read_scalar(&file, "n_qubits")?;
+    let names = file.attr_names()?;
+    let job_id = if has_name(&names, "job_id") {
+        Some(read_string(&file, "job_id")?)
+    } else {
+        None
+    };
+    let shots = if has_name(&names, "shots") {
+        Some(read_scalar(&file, "shots")?)
+    } else {
+        None
+    };
+    let memory_slot_size = if has_name(&names, "memory_slot_size") {
+        read_scalar(&file, "memory_slot_size")?
+    } else {
+        DEFAULT_MEMORY_SLOT_SIZE
+    };
+    let results = read_results(&file)?;
+    let readouts = read_readouts(&file)?;
+    Ok(QuantumJob {
+        tuid,
+        meas_return,
+        meas_level,
+        meas_return_cols,
+        n_qubits,
+        readouts,
+        job_id,
+        memory_slot_size,
+        results,
+        shots,
+    })
+}
+
 /// Writes the job's own values as the file's attributes
 fn write_attributes(file: &File, job: &QuantumJob) -> Result<(), ResultsError> {
     write_string(file, "tuid", &job.tuid)?;
@@ -47,10 +89,9 @@ fn write_attributes(file: &File, job: &QuantumJob) -> Result<(), ResultsError> {
     write_scalar(file, "meas_return_cols", &job.meas_return_cols)?;
     write_scalar(file, "n_qubits", &job.n_qubits)?;
     write_scalar(file, "memory_slot_size", &job.memory_slot_size)?;
-    let job_id = job
-        .job_id
-        .as_deref()
-        .ok_or_else(|| invalid("a job with no job_id cannot be saved"))?;
+    let Some(job_id) = &job.job_id else {
+        return Err(invalid("a job with no job_id cannot be saved"));
+    };
     write_string(file, "job_id", job_id)?;
     if let Some(shots) = job.shots {
         write_scalar(file, "shots", &shots)?;
@@ -69,8 +110,20 @@ fn write_readouts(file: &File, job: &QuantumJob) -> Result<(), ResultsError> {
 
 /// Writes each experiment's acquisitions, a group per channel
 fn write_experiments(file: &File, job: &QuantumJob) -> Result<(), ResultsError> {
-    // as h5py leaves them: the experiments' order is tracked, and HDF5 gives each experiment's
-    // group the same, but not its channels' groups
+    let experiments = create_experiments_group(file)?;
+    for (name, dataset) in &job.results {
+        let experiment = create_experiment_group(&experiments, name)?;
+        for (channel, acquisitions) in dataset {
+            let slot = experiment.create_group(&format!("slot{KEY_DELIMITER}{channel}"))?;
+            write_acquisitions(&slot, acquisitions)?;
+        }
+    }
+    Ok(())
+}
+
+/// Creates the group of the experiments, which tracks their order as h5py leaves it
+fn create_experiments_group(file: &File) -> Result<Group, ResultsError> {
+    // HDF5 gives each experiment's group the same, but not its channels' groups
     let experiments = file
         .create_group_builder()
         .with_gcpl(|gcpl| {
@@ -79,66 +132,20 @@ fn write_experiments(file: &File, job: &QuantumJob) -> Result<(), ResultsError> 
                 .attr_creation_order(AttrCreationOrder::Indexed)
         })
         .create(EXPERIMENTS)?;
-    for (name, dataset) in &job.results {
-        let experiment = experiments
-            .create_group_builder()
-            .with_gcpl(|gcpl| gcpl.link_creation_order(LinkCreationOrder::Indexed))
-            .create(name.as_str())?;
-        for (channel, acquisitions) in dataset {
-            let slot = experiment.create_group(&format!("slot{KEY_DELIMITER}{channel}"))?;
-            save_acquisitions(&slot, acquisitions)?;
-        }
-    }
-    Ok(())
+    Ok(experiments)
 }
 
-/// Reads the job of a result file
-pub fn read_job_from_hdf5(path: &Path) -> Result<QuantumJob, ResultsError> {
-    let file = File::open(path)?;
-    let tuid = read_string(&file, "tuid")?;
-    let meas_return =
-        MeasReturn::try_from(read_scalar::<i64>(&file, "meas_return")?).map_err(invalid)?;
-    let meas_level =
-        MeasLevel::try_from(read_scalar::<i64>(&file, "meas_level")?).map_err(invalid)?;
-    let meas_return_cols = read_scalar(&file, "meas_return_cols")?;
-    let n_qubits = read_scalar(&file, "n_qubits")?;
-    let names = file.attr_names()?;
-    let has = |name: &str| names.iter().any(|found| found == name);
-    let job_id = if has("job_id") {
-        Some(read_string(&file, "job_id")?)
-    } else {
-        None
-    };
-    let shots = if has("shots") {
-        Some(read_scalar(&file, "shots")?)
-    } else {
-        None
-    };
-    let memory_slot_size = if has("memory_slot_size") {
-        read_scalar(&file, "memory_slot_size")?
-    } else {
-        100
-    };
-    let results = read_results(&file)?;
-    let header = file.group(READOUTS_GROUP)?;
-    let json = read_string(&header, "readouts")?;
-    let readouts: Vec<CircuitReadout> =
-        serde_json::from_str(&json).map_err(|error| invalid(error.to_string()))?;
-    Ok(QuantumJob {
-        tuid,
-        meas_return,
-        meas_level,
-        meas_return_cols,
-        n_qubits,
-        readouts,
-        job_id,
-        memory_slot_size,
-        results,
-        shots,
-    })
+/// Creates an experiment's group, which tracks its channels' order
+fn create_experiment_group(experiments: &Group, name: &str) -> Result<Group, ResultsError> {
+    let experiment = experiments
+        .create_group_builder()
+        .with_gcpl(|gcpl| gcpl.link_creation_order(LinkCreationOrder::Indexed))
+        .create(name)?;
+    Ok(experiment)
 }
 
-fn save_acquisitions(group: &Group, acquisitions: &Acquisitions) -> Result<(), ResultsError> {
+/// Writes a channel's IQ points as its `measurement` dataset
+fn write_acquisitions(group: &Group, acquisitions: &Acquisitions) -> Result<(), ResultsError> {
     let dataset: Hdf5Dataset = group
         .new_dataset_builder()
         .empty::<Complex64>()
@@ -150,23 +157,34 @@ fn save_acquisitions(group: &Group, acquisitions: &Acquisitions) -> Result<(), R
     Ok(())
 }
 
+/// Writes a text as an attribute of a file or a group
+fn write_string(at: &Location, name: &str, value: &str) -> Result<(), ResultsError> {
+    let value: VarLenUnicode = value.parse().map_err(|error| invalid(format!("{error}")))?;
+    write_scalar(at, name, &value)
+}
+
+/// Writes one value as an attribute of a file or a group
 // generic over `T`: any type HDF5 can hold, such as `i64` or a string
 fn write_scalar<T: H5Type>(at: &Location, name: &str, value: &T) -> Result<(), ResultsError> {
     at.new_attr::<T>().create(name)?.write_scalar(value)?;
     Ok(())
 }
 
-fn write_string(at: &Location, name: &str, value: &str) -> Result<(), ResultsError> {
-    let value: VarLenUnicode = value.parse().map_err(|error| invalid(format!("{error}")))?;
-    write_scalar(at, name, &value)
+/// Whether the file has an attribute of this name
+fn has_name(names: &[String], name: &str) -> bool {
+    names.iter().any(|found| found == name)
 }
 
-fn read_scalar<T: H5Type>(at: &Location, name: &str) -> Result<T, ResultsError> {
-    Ok(at.attr(name)?.read_scalar()?)
+/// The file's `meas_return`
+fn read_meas_return(file: &File) -> Result<MeasReturn, ResultsError> {
+    let number = read_scalar::<i64>(file, "meas_return")?;
+    MeasReturn::try_from(number).map_err(invalid)
 }
 
-fn read_string(at: &Location, name: &str) -> Result<String, ResultsError> {
-    Ok(read_scalar::<VarLenUnicode>(at, name)?.as_str().to_owned())
+/// The file's `meas_level`
+fn read_meas_level(file: &File) -> Result<MeasLevel, ResultsError> {
+    let number = read_scalar::<i64>(file, "meas_level")?;
+    MeasLevel::try_from(number).map_err(invalid)
 }
 
 /// Each experiment's acquisitions, the experiments in the order of the index in their names
@@ -185,7 +203,7 @@ fn read_results(file: &File) -> Result<IndexMap<String, Dataset>, ResultsError> 
         }
     }
     // "~10" sorts before "~2" by name, which would pair results with another's readout
-    results.sort_by_cached_key(|(name, _)| experiment_order(name));
+    results.sort_by_cached_key(|(name, _)| get_experiment_order(name));
     Ok(results.into_iter().collect())
 }
 
@@ -195,7 +213,7 @@ fn read_experiment(experiment: &Group) -> Result<Dataset, ResultsError> {
     slots.sort_unstable();
     let mut dataset = Dataset::new();
     for slot in slots {
-        let Some(channel) = channel_number(&slot) else {
+        let Some(channel) = parse_channel_number(&slot) else {
             continue;
         };
         let data = experiment.group(&slot)?.dataset("measurement")?;
@@ -208,12 +226,13 @@ fn read_experiment(experiment: &Group) -> Result<Dataset, ResultsError> {
     Ok(dataset)
 }
 
-fn channel_number(slot: &str) -> Option<u32> {
+/// The channel of a group named `slot~<channel>`
+fn parse_channel_number(slot: &str) -> Option<u32> {
     slot.strip_prefix("slot~")?.parse().ok()
 }
 
 /// Where the experiment sorts: by the index in its name, and those without one after, by name
-fn experiment_order(name: &str) -> (u8, i64, String) {
+fn get_experiment_order(name: &str) -> (u8, i64, String) {
     let index = match name.rsplit_once(KEY_DELIMITER) {
         Some((_, index)) => index.trim().parse::<i64>().ok(),
         None => None,
@@ -224,6 +243,23 @@ fn experiment_order(name: &str) -> (u8, i64, String) {
     }
 }
 
+/// Where each experiment's acquisitions go, from the header's JSON
+fn read_readouts(file: &File) -> Result<Vec<CircuitReadout>, ResultsError> {
+    let header = file.group(READOUTS_GROUP)?;
+    let json = read_string(&header, "readouts")?;
+    serde_json::from_str(&json).map_err(|error| invalid(error.to_string()))
+}
+
+/// The text of an attribute
+fn read_string(at: &Location, name: &str) -> Result<String, ResultsError> {
+    Ok(read_scalar::<VarLenUnicode>(at, name)?.as_str().to_owned())
+}
+
+/// The value of an attribute
+fn read_scalar<T: H5Type>(at: &Location, name: &str) -> Result<T, ResultsError> {
+    Ok(at.attr(name)?.read_scalar()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -232,7 +268,7 @@ mod tests {
     fn experiments_sort_by_index_then_unindexed_by_name() {
         let mut names = ["plain", "b~10", "c", "a~2"];
 
-        names.sort_by_key(|name| experiment_order(name));
+        names.sort_by_key(|name| get_experiment_order(name));
 
         assert_eq!(names, ["a~2", "b~10", "c", "plain"]);
     }

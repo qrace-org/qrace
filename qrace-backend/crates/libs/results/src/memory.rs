@@ -56,34 +56,18 @@ pub fn get_job_result(
     job: &QuantumJob,
     calibration: Option<&DeviceCalibration>,
 ) -> Result<JobResult, ResultsError> {
-    let memory = match job.meas_level {
-        MeasLevel::Discriminated => {
-            let calibration =
-                calibration.ok_or_else(|| invalid("there is no calibration to discriminate by"))?;
-            Memory::Hex(discriminate_circuit_results(job, |qubit_id, points| {
-                apply_linear_discriminator(calibration, qubit_id, points)
-            })?)
-        }
-        MeasLevel::Integrated => Memory::Iq(get_circuit_iq_memory(job)?),
-        MeasLevel::Raw => return Err(invalid("meas_level MeasLvl.RAW is not supported")),
+    let memory = get_memory(job, calibration)?;
+    let meas_return = if job.meas_return == MeasReturn::Averaged {
+        "avg"
+    } else {
+        "single"
     };
     Ok(JobResult {
         memory,
         shots: job.shots,
         meas_level: job.meas_level.into(),
-        meas_return: if job.meas_return == MeasReturn::Averaged {
-            "avg"
-        } else {
-            "single"
-        },
-        circuits: job
-            .readouts
-            .iter()
-            .map(|readout| JobResultCircuit {
-                name: readout.name.clone(),
-                num_clbits: readout.num_clbits,
-            })
-            .collect(),
+        meas_return,
+        circuits: list_circuits(job),
     })
 }
 
@@ -99,36 +83,11 @@ pub fn discriminate_circuit_results(
 ) -> Result<Vec<Vec<String>>, ResultsError> {
     let mut memory = Vec::new();
     for (readout, dataset) in pair_with_readouts(job)? {
-        let mut states_by_clbit = IndexMap::new();
-        for (channel, measurement) in readout.measurements.iter().enumerate() {
-            let first = first_acquisitions(channel_of(dataset, channel)?)?;
-            let states = discriminator(measurement.qubit_id, &first)?;
-            states_by_clbit.insert(measurement.clbit, states);
-        }
-        let shots = shot_count(dataset);
+        let states_by_clbit = discriminate_experiment(readout, dataset, &mut discriminator)?;
+        let shots = count_shots(dataset);
         memory.push(to_hex_shots(&states_by_clbit, readout.num_clbits, shots)?);
     }
     Ok(memory)
-}
-
-/// The number of shots, one where they are averaged
-fn shot_count(dataset: &Dataset) -> usize {
-    for acquisitions in dataset.values() {
-        if acquisitions.shape.len() == 2 {
-            return acquisitions.shape[0];
-        }
-    }
-    1
-}
-
-/// The first acquisition of each shot
-fn first_acquisitions(acquisitions: &Acquisitions) -> Result<Vec<Complex64>, ResultsError> {
-    let [rows, columns] = acquisitions.shape[..] else {
-        return Err(invalid("too many indices for array"));
-    };
-    Ok((0..rows)
-        .map(|row| acquisitions.values[row * columns])
-        .collect())
 }
 
 /// Each experiment's IQ points, per shot, per measured classical bit in order, each from the
@@ -136,73 +95,48 @@ fn first_acquisitions(acquisitions: &Acquisitions) -> Result<Vec<Complex64>, Res
 pub fn get_circuit_iq_memory(job: &QuantumJob) -> Result<Vec<Vec<Vec<[f64; 2]>>>, ResultsError> {
     let mut memory = Vec::new();
     for (readout, dataset) in pair_with_readouts(job)? {
-        let channels = channels_in_clbit_order(readout, dataset)?;
+        let channels = order_channels_by_clbit(readout, dataset)?;
         let mut shots = Vec::new();
-        for shot in 0..shot_count(dataset) {
-            shots.push(shot_iq_points(&channels, shot)?);
+        for shot in 0..count_shots(dataset) {
+            shots.push(get_shot_iq_points(&channels, shot)?);
         }
         memory.push(shots);
     }
     Ok(memory)
 }
 
-/// The acquisitions of each measured classical bit, in the bits' order, those of the bit's
-/// last measurement
-fn channels_in_clbit_order<'d>(
-    readout: &CircuitReadout,
-    dataset: &'d Dataset,
-) -> Result<Vec<&'d Acquisitions>, ResultsError> {
-    // the acquisitions are borrowed from the dataset rather than copied, hence `'d`
-    let mut channels_by_clbit = BTreeMap::new();
-    for (channel, measurement) in readout.measurements.iter().enumerate() {
-        channels_by_clbit.insert(measurement.clbit, channel);
-    }
-    let mut channels = Vec::new();
-    for channel in channels_by_clbit.into_values() {
-        channels.push(channel_of(dataset, channel)?);
-    }
-    Ok(channels)
-}
-
-/// The IQ points of each channel's acquisitions in the shot, channel by channel, (0, 0) for
-/// one that is not finite
-fn shot_iq_points(channels: &[&Acquisitions], shot: usize) -> Result<Vec<[f64; 2]>, ResultsError> {
-    let mut points = Vec::with_capacity(channels.len());
-    for acquisitions in channels {
-        let row = match acquisitions.shape[..] {
-            [rows, columns] if shot < rows => {
-                &acquisitions.values[shot * columns..(shot + 1) * columns]
-            }
-            [_] => &acquisitions.values[..],
-            _ => {
-                return Err(invalid(format!(
-                    "unexpected ndarray shape {:?}",
-                    acquisitions.shape
-                )));
-            }
-        };
-        points.extend(row.iter().map(|value| iq_point(*value)));
-    }
-    Ok(points)
-}
-
-fn iq_point(value: Complex64) -> [f64; 2] {
-    if value.re.is_finite() && value.im.is_finite() {
-        [value.re, value.im]
-    } else {
-        [0.0, 0.0]
+/// The memory of the job's meas_level: hex registers or IQ points
+fn get_memory(
+    job: &QuantumJob,
+    calibration: Option<&DeviceCalibration>,
+) -> Result<Memory, ResultsError> {
+    match job.meas_level {
+        MeasLevel::Discriminated => {
+            let calibration =
+                calibration.ok_or_else(|| invalid("there is no calibration to discriminate by"))?;
+            let registers = discriminate_circuit_results(job, |qubit_id, points| {
+                apply_linear_discriminator(calibration, qubit_id, points)
+            })?;
+            Ok(Memory::Hex(registers))
+        }
+        MeasLevel::Integrated => Ok(Memory::Iq(get_circuit_iq_memory(job)?)),
+        MeasLevel::Raw => Err(invalid("meas_level MeasLvl.RAW is not supported")),
     }
 }
 
-fn channel_of(dataset: &Dataset, channel: usize) -> Result<&Acquisitions, ResultsError> {
-    let found = match u32::try_from(channel) {
-        Ok(number) => dataset.get(&number),
-        Err(_) => None,
-    };
-    found.ok_or_else(|| invalid(format!("'{channel}'")))
+/// The name and number of bits of each of the job's circuits
+fn list_circuits(job: &QuantumJob) -> Vec<JobResultCircuit> {
+    job.readouts
+        .iter()
+        .map(|readout| JobResultCircuit {
+            name: readout.name.clone(),
+            num_clbits: readout.num_clbits,
+        })
+        .collect()
 }
 
 /// Each readout with its experiment's results
+// `impl Iterator` with `&`: the pairs are borrowed from the job as they are read.
 fn pair_with_readouts(
     job: &QuantumJob,
 ) -> Result<impl Iterator<Item = (&CircuitReadout, &Dataset)>, ResultsError> {
@@ -216,6 +150,105 @@ fn pair_with_readouts(
     Ok(job.readouts.iter().zip(job.results.values()))
 }
 
+/// The state of each shot of each classical bit an experiment measures
+fn discriminate_experiment(
+    readout: &CircuitReadout,
+    dataset: &Dataset,
+    discriminator: &mut impl FnMut(i64, &[Complex64]) -> Result<Vec<u8>, ResultsError>,
+) -> Result<IndexMap<u64, Vec<u8>>, ResultsError> {
+    let mut states_by_clbit = IndexMap::new();
+    for (channel, measurement) in readout.measurements.iter().enumerate() {
+        let first = take_first_acquisitions(get_channel(dataset, channel)?)?;
+        let states = discriminator(measurement.qubit_id, &first)?;
+        states_by_clbit.insert(measurement.clbit, states);
+    }
+    Ok(states_by_clbit)
+}
+
+/// The number of shots, one where they are averaged
+fn count_shots(dataset: &Dataset) -> usize {
+    for acquisitions in dataset.values() {
+        if acquisitions.shape.len() == 2 {
+            return acquisitions.shape[0];
+        }
+    }
+    1
+}
+
+/// The first acquisition of each shot
+fn take_first_acquisitions(acquisitions: &Acquisitions) -> Result<Vec<Complex64>, ResultsError> {
+    let [rows, columns] = acquisitions.shape[..] else {
+        return Err(invalid("too many indices for array"));
+    };
+    Ok((0..rows)
+        .map(|row| acquisitions.values[row * columns])
+        .collect())
+}
+
+/// The acquisitions of each measured classical bit, in the bits' order, those of the bit's
+/// last measurement
+// `'d`: the acquisitions are borrowed from the dataset rather than copied
+fn order_channels_by_clbit<'d>(
+    readout: &CircuitReadout,
+    dataset: &'d Dataset,
+) -> Result<Vec<&'d Acquisitions>, ResultsError> {
+    let mut channels_by_clbit = BTreeMap::new();
+    for (channel, measurement) in readout.measurements.iter().enumerate() {
+        channels_by_clbit.insert(measurement.clbit, channel);
+    }
+    let mut channels = Vec::new();
+    for channel in channels_by_clbit.into_values() {
+        channels.push(get_channel(dataset, channel)?);
+    }
+    Ok(channels)
+}
+
+/// The acquisitions of a channel of an experiment
+fn get_channel(dataset: &Dataset, channel: usize) -> Result<&Acquisitions, ResultsError> {
+    let found = match u32::try_from(channel) {
+        Ok(number) => dataset.get(&number),
+        Err(_) => None,
+    };
+    found.ok_or_else(|| invalid(format!("'{channel}'")))
+}
+
+/// The IQ points of each channel's acquisitions in the shot, channel by channel, (0, 0) for
+/// one that is not finite
+fn get_shot_iq_points(
+    channels: &[&Acquisitions],
+    shot: usize,
+) -> Result<Vec<[f64; 2]>, ResultsError> {
+    let mut points = Vec::with_capacity(channels.len());
+    for acquisitions in channels {
+        let row = get_shot_row(acquisitions, shot)?;
+        points.extend(row.iter().map(|value| to_iq_point(*value)));
+    }
+    Ok(points)
+}
+
+/// A shot's acquisitions, or the mean of the shots where only that was kept
+fn get_shot_row(acquisitions: &Acquisitions, shot: usize) -> Result<&[Complex64], ResultsError> {
+    match acquisitions.shape[..] {
+        [rows, columns] if shot < rows => {
+            Ok(&acquisitions.values[shot * columns..(shot + 1) * columns])
+        }
+        [_] => Ok(&acquisitions.values[..]),
+        _ => Err(invalid(format!(
+            "unexpected ndarray shape {:?}",
+            acquisitions.shape
+        ))),
+    }
+}
+
+/// The point as `[I, Q]`, `[0, 0]` for one that is not finite
+fn to_iq_point(value: Complex64) -> [f64; 2] {
+    if value.re.is_finite() && value.im.is_finite() {
+        [value.re, value.im]
+    } else {
+        [0.0, 0.0]
+    }
+}
+
 /// The hex of each shot's register, as Python's `hex` writes it. A bit no qubit is measured
 /// into is 0
 fn to_hex_shots(
@@ -225,42 +258,54 @@ fn to_hex_shots(
 ) -> Result<Vec<String>, ResultsError> {
     let width = usize::try_from(num_clbits).map_err(|error| invalid(error.to_string()))?;
     // of four bits each, the least significant first
-    let mut nibbles = vec![vec![0u8; width.div_ceil(4)]; shots];
+    let mut registers = vec![vec![0u8; width.div_ceil(4)]; shots];
     for (&clbit, states) in states_by_clbit {
-        if clbit >= num_clbits {
-            return Err(invalid(format!(
-                "index {clbit} is out of bounds for axis 0 with size {num_clbits}"
-            )));
-        }
-        // one state for all shots, or one per shot
-        if states.len() != shots && states.len() != 1 {
-            return Err(invalid(format!(
-                "could not broadcast input array from shape ({},) into shape ({shots},)",
-                states.len()
-            )));
-        }
-        let (nibble, bit) = ((clbit / 4) as usize, clbit % 4);
-        for (shot, digits) in nibbles.iter_mut().enumerate() {
-            let state = states[if states.len() == 1 { 0 } else { shot }];
-            if state != 0 {
-                digits[nibble] |= 1 << bit;
-            }
-        }
+        check_clbit(clbit, num_clbits)?;
+        check_state_count(states.len(), shots)?;
+        set_clbit(&mut registers, clbit, states);
     }
-    Ok(nibbles.iter().map(|digits| hex(digits)).collect())
+    Ok(registers.iter().map(|nibbles| write_hex(nibbles)).collect())
 }
 
-fn hex(nibbles: &[u8]) -> String {
-    let significant = nibbles.iter().rposition(|&nibble| nibble != 0);
+/// Checks that the register has the bit
+fn check_clbit(clbit: u64, num_clbits: u64) -> Result<(), ResultsError> {
+    if clbit >= num_clbits {
+        return Err(invalid(format!(
+            "index {clbit} is out of bounds for axis 0 with size {num_clbits}"
+        )));
+    }
+    Ok(())
+}
+
+/// Checks that there is one state for all shots, or one per shot
+fn check_state_count(count: usize, shots: usize) -> Result<(), ResultsError> {
+    if count != shots && count != 1 {
+        return Err(invalid(format!(
+            "could not broadcast input array from shape ({count},) into shape ({shots},)"
+        )));
+    }
+    Ok(())
+}
+
+/// Sets the bit in the register of each shot whose state is not 0
+fn set_clbit(registers: &mut [Vec<u8>], clbit: u64, states: &[u8]) {
+    let (nibble, bit) = ((clbit / 4) as usize, clbit % 4);
+    for (shot, nibbles) in registers.iter_mut().enumerate() {
+        let state = states[if states.len() == 1 { 0 } else { shot }];
+        if state != 0 {
+            nibbles[nibble] |= 1 << bit;
+        }
+    }
+}
+
+/// The hex of a register given as nibbles, the least significant first
+fn write_hex(nibbles: &[u8]) -> String {
+    let Some(last) = nibbles.iter().rposition(|&nibble| nibble != 0) else {
+        return String::from("0x0");
+    };
     let mut text = String::from("0x");
-    match significant {
-        None => text.push('0'),
-        Some(last) => text.extend(
-            nibbles[..=last]
-                .iter()
-                .rev()
-                .map(|&nibble| char::from_digit(u32::from(nibble), 16).unwrap_or('0')),
-        ),
+    for &nibble in nibbles[..=last].iter().rev() {
+        text.push(char::from_digit(u32::from(nibble), 16).unwrap_or('0'));
     }
     text
 }

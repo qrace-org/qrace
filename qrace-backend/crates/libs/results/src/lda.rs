@@ -24,6 +24,22 @@ pub fn apply_linear_discriminator(
     qubit_id: i64,
     iq_points: &[Complex64],
 ) -> Result<Vec<u8>, ResultsError> {
+    let (name, lda) = find_discriminator(calibration, qubit_id)?;
+    let coef_0 = read_coefficient(lda, &name, "coef_0")?;
+    let coef_1 = read_coefficient(lda, &name, "coef_1")?;
+    let intercept = read_coefficient(lda, &name, "intercept")?;
+    Ok(iq_points
+        .iter()
+        .map(|point| u8::from(point.re * coef_0 + point.im * coef_1 + intercept > 0.0))
+        .collect())
+}
+
+/// The qubit's LDA discriminator, and the name the calibration gives the qubit
+// The returned `&Value` borrows from the calibration rather than copying it.
+fn find_discriminator(
+    calibration: &DeviceCalibration,
+    qubit_id: i64,
+) -> Result<(String, &Value), ResultsError> {
     let lda_of_qubits = match &calibration.discriminators {
         Some(discriminators) => discriminators.get("lda"),
         None => None,
@@ -36,18 +52,18 @@ pub fn apply_linear_discriminator(
     } else {
         format!("q{qubit_id}")
     };
-    let lda = discriminators
-        .get(&name)
-        .ok_or_else(|| invalid(format!("'{name}'")))?;
-    let number = |key: &str| match lda.get(key).map(Value::as_f64) {
+    match discriminators.get(&name) {
+        Some(lda) => Ok((name, lda)),
+        None => Err(invalid(format!("'{name}'"))),
+    }
+}
+
+/// A number of the discriminator of the qubit `name`
+fn read_coefficient(lda: &Value, name: &str, key: &str) -> Result<f64, ResultsError> {
+    match lda.get(key).map(Value::as_f64) {
         Some(Some(number)) => Ok(number),
         _ => Err(invalid(format!(
             "'{key}' of {name}'s discriminator is not a number"
         ))),
-    };
-    let (coef_0, coef_1, intercept) = (number("coef_0")?, number("coef_1")?, number("intercept")?);
-    Ok(iq_points
-        .iter()
-        .map(|point| u8::from(point.re * coef_0 + point.im * coef_1 + intercept > 0.0))
-        .collect())
+    }
 }

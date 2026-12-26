@@ -27,10 +27,12 @@ const SHOTS: usize = 3;
 /// Measurements, each channel's state, the number of bits and the hex of a shot
 type Landing = (&'static [(i64, u64)], &'static [f64], u64, &'static str);
 
+/// An IQ point
 fn point(re: f64, im: f64) -> Complex64 {
     Complex64::new(re, im)
 }
 
+/// A circuit's readout, its measurements each a qubit and a classical bit
 fn readout(name: &str, num_clbits: u64, measurements: &[(i64, u64)]) -> CircuitReadout {
     CircuitReadout {
         name: name.to_owned(),
@@ -51,6 +53,7 @@ fn dataset(channels: &[&[Complex64]]) -> Dataset {
         .collect()
 }
 
+/// The acquisitions of a channel whose shots are averaged
 fn averaged(value: Complex64) -> Acquisitions {
     Acquisitions {
         shape: vec![1],
@@ -58,6 +61,7 @@ fn averaged(value: Complex64) -> Acquisitions {
     }
 }
 
+/// A job of these readouts, each with its experiment's acquisitions
 fn job(
     meas_level: MeasLevel,
     meas_return: MeasReturn,
@@ -265,6 +269,7 @@ fn a_gate_level_job_round_trips_through_hdf5() {
     }
 }
 
+/// A calibration with these LDA discriminators
 fn calibration(lda: serde_json::Value) -> DeviceCalibration {
     DeviceCalibration::from_json(
         &json!({
@@ -291,6 +296,7 @@ fn a_qubit_below_10_is_discriminated_by_either_name() {
     }
 }
 
+/// A job of one circuit that measures one qubit
 fn one_qubit_job(meas_level: MeasLevel) -> QuantumJob {
     job(
         meas_level,
