@@ -328,6 +328,9 @@ fn a_parameter_is_given_a_value_of_its_type_before_the_circuit_is_evaluated() {
         circuit
             .assign_parameters(&[("theta", f64::NAN)])
             .unwrap_err(),
+        circuit
+            .assign_parameters(&[("theta", 1.0), ("theta", 2.0)])
+            .unwrap_err(),
     ];
 
     let messages: Vec<&str> = refusals
@@ -341,6 +344,7 @@ fn a_parameter_is_given_a_value_of_its_type_before_the_circuit_is_evaluated() {
             "the program has no input named 'phi' to give a value",
             "the input 'turns' takes a whole number, and is given 1.5",
             "the input 'theta' is given NaN, which is no number",
+            "the input 'theta' is given a value twice",
         ]
     );
     assert!(

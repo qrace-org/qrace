@@ -80,11 +80,17 @@ fn find_value(values: &[(&str, f64)], name: &str) -> Option<f64> {
     None
 }
 
+/// Refuses a value for what is no input of the program, and two values for one input.
 fn check_are_inputs(program: &Program, values: &[(&str, f64)]) -> Result<()> {
     let names = get_input_names(program);
-    for (input, _) in values {
+    for (place, (input, _)) in values.iter().enumerate() {
         if !names.iter().any(|name| name == input) {
             let message = format!("the program has no input named '{input}' to give a value");
+            return Err(get_invalid(NOWHERE, message));
+        }
+        let is_given_before = values[..place].iter().any(|(earlier, _)| earlier == input);
+        if is_given_before {
+            let message = format!("the input '{input}' is given a value twice");
             return Err(get_invalid(NOWHERE, message));
         }
     }
