@@ -39,6 +39,26 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
   wait shorter than 4 ns raises, whether a result equal to the threshold counts, how far the scope records,
   and that demodulation is late by the delay set, as the emulator, with no latency of its own, takes it.
 
+## Wrappers in other languages
+
+The [wrapper generator](reference/bindgen.md) writes the low layer of C#, Java, and JavaScript with TypeScript
+from the C ABI of rfqontrol and of the twin. A low layer is the C ABI in the language, not what a user of the
+language is meant to call.
+
+- Write by hand, over each low layer, the wrapper in the language's own idiom, as the Python and Go wrappers
+  are: its modules, its builders, its errors.
+- Package each: NuGet, Maven and npm, with the library or the addon built for each system, so that a user
+  installs a package and builds nothing.
+- Run the tests of the three low layers in CI, in the toolchain image. They are run by hand, and on
+  linux/arm64 only: the image builds for linux/amd64 too, and no test has run in it there.
+- Run the JavaScript layer on Bun and on Deno, which load Node-API addons. Neither is in the image.
+- Give each C ABI a function that returns its version. A low layer has the version of the source it was
+  generated from as a constant, and cannot tell that it was given another library.
+- Declare a parameter that takes an enum's value as that enum in the C ABI, where it is a `uint32_t` today,
+  as the gate of `rfq_operation_gate` is: the layers then take the enum and not a number.
+- Generate the low layer of C++, R, Dart, Swift and Ruby, whose toolchains the image has.
+- Feed the generator the C ABI of alqontrol and of `rfqontrol-tuner`, each from its own repository.
+
 ## Open questions
 
 Answers these prototypes wait on. None is a prototype.
