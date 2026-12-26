@@ -143,8 +143,14 @@ impl<'a> Holds<'a> {
                 Err(TryLockError::Poisoned(_)) => return Err(get_broken_error(type_name)),
             }
         };
-        let address = *pointer;
-        self.held.push(Held { handle, pointer });
+        let held = Held { handle, pointer };
+        // The handle may have been closed while this call waited for it. The call it waited
+        // for has then freed it, or this one does as `held` drops.
+        if held.pointer.is_null() || handle.is_closed.load(Ordering::SeqCst) {
+            return Err(get_usage_error(format!("the {type_name} is closed")));
+        }
+        let address = *held.pointer;
+        self.held.push(held);
         Ok(address)
     }
 }

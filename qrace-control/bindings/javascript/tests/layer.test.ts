@@ -99,6 +99,23 @@ test('a handle is used, closed early, and refused after', async () => {
   assert.throws(() => rfq.scheduleToJson(schedule), /the RfqSchedule is closed/);
 });
 
+test('a call that waited for a handle closed meanwhile is refused', async () => {
+  const program = 'qubit q;\n' + 'x q;\n'.repeat(400_000);
+  const options = rfq.conversionOptionsNew();
+
+  const calls = [rfq.qasmInspect(program, options), rfq.qasmInspect(program, options)];
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  options.close();
+  const outcomes = await Promise.allSettled(calls);
+
+  // One call had the options when they were closed, and ends as it would have. The other
+  // must not go on with none, which the library reads as the default ones.
+  const refused = outcomes.filter((outcome) => outcome.status === 'rejected');
+  assert.equal(refused.length, 1);
+  assert.match(String(refused[0]?.reason), /the RfqConversionOptions is closed/);
+  assert.equal(options.isClosed, true);
+});
+
 test('a handle nobody closes is freed by the collector', async () => {
   for (let round = 0; round < 1000; round++) {
     rfq.conversionOptionsNew();

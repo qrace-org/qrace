@@ -264,9 +264,10 @@ layer is three things:
 A function that may take long is `async`: it runs on a thread of Node's pool, where its failure
 is read too, and the event loop goes on. A handle is closed with `close`, or by `using`; it is
 used by one call at a time, so a call on the event loop is refused a handle that a long call is
-still using, and a long call waits for it. A `uint64_t` or `int64_t` is a `bigint`, every other
-number a `number`. In an object, a text or a value that may be left out is a field that may be
-left out, not `null`. A value no enum has is refused, as the library must not be given one.
+still using, and a long call waits for it, and is refused it if it was closed meanwhile. A
+`uint64_t` or `int64_t` is a `bigint`, every other number a `number`. In an object, a text or a
+value that may be left out is a field that may be left out, not `null`. A value no enum has is
+refused, as the library must not be given one.
 
 ```ts
 import { qasmParse, RfqError, RfqStatus } from './generated/rfqontrol/index.js';
