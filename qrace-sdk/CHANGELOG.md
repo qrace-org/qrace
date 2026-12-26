@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/java`: `Simulator.getGradient` gives how fast an expectation value grows with each parameter of a circuit. A
+  program had to work out a rough slope from values close together.
 - `bindings/java`: `Algorithms` makes the ready-made circuits, from `Algorithms.qft` to `Algorithms.prepareState`. Each
   was written gate by gate, or as OpenQASM, before.
 - `bindings/csharp`: `Simulator.GetExpectationValue` gives what an observable is expected to measure of a circuit, even

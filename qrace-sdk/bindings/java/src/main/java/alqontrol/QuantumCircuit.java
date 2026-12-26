@@ -344,17 +344,9 @@ public final class QuantumCircuit implements AutoCloseable {
      * not changed.
      */
     public QuantumCircuit assignParameters(Map<String, Double> values) {
-        Objects.requireNonNull(values, "values");
-        List<String> names = new ArrayList<>();
-        List<Double> numbers = new ArrayList<>();
-        values.forEach((name, value) -> {
-            names.add(Arguments.checkText(name, "values"));
-            numbers.add(value);
-        });
-        return new QuantumCircuit(AlqApi.quantumCircuitAssignParameters(
-            getHandle(),
-            names.toArray(String[]::new),
-            Arguments.checkNumbers(numbers, "values")));
+        Arguments.NamedNumbers assigned = Arguments.checkNamedNumbers(values, "values");
+        return new QuantumCircuit(
+            AlqApi.quantumCircuitAssignParameters(getHandle(), assigned.names(), assigned.numbers()));
     }
 
     /** Makes a circuit of this one with another after it, on the first qubits and bits of this one. */

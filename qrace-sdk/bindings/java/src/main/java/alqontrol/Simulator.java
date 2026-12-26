@@ -13,9 +13,12 @@
 package alqontrol;
 
 import alqontrol.generated.AlqApi;
+import alqontrol.generated.AlqGradient;
 import alqontrol.generated.AlqNoiseModel;
 import alqontrol.generated.AlqSimulationOptions;
 import alqontrol.generated.AlqSimulationResult;
+import alqontrol.generated.AlqSparsePauliOp;
+import java.util.Map;
 import java.util.Objects;
 
 /** Runs circuits on a simulator of qubits, in the memory of this computer. */
@@ -47,6 +50,27 @@ public final class Simulator {
         Objects.requireNonNull(circuit, "circuit");
         try (QuantumCircuit copy = circuit.copy()) {
             return new Statevector(AlqApi.getStatevector(copy.getHandle()));
+        }
+    }
+
+    /**
+     * Works out how fast the value of an observable that a circuit is expected to measure grows with each of
+     * its parameters, where they have these values: a number a parameter, in the order of
+     * {@link QuantumCircuit#parameters}.
+     *
+     * <p>The circuit neither measures nor resets, and is run once forward and once back however many
+     * parameters it has.
+     */
+    public static double[] getGradient(
+        QuantumCircuit circuit, Map<String, Double> values, SparsePauliOp observable) {
+        Objects.requireNonNull(circuit, "circuit");
+        Arguments.NamedNumbers assigned = Arguments.checkNamedNumbers(values, "values");
+        Objects.requireNonNull(observable, "observable");
+        try (QuantumCircuit copy = circuit.copy();
+            AlqSparsePauliOp copyOfObservable = AlqApi.sparsePauliOpCopy(observable.getHandle());
+            AlqGradient gradient =
+                AlqApi.getGradient(copy.getHandle(), assigned.names(), assigned.numbers(), copyOfObservable)) {
+            return AlqApi.gradientGetValues(gradient);
         }
     }
 

@@ -12,7 +12,9 @@
 
 package alqontrol;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /** Checks of what a user passes, which name the argument that is refused. */
@@ -55,6 +57,18 @@ final class Arguments {
         return checked;
     }
 
+    /** The names and the numbers of a map, each name at the place of its number. */
+    static NamedNumbers checkNamedNumbers(Map<String, Double> values, String name) {
+        Objects.requireNonNull(values, name);
+        List<String> names = new ArrayList<>();
+        List<Double> numbers = new ArrayList<>();
+        values.forEach((key, number) -> {
+            names.add(checkText(key, name));
+            numbers.add(number);
+        });
+        return new NamedNumbers(names.toArray(String[]::new), checkNumbers(numbers, name));
+    }
+
     /** A text without a zero character, at which C would end it. */
     static String checkText(String text, String name) {
         Objects.requireNonNull(text, name);
@@ -62,5 +76,9 @@ final class Arguments {
             throw new IllegalArgumentException(name + " has a zero character in it");
         }
         return text;
+    }
+
+    /** Numbers with names, as the library takes them. */
+    record NamedNumbers(String[] names, double[] numbers) {
     }
 }

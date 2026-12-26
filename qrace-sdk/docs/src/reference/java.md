@@ -131,8 +131,8 @@ type.
 
 ### In a program that does other work
 
-`Simulator.simulate`, `Simulator.getStatevector` and `Transpiler.transpile` may take long, and work until they are done.
-`CompletableFuture` puts one on another thread, so that a window or a server goes on answering:
+The methods of `Simulator`, and `Transpiler.transpile`, may take long, and work until they are done. `CompletableFuture`
+puts one on another thread, so that a window or a server goes on answering:
 
 ```java
 try (QuantumCircuit circuit = new QuantumCircuit(1)) {
@@ -145,8 +145,8 @@ try (QuantumCircuit circuit = new QuantumCircuit(1)) {
 }
 ```
 
-A circuit is used by one call at a time, and a call on another thread waits for its turn. These three work on a copy,
-so nothing waits for them to end. A simulation cannot be stopped once it runs.
+A circuit is used by one call at a time, and a call on another thread waits for its turn. These methods work on a
+copy, so nothing waits for them to end. A simulation cannot be stopped once it runs.
 
 ## States and observables
 
@@ -169,6 +169,31 @@ try (QuantumCircuit circuit = new QuantumCircuit(2); SparsePauliOp observable = 
 | `state.amplitudes()`, `state.amplitude(index)` | A list of `Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilitiesDict()` | A map of the values that can be measured, for 20 qubits at most |
 | `state.expectationValue(observable)`, `Counts.getExpectationValue(counts, observable)` | What an observable is expected to measure |
+
+### Gradients
+
+`Simulator.getGradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes
+downhill:
+
+```java
+List<PauliTerm> terms = List.of(new PauliTerm("ZZ", 1), new PauliTerm("XI", 0.5), new PauliTerm("IX", 0.5));
+try (SparsePauliOp energy = SparsePauliOp.fromList(terms);
+    QuantumCircuit ansatz = Algorithms.realAmplitudes(2, Entanglement.LINEAR, 1)) {
+    List<String> names = ansatz.parameters();
+    Map<String, Double> angles = new TreeMap<>();
+    names.forEach(name -> angles.put(name, 0.1));
+    for (int step = 0; step < 200; step++) {
+        double[] gradient = Simulator.getGradient(ansatz, angles, energy);
+        for (int index = 0; index < gradient.length; index++) {
+            angles.put(names.get(index), angles.get(names.get(index)) - 0.2 * gradient[index]);
+        }
+    }
+    System.out.println(angles);
+}
+```
+
+It has a number a parameter, in the order of `circuit.parameters()`. Every parameter is given a value.
+[Gradients](observables.md#gradients) says which circuits have one.
 
 ## Ready-made circuits
 
