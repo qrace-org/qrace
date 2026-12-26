@@ -122,25 +122,67 @@ pub(crate) struct RunArguments {
 #[derive(Args)]
 pub(crate) struct NoiseArguments {
     /// The chance that a gate flips a qubit it is on
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance, allow_negative_numbers = true)]
+    #[arg(
+        long,
+        default_value_t = 0.0,
+        value_name = "CHANCE",
+        value_parser = parse_chance,
+        allow_negative_numbers = true
+    )]
     pub(crate) bit_flip: f64,
     /// The chance that a gate flips the phase of a qubit it is on
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance, allow_negative_numbers = true)]
+    #[arg(
+        long,
+        default_value_t = 0.0,
+        value_name = "CHANCE",
+        value_parser = parse_chance,
+        allow_negative_numbers = true
+    )]
     pub(crate) phase_flip: f64,
     /// The chance that a gate on one qubit is followed by an X, a Y or a Z
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance, allow_negative_numbers = true)]
+    #[arg(
+        long,
+        default_value_t = 0.0,
+        value_name = "CHANCE",
+        value_parser = parse_chance,
+        allow_negative_numbers = true
+    )]
     pub(crate) depolarizing: f64,
     /// The same chance for each qubit of a gate on two qubits or more
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance, allow_negative_numbers = true)]
+    #[arg(
+        long,
+        default_value_t = 0.0,
+        value_name = "CHANCE",
+        value_parser = parse_chance,
+        allow_negative_numbers = true
+    )]
     pub(crate) depolarizing_two_qubit: f64,
     /// The chance that a qubit is read as what it is not
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance, allow_negative_numbers = true)]
+    #[arg(
+        long,
+        default_value_t = 0.0,
+        value_name = "CHANCE",
+        value_parser = parse_chance,
+        allow_negative_numbers = true
+    )]
     pub(crate) readout_error: f64,
     /// T1 in seconds: how fast a qubit at 1 falls to 0. Given with --t2
-    #[arg(long, requires = "t2", value_name = "SECONDS", value_parser = parse_lifetime, allow_negative_numbers = true)]
+    #[arg(
+        long,
+        requires = "t2",
+        value_name = "SECONDS",
+        value_parser = parse_lifetime,
+        allow_negative_numbers = true
+    )]
     pub(crate) t1: Option<f64>,
     /// T2 in seconds: how fast the phase of a qubit fades. Given with --t1
-    #[arg(long, requires = "t1", value_name = "SECONDS", value_parser = parse_lifetime, allow_negative_numbers = true)]
+    #[arg(
+        long,
+        requires = "t1",
+        value_name = "SECONDS",
+        value_parser = parse_lifetime,
+        allow_negative_numbers = true
+    )]
     pub(crate) t2: Option<f64>,
     /// How long a gate lasts, for a qubit to relax in
     #[arg(
