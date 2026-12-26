@@ -315,5 +315,64 @@
       {"method": "measure", "qubits": [0, 1], "clbits": [0, 1]}
     ],
     "measured": {"c[0]": [0, 1]}
+  },
+  {
+    "name": "the quantum Fourier transform",
+    "algorithm": {"name": "qft", "num_qubits": 3}
+  },
+  {
+    "name": "a phase that is estimated",
+    "algorithm": {"name": "phase_estimation", "num_qubits": 2, "unitary": "qubit q; p(pi / 2) q;"},
+    "has_state": true
+  },
+  {
+    "name": "an oracle that marks two values",
+    "algorithm": {"name": "grover_oracle", "marked_states": ["011", "100"]}
+  },
+  {
+    "name": "a step of a search from every value alike",
+    "algorithm": {"name": "grover_operator", "oracle": "qubit[2] q; cz q[0], q[1];"},
+    "search": {"num_solutions": 1, "num_qubits": 5}
+  },
+  {
+    "name": "a step of a search from a state of its own",
+    "algorithm": {"name": "grover_operator", "oracle": "qubit[2] q; z q[1];", "state_preparation": "qubit[2] q; h q[0]; cx q[0], q[1];"}
+  },
+  {
+    "name": "an ansatz of real amplitudes, as it is unless told otherwise",
+    "algorithm": {"name": "real_amplitudes", "num_qubits": 3},
+    "values": {"theta_0": 0.1, "theta_1": 0.2, "theta_2": 0.3, "theta_3": 0.4, "theta_4": 0.5, "theta_5": 0.6, "theta_6": 0.7, "theta_7": 0.8, "theta_8": 0.9, "theta_9": 1.0, "theta_10": 1.1, "theta_11": 1.2}
+  },
+  {
+    "name": "an ansatz with an entanglement and a number of layers",
+    "algorithm": {"name": "efficient_su2", "num_qubits": 3, "entanglement": "circular", "reps": 1},
+    "values": {"theta_0": 0.1, "theta_1": 0.2, "theta_2": 0.3, "theta_3": 0.4, "theta_4": 0.5, "theta_5": 0.6, "theta_6": 0.7, "theta_7": 0.8, "theta_8": 0.9, "theta_9": 1.0, "theta_10": 1.1, "theta_11": 1.2}
+  },
+  {
+    "name": "an ansatz for a cost, of two layers",
+    "algorithm": {"name": "qaoa_ansatz", "cost_operator": [["ZZ", 1.0], ["IX", 0.25]], "reps": 2},
+    "values": {"beta_0": 0.25, "beta_1": 0.5, "gamma_0": 0.75, "gamma_1": 1.0}
+  },
+  {
+    "name": "an ansatz for a cost, as it is unless told otherwise",
+    "algorithm": {"name": "qaoa_ansatz", "cost_operator": [["IZZ", 1.0], ["ZZI", 0.5]]},
+    "values": {"beta_0": 0.25, "gamma_0": 0.5}
+  },
+  {
+    "name": "two numbers of two qubits added",
+    "algorithm": {"name": "adder", "num_qubits": 2}
+  },
+  {
+    "name": "two numbers of one qubit multiplied",
+    "algorithm": {"name": "multiplier", "num_qubits": 1}
+  },
+  {
+    "name": "a state that is prepared",
+    "algorithm": {"name": "prepare_state", "amplitudes": [[0.5, 0.0], [0.0, 0.5], [-0.5, 0.0], [0.5, 0.0]]},
+    "has_state": true
+  },
+  {
+    "name": "amplitudes that are no state",
+    "algorithm": {"name": "prepare_state", "amplitudes": [[1.0, 0.0], [1.0, 0.0]]}
   }
 ]

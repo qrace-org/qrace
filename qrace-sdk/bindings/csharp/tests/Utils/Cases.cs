@@ -50,6 +50,10 @@ internal sealed record Case
 
     public string? QasmFile { get; init; }
 
+    public Algorithm? Algorithm { get; init; }
+
+    public Search? Search { get; init; }
+
     public bool IsFormatted { get; init; }
 
     public bool IsConverted { get; init; }
@@ -84,6 +88,37 @@ internal sealed record Size
     public int Qubits { get; init; }
 
     public int Clbits { get; init; }
+}
+
+/// <summary>A ready-made circuit, and its arguments. A circuit among them is a program.</summary>
+internal sealed record Algorithm
+{
+    public required string Name { get; init; }
+
+    public int NumQubits { get; init; }
+
+    public string Unitary { get; init; } = "";
+
+    public string[] MarkedStates { get; init; } = [];
+
+    public string Oracle { get; init; } = "";
+
+    public string? StatePreparation { get; init; }
+
+    public string? Entanglement { get; init; }
+
+    public int? Reps { get; init; }
+
+    public JsonElement[][] CostOperator { get; init; } = [];
+
+    public double[][] Amplitudes { get; init; } = [];
+}
+
+internal sealed record Search
+{
+    public long NumSolutions { get; init; }
+
+    public int NumQubits { get; init; }
 }
 
 /// <summary>A method of the circuit, by Qiskit's name, and its arguments.</summary>

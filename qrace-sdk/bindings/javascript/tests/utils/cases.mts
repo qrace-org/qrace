@@ -14,7 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import type { HistogramOptions, SvgOptions } from '@placeholder/alqontrol';
+import type { Entanglement, HistogramOptions, SvgOptions } from '@placeholder/alqontrol';
 
 const CASES_FOLDER = new URL('../../../cases/', import.meta.url);
 
@@ -27,6 +27,8 @@ export interface Case {
   circuit?: { qubits: number; clbits: number };
   qasm?: string;
   qasm_file?: string;
+  algorithm?: Algorithm;
+  search?: { num_solutions: number; num_qubits: number };
   is_formatted?: boolean;
   is_converted?: boolean;
   calls?: Call[];
@@ -41,6 +43,20 @@ export interface Case {
   histogram?: HistogramOptions;
   has_state?: boolean;
   observable?: [string, number][];
+}
+
+/** A ready-made circuit, and its arguments. A circuit among them is a program. */
+export interface Algorithm {
+  name: string;
+  num_qubits?: number;
+  unitary?: string;
+  marked_states?: string[];
+  oracle?: string;
+  state_preparation?: string;
+  entanglement?: Entanglement;
+  reps?: number;
+  cost_operator?: [string, number][];
+  amplitudes?: [number, number][];
 }
 
 /** A method of the circuit, by Qiskit's name, and its arguments. */

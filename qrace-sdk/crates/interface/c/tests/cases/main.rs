@@ -20,14 +20,18 @@ use std::fs;
 use std::iter::zip;
 
 use alqontrol::{
-    Counts, DrawOptions, Error, ErrorKind, HistogramOptions, NoiseModel, QuantumCircuit, Register,
-    Relaxation, Result, SimulationOptions, SparsePauliOp, SvgOptions, Target, Theme,
-    TranspileOptions, convert_qasm2, draw, draw_histogram_svg, draw_svg, format_qasm,
-    get_counts_of_shots, get_expectation_value_of_counts, get_statevector, simulate, transpile,
+    Complex64, Counts, DrawOptions, Entanglement, Error, ErrorKind, HistogramOptions, NoiseModel,
+    QuantumCircuit, Register, Relaxation, Result, SimulationOptions, SparsePauliOp, SvgOptions,
+    Target, Theme, TranspileOptions, adder, convert_qasm2, draw, draw_histogram_svg, draw_svg,
+    efficient_su2, format_qasm, get_counts_of_shots, get_expectation_value_of_counts,
+    get_statevector, grover_operator, grover_oracle, multiplier, optimal_num_iterations,
+    phase_estimation, prepare_state, qaoa_ansatz, qft, real_amplitudes, simulate, transpile,
 };
 use serde_json::{Map, Value, json};
 
-use case::{Call, Case, Chart, Combination, Drawing, Fit, Noise, Run, get_cases_dir, read_cases};
+use case::{
+    Algorithm, Call, Case, Chart, Combination, Drawing, Fit, Noise, Run, get_cases_dir, read_cases,
+};
 
 /// Set to any value to write what is expected instead of checking it.
 const UPDATE_VARIABLE: &str = "ALQONTROL_UPDATE_CASES";
@@ -35,6 +39,9 @@ const UPDATE_COMMAND: &str = "ALQONTROL_UPDATE_CASES=1 cargo test -p alqontrol-f
 /// How far apart two numbers may be that are the same, as their last digits differ between
 /// processors. Every wrapper compares with it too.
 const TOLERANCE: f64 = 1e-9;
+/// How many layers an ansatz for VQE has in every wrapper unless told otherwise, and one for QAOA.
+const DEFAULT_REPS: usize = 3;
+const DEFAULT_QAOA_REPS: usize = 1;
 
 #[test]
 fn what_is_expected_of_every_wrapper_is_what_rust_gives() {
@@ -90,6 +97,10 @@ fn get_outcome(case: &Case) -> Result<Map<String, Value>> {
         return Ok(outcome);
     }
 
+    if let Some(search) = &case.search {
+        let steps = optimal_num_iterations(search.num_solutions, search.num_qubits)?;
+        insert(&mut outcome, "optimal_num_iterations", json!(steps));
+    }
     let circuit = get_circuit(case)?;
     change_copy(&circuit, case, &mut outcome)?;
     combine_circuit(&circuit, case, &mut outcome)?;
@@ -131,6 +142,8 @@ fn get_circuit(case: &Case) -> Result<QuantumCircuit> {
         QuantumCircuit::from_qasm(qasm)?
     } else if let Some(name) = &case.qasm_file {
         QuantumCircuit::from_qasm_file(&get_cases_dir().join(name))?
+    } else if let Some(algorithm) = &case.algorithm {
+        make_algorithm(algorithm)?
     } else {
         QuantumCircuit::new(case.circuit.qubits, case.circuit.clbits)?
     };
@@ -138,6 +151,55 @@ fn get_circuit(case: &Case) -> Result<QuantumCircuit> {
         make_call(&mut circuit, call)?;
     }
     Ok(circuit)
+}
+
+fn make_algorithm(algorithm: &Algorithm) -> Result<QuantumCircuit> {
+    let num_qubits = algorithm.num_qubits;
+    let entanglement = get_entanglement(algorithm.entanglement.as_deref());
+    let reps = algorithm.reps.unwrap_or(DEFAULT_REPS);
+    match algorithm.name.as_str() {
+        "qft" => qft(num_qubits),
+        "phase_estimation" => {
+            phase_estimation(num_qubits, &QuantumCircuit::from_qasm(&algorithm.unitary)?)
+        }
+        "grover_oracle" => {
+            let states: Vec<&str> = algorithm.marked_states.iter().map(String::as_str).collect();
+            grover_oracle(&states)
+        }
+        "grover_operator" => {
+            let oracle = QuantumCircuit::from_qasm(&algorithm.oracle)?;
+            let start = match &algorithm.state_preparation {
+                Some(qasm) => Some(QuantumCircuit::from_qasm(qasm)?),
+                None => None,
+            };
+            grover_operator(&oracle, start.as_ref())
+        }
+        "real_amplitudes" => real_amplitudes(num_qubits, entanglement, reps),
+        "efficient_su2" => efficient_su2(num_qubits, entanglement, reps),
+        "qaoa_ansatz" => {
+            let cost = get_observable(&algorithm.cost_operator)?;
+            qaoa_ansatz(&cost, algorithm.reps.unwrap_or(DEFAULT_QAOA_REPS))
+        }
+        "adder" => adder(num_qubits),
+        "multiplier" => multiplier(num_qubits),
+        "prepare_state" => {
+            let mut amplitudes = Vec::new();
+            for (re, im) in &algorithm.amplitudes {
+                amplitudes.push(Complex64::new(*re, *im));
+            }
+            prepare_state(&amplitudes)
+        }
+        name => panic!("there is no ready-made circuit '{name}'"),
+    }
+}
+
+fn get_entanglement(name: Option<&str>) -> Entanglement {
+    match name {
+        Some("linear") => Entanglement::Linear,
+        Some("circular") => Entanglement::Circular,
+        Some("full") => Entanglement::Full,
+        _ => Entanglement::ReverseLinear,
+    }
 }
 
 fn make_call(circuit: &mut QuantumCircuit, call: &Call) -> Result<()> {
@@ -322,7 +384,7 @@ fn describe_counts(counts: &Counts, case: &Case, outcome: &mut Map<String, Value
     insert(outcome, "counts", list_entries(counts.clone()));
     insert(outcome, "histogram", json!(histogram));
     if !case.observable.is_empty() {
-        let observable = get_observable(case)?;
+        let observable = get_observable(&case.observable)?;
         describe_observable(&observable, outcome);
         let value = get_expectation_value_of_counts(counts, &observable)?;
         insert(outcome, "expectation_value_of_counts", json!(value));
@@ -367,12 +429,12 @@ fn get_noise(noise: &Noise) -> NoiseModel {
     }
 }
 
-fn get_observable(case: &Case) -> Result<SparsePauliOp> {
-    let mut terms = Vec::new();
-    for (label, coefficient) in &case.observable {
-        terms.push((label.as_str(), *coefficient));
+fn get_observable(terms: &[(String, f64)]) -> Result<SparsePauliOp> {
+    let mut list = Vec::new();
+    for (label, coefficient) in terms {
+        list.push((label.as_str(), *coefficient));
     }
-    SparsePauliOp::from_list(&terms)
+    SparsePauliOp::from_list(&list)
 }
 
 fn describe_observable(observable: &SparsePauliOp, outcome: &mut Map<String, Value>) {
@@ -396,7 +458,7 @@ fn describe_state(
     let probabilities_dict = list_entries(state.probabilities_dict());
     insert(outcome, "probabilities_dict", probabilities_dict);
     if !case.observable.is_empty() {
-        let observable = get_observable(case)?;
+        let observable = get_observable(&case.observable)?;
         describe_observable(&observable, outcome);
         let value = state.expectation_value(&observable)?;
         insert(outcome, "expectation_value_of_state", json!(value));

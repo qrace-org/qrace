@@ -24,17 +24,29 @@ import {
   SparsePauliOp,
   Target,
   type TranspileOptions,
+  adder,
   convertQasm2,
   drawHistogramSvg,
+  efficientSu2,
   formatQasm,
   getCountsOfShots,
   getExpectationValueOfCounts,
   getStatevector,
+  groverOperator,
+  groverOracle,
+  multiplier,
+  optimalNumIterations,
+  phaseEstimation,
+  prepareState,
+  qaoaAnsatz,
+  qft,
+  realAmplitudes,
   simulate,
   transpile,
 } from '@placeholder/alqontrol';
 
 import {
+  type Algorithm,
   type Call,
   type Case,
   type Combination,
@@ -100,6 +112,7 @@ async function getOutcome(testCase: Case): Promise<Outcome> {
   const circuit = unassigned.assignParameters(testCase.values ?? {});
   return {
     ...writePrograms(testCase),
+    ...(testCase.search && describeSearch(testCase.search)),
     ...(testCase.calls_on_copy && changeCopy(unassigned, testCase.calls_on_copy)),
     ...(testCase.combinations && combineCircuit(unassigned, testCase.combinations)),
     ...describeCircuit(unassigned),
@@ -123,6 +136,11 @@ function writePrograms(testCase: Case): Outcome {
   };
 }
 
+function describeSearch(search: NonNullable<Case['search']>): Outcome {
+  const steps = optimalNumIterations(search.num_solutions, search.num_qubits);
+  return { optimal_num_iterations: steps };
+}
+
 function getCircuit(testCase: Case): QuantumCircuit {
   const circuit = startCircuit(testCase);
   for (const call of testCase.calls ?? []) {
@@ -131,14 +149,50 @@ function getCircuit(testCase: Case): QuantumCircuit {
   return circuit;
 }
 
-function startCircuit({ qasm, qasm_file: file, circuit: size }: Case): QuantumCircuit {
+function startCircuit({ qasm, qasm_file: file, algorithm, circuit: size }: Case): QuantumCircuit {
   if (qasm !== undefined) {
     return QuantumCircuit.fromQasm(qasm);
   }
   if (file !== undefined) {
     return QuantumCircuit.fromQasmFile(getCasesPath(file));
   }
+  if (algorithm !== undefined) {
+    return makeAlgorithm(algorithm);
+  }
   return new QuantumCircuit(size?.qubits, size?.clbits);
+}
+
+function makeAlgorithm(algorithm: Algorithm): QuantumCircuit {
+  const { num_qubits: numQubits = 0, entanglement, reps } = algorithm;
+  switch (algorithm.name) {
+    case 'qft':
+      return qft(numQubits);
+    case 'phase_estimation':
+      return phaseEstimation(numQubits, QuantumCircuit.fromQasm(algorithm.unitary!));
+    case 'grover_oracle':
+      return groverOracle(algorithm.marked_states!);
+    case 'grover_operator': {
+      const start = algorithm.state_preparation;
+      return groverOperator(
+        QuantumCircuit.fromQasm(algorithm.oracle!),
+        start === undefined ? start : QuantumCircuit.fromQasm(start),
+      );
+    }
+    case 'real_amplitudes':
+      return realAmplitudes(numQubits, entanglement, reps);
+    case 'efficient_su2':
+      return efficientSu2(numQubits, entanglement, reps);
+    case 'qaoa_ansatz':
+      return qaoaAnsatz(SparsePauliOp.fromList(algorithm.cost_operator!), reps);
+    case 'adder':
+      return adder(numQubits);
+    case 'multiplier':
+      return multiplier(numQubits);
+    case 'prepare_state':
+      return prepareState(algorithm.amplitudes!.map(([re, im]) => ({ re, im })));
+    default:
+      throw new Error(`there is no ready-made circuit '${algorithm.name}'`);
+  }
 }
 
 function makeCall(circuit: QuantumCircuit, call: Call): void {

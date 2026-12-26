@@ -14,10 +14,13 @@ package alqontrol.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import alqontrol.Algorithms;
 import alqontrol.AlqontrolException;
+import alqontrol.Complex;
 import alqontrol.Counts;
 import alqontrol.Coupling;
 import alqontrol.DrawOptions;
+import alqontrol.Entanglement;
 import alqontrol.FittedCircuit;
 import alqontrol.HistogramOptions;
 import alqontrol.NoiseModel;
@@ -37,6 +40,7 @@ import alqontrol.Theme;
 import alqontrol.TranspileOptions;
 import alqontrol.Transpiler;
 import alqontrol.tests.utils.Cases;
+import alqontrol.tests.utils.Cases.Algorithm;
 import alqontrol.tests.utils.Cases.Call;
 import alqontrol.tests.utils.Cases.Case;
 import alqontrol.tests.utils.Cases.Combination;
@@ -44,6 +48,7 @@ import alqontrol.tests.utils.Cases.Drawing;
 import alqontrol.tests.utils.Cases.Fit;
 import alqontrol.tests.utils.Cases.Noise;
 import alqontrol.tests.utils.Cases.Run;
+import alqontrol.tests.utils.Cases.Search;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -117,6 +122,12 @@ class CasesTests {
             return outcome;
         }
         addPrograms(outcome, testCase);
+        if (testCase.search() != null) {
+            Search search = testCase.search();
+            outcome.put(
+                "optimal_num_iterations",
+                Algorithms.optimalNumIterations(search.numSolutions(), search.numQubits()));
+        }
         try (QuantumCircuit unassigned = getCircuit(testCase)) {
             if (!testCase.callsOnCopy().isEmpty()) {
                 outcome.put("qasm_of_copy", changeCopy(unassigned, testCase.callsOnCopy()));
@@ -174,7 +185,48 @@ class CasesTests {
         if (testCase.qasmFile() != null) {
             return QuantumCircuit.fromQasmFile(Cases.getPath(testCase.qasmFile()));
         }
+        if (testCase.algorithm() != null) {
+            return makeAlgorithm(testCase.algorithm());
+        }
         return new QuantumCircuit(testCase.circuit().qubits(), testCase.circuit().clbits());
+    }
+
+    private static QuantumCircuit makeAlgorithm(Algorithm algorithm) {
+        int numQubits = algorithm.numQubits();
+        return switch (algorithm.name()) {
+            case "qft" -> Algorithms.qft(numQubits);
+            case "phase_estimation" ->
+                Algorithms.phaseEstimation(numQubits, QuantumCircuit.fromQasm(algorithm.unitary()));
+            case "grover_oracle" -> Algorithms.groverOracle(algorithm.markedStates());
+            case "grover_operator" -> makeGroverOperator(algorithm);
+            case "real_amplitudes" -> algorithm.reps() == null
+                ? Algorithms.realAmplitudes(numQubits)
+                : Algorithms.realAmplitudes(numQubits, getEntanglement(algorithm), algorithm.reps());
+            case "efficient_su2" -> algorithm.reps() == null
+                ? Algorithms.efficientSu2(numQubits)
+                : Algorithms.efficientSu2(numQubits, getEntanglement(algorithm), algorithm.reps());
+            case "qaoa_ansatz" -> algorithm.reps() == null
+                ? Algorithms.qaoaAnsatz(getObservable(algorithm.costOperator()))
+                : Algorithms.qaoaAnsatz(getObservable(algorithm.costOperator()), algorithm.reps());
+            case "adder" -> Algorithms.adder(numQubits);
+            case "multiplier" -> Algorithms.multiplier(numQubits);
+            case "prepare_state" -> Algorithms.prepareState(algorithm.amplitudes().stream()
+                .map(amplitude -> new Complex(amplitude.get(0), amplitude.get(1)))
+                .toList());
+            default -> throw new IllegalArgumentException("there is no circuit " + algorithm);
+        };
+    }
+
+    private static QuantumCircuit makeGroverOperator(Algorithm algorithm) {
+        QuantumCircuit oracle = QuantumCircuit.fromQasm(algorithm.oracle());
+        if (algorithm.statePreparation() == null) {
+            return Algorithms.groverOperator(oracle);
+        }
+        return Algorithms.groverOperator(oracle, QuantumCircuit.fromQasm(algorithm.statePreparation()));
+    }
+
+    private static Entanglement getEntanglement(Algorithm algorithm) {
+        return Entanglement.valueOf(algorithm.entanglement().toUpperCase(Locale.ROOT));
     }
 
     private static void makeCall(QuantumCircuit circuit, Call call) {
@@ -304,15 +356,15 @@ class CasesTests {
             new HistogramOptions(testCase.histogram().scale(), getTheme(testCase.histogram()));
         outcome.put("histogram", Counts.drawHistogramSvg(counts, options));
         if (testCase.observable() != null) {
-            try (SparsePauliOp observable = getObservable(testCase)) {
+            try (SparsePauliOp observable = getObservable(testCase.observable())) {
                 addObservable(outcome, observable);
                 outcome.put("expectation_value_of_counts", Counts.getExpectationValue(counts, observable));
             }
         }
     }
 
-    private static SparsePauliOp getObservable(Case testCase) {
-        return SparsePauliOp.fromList(testCase.observable().stream()
+    private static SparsePauliOp getObservable(List<List<JsonNode>> terms) {
+        return SparsePauliOp.fromList(terms.stream()
             .map(term -> new PauliTerm(term.get(0).textValue(), term.get(1).doubleValue()))
             .toList());
     }
@@ -332,7 +384,7 @@ class CasesTests {
             outcome.put("probabilities", state.probabilities());
             outcome.put("probabilities_dict", toPairs(state.probabilitiesDict()));
             if (testCase.observable() != null) {
-                try (SparsePauliOp observable = getObservable(testCase)) {
+                try (SparsePauliOp observable = getObservable(testCase.observable())) {
                     addObservable(outcome, observable);
                     outcome.put("expectation_value_of_state", state.expectationValue(observable));
                 }

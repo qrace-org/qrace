@@ -72,6 +72,8 @@ public final class Cases {
         Size circuit,
         String qasm,
         String qasmFile,
+        Algorithm algorithm,
+        Search search,
         boolean isFormatted,
         boolean isConverted,
         List<Call> calls,
@@ -99,6 +101,24 @@ public final class Cases {
 
     /** How many qubits and bits a circuit is made with. */
     public record Size(int qubits, int clbits) {
+    }
+
+    /** A ready-made circuit, and its arguments. A circuit among them is a program. */
+    public record Algorithm(
+        String name,
+        int numQubits,
+        String unitary,
+        List<String> markedStates,
+        String oracle,
+        String statePreparation,
+        String entanglement,
+        Integer reps,
+        List<List<JsonNode>> costOperator,
+        List<List<Double>> amplitudes) {
+    }
+
+    /** A search whose best number of steps is asked for. */
+    public record Search(long numSolutions, int numQubits) {
     }
 
     /** A method of a circuit that changes it, and its arguments. */

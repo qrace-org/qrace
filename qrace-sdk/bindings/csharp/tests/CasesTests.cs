@@ -10,6 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+using System.Numerics;
 using System.Reflection;
 using System.Text.Json;
 using Alqontrol.Tests.Utils;
@@ -104,6 +105,11 @@ public class CasesTests
             return outcome;
         }
         AddPrograms(outcome, testCase);
+        if (testCase.Search is Search search)
+        {
+            outcome["optimal_num_iterations"] =
+                Algorithms.OptimalNumIterations(search.NumSolutions, search.NumQubits);
+        }
         using var unassigned = GetCircuit(testCase);
         if (testCase.CallsOnCopy.Length > 0)
         {
@@ -173,7 +179,46 @@ public class CasesTests
         {
             return QuantumCircuit.FromQasmFile(CasesFiles.GetPath(testCase.QasmFile));
         }
+        if (testCase.Algorithm is not null)
+        {
+            return MakeAlgorithm(testCase.Algorithm);
+        }
         return new QuantumCircuit(testCase.Circuit.Qubits, testCase.Circuit.Clbits);
+    }
+
+    private static QuantumCircuit MakeAlgorithm(Algorithm algorithm)
+    {
+        return algorithm.Name switch
+        {
+            "qft" => Algorithms.Qft(algorithm.NumQubits),
+            "phase_estimation" => Algorithms.PhaseEstimation(
+                algorithm.NumQubits,
+                QuantumCircuit.FromQasm(algorithm.Unitary)),
+            "grover_oracle" => Algorithms.GroverOracle(algorithm.MarkedStates),
+            "grover_operator" => Algorithms.GroverOperator(
+                QuantumCircuit.FromQasm(algorithm.Oracle),
+                algorithm.StatePreparation is null ? null : QuantumCircuit.FromQasm(algorithm.StatePreparation)),
+            "real_amplitudes" => algorithm.Reps is int reps
+                ? Algorithms.RealAmplitudes(algorithm.NumQubits, GetEntanglement(algorithm), reps)
+                : Algorithms.RealAmplitudes(algorithm.NumQubits),
+            "efficient_su2" => algorithm.Reps is int reps
+                ? Algorithms.EfficientSu2(algorithm.NumQubits, GetEntanglement(algorithm), reps)
+                : Algorithms.EfficientSu2(algorithm.NumQubits),
+            "qaoa_ansatz" => algorithm.Reps is int reps
+                ? Algorithms.QaoaAnsatz(GetObservable(algorithm.CostOperator), reps)
+                : Algorithms.QaoaAnsatz(GetObservable(algorithm.CostOperator)),
+            "adder" => Algorithms.Adder(algorithm.NumQubits),
+            "multiplier" => Algorithms.Multiplier(algorithm.NumQubits),
+            "prepare_state" => Algorithms.PrepareState(
+                algorithm.Amplitudes.Select(amplitude => new Complex(amplitude[0], amplitude[1]))),
+            _ => throw new ArgumentException($"There is no circuit '{algorithm.Name}'.", nameof(algorithm)),
+        };
+    }
+
+    /// <summary>The entanglement of a name such as <c>reverse_linear</c>.</summary>
+    private static Entanglement GetEntanglement(Algorithm algorithm)
+    {
+        return Enum.Parse<Entanglement>(algorithm.Entanglement!.Replace("_", ""), ignoreCase: true);
     }
 
     private static void MakeCall(QuantumCircuit circuit, Call call)
