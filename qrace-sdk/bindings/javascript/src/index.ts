@@ -10,6 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+// A program that does not name the types of `using` gets them with the package.
+/// <reference lib="esnext.disposable" preserve="true" />
+
 /** Quantum circuits as OpenQASM 3 programs: built, drawn and simulated. */
 
 export { QuantumCircuit, type Register } from './circuit.js';

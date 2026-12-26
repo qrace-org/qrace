@@ -22,8 +22,20 @@ for (const [bits, count] of result.getCounts()) {
 console.log(circuit.toQasm());
 ```
 
-It needs Node 22 or later, on Linux with glibc (x86_64 or arm64) or on macOS (arm64). `require` works as
-`import` does.
+It needs Node 22 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as Ubuntu 22.04 has, or on macOS
+(arm64). `require` works as `import` does.
+
+Until it is published, a package is made from the repository, for the system it is made on, with Rust and Node 24:
+
+```bash
+cd bindings/javascript
+npm ci
+npm run build
+npm pack
+```
+
+`npm install` with the path of the `.tgz` file that gives puts it in a project. The program above is
+`bindings/javascript/examples/bell.mjs`.
 
 ## What gives a promise
 

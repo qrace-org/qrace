@@ -49,6 +49,7 @@ cd bindings/javascript
 npm ci
 npm run build
 npm test
+npm run test:package   # the example, run from the package installed apart from the checkout
 ```
 
 ### Layout

@@ -5,3 +5,4 @@
 /bindings/javascript/native/
 /bindings/javascript/node_modules/
 /bindings/javascript/*.tgz
+/bindings/javascript/LICENSE
