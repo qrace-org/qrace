@@ -39,6 +39,18 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
   wait shorter than 4 ns raises, whether a result equal to the threshold counts, how far the scope records,
   and that demodulation is late by the delay set, as the emulator, with no latency of its own, takes it.
 
+## Code that is its own tutorial
+
+A page on Rust to read before the code is one more document that is not read. The code is to be its own
+tutorial for a reader who knows Python, as the code of an article that teaches sorting is: a function does one
+thing, its name says which, and a larger step is a few of them put together.
+
+- Rewrite each crate to that, behaviour and speed kept: the snapshots and the performance suite check it.
+- Keep comments few and short, and only where Rust has what Python does not: a lifetime, the borrow checker, a
+  trait, a pointer type, an `Option`, `unsafe`.
+- Say so in `Readable code` of CONTRIBUTING and in AGENTS, in place of what they say of the page.
+- Delete `docs/src/rust-for-python-readers.md` and the links to it.
+
 ## Open questions
 
 Answers these prototypes wait on. None is a prototype.
