@@ -19,7 +19,7 @@
 //! ```
 //! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
 //!
-//! let mut circuit = QuantumCircuit::new(2, 0);
+//! let mut circuit = QuantumCircuit::new(2, 0)?;
 //! circuit.h(0)?;
 //! circuit.cx(0, 1)?;
 //! circuit.measure_all()?;

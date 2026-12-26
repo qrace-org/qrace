@@ -7,7 +7,7 @@ mean over many shots.
 ```rust
 use alqontrol::{QuantumCircuit, SparsePauliOp, get_statevector};
 
-let mut circuit = QuantumCircuit::new(2, 0);
+let mut circuit = QuantumCircuit::new(2, 0)?;
 circuit.h(0)?;
 circuit.cx(0, 1)?;
 

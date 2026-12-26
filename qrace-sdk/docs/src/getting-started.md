@@ -59,7 +59,7 @@ The same circuit is built with Qiskit's methods:
 use alqontrol::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
 
 fn main() -> alqontrol::Result<()> {
-    let mut circuit = QuantumCircuit::new(2, 2);
+    let mut circuit = QuantumCircuit::new(2, 2)?;
     circuit.h(0)?;
     circuit.cx(0, 1)?;
     circuit.measure(0, 0)?;

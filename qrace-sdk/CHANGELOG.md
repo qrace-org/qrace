@@ -56,3 +56,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   numbered qubits and bits, with its loops run and its gate definitions opened. `get_registers` reads the
   qubits and bits it declares.
 - The design, the roadmap, `CONTRIBUTING.md` and `AGENTS.md`.
+
+### Fixed
+
+- `alqontrol`: a circuit refuses more than 65536 qubits or bits, and `QuantumCircuit::new` gives a result to
+  say so. A register of any size was taken before, and the count of qubits could wrap round.

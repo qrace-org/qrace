@@ -18,7 +18,8 @@ mod size;
 use std::path::Path;
 
 use alqontrol_evaluator::{
-    Register, bind_inputs, get_input_names, get_registers, get_size, get_standard_gate,
+    MAX_REGISTER_MEMBERS, Register, bind_inputs, get_input_names, get_registers, get_size,
+    get_standard_gate,
 };
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{Operand, Program, Statement, TimeUnit};
@@ -47,16 +48,16 @@ pub struct QuantumCircuit {
 
 impl QuantumCircuit {
     /// A circuit of `num_qubits` qubits in a register `q` and `num_clbits` bits in a register
-    /// `c`, with the gates of `stdgates.inc`.
-    pub fn new(num_qubits: usize, num_clbits: usize) -> Self {
+    /// `c`, with the gates of `stdgates.inc`. More of either than a program may have is refused.
+    pub fn new(num_qubits: usize, num_clbits: usize) -> Result<Self> {
         let mut circuit = Self::get_empty();
         if num_qubits > 0 {
-            circuit.declare_qubits(get_register(num_qubits, QUBITS_NAME));
+            circuit.add_quantum_register(num_qubits, QUBITS_NAME)?;
         }
         if num_clbits > 0 {
-            circuit.declare_clbits(get_register(num_clbits, CLBITS_NAME));
+            circuit.add_classical_register(num_clbits, CLBITS_NAME)?;
         }
-        circuit
+        Ok(circuit)
     }
 
     /// The circuit an OpenQASM 3 program is. All of the program is kept.
@@ -131,6 +132,7 @@ impl QuantumCircuit {
     /// Adds `size` qubits under a name. They are numbered after the qubits there are.
     pub fn add_quantum_register(&mut self, size: usize, name: &str) -> Result<()> {
         self.check_is_new_register(size, name)?;
+        check_fits(self.num_qubits(), size, name, "qubits")?;
         self.declare_qubits(get_register(size, name));
         Ok(())
     }
@@ -138,6 +140,7 @@ impl QuantumCircuit {
     /// Adds `size` bits under a name. They are numbered after the bits there are.
     pub fn add_classical_register(&mut self, size: usize, name: &str) -> Result<()> {
         self.check_is_new_register(size, name)?;
+        check_fits(self.num_clbits(), size, name, "bits")?;
         self.declare_clbits(get_register(size, name));
         Ok(())
     }
@@ -263,6 +266,18 @@ impl QuantumCircuit {
         }
         Ok(operands)
     }
+}
+
+/// Refuses a register that gives a circuit more qubits, or more bits, than a program may have.
+fn check_fits(count: usize, size: usize, name: &str, members: &str) -> Result<()> {
+    // `saturating_add` stops at the largest number in place of wrapping round to a small one.
+    if count.saturating_add(size) <= MAX_REGISTER_MEMBERS {
+        return Ok(());
+    }
+    Err(get_invalid(format!(
+        "a circuit has {MAX_REGISTER_MEMBERS} {members} at most, and the register '{name}' of \
+         {size} gives it more"
+    )))
 }
 
 fn get_register(size: usize, name: &str) -> Register {

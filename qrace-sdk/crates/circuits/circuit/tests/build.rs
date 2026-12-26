@@ -29,19 +29,19 @@ fn get_body(circuit: &QuantumCircuit) -> String {
 
 #[test]
 fn a_new_circuit_declares_its_qubits_and_bits() {
-    let circuit = QuantumCircuit::new(2, 1);
+    let circuit = QuantumCircuit::new(2, 1).unwrap();
 
     assert_eq!(
         circuit.to_qasm(),
         format!("{HEADER}qubit[2] q;\nbit[1] c;\n")
     );
     assert_eq!((circuit.num_qubits(), circuit.num_clbits()), (2, 1));
-    assert_eq!(QuantumCircuit::new(0, 0).to_qasm(), HEADER);
+    assert_eq!(QuantumCircuit::new(0, 0).unwrap().to_qasm(), HEADER);
 }
 
 #[test]
 fn a_bell_pair_is_the_program_one_would_write() {
-    let mut circuit = QuantumCircuit::new(2, 2);
+    let mut circuit = QuantumCircuit::new(2, 2).unwrap();
     circuit.h(0).unwrap();
     circuit.cx(0, 1).unwrap();
     circuit.measure(0, 0).unwrap();
@@ -53,7 +53,7 @@ fn a_bell_pair_is_the_program_one_would_write() {
 
 #[test]
 fn a_gate_takes_its_angles_then_its_controls_then_its_targets() {
-    let mut circuit = QuantumCircuit::new(3, 2);
+    let mut circuit = QuantumCircuit::new(3, 2).unwrap();
     circuit.rz(0.5, 1).unwrap();
     circuit.rx(-0.25, 0).unwrap();
     circuit.u(0.1, 0.2, 0.3, 2).unwrap();
@@ -69,7 +69,7 @@ fn a_gate_takes_its_angles_then_its_controls_then_its_targets() {
 
 #[test]
 fn every_gate_method_writes_a_gate_that_evaluates() {
-    let mut circuit = QuantumCircuit::new(3, 2);
+    let mut circuit = QuantumCircuit::new(3, 2).unwrap();
     circuit.h(0).unwrap();
     circuit.x(0).unwrap();
     circuit.y(0).unwrap();
@@ -105,7 +105,7 @@ fn every_gate_method_writes_a_gate_that_evaluates() {
 
 #[test]
 fn measurements_resets_and_barriers_are_written() {
-    let mut circuit = QuantumCircuit::new(3, 2);
+    let mut circuit = QuantumCircuit::new(3, 2).unwrap();
     circuit.reset(1).unwrap();
     circuit.barrier(&[0, 2]).unwrap();
     circuit.barrier(&[]).unwrap();
@@ -119,7 +119,7 @@ fn measurements_resets_and_barriers_are_written() {
 
 #[test]
 fn measure_all_adds_a_register_for_what_it_measures() {
-    let mut circuit = QuantumCircuit::new(2, 1);
+    let mut circuit = QuantumCircuit::new(2, 1).unwrap();
     circuit.measure_all().unwrap();
 
     let expected = "qubit[2] q;\nbit[1] c;\nbit[2] meas;\nbarrier;\nmeas[0] = measure q[0];\nmeas[1] = measure q[1];\n";
@@ -129,7 +129,7 @@ fn measure_all_adds_a_register_for_what_it_measures() {
 
 #[test]
 fn registers_are_added_after_those_there_are() {
-    let mut circuit = QuantumCircuit::new(1, 0);
+    let mut circuit = QuantumCircuit::new(1, 0).unwrap();
     circuit.add_quantum_register(2, "ancilla").unwrap();
     circuit.add_classical_register(1, "flag").unwrap();
     circuit.x(2).unwrap();
@@ -141,7 +141,7 @@ fn registers_are_added_after_those_there_are() {
 
 #[test]
 fn what_a_circuit_writes_is_read_back_as_the_same_circuit() {
-    let mut circuit = QuantumCircuit::new(2, 2);
+    let mut circuit = QuantumCircuit::new(2, 2).unwrap();
     circuit.h(0).unwrap();
     circuit.rz(-1e-7, 1).unwrap();
     circuit.measure_all().unwrap();
@@ -188,8 +188,39 @@ fn a_gate_the_program_defines_is_applied_by_its_name() {
 }
 
 #[test]
+fn more_qubits_or_bits_than_a_program_may_have_are_refused() {
+    let mut circuit = QuantumCircuit::new(65536, 65536).unwrap();
+
+    let refusals = [
+        QuantumCircuit::new(usize::MAX, 0).unwrap_err(),
+        QuantumCircuit::new(0, 65537).unwrap_err(),
+        circuit.add_quantum_register(1, "more").unwrap_err(),
+        circuit
+            .add_classical_register(usize::MAX, "more")
+            .unwrap_err(),
+    ];
+
+    let messages: Vec<&str> = refusals
+        .iter()
+        .map(|error| error.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "a circuit has 65536 qubits at most, and the register 'q' of 18446744073709551615 \
+             gives it more",
+            "a circuit has 65536 bits at most, and the register 'c' of 65537 gives it more",
+            "a circuit has 65536 qubits at most, and the register 'more' of 1 gives it more",
+            "a circuit has 65536 bits at most, and the register 'more' of 18446744073709551615 \
+             gives it more",
+        ]
+    );
+    assert_eq!(circuit.num_qubits(), 65536);
+}
+
+#[test]
 fn what_cannot_be_added_is_refused_and_leaves_the_circuit_as_it_was() {
-    let mut circuit = QuantumCircuit::new(2, 1);
+    let mut circuit = QuantumCircuit::new(2, 1).unwrap();
     let before = circuit.clone();
 
     let refusals = [
@@ -201,7 +232,10 @@ fn what_cannot_be_added_is_refused_and_leaves_the_circuit_as_it_was() {
         circuit.measure(0, 1).unwrap_err(),
         circuit.add_quantum_register(1, "c").unwrap_err(),
         circuit.add_classical_register(0, "d").unwrap_err(),
-        QuantumCircuit::new(0, 0).measure_all().unwrap_err(),
+        QuantumCircuit::new(0, 0)
+            .unwrap()
+            .measure_all()
+            .unwrap_err(),
     ];
 
     let messages: Vec<&str> = refusals
@@ -320,7 +354,7 @@ fn a_parameter_is_given_a_value_of_its_type_before_the_circuit_is_evaluated() {
 
 #[test]
 fn a_delay_is_written_in_its_unit_on_the_qubits_it_is_given() {
-    let mut circuit = QuantumCircuit::new(2, 0);
+    let mut circuit = QuantumCircuit::new(2, 0).unwrap();
 
     circuit.delay(100.0, &[0], "ns").unwrap();
     circuit.delay(2.5, &[], "us").unwrap();
@@ -347,7 +381,7 @@ fn a_delay_is_written_in_its_unit_on_the_qubits_it_is_given() {
 
 #[test]
 fn the_depth_is_the_longest_row_of_operations_that_wait_for_one_another() {
-    let mut circuit = QuantumCircuit::new(3, 3);
+    let mut circuit = QuantumCircuit::new(3, 3).unwrap();
     assert_eq!(circuit.depth().unwrap(), 0);
 
     circuit.h(0).unwrap();

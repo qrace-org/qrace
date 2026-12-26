@@ -44,7 +44,7 @@ pub use device::Device;
 pub use evaluation::{
     Evaluation, Gate, Instruction, Operation, Register, Registers, get_names, get_size,
 };
-pub use evaluator::{Runner, evaluate, evaluate_static, get_registers};
+pub use evaluator::{MAX_REGISTER_MEMBERS, Runner, evaluate, evaluate_static, get_registers};
 pub use inputs::{bind_inputs, get_input_names};
 pub use rfqontrol_gates::one_qubit::Matrix;
 pub use standard_gates::{STANDARD_GATES, StandardGate, get_operation, get_standard_gate};

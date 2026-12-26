@@ -6,7 +6,7 @@ each is its matrix. [Noise](#noise) is asked for.
 ```rust
 use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
 
-let mut circuit = QuantumCircuit::new(2, 2);
+let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
 circuit.cx(0, 1)?;
 circuit.measure(0, 0)?;

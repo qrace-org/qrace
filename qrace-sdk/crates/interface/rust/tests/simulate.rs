@@ -18,7 +18,7 @@ use alqontrol::{
 
 #[test]
 fn a_bell_pair_that_is_built_counts_only_00_and_11() {
-    let mut circuit = QuantumCircuit::new(2, 2);
+    let mut circuit = QuantumCircuit::new(2, 2).unwrap();
     circuit.h(0).unwrap();
     circuit.cx(0, 1).unwrap();
     circuit.measure(0, 0).unwrap();
@@ -48,7 +48,7 @@ fn a_circuit_read_from_a_program_is_simulated_with_its_loops() {
 
 #[test]
 fn the_state_of_a_circuit_is_read_before_it_measures() {
-    let mut circuit = QuantumCircuit::new(1, 0);
+    let mut circuit = QuantumCircuit::new(1, 0).unwrap();
     circuit.x(0).unwrap();
 
     let state = get_statevector(&circuit).unwrap();

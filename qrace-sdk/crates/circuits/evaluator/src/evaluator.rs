@@ -36,7 +36,7 @@ use crate::scopes::Scopes;
 use crate::values::Value;
 
 /// The most qubits a program may have, and the most bits.
-const MAX_REGISTER_MEMBERS: usize = 1 << 16;
+pub const MAX_REGISTER_MEMBERS: usize = 1 << 16;
 /// How deep a gate may apply gates that apply gates, and a subroutine call subroutines. One
 /// that applies or calls itself stops here.
 const MAX_DEPTH: usize = 64;

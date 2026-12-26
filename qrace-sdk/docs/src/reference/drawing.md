@@ -7,7 +7,7 @@ what a run counted.
 ```rust
 use alqontrol::{DrawOptions, QuantumCircuit, draw};
 
-let mut circuit = QuantumCircuit::new(2, 2);
+let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
 circuit.cx(0, 1)?;
 circuit.measure(0, 0)?;
@@ -76,7 +76,7 @@ q: ┤ H ├┤ H ├┤ H ├»
 ```rust
 use alqontrol::{QuantumCircuit, SvgOptions, draw_svg};
 
-let mut circuit = QuantumCircuit::new(2, 2);
+let mut circuit = QuantumCircuit::new(2, 2)?;
 circuit.h(0)?;
 circuit.cx(0, 1)?;
 circuit.measure(0, 0)?;

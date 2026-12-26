@@ -19,7 +19,7 @@ use alqontrol::{
 
 #[test]
 fn a_circuit_that_is_built_is_drawn() {
-    let mut circuit = QuantumCircuit::new(2, 0);
+    let mut circuit = QuantumCircuit::new(2, 0).unwrap();
     circuit.h(0).unwrap();
     circuit.cx(0, 1).unwrap();
 
@@ -38,7 +38,7 @@ fn a_circuit_that_is_built_is_drawn() {
 
 #[test]
 fn a_circuit_that_is_built_is_drawn_as_svg() {
-    let mut circuit = QuantumCircuit::new(2, 0);
+    let mut circuit = QuantumCircuit::new(2, 0).unwrap();
     circuit.h(0).unwrap();
     circuit.cx(0, 1).unwrap();
     let dark = SvgOptions {
@@ -68,7 +68,7 @@ fn a_program_that_is_not_evaluated_yet_is_not_drawn() {
 
 #[test]
 fn the_counts_of_a_run_are_drawn_as_a_histogram() {
-    let mut circuit = QuantumCircuit::new(2, 2);
+    let mut circuit = QuantumCircuit::new(2, 2).unwrap();
     circuit.h(0).unwrap();
     circuit.cx(0, 1).unwrap();
     circuit.measure(0, 0).unwrap();
