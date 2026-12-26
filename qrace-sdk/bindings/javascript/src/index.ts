@@ -1,0 +1,25 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+/** Quantum circuits as OpenQASM 3 programs: built, drawn and simulated. */
+
+export { QuantumCircuit, type Register } from './circuit.js';
+export { simulate, SimulationResult, type SimulationOptions } from './simulation.js';
+export type { NoiseModel, Relaxation } from './noise.js';
+export type { Counts } from './counts.js';
+export { getStatevector, Statevector, type Complex } from './statevector.js';
+export { SparsePauliOp, getExpectationValueOfCounts } from './observables.js';
+export { drawHistogramSvg } from './drawing.js';
+export type { DrawOptions, HistogramOptions, SvgOptions, Theme } from './drawing.js';
+export { convertQasm2, formatQasm } from './qasm.js';
+export { AlqError, AlqStatus } from './errors.js';
+export { version } from './native.js';

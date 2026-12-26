@@ -1,0 +1,139 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  AlqError,
+  AlqStatus,
+  QuantumCircuit,
+  SparsePauliOp,
+  getExpectationValueOfCounts,
+  getStatevector,
+  simulate,
+} from '@placeholder/alqontrol';
+
+import { newBellPair } from './utils/circuits.mts';
+
+const LONG_RUN = { shots: 200_000, noise: { bitFlip: 0.01 } };
+
+test('a Bell pair is measured alike, and a seed gives the same counts again', async () => {
+  const circuit = newBellPair();
+
+  const result = await simulate(circuit, { shots: 1000 });
+  const again = await simulate(circuit, { shots: 1000, seed: result.seed });
+
+  const counts = result.getCounts();
+  assert.deepEqual([...counts.keys()], ['00', '11']);
+  assert.equal(counts.get('00')! + counts.get('11')!, 1000);
+  assert.equal(result.shots, 1000);
+  assert.deepEqual(again.getCounts(), counts);
+});
+
+test('a simulation without options has 1024 shots', async () => {
+  const result = await simulate(newBellPair());
+
+  assert.equal(result.shots, 1024);
+});
+
+test('noise is in what is counted', async () => {
+  const circuit = new QuantumCircuit(1, 1);
+  circuit.measure(0, 0);
+
+  const always = await simulate(circuit, { shots: 100, noise: { readout0As1: 1 } });
+
+  assert.deepEqual(always.getCounts(), new Map([['1', 100]]));
+});
+
+test('what a simulation refuses is thrown by its promise', async () => {
+  const circuit = newBellPair();
+
+  await assert.rejects(simulate(circuit, { shots: 0 }), /needs 1 shot or more/);
+  await assert.rejects(simulate(circuit, { noise: { bitFlip: 2 } }), /from 0 to 1, and not 2/);
+  await assert.rejects(simulate(circuit, { maxQubits: 1 }), (error) => {
+    return error instanceof AlqError && error.kind === AlqStatus.UNSUPPORTED;
+  });
+});
+
+test('the event loop goes on while a circuit is simulated', async () => {
+  let ticks = 0;
+  const timer = setInterval(() => ticks++, 1);
+
+  await simulate(newBellPair(), LONG_RUN);
+
+  clearInterval(timer);
+  assert.ok(ticks > 5, `the event loop turned ${ticks} times`);
+});
+
+test('a circuit changed or closed while it is simulated is counted as it was', async () => {
+  const circuit = newBellPair();
+  const expected = await simulate(circuit, { ...LONG_RUN, seed: 1 });
+
+  const running = simulate(circuit, { ...LONG_RUN, seed: 1 });
+  circuit.measureAll();
+  circuit.close();
+
+  assert.deepEqual((await running).getCounts(), expected.getCounts());
+});
+
+test('a state gives its amplitudes and probabilities', async () => {
+  const circuit = new QuantumCircuit(2);
+  circuit.x(0);
+
+  using state = await getStatevector(circuit);
+
+  assert.equal(state.numQubits, 2);
+  assert.deepEqual(state.amplitudes()[1], { re: 1, im: 0 });
+  assert.deepEqual(state.probabilities(), [0, 1, 0, 0]);
+  assert.deepEqual(state.probabilitiesDict(), new Map([['01', 1]]));
+});
+
+test('the memory of a state nobody closed is given back', async () => {
+  const collectGarbage = globalThis.gc;
+  assert.ok(collectGarbage, 'the tests run with --expose-gc');
+  // Each state takes 16 MiB, so all of them 640 MiB.
+  const circuit = new QuantumCircuit(20);
+  const memoryBefore = process.memoryUsage().rss;
+
+  for (let round = 0; round < 40; round++) {
+    await getStatevector(circuit);
+    collectGarbage();
+  }
+
+  const growth = process.memoryUsage().rss - memoryBefore;
+  assert.ok(growth < 200 * 1024 ** 2, `the process grew by ${growth} bytes`);
+});
+
+test('an observable is asked of a state and of counts', async () => {
+  const circuit = new QuantumCircuit(2);
+  circuit.h(0);
+  circuit.cx(0, 1);
+  using state = await getStatevector(circuit);
+  using observable = SparsePauliOp.fromList([
+    ['ZZ', 1],
+    ['XX', 0.5],
+  ]);
+  using parity = SparsePauliOp.fromList([['ZZ', 1]]);
+  const measured = new Map([
+    ['00', 60],
+    ['01', 10],
+    ['11', 30],
+  ]);
+
+  assert.equal(observable.numQubits, 2);
+  assert.deepEqual(observable.toList(), [
+    ['ZZ', 1],
+    ['XX', 0.5],
+  ]);
+  assert.ok(Math.abs(state.expectationValue(observable) - 1.5) < 1e-12);
+  assert.ok(Math.abs(getExpectationValueOfCounts(measured, parity) - 0.8) < 1e-12);
+});

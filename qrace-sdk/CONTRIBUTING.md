@@ -38,6 +38,15 @@ generator of wrappers in rfqontrol's repository. After changing the C ABI, rewri
 `ALQONTROL_UPDATE_BINDINGS=1 cargo test -p alqontrol-ffi --test bindings`. A function that may take long is
 listed in `crates/interface/c/bindings.toml`.
 
+A change to the C ABI or to `bindings/javascript` passes the tests of the JavaScript package too, with Node 24:
+
+```shell
+cd bindings/javascript
+npm ci
+npm run build
+npm test
+```
+
 ### Layout
 
 The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off

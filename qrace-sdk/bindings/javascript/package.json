@@ -1,0 +1,40 @@
+{
+  "name": "@placeholder/alqontrol",
+  "version": "2026.12.0",
+  "private": true,
+  "description": "Quantum circuits as OpenQASM 3 programs: built, drawn and simulated. The name is a placeholder.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "cpu": [
+    "arm64",
+    "x64"
+  ],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "native",
+    "generated/alqontrol/index.d.ts"
+  ],
+  "scripts": {
+    "build": "scripts/build-addon.sh && tsc --project tsconfig.build.json",
+    "test": "tsc && node --expose-gc --test \"tests/*.test.mts\"",
+    "test:package": "scripts/test-package.sh"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

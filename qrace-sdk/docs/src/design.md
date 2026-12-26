@@ -89,7 +89,10 @@ Where alqontrol departs:
   its hardware qubits first. Registers are added by `add_quantum_register` and `add_classical_register` in
   Rust, which has one function a name.
 - **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG and `draw_histogram_svg` for
-  counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`.
+  counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In JavaScript `draw`
+  takes an `output` too: `'text'` or `'svg'`.
+- **What may take long gives a promise in JavaScript**: `simulate`, `getStatevector` and `draw`. It works on the
+  circuit as it was when it was called.
 
 ## The simulator
 

@@ -1,0 +1,85 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+import type { AlqSimulationOptions } from '../generated/alqontrol/index.js';
+import type { QuantumCircuit } from './circuit.js';
+import { type Counts, readCounts } from './counts.js';
+import { native } from './native.js';
+import { type NoiseModel, writeNoise } from './noise.js';
+
+/** How a circuit is simulated. */
+export interface SimulationOptions {
+  /** How many times the circuit is run: 1024 if left out. */
+  shots?: number;
+  /** What the random numbers start from: the same seed gives the same counts. */
+  seed?: number | bigint;
+  /** The most qubits a circuit may have: 28 if left out, whose state takes 4 GiB. */
+  maxQubits?: number;
+  /** How noisy the qubits are. Without it, gates and measurements are exact. */
+  noise?: NoiseModel;
+}
+
+/** What a simulation measured. */
+export class SimulationResult {
+  /** How many times the circuit was run. */
+  readonly shots: number;
+  /** What the random numbers started from: given again, it gives the same counts again. */
+  readonly seed: bigint;
+  readonly #counts: Counts;
+
+  constructor(counts: Counts, shots: number, seed: bigint) {
+    this.#counts = counts;
+    this.shots = shots;
+    this.seed = seed;
+  }
+
+  /** How many shots measured each value of the bits. */
+  getCounts(): Counts {
+    return this.#counts;
+  }
+}
+
+/**
+ * Runs a circuit `shots` times and counts what its bits were at the end of each. The circuit is
+ * run as it is now: what is added to it before the promise is kept changes nothing.
+ */
+export async function simulate(
+  circuit: QuantumCircuit,
+  options: SimulationOptions = {},
+): Promise<SimulationResult> {
+  using copy = circuit.copy();
+  using handle = writeOptions(options);
+  using result = await native.simulate(copy.handle, handle);
+  using counts = native.simulationResultGetCounts(result);
+  const shots = Number(native.simulationResultGetShots(result));
+  const seed = native.simulationResultGetSeed(result);
+  return new SimulationResult(readCounts(counts), shots, seed);
+}
+
+/** Copies options into the library, for the caller to close. */
+function writeOptions(options: SimulationOptions): AlqSimulationOptions {
+  const handle = native.simulationOptionsNew();
+  if (options.shots !== undefined) {
+    native.simulationOptionsSetShots(handle, BigInt(options.shots));
+  }
+  if (options.seed !== undefined) {
+    native.simulationOptionsSetSeed(handle, BigInt(options.seed));
+  }
+  if (options.maxQubits !== undefined) {
+    native.simulationOptionsSetMaxQubits(handle, options.maxQubits);
+  }
+  if (options.noise !== undefined) {
+    using noise = writeNoise(options.noise);
+    native.simulationOptionsSetNoise(handle, noise);
+  }
+  return handle;
+}

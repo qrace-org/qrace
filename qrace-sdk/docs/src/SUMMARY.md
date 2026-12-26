@@ -15,5 +15,6 @@
   - [Drawing](reference/drawing.md)
   - [The alq command](reference/cli.md)
   - [C ABI](reference/c.md)
+  - [JavaScript and TypeScript](reference/javascript.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)

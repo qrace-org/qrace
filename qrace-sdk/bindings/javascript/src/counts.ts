@@ -1,0 +1,38 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+import type { AlqCounts } from '../generated/alqontrol/index.js';
+import { native } from './native.js';
+
+/**
+ * How many shots measured each value of the bits. A key has a character a bit, the first bit
+ * last: a circuit that flips qubit 0 of two and measures both counts `01`.
+ */
+export type Counts = Map<string, number>;
+
+/** Copies counts out of the library. */
+export function readCounts(handle: AlqCounts): Counts {
+  const counts: Counts = new Map();
+  const keyCount = native.countsGetCount(handle);
+  for (let index = 0; index < keyCount; index++) {
+    const entry = native.countsGet(handle, index);
+    counts.set(entry.key!, Number(entry.count));
+  }
+  return counts;
+}
+
+/** Copies counts into the library, for the caller to close. */
+export function writeCounts(counts: ReadonlyMap<string, number>): AlqCounts {
+  const keys = [...counts.keys()];
+  const values = [...counts.values()].map(BigInt);
+  return native.countsFromList(keys, values);
+}
