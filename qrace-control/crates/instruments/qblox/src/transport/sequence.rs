@@ -41,15 +41,12 @@ impl Sequence {
     /// name a cluster cannot hold, a sample that is not a number from -1 to 1.
     pub fn check(&self) -> Result<()> {
         get_clean_program(&self.program)?;
-        let waveforms = self.waveforms.iter().map(|entry| ("waveform", entry));
-        for (what, (name, waveform)) in waveforms.chain(self.weights.iter().map(|e| ("weight", e)))
-        {
+        check_waveforms("waveform", &self.waveforms)?;
+        check_waveforms("weight", &self.weights)?;
+        for name in self.acquisitions.keys() {
             check_name(name)?;
-            waveform.check(&format!("the {what} '{name}'"))?;
         }
-        self.acquisitions
-            .keys()
-            .try_for_each(|name| check_name(name))
+        Ok(())
     }
 }
 
@@ -66,13 +63,14 @@ pub struct Waveform {
 impl Waveform {
     /// Refuses a sample that is not a number from -1 to 1. `owner` names the waveform.
     pub fn check(&self, owner: &str) -> Result<()> {
-        match (self.data.iter()).find(|sample| !(-1.0..=1.0).contains(*sample)) {
-            Some(sample) => Err(Error::new(
+        let outside = (self.data.iter()).find(|sample| !(-1.0..=1.0).contains(*sample));
+        if let Some(sample) = outside {
+            return Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!("{owner} has a sample of {sample}, outside -1 to 1"),
-            )),
-            None => Ok(()),
+            ));
         }
+        Ok(())
     }
 }
 
@@ -93,12 +91,12 @@ pub(crate) fn get_clean_program(program: &str) -> Result<String> {
             "a Q1ASM program holds ASCII characters only",
         ));
     }
-    let clean_program = program
+    let lines: Vec<String> = program
         .lines()
         .map(get_clean_line)
         .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n");
+        .collect();
+    let clean_program = lines.join("\n");
     if clean_program.len() > MAX_PROGRAM_LENGTH {
         return Err(Error::new(
             ErrorKind::InvalidInput,
@@ -113,10 +111,13 @@ pub(crate) fn get_clean_program(program: &str) -> Result<String> {
 
 /// The samples as a cluster stores them: 32-bit floats, least significant byte first.
 pub(crate) fn get_sample_bytes(data: &[f64]) -> Vec<u8> {
-    data.iter()
+    let mut bytes = Vec::with_capacity(data.len() * size_of::<f32>());
+    for sample in data {
         // The cluster's samples are 32-bit, so the precision lost here is lost anyway.
-        .flat_map(|sample| (*sample as f32).to_le_bytes())
-        .collect()
+        let sample = *sample as f32;
+        bytes.extend_from_slice(&sample.to_le_bytes());
+    }
+    bytes
 }
 
 pub(crate) fn check_name(name: &str) -> Result<()> {
@@ -131,6 +132,15 @@ pub(crate) fn check_name(name: &str) -> Result<()> {
                 "{name:?} cannot name a waveform, weight or acquisition: a name is ASCII, not empty, and has no quote, comma or control character"
             ),
         ));
+    }
+    Ok(())
+}
+
+/// Checks the names and samples of waveforms or weights; `what` says which.
+fn check_waveforms(what: &str, waveforms: &BTreeMap<String, Waveform>) -> Result<()> {
+    for (name, waveform) in waveforms {
+        check_name(name)?;
+        waveform.check(&format!("the {what} '{name}'"))?;
     }
     Ok(())
 }

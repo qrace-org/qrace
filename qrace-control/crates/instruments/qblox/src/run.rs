@@ -20,8 +20,8 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use serde_json::{Value, json};
 
 use crate::compile::{
-    AcquisitionProtocol, ClusterInstructions, ModuleInstructions, ModuleSettings, ScopeTraceType,
-    SequencerInstructions, SequencerSettings, TimetagSettings,
+    AcquisitionMapping, AcquisitionProtocol, ClusterInstructions, ModuleInstructions,
+    ModuleSettings, ScopeTraceType, SequencerInstructions, SequencerSettings, TimetagSettings,
 };
 use crate::config::{LoCalibration, ModuleType, ReferenceSource, SidebandCalibration};
 use crate::transport::{
@@ -49,32 +49,12 @@ impl Cluster {
     ///
     /// Fails with `InvalidInput` if it does not have the modules compiled for.
     pub fn prepare(&mut self, instructions: &ClusterInstructions) -> Result<()> {
-        for (slot, module) in &instructions.modules {
-            check_module(self, *slot, module)?;
-        }
+        check_modules(self, instructions)?;
         let is_internal = instructions.settings.reference_source == ReferenceSource::Internal;
         self.set_reference_source(is_internal)?;
-        let mut calibrations = Vec::new();
-        for (slot, module) in &instructions.modules {
-            calibrations.extend(configure_module(self, *slot, module)?);
-        }
-        for (slot, module) in &instructions.modules {
-            for (index, sequencer) in &module.sequencers {
-                self.upload_sequence(*slot, *index, &sequencer.sequence)?;
-            }
-        }
-        // A mixer is calibrated at the frequencies it is to play at: the leakage of its
-        // local oscillator first, then the sidebands, as the module itself does.
-        calibrations.sort();
-        for calibration in calibrations {
-            match calibration {
-                MixerCalibration::Lo { slot, index } => self.calibrate_lo(slot, index)?,
-                MixerCalibration::Sidebands { slot, sequencer } => {
-                    self.calibrate_sidebands(slot, sequencer)?;
-                }
-            }
-        }
-        Ok(())
+        let calibrations = configure_modules(self, instructions)?;
+        upload_sequences(self, instructions)?;
+        calibrate_mixers(self, calibrations)
     }
 
     /// Starts the sequencers of prepared instructions together: [`Cluster::arm`], then
@@ -123,21 +103,22 @@ impl Cluster {
                 if module.instrument_type == ModuleType::Qtm {
                     continue;
                 }
-                let trace = sequencer
-                    .acq_hardware_mapping
-                    .iter()
-                    .find(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace);
-                if let Some(trace) = trace {
-                    self.store_scope_acquisition(
-                        *slot,
-                        *index,
-                        &trace.qblox_acq_index.to_string(),
-                    )?;
+                if let Some(trace) = find_trace(sequencer) {
+                    let name = trace.qblox_acq_index.to_string();
+                    self.store_scope_acquisition(*slot, *index, &name)?;
                 }
             }
         }
         Ok(())
     }
+}
+
+/// Checks that the cluster has every module that was compiled for.
+fn check_modules(cluster: &Cluster, instructions: &ClusterInstructions) -> Result<()> {
+    for (slot, module) in &instructions.modules {
+        check_module(cluster, *slot, module)?;
+    }
+    Ok(())
 }
 
 /// Checks that the cluster has, in a slot, the kind of module that was compiled for.
@@ -168,11 +149,49 @@ fn check_module(cluster: &Cluster, slot: u32, instructions: &ModuleInstructions)
 }
 
 /// A calibration of a mixer that a module does by itself: of the leakage of a local
-/// oscillator, or of the unwanted sideband of a sequencer.
+/// oscillator, or of the unwanted sideband of a sequencer. They sort in the order they are
+/// to be run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum MixerCalibration {
     Lo { slot: u32, index: u32 },
     Sidebands { slot: u32, sequencer: u32 },
+}
+
+/// Sets every module up, and lists the calibrations of mixers that are then due.
+fn configure_modules(
+    cluster: &mut Cluster,
+    instructions: &ClusterInstructions,
+) -> Result<Vec<MixerCalibration>> {
+    let mut calibrations = Vec::new();
+    for (slot, module) in &instructions.modules {
+        calibrations.extend(configure_module(cluster, *slot, module)?);
+    }
+    Ok(calibrations)
+}
+
+/// Uploads every sequencer's program, waveforms, weights and acquisitions.
+fn upload_sequences(cluster: &mut Cluster, instructions: &ClusterInstructions) -> Result<()> {
+    for (slot, module) in &instructions.modules {
+        for (index, sequencer) in &module.sequencers {
+            cluster.upload_sequence(*slot, *index, &sequencer.sequence)?;
+        }
+    }
+    Ok(())
+}
+
+/// A mixer is calibrated at the frequencies it is to play at: the leakage of its local
+/// oscillator first, then the sidebands, as the module itself does.
+fn calibrate_mixers(cluster: &mut Cluster, mut calibrations: Vec<MixerCalibration>) -> Result<()> {
+    calibrations.sort();
+    for calibration in calibrations {
+        match calibration {
+            MixerCalibration::Lo { slot, index } => cluster.calibrate_lo(slot, index)?,
+            MixerCalibration::Sidebands { slot, sequencer } => {
+                cluster.calibrate_sidebands(slot, sequencer)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Sets a module and its sequencers up, and lists the calibrations of its mixers that the
@@ -198,10 +217,11 @@ fn configure_module(
         cluster.set_module_parameter(slot, parameter, value)?;
     }
     for (index, sequencer) in &module.sequencers {
-        configure_sequencer(cluster, slot, *index, module_type, sequencer)?;
+        configure_sequencer(cluster, slot, *index, module_type, &sequencer.settings)?;
     }
-    let calibrations =
-        get_mixer_calibrations(slot, module, &los, &changed_los, &changed_sequencers);
+    let mut calibrations =
+        get_lo_calibrations(slot, module, &los, &changed_los, &changed_sequencers);
+    calibrations.extend(get_sideband_calibrations(slot, module, &changed_sequencers));
     if acquires(module_type) {
         configure_scope(cluster, slot, module)?;
     }
@@ -260,8 +280,9 @@ fn get_changed_sequencers(cluster: &Cluster, slot: u32, module: &ModuleInstructi
     changed
 }
 
-/// The calibrations of mixers that are due after the frequencies that change.
-fn get_mixer_calibrations(
+/// The calibrations of local oscillator leakage that are due after the frequencies that change.
+/// `changed_los` says of each of `los` whether it changes.
+fn get_lo_calibrations(
     slot: u32,
     module: &ModuleInstructions,
     los: &[LocalOscillator],
@@ -270,10 +291,7 @@ fn get_mixer_calibrations(
 ) -> Vec<MixerCalibration> {
     let mut calibrations = Vec::new();
     for (lo, &is_lo_changed) in los.iter().zip(changed_los) {
-        // The sequencers that play on the output of the oscillator.
-        let is_sequencer_changed = module.sequencers.iter().any(|(index, sequencer)| {
-            plays_on_output(&sequencer.settings, lo.output) && changed_sequencers.contains(index)
-        });
+        let is_sequencer_changed = is_output_retuned(module, lo.output, changed_sequencers);
         let is_due = match lo.calibration {
             LoCalibration::Off => false,
             LoCalibration::OnLoFreqChange => is_lo_changed,
@@ -286,6 +304,16 @@ fn get_mixer_calibrations(
             });
         }
     }
+    calibrations
+}
+
+/// The calibrations of unwanted sidebands that are due after the frequencies that change.
+fn get_sideband_calibrations(
+    slot: u32,
+    module: &ModuleInstructions,
+    changed_sequencers: &[u32],
+) -> Vec<MixerCalibration> {
+    let mut calibrations = Vec::new();
     for (index, sequencer) in &module.sequencers {
         let is_due = match sequencer.settings.auto_sideband_cal {
             SidebandCalibration::Off => false,
@@ -301,17 +329,35 @@ fn get_mixer_calibrations(
     calibrations
 }
 
+/// Whether a sequencer that plays on an output is among those that change their frequency.
+fn is_output_retuned(module: &ModuleInstructions, output: u32, changed_sequencers: &[u32]) -> bool {
+    for (index, sequencer) in &module.sequencers {
+        if plays_on_output(&sequencer.settings, output) && changed_sequencers.contains(index) {
+            return true;
+        }
+    }
+    false
+}
+
 fn plays_on_output(settings: &SequencerSettings, output: u32) -> bool {
     if settings.channel_name.starts_with(DIGITAL_CHANNEL_PREFIX) {
         return false;
     }
+    let Some(first_path) = settings.connected_output_indices.first() else {
+        return false;
+    };
     // Two paths, I and Q, make an output.
-    let first_path = settings.connected_output_indices.first();
-    first_path.map(|path| path / 2) == Some(output)
+    first_path / 2 == output
 }
 
 /// Sets when and what the scope of a module records, for traces.
 fn configure_scope(cluster: &mut Cluster, slot: u32, module: &ModuleInstructions) -> Result<()> {
+    let changes = get_scope_config_changes(module);
+    cluster.update_scope_config(slot, &borrow_pointers(&changes))
+}
+
+/// The scope's settings as changes to its configuration, by JSON pointer.
+fn get_scope_config_changes(module: &ModuleInstructions) -> Vec<(String, Value)> {
     let mut changes = vec![
         (
             format!("{SCOPE_TRIGGER_MODES}/0"),
@@ -324,20 +370,21 @@ fn configure_scope(cluster: &mut Cluster, slot: u32, module: &ModuleInstructions
         (format!("{SCOPE_AVERAGING}/0"), json!(true)),
         (format!("{SCOPE_AVERAGING}/1"), json!(true)),
     ];
-    let trace_sequencer = module.sequencers.iter().find(|(_, sequencer)| {
-        sequencer
-            .acq_hardware_mapping
-            .iter()
-            .any(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace)
-    });
-    if let Some((index, _)) = trace_sequencer {
-        changes.push((SCOPE_SEQUENCER.to_owned(), json!(index)));
+    for (index, sequencer) in &module.sequencers {
+        if find_trace(sequencer).is_some() {
+            changes.push((SCOPE_SEQUENCER.to_owned(), json!(index)));
+            break;
+        }
     }
-    let changes: Vec<(&str, Value)> = changes
+    changes
+}
+
+/// The acquisition of a sequencer that records a trace, if it has one.
+fn find_trace(sequencer: &SequencerInstructions) -> Option<&AcquisitionMapping> {
+    sequencer
+        .acq_hardware_mapping
         .iter()
-        .map(|(pointer, value)| (pointer.as_str(), value.clone()))
-        .collect();
-    cluster.update_scope_config(slot, &changes)
+        .find(|acquisition| acquisition.protocol == AcquisitionProtocol::Trace)
 }
 
 /// A local oscillator of an RF module: its number, the output it mixes into, the frequency
@@ -353,20 +400,28 @@ fn get_local_oscillators(
     module_type: ModuleType,
     settings: &ModuleSettings,
 ) -> Vec<LocalOscillator> {
-    let first = (settings.lo0_freq, settings.out0_lo_freq_cal_type_default);
-    let second = (settings.lo1_freq, settings.out1_lo_freq_cal_type_default);
-    let get = |index: u32, output: u32, (frequency, calibration): (Option<f64>, LoCalibration)| {
-        LocalOscillator {
-            index,
-            output,
-            frequency,
-            calibration,
-        }
-    };
     match module_type {
         // An RF readout module's one output and input share its second oscillator.
-        ModuleType::QrmRf => vec![get(1, 0, first)],
-        ModuleType::QcmRf => vec![get(0, 0, first), get(1, 1, second)],
+        ModuleType::QrmRf => vec![LocalOscillator {
+            index: 1,
+            output: 0,
+            frequency: settings.lo0_freq,
+            calibration: settings.out0_lo_freq_cal_type_default,
+        }],
+        ModuleType::QcmRf => vec![
+            LocalOscillator {
+                index: 0,
+                output: 0,
+                frequency: settings.lo0_freq,
+                calibration: settings.out0_lo_freq_cal_type_default,
+            },
+            LocalOscillator {
+                index: 1,
+                output: 1,
+                frequency: settings.lo1_freq,
+                calibration: settings.out1_lo_freq_cal_type_default,
+            },
+        ],
         _ => Vec::new(),
     }
 }
@@ -376,26 +431,49 @@ fn get_module_parameters(
     module_type: ModuleType,
     settings: &ModuleSettings,
 ) -> Vec<(ModuleParameter, f64)> {
+    let mut optional_parameters = get_offset_parameters(module_type, settings);
+    optional_parameters.extend(get_decibel_parameters(settings));
+    optional_parameters.extend(get_lo_parameters(module_type, settings));
+
+    let mut parameters = Vec::new();
+    for (parameter, value) in optional_parameters {
+        if let Some(value) = value {
+            parameters.push((parameter, value));
+        }
+    }
+    parameters
+}
+
+/// The offsets of the four paths, which an RF module sets on its output amplifiers and a
+/// baseband module on its converters.
+fn get_offset_parameters(
+    module_type: ModuleType,
+    settings: &ModuleSettings,
+) -> Vec<(ModuleParameter, Option<f64>)> {
     let offsets = [
         settings.offset_ch0_path_i,
         settings.offset_ch0_path_q,
         settings.offset_ch1_path_i,
         settings.offset_ch1_path_q,
     ];
-    let mut parameters: Vec<(ModuleParameter, Option<f64>)> = (0..)
-        .zip(offsets)
-        .map(|(index, offset)| {
-            let parameter = if is_rf(module_type) {
-                ModuleParameter::OutputAmplifierOffset(index)
-            } else {
-                ModuleParameter::DacOffset(index)
-            };
-            (parameter, offset)
-        })
-        .collect();
+    let mut parameters = Vec::new();
+    for (index, offset) in (0..).zip(offsets) {
+        let parameter = if is_rf(module_type) {
+            ModuleParameter::OutputAmplifierOffset(index)
+        } else {
+            ModuleParameter::DacOffset(index)
+        };
+        parameters.push((parameter, offset));
+    }
+    parameters
+}
+
+/// The gains and attenuations.
+fn get_decibel_parameters(settings: &ModuleSettings) -> [(ModuleParameter, Option<f64>); 5] {
+    // A closure that turns a whole number that may be missing into the same as a float.
     #[allow(clippy::cast_precision_loss)] // Decibels: small whole numbers.
     let get_decibels = |value: Option<i64>| value.map(|value| value as f64);
-    parameters.extend([
+    [
         (
             ModuleParameter::InputGain(0),
             get_decibels(settings.in0_gain),
@@ -416,36 +494,48 @@ fn get_module_parameters(
             ModuleParameter::InputAttenuation(0),
             get_decibels(settings.in0_att),
         ),
-    ]);
-    if module_type == ModuleType::QrmRf {
-        // An RF readout module's one output and input share its second oscillator.
-        parameters.push((ModuleParameter::LoFrequency(1), settings.lo0_freq));
-    } else {
-        parameters.push((ModuleParameter::LoFrequency(0), settings.lo0_freq));
-        parameters.push((ModuleParameter::LoFrequency(1), settings.lo1_freq));
-    }
-    parameters
-        .into_iter()
-        .filter_map(|(parameter, value)| Some((parameter, value?)))
-        .collect()
+    ]
 }
 
+/// The frequencies of the local oscillators.
+fn get_lo_parameters(
+    module_type: ModuleType,
+    settings: &ModuleSettings,
+) -> Vec<(ModuleParameter, Option<f64>)> {
+    if module_type == ModuleType::QrmRf {
+        // An RF readout module's one output and input share its second oscillator.
+        vec![(ModuleParameter::LoFrequency(1), settings.lo0_freq)]
+    } else {
+        vec![
+            (ModuleParameter::LoFrequency(0), settings.lo0_freq),
+            (ModuleParameter::LoFrequency(1), settings.lo1_freq),
+        ]
+    }
+}
+
+/// Sets a sequencer's configuration, and which outputs and inputs its paths are on.
 fn configure_sequencer(
     cluster: &mut Cluster,
     slot: u32,
     index: u32,
     module_type: ModuleType,
-    sequencer: &SequencerInstructions,
+    settings: &SequencerSettings,
 ) -> Result<()> {
-    let settings = &sequencer.settings;
     let trigger_changes = get_trigger_config_changes(module_type, settings);
     let mut changes = get_sequencer_config_changes(module_type, settings);
-    changes.extend(
-        trigger_changes
-            .iter()
-            .map(|(pointer, value)| (pointer.as_str(), value.clone())),
-    );
+    changes.extend(borrow_pointers(&trigger_changes));
     cluster.update_sequencer_config(slot, index, &changes)?;
+    connect_paths(cluster, slot, index, module_type, settings)
+}
+
+/// Connects a sequencer's paths to the module's outputs, and on a readout module its inputs.
+fn connect_paths(
+    cluster: &mut Cluster,
+    slot: u32,
+    index: u32,
+    module_type: ModuleType,
+    settings: &SequencerSettings,
+) -> Result<()> {
     // A digital output is a marker, which the program sets: no output plays its sequencer.
     let outputs: &[u32] = if settings.channel_name.starts_with(DIGITAL_CHANNEL_PREFIX) {
         &[]
@@ -454,11 +544,8 @@ fn configure_sequencer(
     };
     cluster.set_channel_map(slot, index, &get_channel_map(outputs))?;
     if acquires(module_type) {
-        cluster.set_acquisition_channel_map(
-            slot,
-            index,
-            &get_acquisition_channel_map(&settings.connected_input_indices),
-        )?;
+        let inputs = get_acquisition_channel_map(&settings.connected_input_indices);
+        cluster.set_acquisition_channel_map(slot, index, &inputs)?;
     }
     Ok(())
 }
@@ -472,15 +559,20 @@ fn configure_timetag_sequencer(
 ) -> Result<()> {
     let trigger_changes = get_trigger_config_changes(ModuleType::Qtm, settings);
     let mut changes = vec![(SYNC_ENABLED, json!(settings.sync_en))];
-    changes.extend(
-        trigger_changes
-            .iter()
-            .map(|(pointer, value)| (pointer.as_str(), value.clone())),
-    );
+    changes.extend(borrow_pointers(&trigger_changes));
     cluster.update_sequencer_config(slot, index, &changes)?;
     let default = TimetagSettings::default();
     let timetag = settings.timetag.as_ref().unwrap_or(&default);
     cluster.update_io_channel_config(slot, index, &get_io_channel_changes(settings, timetag))
+}
+
+/// The same changes with their pointers lent as `&str`, as the cluster takes them: the result
+/// borrows from `changes`.
+fn borrow_pointers(changes: &[(String, Value)]) -> Vec<(&str, Value)> {
+    changes
+        .iter()
+        .map(|(pointer, value)| (pointer.as_str(), value.clone()))
+        .collect()
 }
 
 /// The settings of a sequencer of a QTM as changes to the configuration of its channel, by
@@ -500,6 +592,14 @@ fn get_io_channel_changes(
     // The input sends no trigger of its own, and a window with no trigger has the time 0.
     changes.push(("in_trigger_en", json!(false)));
     changes.push(("binned_acq_on_invalid_time_delta", json!("record_0")));
+    changes.extend(get_io_acquisition_changes(timetag));
+    changes.extend(get_io_trigger_changes(settings, timetag));
+    changes
+}
+
+/// What a channel's scope records, and what its time tags are of and counted from.
+fn get_io_acquisition_changes(timetag: &TimetagSettings) -> Vec<(&'static str, Value)> {
+    let mut changes = Vec::new();
     if let Some(trace) = timetag.scope_trace_type {
         changes.push(("scope_trigger_mode", json!("sequencer")));
         changes.push((
@@ -521,26 +621,48 @@ fn get_io_channel_changes(
         };
         changes.push(("binned_acq_time_ref", reference));
     }
-    // Set also when it sends nothing, so that what an earlier run sent is not sent again.
-    changes.push((
-        "thresholded_acq_trigger_address_high",
-        json!(timetag.thresholded_acq_trigger_write_address_high),
-    ));
-    changes.push(("thresholded_acq_trigger_address_mid", json!(0)));
-    changes.push((
-        "thresholded_acq_trigger_address_low",
-        json!(timetag.thresholded_acq_trigger_write_address_low),
-    ));
-    changes.push(("thresholded_acq_trigger_address_invalid", json!(0)));
-    changes.push((
-        "thresholded_acq_trigger_en",
-        json!(settings.thresholded_acq_trigger_write_en),
-    ));
     changes
+}
+
+/// What a channel sends to the trigger network.
+fn get_io_trigger_changes(
+    settings: &SequencerSettings,
+    timetag: &TimetagSettings,
+) -> [(&'static str, Value); 5] {
+    // Set also when it sends nothing, so that what an earlier run sent is not sent again.
+    [
+        (
+            "thresholded_acq_trigger_address_high",
+            json!(timetag.thresholded_acq_trigger_write_address_high),
+        ),
+        ("thresholded_acq_trigger_address_mid", json!(0)),
+        (
+            "thresholded_acq_trigger_address_low",
+            json!(timetag.thresholded_acq_trigger_write_address_low),
+        ),
+        ("thresholded_acq_trigger_address_invalid", json!(0)),
+        (
+            "thresholded_acq_trigger_en",
+            json!(settings.thresholded_acq_trigger_write_en),
+        ),
+    ]
 }
 
 /// The sequencer's settings as changes to its configuration, by JSON pointer.
 fn get_sequencer_config_changes(
+    module_type: ModuleType,
+    settings: &SequencerSettings,
+) -> Vec<(&'static str, Value)> {
+    let mut changes = get_oscillator_changes(module_type, settings);
+    changes.extend(get_waveform_changes(module_type, settings));
+    changes.push((SYNC_ENABLED, json!(settings.sync_en)));
+    changes.extend(get_acquisition_changes(settings));
+    changes.extend(get_output_changes(module_type, settings));
+    changes
+}
+
+/// Whether and at what frequency a sequencer modulates and demodulates.
+fn get_oscillator_changes(
     module_type: ModuleType,
     settings: &SequencerSettings,
 ) -> Vec<(&'static str, Value)> {
@@ -558,16 +680,29 @@ fn get_sequencer_config_changes(
     if let Some(delay) = settings.nco_prop_delay_comp {
         changes.push(("/awg/0/nco/delay_comp", json!(delay)));
     }
-    changes.extend([
+    changes
+}
+
+/// The offsets, gains and mode the waveforms are played with.
+fn get_waveform_changes(
+    module_type: ModuleType,
+    settings: &SequencerSettings,
+) -> Vec<(&'static str, Value)> {
+    let mut changes = vec![
         ("/awg/0/offs_path/0", json!(settings.init_offset_awg_path_i)),
         ("/awg/0/offs_path/1", json!(settings.init_offset_awg_path_q)),
         ("/awg/0/gain_path/0", json!(settings.init_gain_awg_path_i)),
         ("/awg/0/gain_path/1", json!(settings.init_gain_awg_path_q)),
-    ]);
+    ];
     if !is_rf(module_type) {
         changes.push(("/awg/0/real_mode_en", json!(settings.real_mode_enabled)));
     }
-    changes.push((SYNC_ENABLED, json!(settings.sync_en)));
+    changes
+}
+
+/// How inputs are integrated, thresholded and counted.
+fn get_acquisition_changes(settings: &SequencerSettings) -> Vec<(&'static str, Value)> {
+    let mut changes = Vec::new();
     if let Some(length) = settings.integration_length_acq {
         changes.push(("/acq/0/th_acq/non_weighed_integration_len", json!(length)));
     }
@@ -589,6 +724,15 @@ fn get_sequencer_config_changes(
     if let Some(input) = settings.ttl_acq_input_select {
         changes.push(("/acq/0/ttl/in", json!(input)));
     }
+    changes
+}
+
+/// The markers of an RF output, and the corrections of the mixer.
+fn get_output_changes(
+    module_type: ModuleType,
+    settings: &SequencerSettings,
+) -> Vec<(&'static str, Value)> {
+    let mut changes = Vec::new();
     if is_rf(module_type) {
         // The markers that switch the output on are the program's, not an override.
         changes.push(("/awg/0/marker_ovr/en", json!(false)));
@@ -610,19 +754,7 @@ fn get_trigger_config_changes(
 ) -> Vec<(String, Value)> {
     let mut changes = Vec::new();
     if acquires(module_type) {
-        // Set also when it sends nothing, so that what an earlier run sent is not sent again.
-        let map = "/acq/0/th_acq_trg_map";
-        changes.push((
-            format!("{map}/en"),
-            json!(settings.thresholded_acq_trigger_write_en),
-        ));
-        if let Some(address) = settings.thresholded_acq_trigger_write_address {
-            changes.push((format!("{map}/addr"), json!(address)));
-            changes.push((
-                format!("{map}/inv"),
-                json!(settings.thresholded_acq_trigger_write_invert),
-            ));
-        }
+        changes.extend(get_trigger_send_changes(settings));
     }
     for (address, read) in &settings.thresholded_acq_trigger_read_settings {
         // The first address is 1.
@@ -634,6 +766,24 @@ fn get_trigger_config_changes(
         changes.push((
             format!("{trigger}/threshold_invert"),
             json!(read.thresholded_acq_trigger_invert),
+        ));
+    }
+    changes
+}
+
+/// Where a sequencer sends the result of a thresholded acquisition.
+fn get_trigger_send_changes(settings: &SequencerSettings) -> Vec<(String, Value)> {
+    // Set also when it sends nothing, so that what an earlier run sent is not sent again.
+    let map = "/acq/0/th_acq_trg_map";
+    let mut changes = vec![(
+        format!("{map}/en"),
+        json!(settings.thresholded_acq_trigger_write_en),
+    )];
+    if let Some(address) = settings.thresholded_acq_trigger_write_address {
+        changes.push((format!("{map}/addr"), json!(address)));
+        changes.push((
+            format!("{map}/inv"),
+            json!(settings.thresholded_acq_trigger_write_invert),
         ));
     }
     changes
@@ -652,6 +802,7 @@ fn get_channel_map(connected_indices: &[u32]) -> ChannelMap {
 /// Input 0 is acquired on path I and input 1 on path Q, also when only one is connected, as
 /// qblox-scheduler connects them.
 fn get_acquisition_channel_map(connected_indices: &[u32]) -> ChannelMap {
+    // A closure: a local function that can use `connected_indices`.
     let get_path = |input: u32| -> Vec<u32> {
         connected_indices
             .iter()

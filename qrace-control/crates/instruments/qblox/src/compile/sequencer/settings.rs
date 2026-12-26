@@ -31,17 +31,65 @@ pub(super) fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> 
     let sequencer = input.sequencer;
     let key = get_port_clock(&sequencer.port, &sequencer.clock);
     let sequencer_options = input.options.sequencer_options.get(&key);
-    let get_fraction = |value: Option<f64>, default: f64, name: &str| {
-        let value = value.unwrap_or(default);
-        if !is_within(value, 1.0) {
-            return Err(get_error(
-                sequencer,
-                format!("'{name}' is {value}; it is between -1 and 1"),
-            ));
-        }
-        Ok(value)
-    };
-    let mixer_corrections = input.options.mixer_corrections.get(&key);
+    let mixer = get_mixer_settings(input, &key)?;
+    check_has_no_digitization_thresholds(input, &key)?;
+    let nco_prop_delay_comp = get_nco_delay(input, &key)?;
+
+    let write_address = input
+        .feedback
+        .get_write_address(&sequencer.port, &sequencer.clock);
+    let [offset_i, offset_q, gain_i, gain_q] = get_initial_values(sequencer, sequencer_options)?;
+    Ok(SequencerSettings {
+        port: sequencer.port.clone(),
+        clock: sequencer.clock.clone(),
+        sync_en: true,
+        channel_name: sequencer.channel.name.clone(),
+        channel_name_measure: sequencer
+            .channel_measure
+            .as_ref()
+            .map(|channel| channel.name.clone()),
+        connected_output_indices: get_connected_output_indices(sequencer),
+        connected_input_indices: get_connected_input_indices(sequencer),
+        default_markers: get_default_markers(sequencer, input.rf_output_mode),
+        nco_en: input.modulation.nco_en,
+        modulation_freq: input.modulation.modulation_freq,
+        init_offset_awg_path_i: offset_i,
+        init_offset_awg_path_q: offset_q,
+        init_gain_awg_path_i: gain_i,
+        init_gain_awg_path_q: gain_q,
+        real_mode_enabled: false,
+        ttl_acq_input_select: None,
+        ttl_acq_threshold: get_ttl_threshold(sequencer, sequencer_options)?,
+        ttl_acq_auto_bin_incr_en: None,
+        mixer_corr_phase_offset_degree: mixer.phase_error,
+        mixer_corr_gain_ratio: mixer.amp_ratio,
+        auto_sideband_cal: mixer.auto_sideband_cal,
+        integration_length_acq: None,
+        thresholded_acq_threshold: None,
+        thresholded_acq_rotation: None,
+        thresholded_acq_trigger_write_en: write_address.is_some(),
+        thresholded_acq_trigger_write_address: write_address,
+        thresholded_acq_trigger_write_invert: false,
+        thresholded_acq_trigger_read_settings: input
+            .feedback
+            .get_read_settings(&sequencer.port, &sequencer.clock),
+        nco_prop_delay_comp,
+        timetag: None,
+    })
+}
+
+/// How the sequencer corrects its mixer, as the hardware options give it.
+struct MixerSettings {
+    amp_ratio: Option<f64>,
+    /// Degrees.
+    phase_error: Option<f64>,
+    auto_sideband_cal: SidebandCalibration,
+}
+
+/// The mixer corrections of the port and clock that `key` names, checked.
+fn get_mixer_settings(input: &SequencerInput, key: &str) -> Result<MixerSettings> {
+    let sequencer = input.sequencer;
+    let mixer_corrections = input.options.mixer_corrections.get(key);
     let amp_ratio = mixer_corrections.and_then(|corrections| corrections.amp_ratio);
     if let Some(amp_ratio) = amp_ratio
         && !(0.5..=2.0).contains(&amp_ratio)
@@ -74,82 +122,70 @@ pub(super) fn get_settings(input: &SequencerInput) -> Result<SequencerSettings> 
                 .to_owned(),
         ));
     }
-    if input.options.digitization_thresholds.contains_key(&key) {
+    Ok(MixerSettings {
+        amp_ratio,
+        phase_error,
+        auto_sideband_cal,
+    })
+}
+
+/// Refuses the thresholds of an input of a QTM.
+fn check_has_no_digitization_thresholds(input: &SequencerInput, key: &str) -> Result<()> {
+    if input.options.digitization_thresholds.contains_key(key) {
         return Err(get_error(
-            sequencer,
+            input.sequencer,
             format!(
                 "the hardware options set 'digitization_thresholds' for it, which is of an \
                  input of a QTM; the port is wired to a {}",
-                sequencer.module_type
+                input.sequencer.module_type
             ),
         ));
     }
-    let nco_prop_delay_comp = input.options.nco_prop_delay_comp.get(&key).copied();
+    Ok(())
+}
+
+/// Nanoseconds the oscillator makes up for, if the hardware options give them.
+fn get_nco_delay(input: &SequencerInput, key: &str) -> Result<Option<i64>> {
+    let nco_prop_delay_comp = input.options.nco_prop_delay_comp.get(key).copied();
     if let Some(delay) = nco_prop_delay_comp
         && !(-50..=109).contains(&delay)
     {
         return Err(get_error(
-            sequencer,
+            input.sequencer,
             format!("'nco_prop_delay_comp' is {delay} ns; it is between -50 and 109"),
         ));
     }
+    Ok(nco_prop_delay_comp)
+}
 
-    let write_address = input
-        .feedback
-        .get_write_address(&sequencer.port, &sequencer.clock);
-    Ok(SequencerSettings {
-        port: sequencer.port.clone(),
-        clock: sequencer.clock.clone(),
-        sync_en: true,
-        channel_name: sequencer.channel.name.clone(),
-        channel_name_measure: sequencer
-            .channel_measure
-            .as_ref()
-            .map(|channel| channel.name.clone()),
-        connected_output_indices: get_connected_output_indices(sequencer),
-        connected_input_indices: get_connected_input_indices(sequencer),
-        default_markers: get_default_markers(sequencer, input.rf_output_mode),
-        nco_en: input.modulation.nco_en,
-        modulation_freq: input.modulation.modulation_freq,
-        init_offset_awg_path_i: get_fraction(
-            sequencer_options.and_then(|options| options.init_offset_awg_path_i),
-            0.0,
-            "init_offset_awg_path_I",
-        )?,
-        init_offset_awg_path_q: get_fraction(
-            sequencer_options.and_then(|options| options.init_offset_awg_path_q),
-            0.0,
-            "init_offset_awg_path_Q",
-        )?,
-        init_gain_awg_path_i: get_fraction(
-            sequencer_options.and_then(|options| options.init_gain_awg_path_i),
-            1.0,
-            "init_gain_awg_path_I",
-        )?,
-        init_gain_awg_path_q: get_fraction(
-            sequencer_options.and_then(|options| options.init_gain_awg_path_q),
-            1.0,
-            "init_gain_awg_path_Q",
-        )?,
-        real_mode_enabled: false,
-        ttl_acq_input_select: None,
-        ttl_acq_threshold: get_ttl_threshold(sequencer, sequencer_options)?,
-        ttl_acq_auto_bin_incr_en: None,
-        mixer_corr_phase_offset_degree: phase_error,
-        mixer_corr_gain_ratio: amp_ratio,
-        auto_sideband_cal,
-        integration_length_acq: None,
-        thresholded_acq_threshold: None,
-        thresholded_acq_rotation: None,
-        thresholded_acq_trigger_write_en: write_address.is_some(),
-        thresholded_acq_trigger_write_address: write_address,
-        thresholded_acq_trigger_write_invert: false,
-        thresholded_acq_trigger_read_settings: input
-            .feedback
-            .get_read_settings(&sequencer.port, &sequencer.clock),
-        nco_prop_delay_comp,
-        timetag: None,
-    })
+/// What the offsets of paths I and Q and then their gains start at.
+fn get_initial_values(
+    sequencer: &Sequencer,
+    options: Option<&SequencerOptions>,
+) -> Result<[f64; 4]> {
+    // `name` is the option's, for the error.
+    let check = |value: f64, name: &str| {
+        if !is_within(value, 1.0) {
+            return Err(get_error(
+                sequencer,
+                format!("'{name}' is {value}; it is between -1 and 1"),
+            ));
+        }
+        Ok(value)
+    };
+    let Some(options) = options else {
+        return Ok([0.0, 0.0, 1.0, 1.0]);
+    };
+    let offset_i = options.init_offset_awg_path_i.unwrap_or(0.0);
+    let offset_q = options.init_offset_awg_path_q.unwrap_or(0.0);
+    let gain_i = options.init_gain_awg_path_i.unwrap_or(1.0);
+    let gain_q = options.init_gain_awg_path_q.unwrap_or(1.0);
+    Ok([
+        check(offset_i, "init_offset_awg_path_I")?,
+        check(offset_q, "init_offset_awg_path_Q")?,
+        check(gain_i, "init_gain_awg_path_I")?,
+        check(gain_q, "init_gain_awg_path_Q")?,
+    ])
 }
 
 /// The markers that switch on the output of an RF module the sequencer plays on.
@@ -214,88 +250,17 @@ pub(super) fn set_acquisition_settings(
     let mut trace_count = 0;
     for acquisition in acquisitions {
         if acquisition.is_count() {
-            // A count has a window of its own length, and is of the one input that is wired.
-            let is_distribution = settings.ttl_acq_auto_bin_incr_en == Some(true);
-            settings.ttl_acq_auto_bin_incr_en =
-                Some(is_distribution || acquisition.is_distribution);
-            settings.ttl_acq_input_select = settings.connected_input_indices.first().copied();
+            set_count_settings(settings, acquisition);
             continue;
         }
-        let length = u32::try_from(acquisition.duration).map_err(|_| {
-            Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "the acquisition '{}' lasts {} ns, which is too long",
-                    acquisition.label, acquisition.duration
-                ),
-            )
-        })?;
-        match settings.integration_length_acq {
-            Some(previous) if previous != length => {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "the acquisition '{}' lasts {length} ns and another {previous} ns; the \
-                         acquisitions on one port and clock all last the same",
-                        acquisition.label
-                    ),
-                ));
-            }
-            _ => settings.integration_length_acq = Some(length),
-        }
+        let length = set_integration_length(settings, acquisition)?;
         if acquisition.protocol == AcquisitionProtocol::Trace {
             trace_count += 1;
-            if acquisition.duration > MAX_TRACE_LENGTH {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "the trace '{}' lasts {} ns; a trace holds {MAX_TRACE_LENGTH} ns",
-                        acquisition.label, acquisition.duration
-                    ),
-                ));
-            }
+            check_trace_length(acquisition)?;
         }
-        if acquisition.protocol != AcquisitionProtocol::ThresholdedIqIntegration {
-            continue;
+        if acquisition.protocol == AcquisitionProtocol::ThresholdedIqIntegration {
+            set_threshold(settings, acquisition, length)?;
         }
-        if !(0.0..=360.0).contains(&acquisition.rotation) {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "the acquisition '{}' has an 'acq_rotation' of {} degrees; it is between 0 and 360",
-                    acquisition.label, acquisition.rotation
-                ),
-            ));
-        }
-        let threshold = acquisition.threshold * f64::from(length);
-        if !is_within(threshold, MAX_THRESHOLD) {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "the acquisition '{}' has an 'acq_threshold' of {}, which over {length} ns is \
-                     {threshold}; that is between -{MAX_THRESHOLD} and {MAX_THRESHOLD}",
-                    acquisition.label, acquisition.threshold
-                ),
-            ));
-        }
-        let is_same = settings
-            .thresholded_acq_rotation
-            .is_none_or(|rotation| rotation == acquisition.rotation)
-            && settings
-                .thresholded_acq_threshold
-                .is_none_or(|previous| previous == threshold);
-        if !is_same {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "the acquisition '{}' has another threshold or rotation than one before it; the \
-                     thresholded acquisitions on one port and clock share them",
-                    acquisition.label
-                ),
-            ));
-        }
-        settings.thresholded_acq_rotation = Some(acquisition.rotation);
-        settings.thresholded_acq_threshold = Some(threshold);
     }
     if trace_count > 1 {
         return Err(Error::new(
@@ -306,52 +271,170 @@ pub(super) fn set_acquisition_settings(
     Ok(())
 }
 
+/// Sets what a count of triggers takes. A count has a window of its own length, and is of the
+/// one input that is wired.
+fn set_count_settings(settings: &mut SequencerSettings, acquisition: &Acquisition) {
+    let is_distribution = settings.ttl_acq_auto_bin_incr_en == Some(true);
+    settings.ttl_acq_auto_bin_incr_en = Some(is_distribution || acquisition.is_distribution);
+    settings.ttl_acq_input_select = settings.connected_input_indices.first().copied();
+}
+
+/// Sets how long the acquisitions integrate, which is the same for all, and returns it in
+/// nanoseconds.
+fn set_integration_length(
+    settings: &mut SequencerSettings,
+    acquisition: &Acquisition,
+) -> Result<u32> {
+    let Ok(length) = u32::try_from(acquisition.duration) else {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the acquisition '{}' lasts {} ns, which is too long",
+                acquisition.label, acquisition.duration
+            ),
+        ));
+    };
+    match settings.integration_length_acq {
+        Some(previous) if previous != length => Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the acquisition '{}' lasts {length} ns and another {previous} ns; the \
+                 acquisitions on one port and clock all last the same",
+                acquisition.label
+            ),
+        )),
+        _ => {
+            settings.integration_length_acq = Some(length);
+            Ok(length)
+        }
+    }
+}
+
+/// Refuses a trace that is longer than the scope holds.
+fn check_trace_length(acquisition: &Acquisition) -> Result<()> {
+    if acquisition.duration > MAX_TRACE_LENGTH {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the trace '{}' lasts {} ns; a trace holds {MAX_TRACE_LENGTH} ns",
+                acquisition.label, acquisition.duration
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// Sets the threshold and the rotation of a thresholded integration of `length` nanoseconds,
+/// which all of them share.
+fn set_threshold(
+    settings: &mut SequencerSettings,
+    acquisition: &Acquisition,
+    length: u32,
+) -> Result<()> {
+    if !(0.0..=360.0).contains(&acquisition.rotation) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the acquisition '{}' has an 'acq_rotation' of {} degrees; it is between 0 and 360",
+                acquisition.label, acquisition.rotation
+            ),
+        ));
+    }
+    let threshold = acquisition.threshold * f64::from(length);
+    if !is_within(threshold, MAX_THRESHOLD) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the acquisition '{}' has an 'acq_threshold' of {}, which over {length} ns is \
+                 {threshold}; that is between -{MAX_THRESHOLD} and {MAX_THRESHOLD}",
+                acquisition.label, acquisition.threshold
+            ),
+        ));
+    }
+    let is_same = settings
+        .thresholded_acq_rotation
+        .is_none_or(|rotation| rotation == acquisition.rotation)
+        && settings
+            .thresholded_acq_threshold
+            .is_none_or(|previous| previous == threshold);
+    if !is_same {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the acquisition '{}' has another threshold or rotation than one before it; the \
+                 thresholded acquisitions on one port and clock share them",
+                acquisition.label
+            ),
+        ));
+    }
+    settings.thresholded_acq_rotation = Some(acquisition.rotation);
+    settings.thresholded_acq_threshold = Some(threshold);
+    Ok(())
+}
+
+/// Where each acquisition is found in what the sequencer acquired, in the order they are done.
 pub(super) fn get_acquisition_mapping(
     operations: &[Operation],
     data: &[Data],
     groups: &[Group],
 ) -> Vec<AcquisitionMapping> {
+    // How many bins of each group are mapped so far.
     let mut positions = vec![0; groups.len()];
-    get_acquisition_order(operations)
-        .into_iter()
-        .filter_map(|index| match (&operations[index].kind, &data[index]) {
-            (OperationKind::Acquisition(acquisition), Data::Acquisition { group, index, .. }) => {
-                Some((acquisition, *group, *index))
+    let mut mappings = Vec::new();
+    for operation_index in get_acquisition_order(operations) {
+        let (OperationKind::Acquisition(acquisition), Data::Acquisition { group, index, .. }) =
+            (&operations[operation_index].kind, &data[operation_index])
+        else {
+            continue;
+        };
+        let mapping = match *group {
+            Some(group) => {
+                let position = positions[group];
+                positions[group] += 1;
+                get_group_mapping(acquisition, *index, &groups[group], position)
             }
-            _ => None,
-        })
-        .map(|(acquisition, group, index)| {
-            let Some(group) = group else {
-                return AcquisitionMapping {
-                    acq_label: acquisition.label.clone(),
-                    protocol: acquisition.protocol,
-                    qblox_acq_index: index,
-                    bin_mode: if acquisition.is_distribution {
-                        BinMode::Distribution
-                    } else {
-                        BinMode::Average
-                    },
-                    qblox_acq_bin: 0,
-                    bins_per_repetition: 0,
-                    count_threshold: None,
-                };
-            };
-            let position = positions[group];
-            positions[group] += 1;
-            let is_appended = groups[group].is_appended;
-            AcquisitionMapping {
-                acq_label: acquisition.label.clone(),
-                protocol: acquisition.protocol,
-                qblox_acq_index: index,
-                bin_mode: if is_appended {
-                    BinMode::Append
-                } else {
-                    BinMode::Average
-                },
-                qblox_acq_bin: groups[group].bin_offset + position,
-                bins_per_repetition: if is_appended { groups[group].count } else { 0 },
-                count_threshold: acquisition.count_threshold,
-            }
-        })
-        .collect()
+            None => get_own_mapping(acquisition, *index),
+        };
+        mappings.push(mapping);
+    }
+    mappings
+}
+
+/// The mapping of the acquisition that is `position` bins into its group.
+fn get_group_mapping(
+    acquisition: &Acquisition,
+    index: u32,
+    group: &Group,
+    position: u32,
+) -> AcquisitionMapping {
+    AcquisitionMapping {
+        acq_label: acquisition.label.clone(),
+        protocol: acquisition.protocol,
+        qblox_acq_index: index,
+        bin_mode: if group.is_appended {
+            BinMode::Append
+        } else {
+            BinMode::Average
+        },
+        qblox_acq_bin: group.bin_offset + position,
+        bins_per_repetition: if group.is_appended { group.count } else { 0 },
+        count_threshold: acquisition.count_threshold,
+    }
+}
+
+/// The mapping of a trace or a distribution, which has an acquisition of its own.
+fn get_own_mapping(acquisition: &Acquisition, index: u32) -> AcquisitionMapping {
+    AcquisitionMapping {
+        acq_label: acquisition.label.clone(),
+        protocol: acquisition.protocol,
+        qblox_acq_index: index,
+        bin_mode: if acquisition.is_distribution {
+            BinMode::Distribution
+        } else {
+            BinMode::Average
+        },
+        qblox_acq_bin: 0,
+        bins_per_repetition: 0,
+        count_threshold: None,
+    }
 }

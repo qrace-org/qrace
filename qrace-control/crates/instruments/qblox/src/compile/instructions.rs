@@ -39,6 +39,7 @@ pub(crate) const GENERIC_NAME: &str = "generic";
 
 // Written out: a flattened map cannot read the slots of a module, which are numbers, from the
 // text that a format such as JSON keeps them as.
+// `'de` is the lifetime of the text being read, which serde's trait asks for.
 impl<'de> Deserialize<'de> for CompiledInstructions {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut entries = BTreeMap::<String, serde_json::Value>::deserialize(deserializer)?;

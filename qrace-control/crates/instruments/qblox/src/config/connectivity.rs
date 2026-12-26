@@ -58,15 +58,11 @@ pub fn get_channel(node: &str) -> Result<Option<Channel>> {
         return Ok(None);
     };
     let slot = slot.parse().map_err(|_| get_node_error(node))?;
-    let (kind_name, index) = name.rsplit_once('_').ok_or_else(|| get_node_error(node))?;
-    let kind = match kind_name {
-        "complex_output" => ChannelKind::ComplexOutput,
-        "complex_input" => ChannelKind::ComplexInput,
-        "real_output" => ChannelKind::RealOutput,
-        "real_input" => ChannelKind::RealInput,
-        "digital_output" => ChannelKind::DigitalOutput,
-        "digital_input" => ChannelKind::DigitalInput,
-        _ => return Err(get_node_error(node)),
+    let Some((kind_name, index)) = name.rsplit_once('_') else {
+        return Err(get_node_error(node));
+    };
+    let Some(kind) = parse_kind(kind_name) else {
+        return Err(get_node_error(node));
     };
 
     Ok(Some(Channel {
@@ -76,6 +72,19 @@ pub fn get_channel(node: &str) -> Result<Option<Channel>> {
         kind,
         index: index.parse().map_err(|_| get_node_error(node))?,
     }))
+}
+
+/// The kind of channel that a name starts with, such as `complex_output`.
+fn parse_kind(kind_name: &str) -> Option<ChannelKind> {
+    match kind_name {
+        "complex_output" => Some(ChannelKind::ComplexOutput),
+        "complex_input" => Some(ChannelKind::ComplexInput),
+        "real_output" => Some(ChannelKind::RealOutput),
+        "real_input" => Some(ChannelKind::RealInput),
+        "digital_output" => Some(ChannelKind::DigitalOutput),
+        "digital_input" => Some(ChannelKind::DigitalInput),
+        _ => None,
+    }
 }
 
 fn get_node_error(node: &str) -> Error {
@@ -98,18 +107,18 @@ fn deserialize_graph<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<Vec<(String, String)>, D::Error> {
     let edges = Vec::<(String, Targets)>::deserialize(deserializer)?;
-    Ok(edges
-        .into_iter()
-        .flat_map(|(source, targets)| {
-            let targets = match targets {
-                Targets::One(target) => vec![target],
-                Targets::Many(targets) => targets,
-            };
-            targets
-                .into_iter()
-                .map(move |target| (source.clone(), target))
-        })
-        .collect())
+    let mut graph = Vec::new();
+    for (source, targets) in edges {
+        match targets {
+            Targets::One(target) => graph.push((source, target)),
+            Targets::Many(targets) => {
+                for target in targets {
+                    graph.push((source.clone(), target));
+                }
+            }
+        }
+    }
+    Ok(graph)
 }
 
 #[cfg(test)]

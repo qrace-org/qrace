@@ -24,9 +24,9 @@ use super::assign::{
     get_port_clock,
 };
 use super::instructions::{
-    AcquisitionProtocol, ScopeTraceType, SequencerSettings, TimetagSettings,
+    AcquisitionProtocol, CountThreshold, ScopeTraceType, SequencerSettings, TimetagSettings,
 };
-use super::operations::{Acquisition, Operation, OperationKind};
+use super::operations::{Acquisition, Operation, OperationKind, SCHEDULE_START};
 use super::program::{MIN_TIME_BETWEEN_OPERATIONS, Program};
 use super::sequencer::SequencerInput;
 use crate::config::{ChannelKind, ModuleType, SidebandCalibration};
@@ -44,16 +44,6 @@ const MIN_WINDOW_DURATION: i64 = 2 * MIN_TIME_BETWEEN_OPERATIONS;
 
 pub(super) fn is_timetag(sequencer: &Sequencer) -> bool {
     sequencer.module_type == ModuleType::Qtm
-}
-
-fn get_error(sequencer: &Sequencer, message: String) -> Error {
-    Error::new(
-        ErrorKind::InvalidInput,
-        format!(
-            "port '{}' and clock '{}': {message}",
-            sequencer.port, sequencer.clock
-        ),
-    )
 }
 
 /// Refuses, on a module that is not a QTM, what only a QTM does.
@@ -92,189 +82,233 @@ pub(super) fn check_needs_no_timetag(
 
 /// Checks that a QTM can do the operations of a port and clock.
 pub(super) fn check_operations(sequencer: &Sequencer, operations: &[Operation]) -> Result<()> {
-    let channel = &sequencer.channel.name;
-    let is_input = sequencer.channel.kind == ChannelKind::DigitalInput;
-    let refuse = |message: String| Err(get_error(sequencer, message));
-    let mut acquisitions: Vec<(i64, &Acquisition)> = Vec::new();
+    let mut acquisitions: Vec<&Acquisition> = Vec::new();
     let mut has_timestamp = false;
     for operation in operations {
+        if let Some(refusal) = get_refusal(sequencer, &operation.kind) {
+            return Err(get_error(sequencer, refusal));
+        }
         match &operation.kind {
-            OperationKind::Pulse(pulse) => {
-                return refuse(format!(
-                    "it plays a {}, and the port is wired to a QTM, which has no waveforms: \
-                     its outputs are set high by a MarkerPulse",
-                    pulse.name
-                ));
-            }
-            OperationKind::SteppedShiftPhase { .. } => {
-                return refuse("its phase is shifted, and a QTM has no oscillator".to_owned());
-            }
-            OperationKind::SteppedFrequency { .. } => {
-                return refuse("its frequency is set, and a QTM has no oscillator".to_owned());
-            }
-            OperationKind::ShiftPhase { degrees } if *degrees != 0.0 => {
-                return refuse("its phase is shifted, and a QTM has no oscillator".to_owned());
-            }
-            OperationKind::SetFrequency { .. } => {
-                return refuse("its frequency is set, and a QTM has no oscillator".to_owned());
-            }
-            OperationKind::Offset { .. } | OperationKind::VariableOffset { .. } => {
-                return refuse(
-                    "it holds an offset, and a QTM has no waveforms: its outputs are high or low"
-                        .to_owned(),
-                );
-            }
-            OperationKind::Markers { .. } if is_input => {
-                return refuse(format!(
-                    "a MarkerPulse is for an output, and the port is wired to '{channel}'"
-                ));
-            }
-            OperationKind::Timestamp if !is_input => {
-                return refuse(format!(
-                    "a Timestamp is for an input, whose time tags are counted from it; the port \
-                     is wired to '{channel}'"
-                ));
-            }
             OperationKind::Timestamp => has_timestamp = true,
-            OperationKind::Acquisition(_) if !is_input => {
-                return refuse(format!(
-                    "it acquires, and the port is wired to '{channel}', which is an output"
-                ));
-            }
-            OperationKind::Acquisition(acquisition) => {
-                acquisitions.push((operation.time, acquisition));
-            }
+            OperationKind::Acquisition(acquisition) => acquisitions.push(acquisition),
             _ => {}
         }
     }
-    check_acquisitions(sequencer, &acquisitions, has_timestamp)?;
+    check_acquisitions(&acquisitions, has_timestamp)
+        .map_err(|message| get_error(sequencer, message))?;
     check_fine_delays(sequencer, operations)
 }
 
-fn check_acquisitions(
-    sequencer: &Sequencer,
-    acquisitions: &[(i64, &Acquisition)],
-    has_timestamp: bool,
-) -> Result<()> {
-    let refuse = |message: String| Err(get_error(sequencer, message));
-    for (_, acquisition) in acquisitions {
-        let (label, name) = (&acquisition.label, acquisition.protocol.get_name());
-        let is_of_timetag = matches!(
-            acquisition.protocol,
-            AcquisitionProtocol::Trace
-                | AcquisitionProtocol::TriggerCount
-                | AcquisitionProtocol::ThresholdedTriggerCount
-                | AcquisitionProtocol::Timetag
-                | AcquisitionProtocol::TimetagTrace
-        );
-        if !is_of_timetag {
-            return refuse(format!(
-                "'{label}' is a {name}, and the port is wired to a QTM, which does not \
-                 integrate: it counts triggers, records their times and records a trace"
-            ));
+/// Why a channel of a QTM cannot do an operation, if it cannot.
+fn get_refusal(sequencer: &Sequencer, kind: &OperationKind) -> Option<String> {
+    let channel = &sequencer.channel.name;
+    let is_input = sequencer.channel.kind == ChannelKind::DigitalInput;
+    let message = match kind {
+        OperationKind::Pulse(pulse) => format!(
+            "it plays a {}, and the port is wired to a QTM, which has no waveforms: \
+             its outputs are set high by a MarkerPulse",
+            pulse.name
+        ),
+        OperationKind::SteppedShiftPhase { .. } => {
+            "its phase is shifted, and a QTM has no oscillator".to_owned()
         }
-        if acquisition.is_distribution {
-            return refuse(format!(
-                "'{label}' is a TriggerCountDistribution, which a QRM keeps; a QTM keeps a \
-                 count for each repetition, or their average"
-            ));
+        OperationKind::SteppedFrequency { .. } => {
+            "its frequency is set, and a QTM has no oscillator".to_owned()
         }
-        if acquisition.duration < MIN_WINDOW_DURATION {
-            return refuse(format!(
-                "'{label}' lasts {} ns; an acquisition of a QTM lasts {MIN_WINDOW_DURATION} ns \
-                 or longer",
-                acquisition.duration
-            ));
+        OperationKind::ShiftPhase { degrees } if *degrees != 0.0 => {
+            "its phase is shifted, and a QTM has no oscillator".to_owned()
         }
-        if acquisition.timing.time_ref == Some(TimeRef::Timestamp) && !has_timestamp {
-            return refuse(format!(
-                "'{label}' counts its times from a Timestamp, and the port has none"
-            ));
+        OperationKind::SetFrequency { .. } => {
+            "its frequency is set, and a QTM has no oscillator".to_owned()
         }
-    }
-    let find = |protocol: AcquisitionProtocol| {
-        let found = acquisitions.iter().map(|(_, acquisition)| acquisition);
-        found
-            .into_iter()
-            .find(|acquisition| acquisition.protocol == protocol)
+        OperationKind::Offset { .. } | OperationKind::VariableOffset { .. } => {
+            "it holds an offset, and a QTM has no waveforms: its outputs are high or low".to_owned()
+        }
+        OperationKind::Markers { .. } if is_input => {
+            format!("a MarkerPulse is for an output, and the port is wired to '{channel}'")
+        }
+        OperationKind::Timestamp if !is_input => format!(
+            "a Timestamp is for an input, whose time tags are counted from it; the port \
+             is wired to '{channel}'"
+        ),
+        OperationKind::Acquisition(_) if !is_input => {
+            format!("it acquires, and the port is wired to '{channel}', which is an output")
+        }
+        _ => return None,
     };
-    // A channel has one scope, which a trace fills, and a trace has the bin the others start
-    // at.
-    if let Some(trace) = find(AcquisitionProtocol::Trace) {
-        let other = acquisitions
-            .iter()
-            .map(|(_, acquisition)| acquisition)
-            .find(|acquisition| !std::ptr::eq(*acquisition, trace));
-        if let Some(other) = other {
-            return refuse(format!(
-                "'{}' is a Trace and '{}' another acquisition; a port of a QTM that records a \
-                 Trace records one, and acquires nothing else",
-                trace.label, other.label
-            ));
-        }
+    Some(message)
+}
+
+/// Checks that one channel of a QTM can make the acquisitions of a port and clock. The error
+/// is its message, which the caller puts the port and clock before.
+fn check_acquisitions(
+    acquisitions: &[&Acquisition],
+    has_timestamp: bool,
+) -> std::result::Result<(), String> {
+    for acquisition in acquisitions {
+        check_acquisition(acquisition, has_timestamp)?;
     }
-    // The scope of a channel records its level or the times of its triggers, and the bins of
-    // a trace of times are counted apart from the others.
-    if let Some(trace) = find(AcquisitionProtocol::TimetagTrace) {
-        let other = acquisitions
-            .iter()
-            .map(|(_, acquisition)| acquisition)
-            .find(|acquisition| {
-                acquisition.protocol != AcquisitionProtocol::TimetagTrace
-                    || acquisition.label != trace.label
-            });
-        if let Some(other) = other {
-            return refuse(format!(
-                "'{}' is a TimetagTrace and '{}' another acquisition; a port that records a \
-                 TimetagTrace acquires nothing else, under one label",
-                trace.label, other.label
-            ));
-        }
+    check_trace_is_alone(acquisitions)?;
+    check_timetag_trace_is_alone(acquisitions)?;
+    check_counts_one_way(acquisitions)?;
+    check_one_threshold(acquisitions)?;
+    check_one_time_setting(acquisitions)
+}
+
+/// Checks what one acquisition of a QTM can be on its own.
+fn check_acquisition(
+    acquisition: &Acquisition,
+    has_timestamp: bool,
+) -> std::result::Result<(), String> {
+    let (label, name) = (&acquisition.label, acquisition.protocol.get_name());
+    let is_of_timetag = matches!(
+        acquisition.protocol,
+        AcquisitionProtocol::Trace
+            | AcquisitionProtocol::TriggerCount
+            | AcquisitionProtocol::ThresholdedTriggerCount
+            | AcquisitionProtocol::Timetag
+            | AcquisitionProtocol::TimetagTrace
+    );
+    if !is_of_timetag {
+        return Err(format!(
+            "'{label}' is a {name}, and the port is wired to a QTM, which does not \
+             integrate: it counts triggers, records their times and records a trace"
+        ));
     }
-    if let (Some(count), Some(thresholded)) = (
-        find(AcquisitionProtocol::TriggerCount),
-        find(AcquisitionProtocol::ThresholdedTriggerCount),
-    ) {
-        return refuse(format!(
+    if acquisition.is_distribution {
+        return Err(format!(
+            "'{label}' is a TriggerCountDistribution, which a QRM keeps; a QTM keeps a \
+             count for each repetition, or their average"
+        ));
+    }
+    if acquisition.duration < MIN_WINDOW_DURATION {
+        return Err(format!(
+            "'{label}' lasts {} ns; an acquisition of a QTM lasts {MIN_WINDOW_DURATION} ns \
+             or longer",
+            acquisition.duration
+        ));
+    }
+    if acquisition.timing.time_ref == Some(TimeRef::Timestamp) && !has_timestamp {
+        return Err(format!(
+            "'{label}' counts its times from a Timestamp, and the port has none"
+        ));
+    }
+    Ok(())
+}
+
+/// A channel has one scope, which a trace fills, and a trace has the bin the others start at.
+fn check_trace_is_alone(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+    let Some(trace) = find_by_protocol(acquisitions, AcquisitionProtocol::Trace) else {
+        return Ok(());
+    };
+    // `ptr::eq` is Python's `is`: any but the trace itself, also one equal to it.
+    let other = acquisitions
+        .iter()
+        .find(|acquisition| !std::ptr::eq(**acquisition, trace));
+    if let Some(other) = other {
+        return Err(format!(
+            "'{}' is a Trace and '{}' another acquisition; a port of a QTM that records a \
+             Trace records one, and acquires nothing else",
+            trace.label, other.label
+        ));
+    }
+    Ok(())
+}
+
+/// The scope of a channel records its level or the times of its triggers, and the bins of a
+/// trace of times are counted apart from the others.
+fn check_timetag_trace_is_alone(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+    let Some(trace) = find_by_protocol(acquisitions, AcquisitionProtocol::TimetagTrace) else {
+        return Ok(());
+    };
+    let other = acquisitions.iter().find(|acquisition| {
+        acquisition.protocol != AcquisitionProtocol::TimetagTrace
+            || acquisition.label != trace.label
+    });
+    if let Some(other) = other {
+        return Err(format!(
+            "'{}' is a TimetagTrace and '{}' another acquisition; a port that records a \
+             TimetagTrace acquires nothing else, under one label",
+            trace.label, other.label
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses a port and clock that counts triggers both with and without a threshold.
+fn check_counts_one_way(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+    let count = find_by_protocol(acquisitions, AcquisitionProtocol::TriggerCount);
+    let thresholded = find_by_protocol(acquisitions, AcquisitionProtocol::ThresholdedTriggerCount);
+    if let (Some(count), Some(thresholded)) = (count, thresholded) {
+        return Err(format!(
             "'{}' is a TriggerCount and '{}' a ThresholdedTriggerCount; a port and clock of a \
              QTM counts in one of the two ways",
             count.label, thresholded.label
         ));
     }
-    let mut thresholds = acquisitions
-        .iter()
-        .filter_map(|(_, acquisition)| Some((&acquisition.label, acquisition.count_threshold?)));
-    if let Some((first_label, first)) = thresholds.next()
-        && let Some((label, _)) = thresholds.find(|(_, other)| *other != first)
-    {
-        return refuse(format!(
-            "'{first_label}' and '{label}' are counts with two thresholds or conditions; a \
-             channel of a QTM has one"
-        ));
-    }
-    // A channel has one setting for which trigger is the time tag and what it is counted from.
-    let mut timed = acquisitions
-        .iter()
-        .map(|(_, acquisition)| acquisition)
-        .filter(|acquisition| acquisition.is_timetag());
-    if let Some(first) = timed.next() {
-        let key = |acquisition: &Acquisition| {
-            let timing = &acquisition.timing;
-            (
-                timing.time_source,
-                timing.time_ref,
-                timing.time_ref_port.clone(),
-            )
+    Ok(())
+}
+
+/// Refuses counts that have two thresholds or conditions.
+fn check_one_threshold(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+    // The label and the threshold of the first count that has one.
+    let mut first: Option<(&str, CountThreshold)> = None;
+    for acquisition in acquisitions {
+        let Some(threshold) = acquisition.count_threshold else {
+            continue;
         };
-        if let Some(other) = timed.find(|other| key(other) != key(first)) {
-            return refuse(format!(
-                "'{}' and '{}' have two of 'time_source', 'time_ref' or 'time_ref_port'; the \
-                 time tags of a port have one of each",
-                first.label, other.label
+        let Some((first_label, first_threshold)) = first else {
+            first = Some((&acquisition.label, threshold));
+            continue;
+        };
+        if threshold != first_threshold {
+            return Err(format!(
+                "'{first_label}' and '{}' are counts with two thresholds or conditions; a \
+                 channel of a QTM has one",
+                acquisition.label
             ));
         }
     }
     Ok(())
+}
+
+/// A channel has one setting for which trigger is the time tag and what it is counted from.
+fn check_one_time_setting(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+    let mut timed = acquisitions
+        .iter()
+        .filter(|acquisition| acquisition.is_timetag());
+    let Some(first) = timed.next() else {
+        return Ok(());
+    };
+    let get_time_setting = |acquisition: &Acquisition| {
+        let timing = &acquisition.timing;
+        (
+            timing.time_source,
+            timing.time_ref,
+            timing.time_ref_port.clone(),
+        )
+    };
+    let first_setting = get_time_setting(first);
+    if let Some(other) = timed.find(|other| get_time_setting(other) != first_setting) {
+        return Err(format!(
+            "'{}' and '{}' have two of 'time_source', 'time_ref' or 'time_ref_port'; the \
+             time tags of a port have one of each",
+            first.label, other.label
+        ));
+    }
+    Ok(())
+}
+
+/// The first acquisition that has the protocol.
+// `'a`: what is returned is borrowed from the acquisitions, not from the list of them.
+fn find_by_protocol<'a>(
+    acquisitions: &[&'a Acquisition],
+    protocol: AcquisitionProtocol,
+) -> Option<&'a Acquisition> {
+    acquisitions
+        .iter()
+        .copied()
+        .find(|acquisition| acquisition.protocol == protocol)
 }
 
 /// A fine delay in the steps an instruction takes.
@@ -293,17 +327,22 @@ fn get_fine_delay_steps(seconds: f64) -> Result<u32> {
     Ok(steps as u32)
 }
 
+/// What has a start and an end with a fine delay each: a marker pulse or an acquisition.
+struct Window {
+    /// Nanoseconds on the grid, as is `duration`.
+    start: i64,
+    duration: i64,
+    /// Picoseconds, as is `fine_end`.
+    fine_start: i64,
+    fine_end: i64,
+}
+
 /// Checks the fine delays: each is one a QTM takes, and two edges that are not a whole number
 /// of nanoseconds apart are 7 ns apart or more.
 fn check_fine_delays(sequencer: &Sequencer, operations: &[Operation]) -> Result<()> {
-    #[allow(clippy::cast_possible_truncation)] // Checked to be at most 16 ns.
-    let get_picoseconds = |seconds: f64| -> Result<i64> {
-        get_fine_delay_steps(seconds).map_err(|error| get_error(sequencer, error.message))?;
-        Ok((seconds * 1e12).round() as i64)
-    };
-    // What has a start and an end with a fine delay each: marker pulses, and acquisitions.
-    let mut pulses: Vec<(i64, i64, i64, i64)> = Vec::new();
-    let mut windows: Vec<(i64, i64, i64, i64)> = Vec::new();
+    let mut pulses: Vec<Window> = Vec::new();
+    let mut acquisitions: Vec<Window> = Vec::new();
+    // When the marker that is high went high, and its fine delay.
     let mut high: Option<(i64, i64)> = None;
     for operation in operations {
         match &operation.kind {
@@ -311,65 +350,82 @@ fn check_fine_delays(sequencer: &Sequencer, operations: &[Operation]) -> Result<
                 is_on: true,
                 fine_delay,
             } => {
-                high = Some((operation.time, get_picoseconds(*fine_delay)?));
+                high = Some((operation.time, get_picoseconds(sequencer, *fine_delay)?));
             }
             OperationKind::Markers {
                 is_on: false,
                 fine_delay,
             } => {
-                let fine_end = get_picoseconds(*fine_delay)?;
+                let fine_end = get_picoseconds(sequencer, *fine_delay)?;
                 if let Some((start, fine_start)) = high.take() {
-                    pulses.push((start, operation.time - start, fine_start, fine_end));
+                    pulses.push(Window {
+                        start,
+                        duration: operation.time - start,
+                        fine_start,
+                        fine_end,
+                    });
                 }
             }
             OperationKind::Acquisition(acquisition) => {
                 let timing = &acquisition.timing;
-                windows.push((
-                    operation.time,
-                    acquisition.duration,
-                    get_picoseconds(timing.fine_start_delay)?,
-                    get_picoseconds(timing.fine_end_delay)?,
-                ));
+                acquisitions.push(Window {
+                    start: operation.time,
+                    duration: acquisition.duration,
+                    fine_start: get_picoseconds(sequencer, timing.fine_start_delay)?,
+                    fine_end: get_picoseconds(sequencer, timing.fine_end_delay)?,
+                });
             }
             _ => {}
         }
     }
-    for (edges, what) in [(pulses, "MarkerPulse"), (windows, "acquisition")] {
-        let mut last_end = -MIN_FINE_DELAY_SPACING;
-        for (start, duration, fine_start, fine_end) in edges {
-            let (start, duration) = (
-                start * PICOSECONDS_PER_NANOSECOND,
-                duration * PICOSECONDS_PER_NANOSECOND,
-            );
-            let shown = start / PICOSECONDS_PER_NANOSECOND - MIN_TIME_BETWEEN_OPERATIONS;
-            let is_whole = |picoseconds: i64| picoseconds % PICOSECONDS_PER_NANOSECOND == 0;
-            if !is_whole(fine_end - fine_start)
-                && duration + fine_end - fine_start < MIN_FINE_DELAY_SPACING
-            {
-                return Err(get_error(
-                    sequencer,
-                    format!(
-                        "the {what} at {shown} ns ends {} ps after it starts; with fine delays \
-                         its two edges are 7 ns apart or more, or a whole number of nanoseconds",
-                        duration + fine_end - fine_start
-                    ),
-                ));
-            }
-            if !is_whole(last_end - fine_start)
-                && start + fine_start - last_end < MIN_FINE_DELAY_SPACING
-            {
-                return Err(get_error(
-                    sequencer,
-                    format!(
-                        "the {what} at {shown} ns starts {} ps after the one before it ends; \
-                         with fine delays the two are 7 ns apart or more, or a whole number of \
-                         nanoseconds",
-                        start + fine_start - last_end
-                    ),
-                ));
-            }
-            last_end = start + duration + fine_end;
+    check_edges_are_apart(sequencer, &pulses, "MarkerPulse")?;
+    check_edges_are_apart(sequencer, &acquisitions, "acquisition")
+}
+
+/// A fine delay in picoseconds, one a QTM takes.
+fn get_picoseconds(sequencer: &Sequencer, seconds: f64) -> Result<i64> {
+    get_fine_delay_steps(seconds).map_err(|error| get_error(sequencer, error.message))?;
+    #[allow(clippy::cast_possible_truncation)] // Checked to be at most 16 ns.
+    let picoseconds = (seconds * 1e12).round() as i64;
+    Ok(picoseconds)
+}
+
+/// Checks the edges of windows that follow one another; `what` is how an error names one.
+fn check_edges_are_apart(sequencer: &Sequencer, windows: &[Window], what: &str) -> Result<()> {
+    let is_whole = |picoseconds: i64| picoseconds % PICOSECONDS_PER_NANOSECOND == 0;
+    let mut last_end = -MIN_FINE_DELAY_SPACING;
+    for window in windows {
+        let start = window.start * PICOSECONDS_PER_NANOSECOND;
+        let duration = window.duration * PICOSECONDS_PER_NANOSECOND;
+        let (fine_start, fine_end) = (window.fine_start, window.fine_end);
+        // When it starts in the schedule, in nanoseconds.
+        let shown = window.start - SCHEDULE_START;
+        if !is_whole(fine_end - fine_start)
+            && duration + fine_end - fine_start < MIN_FINE_DELAY_SPACING
+        {
+            return Err(get_error(
+                sequencer,
+                format!(
+                    "the {what} at {shown} ns ends {} ps after it starts; with fine delays \
+                     its two edges are 7 ns apart or more, or a whole number of nanoseconds",
+                    duration + fine_end - fine_start
+                ),
+            ));
         }
+        if !is_whole(last_end - fine_start)
+            && start + fine_start - last_end < MIN_FINE_DELAY_SPACING
+        {
+            return Err(get_error(
+                sequencer,
+                format!(
+                    "the {what} at {shown} ns starts {} ps after the one before it ends; \
+                     with fine delays the two are 7 ns apart or more, or a whole number of \
+                     nanoseconds",
+                    start + fine_start - last_end
+                ),
+            ));
+        }
+        last_end = start + duration + fine_end;
     }
     Ok(())
 }
@@ -385,25 +441,11 @@ pub(super) fn get_settings(
     let write_address = input
         .feedback
         .get_write_address(&sequencer.port, &sequencer.clock);
-    let mut timetag = TimetagSettings {
-        analog_threshold,
-        ..TimetagSettings::default()
-    };
-    for operation in operations {
-        let OperationKind::Acquisition(acquisition) = &operation.kind else {
-            continue;
-        };
-        add_trace_settings(&mut timetag, sequencer, acquisition)?;
-        if acquisition.is_timetag() {
-            add_time_settings(&mut timetag, input, acquisition)?;
-        }
-        add_threshold_settings(&mut timetag, acquisition, write_address);
-    }
+    let timetag = get_timetag_settings(input, operations, analog_threshold, write_address)?;
     let has_thresholds = timetag
         .thresholded_acq_trigger_write_threshold_low
         .is_some();
-    let is_written = write_address.is_some() && has_thresholds;
-    if write_address.is_some() && !is_written {
+    if write_address.is_some() && !has_thresholds {
         return Err(get_error(
             sequencer,
             "it sends a result that is not a ThresholdedTriggerCount; that is what a QTM \
@@ -433,7 +475,7 @@ pub(super) fn get_settings(
         integration_length_acq: None,
         thresholded_acq_threshold: None,
         thresholded_acq_rotation: None,
-        thresholded_acq_trigger_write_en: is_written,
+        thresholded_acq_trigger_write_en: write_address.is_some(),
         // The address is that of the low or of the high threshold.
         thresholded_acq_trigger_write_address: None,
         thresholded_acq_trigger_write_invert: false,
@@ -446,6 +488,30 @@ pub(super) fn get_settings(
         ttl_acq_auto_bin_incr_en: None,
         timetag: Some(timetag),
     })
+}
+
+/// The settings of the channel, as the acquisitions of its sequencer set them.
+fn get_timetag_settings(
+    input: &SequencerInput,
+    operations: &[Operation],
+    analog_threshold: Option<f64>,
+    write_address: Option<u32>,
+) -> Result<TimetagSettings> {
+    let mut timetag = TimetagSettings {
+        analog_threshold,
+        ..TimetagSettings::default()
+    };
+    for operation in operations {
+        let OperationKind::Acquisition(acquisition) = &operation.kind else {
+            continue;
+        };
+        add_trace_settings(&mut timetag, input.sequencer, acquisition)?;
+        if acquisition.is_timetag() {
+            add_time_settings(&mut timetag, input, acquisition)?;
+        }
+        add_threshold_settings(&mut timetag, acquisition, write_address);
+    }
+    Ok(timetag)
 }
 
 /// Refuses the hardware options that are of other modules.
@@ -642,7 +708,6 @@ pub(super) fn write_acquisition(
     bin_register: Option<u32>,
     index: u32,
 ) -> Result<()> {
-    let label = &acquisition.label;
     let has_scope = matches!(
         acquisition.protocol,
         AcquisitionProtocol::Trace | AcquisitionProtocol::TimetagTrace
@@ -652,46 +717,33 @@ pub(super) fn write_acquisition(
     }
     let fine_start = get_fine_delay_steps(acquisition.timing.fine_start_delay)?;
     let fine_end = get_fine_delay_steps(acquisition.timing.fine_end_delay)?;
-    let open_time = acquisition.duration - MIN_TIME_BETWEEN_OPERATIONS;
-    let mut registers = Vec::new();
     // An instruction takes all its values from registers, or none of them.
-    let (bin, fine_start, fine_end) = match bin_register {
+    let mut registers = Vec::new();
+    let (bin, fine_delays) = match bin_register {
         Some(bin_register) => {
-            let start_register = program.allocate_register()?;
+            let start_register = load_value(program, fine_start)?;
             registers.push(start_register);
-            let start = format!("R{start_register}");
-            program.emit("move", &[fine_start.to_string(), start.clone()], "");
-            let end = if fine_end == fine_start {
-                start.clone()
+            let end_register = if fine_end == fine_start {
+                start_register
             } else {
-                let end_register = program.allocate_register()?;
+                let end_register = load_value(program, fine_end)?;
                 registers.push(end_register);
-                let end = format!("R{end_register}");
-                program.emit("move", &[fine_end.to_string(), end.clone()], "");
-                end
+                end_register
             };
-            (format!("R{bin_register}"), start, end)
+            let fine_delays = [format!("R{start_register}"), format!("R{end_register}")];
+            (format!("R{bin_register}"), fine_delays)
         }
-        None => ("0".to_owned(), fine_start.to_string(), fine_end.to_string()),
+        None => (
+            "0".to_owned(),
+            [fine_start.to_string(), fine_end.to_string()],
+        ),
     };
-    for (what, is_open, fine_delay, duration) in [
-        ("Enable", "1", fine_start, open_time),
-        ("Disable", "0", fine_end, MIN_TIME_BETWEEN_OPERATIONS),
-    ] {
-        let args = [
-            index.to_string(),
-            bin.clone(),
-            is_open.to_owned(),
-            fine_delay,
-            duration.to_string(),
-        ];
-        let comment = if bin_register.is_some() {
-            format!("{what} timetag acquisition of acq_label:{label}, store in bin:{bin}")
-        } else {
-            format!("{what} timetag acquisition of acq_label:{label}, bin_mode:average")
-        };
-        program.emit("acquire_timetags", &args, &comment);
-    }
+    let stored = if bin_register.is_some() {
+        format!("store in bin:{bin}")
+    } else {
+        "bin_mode:average".to_owned()
+    };
+    emit_window(program, acquisition, index, &bin, fine_delays, &stored);
     if let Some(bin_register) = bin_register {
         program.emit("add", &[bin.clone(), "1".to_owned(), bin], "");
         program.count_bin(bin_register);
@@ -704,4 +756,50 @@ pub(super) fn write_acquisition(
     }
     program.add_elapsed_time(acquisition.duration);
     Ok(())
+}
+
+/// Takes a register and puts a value in it.
+fn load_value(program: &mut Program, value: u32) -> Result<u32> {
+    let register = program.allocate_register()?;
+    program.emit("move", &[value.to_string(), format!("R{register}")], "");
+    Ok(register)
+}
+
+/// Writes the two `acquire_timetags` of a window: `bin` and `fine_delays`, those of its start
+/// and its end, are numbers or registers, and `stored` is where its comment says it goes.
+fn emit_window(
+    program: &mut Program,
+    acquisition: &Acquisition,
+    index: u32,
+    bin: &str,
+    fine_delays: [String; 2],
+    stored: &str,
+) {
+    let label = &acquisition.label;
+    let open_time = acquisition.duration - MIN_TIME_BETWEEN_OPERATIONS;
+    let [fine_start, fine_end] = fine_delays;
+    for (what, is_open, fine_delay, duration) in [
+        ("Enable", "1", fine_start, open_time),
+        ("Disable", "0", fine_end, MIN_TIME_BETWEEN_OPERATIONS),
+    ] {
+        let args = [
+            index.to_string(),
+            bin.to_owned(),
+            is_open.to_owned(),
+            fine_delay,
+            duration.to_string(),
+        ];
+        let comment = format!("{what} timetag acquisition of acq_label:{label}, {stored}");
+        program.emit("acquire_timetags", &args, &comment);
+    }
+}
+
+fn get_error(sequencer: &Sequencer, message: String) -> Error {
+    Error::new(
+        ErrorKind::InvalidInput,
+        format!(
+            "port '{}' and clock '{}': {message}",
+            sequencer.port, sequencer.clock
+        ),
+    )
 }

@@ -30,8 +30,10 @@ use super::assign::{Sequencer, get_port_clock, has_acquisitions, is_digital};
 use super::crosstalk::Crosstalk;
 use super::distortion::correct_distortion;
 use super::feedback::Feedback;
-use super::instructions::SequencerInstructions;
-use super::operations::{Acquisition, Operation, OperationKind, Pulse, get_operations};
+use super::instructions::{SequencerInstructions, SequencerSettings};
+use super::operations::{
+    Acquisition, Operation, OperationKind, Pulse, SCHEDULE_START, get_operations,
+};
 use super::program::MIN_TIME_BETWEEN_OPERATIONS;
 use super::settings::Modulation;
 use super::timetag;
@@ -111,25 +113,13 @@ pub(crate) fn compile_sequencer(input: &SequencerInput) -> Result<SequencerInstr
     let sequencer = input.sequencer;
     let operations = get_corrected_operations(input)?;
     let acquisitions = get_acquisitions(&operations);
-    let is_timetag = timetag::is_timetag(sequencer);
     check_operations(input, &operations, &acquisitions)?;
 
     let mut generated = generate_data(sequencer, &operations)?;
-    let real_mode_enabled =
-        sequencer.channel.kind == ChannelKind::RealOutput && has_path_q_output(&operations);
     check_sample_counts(sequencer, &generated)?;
     let bin_count = place_bins(input, &mut generated.groups)?;
 
-    let settings = if is_timetag {
-        timetag::get_settings(input, &operations)?
-    } else {
-        let mut settings = get_settings(input)?;
-        settings.real_mode_enabled = real_mode_enabled;
-        set_acquisition_settings(&mut settings, &acquisitions)
-            .map_err(|error| get_error(sequencer, error.message))?;
-        settings
-    };
-
+    let settings = get_sequencer_settings(input, &operations, &acquisitions)?;
     let program = write_program(
         input,
         &settings,
@@ -169,7 +159,7 @@ fn get_corrected_operations(input: &SequencerInput) -> Result<Vec<Operation>> {
         input.options.distortion_corrections.get(&key)
     {
         correct_distortion(&mut operations, correction)
-            .map_err(|error| Error::new(error.kind, get_error(sequencer, error.message).message))?;
+            .map_err(|error| add_port_clock(sequencer, error))?;
     }
     Ok(operations)
 }
@@ -205,6 +195,24 @@ fn check_operations(
     check_markers(sequencer, operations, input.rf_output_mode)
 }
 
+/// The settings of the sequencer, those that its operations and acquisitions give included.
+fn get_sequencer_settings(
+    input: &SequencerInput,
+    operations: &[Operation],
+    acquisitions: &[&Acquisition],
+) -> Result<SequencerSettings> {
+    let sequencer = input.sequencer;
+    if timetag::is_timetag(sequencer) {
+        return timetag::get_settings(input, operations);
+    }
+    let mut settings = get_settings(input)?;
+    let is_real_output = sequencer.channel.kind == ChannelKind::RealOutput;
+    settings.real_mode_enabled = is_real_output && has_path_q_output(operations);
+    set_acquisition_settings(&mut settings, acquisitions)
+        .map_err(|error| get_error(sequencer, error.message))?;
+    Ok(settings)
+}
+
 /// What the operations of a sequencer come to, before its program is written.
 #[derive(Default)]
 struct Generated {
@@ -215,28 +223,6 @@ struct Generated {
     groups: Vec<Group>,
 }
 
-/// The indices of the acquisitions that are not binned with the others: a trace and each
-/// label of a distribution have one of their own, in the order they come.
-struct OwnIndices<'a> {
-    /// `'a`: the labels are borrowed from the operations rather than copied.
-    taken: Vec<(&'a str, u32)>,
-    next: u32,
-}
-
-impl<'a> OwnIndices<'a> {
-    fn get(&mut self, label: &'a str) -> u32 {
-        for (taken_label, index) in &self.taken {
-            if *taken_label == label {
-                return *index;
-            }
-        }
-        let index = self.next;
-        self.taken.push((label, index));
-        self.next += 1;
-        index
-    }
-}
-
 /// Samples the pulses and weights, and groups the integrations.
 fn generate_data(sequencer: &Sequencer, operations: &[Operation]) -> Result<Generated> {
     // Those with a bin for each time they are done share the first acquisition; those with
@@ -244,10 +230,9 @@ fn generate_data(sequencer: &Sequencer, operations: &[Operation]) -> Result<Gene
     let has_binned = operations.iter().any(|operation| {
         matches!(&operation.kind, OperationKind::Acquisition(acquisition) if acquisition.is_binned())
     });
-    let mut own_indices = OwnIndices {
-        taken: Vec::new(),
-        next: BINNED_ACQUISITION_INDEX + u32::from(has_binned),
-    };
+    let first_own_index = BINNED_ACQUISITION_INDEX + u32::from(has_binned);
+    // The labels that have an index of their own, borrowed from the operations, not copied.
+    let mut own_labels: Vec<&str> = Vec::new();
     let mut generated = Generated::default();
     let passes = get_passes(operations).map_err(|error| get_error(sequencer, error.message))?;
     for (operation, passes) in operations.iter().zip(&passes) {
@@ -257,7 +242,7 @@ fn generate_data(sequencer: &Sequencer, operations: &[Operation]) -> Result<Gene
                     let message = format!(
                         "{} at {} ns: {}",
                         pulse.name,
-                        operation.time - 4,
+                        operation.time - SCHEDULE_START,
                         error.message
                     );
                     get_error(sequencer, message)
@@ -266,7 +251,7 @@ fn generate_data(sequencer: &Sequencer, operations: &[Operation]) -> Result<Gene
                 let index = if acquisition.is_binned() {
                     BINNED_ACQUISITION_INDEX
                 } else {
-                    own_indices.get(&acquisition.label)
+                    get_own_index(&mut own_labels, &acquisition.label, first_own_index)
                 };
                 get_acquisition_data(
                     acquisition,
@@ -282,6 +267,20 @@ fn generate_data(sequencer: &Sequencer, operations: &[Operation]) -> Result<Gene
         generated.data.push(data);
     }
     Ok(generated)
+}
+
+/// The index of the acquisition of a label that is not binned with the others: a trace and
+/// each label of a distribution have one of their own, in the order they come.
+// `'a`: `labels` keeps the label it is given, so the label must live as long.
+fn get_own_index<'a>(labels: &mut Vec<&'a str>, label: &'a str, first_index: u32) -> u32 {
+    let position = match labels.iter().position(|taken| *taken == label) {
+        Some(position) => position,
+        None => {
+            labels.push(label);
+            labels.len() - 1
+        }
+    };
+    first_index + position as u32
 }
 
 fn check_sample_counts(sequencer: &Sequencer, generated: &Generated) -> Result<()> {
@@ -313,8 +312,11 @@ fn place_bins(input: &SequencerInput, groups: &mut [Group]) -> Result<u32> {
         } else {
             1
         };
-        let bins = group.count.checked_mul(repetitions);
-        let Some(total) = bins.and_then(|bins| bins.checked_add(bin_count)) else {
+        let total = match group.count.checked_mul(repetitions) {
+            Some(bins) => bins.checked_add(bin_count),
+            None => None,
+        };
+        let Some(total) = total else {
             return Err(get_error(
                 input.sequencer,
                 "it acquires more bins than can be counted".to_owned(),
@@ -384,14 +386,14 @@ fn get_pulse_data(pulse: &Pulse, waveforms: &mut WaveformStore) -> Result<Data> 
         ));
     }
     let samples = get_samples(&pulse.shape, pulse.duration_seconds, sample_count)?;
-    let normalized = normalize(&samples).ok_or_else(|| {
-        Error::new(
+    let Some(normalized) = normalize(&samples) else {
+        return Err(Error::new(
             ErrorKind::InvalidInput,
             "its amplitude is beyond full scale, alone or with what overlaps it added; \
              amplitudes are between -1 and 1"
                 .to_owned(),
-        )
-    })?;
+        ));
+    };
     Ok(Data::Pulse {
         gain_i: normalized.gain_i,
         gain_q: normalized.gain_q,
@@ -434,32 +436,31 @@ fn check_markers(
     mode: RfOutputMode,
 ) -> Result<()> {
     let channel = &sequencer.channel.name;
+    // The marker of an output that is not on throughout switches it on.
+    let is_switch = mode != RfOutputMode::On && get_output_switches(sequencer) != 0;
+    let can_set_marker = is_digital(sequencer) || is_switch;
     for operation in operations {
-        match &operation.kind {
-            OperationKind::Markers { .. } if is_digital(sequencer) => continue,
-            // The marker of an output that is not on throughout switches it on.
-            OperationKind::Markers { .. }
-                if mode != RfOutputMode::On && get_output_switches(sequencer) != 0 =>
-            {
+        if matches!(operation.kind, OperationKind::Markers { .. }) {
+            if can_set_marker {
                 continue;
             }
-            OperationKind::Markers { .. } => {
-                return Err(get_error(
-                    sequencer,
-                    format!(
-                        "a MarkerPulse is for a port on a digital output; the port is wired to \
-                         '{channel}'"
-                    ),
-                ));
-            }
-            OperationKind::Pulse(_)
-            | OperationKind::Offset { .. }
-            | OperationKind::SteppedOffset { .. }
-            | OperationKind::VariableOffset { .. }
-            | OperationKind::Acquisition(_) => {}
-            _ => continue,
+            return Err(get_error(
+                sequencer,
+                format!(
+                    "a MarkerPulse is for a port on a digital output; the port is wired to \
+                     '{channel}'"
+                ),
+            ));
         }
-        if is_digital(sequencer) {
+        let plays_or_acquires = matches!(
+            operation.kind,
+            OperationKind::Pulse(_)
+                | OperationKind::Offset { .. }
+                | OperationKind::SteppedOffset { .. }
+                | OperationKind::VariableOffset { .. }
+                | OperationKind::Acquisition(_)
+        );
+        if plays_or_acquires && is_digital(sequencer) {
             return Err(get_error(
                 sequencer,
                 format!(
@@ -489,6 +490,12 @@ fn get_marker(sequencer: &Sequencer) -> u32 {
     }
 }
 
+/// An error with the port and clock of the sequencer put before its message, of its own kind.
+fn add_port_clock(sequencer: &Sequencer, error: Error) -> Error {
+    Error::new(error.kind, get_error(sequencer, error.message).message)
+}
+
+/// An `InvalidInput` of the port and clock of the sequencer.
 fn get_error(sequencer: &Sequencer, message: String) -> Error {
     Error::new(
         ErrorKind::InvalidInput,

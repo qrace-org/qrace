@@ -29,6 +29,17 @@ pub(crate) fn correct_distortion(
     operations: &mut [Operation],
     correction: &SoftwareDistortionCorrection,
 ) -> Result<()> {
+    check_can_be_corrected(operations)?;
+    for operation in operations {
+        if let OperationKind::Pulse(pulse) = &mut operation.kind {
+            correct_pulse(pulse, correction)?;
+        }
+    }
+    Ok(())
+}
+
+/// Refuses what a distortion correction is not implemented for.
+fn check_can_be_corrected(operations: &[Operation]) -> Result<()> {
     // qblox-scheduler compiles no correction for a ramp that it splits into parts.
     if operations
         .iter()
@@ -49,32 +60,11 @@ pub(crate) fn correct_distortion(
             "a distortion correction of a pulse whose amplitude steps in a loop".to_owned(),
         ));
     }
-    for operation in operations {
-        if let OperationKind::Pulse(pulse) = &mut operation.kind {
-            correct_pulse(pulse, correction)?;
-        }
-    }
     Ok(())
 }
 
 fn correct_pulse(pulse: &mut Pulse, correction: &SoftwareDistortionCorrection) -> Result<()> {
-    // The times of numpy's `arange(0, duration, 1 / sampling_rate)`.
-    let step = 1.0 / correction.sampling_rate;
-    let count = (pulse.duration_seconds / step).ceil();
-    if !(1.0..=MAX_FILTERED_SAMPLES).contains(&count) {
-        return Err(Error::new(
-            ErrorKind::InvalidInput,
-            format!(
-                "a pulse of {} s sampled at the {} Hz of its distortion correction is {count} \
-                 samples; it is 1 to {MAX_FILTERED_SAMPLES}",
-                pulse.duration_seconds, correction.sampling_rate
-            ),
-        ));
-    }
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Checked above.
-    let times: Vec<f64> = (0..count as usize)
-        .map(|index| index as f64 * step)
-        .collect();
+    let times = get_sample_times(pulse.duration_seconds, correction.sampling_rate)?;
     let samples = get_samples_at(&pulse.shape, pulse.duration_seconds, &times)?;
     let mut filtered = apply_filter(&samples, &correction.filter)?;
     if let Some([low, high]) = correction.clipping_values {
@@ -82,25 +72,51 @@ fn correct_pulse(pulse: &mut Pulse, correction: &SoftwareDistortionCorrection) -
             *sample = clip(*sample, low, high);
         }
     }
-    // Interpolation takes two.
-    if let [only] = filtered[..] {
-        filtered.push(only);
+    set_samples(pulse, filtered);
+    Ok(())
+}
+
+/// The times a pulse is sampled at: those of numpy's `arange(0, duration, 1 / sampling_rate)`.
+fn get_sample_times(duration_seconds: f64, sampling_rate: f64) -> Result<Vec<f64>> {
+    let step = 1.0 / sampling_rate;
+    let count = (duration_seconds / step).ceil();
+    if !(1.0..=MAX_FILTERED_SAMPLES).contains(&count) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "a pulse of {duration_seconds} s sampled at the {sampling_rate} Hz of its \
+                 distortion correction is {count} samples; it is 1 to {MAX_FILTERED_SAMPLES}"
+            ),
+        ));
     }
-    let spacing = pulse.duration_seconds / (filtered.len() - 1) as f64;
-    let mut t_samples: Vec<f64> = (0..filtered.len())
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // Checked above.
+    let times = (0..count as usize)
+        .map(|index| index as f64 * step)
+        .collect();
+    Ok(times)
+}
+
+/// Makes a pulse play samples, spread evenly over its duration.
+fn set_samples(pulse: &mut Pulse, mut samples: Vec<Complex64>) {
+    // Interpolation takes two.
+    if let [only] = samples[..] {
+        samples.push(only);
+    }
+    let spacing = pulse.duration_seconds / (samples.len() - 1) as f64;
+    let mut t_samples: Vec<f64> = (0..samples.len())
         .map(|index| index as f64 * spacing)
         .collect();
+    // The last is at the end exactly, however the multiplications round.
     if let Some(last) = t_samples.last_mut() {
         *last = pulse.duration_seconds;
     }
     pulse.name = "NumericalPulse";
     pulse.shape = Shape::Numerical {
-        samples: filtered,
+        samples,
         t_samples,
         amplitude: Complex64::new(1.0, 0.0),
         interpolation: Interpolation::Linear,
     };
-    Ok(())
 }
 
 /// Filters samples, from a filter at rest.
@@ -108,9 +124,12 @@ fn apply_filter(samples: &[Complex64], filter: &DistortionFilter) -> Result<Vec<
     match filter {
         DistortionFilter::Lfilter { b, a } => Ok(filter_section(samples, b, a)),
         DistortionFilter::Sosfilt { sos } => {
-            Ok(sos.iter().fold(samples.to_vec(), |samples, section| {
-                filter_section(&samples, &section[..3], &section[3..])
-            }))
+            // Each section filters what the one before it gave.
+            let mut filtered = samples.to_vec();
+            for section in sos {
+                filtered = filter_section(&filtered, &section[..3], &section[3..]);
+            }
+            Ok(filtered)
         }
         DistortionFilter::Other { filter_func, .. } => Err(get_unsupported_filter(filter_func)),
     }
@@ -128,24 +147,26 @@ pub(crate) fn get_unsupported_filter(filter_func: &str) -> Error {
 
 /// A linear filter in direct form II transposed, as `scipy.signal.lfilter` runs it.
 fn filter_section(samples: &[Complex64], b: &[f64], a: &[f64]) -> Vec<Complex64> {
-    let zero = Complex64::new(0.0, 0.0);
     let order = b.len().max(a.len());
-    let get = |coefficients: &[f64], index: usize| {
-        coefficients.get(index).copied().unwrap_or_default() / a[0]
+    // A closure: the coefficients divided by `a[0]`, and padded with zeros to the order.
+    let normalize = |coefficients: &[f64]| -> Vec<f64> {
+        (0..order)
+            .map(|index| coefficients.get(index).copied().unwrap_or_default() / a[0])
+            .collect()
     };
-    let b: Vec<f64> = (0..order).map(|index| get(b, index)).collect();
-    let normalized: Vec<f64> = (0..order).map(|index| get(a, index)).collect();
-    let mut state = vec![zero; order];
-    samples
-        .iter()
-        .map(|&input| {
-            let output = state[0] + input * b[0];
-            for index in 1..order {
-                state[index - 1] = state[index] + input * b[index] - output * normalized[index];
-            }
-            output
-        })
-        .collect()
+    let numerator = normalize(b);
+    let denominator = normalize(a);
+    let mut state = vec![Complex64::new(0.0, 0.0); order];
+    let mut filtered = Vec::with_capacity(samples.len());
+    for &input in samples {
+        let output = state[0] + input * numerator[0];
+        for index in 1..order {
+            state[index - 1] =
+                state[index] + input * numerator[index] - output * denominator[index];
+        }
+        filtered.push(output);
+    }
+    filtered
 }
 
 /// numpy's `clip`, which orders complex numbers by their real part and then their imaginary.

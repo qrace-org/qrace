@@ -78,12 +78,13 @@ pub(crate) fn decode_scope_path(
     }
     let avg_cnt = decode_u32(avg_cnt)?;
     let divisor = MAX_SAMPLE_VALUE * f64::from(avg_cnt.max(1));
+    let data = samples
+        .iter()
+        .map(|sample| f64::from(i32::from_le_bytes(*sample)) / divisor)
+        .collect();
 
     Ok(ScopePath {
-        data: samples
-            .iter()
-            .map(|sample| f64::from(i32::from_le_bytes(*sample)) / divisor)
-            .collect(),
+        data,
         is_out_of_range: out_of_range.first().is_some_and(|flag| *flag != 0),
         avg_cnt,
     })
@@ -92,14 +93,6 @@ pub(crate) fn decode_scope_path(
 /// `is_integration` is whether the bins hold integrations, which are scaled to full scale: a
 /// QTM's hold counts and times, which are not.
 pub(crate) fn decode_bins(records: &[u8], is_integration: bool) -> Result<Bins> {
-    let get_path = |is_valid: bool, sum: i64, avg_cnt: u32| {
-        if is_integration {
-            get_integration(is_valid, sum, avg_cnt)
-        } else {
-            // A sum that large would have overflowed the cluster's own registers first.
-            get_average(is_valid, sum as f64, avg_cnt)
-        }
-    };
     let (records, rest) = records.as_chunks::<BIN_RECORD_LENGTH>();
     if !rest.is_empty() {
         return Err(get_length_error("the bins", rest.len()));
@@ -113,32 +106,47 @@ pub(crate) fn decode_bins(records: &[u8], is_integration: bool) -> Result<Bins> 
         avg_cnt: Vec::new(),
     };
     for record in records {
-        let is_valid = u64::from_le_bytes(to_array(&record[0..8])) != 0;
-        let path0_sum = i64::from_le_bytes(to_array(&record[8..16]));
-        let path1_sum = i64::from_le_bytes(to_array(&record[16..24]));
-        let threshold_sum = u32::from_le_bytes(to_array(&record[24..28]));
-        let avg_cnt = u32::from_le_bytes(to_array(&record[28..32]));
-
-        bins.integration
-            .path0
-            .push(get_path(is_valid, path0_sum, avg_cnt));
-        bins.integration
-            .path1
-            .push(get_path(is_valid, path1_sum, avg_cnt));
-        bins.threshold
-            .push(get_average(is_valid, f64::from(threshold_sum), avg_cnt));
-        bins.avg_cnt.push(if is_valid { avg_cnt } else { 0 });
+        add_bin(&mut bins, record, is_integration);
     }
     Ok(bins)
 }
 
 pub(crate) fn decode_u32(block: &[u8]) -> Result<u32> {
-    block.try_into().map(u32::from_le_bytes).map_err(|_| {
-        Error::new(
+    // `try_into` gives an array of exactly four bytes, if the block has four.
+    let Ok(bytes) = block.try_into() else {
+        return Err(Error::new(
             ErrorKind::Protocol,
             format!("expected 4 bytes for a number, got {}", block.len()),
-        )
-    })
+        ));
+    };
+    Ok(u32::from_le_bytes(bytes))
+}
+
+/// Decodes one bin, laid out as [`BIN_RECORD_LENGTH`] says, onto the end of the bins.
+fn add_bin(bins: &mut Bins, record: &[u8; BIN_RECORD_LENGTH], is_integration: bool) {
+    let is_valid = u64::from_le_bytes(to_array(&record[0..8])) != 0;
+    let path0_sum = i64::from_le_bytes(to_array(&record[8..16]));
+    let path1_sum = i64::from_le_bytes(to_array(&record[16..24]));
+    let threshold_sum = u32::from_le_bytes(to_array(&record[24..28]));
+    let avg_cnt = u32::from_le_bytes(to_array(&record[28..32]));
+
+    let path0 = get_path_value(is_valid, path0_sum, avg_cnt, is_integration);
+    let path1 = get_path_value(is_valid, path1_sum, avg_cnt, is_integration);
+    bins.integration.path0.push(path0);
+    bins.integration.path1.push(path1);
+    bins.threshold
+        .push(get_average(is_valid, f64::from(threshold_sum), avg_cnt));
+    bins.avg_cnt.push(if is_valid { avg_cnt } else { 0 });
+}
+
+/// What a bin has on one path: the mean, scaled to full scale if an integration.
+fn get_path_value(is_valid: bool, sum: i64, avg_cnt: u32, is_integration: bool) -> f64 {
+    if is_integration {
+        get_integration(is_valid, sum, avg_cnt)
+    } else {
+        // A sum that large would have overflowed the cluster's own registers first.
+        get_average(is_valid, sum as f64, avg_cnt)
+    }
 }
 
 /// An integration is a sum of products of two samples, hence the square.
@@ -154,6 +162,7 @@ fn get_average(is_valid: bool, sum: f64, avg_cnt: u32) -> f64 {
     sum / f64::from(avg_cnt.max(1))
 }
 
+// `N`, the length of the array, is whatever the caller's is.
 fn to_array<const N: usize>(bytes: &[u8]) -> [u8; N] {
     let mut array = [0; N];
     array.copy_from_slice(bytes);

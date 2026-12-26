@@ -94,83 +94,12 @@ impl HardwareConfig {
     /// The configuration is of another type, or a value is out of its range.
     pub fn check(&self) -> Result<()> {
         check_config_type(self)?;
-        for (name, instrument) in &self.hardware_description {
-            if let InstrumentDescription::Cluster(cluster) = instrument
-                && let Some(slot) = (cluster.modules.keys()).find(|slot| !SLOTS.contains(*slot))
-            {
-                return Err(get_range_error(format!(
-                    "cluster '{name}' has a module in slot {slot}; its slots are {} to {}",
-                    SLOTS.start(),
-                    SLOTS.end()
-                )));
-            }
-        }
-        for (name, instrument) in &self.hardware_description {
-            let InstrumentDescription::Cluster(cluster) = instrument else {
-                continue;
-            };
-            for (slot, module) in &cluster.modules {
-                for (channel, description) in &module.channels {
-                    if let Some(frequency) = description
-                        .as_ref()
-                        .and_then(|description| description.downconverter_freq)
-                        && !(frequency.is_finite() && frequency >= 0.0)
-                    {
-                        return Err(get_range_error(format!(
-                            "the downconverter_freq of '{channel}' in slot {slot} of '{name}' \
-                             is {frequency} Hz; it must be 0 or more"
-                        )));
-                    }
-                }
-            }
-        }
-        let options = &self.hardware_options;
-        for (key, row) in &options.crosstalk {
-            if let Some((other, _)) = row
-                .iter()
-                .find(|(_, value)| !(value.0.re.is_finite() && value.0.im.is_finite()))
-            {
-                return Err(get_range_error(format!(
-                    "the crosstalk of '{key}' to '{other}' is not a number"
-                )));
-            }
-        }
-        for (key, frequencies) in &options.modulation_frequencies {
-            if let Some(frequency) = frequencies.interm_freq
-                && !(frequency.is_finite() && frequency.abs() <= MAX_NCO_FREQUENCY)
-            {
-                return Err(get_range_error(format!(
-                    "the interm_freq of '{key}' is {frequency} Hz; a sequencer modulates at \
-                     -{MAX_NCO_FREQUENCY} Hz to {MAX_NCO_FREQUENCY} Hz"
-                )));
-            }
-            if let Some(frequency) = frequencies.lo_freq
-                && !(frequency.is_finite() && frequency > 0.0)
-            {
-                return Err(get_range_error(format!(
-                    "the lo_freq of '{key}' is {frequency} Hz; it must be above 0"
-                )));
-            }
-        }
-        for (what, values) in [
-            ("output_att", &options.output_att),
-            ("input_att", &options.input_att),
-        ] {
-            if let Some((key, value)) = values.iter().find(|(_, v)| !(v.is_finite() && **v >= 0.0))
-            {
-                return Err(get_range_error(format!(
-                    "the {what} of '{key}' is {value} dB; it must be 0 or more"
-                )));
-            }
-        }
-        if let Some((key, value)) =
-            (options.latency_corrections.iter()).find(|(_, v)| !v.is_finite())
-        {
-            return Err(get_range_error(format!(
-                "the latency correction of '{key}' is {value} s; it must be a number"
-            )));
-        }
-        Ok(())
+        check_slots(self)?;
+        check_downconverter_frequencies(self)?;
+        check_crosstalk(&self.hardware_options)?;
+        check_modulation_frequencies(&self.hardware_options)?;
+        check_attenuations(&self.hardware_options)?;
+        check_latencies(&self.hardware_options)
     }
 
     /// Reads a configuration from the text of a JSON or a YAML file.
@@ -195,6 +124,112 @@ fn check_config_type(config: &HardwareConfig) -> Result<()> {
             ),
         )),
     }
+}
+
+/// Checks that each module of a cluster is in one of its slots.
+fn check_slots(config: &HardwareConfig) -> Result<()> {
+    for (name, instrument) in &config.hardware_description {
+        if let InstrumentDescription::Cluster(cluster) = instrument
+            && let Some(slot) = (cluster.modules.keys()).find(|slot| !SLOTS.contains(*slot))
+        {
+            return Err(get_range_error(format!(
+                "cluster '{name}' has a module in slot {slot}; its slots are {} to {}",
+                SLOTS.start(),
+                SLOTS.end()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Checks that each downconverter frequency is a number, 0 or more.
+fn check_downconverter_frequencies(config: &HardwareConfig) -> Result<()> {
+    for (name, instrument) in &config.hardware_description {
+        let InstrumentDescription::Cluster(cluster) = instrument else {
+            continue;
+        };
+        for (slot, module) in &cluster.modules {
+            for (channel, description) in &module.channels {
+                let Some(description) = description else {
+                    continue;
+                };
+                if let Some(frequency) = description.downconverter_freq
+                    && !(frequency.is_finite() && frequency >= 0.0)
+                {
+                    return Err(get_range_error(format!(
+                        "the downconverter_freq of '{channel}' in slot {slot} of '{name}' \
+                         is {frequency} Hz; it must be 0 or more"
+                    )));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Checks that each crosstalk is a number.
+fn check_crosstalk(options: &HardwareOptions) -> Result<()> {
+    for (key, row) in &options.crosstalk {
+        for (other, value) in row {
+            if !(value.0.re.is_finite() && value.0.im.is_finite()) {
+                return Err(get_range_error(format!(
+                    "the crosstalk of '{key}' to '{other}' is not a number"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Checks that each frequency is one an oscillator takes.
+fn check_modulation_frequencies(options: &HardwareOptions) -> Result<()> {
+    for (key, frequencies) in &options.modulation_frequencies {
+        if let Some(frequency) = frequencies.interm_freq
+            && !(frequency.is_finite() && frequency.abs() <= MAX_NCO_FREQUENCY)
+        {
+            return Err(get_range_error(format!(
+                "the interm_freq of '{key}' is {frequency} Hz; a sequencer modulates at \
+                 -{MAX_NCO_FREQUENCY} Hz to {MAX_NCO_FREQUENCY} Hz"
+            )));
+        }
+        if let Some(frequency) = frequencies.lo_freq
+            && !(frequency.is_finite() && frequency > 0.0)
+        {
+            return Err(get_range_error(format!(
+                "the lo_freq of '{key}' is {frequency} Hz; it must be above 0"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Checks that each attenuation is 0 dB or more.
+fn check_attenuations(options: &HardwareOptions) -> Result<()> {
+    for (what, values) in [
+        ("output_att", &options.output_att),
+        ("input_att", &options.input_att),
+    ] {
+        for (key, value) in values {
+            if !(value.is_finite() && *value >= 0.0) {
+                return Err(get_range_error(format!(
+                    "the {what} of '{key}' is {value} dB; it must be 0 or more"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Checks that each latency correction is a number.
+fn check_latencies(options: &HardwareOptions) -> Result<()> {
+    for (key, value) in &options.latency_corrections {
+        if !value.is_finite() {
+            return Err(get_range_error(format!(
+                "the latency correction of '{key}' is {value} s; it must be a number"
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn get_range_error(message: String) -> Error {

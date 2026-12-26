@@ -63,6 +63,36 @@ pub(crate) fn stack_pulses(
     if intervals.iter().all(|(_, _, active)| active.len() < 2) {
         return Ok(None);
     }
+    let samples = get_shaped_samples(pulses)?;
+    let mut stacked = Vec::with_capacity(intervals.len());
+    for (start, end, active) in intervals {
+        let index = active
+            .iter()
+            .map(|position| pulses[*position].index)
+            .min()
+            .unwrap_or_default();
+        let (operation, is_numerical) = match get_squares(pulses, &active) {
+            Some(squares) => {
+                let square = get_square_operation(&squares, end - start, port, clock);
+                (square, false)
+            }
+            None => {
+                let sum = add_samples(pulses, &samples, &active, start, end);
+                (get_numerical_operation(sum, port, clock), true)
+            }
+        };
+        let time = start as f64 * NANOSECOND;
+        stacked.push(StackedPulse {
+            index,
+            timed: TimedOperation { time, operation },
+            is_numerical,
+        });
+    }
+    Ok(Some(stacked))
+}
+
+/// The samples of each pulse that is not square; none for a square one.
+fn get_shaped_samples(pulses: &[SourcePulse]) -> Result<Vec<Option<Vec<Complex64>>>> {
     let mut samples = Vec::with_capacity(pulses.len());
     for pulse in pulses {
         let is_square = matches!(pulse.shape, Shape::Square { .. });
@@ -72,71 +102,79 @@ pub(crate) fn stack_pulses(
             Some(get_turned_samples(pulse)?)
         });
     }
-    let mut stacked = Vec::with_capacity(intervals.len());
-    for (start, end, active) in intervals {
-        let index = active
-            .iter()
-            .map(|position| pulses[*position].index)
-            .min()
-            .unwrap_or_default();
-        let time = start as f64 * NANOSECOND;
-        let squares: Option<Vec<(Complex64, f64)>> = active
-            .iter()
-            .map(|position| match pulses[*position].shape {
-                Shape::Square { amplitude } => Some((amplitude, pulses[*position].phase)),
-                _ => None,
-            })
-            .collect();
-        if let Some(squares) = squares {
-            let (amplitude, phase) = add_squares(&squares);
-            let operation = PulseOperation::SquarePulse {
-                amplitude,
-                duration: (end - start) as f64 / SAMPLING_RATE,
-                port: port.to_owned(),
-                clock: clock.to_owned(),
-                phase,
-            };
-            stacked.push(StackedPulse {
-                index,
-                timed: TimedOperation { time, operation },
-                is_numerical: false,
-            });
-            continue;
-        }
-        let count = usize::try_from(end - start).unwrap_or_default();
-        let mut sum = vec![Complex64::new(0.0, 0.0); count];
-        for position in &active {
-            let pulse = &pulses[*position];
-            let offset = usize::try_from(start - pulse.start).unwrap_or_default();
-            for (step, total) in sum.iter_mut().enumerate() {
-                *total += match (&samples[*position], &pulse.shape) {
-                    (Some(samples), _) => samples.get(offset + step).copied().unwrap_or_default(),
-                    (None, Shape::Square { amplitude }) => turn(*amplitude, pulse.phase),
-                    (None, _) => Complex64::new(0.0, 0.0),
-                };
-            }
-        }
-        // One sample more, which is not played: the pulse lasts to the time of its last sample.
-        sum.push(Complex64::new(0.0, 0.0));
-        let t_samples = (0..sum.len())
-            .map(|step| step as f64 / SAMPLING_RATE)
-            .collect();
-        let operation = PulseOperation::NumericalPulse {
-            samples: sum,
-            t_samples,
-            port: port.to_owned(),
-            clock: clock.to_owned(),
-            amplitude: Complex64::new(1.0, 0.0),
-            interpolation: Interpolation::Linear,
-            phase: 0.0,
+    Ok(samples)
+}
+
+/// The amplitude and the phase of each pulse at the positions `active`, if all are square.
+fn get_squares(pulses: &[SourcePulse], active: &BTreeSet<usize>) -> Option<Vec<(Complex64, f64)>> {
+    let mut squares = Vec::with_capacity(active.len());
+    for position in active {
+        let Shape::Square { amplitude } = pulses[*position].shape else {
+            return None;
         };
-        stacked.push(StackedPulse {
-            index,
-            timed: TimedOperation { time, operation },
-            is_numerical: true,
-        });
+        squares.push((amplitude, pulses[*position].phase));
     }
-    Ok(Some(stacked))
+    Some(squares)
+}
+
+/// Square pulses that play for the same `duration` nanoseconds, as one.
+fn get_square_operation(
+    squares: &[(Complex64, f64)],
+    duration: i64,
+    port: &str,
+    clock: &str,
+) -> PulseOperation {
+    let (amplitude, phase) = add_squares(squares);
+    PulseOperation::SquarePulse {
+        amplitude,
+        duration: duration as f64 / SAMPLING_RATE,
+        port: port.to_owned(),
+        clock: clock.to_owned(),
+        phase,
+    }
+}
+
+/// The samples of what plays from `start` to `end`, the pulses at the positions `active`,
+/// added up. `samples` are those of the pulses that are not square.
+fn add_samples(
+    pulses: &[SourcePulse],
+    samples: &[Option<Vec<Complex64>>],
+    active: &BTreeSet<usize>,
+    start: i64,
+    end: i64,
+) -> Vec<Complex64> {
+    let count = usize::try_from(end - start).unwrap_or_default();
+    let mut sum = vec![Complex64::new(0.0, 0.0); count];
+    for position in active {
+        let pulse = &pulses[*position];
+        let offset = usize::try_from(start - pulse.start).unwrap_or_default();
+        for (step, total) in sum.iter_mut().enumerate() {
+            *total += match (&samples[*position], &pulse.shape) {
+                (Some(samples), _) => samples.get(offset + step).copied().unwrap_or_default(),
+                (None, Shape::Square { amplitude }) => turn(*amplitude, pulse.phase),
+                (None, _) => Complex64::new(0.0, 0.0),
+            };
+        }
+    }
+    sum
+}
+
+/// Samples, one each nanosecond, as the pulse that plays them.
+fn get_numerical_operation(mut samples: Vec<Complex64>, port: &str, clock: &str) -> PulseOperation {
+    // One sample more, which is not played: the pulse lasts to the time of its last sample.
+    samples.push(Complex64::new(0.0, 0.0));
+    let t_samples = (0..samples.len())
+        .map(|step| step as f64 / SAMPLING_RATE)
+        .collect();
+    PulseOperation::NumericalPulse {
+        samples,
+        t_samples,
+        port: port.to_owned(),
+        clock: clock.to_owned(),
+        amplitude: Complex64::new(1.0, 0.0),
+        interpolation: Interpolation::Linear,
+        phase: 0.0,
+    }
 }
 
 /// The pieces the time of the pulses is cut into where one starts or ends: the start and the
@@ -144,17 +182,14 @@ pub(crate) fn stack_pulses(
 fn get_intervals(pulses: &[SourcePulse]) -> Vec<(i64, i64, BTreeSet<usize>)> {
     // At one time, the pulses that start come before those that end, so that two that touch
     // are never both in a piece without length.
-    let mut events: Vec<(i64, bool, usize)> = pulses
-        .iter()
-        .enumerate()
-        .filter(|(_, pulse)| pulse.duration > 0)
-        .flat_map(|(position, pulse)| {
-            [
-                (pulse.start, false, position),
-                (pulse.start + pulse.duration, true, position),
-            ]
-        })
-        .collect();
+    // A time, whether a pulse ends rather than starts at it, and the pulse's position.
+    let mut events: Vec<(i64, bool, usize)> = Vec::new();
+    for (position, pulse) in pulses.iter().enumerate() {
+        if pulse.duration > 0 {
+            events.push((pulse.start, false, position));
+            events.push((pulse.start + pulse.duration, true, position));
+        }
+    }
     events.sort_unstable();
     let mut intervals = Vec::new();
     let mut active = BTreeSet::new();

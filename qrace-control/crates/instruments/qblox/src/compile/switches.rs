@@ -43,12 +43,12 @@ pub(crate) fn add_output_switches(
     automatic: &BTreeSet<(String, String)>,
 ) -> Result<TimedSchedule> {
     let mut switched = schedule.clone();
-    switch(&mut switched.operations, 0, automatic)?;
+    add_markers(&mut switched.operations, 0, automatic)?;
     Ok(switched)
 }
 
 /// `origin` is when the schedule, or the body of a loop or a conditional, starts.
-fn switch(
+fn add_markers(
     operations: &mut Vec<TimedOperation>,
     origin: i64,
     automatic: &BTreeSet<(String, String)>,
@@ -63,59 +63,86 @@ fn switch(
         if let PulseOperation::LoopOperation { operations, .. }
         | PulseOperation::ConditionalOperation { operations, .. } = &mut timed.operation
         {
-            switch(operations, start, automatic)?;
+            add_markers(operations, start, automatic)?;
             continue;
         }
         let Some((port, clock)) = get_pulse_port_clock(&timed.operation) else {
             continue;
         };
-        if !automatic.contains(&(port.to_owned(), clock.to_owned())) {
+        let port_clock = (port.to_owned(), clock.to_owned());
+        if !automatic.contains(&port_clock) {
             continue;
         }
+        let (port, clock) = port_clock;
         let duration = to_grid_time(
             get_duration(&timed.operation),
             &format!("the duration of {name}"),
         )?;
-        let on = start - RISE_TIME;
-        let end = start + duration;
-        if on < origin {
-            return Err(get_error(format!(
-                "{name} on port '{port}' starts {} ns into what it is in, and 'rf_output_on: \
-                 auto' switches the output on {RISE_TIME} ns before it",
-                start - origin
-            )));
-        }
-        if index + 1 == count {
-            return Err(get_error(format!(
-                "{name} on port '{port}' is the last operation, and 'rf_output_on: auto' takes \
-                 {FALL_TIME} ns after it to switch the output off; add an IdlePulse after it"
-            )));
-        }
-        if let Some(&position) = last.get(port)
-            && switches[position].end + GRACE_TIME >= on
-        {
-            let previous = &mut switches[position];
-            if on < previous.start {
-                return Err(get_error(format!(
-                    "{name} on port '{port}' is listed after a pulse that starts later, which \
-                     'rf_output_on: auto' would leave without the output on; list the pulses \
-                     of a port in the order of their times"
-                )));
-            }
-            previous.end = previous.end.max(end);
-            continue;
-        }
-        last.insert(port.to_owned(), switches.len());
-        switches.push(Switch {
-            port: port.to_owned(),
-            clock: clock.to_owned(),
-            start: on,
-            end,
-        });
+        let is_last = index + 1 == count;
+        check_has_room(&name, &port, start - origin, is_last)?;
+        let switch = Switch {
+            port,
+            clock,
+            start: start - RISE_TIME,
+            end: start + duration,
+        };
+        add_switch(&mut switches, &mut last, switch, &name)?;
     }
+    operations.extend(switches.into_iter().map(get_marker));
+    Ok(())
+}
+
+/// Checks that there is time to switch the output on before a pulse, and off after it.
+/// `into` is how long after the start of what it is in the pulse starts.
+fn check_has_room(name: &str, port: &str, into: i64, is_last: bool) -> Result<()> {
+    if into < RISE_TIME {
+        return Err(get_error(format!(
+            "{name} on port '{port}' starts {into} ns into what it is in, and 'rf_output_on: \
+             auto' switches the output on {RISE_TIME} ns before it"
+        )));
+    }
+    if is_last {
+        return Err(get_error(format!(
+            "{name} on port '{port}' is the last operation, and 'rf_output_on: auto' takes \
+             {FALL_TIME} ns after it to switch the output off; add an IdlePulse after it"
+        )));
+    }
+    Ok(())
+}
+
+/// Adds the span a pulse needs its output on for, or draws out the port's last span over it
+/// if the gap between them is too short to switch the output off and on again.
+fn add_switch(
+    switches: &mut Vec<Switch>,
+    last: &mut BTreeMap<String, usize>,
+    switch: Switch,
+    name: &str,
+) -> Result<()> {
+    if let Some(&position) = last.get(&switch.port)
+        && switches[position].end + GRACE_TIME >= switch.start
+    {
+        let previous = &mut switches[position];
+        if switch.start < previous.start {
+            return Err(get_error(format!(
+                "{name} on port '{}' is listed after a pulse that starts later, which \
+                 'rf_output_on: auto' would leave without the output on; list the pulses \
+                 of a port in the order of their times",
+                switch.port
+            )));
+        }
+        previous.end = previous.end.max(switch.end);
+        return Ok(());
+    }
+    last.insert(switch.port.clone(), switches.len());
+    switches.push(switch);
+    Ok(())
+}
+
+/// The marker that keeps an output on for a span.
+fn get_marker(switch: Switch) -> TimedOperation {
     #[allow(clippy::cast_precision_loss)] // Nanoseconds of a schedule.
     let to_seconds = |time: i64| time as f64 / NANOSECONDS_PER_SECOND;
-    operations.extend(switches.into_iter().map(|switch| TimedOperation {
+    TimedOperation {
         time: to_seconds(switch.start),
         operation: PulseOperation::MarkerPulse {
             duration: to_seconds(switch.end - switch.start),
@@ -124,8 +151,7 @@ fn switch(
             fine_start_delay: 0.0,
             fine_end_delay: 0.0,
         },
-    }));
-    Ok(())
+    }
 }
 
 fn get_error(message: String) -> Error {

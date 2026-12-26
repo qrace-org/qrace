@@ -59,6 +59,7 @@ pub(crate) enum Shape {
     },
     /// A shape of which each sample is multiplied by a factor, as crosstalk compensation
     /// does.
+    // `Box`: a shape that holds a shape needs a pointer for Rust to know its size.
     Scaled {
         factor: Complex64,
         shape: Box<Shape>,
@@ -108,14 +109,17 @@ impl WaveformStore {
     /// Stores a waveform unless an equal one is there, and returns its index.
     pub(crate) fn add(&mut self, data: Vec<f64>) -> u32 {
         let key = get_uniqueness_key(&data);
-        let position = self
+        let found = self
             .waveforms
             .iter()
-            .position(|(stored_key, _)| *stored_key == key)
-            .unwrap_or_else(|| {
+            .position(|(stored_key, _)| *stored_key == key);
+        let position = match found {
+            Some(position) => position,
+            None => {
                 self.waveforms.push((key, data));
                 self.waveforms.len() - 1
-            });
+            }
+        };
         u32::try_from(position).unwrap_or(u32::MAX)
     }
 
@@ -168,12 +172,7 @@ pub(crate) fn get_samples_at(
         } => Ok(get_drag_samples(
             times, duration, *amplitude, *beta, *sigma, *phase,
         )),
-        Shape::Ramp { amplitude } => Ok(times
-            .iter()
-            // Adding zero makes the first sample of a ramp down 0 and not -0, which names
-            // another waveform, as it does for qblox-scheduler.
-            .map(|time| Complex64::new(amplitude / duration * time + 0.0, 0.0))
-            .collect()),
+        Shape::Ramp { amplitude } => Ok(get_ramp_samples(times, duration, *amplitude)),
         Shape::SoftSquare { amplitude } => Ok(get_soft_square_samples(sample_count)
             .into_iter()
             .map(|sample| Complex64::new(amplitude * sample, 0.0))
@@ -230,76 +229,48 @@ fn interpolate_as(
 ) -> Vec<f64> {
     match interpolation {
         Interpolation::Linear | Interpolation::Slinear => interpolate(times, t_samples, samples),
-        // The sample before or at the time.
-        Interpolation::Zero => times
-            .iter()
-            .map(|time| {
-                let after = t_samples.partition_point(|t_sample| t_sample <= time);
-                samples[after.saturating_sub(1)]
-            })
-            .collect(),
-        // Half way between two samples is the earlier one's.
-        Interpolation::Nearest => {
-            let middles: Vec<f64> = t_samples
-                .windows(2)
-                .map(|pair| pair[0] + (pair[1] - pair[0]) / 2.0)
-                .collect();
-            times
-                .iter()
-                .map(|time| samples[middles.partition_point(|middle| middle < time)])
-                .collect()
-        }
+        Interpolation::Zero => interpolate_previous(times, t_samples, samples),
+        Interpolation::Nearest => interpolate_nearest(times, t_samples, samples),
         Interpolation::Quadratic => interpolate_spline(times, t_samples, samples, 2),
         Interpolation::Cubic => interpolate_spline(times, t_samples, samples, 3),
     }
 }
 
+/// The value of the sample before or at each time.
+fn interpolate_previous(times: &[f64], t_samples: &[f64], samples: &[f64]) -> Vec<f64> {
+    times
+        .iter()
+        .map(|time| {
+            let after = t_samples.partition_point(|t_sample| t_sample <= time);
+            samples[after.saturating_sub(1)]
+        })
+        .collect()
+}
+
+/// The value of the sample nearest to each time; half way between two is the earlier one's.
+fn interpolate_nearest(times: &[f64], t_samples: &[f64], samples: &[f64]) -> Vec<f64> {
+    let middles: Vec<f64> = t_samples
+        .windows(2)
+        .map(|pair| pair[0] + (pair[1] - pair[0]) / 2.0)
+        .collect();
+    times
+        .iter()
+        .map(|time| samples[middles.partition_point(|middle| middle < time)])
+        .collect()
+}
+
 /// The spline through the samples whose pieces are of a degree of 2 or 3, with the knots that
 /// `scipy.interpolate.make_interp_spline` gives it: not-a-knot ends for a cubic one, knots
 /// half way between the samples for a quadratic one. Times outside continue the end pieces.
-fn interpolate_spline(times: &[f64], x: &[f64], y: &[f64], degree: usize) -> Vec<f64> {
-    let count = x.len();
-    let inner: Vec<f64> = if degree == 2 {
-        (1..count - 2).map(|i| (x[i] + x[i + 1]) / 2.0).collect()
-    } else {
-        x[2..count - 2].to_vec()
-    };
-    let mut knots = vec![x[0]; degree + 1];
-    knots.extend(inner);
-    knots.extend(vec![x[count - 1]; degree + 1]);
-
-    // The coefficients solve a banded system, one row per sample. The matrix of B-splines at
-    // increasing points is totally positive, so it is solved without pivoting.
-    let mut rows: Vec<Vec<f64>> = Vec::with_capacity(count);
-    let mut starts = Vec::with_capacity(count);
-    for &point in x {
-        let (start, basis) = get_basis(&knots, degree, count, point);
-        starts.push(start);
-        rows.push(basis);
-    }
-    let mut coefficients = y.to_vec();
-    // `rows[row][column - starts[row]]` is the entry of a column.
-    for pivot in 0..count {
-        let diagonal = rows[pivot][pivot - starts[pivot]];
-        for row in pivot + 1..(pivot + degree + 1).min(count) {
-            if starts[row] > pivot {
-                continue;
-            }
-            let factor = rows[row][pivot - starts[row]] / diagonal;
-            for column in pivot..(starts[pivot] + degree + 1).min(starts[row] + degree + 1) {
-                rows[row][column - starts[row]] -= factor * rows[pivot][column - starts[pivot]];
-            }
-            coefficients[row] -= factor * coefficients[pivot];
-        }
-    }
-    for row in (0..count).rev() {
-        let mut value = coefficients[row];
-        for column in row + 1..(starts[row] + degree + 1).min(count) {
-            value -= rows[row][column - starts[row]] * coefficients[column];
-        }
-        coefficients[row] = value / rows[row][row - starts[row]];
-    }
-
+fn interpolate_spline(
+    times: &[f64],
+    t_samples: &[f64],
+    samples: &[f64],
+    degree: usize,
+) -> Vec<f64> {
+    let count = t_samples.len();
+    let knots = get_knots(t_samples, degree);
+    let coefficients = get_spline_coefficients(&knots, degree, t_samples, samples);
     times
         .iter()
         .map(|&time| {
@@ -311,6 +282,82 @@ fn interpolate_spline(times: &[f64], x: &[f64], y: &[f64], degree: usize) -> Vec
                 .sum()
         })
         .collect()
+}
+
+/// The knots of a spline through samples at `t_samples`, the end ones `degree + 1` times.
+fn get_knots(t_samples: &[f64], degree: usize) -> Vec<f64> {
+    let count = t_samples.len();
+    let inner: Vec<f64> = if degree == 2 {
+        (1..count - 2)
+            .map(|i| (t_samples[i] + t_samples[i + 1]) / 2.0)
+            .collect()
+    } else {
+        t_samples[2..count - 2].to_vec()
+    };
+    let mut knots = vec![t_samples[0]; degree + 1];
+    knots.extend(inner);
+    knots.extend(vec![t_samples[count - 1]; degree + 1]);
+    knots
+}
+
+/// What each B-spline is multiplied by for their sum to go through the samples.
+///
+/// They solve a banded system, one row per sample. The matrix of B-splines at increasing
+/// points is totally positive, so it is solved without pivoting.
+fn get_spline_coefficients(
+    knots: &[f64],
+    degree: usize,
+    t_samples: &[f64],
+    samples: &[f64],
+) -> Vec<f64> {
+    let count = t_samples.len();
+    // `rows[row][column - starts[row]]` is the entry of a column.
+    let mut rows: Vec<Vec<f64>> = Vec::with_capacity(count);
+    let mut starts = Vec::with_capacity(count);
+    for &point in t_samples {
+        let (start, basis) = get_basis(knots, degree, count, point);
+        starts.push(start);
+        rows.push(basis);
+    }
+    let mut coefficients = samples.to_vec();
+    eliminate_below_diagonal(&mut rows, &starts, &mut coefficients, degree);
+    substitute_backwards(&rows, &starts, &mut coefficients, degree);
+    coefficients
+}
+
+/// Gaussian elimination of what is left of the diagonal.
+fn eliminate_below_diagonal(
+    rows: &mut [Vec<f64>],
+    starts: &[usize],
+    values: &mut [f64],
+    degree: usize,
+) {
+    let count = rows.len();
+    for pivot in 0..count {
+        let diagonal = rows[pivot][pivot - starts[pivot]];
+        for row in pivot + 1..(pivot + degree + 1).min(count) {
+            if starts[row] > pivot {
+                continue;
+            }
+            let factor = rows[row][pivot - starts[row]] / diagonal;
+            for column in pivot..(starts[pivot] + degree + 1).min(starts[row] + degree + 1) {
+                rows[row][column - starts[row]] -= factor * rows[pivot][column - starts[pivot]];
+            }
+            values[row] -= factor * values[pivot];
+        }
+    }
+}
+
+/// Solves the rows from the last up, and leaves the solution in `values`.
+fn substitute_backwards(rows: &[Vec<f64>], starts: &[usize], values: &mut [f64], degree: usize) {
+    let count = rows.len();
+    for row in (0..count).rev() {
+        let mut value = values[row];
+        for column in row + 1..(starts[row] + degree + 1).min(count) {
+            value -= rows[row][column - starts[row]] * values[column];
+        }
+        values[row] = value / rows[row][row - starts[row]];
+    }
 }
 
 /// The B-splines that are not zero in the knot interval of a point, or the end interval for
@@ -396,6 +443,16 @@ fn normalize_path(samples: &[f64]) -> (f64, Vec<f64>) {
     )
 }
 
+/// A ramp from zero, which stops a step short of its amplitude.
+fn get_ramp_samples(times: &[f64], duration: f64, amplitude: f64) -> Vec<Complex64> {
+    times
+        .iter()
+        // Adding zero makes the first sample of a ramp down 0 and not -0, which names
+        // another waveform, as it does for qblox-scheduler.
+        .map(|time| Complex64::new(amplitude / duration * time + 0.0, 0.0))
+        .collect()
+}
+
 fn get_uniqueness_key(data: &[f64]) -> Vec<u64> {
     data.iter()
         .map(|sample| ((sample * UNIQUENESS_SCALE).round_ties_even() / UNIQUENESS_SCALE).to_bits())
@@ -454,20 +511,25 @@ fn get_soft_square_samples(sample_count: usize) -> Vec<f64> {
     // The middle `sample_count` samples of the square convolved with the window.
     let offset = (window.len() - 1) / 2;
     let smoothed: Vec<f64> = (0..sample_count)
-        .map(|index| {
-            let position = index + offset;
-            window
-                .iter()
-                .enumerate()
-                .filter(|(window_index, _)| {
-                    *window_index <= position && position - window_index < sample_count
-                })
-                .map(|(_, weight)| weight)
-                .sum()
-        })
+        .map(|index| get_convolved_sample(&window, index + offset, sample_count))
         .collect();
-    let peak = smoothed.iter().copied().fold(f64::MIN, f64::max);
+    let mut peak = f64::MIN;
+    for sample in &smoothed {
+        peak = peak.max(*sample);
+    }
     smoothed.iter().map(|sample| sample / peak).collect()
+}
+
+/// Sample `position` of a square of `sample_count` ones convolved with a window.
+fn get_convolved_sample(window: &[f64], position: usize, sample_count: usize) -> f64 {
+    window
+        .iter()
+        .enumerate()
+        .filter(|(window_index, _)| {
+            *window_index <= position && position - window_index < sample_count
+        })
+        .map(|(_, weight)| weight)
+        .sum()
 }
 
 /// A symmetric Hann window.
@@ -495,6 +557,23 @@ fn get_numerical_samples(
             format!("'{interpolation}' interpolation takes {least} samples or more"),
         ));
     }
+    check_samples_cover(times, t_samples)?;
+    let real: Vec<f64> = samples.iter().map(|sample| sample.re).collect();
+    let real = interpolate_as(times, t_samples, &real, interpolation);
+    let is_real = samples.iter().all(|sample| sample.im == 0.0) && amplitude.im == 0.0;
+    if is_real {
+        return Ok(real
+            .iter()
+            .map(|value| Complex64::new(value * amplitude.re, 0.0))
+            .collect());
+    }
+    let imaginary: Vec<f64> = samples.iter().map(|sample| sample.im).collect();
+    let imaginary = interpolate_as(times, t_samples, &imaginary, interpolation);
+    Ok(scale_paths(&real, &imaginary, amplitude))
+}
+
+/// Checks that the samples reach to within a sample of both ends of the pulse.
+fn check_samples_cover(times: &[f64], t_samples: &[f64]) -> Result<()> {
     let spacing = t_samples[1] - t_samples[0];
     let starts_late = times
         .first()
@@ -508,20 +587,13 @@ fn get_numerical_samples(
             "a numerical pulse's samples do not cover it: the first is at time zero".to_owned(),
         ));
     }
-    let real: Vec<f64> = samples.iter().map(|sample| sample.re).collect();
-    let real = interpolate_as(times, t_samples, &real, interpolation);
-    let is_real = samples.iter().all(|sample| sample.im == 0.0) && amplitude.im == 0.0;
-    if is_real {
-        return Ok(real
-            .iter()
-            .map(|value| Complex64::new(value * amplitude.re, 0.0))
-            .collect());
-    }
-    let imaginary: Vec<f64> = samples.iter().map(|sample| sample.im).collect();
-    let imaginary = interpolate_as(times, t_samples, &imaginary, interpolation);
-    Ok(real
-        .iter()
-        .zip(&imaginary)
+    Ok(())
+}
+
+/// The two paths of a pulse as complex samples, scaled by its amplitude.
+fn scale_paths(real: &[f64], imaginary: &[f64], amplitude: Complex64) -> Vec<Complex64> {
+    real.iter()
+        .zip(imaginary)
         .map(|(in_phase, quadrature)| {
             if amplitude.im == 0.0 {
                 Complex64::new(*in_phase, *quadrature) * amplitude.re
@@ -530,7 +602,7 @@ fn get_numerical_samples(
                 Complex64::new(in_phase * amplitude.re, quadrature * amplitude.im)
             }
         })
-        .collect())
+        .collect()
 }
 
 #[cfg(test)]

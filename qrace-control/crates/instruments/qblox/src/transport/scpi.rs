@@ -13,7 +13,7 @@
 //! SCPI over TCP, with IEEE 488.2 binary blocks, as a Qblox cluster speaks it.
 
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
@@ -35,21 +35,8 @@ pub(crate) struct ScpiConnection {
 impl ScpiConnection {
     /// Connects to `address`, a host or a `host:port`; the port defaults to 5025.
     pub(crate) fn open(address: &str, timeout: Duration) -> Result<Self> {
-        let socket_address = get_address_with_port(address)
-            .to_socket_addrs()
-            .map_err(|error| to_connection_error(address, &error))?
-            .next()
-            .ok_or_else(|| {
-                Error::new(
-                    ErrorKind::Connection,
-                    format!("'{address}' is not an address"),
-                )
-            })?;
-        let stream = TcpStream::connect_timeout(&socket_address, timeout)
-            .map_err(|error| to_connection_error(address, &error))?;
-        configure(&stream, timeout).map_err(|error| to_connection_error(address, &error))?;
-        let writer = stream
-            .try_clone()
+        let socket_address = resolve(address)?;
+        let (stream, writer) = open_streams(&socket_address, timeout)
             .map_err(|error| to_connection_error(address, &error))?;
 
         Ok(Self {
@@ -116,32 +103,31 @@ impl ScpiConnection {
 
     /// Reads past the end of a response made of binary blocks.
     pub(crate) fn read_response_end(&mut self) -> Result<()> {
-        self.read_bytes(RESPONSE_END_LENGTH).map(|_| ())
+        self.read_bytes(RESPONSE_END_LENGTH)?;
+        Ok(())
     }
 
     fn write_all(&mut self, parts: &[&[u8]]) -> Result<()> {
         // One write per command: a cluster may act on a command as soon as its line ends.
         let message = parts.concat();
-        self.writer
-            .write_all(&message)
-            .and_then(|()| self.writer.flush())
-            .map_err(to_write_error)
+        self.writer.write_all(&message).map_err(to_write_error)?;
+        self.writer.flush().map_err(to_write_error)
     }
 
     fn read_number(&mut self, digit_count: usize) -> Result<usize> {
         let digits = self.read_bytes(digit_count)?;
-        std::str::from_utf8(&digits)
-            .ok()
-            .and_then(|text| text.parse().ok())
-            .ok_or_else(|| {
-                Error::new(
-                    ErrorKind::Protocol,
-                    format!(
-                        "expected {digit_count} digit(s) in a block header, got {:?}",
-                        String::from_utf8_lossy(&digits)
-                    ),
-                )
-            })
+        if let Ok(text) = std::str::from_utf8(&digits)
+            && let Ok(number) = text.parse()
+        {
+            return Ok(number);
+        }
+        Err(Error::new(
+            ErrorKind::Protocol,
+            format!(
+                "expected {digit_count} digit(s) in a block header, got {:?}",
+                String::from_utf8_lossy(&digits)
+            ),
+        ))
     }
 
     fn read_byte(&mut self) -> Result<u8> {
@@ -167,6 +153,31 @@ fn get_address_with_port(address: &str) -> String {
     } else {
         format!("{address}:{DEFAULT_PORT}")
     }
+}
+
+/// The first socket address that `address` names.
+fn resolve(address: &str) -> Result<SocketAddr> {
+    let mut socket_addresses = get_address_with_port(address)
+        .to_socket_addrs()
+        .map_err(|error| to_connection_error(address, &error))?;
+    let Some(socket_address) = socket_addresses.next() else {
+        return Err(Error::new(
+            ErrorKind::Connection,
+            format!("'{address}' is not an address"),
+        ));
+    };
+    Ok(socket_address)
+}
+
+/// Connects, and returns the connection twice over: one to read from and one to write to.
+fn open_streams(
+    socket_address: &SocketAddr,
+    timeout: Duration,
+) -> io::Result<(TcpStream, TcpStream)> {
+    let stream = TcpStream::connect_timeout(socket_address, timeout)?;
+    configure(&stream, timeout)?;
+    let writer = stream.try_clone()?;
+    Ok((stream, writer))
 }
 
 fn configure(stream: &TcpStream, timeout: Duration) -> io::Result<()> {

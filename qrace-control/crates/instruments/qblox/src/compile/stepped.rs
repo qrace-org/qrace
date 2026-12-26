@@ -193,49 +193,14 @@ impl Registers {
         else {
             return Err(get_mismatch());
         };
-        let last = step
-            .checked_mul(i64::from(passes) - 1)
-            .and_then(|grown| grown.checked_add(first));
-        let (least, most) = last.map_or((0, i64::MAX), |last| (first.min(last), first.max(last)));
-        if least < MIN_TIME_BETWEEN_OPERATIONS || most > i64::from(u32::MAX) {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "a delay that steps waits {first} ns in the first pass and {step} ns more \
-                     in each of {passes}, after what else takes its time; every pass waits \
-                     {MIN_TIME_BETWEEN_OPERATIONS} ns to {} ns",
-                    u32::MAX
-                ),
-            ));
-        }
+        let (shortest, longest) = get_wait_range(first, *step, passes)?;
         program.set_argument(*line, 0, first.to_string());
-        let register = format!("R{register}");
-        if most <= IMMEDIATE_MAX_WAIT_TIME {
-            program.emit("wait", &[register], "delay that steps");
-            return Ok(least);
+        if longest <= IMMEDIATE_MAX_WAIT_TIME {
+            program.emit("wait", &[format!("R{register}")], "delay that steps");
+        } else {
+            emit_split_wait(program, *register)?;
         }
-        // Waits of half the longest are taken off until what is left is one instruction's.
-        let left = program.allocate_register()?;
-        let left_name = format!("R{left}");
-        program.emit("move", &[register, left_name.clone()], "");
-        let label = program.get_new_label();
-        let (part, rest) = (format!("part{label}"), format!("rest{label}"));
-        let limit = (IMMEDIATE_MAX_WAIT_TIME + 1).to_string();
-        let jump = [left_name.clone(), limit.clone(), format!("@{rest}")];
-        program.emit("jlt", &jump, "");
-        program.emit_label(&part);
-        program.emit("wait", &[SPLIT_CHUNK.to_string()], "part of a long delay");
-        let subtract = [
-            left_name.clone(),
-            SPLIT_CHUNK.to_string(),
-            left_name.clone(),
-        ];
-        program.emit("sub", &subtract, "");
-        program.emit("jge", &[left_name.clone(), limit, format!("@{part}")], "");
-        program.emit_label(&rest);
-        program.emit("wait", &[left_name], "delay that steps");
-        program.free_register(left);
-        Ok(least)
+        Ok(shortest)
     }
 
     /// Adds what each grows by, as a pass ends.
@@ -289,6 +254,57 @@ fn get_mismatch() -> Error {
     )
 }
 
+/// The shortest and the longest of the waits of a delay that steps, having checked that every
+/// pass can wait its time.
+fn get_wait_range(first: i64, step: i64, passes: u32) -> Result<(i64, i64)> {
+    // `None` if the wait of the last pass is more than 64 bits hold.
+    let last = step
+        .checked_mul(i64::from(passes) - 1)
+        .and_then(|grown| grown.checked_add(first));
+    let (least, most) = match last {
+        Some(last) => (first.min(last), first.max(last)),
+        None => (0, i64::MAX),
+    };
+    if least < MIN_TIME_BETWEEN_OPERATIONS || most > i64::from(u32::MAX) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "a delay that steps waits {first} ns in the first pass and {step} ns more \
+                 in each of {passes}, after what else takes its time; every pass waits \
+                 {MIN_TIME_BETWEEN_OPERATIONS} ns to {} ns",
+                u32::MAX
+            ),
+        ));
+    }
+    Ok((least, most))
+}
+
+/// Waits for what a register has, where that may be more than one instruction waits.
+fn emit_split_wait(program: &mut Program, register: u32) -> Result<()> {
+    // Waits of half the longest are taken off until what is left is one instruction's.
+    let left = program.allocate_register()?;
+    let left_name = format!("R{left}");
+    program.emit("move", &[format!("R{register}"), left_name.clone()], "");
+    let label = program.get_new_label();
+    let (part, rest) = (format!("part{label}"), format!("rest{label}"));
+    let limit = (IMMEDIATE_MAX_WAIT_TIME + 1).to_string();
+    let jump = [left_name.clone(), limit.clone(), format!("@{rest}")];
+    program.emit("jlt", &jump, "");
+    program.emit_label(&part);
+    program.emit("wait", &[SPLIT_CHUNK.to_string()], "part of a long delay");
+    let subtract = [
+        left_name.clone(),
+        SPLIT_CHUNK.to_string(),
+        left_name.clone(),
+    ];
+    program.emit("sub", &subtract, "");
+    program.emit("jge", &[left_name.clone(), limit, format!("@{part}")], "");
+    program.emit_label(&rest);
+    program.emit("wait", &[left_name], "delay that steps");
+    program.free_register(left);
+    Ok(())
+}
+
 /// Moves a value into a register, which holds a negative one in two's complement. Returns the
 /// line that does so.
 fn emit_move(program: &mut Program, value: i64, register: u32) -> usize {
@@ -323,13 +339,6 @@ fn emit_wrap(program: &mut Program, register: u32) {
 /// may not, each is within a step.
 fn fit_gain(first: f64, step: f64, passes: u32) -> (i32, i64) {
     let scale = f64::from(1_u32 << GAIN_SHIFT);
-    let get_gain = |pass: u32| {
-        let value = (first + step * f64::from(pass)).clamp(-32768.0, 32767.0);
-        #[allow(clippy::cast_possible_truncation)] // Clamped to 16 bits.
-        let gain = value.round_ties_even() as i64;
-        gain
-    };
-    let half = 1_i64 << (GAIN_SHIFT - 1);
     #[allow(clippy::cast_possible_truncation)] // A gain spans less than 2^32 of these.
     let increments = [
         (step * scale).round() as i64,
@@ -337,33 +346,55 @@ fn fit_gain(first: f64, step: f64, passes: u32) -> (i32, i64) {
         (step * scale).ceil() as i64,
     ];
     for increment in increments {
-        let (mut low, mut high) = (i64::from(i32::MIN), i64::from(i32::MAX));
-        for pass in 0..passes {
-            let least = get_gain(pass) << GAIN_SHIFT;
-            let offset = increment * i64::from(pass);
-            low = low.max(least - offset);
-            high = high.min(least + 2 * half - 1 - offset);
-            if low > high {
-                break;
-            }
-        }
-        if low <= high {
-            #[allow(clippy::cast_possible_truncation)] // Between two numbers of 32 bits.
-            let start = ((low + high) / 2) as i32;
+        if let Some(start) = find_exact_start(first, step, passes, increment) {
             return (start, if passes > 1 { increment } else { 0 });
         }
     }
-    // Keep every pass within the register.
     let increment = increments[0];
+    (get_nearest_start(first, step, passes, increment), increment)
+}
+
+/// A value to start a register at, so that adding `increment` in each pass gives every pass
+/// its gain; `None` if no value does.
+fn find_exact_start(first: f64, step: f64, passes: u32, increment: i64) -> Option<i32> {
+    let half = 1_i64 << (GAIN_SHIFT - 1);
+    // The values that give every pass so far its gain.
+    let (mut low, mut high) = (i64::from(i32::MIN), i64::from(i32::MAX));
+    for pass in 0..passes {
+        let least = get_gain(first, step, pass) << GAIN_SHIFT;
+        let offset = increment * i64::from(pass);
+        low = low.max(least - offset);
+        high = high.min(least + 2 * half - 1 - offset);
+        if low > high {
+            return None;
+        }
+    }
+    #[allow(clippy::cast_possible_truncation)] // Between two numbers of 32 bits.
+    let start = ((low + high) / 2) as i32;
+    Some(start)
+}
+
+/// The value to start a register at where none is exact: in the middle of the first pass's
+/// gain, moved as far as keeps every pass within the register.
+fn get_nearest_start(first: f64, step: f64, passes: u32, increment: i64) -> i32 {
+    let half = 1_i64 << (GAIN_SHIFT - 1);
     let grown = increment * i64::from(passes.saturating_sub(1));
-    let start = (get_gain(0) << GAIN_SHIFT) + half;
+    let start = (get_gain(first, step, 0) << GAIN_SHIFT) + half;
     let start = start.clamp(
         i64::from(i32::MIN) - grown.min(0),
         i64::from(i32::MAX) - grown.max(0),
     );
     #[allow(clippy::cast_possible_truncation)] // Clamped to 32 bits.
     let start = start as i32;
-    (start, increment)
+    start
+}
+
+/// The gain of a pass as an instruction takes it.
+fn get_gain(first: f64, step: f64, pass: u32) -> i64 {
+    let value = (first + step * f64::from(pass)).clamp(-32768.0, 32767.0);
+    #[allow(clippy::cast_possible_truncation)] // Clamped to 16 bits.
+    let gain = value.round_ties_even() as i64;
+    gain
 }
 
 #[cfg(test)]

@@ -21,6 +21,8 @@ use super::identity::{has_acquisitions, is_timetag};
 
 /// A QTM has this many channels.
 const TIMETAG_CHANNEL_COUNT: u32 = 8;
+/// Where the configuration of a sequencer has the frequency of its oscillator, in hertz.
+pub(crate) const NCO_FREQUENCY: &str = "/awg/0/nco/freq_hz";
 
 /// Which outputs or inputs each of a sequencer's two paths is connected to.
 ///
@@ -54,9 +56,6 @@ pub enum ModuleParameter {
 type MakeParameter = fn(u32) -> ModuleParameter;
 
 /// The names of the parameters, as [`ModuleParameter::from_name`] takes them.
-/// Where the configuration of a sequencer has the frequency of its oscillator, in hertz.
-pub(crate) const NCO_FREQUENCY: &str = "/awg/0/nco/freq_hz";
-
 const PARAMETER_NAMES: &[(&str, MakeParameter)] = &[
     ("output_attenuation", ModuleParameter::OutputAttenuation),
     ("input_attenuation", ModuleParameter::InputAttenuation),
@@ -75,17 +74,19 @@ impl ModuleParameter {
     /// The parameter with this name, such as `output_attenuation` for
     /// [`ModuleParameter::OutputAttenuation`], on the output, input or oscillator `index`.
     pub fn from_name(name: &str, index: u32) -> Result<Self> {
-        let found = PARAMETER_NAMES.iter().find(|(known, _)| *known == name);
-        found.map(|(_, make)| make(index)).ok_or_else(|| {
-            let names: Vec<&str> = PARAMETER_NAMES.iter().map(|(known, _)| *known).collect();
-            Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "a module has no parameter '{name}'; it has {}",
-                    names.join(", ")
-                ),
-            )
-        })
+        for (known, make) in PARAMETER_NAMES {
+            if *known == name {
+                return Ok(make(index));
+            }
+        }
+        let names: Vec<&str> = PARAMETER_NAMES.iter().map(|(known, _)| *known).collect();
+        Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "a module has no parameter '{name}'; it has {}",
+                names.join(", ")
+            ),
+        ))
     }
 }
 
@@ -106,13 +107,7 @@ impl Cluster {
     ) -> Result<()> {
         self.get_module(slot)?;
         let header = get_parameter_header(slot, parameter);
-        let value = if is_whole_number(parameter) {
-            get_whole_number(parameter, value)?.to_string()
-        } else if value.is_finite() {
-            value.to_string()
-        } else {
-            return Err(get_value_error(parameter, value));
-        };
+        let value = get_value_text(parameter, value)?;
         self.run(&format!("{header} {value}"))?;
         if let ModuleParameter::LoFrequency(index) = parameter
             && let Ok(frequency) = value.parse()
@@ -174,30 +169,13 @@ impl Cluster {
             return Ok(());
         }
         let mut config = self.get_sequencer_config(slot, sequencer)?;
-        for (pointer, value) in changes {
-            let target = config.pointer_mut(pointer).ok_or_else(|| {
-                Error::new(
-                    ErrorKind::InvalidInput,
-                    format!("a sequencer of the module in slot {slot} has no setting '{pointer}'"),
-                )
-            })?;
-            *target = value.clone();
-        }
+        let owner = format!("a sequencer of the module in slot {slot}");
+        set_pointers(&mut config, changes, &owner)?;
         self.write_json(
             &format!("{}:CONFiguration", get_sequencer_prefix(slot, sequencer)),
             &config,
         )?;
-        let frequency = changes
-            .iter()
-            .find(|(pointer, _)| *pointer == NCO_FREQUENCY)
-            .and_then(|(_, value)| value.as_f64());
-        if let Some(frequency) = frequency {
-            let oscillator = Oscillator::Sequencer {
-                slot,
-                index: sequencer,
-            };
-            self.frequencies.insert(oscillator, frequency);
-        }
+        self.note_nco_frequency(slot, sequencer, changes);
         Ok(())
     }
 
@@ -254,15 +232,8 @@ impl Cluster {
             return Ok(());
         }
         let mut config = self.get_scope_config(slot)?;
-        for (pointer, value) in changes {
-            let target = config.pointer_mut(pointer).ok_or_else(|| {
-                Error::new(
-                    ErrorKind::InvalidInput,
-                    format!("the scope of the module in slot {slot} has no setting '{pointer}'"),
-                )
-            })?;
-            *target = value.clone();
-        }
+        let owner = format!("the scope of the module in slot {slot}");
+        set_pointers(&mut config, changes, &owner)?;
         self.write_json(&format!("SLOT{slot}:ACQ:SCOpe:CONFiguration"), &config)
     }
 
@@ -305,6 +276,22 @@ impl Cluster {
         self.query_json(&format!("SLOT{slot}:IO:CHANnel{channel}:SCOpe:DATA?"))
     }
 
+    /// Remembers the frequency of a sequencer's oscillator, if the changes set it.
+    fn note_nco_frequency(&mut self, slot: u32, sequencer: u32, changes: &[(&str, Value)]) {
+        let change = changes
+            .iter()
+            .find(|(pointer, _)| *pointer == NCO_FREQUENCY);
+        if let Some((_, value)) = change
+            && let Some(frequency) = value.as_f64()
+        {
+            let oscillator = Oscillator::Sequencer {
+                slot,
+                index: sequencer,
+            };
+            self.frequencies.insert(oscillator, frequency);
+        }
+    }
+
     /// Checks that a module is a QTM and has the channel.
     fn check_is_io_channel(&self, slot: u32, channel: u32) -> Result<()> {
         let module = self.get_module(slot)?;
@@ -340,6 +327,7 @@ impl Cluster {
         }
     }
 
+    /// Asks for a block of JSON, and reads it as whichever type the caller expects.
     fn query_json<T: DeserializeOwned>(&mut self, query: &str) -> Result<T> {
         let block = self.connection.query_block(query)?;
         self.check_error_queue()?;
@@ -363,6 +351,21 @@ impl Cluster {
     }
 }
 
+/// Puts each value where its JSON pointer says, which must be there. `owner` names what has
+/// the configuration.
+fn set_pointers(config: &mut Value, changes: &[(&str, Value)], owner: &str) -> Result<()> {
+    for (pointer, value) in changes {
+        let Some(target) = config.pointer_mut(pointer) else {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("{owner} has no setting '{pointer}'"),
+            ));
+        };
+        *target = value.clone();
+    }
+    Ok(())
+}
+
 fn get_parameter_header(slot: u32, parameter: ModuleParameter) -> String {
     let name = match parameter {
         ModuleParameter::OutputAttenuation(index) => format!("AFE:ATT:OUT{index}"),
@@ -377,6 +380,17 @@ fn get_parameter_header(slot: u32, parameter: ModuleParameter) -> String {
         ModuleParameter::LoEnabled(index) => format!("LO{index}:ENAble"),
     };
     format!("SLOT{slot}:{name}")
+}
+
+/// The value of a parameter as it is sent, having checked that it takes it.
+fn get_value_text(parameter: ModuleParameter, value: f64) -> Result<String> {
+    if is_whole_number(parameter) {
+        Ok(get_whole_number(parameter, value)?.to_string())
+    } else if value.is_finite() {
+        Ok(value.to_string())
+    } else {
+        Err(get_value_error(parameter, value))
+    }
 }
 
 fn is_whole_number(parameter: ModuleParameter) -> bool {

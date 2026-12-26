@@ -215,18 +215,19 @@ fn deserialize_modules<'de, D: Deserializer<'de>>(
         Text(String),
     }
 
-    BTreeMap::<Slot, ModuleDescription>::deserialize(deserializer)?
-        .into_iter()
-        .map(|(slot, module)| {
-            let slot = match slot {
-                Slot::Number(slot) => slot,
-                Slot::Text(text) => text.trim().parse().map_err(|_| {
-                    serde::de::Error::custom(format!("'{text}' is not a slot number"))
-                })?,
-            };
-            Ok((slot, module))
-        })
-        .collect()
+    let written = BTreeMap::<Slot, ModuleDescription>::deserialize(deserializer)?;
+    let mut modules = BTreeMap::new();
+    for (slot, module) in written {
+        let slot = match slot {
+            Slot::Number(slot) => slot,
+            Slot::Text(text) => text
+                .trim()
+                .parse()
+                .map_err(|_| serde::de::Error::custom(format!("'{text}' is not a slot number")))?,
+        };
+        modules.insert(slot, module);
+    }
+    Ok(modules)
 }
 
 fn get_true_flag() -> bool {

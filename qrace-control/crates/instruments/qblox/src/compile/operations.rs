@@ -27,7 +27,7 @@ use rfqontrol_schedule::{
     TimedSchedule, TriggerOperator, get_duration,
 };
 
-use self::flow::{Blocks, check_conditionals_are_alone, get_conditional, get_loop, place_resets};
+use self::flow::{ScheduleLevel, get_conditional, get_loop, place_resets};
 use self::parameters::{
     check_time_between_nco_updates, combine_phase_shifts, insert_parameter_updates,
     wrap_pulses_with_phase_shifts,
@@ -36,14 +36,15 @@ use self::pulses::{convert_timed, get_pulse_shape, get_stacked_pulses};
 use super::crosstalk::Crosstalk;
 use super::feedback::Feedback;
 use super::instructions::{AcquisitionProtocol, CountThreshold};
-use super::program::MIN_TIME_BETWEEN_OPERATIONS;
 use super::stepped::Step;
 use super::time::to_grid_time;
 use super::waveforms::Shape;
 
 /// Nanoseconds the loop idles before the schedule starts.
-const SCHEDULE_START: i64 = 4;
-const ONE: Complex64 = Complex64::new(1.0, 0.0);
+pub(crate) const SCHEDULE_START: i64 = 4;
+/// The factor of a pulse that is played with the amplitude it has.
+const UNIT_FACTOR: Complex64 = Complex64::new(1.0, 0.0);
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Operation {
     /// Nanoseconds since the start of the repetition.
@@ -232,11 +233,34 @@ pub(crate) fn get_operations(
     feedback: &Feedback,
     crosstalk: &Crosstalk,
 ) -> Result<Vec<Operation>> {
+    let mut level = ScheduleLevel {
+        operations: begin_repetition(schedule.repetitions, clock),
+        ..ScheduleLevel::default()
+    };
+    // Where the counts of triggers are set back, which is before what else is at that time.
+    let resets_at = level.operations.len();
+    // What this port and clock play, with what compensates the crosstalk of others.
+    let listed = crosstalk.get_operations(&schedule.operations, port, clock);
+    add_listed_operations(&mut level, &listed, port, clock, feedback)?;
+    add_latch_resets(&mut level, resets_at, schedule, port, clock, feedback)?;
+    level.check_conditionals_are_alone(port, clock, "")?;
+    level.blocks.check_are_alone(port, clock, "")?;
+
+    let mut operations = level.operations;
+    operations.push(Operation {
+        time: get_repetition_duration(schedule)?,
+        kind: OperationKind::LoopEnd,
+    });
+    let operations = sort_operations(operations);
+    apply_last_passes(operations, port, clock)
+}
+
+/// The start of the loop that repeats the schedule, and what resets the clock's phase or, on
+/// the baseband, idles at its start.
+fn begin_repetition(repetitions: u32, clock: &str) -> Vec<Operation> {
     let mut operations = vec![Operation {
         time: 0,
-        kind: OperationKind::LoopBegin {
-            repetitions: schedule.repetitions,
-        },
+        kind: OperationKind::LoopBegin { repetitions },
     }];
     if clock == BASEBAND_CLOCK {
         operations.push(Operation {
@@ -249,88 +273,102 @@ pub(crate) fn get_operations(
             kind: OperationKind::ResetPhase,
         });
     }
-    // When each conditional starts and is over, and when what is not in one starts and ends.
-    let mut conditional_spans = Vec::new();
-    let mut blocks = Blocks::default();
-    let mut other_spans = Vec::new();
-    // Where the counts of triggers are set back, which is before what else is at that time.
-    let resets_at = operations.len();
-    // What this port and clock play, with what compensates the crosstalk of others.
-    let listed = crosstalk.get_operations(&schedule.operations, port, clock);
-    // Pulses that overlap are added to one another; those of a conditional among themselves.
-    let outside: Vec<(usize, String, &TimedOperation, Complex64)> = listed
-        .iter()
-        .filter(|(_, timed, _)| {
-            !matches!(
-                timed.operation,
-                PulseOperation::ConditionalOperation { .. } | PulseOperation::LoopOperation { .. }
-            )
-        })
-        .map(|(index, timed, factor)| (*index, format!("operation {index}"), timed, *factor))
-        .collect();
-    let stacked = get_stacked_pulses(&outside, port, clock)?;
-    let is_stacked = stacked.is_some();
-    for (start, end, index, converted) in stacked.into_iter().flatten() {
-        other_spans.push((start, end, Some(index)));
-        blocks.others.push((start, end, Some(index)));
-        operations.extend(converted);
-    }
-    for (index, timed, factor) in &listed {
+    operations
+}
+
+/// Adds what the operations of the schedule are on the port and clock. Each comes with its
+/// position in the schedule and the factor its pulse is scaled by.
+fn add_listed_operations(
+    level: &mut ScheduleLevel,
+    listed: &[(usize, TimedOperation, Complex64)],
+    port: &str,
+    clock: &str,
+    feedback: &Feedback,
+) -> Result<()> {
+    let is_stacked = add_stacked_pulses(level, listed, port, clock)?;
+    for (index, timed, factor) in listed {
         let (index, factor) = (*index, *factor);
         let name = format!("operation {index}");
-        if matches!(timed.operation, PulseOperation::LoopOperation { .. }) {
-            let (start, end, converted) = get_loop(timed, &name, port, clock, feedback)?;
-            if !converted.is_empty() {
-                other_spans.push((start, end, Some(index)));
-                blocks.others.push((start, end, Some(index)));
-                blocks.loops.push((start, end, index));
-                operations.extend(converted);
+        match &timed.operation {
+            PulseOperation::LoopOperation { .. } => {
+                let (start, end, converted) = get_loop(timed, &name, port, clock, feedback)?;
+                level.add_loop(index, start, end, converted);
             }
-            continue;
-        }
-        if matches!(timed.operation, PulseOperation::ConditionalOperation { .. }) {
-            let conditional = get_conditional(timed, index, &name, port, clock, feedback)?;
-            if let Some((start, end, converted)) = conditional {
-                conditional_spans.push((start, end, index));
-                operations.extend(converted);
+            PulseOperation::ConditionalOperation { .. } => {
+                let conditional = get_conditional(timed, index, &name, port, clock, feedback)?;
+                if let Some((start, end, converted)) = conditional {
+                    level.add_conditional(index, start, end, converted);
+                }
             }
-            continue;
+            // A pulse that overlaps others was converted with them.
+            operation if is_stacked && get_pulse_shape(operation, port, clock)?.is_some() => {}
+            _ => {
+                let (start, duration, converted) =
+                    convert_timed(timed, &name, port, clock, factor)?;
+                level.add_operations(index, start, duration, converted);
+            }
         }
-        if is_stacked && get_pulse_shape(&timed.operation, port, clock)?.is_some() {
-            continue;
-        }
-        let (start, duration, converted) = convert_timed(timed, &name, port, clock, factor)?;
-        if !converted.is_empty() {
-            other_spans.push((start, start + duration, Some(index)));
-        }
-        blocks.add(index, start, start + duration, &converted);
-        operations.extend(converted);
     }
+    Ok(())
+}
+
+/// Adds the pulses of the schedule that overlap, added to one another, and says whether any
+/// do. Those of a conditional or a loop are added among themselves, where it is converted.
+fn add_stacked_pulses(
+    level: &mut ScheduleLevel,
+    listed: &[(usize, TimedOperation, Complex64)],
+    port: &str,
+    clock: &str,
+) -> Result<bool> {
+    // `&TimedOperation`: what is stacked is borrowed from `listed`, not copied.
+    let mut outside: Vec<(usize, String, &TimedOperation, Complex64)> = Vec::new();
+    for (index, timed, factor) in listed {
+        let is_of_others = matches!(
+            timed.operation,
+            PulseOperation::ConditionalOperation { .. } | PulseOperation::LoopOperation { .. }
+        );
+        if !is_of_others {
+            outside.push((*index, format!("operation {index}"), timed, *factor));
+        }
+    }
+    let Some(stacked) = get_stacked_pulses(&outside, port, clock)? else {
+        return Ok(false);
+    };
+    level.add_stacked(stacked);
+    Ok(true)
+}
+
+/// Puts the resets of the feedback latches in the repetition, where they fit.
+fn add_latch_resets(
+    level: &mut ScheduleLevel,
+    position: usize,
+    schedule: &TimedSchedule,
+    port: &str,
+    clock: &str,
+    feedback: &Feedback,
+) -> Result<()> {
     let resets = place_resets(
         feedback.get_latch_resets(port, clock, ""),
-        &operations,
-        &conditional_spans,
-        &blocks,
+        level,
         get_repetition_duration(schedule)?,
     )?;
-    for &(start, end, index) in &conditional_spans {
-        blocks.others.push((start, end, Some(index)));
+    // The conditionals join what a loop or a ramp is checked against only here, after those
+    // of the schedule, so that the error names what is listed there first.
+    for &(start, end, index) in &level.conditional_spans {
+        level.blocks.others.push((start, end, Some(index)));
     }
-    for reset in &resets {
-        let span = (reset.time, reset.time + MIN_TIME_BETWEEN_OPERATIONS, None);
-        other_spans.push(span);
-        blocks.others.push(span);
-    }
-    operations.splice(resets_at..resets_at, resets);
-    check_conditionals_are_alone(&conditional_spans, &other_spans, port, clock, "")?;
-    blocks.check_are_alone(port, clock, "")?;
-    operations.push(Operation {
-        time: get_repetition_duration(schedule)?,
-        kind: OperationKind::LoopEnd,
-    });
-    let mut operations = sort_operations(operations);
-    check_markers_are_apart(&operations, port)?;
+    level.insert_latch_resets(position, resets);
+    Ok(())
+}
 
+/// qblox-scheduler's passes over the sorted operations, which shift phases around pulses and
+/// make parameters take effect.
+fn apply_last_passes(
+    mut operations: Vec<Operation>,
+    port: &str,
+    clock: &str,
+) -> Result<Vec<Operation>> {
+    check_markers_are_apart(&operations, port)?;
     wrap_pulses_with_phase_shifts(&mut operations)?;
     let mut operations = combine_phase_shifts(operations);
     check_time_between_nco_updates(&operations, clock)?;

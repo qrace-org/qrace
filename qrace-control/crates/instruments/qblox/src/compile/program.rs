@@ -21,6 +21,7 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::TriggerOperator;
 
 use super::feedback::get_operator_code;
+use super::operations::SCHEDULE_START;
 
 /// The longest time, in nanoseconds, one instruction can wait.
 pub(crate) const IMMEDIATE_MAX_WAIT_TIME: i64 = 65535;
@@ -53,6 +54,7 @@ const REGISTER_WRITING_INSTRUCTIONS: &[&str] = &[
     "muls32l", "muls32",
 ];
 
+/// One line of the program: a label, or an instruction with its arguments and a comment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Line {
     label: String,
@@ -70,6 +72,7 @@ struct BinRegister {
     counts: Vec<i64>,
 }
 
+/// A loop that is written and not closed yet.
 struct OpenLoop {
     label: String,
     counter: u32,
@@ -96,6 +99,7 @@ pub(crate) enum LoopKind {
     Counted,
 }
 
+/// A program as it is written, one line after the other.
 pub(crate) struct Program {
     lines: Vec<Line>,
     /// Nanoseconds elapsed in each open loop, innermost last; the first is outside any loop.
@@ -112,6 +116,7 @@ pub(crate) struct Program {
     variables: HashMap<i64, u32>,
 }
 
+/// What opened a conditional, to close it with.
 struct OpenConditional {
     mask: u32,
     operator: TriggerOperator,
@@ -205,16 +210,7 @@ impl Program {
                 "a conditional starts before the one ahead of it is over",
             ));
         }
-        self.emit(
-            "set_cond",
-            &[
-                "1".to_owned(),
-                mask.to_string(),
-                get_operator_code(operator).to_string(),
-                MIN_TIME_BETWEEN_OPERATIONS.to_string(),
-            ],
-            "start conditional playback",
-        );
+        self.emit_condition(mask, operator, "start conditional playback");
         self.conditional = Some(OpenConditional {
             mask,
             operator,
@@ -234,6 +230,32 @@ impl Program {
                 "a conditional ends that did not start",
             ));
         };
+        let wait = self.get_skipped_wait(&conditional)?;
+        let complement = conditional.operator.get_complement();
+        self.emit_condition(conditional.mask, complement, "else wait");
+        self.emit("upd_param", &[wait.to_string()], "");
+        let off = vec!["0".to_owned(); 4];
+        self.emit("set_cond", &off, "stop conditional playback");
+        self.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
+        Ok(())
+    }
+
+    /// Has the instructions that follow done only if the operator holds of the mask.
+    fn emit_condition(&mut self, mask: u32, operator: TriggerOperator, comment: &str) {
+        self.emit(
+            "set_cond",
+            &[
+                "1".to_owned(),
+                mask.to_string(),
+                get_operator_code(operator).to_string(),
+                MIN_TIME_BETWEEN_OPERATIONS.to_string(),
+            ],
+            comment,
+        );
+    }
+
+    /// Nanoseconds to wait where a conditional was not played, so that it lasts as long.
+    fn get_skipped_wait(&self, conditional: &OpenConditional) -> Result<i64> {
         let skipped = self.lines[conditional.line..]
             .iter()
             .filter(|line| REAL_TIME_INSTRUCTIONS.contains(&line.instruction.as_str()))
@@ -250,21 +272,7 @@ impl Program {
                 ),
             ));
         }
-        self.emit(
-            "set_cond",
-            &[
-                "1".to_owned(),
-                conditional.mask.to_string(),
-                get_operator_code(conditional.operator.get_complement()).to_string(),
-                MIN_TIME_BETWEEN_OPERATIONS.to_string(),
-            ],
-            "else wait",
-        );
-        self.emit("upd_param", &[wait.to_string()], "");
-        let off = vec!["0".to_owned(); 4];
-        self.emit("set_cond", &off, "stop conditional playback");
-        self.add_elapsed_time(MIN_TIME_BETWEEN_OPERATIONS);
-        Ok(())
+        Ok(wait)
     }
 
     /// Writes an instruction, and returns the position of its line.
@@ -280,7 +288,9 @@ impl Program {
 
     /// Replaces an argument of the instruction of a line that is written.
     pub(crate) fn set_argument(&mut self, line: usize, index: usize, value: String) {
-        if let Some(arg) = (self.lines.get_mut(line)).and_then(|line| line.args.get_mut(index)) {
+        if let Some(line) = self.lines.get_mut(line)
+            && let Some(arg) = line.args.get_mut(index)
+        {
             *arg = value;
         }
     }
@@ -342,11 +352,13 @@ impl Program {
 
     /// Notes that an acquisition moved a bin register on by one.
     pub(crate) fn count_bin(&mut self, register: u32) {
-        let bin_register = self
+        let found = self
             .bin_registers
             .iter_mut()
             .find(|bin_register| bin_register.register == register);
-        if let Some(count) = bin_register.and_then(|bin_register| bin_register.counts.last_mut()) {
+        if let Some(bin_register) = found
+            && let Some(count) = bin_register.counts.last_mut()
+        {
             *count += 1;
         }
     }
@@ -362,37 +374,41 @@ impl Program {
         if wait_time < 0 {
             return Err(get_wait_error(wait_time, self.get_elapsed_time()));
         }
-        let mut wait_time = wait_time;
-        if let Some(last_line) = self.lines.last_mut() {
-            let remainder = lengthen(last_line, wait_time);
-            if counts_as_elapsed_time {
-                self.add_elapsed_time(wait_time - remainder);
-            }
-            wait_time = remainder;
-        }
+        let wait_time = self.lengthen_last_line(wait_time, counts_as_elapsed_time);
         if wait_time == 0 {
             return Ok(());
         }
         if wait_time < MIN_TIME_BETWEEN_OPERATIONS {
             return Err(get_wait_error(wait_time, self.get_elapsed_time()));
         }
-        let comment = comment.map_or_else(
-            || format!("auto generated wait ({wait_time} ns)"),
-            str::to_owned,
-        );
+        self.emit_waits(wait_time, comment)?;
+        if counts_as_elapsed_time {
+            self.add_elapsed_time(wait_time);
+        }
+        Ok(())
+    }
+
+    /// Adds as much of a wait to the last line as it takes, and returns what is left of it.
+    fn lengthen_last_line(&mut self, wait_time: i64, counts_as_elapsed_time: bool) -> i64 {
+        let Some(last_line) = self.lines.last_mut() else {
+            return wait_time;
+        };
+        let remainder = lengthen(last_line, wait_time);
+        if counts_as_elapsed_time {
+            self.add_elapsed_time(wait_time - remainder);
+        }
+        remainder
+    }
+
+    /// Writes the `wait` instructions of a wait, as a loop if there are many.
+    fn emit_waits(&mut self, wait_time: i64, comment: Option<&str>) -> Result<()> {
+        let comment = match comment {
+            Some(comment) => comment.to_owned(),
+            None => format!("auto generated wait ({wait_time} ns)"),
+        };
         let (repetitions, chunk, remainder) = split_wait(wait_time)?;
         if repetitions > MAX_REPEATED_WAITS {
-            let label = format!("wait{}", self.lines.len());
-            let register = self.allocate_register()?;
-            self.emit(
-                "move",
-                &[repetitions.to_string(), format!("R{register}")],
-                &format!("iterator for loop with label {label}"),
-            );
-            self.emit_label(&label);
-            self.emit("wait", &[chunk.to_string()], &comment);
-            self.emit("loop", &[format!("R{register}"), format!("@{label}")], "");
-            self.free_register(register);
+            self.emit_wait_loop(repetitions, chunk, &comment)?;
         } else {
             for _ in 0..repetitions {
                 self.emit("wait", &[chunk.to_string()], &comment);
@@ -401,9 +417,22 @@ impl Program {
         if remainder > 0 {
             self.emit("wait", &[remainder.to_string()], &comment);
         }
-        if counts_as_elapsed_time {
-            self.add_elapsed_time(wait_time);
-        }
+        Ok(())
+    }
+
+    /// Writes one wait in a loop that repeats it.
+    fn emit_wait_loop(&mut self, repetitions: i64, chunk: i64, comment: &str) -> Result<()> {
+        let label = format!("wait{}", self.lines.len());
+        let register = self.allocate_register()?;
+        self.emit(
+            "move",
+            &[repetitions.to_string(), format!("R{register}")],
+            &format!("iterator for loop with label {label}"),
+        );
+        self.emit_label(&label);
+        self.emit("wait", &[chunk.to_string()], comment);
+        self.emit("loop", &[format!("R{register}"), format!("@{label}")], "");
+        self.free_register(register);
         Ok(())
     }
 
@@ -412,25 +441,7 @@ impl Program {
         // The label counts the lines so far, with the `nop`s they get.
         let label = format!("loop{}", insert_missing_nops(&self.lines).len());
         let counter = self.allocate_register()?;
-        // qblox-scheduler starts the sweep variable of the schedule's repetitions at 0 and
-        // that of a loop in it at 1.
-        let first = match kind {
-            LoopKind::Repetition => Some(0),
-            LoopKind::Swept => Some(1),
-            LoopKind::Counted => None,
-        };
-        let sweep_variable = match first {
-            Some(first) => {
-                let register = self.allocate_register()?;
-                self.emit(
-                    "move",
-                    &[first.to_string(), format!("R{register}")],
-                    "Initialize sweep var",
-                );
-                Some(register)
-            }
-            None => None,
-        };
+        let sweep_variable = self.start_sweep_variable(kind)?;
         self.emit(
             "move",
             &[repetitions.to_string(), format!("R{counter}")],
@@ -452,6 +463,24 @@ impl Program {
         });
         self.elapsed.push(0);
         Ok(())
+    }
+
+    /// Gives a loop of this kind the variable that counts its passes, if it has one.
+    fn start_sweep_variable(&mut self, kind: LoopKind) -> Result<Option<u32>> {
+        // qblox-scheduler starts the sweep variable of the schedule's repetitions at 0 and
+        // that of a loop in it at 1.
+        let first = match kind {
+            LoopKind::Repetition => 0,
+            LoopKind::Swept => 1,
+            LoopKind::Counted => return Ok(None),
+        };
+        let register = self.allocate_register()?;
+        self.emit(
+            "move",
+            &[first.to_string(), format!("R{register}")],
+            "Initialize sweep var",
+        );
+        Ok(Some(register))
     }
 
     /// Notes when an acquisition starts, after checking that it is far enough from the one
@@ -499,16 +528,42 @@ impl Program {
             return Ok(());
         };
         let is_repetition = open_loop.kind == LoopKind::Repetition;
-        let averaged: Vec<(u32, i64)> = self
-            .bin_registers
-            .iter()
-            .filter(|bin_register| is_repetition && !bin_register.is_appended)
-            .map(|bin_register| (bin_register.register, get_last(&bin_register.counts)))
-            .filter(|(_, count)| *count != 0)
-            .collect();
+        let averaged = if is_repetition {
+            self.get_averaged_counts()
+        } else {
+            Vec::new()
+        };
         for (register, count) in &averaged {
             self.emit_arithmetic("sub", *register, *count);
         }
+        self.emit_loop_end(&open_loop);
+        self.add_counts_to_outer_loop(open_loop.repetitions, is_repetition);
+        for (register, count) in &averaged {
+            self.emit_arithmetic("add", *register, *count);
+        }
+        let body_time = self.elapsed.pop().unwrap_or_default();
+        self.add_elapsed_time(body_time * i64::from(open_loop.repetitions) + extra);
+        if !is_repetition {
+            self.move_to_last_pass(&open_loop, body_time, extra)?;
+        }
+        Ok(())
+    }
+
+    /// The registers that count averaged bins, each with what one pass of the innermost loop
+    /// counts, those that count none left out.
+    fn get_averaged_counts(&self) -> Vec<(u32, i64)> {
+        let mut averaged = Vec::new();
+        for bin_register in &self.bin_registers {
+            let count = bin_register.counts.last().copied().unwrap_or_default();
+            if !bin_register.is_appended && count != 0 {
+                averaged.push((bin_register.register, count));
+            }
+        }
+        averaged
+    }
+
+    /// Writes the `loop` instruction of a loop, and frees its registers.
+    fn emit_loop_end(&mut self, open_loop: &OpenLoop) {
         if let Some(sweep_variable) = open_loop.sweep_variable
             && open_loop.repetitions > 1
         {
@@ -526,24 +581,31 @@ impl Program {
         if let Some(sweep_variable) = open_loop.sweep_variable {
             self.free_register(sweep_variable);
         }
+    }
+
+    /// Adds the bins the innermost loop counted to those of the loop around it.
+    fn add_counts_to_outer_loop(&mut self, repetitions: u32, is_repetition: bool) {
         for bin_register in &mut self.bin_registers {
             let mut count = bin_register.counts.pop().unwrap_or_default();
+            // The repetitions of the schedule write averaged bins again; every other pass has
+            // bins of its own.
             if bin_register.is_appended || !is_repetition {
-                count *= i64::from(open_loop.repetitions);
+                count *= i64::from(repetitions);
             }
             if let Some(outer_count) = bin_register.counts.last_mut() {
                 *outer_count += count;
             }
         }
-        for (register, count) in &averaged {
-            self.emit_arithmetic("add", *register, *count);
-        }
-        let body_time = self.elapsed.pop().unwrap_or_default();
-        self.add_elapsed_time(body_time * i64::from(open_loop.repetitions) + extra);
-        if is_repetition {
-            return Ok(());
-        }
-        // What was last done in the first pass is last done in the last one.
+    }
+
+    /// Moves the times of the last pulse and acquisition from the first pass of a loop, which
+    /// is what was written, to its last one, and checks that the passes are far enough apart.
+    fn move_to_last_pass(
+        &mut self,
+        open_loop: &OpenLoop,
+        body_time: i64,
+        extra: i64,
+    ) -> Result<()> {
         let later_passes = body_time * (i64::from(open_loop.repetitions) - 1) + extra;
         if let (Some(last), Some((first, min_distance))) =
             (self.time_last_acquisition, open_loop.first_acquisition)
@@ -567,21 +629,7 @@ impl Program {
         let lines = insert_missing_nops(&merge_arithmetic(&self.lines));
         let mut text = String::new();
         for line in &lines {
-            let comment = if line.comment.is_empty() {
-                String::new()
-            } else {
-                format!("# {}", line.comment)
-            };
-            text.push_str(
-                &[
-                    line.label.as_str(),
-                    line.instruction.as_str(),
-                    line.args.join(",").as_str(),
-                    comment.as_str(),
-                ]
-                .join(" "),
-            );
-            text.push('\n');
+            push_line(&mut text, line);
         }
         text
     }
@@ -612,14 +660,29 @@ fn get_acquisition_error(time: i64, last: i64, min_distance: i64) -> Error {
             "an acquisition starts at {} ns and the one before it at {} ns; acquisitions start \
              {min_distance} ns apart or more. In a loop that the instrument runs, the first of \
              a pass follows the last of the pass before it",
-            time - MIN_TIME_BETWEEN_OPERATIONS,
-            last - MIN_TIME_BETWEEN_OPERATIONS
+            time - SCHEDULE_START,
+            last - SCHEDULE_START
         ),
     )
 }
 
-fn get_last(counts: &[i64]) -> i64 {
-    counts.last().copied().unwrap_or_default()
+/// Writes a line as text: its four parts with a space between each, also where one is empty.
+fn push_line(text: &mut String, line: &Line) {
+    let comment = if line.comment.is_empty() {
+        String::new()
+    } else {
+        format!("# {}", line.comment)
+    };
+    text.push_str(
+        &[
+            line.label.as_str(),
+            line.instruction.as_str(),
+            line.args.join(",").as_str(),
+            comment.as_str(),
+        ]
+        .join(" "),
+    );
+    text.push('\n');
 }
 
 /// Adds a wait to a line that takes time, and returns what of the wait is left.
@@ -699,20 +762,8 @@ fn get_in_place_arithmetic(line: &Line) -> Option<(&str, i64)> {
 
 /// Replaces each run of in-place additions and subtractions by one per register.
 fn merge_arithmetic(lines: &[Line]) -> Vec<Line> {
-    fn flush(run: &mut Vec<(String, i64)>, merged: &mut Vec<Line>) {
-        for (register, amount) in run.drain(..) {
-            if amount != 0 {
-                merged.push(Line {
-                    label: String::new(),
-                    instruction: if amount > 0 { "add" } else { "sub" }.to_owned(),
-                    args: vec![register.clone(), amount.abs().to_string(), register],
-                    comment: String::new(),
-                });
-            }
-        }
-    }
-
     let mut merged = Vec::with_capacity(lines.len());
+    // The total so far of each register of the run.
     let mut run: Vec<(String, i64)> = Vec::new();
     for line in lines {
         if let Some((register, amount)) = get_in_place_arithmetic(line) {
@@ -721,12 +772,26 @@ fn merge_arithmetic(lines: &[Line]) -> Vec<Line> {
                 None => run.push((register.to_owned(), amount)),
             }
         } else {
-            flush(&mut run, &mut merged);
+            end_run(&mut run, &mut merged);
             merged.push(line.clone());
         }
     }
-    flush(&mut run, &mut merged);
+    end_run(&mut run, &mut merged);
     merged
+}
+
+/// Writes the additions a run comes to, and empties it.
+fn end_run(run: &mut Vec<(String, i64)>, merged: &mut Vec<Line>) {
+    for (register, amount) in run.drain(..) {
+        if amount != 0 {
+            merged.push(Line {
+                label: String::new(),
+                instruction: if amount > 0 { "add" } else { "sub" }.to_owned(),
+                args: vec![register.clone(), amount.abs().to_string(), register],
+                comment: String::new(),
+            });
+        }
+    }
 }
 
 /// Adds a `nop` after each line that writes a register the next instruction reads.
@@ -734,19 +799,7 @@ fn insert_missing_nops(lines: &[Line]) -> Vec<Line> {
     let mut fixed = Vec::with_capacity(lines.len());
     for (index, line) in lines.iter().enumerate() {
         fixed.push(line.clone());
-        if !REGISTER_WRITING_INSTRUCTIONS.contains(&line.instruction.as_str()) {
-            continue;
-        }
-        let Some(register) = line.args.last() else {
-            continue;
-        };
-        let next_instruction = lines[index + 1..]
-            .iter()
-            .find(|next_line| !next_line.instruction.is_empty());
-        // As qblox-scheduler does, a register is looked for as text: `R1` is found in `R10`.
-        if next_instruction
-            .is_some_and(|next_line| next_line.args.join(",").contains(register.as_str()))
-        {
+        if is_read_by_next(line, &lines[index + 1..]) {
             fixed.push(Line {
                 label: String::new(),
                 instruction: "nop".to_owned(),
@@ -756,6 +809,21 @@ fn insert_missing_nops(lines: &[Line]) -> Vec<Line> {
         }
     }
     fixed
+}
+
+/// Whether a line writes a register that the next instruction after it reads.
+fn is_read_by_next(line: &Line, after: &[Line]) -> bool {
+    if !REGISTER_WRITING_INSTRUCTIONS.contains(&line.instruction.as_str()) {
+        return false;
+    }
+    let Some(register) = line.args.last() else {
+        return false;
+    };
+    let next_instruction = after
+        .iter()
+        .find(|next_line| !next_line.instruction.is_empty());
+    // As qblox-scheduler does, a register is looked for as text: `R1` is found in `R10`.
+    next_instruction.is_some_and(|next_line| next_line.args.join(",").contains(register.as_str()))
 }
 
 #[cfg(test)]

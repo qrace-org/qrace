@@ -75,6 +75,8 @@ pub(crate) fn parse_sequencer_status(text: &str) -> Result<SequencerStatus> {
     } else {
         0
     };
+    // A short answer leaves out the log, which is then empty.
+    let log = fields.get(flags_start + 3).copied().unwrap_or_default();
 
     Ok(SequencerStatus {
         status: parse_status(fields[0]).ok_or_else(|| get_parse_error(text))?,
@@ -83,10 +85,7 @@ pub(crate) fn parse_sequencer_status(text: &str) -> Result<SequencerStatus> {
         info_flags: get_flags(&fields, flags_start),
         warn_flags: get_flags(&fields, flags_start + 1),
         err_flags: get_flags(&fields, flags_start + 2),
-        log: fields
-            .get(flags_start + 3)
-            .map(|log| log.trim().to_owned())
-            .unwrap_or_default(),
+        log: log.trim().to_owned(),
     })
 }
 
@@ -111,16 +110,14 @@ fn parse_state(field: &str) -> Option<SequencerStates> {
 }
 
 fn get_flags(fields: &[&str], index: usize) -> Vec<String> {
-    fields
-        .get(index)
-        .map(|flags| {
-            flags
-                .split(FLAG_SEPARATOR)
-                .map(get_name)
-                .filter(|flag| !flag.is_empty())
-                .collect()
-        })
-        .unwrap_or_default()
+    let Some(flags) = fields.get(index) else {
+        return Vec::new();
+    };
+    flags
+        .split(FLAG_SEPARATOR)
+        .map(get_name)
+        .filter(|flag| !flag.is_empty())
+        .collect()
 }
 
 /// Firmware versions differ in whether a name's words are joined by spaces, dashes or underscores.

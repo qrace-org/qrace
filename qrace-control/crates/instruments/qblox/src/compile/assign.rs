@@ -23,6 +23,8 @@ use crate::config::{
 
 /// A module has this many sequencers; a QTM, one for each of its channels.
 const SEQUENCER_COUNT: usize = 6;
+/// A QTM has eight connectors, each a digital input or a digital output.
+const QTM_CHANNEL_COUNT: u32 = 8;
 
 /// The sequencer that drives one port and clock.
 #[derive(Debug, Clone, PartialEq)]
@@ -47,114 +49,135 @@ pub(crate) struct Sequencer {
 
 /// Gives each port and clock in use a sequencer, as qblox-scheduler numbers them: within a
 /// module, those that also acquire first, then by `port-clock`.
-/// A QTM has eight connectors, each a digital input or a digital output.
-const QTM_CHANNEL_COUNT: u32 = 8;
-
 pub(crate) fn assign_sequencers(
     port_clocks: &[(String, String)],
     config: &HardwareConfig,
 ) -> Result<Vec<Sequencer>> {
+    // By cluster and slot.
     let mut by_module: BTreeMap<(String, u32), Vec<Sequencer>> = BTreeMap::new();
     for (port, clock) in port_clocks {
-        let (channel, channel_measure, local_oscillator) = get_channels(port, config)?;
-        let module = get_module(config, &channel)?;
-        let module_type = module.instrument_type;
-        if let Some(oscillator) = &local_oscillator
-            && is_rf(module_type)
-        {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "the port '{port}' is wired through the local oscillator '{oscillator}' to \
-                     a {module_type}, which has local oscillators and mixers of its own; a \
-                     mixer outside the cluster is for a baseband module"
-                ),
-            ));
-        }
-        check_channels(module_type, &channel, channel_measure.as_ref())?;
-        check_module_options(module, &channel, channel_measure.as_ref())?;
-        let description = module.channels.get(&channel.name).and_then(Option::as_ref);
-        let mix_lo = description.is_none_or(|description| description.mix_lo);
-        let downconverter_freq = description.and_then(|description| description.downconverter_freq);
+        let sequencer = get_sequencer(port, clock, config)?;
         by_module
-            .entry((channel.cluster.clone(), channel.slot))
+            .entry((sequencer.cluster.clone(), sequencer.slot))
             .or_default()
-            .push(Sequencer {
-                cluster: channel.cluster.clone(),
-                slot: channel.slot,
-                index: 0,
-                module_type,
-                port: port.clone(),
-                clock: clock.clone(),
-                channel,
-                channel_measure,
-                local_oscillator,
-                mix_lo,
-                downconverter_freq,
-            });
+            .push(sequencer);
     }
 
     let mut sequencers = Vec::new();
-    for ((cluster, slot), mut module_sequencers) in by_module {
-        add_implied_inputs(&mut module_sequencers);
-        module_sequencers.sort_by_key(|sequencer| {
-            (
-                sequencer.channel_measure.is_none(),
-                get_port_clock(&sequencer.port, &sequencer.clock),
-            )
-        });
-        // A channel of a QTM has the sequencer of its number, and nothing else has it.
-        let is_timetag = module_sequencers
-            .first()
-            .is_some_and(|sequencer| sequencer.module_type == ModuleType::Qtm);
-        let sequencer_count = match is_timetag {
-            true => QTM_CHANNEL_COUNT as usize,
-            false => SEQUENCER_COUNT,
-        };
-        if module_sequencers.len() > sequencer_count {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "the module in slot {slot} of '{cluster}' is given {} ports and clocks; it has \
-                     {sequencer_count} sequencers, one for each port and clock",
-                    module_sequencers.len()
-                ),
-            ));
-        }
-        if is_timetag {
-            module_sequencers.sort_by_key(|sequencer| sequencer.channel.index);
-            if let Some(pair) = module_sequencers
-                .windows(2)
-                .find(|pair| pair[0].channel.index == pair[1].channel.index)
-            {
-                let (first, second) = (&pair[0], &pair[1]);
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "the ports and clocks '{}' and '{}' are on '{}' and '{}' of the QTM in \
-                         slot {slot} of '{cluster}', which are one connector; a channel of a \
-                         QTM is an input or an output, of one port and clock",
-                        get_port_clock(&first.port, &first.clock),
-                        get_port_clock(&second.port, &second.clock),
-                        first.channel.name,
-                        second.channel.name
-                    ),
-                ));
-            }
-        }
-        for (index, mut sequencer) in (0..).zip(module_sequencers) {
-            sequencer.index = if is_timetag {
-                sequencer.channel.index
-            } else {
-                index
-            };
-            sequencers.push(sequencer);
-        }
+    for ((cluster, slot), module_sequencers) in by_module {
+        let numbered = number_sequencers(module_sequencers, &cluster, slot)?;
+        sequencers.extend(numbered);
     }
     Ok(sequencers)
 }
 
-/// The key hardware options are given under.
+/// The sequencer of a port and clock as its wiring gives it, which has no index yet.
+fn get_sequencer(port: &str, clock: &str, config: &HardwareConfig) -> Result<Sequencer> {
+    let (channel, channel_measure, local_oscillator) = get_channels(port, config)?;
+    let module = get_module(config, &channel)?;
+    let module_type = module.instrument_type;
+    if let Some(oscillator) = &local_oscillator
+        && is_rf(module_type)
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the port '{port}' is wired through the local oscillator '{oscillator}' to \
+                 a {module_type}, which has local oscillators and mixers of its own; a \
+                 mixer outside the cluster is for a baseband module"
+            ),
+        ));
+    }
+    check_channels(module_type, &channel, channel_measure.as_ref())?;
+    check_module_options(module, &channel, channel_measure.as_ref())?;
+    // A channel may be listed with nothing said of it.
+    let description = module.channels.get(&channel.name).and_then(Option::as_ref);
+    let mix_lo = description.is_none_or(|description| description.mix_lo);
+    let downconverter_freq = description.and_then(|description| description.downconverter_freq);
+    Ok(Sequencer {
+        cluster: channel.cluster.clone(),
+        slot: channel.slot,
+        index: 0,
+        module_type,
+        port: port.to_owned(),
+        clock: clock.to_owned(),
+        channel,
+        channel_measure,
+        local_oscillator,
+        mix_lo,
+        downconverter_freq,
+    })
+}
+
+/// The sequencers of one module with their indices, in the order of those.
+fn number_sequencers(
+    mut module_sequencers: Vec<Sequencer>,
+    cluster: &str,
+    slot: u32,
+) -> Result<Vec<Sequencer>> {
+    add_implied_inputs(&mut module_sequencers);
+    module_sequencers.sort_by_key(|sequencer| {
+        (
+            sequencer.channel_measure.is_none(),
+            get_port_clock(&sequencer.port, &sequencer.clock),
+        )
+    });
+    // A channel of a QTM has the sequencer of its number, and nothing else has it.
+    let is_timetag = module_sequencers
+        .first()
+        .is_some_and(|sequencer| sequencer.module_type == ModuleType::Qtm);
+    let sequencer_count = if is_timetag {
+        QTM_CHANNEL_COUNT as usize
+    } else {
+        SEQUENCER_COUNT
+    };
+    if module_sequencers.len() > sequencer_count {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the module in slot {slot} of '{cluster}' is given {} ports and clocks; it has \
+                 {sequencer_count} sequencers, one for each port and clock",
+                module_sequencers.len()
+            ),
+        ));
+    }
+    if is_timetag {
+        module_sequencers.sort_by_key(|sequencer| sequencer.channel.index);
+        check_connectors_are_apart(&module_sequencers, cluster, slot)?;
+    }
+    for (index, sequencer) in (0..).zip(&mut module_sequencers) {
+        sequencer.index = if is_timetag {
+            sequencer.channel.index
+        } else {
+            index
+        };
+    }
+    Ok(module_sequencers)
+}
+
+/// Checks that no two sequencers of a QTM, sorted by channel, are on one connector.
+fn check_connectors_are_apart(sequencers: &[Sequencer], cluster: &str, slot: u32) -> Result<()> {
+    // `windows(2)`: each sequencer with the one after it.
+    for pair in sequencers.windows(2) {
+        let (first, second) = (&pair[0], &pair[1]);
+        if first.channel.index == second.channel.index {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the ports and clocks '{}' and '{}' are on '{}' and '{}' of the QTM in \
+                     slot {slot} of '{cluster}', which are one connector; a channel of a \
+                     QTM is an input or an output, of one port and clock",
+                    get_port_clock(&first.port, &first.clock),
+                    get_port_clock(&second.port, &second.clock),
+                    first.channel.name,
+                    second.channel.name
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The number of the channel that a port is wired to on the module of a sequencer.
 pub(crate) fn get_channel_of_port(
     config: &HardwareConfig,
@@ -192,6 +215,7 @@ pub(crate) fn get_channel_of_port(
     }
 }
 
+/// The key hardware options are given under.
 pub(crate) fn get_port_clock(port: &str, clock: &str) -> String {
     format!("{port}-{clock}")
 }
@@ -240,6 +264,7 @@ pub(crate) fn has_acquisitions(module_type: ModuleType) -> bool {
     matches!(module_type, ModuleType::Qrm | ModuleType::QrmRf)
 }
 
+// `'a`: the cluster returned is borrowed from the configuration.
 pub(crate) fn get_cluster<'a>(
     config: &'a HardwareConfig,
     name: &str,
@@ -322,23 +347,41 @@ fn get_mixer<'a>(config: &HardwareConfig, node: &'a str) -> Option<&'a str> {
 
 /// The channels on the `if` of a mixer, and the local oscillator on its `lo`.
 fn get_mixer_wiring(config: &HardwareConfig, mixer: &str) -> Result<(Vec<Channel>, String)> {
-    let get_error = |message: String| Error::new(ErrorKind::InvalidInput, message);
+    let channels = get_mixed_channels(config, mixer)?;
+    let oscillator = get_oscillator(config, mixer)?;
+    Ok((channels, oscillator))
+}
+
+/// The channels on the `if` of a mixer.
+fn get_mixed_channels(config: &HardwareConfig, mixer: &str) -> Result<Vec<Channel>> {
     let mut channels = Vec::new();
     for node in get_neighbours(config, &format!("{mixer}.if")) {
-        let channel = get_channel(node)?.ok_or_else(|| {
-            get_error(format!(
-                "the 'if' of the mixer '{mixer}' is wired to '{node}', which is not a channel \
-                 of a cluster module"
-            ))
-        })?;
+        let Some(channel) = get_channel(node)? else {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "the 'if' of the mixer '{mixer}' is wired to '{node}', which is not a \
+                     channel of a cluster module"
+                ),
+            ));
+        };
         channels.push(channel);
     }
     if channels.is_empty() {
-        return Err(get_error(format!(
-            "the 'if' of the mixer '{mixer}' is wired to nothing; it takes a channel of a \
-             cluster module"
-        )));
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the 'if' of the mixer '{mixer}' is wired to nothing; it takes a channel of a \
+                 cluster module"
+            ),
+        ));
     }
+    Ok(channels)
+}
+
+/// The local oscillator on the `lo` of a mixer.
+fn get_oscillator(config: &HardwareConfig, mixer: &str) -> Result<String> {
+    let get_error = |message: String| Error::new(ErrorKind::InvalidInput, message);
     let oscillators = get_neighbours(config, &format!("{mixer}.lo"));
     let [node] = oscillators.as_slice() else {
         return Err(get_error(format!(
@@ -357,7 +400,7 @@ fn get_mixer_wiring(config: &HardwareConfig, mixer: &str) -> Result<(Vec<Channel
              of a LocalOscillator of the hardware description"
         )));
     };
-    Ok((channels, oscillator.to_owned()))
+    Ok(oscillator.to_owned())
 }
 
 /// The channels a port is wired to, straight or through an IQ mixer: the output first, or the
@@ -366,30 +409,7 @@ fn get_channels(
     port: &str,
     config: &HardwareConfig,
 ) -> Result<(Channel, Option<Channel>, Option<String>)> {
-    let mut channels = Vec::new();
-    let mut oscillators: Vec<String> = Vec::new();
-    for neighbour in get_neighbours(config, port) {
-        if let Some(mixer) = get_mixer(config, neighbour) {
-            let (mixed, oscillator) = get_mixer_wiring(config, mixer)?;
-            channels.extend(mixed);
-            if !oscillators.contains(&oscillator) {
-                oscillators.push(oscillator);
-            }
-            continue;
-        }
-        let channel = get_channel(neighbour)?.ok_or_else(|| {
-            Error::new(
-                ErrorKind::Unsupported,
-                format!(
-                    "the port '{port}' is wired to '{neighbour}', which is neither a channel \
-                     of a cluster module nor the 'rf' of an IQMixer of the hardware \
-                     description; only ports wired to a module, straight or through an IQ \
-                     mixer, are supported"
-                ),
-            )
-        })?;
-        channels.push(channel);
-    }
+    let (mut channels, mut oscillators) = get_wired_channels(port, config)?;
     if let [first, second, ..] = oscillators.as_slice() {
         return Err(Error::new(
             ErrorKind::InvalidInput,
@@ -401,25 +421,7 @@ fn get_channels(
     }
     // The output first: a stable sort keeps the order of the others.
     channels.sort_by_key(|channel| !is_output(channel));
-    if let [first, .., last] = channels.as_slice()
-        && let Some(other) = channels
-            .iter()
-            .find(|other| other.cluster != first.cluster || other.slot != first.slot)
-            .or((channels.len() > 2).then_some(last))
-    {
-        return Err(Error::new(
-            ErrorKind::InvalidInput,
-            format!(
-                "the port '{port}' is wired to '{}' of the module in slot {} and to '{}' of the one \
-                 in slot {}, among {} channels; a port takes one output and one input of one module",
-                first.name,
-                first.slot,
-                other.name,
-                other.slot,
-                channels.len()
-            ),
-        ));
-    }
+    check_channels_of_one_module(port, &channels)?;
     let mut channels = channels.into_iter();
     let Some(channel) = channels.next() else {
         return Err(Error::new(
@@ -430,6 +432,64 @@ fn get_channels(
     Ok((channel, channels.next(), oscillators.pop()))
 }
 
+/// Every channel a port is wired to, and every local oscillator it is wired through.
+fn get_wired_channels(port: &str, config: &HardwareConfig) -> Result<(Vec<Channel>, Vec<String>)> {
+    let mut channels = Vec::new();
+    let mut oscillators: Vec<String> = Vec::new();
+    for neighbour in get_neighbours(config, port) {
+        if let Some(mixer) = get_mixer(config, neighbour) {
+            let (mixed, oscillator) = get_mixer_wiring(config, mixer)?;
+            channels.extend(mixed);
+            if !oscillators.contains(&oscillator) {
+                oscillators.push(oscillator);
+            }
+            continue;
+        }
+        let Some(channel) = get_channel(neighbour)? else {
+            return Err(Error::new(
+                ErrorKind::Unsupported,
+                format!(
+                    "the port '{port}' is wired to '{neighbour}', which is neither a channel \
+                     of a cluster module nor the 'rf' of an IQMixer of the hardware \
+                     description; only ports wired to a module, straight or through an IQ \
+                     mixer, are supported"
+                ),
+            ));
+        };
+        channels.push(channel);
+    }
+    Ok((channels, oscillators))
+}
+
+/// Refuses channels of more than one module, and more than two of one.
+fn check_channels_of_one_module(port: &str, channels: &[Channel]) -> Result<()> {
+    let [first, .., last] = channels else {
+        return Ok(());
+    };
+    let elsewhere = channels
+        .iter()
+        .find(|other| other.cluster != first.cluster || other.slot != first.slot);
+    // Where all are of one module, a third channel is one too many.
+    let other = match elsewhere {
+        Some(other) => other,
+        None if channels.len() > 2 => last,
+        None => return Ok(()),
+    };
+    Err(Error::new(
+        ErrorKind::InvalidInput,
+        format!(
+            "the port '{port}' is wired to '{}' of the module in slot {} and to '{}' of the one \
+             in slot {}, among {} channels; a port takes one output and one input of one module",
+            first.name,
+            first.slot,
+            other.name,
+            other.slot,
+            channels.len()
+        ),
+    ))
+}
+
+// `'a`: the module returned is borrowed from the configuration, not from the channel.
 fn get_module<'a>(config: &'a HardwareConfig, channel: &Channel) -> Result<&'a ModuleDescription> {
     let cluster = get_cluster(config, &channel.cluster)?;
     cluster.modules.get(&channel.slot).ok_or_else(|| {
@@ -444,33 +504,21 @@ fn get_module<'a>(config: &'a HardwareConfig, channel: &Channel) -> Result<&'a M
     })
 }
 
+/// How many channels of each kind a module has, its digital ones aside.
+struct ChannelCounts {
+    complex_outputs: u32,
+    real_outputs: u32,
+    complex_inputs: u32,
+    real_inputs: u32,
+}
+
 /// Checks that a module of this type has the channels, and that they can share a sequencer.
 fn check_channels(
     module_type: ModuleType,
     channel: &Channel,
     channel_measure: Option<&Channel>,
 ) -> Result<()> {
-    // A baseband module's outputs and inputs are also real ones, one each; an RF module has
-    // none. A baseband module has four markers, and an RF module two that are not its
-    // switches.
-    let (output_count, real_output_count, input_count, real_input_count) = match module_type {
-        ModuleType::Qcm => (2, 4, 0, 0),
-        ModuleType::QcmRf => (2, 0, 0, 0),
-        ModuleType::Qrm => (1, 2, 1, 2),
-        ModuleType::QrmRf => (1, 0, 1, 0),
-        // Its eight channels are digital, each an input or an output.
-        ModuleType::Qtm => (0, 0, 0, 0),
-        ModuleType::Qrc | ModuleType::Qsm => {
-            return Err(Error::new(
-                ErrorKind::Unsupported,
-                format!(
-                    "the module in slot {} is a {module_type}; only QCM, QRM, QCM_RF, QRM_RF \
-                     and QTM modules are supported",
-                    channel.slot
-                ),
-            ));
-        }
-    };
+    let counts = get_channel_counts(module_type, channel.slot)?;
     if module_type == ModuleType::Qtm
         && let Some(measure) = channel_measure
     {
@@ -483,45 +531,91 @@ fn check_channels(
             ),
         ));
     }
-    for channel in [Some(channel), channel_measure].into_iter().flatten() {
-        let count = match channel.kind {
-            ChannelKind::ComplexOutput => output_count,
-            ChannelKind::RealOutput => real_output_count,
-            ChannelKind::ComplexInput => input_count,
-            ChannelKind::RealInput => real_input_count,
-            ChannelKind::DigitalOutput | ChannelKind::DigitalInput
-                if module_type == ModuleType::Qtm =>
-            {
-                QTM_CHANNEL_COUNT
-            }
-            ChannelKind::DigitalOutput if is_rf(module_type) => 2,
-            ChannelKind::DigitalOutput => 4,
-            ChannelKind::DigitalInput => {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "'{}' is a digital input, which a QTM has; the module in slot {} is a \
-                         {module_type}",
-                        channel.name, channel.slot
-                    ),
-                ));
-            }
-        };
-        if channel.index >= count {
+    check_has_channel(module_type, &counts, channel)?;
+    if let Some(measure) = channel_measure {
+        check_has_channel(module_type, &counts, measure)?;
+        check_can_share_a_sequencer(channel, measure)?;
+    }
+    Ok(())
+}
+
+/// The channels of a module of this type, which is in `slot`.
+fn get_channel_counts(module_type: ModuleType, slot: u32) -> Result<ChannelCounts> {
+    // A baseband module's outputs and inputs are also real ones, one each; an RF module has
+    // none.
+    let (complex_outputs, real_outputs, complex_inputs, real_inputs) = match module_type {
+        ModuleType::Qcm => (2, 4, 0, 0),
+        ModuleType::QcmRf => (2, 0, 0, 0),
+        ModuleType::Qrm => (1, 2, 1, 2),
+        ModuleType::QrmRf => (1, 0, 1, 0),
+        // Its eight channels are digital, each an input or an output.
+        ModuleType::Qtm => (0, 0, 0, 0),
+        ModuleType::Qrc | ModuleType::Qsm => {
             return Err(Error::new(
-                ErrorKind::InvalidInput,
+                ErrorKind::Unsupported,
                 format!(
-                    "the module in slot {} is a {module_type}, which has no channel '{}'",
-                    channel.slot, channel.name
+                    "the module in slot {slot} is a {module_type}; only QCM, QRM, QCM_RF, \
+                     QRM_RF and QTM modules are supported"
                 ),
             ));
         }
+    };
+    Ok(ChannelCounts {
+        complex_outputs,
+        real_outputs,
+        complex_inputs,
+        real_inputs,
+    })
+}
+
+/// Checks that a module of this type, with `counts` channels, has this one.
+fn check_has_channel(
+    module_type: ModuleType,
+    counts: &ChannelCounts,
+    channel: &Channel,
+) -> Result<()> {
+    let count = match channel.kind {
+        ChannelKind::ComplexOutput => counts.complex_outputs,
+        ChannelKind::RealOutput => counts.real_outputs,
+        ChannelKind::ComplexInput => counts.complex_inputs,
+        ChannelKind::RealInput => counts.real_inputs,
+        ChannelKind::DigitalOutput | ChannelKind::DigitalInput
+            if module_type == ModuleType::Qtm =>
+        {
+            QTM_CHANNEL_COUNT
+        }
+        // A baseband module has four markers, and an RF module two that are not its switches.
+        ChannelKind::DigitalOutput if is_rf(module_type) => 2,
+        ChannelKind::DigitalOutput => 4,
+        ChannelKind::DigitalInput => {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "'{}' is a digital input, which a QTM has; the module in slot {} is a \
+                     {module_type}",
+                    channel.name, channel.slot
+                ),
+            ));
+        }
+    };
+    if channel.index >= count {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "the module in slot {} is a {module_type}, which has no channel '{}'",
+                channel.slot, channel.name
+            ),
+        ));
     }
-    if let Some(measure) = channel_measure
-        && let Some(digital) = [channel, measure]
-            .into_iter()
-            .find(|channel| channel.kind == ChannelKind::DigitalOutput)
-    {
+    Ok(())
+}
+
+/// Checks that two channels of a module are an output and an input, which one sequencer takes.
+fn check_can_share_a_sequencer(channel: &Channel, measure: &Channel) -> Result<()> {
+    let digital = [channel, measure]
+        .into_iter()
+        .find(|channel| channel.kind == ChannelKind::DigitalOutput);
+    if let Some(digital) = digital {
         return Err(Error::new(
             ErrorKind::InvalidInput,
             format!(
@@ -530,17 +624,17 @@ fn check_channels(
             ),
         ));
     }
-    match channel_measure {
-        Some(measure) if is_output(measure) == is_output(channel) => Err(Error::new(
+    if is_output(measure) == is_output(channel) {
+        return Err(Error::new(
             ErrorKind::InvalidInput,
             format!(
                 "a port is wired to both '{}' and '{}', directly or through a mixer; it takes one \
                  output and one input at most",
                 channel.name, measure.name
             ),
-        )),
-        _ => Ok(()),
+        ));
     }
+    Ok(())
 }
 
 /// Refuses the options of a module and its channels that are not implemented.

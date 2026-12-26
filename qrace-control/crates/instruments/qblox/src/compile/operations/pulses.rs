@@ -10,7 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Each timed operation as what a sequencer does: pulses, long pulses played in parts, and\nacquisitions.
+//! Each timed operation as what a sequencer does: pulses, long pulses played in parts, and
+//! acquisitions.
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
@@ -19,10 +20,10 @@ use rfqontrol_schedule::{
 
 use super::super::instructions::{AcquisitionProtocol, CountThreshold};
 use super::super::program::MIN_TIME_BETWEEN_OPERATIONS;
-use super::super::stack::{SourcePulse, stack_pulses};
+use super::super::stack::{SourcePulse, StackedPulse, stack_pulses};
 use super::super::time::to_grid_time;
 use super::super::waveforms::Shape;
-use super::{Acquisition, ONE, Operation, OperationKind, Pulse, SCHEDULE_START, Timing};
+use super::{Acquisition, Operation, OperationKind, Pulse, SCHEDULE_START, Timing, UNIT_FACTOR};
 
 /// A square pulse this long, in nanoseconds, or longer is played as an offset.
 pub(super) const PULSE_STITCHING_DURATION: i64 = 100;
@@ -146,6 +147,24 @@ pub(super) fn get_stacked_pulses(
     port: &str,
     clock: &str,
 ) -> Result<Option<Vec<(i64, i64, usize, Vec<Operation>)>>> {
+    let pulses = get_source_pulses(timed_operations, port, clock)?;
+    let Some(stacked) = stack_pulses(&pulses, port, clock)? else {
+        return Ok(None);
+    };
+    let mut converted_pulses = Vec::with_capacity(stacked.len());
+    for pulse in stacked {
+        let (start, duration, converted) = convert_stacked(&pulse, port, clock)?;
+        converted_pulses.push((start, start + duration, pulse.index, converted));
+    }
+    Ok(Some(converted_pulses))
+}
+
+/// The pulses of the port and clock among operations, as what can be added to one another.
+fn get_source_pulses(
+    timed_operations: &[(usize, String, &TimedOperation, Complex64)],
+    port: &str,
+    clock: &str,
+) -> Result<Vec<SourcePulse>> {
     let mut pulses = Vec::new();
     for (index, name, timed, factor) in timed_operations {
         let shape = get_pulse_shape(&timed.operation, port, clock)
@@ -164,27 +183,29 @@ pub(super) fn get_stacked_pulses(
             phase,
         });
     }
-    let Some(stacked) = stack_pulses(&pulses, port, clock)? else {
-        return Ok(None);
-    };
-    let mut converted_pulses = Vec::with_capacity(stacked.len());
-    for pulse in stacked {
-        let name = format!(
-            "what plays on port '{port}' and clock '{clock}' from {} ns on, of pulses that overlap",
-            (pulse.timed.time * 1e9).round()
-        );
-        let (start, duration, mut converted) =
-            convert_timed(&pulse.timed, &name, port, clock, ONE)?;
-        if pulse.is_numerical {
-            for operation in &mut converted {
-                if let OperationKind::Pulse(played) = &mut operation.kind {
-                    played.name = "SimpleNumericalPulse";
-                }
+    Ok(pulses)
+}
+
+/// A stacked pulse as the sequencer's operations, with when it starts and how long it lasts.
+fn convert_stacked(
+    pulse: &StackedPulse,
+    port: &str,
+    clock: &str,
+) -> Result<(i64, i64, Vec<Operation>)> {
+    let name = format!(
+        "what plays on port '{port}' and clock '{clock}' from {} ns on, of pulses that overlap",
+        (pulse.timed.time * 1e9).round()
+    );
+    let (start, duration, mut converted) =
+        convert_timed(&pulse.timed, &name, port, clock, UNIT_FACTOR)?;
+    if pulse.is_numerical {
+        for operation in &mut converted {
+            if let OperationKind::Pulse(played) = &mut operation.kind {
+                played.name = "SimpleNumericalPulse";
             }
         }
-        converted_pulses.push((start, start + duration, pulse.index, converted));
     }
-    Ok(Some(converted_pulses))
+    Ok((start, duration, converted))
 }
 
 /// One operation of the schedule as the sequencer's, with when it starts and how long it
@@ -213,7 +234,7 @@ pub(super) fn convert_timed(
 }
 
 /// One operation of the schedule as the sequencer's operations, none if it is another's.
-pub(super) fn convert(
+fn convert(
     operation: &PulseOperation,
     port: &str,
     clock: &str,
@@ -222,17 +243,32 @@ pub(super) fn convert(
     duration_seconds: f64,
     factor: Complex64,
 ) -> Result<Vec<Operation>> {
-    let at = |time: i64, kind: OperationKind| Operation { time, kind };
-    let is_here = |operation_port: &str, operation_clock: &str| {
-        operation_port == port && operation_clock == clock
-    };
     // What plays a waveform is a pulse, or several for a long one.
     if let Some((name, shape, phase)) = get_pulse_shape(operation, port, clock)? {
         let shape = shape.scaled_by(factor);
         return convert_pulse(name, shape, phase, start, duration, duration_seconds);
     }
+    let acquisition = get_acquisition(operation, port, clock, duration, duration_seconds)?;
+    if let Some(acquisition) = acquisition {
+        let kind = OperationKind::Acquisition(acquisition);
+        return Ok(vec![Operation { time: start, kind }]);
+    }
+    convert_control(operation, port, clock, start, duration)
+}
+
+/// The acquisition of the sequencer that an operation of the schedule is, if it is one.
+fn get_acquisition(
+    operation: &PulseOperation,
+    port: &str,
+    clock: &str,
+    duration: i64,
+    duration_seconds: f64,
+) -> Result<Option<Acquisition>> {
+    let is_here = |operation_port: &str, operation_clock: &str| {
+        operation_port == port && operation_clock == clock
+    };
     // An acquisition that nothing is set about but how long it lasts.
-    let acquisition = |label: &str, protocol: AcquisitionProtocol| Acquisition {
+    let plain = |label: &str, protocol: AcquisitionProtocol| Acquisition {
         label: label.to_owned(),
         protocol,
         duration,
@@ -245,45 +281,8 @@ pub(super) fn convert(
         count_threshold: None,
         timing: Timing::default(),
     };
-    let acquire =
-        |acquisition: Acquisition| vec![at(start, OperationKind::Acquisition(acquisition))];
-    let operations = match operation {
-        PulseOperation::IdlePulse { .. } if clock == BASEBAND_CLOCK => {
-            vec![at(start, OperationKind::Idle)]
-        }
-        PulseOperation::VoltageOffset {
-            offset_path_i,
-            offset_path_q,
-            port,
-            clock,
-        } if is_here(port, clock) => {
-            let offset = OperationKind::Offset {
-                path_i: *offset_path_i,
-                path_q: *offset_path_q,
-            };
-            vec![at(start, offset)]
-        }
-        PulseOperation::ShiftClockPhase {
-            phase_shift,
-            clock: shifted,
-        } if shifted == clock => {
-            let shift = OperationKind::ShiftPhase {
-                degrees: *phase_shift,
-            };
-            vec![at(start, shift)]
-        }
-        PulseOperation::ResetClockPhase { clock: reset } if reset == clock => {
-            vec![at(start, OperationKind::ResetPhase)]
-        }
-        PulseOperation::SetClockFrequency {
-            clock: set,
-            frequency,
-        } if set == clock => {
-            let change = OperationKind::SetFrequency {
-                frequency: *frequency,
-            };
-            vec![at(start, change)]
-        }
+    // `..plain(..)` takes every field not named from a plain acquisition.
+    let acquisition = match operation {
         PulseOperation::IqIntegration {
             port,
             clock,
@@ -299,11 +298,11 @@ pub(super) fn convert(
             } else {
                 AcquisitionProtocol::SsbIntegrationComplex
             };
-            acquire(Acquisition {
+            Acquisition {
                 weights,
                 is_appended: !average_segment_repetitions,
-                ..acquisition(acq_label, protocol)
-            })
+                ..plain(acq_label, protocol)
+            }
         }
         PulseOperation::ThresholdedIqIntegration {
             port,
@@ -313,27 +312,18 @@ pub(super) fn convert(
             acq_threshold,
             average_segment_repetitions,
             ..
-        } if is_here(port, clock) => acquire(Acquisition {
+        } if is_here(port, clock) => Acquisition {
             rotation: *acq_rotation,
             threshold: *acq_threshold,
             is_appended: !average_segment_repetitions,
-            ..acquisition(acq_label, AcquisitionProtocol::ThresholdedIqIntegration)
-        }),
+            ..plain(acq_label, AcquisitionProtocol::ThresholdedIqIntegration)
+        },
         PulseOperation::Trace {
             port,
             clock,
             acq_label,
             ..
-        } if is_here(port, clock) => acquire(acquisition(acq_label, AcquisitionProtocol::Trace)),
-        PulseOperation::MarkerPulse {
-            port,
-            clock,
-            fine_start_delay,
-            fine_end_delay,
-            ..
-        } if is_here(port, clock) => {
-            get_marker_pulse(start, duration, *fine_start_delay, *fine_end_delay)?
-        }
+        } if is_here(port, clock) => plain(acq_label, AcquisitionProtocol::Trace),
         PulseOperation::TriggerCount {
             port,
             clock,
@@ -342,19 +332,11 @@ pub(super) fn convert(
             fine_start_delay,
             fine_end_delay,
             ..
-        } if is_here(port, clock) => {
-            let is_appended = !average_segment_repetitions;
-            let count = get_count(
-                acq_label,
-                duration,
-                duration_seconds,
-                is_appended,
-                false,
-                None,
-                (*fine_start_delay, *fine_end_delay),
-            );
-            vec![at(start, count)]
-        }
+        } if is_here(port, clock) => Acquisition {
+            is_appended: !average_segment_repetitions,
+            timing: get_count_timing(*fine_start_delay, *fine_end_delay),
+            ..plain(acq_label, AcquisitionProtocol::TriggerCount)
+        },
         PulseOperation::TriggerCountDistribution {
             port,
             clock,
@@ -362,18 +344,11 @@ pub(super) fn convert(
             fine_start_delay,
             fine_end_delay,
             ..
-        } if is_here(port, clock) => {
-            let count = get_count(
-                acq_label,
-                duration,
-                duration_seconds,
-                false,
-                true,
-                None,
-                (*fine_start_delay, *fine_end_delay),
-            );
-            vec![at(start, count)]
-        }
+        } if is_here(port, clock) => Acquisition {
+            is_distribution: true,
+            timing: get_count_timing(*fine_start_delay, *fine_end_delay),
+            ..plain(acq_label, AcquisitionProtocol::TriggerCount)
+        },
         PulseOperation::ThresholdedTriggerCount {
             port,
             clock,
@@ -382,25 +357,14 @@ pub(super) fn convert(
             feedback_trigger_condition,
             average_segment_repetitions,
             ..
-        } if is_here(port, clock) => {
-            let count_threshold = CountThreshold {
+        } if is_here(port, clock) => Acquisition {
+            is_appended: !average_segment_repetitions,
+            count_threshold: Some(CountThreshold {
                 threshold: *threshold,
                 condition: *feedback_trigger_condition,
-            };
-            let count = get_count(
-                acq_label,
-                duration,
-                duration_seconds,
-                !average_segment_repetitions,
-                false,
-                Some(count_threshold),
-                (0.0, 0.0),
-            );
-            vec![at(start, count)]
-        }
-        PulseOperation::Timestamp { port, clock } if is_here(port, clock) => {
-            vec![at(start, OperationKind::Timestamp)]
-        }
+            }),
+            ..plain(acq_label, AcquisitionProtocol::ThresholdedTriggerCount)
+        },
         PulseOperation::Timetag {
             port,
             clock,
@@ -412,24 +376,17 @@ pub(super) fn convert(
             fine_start_delay,
             fine_end_delay,
             ..
-        } if is_here(port, clock) => {
-            let timing = Timing {
+        } if is_here(port, clock) => Acquisition {
+            is_appended: !average_segment_repetitions,
+            timing: Timing {
                 fine_start_delay: *fine_start_delay,
                 fine_end_delay: *fine_end_delay,
                 time_source: Some(*time_source),
                 time_ref: Some(*time_ref),
                 time_ref_port: time_ref_port.clone(),
-            };
-            let timetag = get_timetag(
-                acq_label,
-                AcquisitionProtocol::Timetag,
-                duration,
-                duration_seconds,
-                !average_segment_repetitions,
-                timing,
-            );
-            vec![at(start, timetag)]
-        }
+            },
+            ..plain(acq_label, AcquisitionProtocol::Timetag)
+        },
         PulseOperation::TimetagTrace {
             port,
             clock,
@@ -439,24 +396,83 @@ pub(super) fn convert(
             fine_start_delay,
             fine_end_delay,
             ..
-        } if is_here(port, clock) => {
+        } if is_here(port, clock) => Acquisition {
+            is_appended: true,
             // Every trigger of the window is recorded, from the first on.
-            let timing = Timing {
+            timing: Timing {
                 fine_start_delay: *fine_start_delay,
                 fine_end_delay: *fine_end_delay,
                 time_source: Some(TimeSource::First),
                 time_ref: Some(*time_ref),
                 time_ref_port: time_ref_port.clone(),
-            };
-            let timetag = get_timetag(
-                acq_label,
-                AcquisitionProtocol::TimetagTrace,
-                duration,
-                duration_seconds,
-                true,
-                timing,
-            );
-            vec![at(start, timetag)]
+            },
+            ..plain(acq_label, AcquisitionProtocol::TimetagTrace)
+        },
+        _ => return Ok(None),
+    };
+    Ok(Some(acquisition))
+}
+
+/// The timing of a count of triggers, of which only the edges of its window are finer.
+fn get_count_timing(fine_start_delay: f64, fine_end_delay: f64) -> Timing {
+    Timing {
+        fine_start_delay,
+        fine_end_delay,
+        ..Timing::default()
+    }
+}
+
+/// What an operation that neither plays nor acquires is, none if it is another's.
+fn convert_control(
+    operation: &PulseOperation,
+    port: &str,
+    clock: &str,
+    start: i64,
+    duration: i64,
+) -> Result<Vec<Operation>> {
+    let at_start = |kind: OperationKind| vec![Operation { time: start, kind }];
+    let is_here = |operation_port: &str, operation_clock: &str| {
+        operation_port == port && operation_clock == clock
+    };
+    let operations = match operation {
+        PulseOperation::IdlePulse { .. } if clock == BASEBAND_CLOCK => {
+            at_start(OperationKind::Idle)
+        }
+        PulseOperation::VoltageOffset {
+            offset_path_i,
+            offset_path_q,
+            port,
+            clock,
+        } if is_here(port, clock) => at_start(OperationKind::Offset {
+            path_i: *offset_path_i,
+            path_q: *offset_path_q,
+        }),
+        PulseOperation::ShiftClockPhase {
+            phase_shift,
+            clock: shifted,
+        } if shifted == clock => at_start(OperationKind::ShiftPhase {
+            degrees: *phase_shift,
+        }),
+        PulseOperation::ResetClockPhase { clock: reset } if reset == clock => {
+            at_start(OperationKind::ResetPhase)
+        }
+        PulseOperation::SetClockFrequency {
+            clock: set,
+            frequency,
+        } if set == clock => at_start(OperationKind::SetFrequency {
+            frequency: *frequency,
+        }),
+        PulseOperation::MarkerPulse {
+            port,
+            clock,
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        } if is_here(port, clock) => {
+            get_marker_pulse(start, duration, *fine_start_delay, *fine_end_delay)?
+        }
+        PulseOperation::Timestamp { port, clock } if is_here(port, clock) => {
+            at_start(OperationKind::Timestamp)
         }
         _ => Vec::new(),
     };
@@ -568,66 +584,8 @@ fn get_marker_pulse(
     ])
 }
 
-/// A count of the triggers on an input.
-pub(super) fn get_count(
-    label: &str,
-    duration: i64,
-    duration_seconds: f64,
-    is_appended: bool,
-    is_distribution: bool,
-    count_threshold: Option<CountThreshold>,
-    fine_delays: (f64, f64),
-) -> OperationKind {
-    let protocol = if count_threshold.is_some() {
-        AcquisitionProtocol::ThresholdedTriggerCount
-    } else {
-        AcquisitionProtocol::TriggerCount
-    };
-    OperationKind::Acquisition(Acquisition {
-        label: label.to_owned(),
-        protocol,
-        duration,
-        duration_seconds,
-        weights: None,
-        rotation: 0.0,
-        threshold: 0.0,
-        is_appended,
-        is_distribution,
-        count_threshold,
-        timing: Timing {
-            fine_start_delay: fine_delays.0,
-            fine_end_delay: fine_delays.1,
-            ..Timing::default()
-        },
-    })
-}
-
-/// An acquisition of the times of triggers.
-pub(super) fn get_timetag(
-    label: &str,
-    protocol: AcquisitionProtocol,
-    duration: i64,
-    duration_seconds: f64,
-    is_appended: bool,
-    timing: Timing,
-) -> OperationKind {
-    OperationKind::Acquisition(Acquisition {
-        label: label.to_owned(),
-        protocol,
-        duration,
-        duration_seconds,
-        weights: None,
-        rotation: 0.0,
-        threshold: 0.0,
-        is_appended,
-        is_distribution: false,
-        count_threshold: None,
-        timing,
-    })
-}
-
 /// A long square pulse as an offset that is held, and a pulse over its last 4 ns.
-pub(super) fn get_long_square_pulse(
+fn get_long_square_pulse(
     amplitude: Complex64,
     phase: f64,
     start: i64,
@@ -675,13 +633,7 @@ pub(super) fn get_long_square_pulse(
 
 /// A long ramp as ramps of [`RAMP_STITCHING_DURATION`], each from nothing, on an offset that
 /// a register steps up from one to the next, and a last ramp of what is left.
-///
-pub(super) fn get_long_ramp_pulse(
-    amplitude: f64,
-    phase: f64,
-    start: i64,
-    duration: i64,
-) -> Vec<Operation> {
+fn get_long_ramp_pulse(amplitude: f64, phase: f64, start: i64, duration: i64) -> Vec<Operation> {
     let at = |time: i64, kind: OperationKind| Operation { time, kind };
     let get_ramp = |duration: i64, amplitude: f64| {
         OperationKind::Pulse(Pulse {
@@ -699,6 +651,7 @@ pub(super) fn get_long_ramp_pulse(
     let rest_amplitude = rest as f64 / duration as f64 * amplitude;
     let rest_start = start + whole_parts * RAMP_STITCHING_DURATION;
     let part_end = start + RAMP_STITCHING_DURATION;
+    // A variable is named by when the ramp that has it starts.
     let variable = start;
 
     let mut operations = Vec::new();

@@ -48,30 +48,7 @@ pub(crate) fn get_module_settings(
 ) -> Result<ModuleSettings> {
     let mut settings = ModuleSettings::default();
     for sequencer in sequencers {
-        let key = get_port_clock(&sequencer.port, &sequencer.clock);
-        let output = (sequencer.channel.kind == ChannelKind::ComplexOutput)
-            .then_some(sequencer.channel.index);
-
-        if let Some(lo_freq) = options
-            .modulation_frequencies
-            .get(&key)
-            .and_then(|frequencies| frequencies.lo_freq)
-            && is_rf(module_type)
-        {
-            set_lo_frequency(&mut settings, sequencer.channel.index, lo_freq)?;
-        }
-        if let Some(corrections) = options.mixer_corrections.get(&key) {
-            set_mixer_corrections(&mut settings, module_type, output, corrections, &key)?;
-        }
-        if let Some(gain) = options.input_gain.get(&key) {
-            set_input_gain(&mut settings, module_type, sequencer, *gain, &key)?;
-        }
-        if let Some(attenuation) = options.output_att.get(&key) {
-            set_output_attenuation(&mut settings, module_type, output, *attenuation, &key)?;
-        }
-        if let Some(attenuation) = options.input_att.get(&key) {
-            set_input_attenuation(&mut settings, module_type, *attenuation, &key)?;
-        }
+        apply_options(&mut settings, module_type, sequencer, options)?;
     }
     // Another port and clock on the output may have given the offsets.
     check_calibrated_have_no_offsets(&settings)?;
@@ -86,76 +63,23 @@ pub(crate) fn get_local_oscillator_frequencies(
     options: &HardwareOptions,
     clocks: &BTreeMap<String, f64>,
 ) -> Result<BTreeMap<String, f64>> {
-    let get_error = |message: String| Error::new(ErrorKind::InvalidInput, message);
     // The frequency of each oscillator, and the port and clock that says so.
     let mut frequencies: BTreeMap<String, (f64, String)> = BTreeMap::new();
+    // The oscillators a port and clock says nothing about, with the first that does not.
     let mut unset: BTreeMap<&str, String> = BTreeMap::new();
     for sequencer in sequencers {
         let Some(oscillator) = &sequencer.local_oscillator else {
             continue;
         };
         let key = get_port_clock(&sequencer.port, &sequencer.clock);
-        let Some(clock_frequency) = clocks.get(&sequencer.clock).copied() else {
-            return Err(get_error(format!(
-                "'{key}' is wired through the local oscillator '{oscillator}', and the clock \
-                 '{}' has no frequency in the schedule",
-                sequencer.clock
-            )));
+        let Some(frequency) = get_wired_frequency(sequencer, oscillator, options, clocks, &key)?
+        else {
+            unset.entry(oscillator).or_insert(key);
+            continue;
         };
-        let clock_frequency = get_downconverted(sequencer, clock_frequency, &key)?;
-        let given = options.modulation_frequencies.get(&key);
-        let lo_freq = given.and_then(|frequencies| frequencies.lo_freq);
-        let interm_freq = given.and_then(|frequencies| frequencies.interm_freq);
-        // Without mixing, the oscillator is at the clock's frequency, whatever 'lo_freq' says.
-        if !sequencer.mix_lo && interm_freq.is_none() {
-            return Err(get_error(format!(
-                "'{key}' has 'mix_lo: false' and no 'interm_freq' in 'modulation_frequencies', \
-                 which it then needs"
-            )));
-        }
-        let frequency = match (lo_freq, interm_freq) {
-            _ if !sequencer.mix_lo => clock_frequency,
-            (None, None) => {
-                unset.entry(oscillator).or_insert(key);
-                continue;
-            }
-            (Some(lo_freq), Some(interm_freq)) => {
-                if !is_close(lo_freq + interm_freq, clock_frequency) {
-                    return Err(get_error(format!(
-                        "'{key}' has a local oscillator at {lo_freq} Hz and an 'interm_freq' \
-                         of {interm_freq} Hz, which do not add up to its clock's \
-                         {clock_frequency} Hz"
-                    )));
-                }
-                lo_freq
-            }
-            (Some(lo_freq), None) => lo_freq,
-            (None, Some(interm_freq)) => clock_frequency - interm_freq,
-        };
-        match frequencies.get(oscillator) {
-            Some((other, other_key)) if !is_close(*other, frequency) => {
-                return Err(get_error(format!(
-                    "'{other_key}' puts the local oscillator '{oscillator}' at {other} Hz and \
-                     '{key}' at {frequency} Hz; the ports wired through one oscillator share \
-                     its frequency"
-                )));
-            }
-            Some(_) => {}
-            None => {
-                frequencies.insert(oscillator.clone(), (frequency, key));
-            }
-        }
+        add_oscillator_frequency(&mut frequencies, oscillator, frequency, key)?;
     }
-    if let Some((oscillator, key)) = unset
-        .iter()
-        .find(|(oscillator, _)| !frequencies.contains_key(**oscillator))
-    {
-        return Err(get_error(format!(
-            "'{key}' is wired through the local oscillator '{oscillator}', and no port and \
-             clock on it has a 'lo_freq' or an 'interm_freq' in 'modulation_frequencies'; one \
-             of them is needed to reach the clock's frequency"
-        )));
-    }
+    check_all_are_set(&unset, &frequencies)?;
     Ok(frequencies
         .into_iter()
         .map(|(oscillator, (frequency, _))| (oscillator, frequency))
@@ -185,54 +109,201 @@ pub(crate) fn assign_frequencies(
         });
     };
 
-    let lo_frequency = sequencer
-        .local_oscillator
-        .as_ref()
-        .and_then(|oscillator| lo_frequencies.get(oscillator));
-    if let Some(lo_frequency) = lo_frequency {
-        let clock_frequency = get_downconverted(sequencer, clock_frequency, &key)?;
-        // The mixer adds the frequency of its oscillator to that of the sequencer. Without
-        // mixing, the oscillator is at the clock's frequency and the sequencer keeps its own.
-        let interm_freq = match interm_freq {
-            Some(interm_freq) if !sequencer.mix_lo => interm_freq,
-            _ => clock_frequency - lo_frequency,
-        };
-        check_nco_frequency(interm_freq, &key)?;
-        return Ok(Modulation {
-            nco_en,
-            modulation_freq: Some(interm_freq),
-        });
-    }
+    // The frequency of the oscillator outside the clusters that the port is wired through.
+    let outside_frequency = match &sequencer.local_oscillator {
+        Some(oscillator) => lo_frequencies.get(oscillator).copied(),
+        None => None,
+    };
+    let modulation_freq = if let Some(lo_frequency) = outside_frequency {
+        let frequency =
+            get_mixed_frequency(sequencer, clock_frequency, lo_frequency, interm_freq, &key)?;
+        Some(frequency)
+    } else if !is_rf(sequencer.module_type) {
+        get_baseband_frequency(clock_frequency, interm_freq, &key)?
+    } else {
+        let frequency = tune_rf_output(
+            sequencer,
+            clock_frequency,
+            interm_freq,
+            module_settings,
+            &key,
+        )?;
+        Some(frequency)
+    };
+    Ok(Modulation {
+        nco_en,
+        modulation_freq,
+    })
+}
 
-    if !is_rf(sequencer.module_type) {
-        // A baseband module has no local oscillator: its sequencer makes the whole frequency.
-        if !nco_en {
-            return Ok(Modulation {
-                nco_en,
-                modulation_freq: interm_freq,
-            });
-        }
-        if let Some(interm_freq) = interm_freq
-            && !is_close(interm_freq, clock_frequency)
-        {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "'{key}' has an 'interm_freq' of {interm_freq} Hz and its clock is at \
-                     {clock_frequency} Hz; on a module without a local oscillator the two are \
-                     the same, or 'interm_freq' is zero or left out"
-                ),
-            ));
-        }
-        check_nco_frequency(clock_frequency, &key)?;
-        return Ok(Modulation {
-            nco_en,
-            modulation_freq: Some(clock_frequency),
-        });
-    }
+/// Applies the hardware options of one sequencer's port and clock to its module's settings.
+fn apply_options(
+    settings: &mut ModuleSettings,
+    module_type: ModuleType,
+    sequencer: &Sequencer,
+    options: &HardwareOptions,
+) -> Result<()> {
+    let key = get_port_clock(&sequencer.port, &sequencer.clock);
+    let output =
+        (sequencer.channel.kind == ChannelKind::ComplexOutput).then_some(sequencer.channel.index);
 
-    // An RF module mixes with its oscillator whatever 'mix_lo' says.
-    let clock_frequency = get_downconverted(sequencer, clock_frequency, &key)?;
+    let frequencies = options.modulation_frequencies.get(&key);
+    if let Some(lo_freq) = frequencies.and_then(|frequencies| frequencies.lo_freq)
+        && is_rf(module_type)
+    {
+        set_lo_frequency(settings, sequencer.channel.index, lo_freq)?;
+    }
+    if let Some(corrections) = options.mixer_corrections.get(&key) {
+        set_mixer_corrections(settings, module_type, output, corrections, &key)?;
+    }
+    if let Some(gain) = options.input_gain.get(&key) {
+        set_input_gain(settings, module_type, sequencer, *gain, &key)?;
+    }
+    if let Some(attenuation) = options.output_att.get(&key) {
+        set_output_attenuation(settings, module_type, output, *attenuation, &key)?;
+    }
+    if let Some(attenuation) = options.input_att.get(&key) {
+        set_input_attenuation(settings, module_type, *attenuation, &key)?;
+    }
+    Ok(())
+}
+
+/// The frequency a port and clock puts its local oscillator outside the clusters at, or
+/// `None` if its `modulation_frequencies` say nothing about it.
+fn get_wired_frequency(
+    sequencer: &Sequencer,
+    oscillator: &str,
+    options: &HardwareOptions,
+    clocks: &BTreeMap<String, f64>,
+    key: &str,
+) -> Result<Option<f64>> {
+    let Some(clock_frequency) = clocks.get(&sequencer.clock).copied() else {
+        return Err(get_frequency_error(format!(
+            "'{key}' is wired through the local oscillator '{oscillator}', and the clock \
+             '{}' has no frequency in the schedule",
+            sequencer.clock
+        )));
+    };
+    let clock_frequency = get_downconverted(sequencer, clock_frequency, key)?;
+    let given = options.modulation_frequencies.get(key);
+    let lo_freq = given.and_then(|frequencies| frequencies.lo_freq);
+    let interm_freq = given.and_then(|frequencies| frequencies.interm_freq);
+    // Without mixing, the oscillator is at the clock's frequency, whatever 'lo_freq' says.
+    if !sequencer.mix_lo {
+        if interm_freq.is_none() {
+            return Err(get_frequency_error(format!(
+                "'{key}' has 'mix_lo: false' and no 'interm_freq' in 'modulation_frequencies', \
+                 which it then needs"
+            )));
+        }
+        return Ok(Some(clock_frequency));
+    }
+    match (lo_freq, interm_freq) {
+        (None, None) => Ok(None),
+        (Some(lo_freq), Some(interm_freq)) => {
+            check_adds_up(lo_freq, interm_freq, clock_frequency, key)?;
+            Ok(Some(lo_freq))
+        }
+        (Some(lo_freq), None) => Ok(Some(lo_freq)),
+        (None, Some(interm_freq)) => Ok(Some(clock_frequency - interm_freq)),
+    }
+}
+
+/// Notes the frequency of an oscillator, which all on it have to agree on.
+fn add_oscillator_frequency(
+    frequencies: &mut BTreeMap<String, (f64, String)>,
+    oscillator: &str,
+    frequency: f64,
+    key: String,
+) -> Result<()> {
+    match frequencies.get(oscillator) {
+        Some((other, other_key)) if !is_close(*other, frequency) => {
+            Err(get_frequency_error(format!(
+                "'{other_key}' puts the local oscillator '{oscillator}' at {other} Hz and \
+                 '{key}' at {frequency} Hz; the ports wired through one oscillator share \
+                 its frequency"
+            )))
+        }
+        Some(_) => Ok(()),
+        None => {
+            frequencies.insert(oscillator.to_owned(), (frequency, key));
+            Ok(())
+        }
+    }
+}
+
+/// Checks that every oscillator that some port and clock says nothing about has a frequency
+/// from another.
+fn check_all_are_set(
+    unset: &BTreeMap<&str, String>,
+    frequencies: &BTreeMap<String, (f64, String)>,
+) -> Result<()> {
+    for (oscillator, key) in unset {
+        if !frequencies.contains_key(*oscillator) {
+            return Err(get_frequency_error(format!(
+                "'{key}' is wired through the local oscillator '{oscillator}', and no port and \
+                 clock on it has a 'lo_freq' or an 'interm_freq' in 'modulation_frequencies'; one \
+                 of them is needed to reach the clock's frequency"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The frequency of a sequencer whose port is wired through an oscillator outside the
+/// clusters, which is at `lo_frequency`.
+fn get_mixed_frequency(
+    sequencer: &Sequencer,
+    clock_frequency: f64,
+    lo_frequency: f64,
+    interm_freq: Option<f64>,
+    key: &str,
+) -> Result<f64> {
+    let clock_frequency = get_downconverted(sequencer, clock_frequency, key)?;
+    // The mixer adds the frequency of its oscillator to that of the sequencer. Without
+    // mixing, the oscillator is at the clock's frequency and the sequencer keeps its own.
+    let interm_freq = match interm_freq {
+        Some(interm_freq) if !sequencer.mix_lo => interm_freq,
+        _ => clock_frequency - lo_frequency,
+    };
+    check_nco_frequency(interm_freq, key)?;
+    Ok(interm_freq)
+}
+
+/// The frequency of a sequencer of a baseband module, which has no local oscillator: its
+/// sequencer makes the whole frequency. An `interm_freq` of zero is kept as it is.
+fn get_baseband_frequency(
+    clock_frequency: f64,
+    interm_freq: Option<f64>,
+    key: &str,
+) -> Result<Option<f64>> {
+    if interm_freq == Some(0.0) {
+        return Ok(interm_freq);
+    }
+    if let Some(interm_freq) = interm_freq
+        && !is_close(interm_freq, clock_frequency)
+    {
+        return Err(get_frequency_error(format!(
+            "'{key}' has an 'interm_freq' of {interm_freq} Hz and its clock is at \
+             {clock_frequency} Hz; on a module without a local oscillator the two are \
+             the same, or 'interm_freq' is zero or left out"
+        )));
+    }
+    check_nco_frequency(clock_frequency, key)?;
+    Ok(Some(clock_frequency))
+}
+
+/// Sets the local oscillator of an RF module's output, and returns the frequency the
+/// sequencer modulates at beside it. An RF module mixes with its oscillator whatever
+/// 'mix_lo' says.
+fn tune_rf_output(
+    sequencer: &Sequencer,
+    clock_frequency: f64,
+    interm_freq: Option<f64>,
+    module_settings: &mut ModuleSettings,
+    key: &str,
+) -> Result<f64> {
+    let clock_frequency = get_downconverted(sequencer, clock_frequency, key)?;
     let output = sequencer.channel.index;
     let lo_freq = if output == 0 {
         module_settings.lo0_freq
@@ -241,35 +312,32 @@ pub(crate) fn assign_frequencies(
     };
     let (lo_freq, interm_freq) = match (lo_freq, interm_freq) {
         (None, None) => {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "'{key}' has neither 'lo_freq' nor 'interm_freq' in 'modulation_frequencies'; \
-                     one of them is needed to reach its clock's {clock_frequency} Hz"
-                ),
-            ));
+            return Err(get_frequency_error(format!(
+                "'{key}' has neither 'lo_freq' nor 'interm_freq' in 'modulation_frequencies'; \
+                 one of them is needed to reach its clock's {clock_frequency} Hz"
+            )));
         }
         (Some(lo_freq), Some(interm_freq)) => {
-            if !is_close(lo_freq + interm_freq, clock_frequency) {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "'{key}' has a local oscillator at {lo_freq} Hz and an 'interm_freq' of \
-                         {interm_freq} Hz, which do not add up to its clock's {clock_frequency} Hz"
-                    ),
-                ));
-            }
+            check_adds_up(lo_freq, interm_freq, clock_frequency, key)?;
             (lo_freq, interm_freq)
         }
         (None, Some(interm_freq)) => (clock_frequency - interm_freq, interm_freq),
         (Some(lo_freq), None) => (lo_freq, clock_frequency - lo_freq),
     };
-    check_nco_frequency(interm_freq, &key)?;
+    check_nco_frequency(interm_freq, key)?;
     set_lo_frequency(module_settings, output, lo_freq)?;
-    Ok(Modulation {
-        nco_en,
-        modulation_freq: Some(interm_freq),
-    })
+    Ok(interm_freq)
+}
+
+/// Checks that a local oscillator and an intermediate frequency make the clock's.
+fn check_adds_up(lo_freq: f64, interm_freq: f64, clock_frequency: f64, key: &str) -> Result<()> {
+    if !is_close(lo_freq + interm_freq, clock_frequency) {
+        return Err(get_frequency_error(format!(
+            "'{key}' has a local oscillator at {lo_freq} Hz and an 'interm_freq' of \
+             {interm_freq} Hz, which do not add up to its clock's {clock_frequency} Hz"
+        )));
+    }
+    Ok(())
 }
 
 /// Applies the `mixer_corrections` of a port and clock: its calibration and DC offsets.
@@ -554,6 +622,8 @@ fn set_lo_frequency(settings: &mut ModuleSettings, output: u32, frequency: f64) 
     }
 }
 
+/// Sets a setting that ports may share, or fails if one of them gave another value. It works
+/// on any `T` that can be compared, copied and printed.
 fn set_unique<T: PartialEq + Copy + Display>(
     setting: &mut Option<T>,
     value: T,
@@ -582,6 +652,11 @@ fn get_whole_decibels(attenuation: f64, option: &str, key: &str) -> Result<i64> 
     }
     #[allow(clippy::cast_possible_truncation)] // Whole and small: checked above.
     Ok(attenuation as i64)
+}
+
+/// An `InvalidInput` error about the frequencies of the hardware options.
+fn get_frequency_error(message: String) -> Error {
+    Error::new(ErrorKind::InvalidInput, message)
 }
 
 fn get_option_error(option: &str, key: &str, takes: &str) -> Error {

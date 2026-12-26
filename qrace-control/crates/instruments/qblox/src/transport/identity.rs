@@ -87,9 +87,7 @@ pub(crate) fn parse_identity(idn: &str) -> Result<Identity> {
         manufacturer: fields[0].to_owned(),
         model: fields[1].to_owned(),
         serial: (fields.len() > 3).then(|| fields[2].to_owned()),
-        firmware_version: FIRMWARE_VERSION_KEYS
-            .iter()
-            .find_map(|key| build.get(key).map(|version| (*version).to_owned())),
+        firmware_version: get_firmware_version(&build),
         scpi_version: get_scpi_version(&build)?,
     })
 }
@@ -137,10 +135,12 @@ pub(crate) fn parse_modules(description: &[u8]) -> Result<BTreeMap<u32, Module>>
         return Ok(BTreeMap::new());
     };
 
-    modules
-        .iter()
-        .map(|(slot, module)| parse_module(slot, module).map(|module| (module.slot, module)))
-        .collect()
+    let mut parsed = BTreeMap::new();
+    for (slot, module) in modules {
+        let module = parse_module(slot, module)?;
+        parsed.insert(module.slot, module);
+    }
+    Ok(parsed)
 }
 
 fn get_build_data(field: &str) -> BTreeMap<&str, &str> {
@@ -150,24 +150,37 @@ fn get_build_data(field: &str) -> BTreeMap<&str, &str> {
         .collect()
 }
 
+/// The firmware's version, under the first of its keys that is there.
+fn get_firmware_version(build: &BTreeMap<&str, &str>) -> Option<String> {
+    for key in FIRMWARE_VERSION_KEYS {
+        if let Some(version) = build.get(key) {
+            return Some((*version).to_owned());
+        }
+    }
+    None
+}
+
 fn get_scpi_version(build: &BTreeMap<&str, &str>) -> Result<ScpiVersion> {
     let Some(version) = build.get(SCPI_VERSION_KEY) else {
         return Ok(LEGACY_SCPI_VERSION);
     };
-    version
-        .split_once('.')
-        .and_then(|(major, minor)| {
-            Some(ScpiVersion {
-                major: major.parse().ok()?,
-                minor: minor.parse().ok()?,
-            })
-        })
-        .ok_or_else(|| {
-            Error::new(
-                ErrorKind::Protocol,
-                format!("'{version}' is not a SCPI version"),
-            )
-        })
+    let Some(scpi_version) = parse_scpi_version(version) else {
+        return Err(Error::new(
+            ErrorKind::Protocol,
+            format!("'{version}' is not a SCPI version"),
+        ));
+    };
+    Ok(scpi_version)
+}
+
+/// Reads `major.minor`, or `None` for anything else.
+fn parse_scpi_version(version: &str) -> Option<ScpiVersion> {
+    // Each `?` returns `None` from the function if there is nothing to unwrap.
+    let (major, minor) = version.split_once('.')?;
+    Some(ScpiVersion {
+        major: major.parse().ok()?,
+        minor: minor.parse().ok()?,
+    })
 }
 
 fn get_normalized_model(model: &str) -> String {

@@ -10,7 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Conditionals, loops and stepped pulses, and the checks that nothing else is played while\none of them is.
+//! Conditionals, loops and stepped pulses, and the checks that nothing else is played while
+//! one of them is.
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::{
@@ -22,7 +23,7 @@ use super::super::program::MIN_TIME_BETWEEN_OPERATIONS;
 use super::super::stepped::{MAX_STEPPED_PASSES, Step};
 use super::super::time::to_grid_time;
 use super::pulses::{RAMP_STITCHING_DURATION, convert_timed, get_pulse_shape, get_stacked_pulses};
-use super::{ONE, Operation, OperationKind, SCHEDULE_START, sort_operations};
+use super::{Operation, OperationKind, SCHEDULE_START, UNIT_FACTOR, sort_operations};
 
 /// A `ConditionalOperation` as the sequencer's operations, with when it starts and when it is
 /// over. Nothing if its port and clock play none of it. `index` is its place in what it is in.
@@ -44,15 +45,38 @@ pub(super) fn get_conditional(
     else {
         return Ok(None);
     };
+    let body = get_conditional_body(inner_operations, index, name, port, clock)?;
+    if body.is_empty() {
+        // Another port and clock play it.
+        return Ok(None);
+    }
+    let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
+    let duration = to_grid_time(
+        get_duration(&timed.operation),
+        &format!("the duration of {name}"),
+    )?;
     let labels = std::iter::once(feedback_trigger_label).chain(other_feedback_trigger_labels);
-    let inside: Vec<(usize, String, &TimedOperation, Complex64)> = inner_operations
-        .iter()
-        .enumerate()
-        .map(|(inner_index, inner)| {
-            let inner_name = format!("operation {inner_index} of {name}");
-            (index, inner_name, inner, ONE)
-        })
-        .collect();
+    let begin = OperationKind::ConditionalBegin {
+        mask: feedback.get_mask(labels),
+        operator: *feedback_trigger_operator,
+    };
+    let operations = enclose_in_conditional(begin, body, start, duration);
+    Ok(Some((start, start + duration, operations)))
+}
+
+/// What the port and clock play of the operations of a conditional.
+fn get_conditional_body(
+    inner_operations: &[TimedOperation],
+    index: usize,
+    name: &str,
+    port: &str,
+    clock: &str,
+) -> Result<Vec<Operation>> {
+    let mut inside: Vec<(usize, String, &TimedOperation, Complex64)> = Vec::new();
+    for (inner_index, inner) in inner_operations.iter().enumerate() {
+        let inner_name = format!("operation {inner_index} of {name}");
+        inside.push((index, inner_name, inner, UNIT_FACTOR));
+    }
     // The pulses of a conditional that overlap are added to one another.
     let stacked = get_stacked_pulses(&inside, port, clock)?;
     let mut body = Vec::new();
@@ -60,7 +84,7 @@ pub(super) fn get_conditional(
         if stacked.is_some() && get_pulse_shape(&inner.operation, port, clock)?.is_some() {
             continue;
         }
-        let (_, _, converted) = convert_timed(inner, inner_name, port, clock, ONE)?;
+        let (_, _, converted) = convert_timed(inner, inner_name, port, clock, UNIT_FACTOR)?;
         if has_repeat(&converted) {
             return Err(Error::new(
                 ErrorKind::Unsupported,
@@ -76,22 +100,20 @@ pub(super) fn get_conditional(
     for (_, _, _, converted) in stacked.into_iter().flatten() {
         body.extend(converted);
     }
-    if body.is_empty() {
-        // Another port and clock play it.
-        return Ok(None);
-    }
-    let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
-    let duration = to_grid_time(
-        get_duration(&timed.operation),
-        &format!("the duration of {name}"),
-    )?;
+    Ok(body)
+}
+
+/// The body of a conditional, between what starts and what ends it.
+fn enclose_in_conditional(
+    begin: OperationKind,
+    body: Vec<Operation>,
+    start: i64,
+    duration: i64,
+) -> Vec<Operation> {
     let mut operations = Vec::with_capacity(body.len() + 2);
     operations.push(Operation {
         time: start,
-        kind: OperationKind::ConditionalBegin {
-            mask: feedback.get_mask(labels),
-            operator: *feedback_trigger_operator,
-        },
+        kind: begin,
     });
     operations.extend(body);
     // The last nanoseconds are those the sequencer ends the condition in.
@@ -99,7 +121,7 @@ pub(super) fn get_conditional(
         time: start + duration - MIN_TIME_BETWEEN_OPERATIONS,
         kind: OperationKind::ConditionalEnd,
     });
-    Ok(Some((start, start + duration, operations)))
+    operations
 }
 
 /// A `LoopOperation` as the sequencer's operations: a loop around what its first pass does on
@@ -120,68 +142,199 @@ pub(super) fn get_loop(
     else {
         return Ok((0, 0, Vec::new()));
     };
+    let (start, pass, end) = get_loop_times(timed, *pass_duration, name)?;
+
+    let mut pass_body = get_pass_body(inner_operations, *repetitions, name, port, clock, feedback)?;
+    add_pass_latch_resets(&mut pass_body, feedback, port, clock, name, start + pass)?;
+    check_pass_body(&pass_body, inner_operations, port, clock, name)?;
+    let mut body = pass_body.level.operations;
+    let is_idle = body
+        .iter()
+        .all(|operation| matches!(operation.kind, OperationKind::Idle));
+    if is_idle {
+        return Ok((start, end, Vec::new()));
+    }
+    // A delay that steps comes after what else is at its time.
+    body.extend(pass_body.waits);
+
+    let begin = OperationKind::RepeatBegin {
+        repetitions: *repetitions,
+        is_swept: false,
+        steps: pass_body.steps,
+    };
+    let operations = enclose_in_repeat(begin, body, start, pass);
+    Ok((start, end, operations))
+}
+
+/// When a loop starts, how long a pass of it lasts, and when its last pass ends.
+fn get_loop_times(
+    timed: &TimedOperation,
+    pass_duration: f64,
+    name: &str,
+) -> Result<(i64, i64, i64)> {
     let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
-    let pass = to_grid_time(*pass_duration, &format!("the time a pass of {name} takes"))?;
+    let pass = to_grid_time(pass_duration, &format!("the time a pass of {name} takes"))?;
     let duration = to_grid_time(
         get_duration(&timed.operation),
         &format!("the duration of {name}"),
     )?;
-    let end = duration.checked_add(start).ok_or_else(|| {
-        Error::new(
+    let Some(end) = duration.checked_add(start) else {
+        return Err(Error::new(
             ErrorKind::InvalidInput,
             format!("{name} lasts longer than can be counted in nanoseconds"),
-        )
-    })?;
+        ));
+    };
+    Ok((start, pass, end))
+}
 
-    let mut pass_body = get_pass_body(inner_operations, *repetitions, name, port, clock, feedback)?;
-    add_latch_resets(&mut pass_body, feedback, port, clock, name, start + pass)?;
-    check_pass_body(&pass_body, inner_operations, port, clock, name)?;
-    let PassBody {
-        mut body,
-        steps,
-        waits,
-        ..
-    } = pass_body;
-    if body
-        .iter()
-        .all(|operation| matches!(operation.kind, OperationKind::Idle))
-    {
-        return Ok((start, end, Vec::new()));
-    }
-    // A delay that steps comes after what else is at its time.
-    body.extend(waits);
-
+/// The body of a loop, sorted, between what starts and what ends it.
+fn enclose_in_repeat(
+    begin: OperationKind,
+    body: Vec<Operation>,
+    start: i64,
+    pass: i64,
+) -> Vec<Operation> {
     let mut operations = Vec::with_capacity(body.len() + 2);
     operations.push(Operation {
         time: start,
-        kind: OperationKind::RepeatBegin {
-            repetitions: *repetitions,
-            is_swept: false,
-            steps,
-        },
+        kind: begin,
     });
     operations.extend(sort_operations(body));
     operations.push(Operation {
         time: start + pass,
         kind: OperationKind::RepeatEnd,
     });
-    Ok((start, end, operations))
+    operations
 }
 
-/// What one pass of a loop does on a port and clock, and what is checked about it.
+/// What a port and clock do at one level of a schedule, the whole of it or a pass of a loop,
+/// and when. A span is a start, an end and the position of the operation it is of.
+#[derive(Default)]
+pub(super) struct ScheduleLevel {
+    pub(super) operations: Vec<Operation>,
+    /// When each conditional starts and is over.
+    pub(super) conditional_spans: Vec<(i64, i64, usize)>,
+    /// When what is not in a conditional starts and ends; a reset of a latch has no position.
+    pub(super) other_spans: Vec<(i64, i64, Option<usize>)>,
+    pub(super) blocks: Blocks,
+}
+
+impl ScheduleLevel {
+    /// Adds pulses that overlap, which were added to one another.
+    pub(super) fn add_stacked(&mut self, stacked: Vec<(i64, i64, usize, Vec<Operation>)>) {
+        for (start, end, index, converted) in stacked {
+            self.other_spans.push((start, end, Some(index)));
+            self.blocks.others.push((start, end, Some(index)));
+            self.operations.extend(converted);
+        }
+    }
+
+    /// Adds a loop of the schedule, unless the port and clock do nothing in it.
+    pub(super) fn add_loop(
+        &mut self,
+        index: usize,
+        start: i64,
+        end: i64,
+        converted: Vec<Operation>,
+    ) {
+        if converted.is_empty() {
+            return;
+        }
+        self.other_spans.push((start, end, Some(index)));
+        self.blocks.others.push((start, end, Some(index)));
+        self.blocks.loops.push((start, end, index));
+        self.operations.extend(converted);
+    }
+
+    /// Adds a conditional. The caller adds it to `blocks`, which is when it does so that
+    /// decides which of two faults is reported.
+    pub(super) fn add_conditional(
+        &mut self,
+        index: usize,
+        start: i64,
+        end: i64,
+        converted: Vec<Operation>,
+    ) {
+        self.conditional_spans.push((start, end, index));
+        self.operations.extend(converted);
+    }
+
+    /// Adds what one operation of the schedule is on the port and clock.
+    pub(super) fn add_operations(
+        &mut self,
+        index: usize,
+        start: i64,
+        duration: i64,
+        converted: Vec<Operation>,
+    ) {
+        if !converted.is_empty() {
+            self.other_spans
+                .push((start, start + duration, Some(index)));
+        }
+        self.blocks.add(index, start, start + duration, &converted);
+        self.operations.extend(converted);
+    }
+
+    /// Puts the resets of the latches, placed by [`place_resets`], at a position.
+    pub(super) fn insert_latch_resets(&mut self, position: usize, resets: Vec<Operation>) {
+        for reset in &resets {
+            let span = (reset.time, reset.time + MIN_TIME_BETWEEN_OPERATIONS, None);
+            self.other_spans.push(span);
+            self.blocks.others.push(span);
+        }
+        self.operations.splice(position..position, resets);
+    }
+
+    /// Checks that nothing else happens on the port and clock while a conditional is played:
+    /// the sequencer would play that on the condition too. `parent` is what an operation is
+    /// of, if it is in another.
+    pub(super) fn check_conditionals_are_alone(
+        &self,
+        port: &str,
+        clock: &str,
+        parent: &str,
+    ) -> Result<()> {
+        for &(start, end, index) in &self.conditional_spans {
+            for &(other_start, other_end, other) in &self.other_spans {
+                // What is set at the instant a conditional starts, and is before it in the
+                // schedule, is set before it.
+                let is_listed_first = other.is_none_or(|other| other < index);
+                let is_instant_at_start = other_start == start && other_end == start;
+                let is_before = other_end <= start && (!is_instant_at_start || is_listed_first);
+                let is_apart = is_before || other_start >= end;
+                if is_apart {
+                    continue;
+                }
+                let what = describe_other(other, parent);
+                return Err(Error::new(
+                    ErrorKind::InvalidInput,
+                    format!(
+                        "{what} on port '{port}' and clock '{clock}' from {} ns to {} ns, while \
+                         operation {index}{parent}, a ConditionalOperation, has them from {} ns \
+                         to {} ns; \
+                         what a port and clock do during a conditional is in it",
+                        other_start - SCHEDULE_START,
+                        other_end - SCHEDULE_START,
+                        start - SCHEDULE_START,
+                        end - SCHEDULE_START
+                    ),
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What one pass of a loop does on a port and clock, and what of it steps.
 #[derive(Default)]
 struct PassBody {
-    body: Vec<Operation>,
+    level: ScheduleLevel,
     /// The parameters that step from pass to pass.
     steps: Vec<Step>,
     /// The delays that step.
     waits: Vec<Operation>,
     /// When the pulses that step start and end.
     stepped_spans: Vec<(i64, i64, usize)>,
-    /// When each conditional of a pass starts and is over, and what is not in one.
-    conditional_spans: Vec<(i64, i64, usize)>,
-    other_spans: Vec<(i64, i64, Option<usize>)>,
-    blocks: Blocks,
 }
 
 /// Converts the operations of a loop: its first pass.
@@ -194,26 +347,20 @@ fn get_pass_body(
     feedback: &Feedback,
 ) -> Result<PassBody> {
     let mut pass = PassBody::default();
-    let is_stacked = add_stacked_pulses(&mut pass, inner_operations, name, port, clock)?;
+    let is_stacked = add_stacked_pulses(&mut pass.level, inner_operations, name, port, clock)?;
     for (index, inner) in inner_operations.iter().enumerate() {
         let inner_name = format!("operation {index} of {name}");
         match &inner.operation {
             PulseOperation::LoopOperation { .. } => {
                 let (start, end, converted) = get_loop(inner, &inner_name, port, clock, feedback)?;
-                if !converted.is_empty() {
-                    pass.other_spans.push((start, end, Some(index)));
-                    pass.blocks.others.push((start, end, Some(index)));
-                    pass.blocks.loops.push((start, end, index));
-                    pass.body.extend(converted);
-                }
+                pass.level.add_loop(index, start, end, converted);
             }
             PulseOperation::ConditionalOperation { .. } => {
                 let conditional =
                     get_conditional(inner, index, &inner_name, port, clock, feedback)?;
                 if let Some((start, end, converted)) = conditional {
-                    pass.conditional_spans.push((start, end, index));
-                    pass.blocks.others.push((start, end, Some(index)));
-                    pass.body.extend(converted);
+                    pass.level.add_conditional(index, start, end, converted);
+                    pass.level.blocks.others.push((start, end, Some(index)));
                 }
             }
             // A pulse that overlaps others was converted with them.
@@ -229,20 +376,12 @@ fn get_pass_body(
                     port,
                     clock,
                 )?;
-                match stepped {
-                    Stepped::Wait(wait) => pass.waits.push(wait),
-                    Stepped::Operations(start, duration, converted) => {
-                        if !converted.is_empty() && duration > 0 {
-                            pass.stepped_spans.push((start, start + duration, index));
-                        }
-                        add_operations(&mut pass, index, start, duration, converted);
-                    }
-                }
+                add_stepped(&mut pass, index, stepped);
             }
             _ => {
                 let (start, duration, converted) =
-                    convert_timed(inner, &inner_name, port, clock, ONE)?;
-                add_operations(&mut pass, index, start, duration, converted);
+                    convert_timed(inner, &inner_name, port, clock, UNIT_FACTOR)?;
+                pass.level.add_operations(index, start, duration, converted);
             }
         }
     }
@@ -251,7 +390,7 @@ fn get_pass_body(
 
 /// Converts the pulses of a pass that overlap, if any do, and says whether it did.
 fn add_stacked_pulses(
-    pass: &mut PassBody,
+    level: &mut ScheduleLevel,
     inner_operations: &[TimedOperation],
     name: &str,
     port: &str,
@@ -268,38 +407,31 @@ fn add_stacked_pulses(
         );
         if !is_of_others {
             let inner_name = format!("operation {index} of {name}");
-            leaves.push((index, inner_name, inner, ONE));
+            leaves.push((index, inner_name, inner, UNIT_FACTOR));
         }
     }
     let Some(stacked) = get_stacked_pulses(&leaves, port, clock)? else {
         return Ok(false);
     };
-    for (start, end, index, converted) in stacked {
-        pass.other_spans.push((start, end, Some(index)));
-        pass.blocks.others.push((start, end, Some(index)));
-        pass.body.extend(converted);
-    }
+    level.add_stacked(stacked);
     Ok(true)
 }
 
-/// Adds what one operation of a pass is on the port and clock.
-fn add_operations(
-    pass: &mut PassBody,
-    index: usize,
-    start: i64,
-    duration: i64,
-    converted: Vec<Operation>,
-) {
-    if !converted.is_empty() {
-        pass.other_spans
-            .push((start, start + duration, Some(index)));
+/// Adds what an operation of which a parameter steps is in a pass.
+fn add_stepped(pass: &mut PassBody, index: usize, stepped: Stepped) {
+    match stepped {
+        Stepped::Wait(wait) => pass.waits.push(wait),
+        Stepped::Operations(start, duration, converted) => {
+            if !converted.is_empty() && duration > 0 {
+                pass.stepped_spans.push((start, start + duration, index));
+            }
+            pass.level.add_operations(index, start, duration, converted);
+        }
     }
-    pass.blocks.add(index, start, start + duration, &converted);
-    pass.body.extend(converted);
 }
 
 /// Puts the resets of the feedback latches in front of a pass, where they fit.
-fn add_latch_resets(
+fn add_pass_latch_resets(
     pass: &mut PassBody,
     feedback: &Feedback,
     port: &str,
@@ -309,17 +441,10 @@ fn add_latch_resets(
 ) -> Result<()> {
     let resets = place_resets(
         feedback.get_latch_resets(port, clock, name),
-        &pass.body,
-        &pass.conditional_spans,
-        &pass.blocks,
+        &pass.level,
         end,
     )?;
-    for reset in &resets {
-        let span = (reset.time, reset.time + MIN_TIME_BETWEEN_OPERATIONS, None);
-        pass.other_spans.push(span);
-        pass.blocks.others.push(span);
-    }
-    pass.body.splice(0..0, resets);
+    pass.level.insert_latch_resets(0, resets);
     Ok(())
 }
 
@@ -332,19 +457,14 @@ fn check_pass_body(
     name: &str,
 ) -> Result<()> {
     let parent = format!(" of {name}");
-    check_conditionals_are_alone(
-        &pass.conditional_spans,
-        &pass.other_spans,
-        port,
-        clock,
-        &parent,
-    )?;
+    pass.level
+        .check_conditionals_are_alone(port, clock, &parent)?;
     check_stepped_pulses_are_alone(&pass.stepped_spans, inner_operations, port, clock, &parent)?;
-    pass.blocks.check_are_alone(port, clock, &parent)
+    pass.level.blocks.check_are_alone(port, clock, &parent)
 }
 
 /// What an operation of which a parameter steps is in a sequencer's loop.
-pub(super) enum Stepped {
+enum Stepped {
     /// A wait that steps, which every port and clock of the loop has.
     Wait(Operation),
     /// When it starts, how long it lasts, and what it is on this port and clock.
@@ -354,7 +474,7 @@ pub(super) enum Stepped {
 /// An operation of a loop of which a parameter steps, with its step added to `steps` if it is
 /// this port and clock's.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn get_stepped(
+fn get_stepped(
     timed: &TimedOperation,
     step: f64,
     operation: &PulseOperation,
@@ -364,113 +484,165 @@ pub(super) fn get_stepped(
     port: &str,
     clock: &str,
 ) -> Result<Stepped> {
+    if let PulseOperation::IdlePulse { duration } = operation {
+        let wait = get_stepped_wait(timed, step, *duration, steps, name)?;
+        return Ok(Stepped::Wait(wait));
+    }
+    // `|pass|` is a lambda: the operation as it is in a pass, counted from 0.
     let at_pass = |pass: u32| TimedOperation {
         time: timed.time,
         operation: get_operation_of_pass(&timed.operation, pass),
     };
-    let invalid = |message: String| Error::new(ErrorKind::InvalidInput, message);
-    if let PulseOperation::IdlePulse { duration } = operation {
-        let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
-        let duration = to_grid_time(*duration, &format!("the duration of {name}"))?;
-        let step = to_grid_time(step.abs(), &format!("the step of {name}"))?
-            * if step < 0.0 { -1 } else { 1 };
-        steps.push(Step::Wait { step });
-        return Ok(Stepped::Wait(Operation {
-            time: start,
-            kind: OperationKind::SteppedWait {
-                slot: steps.len() - 1,
-                duration,
-            },
-        }));
-    }
     if step == 0.0 {
-        let (start, duration, converted) = convert_timed(&at_pass(0), name, port, clock, ONE)?;
+        let (start, duration, converted) =
+            convert_timed(&at_pass(0), name, port, clock, UNIT_FACTOR)?;
         return Ok(Stepped::Operations(start, duration, converted));
     }
     let last = repetitions.saturating_sub(1);
-    let get_amplitude = |pass: u32| match get_operation_of_pass(&timed.operation, pass) {
-        PulseOperation::SquarePulse { amplitude, .. } => Some(amplitude.re),
-        PulseOperation::DragPulse { amplitude, .. }
-        | PulseOperation::GaussPulse { amplitude, .. }
-        | PulseOperation::SoftSquarePulse { amplitude, .. }
-        | PulseOperation::RampPulse { amplitude, .. } => Some(amplitude),
-        _ => None,
-    };
+    let first_amplitude = get_amplitude(&at_pass(0).operation);
+    let last_amplitude = get_amplitude(&at_pass(last).operation);
     // The waveforms are those of the pass with the largest amplitude.
-    let (largest, amplitude) = match (get_amplitude(0), get_amplitude(last)) {
+    let (largest, amplitude) = match (first_amplitude, last_amplitude) {
         (Some(first), Some(end)) if end.abs() > first.abs() => (last, Some(end)),
         (first, _) => (0, first),
     };
     let (start, duration, mut converted) =
-        convert_timed(&at_pass(largest), name, port, clock, ONE)?;
+        convert_timed(&at_pass(largest), name, port, clock, UNIT_FACTOR)?;
     if converted.is_empty() {
         return Ok(Stepped::Operations(start, duration, converted));
     }
-    let slot = steps.len();
     if let Some(full) = amplitude {
-        if has_repeat(&converted) {
-            return Err(Error::new(
-                ErrorKind::Unsupported,
-                format!(
-                    "{name}: the amplitude of a ramp longer than {RAMP_STITCHING_DURATION} ns \
-                     steps, which is not implemented"
-                ),
-            ));
-        }
-        let first = get_amplitude(0).unwrap_or_default();
-        if repetitions > MAX_STEPPED_PASSES {
-            return Err(invalid(format!(
-                "{name}: an amplitude steps over {repetitions} passes; it steps over \
-                 {MAX_STEPPED_PASSES} or less"
-            )));
-        }
-        steps.push(Step::Gain { first, step, full });
-        for converted in &mut converted {
-            match &mut converted.kind {
-                OperationKind::Pulse(pulse) => pulse.step = Some(slot),
-                OperationKind::Offset { path_i, path_q } if *path_i != 0.0 || *path_q != 0.0 => {
-                    converted.kind = OperationKind::SteppedOffset { slot };
-                }
-                _ => {}
-            }
-        }
+        let first = first_amplitude.unwrap_or_default();
+        step_amplitude(&mut converted, first, step, full, repetitions, steps, name)?;
     } else {
-        for converted in &mut converted {
-            match converted.kind {
-                OperationKind::SetFrequency { .. } => {
-                    let PulseOperation::SetClockFrequency {
-                        frequency: Some(first),
-                        ..
-                    } = *operation
-                    else {
-                        continue;
-                    };
-                    steps.push(Step::Frequency { first, step });
-                    converted.kind = OperationKind::SteppedFrequency { slot };
-                }
-                OperationKind::ShiftPhase { degrees } => {
-                    if repetitions > MAX_STEPPED_PASSES {
-                        return Err(invalid(format!(
-                            "{name}: a phase shift steps over {repetitions} passes; it steps \
-                             over {MAX_STEPPED_PASSES} or less"
-                        )));
-                    }
-                    steps.push(Step::Phase {
-                        first: degrees,
-                        step,
-                    });
-                    converted.kind = OperationKind::SteppedShiftPhase { slot, degrees: 0.0 };
-                }
-                _ => {}
-            }
-        }
+        step_clock(&mut converted, operation, step, repetitions, steps, name)?;
     }
     Ok(Stepped::Operations(start, duration, converted))
 }
 
+/// A delay that grows by `step` seconds from pass to pass, with its step added to `steps`.
+fn get_stepped_wait(
+    timed: &TimedOperation,
+    step: f64,
+    duration: f64,
+    steps: &mut Vec<Step>,
+    name: &str,
+) -> Result<Operation> {
+    let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
+    let duration = to_grid_time(duration, &format!("the duration of {name}"))?;
+    let sign = if step < 0.0 { -1 } else { 1 };
+    let step = to_grid_time(step.abs(), &format!("the step of {name}"))? * sign;
+    steps.push(Step::Wait { step });
+    Ok(Operation {
+        time: start,
+        kind: OperationKind::SteppedWait {
+            slot: steps.len() - 1,
+            duration,
+        },
+    })
+}
+
+/// The amplitude of a pulse whose amplitude can step.
+fn get_amplitude(operation: &PulseOperation) -> Option<f64> {
+    match operation {
+        PulseOperation::SquarePulse { amplitude, .. } => Some(amplitude.re),
+        PulseOperation::DragPulse { amplitude, .. }
+        | PulseOperation::GaussPulse { amplitude, .. }
+        | PulseOperation::SoftSquarePulse { amplitude, .. }
+        | PulseOperation::RampPulse { amplitude, .. } => Some(*amplitude),
+        _ => None,
+    }
+}
+
+/// Has the pulses and offsets of an operation play with the gain of a step of its amplitude,
+/// which goes from `first` to what `full`, the largest, is played with.
+fn step_amplitude(
+    converted: &mut [Operation],
+    first: f64,
+    step: f64,
+    full: f64,
+    repetitions: u32,
+    steps: &mut Vec<Step>,
+    name: &str,
+) -> Result<()> {
+    if has_repeat(converted) {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            format!(
+                "{name}: the amplitude of a ramp longer than {RAMP_STITCHING_DURATION} ns \
+                 steps, which is not implemented"
+            ),
+        ));
+    }
+    check_stepped_passes(repetitions, "an amplitude", name)?;
+    let slot = steps.len();
+    steps.push(Step::Gain { first, step, full });
+    for converted in converted {
+        match &mut converted.kind {
+            OperationKind::Pulse(pulse) => pulse.step = Some(slot),
+            OperationKind::Offset { path_i, path_q } if *path_i != 0.0 || *path_q != 0.0 => {
+                converted.kind = OperationKind::SteppedOffset { slot };
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Has the frequency or the phase shift of an operation step.
+fn step_clock(
+    converted: &mut [Operation],
+    operation: &PulseOperation,
+    step: f64,
+    repetitions: u32,
+    steps: &mut Vec<Step>,
+    name: &str,
+) -> Result<()> {
+    let slot = steps.len();
+    for converted in converted {
+        match converted.kind {
+            OperationKind::SetFrequency { .. } => {
+                let PulseOperation::SetClockFrequency {
+                    frequency: Some(first),
+                    ..
+                } = *operation
+                else {
+                    continue;
+                };
+                steps.push(Step::Frequency { first, step });
+                converted.kind = OperationKind::SteppedFrequency { slot };
+            }
+            OperationKind::ShiftPhase { degrees } => {
+                check_stepped_passes(repetitions, "a phase shift", name)?;
+                steps.push(Step::Phase {
+                    first: degrees,
+                    step,
+                });
+                converted.kind = OperationKind::SteppedShiftPhase { slot, degrees: 0.0 };
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Checks that what steps does not step over more passes than it can.
+fn check_stepped_passes(repetitions: u32, what: &str, name: &str) -> Result<()> {
+    if repetitions > MAX_STEPPED_PASSES {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "{name}: {what} steps over {repetitions} passes; it steps over \
+                 {MAX_STEPPED_PASSES} or less"
+            ),
+        ));
+    }
+    Ok(())
+}
+
 /// Checks that no other pulse of the port and clock plays while one whose amplitude steps
 /// does: pulses that overlap are added as samples, which a gain in a register cannot be.
-pub(super) fn check_stepped_pulses_are_alone(
+fn check_stepped_pulses_are_alone(
     stepped: &[(i64, i64, usize)],
     operations: &[TimedOperation],
     port: &str,
@@ -553,94 +725,68 @@ impl Blocks {
         ];
         for (spans, kind, what, reason) in kinds {
             for &(start, end, index) in spans {
-                for &(other_start, other_end, other) in &self.others {
-                    if other == Some(index) {
-                        continue;
-                    }
-                    // What is set at the instant the loop starts, and is before it in the
-                    // schedule, is set before the loop.
-                    let is_listed_first = other.is_none_or(|other| other < index);
-                    let is_instant = other_start == other_end;
-                    let is_apart = if is_instant {
-                        other_start < start
-                            || (other_start == start && is_listed_first)
-                            || other_start >= end
-                    } else {
-                        other_end <= start || other_start >= end
-                    };
-                    if is_apart {
-                        continue;
-                    }
-                    let who = other.map_or_else(
-                        || "the count of triggers is set back for an acquisition".to_owned(),
-                        |other| format!("operation {other}{parent} is"),
-                    );
-                    return Err(Error::new(
-                        kind,
-                        format!(
-                            "{who} on port '{port}' and clock '{clock}' from {} ns to {} ns, \
-                             while operation {index}{parent}, {what}, has them from {} ns to {} \
-                             ns; {reason}",
-                            other_start - SCHEDULE_START,
-                            other_end - SCHEDULE_START,
-                            start - SCHEDULE_START,
-                            end - SCHEDULE_START
-                        ),
-                    ));
-                }
+                let Some((other_start, other_end, other)) = self.find_during(start, end, index)
+                else {
+                    continue;
+                };
+                let who = describe_other(other, parent);
+                return Err(Error::new(
+                    kind,
+                    format!(
+                        "{who} on port '{port}' and clock '{clock}' from {} ns to {} ns, \
+                         while operation {index}{parent}, {what}, has them from {} ns to {} \
+                         ns; {reason}",
+                        other_start - SCHEDULE_START,
+                        other_end - SCHEDULE_START,
+                        start - SCHEDULE_START,
+                        end - SCHEDULE_START
+                    ),
+                ));
             }
         }
         Ok(())
     }
+
+    /// The first of what else the port and clock do while operation `index` has them, from
+    /// `start` to `end`.
+    fn find_during(&self, start: i64, end: i64, index: usize) -> Option<(i64, i64, Option<usize>)> {
+        for &(other_start, other_end, other) in &self.others {
+            if other == Some(index) {
+                continue;
+            }
+            // What is set at the instant the loop starts, and is before it in the schedule,
+            // is set before the loop.
+            let is_listed_first = other.is_none_or(|other| other < index);
+            let is_instant = other_start == other_end;
+            let is_apart = if is_instant {
+                other_start < start
+                    || (other_start == start && is_listed_first)
+                    || other_start >= end
+            } else {
+                other_end <= start || other_start >= end
+            };
+            if !is_apart {
+                return Some((other_start, other_end, other));
+            }
+        }
+        None
+    }
 }
 
+/// How an error names what else a port and clock do: an operation, or, without a position, a
+/// reset of a latch.
+fn describe_other(other: Option<usize>, parent: &str) -> String {
+    match other {
+        Some(other) => format!("operation {other}{parent} is"),
+        None => "the count of triggers is set back for an acquisition".to_owned(),
+    }
+}
+
+/// Whether the operations have a loop, which a long ramp is played by.
 pub(super) fn has_repeat(operations: &[Operation]) -> bool {
     operations
         .iter()
         .any(|operation| matches!(operation.kind, OperationKind::RepeatBegin { .. }))
-}
-
-/// Checks that nothing else happens on the port and clock while a conditional is played: the
-/// sequencer would play that on the condition too. `parent` is what an operation is of, if it
-/// is in another.
-pub(super) fn check_conditionals_are_alone(
-    conditionals: &[(i64, i64, usize)],
-    others: &[(i64, i64, Option<usize>)],
-    port: &str,
-    clock: &str,
-    parent: &str,
-) -> Result<()> {
-    for &(start, end, index) in conditionals {
-        for &(other_start, other_end, other) in others {
-            // What is set at the instant a conditional starts, and is before it in the
-            // schedule, is set before it.
-            let is_listed_first = other.is_none_or(|other| other < index);
-            let is_instant_at_start = other_start == start && other_end == start;
-            let is_before = other_end <= start && (!is_instant_at_start || is_listed_first);
-            let is_apart = is_before || other_start >= end;
-            if is_apart {
-                continue;
-            }
-            let what = other.map_or_else(
-                || "the count of triggers is set back for an acquisition".to_owned(),
-                |other| format!("operation {other}{parent} is"),
-            );
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "{what} on port '{port}' and clock '{clock}' from {} ns to {} ns, while \
-                     operation {index}{parent}, a ConditionalOperation, has them from {} ns to \
-                     {} ns; \
-                     what a port and clock do during a conditional is in it",
-                    other_start - SCHEDULE_START,
-                    other_end - SCHEDULE_START,
-                    start - SCHEDULE_START,
-                    end - SCHEDULE_START
-                ),
-            ));
-        }
-    }
-    Ok(())
 }
 
 /// The `latch_rst` of each count that is set back, at the first time from when it can be that
@@ -649,55 +795,19 @@ pub(super) fn check_conditionals_are_alone(
 /// right after its acquisition starts.
 pub(super) fn place_resets(
     resets: Vec<LatchReset>,
-    operations: &[Operation],
-    conditionals: &[(i64, i64, usize)],
-    blocks: &Blocks,
+    level: &ScheduleLevel,
     end: i64,
 ) -> Result<Vec<Operation>> {
-    let mut placed: Vec<i64> = resets
-        .iter()
-        .filter(|reset| reset.earliest <= reset.time)
-        .map(|reset| SCHEDULE_START + reset.time)
-        .collect();
-    let spans: Vec<(i64, i64)> = conditionals
-        .iter()
-        .chain(&blocks.loops)
-        .chain(&blocks.ramps)
-        .map(|&(start, end, _)| (start, end))
-        .collect();
-    let points: Vec<i64> = operations
-        .iter()
-        .filter(|operation| {
-            !matches!(
-                operation.kind,
-                OperationKind::Idle | OperationKind::LoopBegin { .. }
-            )
-        })
-        .map(|operation| operation.time)
-        .collect();
-    let apart = MIN_TIME_BETWEEN_OPERATIONS;
+    let mut placed = Vec::new();
+    for reset in &resets {
+        if reset.earliest <= reset.time {
+            placed.push(SCHEDULE_START + reset.time);
+        }
+    }
+    let spans = get_busy_spans(level);
+    let points = get_busy_points(&level.operations);
     for reset in resets.iter().filter(|reset| reset.earliest > reset.time) {
-        let earliest = SCHEDULE_START + reset.earliest;
-        let latest = (SCHEDULE_START + reset.latest).min(end - apart);
-        let mut time = earliest;
-        // A count that is set back at the same time is set back by one instruction.
-        while time <= latest && !placed.contains(&time) {
-            let span = spans
-                .iter()
-                .find(|(start, stop)| time + apart > *start && time < *stop);
-            let near = points
-                .iter()
-                .chain(&placed)
-                .find(|&&point| point != time && (point - time).abs() < apart);
-            match (span, near) {
-                (Some((_, stop)), _) => time = *stop,
-                (None, Some(point)) => time = point + apart,
-                (None, None) => break,
-            }
-        }
-        if time > latest {
-            return Err(reset.get_error(time - latest));
-        }
+        let time = find_free_time(reset, end, &spans, &points, &placed)?;
         placed.push(time);
     }
     placed.sort_unstable();
@@ -707,4 +817,67 @@ pub(super) fn place_resets(
         kind: OperationKind::LatchReset,
     });
     Ok(operations.collect())
+}
+
+/// When the sequencer is in what nothing else can be done during.
+fn get_busy_spans(level: &ScheduleLevel) -> Vec<(i64, i64)> {
+    let blocks = &level.blocks;
+    level
+        .conditional_spans
+        .iter()
+        .chain(&blocks.loops)
+        .chain(&blocks.ramps)
+        .map(|&(start, end, _)| (start, end))
+        .collect()
+}
+
+/// When the sequencer is given something to do.
+fn get_busy_points(operations: &[Operation]) -> Vec<i64> {
+    let mut points = Vec::new();
+    for operation in operations {
+        let is_nothing = matches!(
+            operation.kind,
+            OperationKind::Idle | OperationKind::LoopBegin { .. }
+        );
+        if !is_nothing {
+            points.push(operation.time);
+        }
+    }
+    points
+}
+
+/// The first time a latch can be reset that is outside the busy spans, and 4 ns or more from
+/// the busy points and the resets placed before it.
+fn find_free_time(
+    reset: &LatchReset,
+    end: i64,
+    spans: &[(i64, i64)],
+    points: &[i64],
+    placed: &[i64],
+) -> Result<i64> {
+    let apart = MIN_TIME_BETWEEN_OPERATIONS;
+    let latest = (SCHEDULE_START + reset.latest).min(end - apart);
+    let mut time = SCHEDULE_START + reset.earliest;
+    // A count that is set back at the same time is set back by one instruction.
+    while time <= latest && !placed.contains(&time) {
+        let span = spans
+            .iter()
+            .find(|(start, stop)| time + apart > *start && time < *stop);
+        if let Some(&(_, stop)) = span {
+            time = stop;
+            continue;
+        }
+        let near = points
+            .iter()
+            .chain(placed)
+            .find(|&&point| point != time && (point - time).abs() < apart);
+        let Some(&point) = near else {
+            break;
+        };
+        time = point + apart;
+    }
+    if time > latest {
+        return Err(reset.get_error(time - latest));
+    }
+    Ok(time)
 }

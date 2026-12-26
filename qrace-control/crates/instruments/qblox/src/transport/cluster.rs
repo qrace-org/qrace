@@ -233,9 +233,10 @@ impl Cluster {
     fn get_next_error(&mut self) -> Result<String> {
         let error = self.connection.query_line("SYSTem:ERRor:NEXT?")?;
         // The answer is `code,message`; the code says nothing the message does not.
-        let message = error
-            .split_once(',')
-            .map_or(error.as_str(), |(_, message)| message);
+        let message = match error.split_once(',') {
+            Some((_, message)) => message,
+            None => &error,
+        };
         Ok(message.trim().trim_matches('"').to_owned())
     }
 
@@ -255,11 +256,15 @@ impl Cluster {
         let program = get_clean_program(program)?;
         self.connection
             .write_block(&format!("{prefix}:PROGram"), program.as_bytes())?;
+        self.check_is_assembled(slot)
+    }
 
-        let has_assembled = self
+    /// Checks that the module in a slot could assemble the program it was last sent.
+    fn check_is_assembled(&mut self, slot: u32) -> Result<()> {
+        let is_assembled = self
             .connection
             .query_line(&format!("SLOT{slot}:STATus:ASSEMbler:SUCCess?"))?;
-        if has_assembled.trim() == "1" {
+        if is_assembled.trim() == "1" {
             return self.check_error_queue();
         }
         let log = self
@@ -284,19 +289,25 @@ impl Cluster {
     ) -> Result<()> {
         self.run(&format!("{command}:DELete \"{ALL_NAMES}\""))?;
         for (name, waveform) in waveforms {
-            check_name(name)?;
-            self.run(&format!(
-                "{command}:NEW \"{name}\",{},{FLOAT_SAMPLES}",
-                waveform.data.len()
-            ))?;
-            self.connection.write_block(
-                &format!("{command}:DATA \"{name}\","),
-                &get_sample_bytes(&waveform.data),
-            )?;
-            self.check_error_queue()?;
-            if let Some(index) = waveform.index {
-                self.run(&format!("{command}:INDex \"{name}\",{index}"))?;
-            }
+            self.add_waveform(command, name, waveform)?;
+        }
+        Ok(())
+    }
+
+    /// Adds a waveform to a list: its name and length, then its samples.
+    fn add_waveform(&mut self, command: &str, name: &str, waveform: &Waveform) -> Result<()> {
+        check_name(name)?;
+        self.run(&format!(
+            "{command}:NEW \"{name}\",{},{FLOAT_SAMPLES}",
+            waveform.data.len()
+        ))?;
+        self.connection.write_block(
+            &format!("{command}:DATA \"{name}\","),
+            &get_sample_bytes(&waveform.data),
+        )?;
+        self.check_error_queue()?;
+        if let Some(index) = waveform.index {
+            self.run(&format!("{command}:INDex \"{name}\",{index}"))?;
         }
         Ok(())
     }
@@ -394,8 +405,8 @@ fn check_fits_module(module: &Module, sequence: &Sequence) -> Result<()> {
             ),
         ));
     }
-    let acquires = !sequence.weights.is_empty() || !sequence.acquisitions.is_empty();
-    if acquires && !has_acquisitions(module) {
+    let is_acquiring = !sequence.weights.is_empty() || !sequence.acquisitions.is_empty();
+    if is_acquiring && !has_acquisitions(module) {
         return Err(get_no_acquisitions_error(module));
     }
     Ok(())

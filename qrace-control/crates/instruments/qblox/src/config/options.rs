@@ -225,10 +225,15 @@ impl<'de> Deserialize<'de> for CrosstalkValue {
             Raw::Number(number) => return Ok(Self(Complex64::new(number, 0.0))),
             Raw::Text(text) => text,
         };
+        // Python writes a complex number in parentheses.
         let written = text.trim().trim_start_matches('(').trim_end_matches(')');
-        Complex64::from_str(written)
-            .map(Self)
-            .map_err(|_| serde::de::Error::custom(format!("'{text}' is not a crosstalk: a number")))
+        match Complex64::from_str(written) {
+            Ok(value) => Ok(Self(value)),
+            Err(_) => {
+                let message = format!("'{text}' is not a crosstalk: a number");
+                Err(serde::de::Error::custom(message))
+            }
+        }
     }
 }
 
@@ -317,57 +322,68 @@ fn get_default_sampling_rate() -> f64 {
     DEFAULT_SAMPLING_RATE
 }
 
+// `TryFrom` is how serde turns what is in the file into the type, or refuses it.
 impl TryFrom<RawSoftwareCorrection> for SoftwareDistortionCorrection {
     type Error = String;
 
     fn try_from(raw: RawSoftwareCorrection) -> Result<Self, String> {
-        let filter = match raw.filter_func.as_str() {
-            LFILTER => {
-                let [b, a] = get_arguments(&raw, ["b", "a"])?;
-                let (b, a): (Vec<f64>, Vec<f64>) = (read_argument(b)?, read_argument(a)?);
-                if b.is_empty() || a.first().is_none_or(|first| *first == 0.0) {
-                    return Err(
-                        "'b' has a coefficient, and 'a' starts with one that is not 0".to_owned(),
-                    );
-                }
-                DistortionFilter::Lfilter { b, a }
-            }
-            SOSFILT => {
-                let [sos] = get_arguments(&raw, ["sos"])?;
-                let sos: Vec<[f64; 6]> = read_argument(sos)?;
-                if sos.is_empty() || sos.iter().any(|section| section[3] != 1.0) {
-                    return Err("'sos' has a section, and the 'a0' of each is 1".to_owned());
-                }
-                DistortionFilter::Sosfilt { sos }
-            }
-            _ => DistortionFilter::Other {
-                filter_func: raw.filter_func,
-                input_var_name: raw.input_var_name,
-                kwargs: raw.kwargs,
-            },
-        };
-        let clipping_values = match raw.clipping_values.as_deref() {
+        let written_clipping = raw.clipping_values.clone();
+        let sampling_rate = raw.sampling_rate;
+        let filter = read_filter(raw)?;
+        let clipping_values = match written_clipping.as_deref() {
             None | Some([]) => None,
             Some(&[low, high]) => Some([low, high]),
             Some(_) => return Err("'clipping_values' are two: the least and the most".to_owned()),
         };
-        if !(raw.sampling_rate.is_finite() && raw.sampling_rate > 0.0) {
+        if !(sampling_rate.is_finite() && sampling_rate > 0.0) {
             return Err("'sampling_rate' is above 0".to_owned());
         }
         Ok(Self {
             filter,
             clipping_values,
-            sampling_rate: raw.sampling_rate,
+            sampling_rate,
         })
     }
 }
 
+/// The filter a `filter_func` names, with its coefficients.
+fn read_filter(raw: RawSoftwareCorrection) -> Result<DistortionFilter, String> {
+    match raw.filter_func.as_str() {
+        LFILTER => {
+            let [b, a] = get_arguments(&raw, ["b", "a"])?;
+            let (b, a): (Vec<f64>, Vec<f64>) = (read_argument(b)?, read_argument(a)?);
+            if b.is_empty() || a.first().is_none_or(|first| *first == 0.0) {
+                return Err(
+                    "'b' has a coefficient, and 'a' starts with one that is not 0".to_owned(),
+                );
+            }
+            Ok(DistortionFilter::Lfilter { b, a })
+        }
+        SOSFILT => {
+            let [sos] = get_arguments(&raw, ["sos"])?;
+            let sos: Vec<[f64; 6]> = read_argument(sos)?;
+            if sos.is_empty() || sos.iter().any(|section| section[3] != 1.0) {
+                return Err("'sos' has a section, and the 'a0' of each is 1".to_owned());
+            }
+            Ok(DistortionFilter::Sosfilt { sos })
+        }
+        _ => Ok(DistortionFilter::Other {
+            filter_func: raw.filter_func,
+            input_var_name: raw.input_var_name,
+            kwargs: raw.kwargs,
+        }),
+    }
+}
+
 /// The keyword arguments a filter takes, which are all there are.
+// `COUNT` is how many names there are, so that the caller can unpack as many arguments; `'a`
+// says they are borrowed from `raw`.
 fn get_arguments<'a, const COUNT: usize>(
     raw: &'a RawSoftwareCorrection,
     names: [&str; COUNT],
 ) -> Result<[&'a serde_json::Value; COUNT], String> {
     let wanted = names.join("' and '");
+    // A closure, so that the message is only written when there is an error.
     let error = || {
         format!(
             "'{}' takes 'input_var_name' '{FILTER_INPUT}' and the 'kwargs' '{wanted}'",
@@ -384,6 +400,7 @@ fn get_arguments<'a, const COUNT: usize>(
     arguments.try_into().map_err(|_| error())
 }
 
+/// Reads an argument as whichever type the caller expects.
 fn read_argument<T: serde::de::DeserializeOwned>(value: &serde_json::Value) -> Result<T, String> {
     T::deserialize(value).map_err(|error| format!("a 'kwargs' of a distortion filter: {error}"))
 }

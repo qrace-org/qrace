@@ -33,28 +33,8 @@ pub(crate) struct Crosstalk {
 
 impl Crosstalk {
     pub(crate) fn new(options: &HardwareOptions) -> Result<Self> {
-        let port_clocks: BTreeSet<&String> = options
-            .crosstalk
-            .iter()
-            .flat_map(|(source, row)| std::iter::once(source).chain(row.keys()))
-            .collect();
-        if let Some(name) = port_clocks.iter().find(|name| name.split('-').count() != 2) {
-            return Err(get_error(format!(
-                "'{name}' in 'crosstalk' is not a port and a clock, such as 'q0:fl-cl0.baseband'"
-            )));
-        }
-        let port_clocks: Vec<String> = port_clocks.into_iter().cloned().collect();
-        let size = port_clocks.len();
-        let get_index = |name: &String| port_clocks.binary_search(name).unwrap_or_default();
-        let mut matrix = vec![vec![Complex64::new(0.0, 0.0); size]; size];
-        for (index, row) in matrix.iter_mut().enumerate() {
-            row[index] = Complex64::new(1.0, 0.0);
-        }
-        for (source, row) in &options.crosstalk {
-            for (destination, value) in row {
-                matrix[get_index(source)][get_index(destination)] = value.0;
-            }
-        }
+        let port_clocks = get_named_port_clocks(options)?;
+        let matrix = get_matrix(options, &port_clocks);
         let inverse = invert(matrix)
             .ok_or_else(|| get_error("the 'crosstalk' matrix cannot be inverted".to_owned()))?;
         Ok(Self {
@@ -71,16 +51,24 @@ impl Crosstalk {
     /// `port-clock`; `None` if it plays nothing there.
     pub(crate) fn get_factor(&self, source: &str, destination: &str) -> Option<Complex64> {
         if self.is_empty() {
-            return (source == destination).then_some(Complex64::new(1.0, 0.0));
+            if source != destination {
+                return None;
+            }
+            return Some(Complex64::new(1.0, 0.0));
         }
+        // A closure: the position of a port and clock in the matrix.
         let find = |name: &str| {
             self.port_clocks
                 .binary_search_by(|known| known.as_str().cmp(name))
                 .ok()
         };
+        // Each `?` returns `None` from the function for a name that is not in the matrix.
         let factor = self.inverse[find(source)?][find(destination)?];
         // The pulse itself is scaled even by zero.
-        (source == destination || factor != Complex64::new(0.0, 0.0)).then_some(factor)
+        if source != destination && factor == Complex64::new(0.0, 0.0) {
+            return None;
+        }
+        Some(factor)
     }
 
     /// Adds the ports and clocks that only compensate others, after those that the schedule
@@ -94,19 +82,7 @@ impl Crosstalk {
             return Ok(());
         }
         for timed in &schedule.operations {
-            let nested = match &timed.operation {
-                PulseOperation::LoopOperation { operations, .. }
-                | PulseOperation::ConditionalOperation { operations, .. } => operations.as_slice(),
-                _ => &[],
-            };
-            if has_pulse(nested) {
-                return Err(Error::new(
-                    ErrorKind::Unsupported,
-                    "a pulse in a LoopOperation or a ConditionalOperation with 'crosstalk' in \
-                     the hardware options, which qblox-scheduler does not compensate there"
-                        .to_owned(),
-                ));
-            }
+            check_has_no_nested_pulse(&timed.operation)?;
             let Some((port, clock)) = get_pulse_port_clock(&timed.operation) else {
                 continue;
             };
@@ -117,20 +93,7 @@ impl Crosstalk {
                      port and clock that pulses are played on"
                 )));
             }
-            for destination in &self.port_clocks {
-                if self.get_factor(&source, destination).is_none() {
-                    continue;
-                }
-                let Some((port, clock)) = destination.split_once('-') else {
-                    continue;
-                };
-                if !port_clocks
-                    .iter()
-                    .any(|(known_port, known_clock)| known_port == port && known_clock == clock)
-                {
-                    port_clocks.push((port.to_owned(), clock.to_owned()));
-                }
-            }
+            self.add_destinations(&source, port_clocks);
         }
         Ok(())
     }
@@ -149,9 +112,11 @@ impl Crosstalk {
         let mut own = Vec::with_capacity(operations.len());
         let mut others = Vec::new();
         for (index, timed) in operations.iter().enumerate() {
-            let source = get_pulse_port_clock(&timed.operation)
-                .filter(|_| !self.is_empty())
-                .map(|(port, clock)| get_port_clock(port, clock));
+            // The port and clock of a pulse that crosstalk may move or scale.
+            let source = match get_pulse_port_clock(&timed.operation) {
+                Some((port, clock)) if !self.is_empty() => Some(get_port_clock(port, clock)),
+                _ => None,
+            };
             match source {
                 Some(source) if source != here => {
                     if let Some(factor) = self.get_factor(&source, &here) {
@@ -170,14 +135,24 @@ impl Crosstalk {
         own.extend(others);
         own
     }
-}
 
-fn has_pulse(operations: &[TimedOperation]) -> bool {
-    operations.iter().any(|timed| match &timed.operation {
-        PulseOperation::LoopOperation { operations, .. }
-        | PulseOperation::ConditionalOperation { operations, .. } => has_pulse(operations),
-        operation => get_pulse_port_clock(operation).is_some(),
-    })
+    /// Adds the ports and clocks that a pulse on `source` is played on, if they are not there.
+    fn add_destinations(&self, source: &str, port_clocks: &mut Vec<(String, String)>) {
+        for destination in &self.port_clocks {
+            if self.get_factor(source, destination).is_none() {
+                continue;
+            }
+            let Some((port, clock)) = destination.split_once('-') else {
+                continue;
+            };
+            if !port_clocks
+                .iter()
+                .any(|(known_port, known_clock)| known_port == port && known_clock == clock)
+            {
+                port_clocks.push((port.to_owned(), clock.to_owned()));
+            }
+        }
+    }
 }
 
 /// The port and clock of a pulse: an operation that plays a waveform.
@@ -208,43 +183,127 @@ fn move_pulse(operation: &mut PulseOperation, new_port: &str, new_clock: &str) {
     }
 }
 
+/// Every `port-clock` that `crosstalk` names, in order.
+fn get_named_port_clocks(options: &HardwareOptions) -> Result<Vec<String>> {
+    // A set, which keeps each name once and in order.
+    let mut named: BTreeSet<&String> = BTreeSet::new();
+    for (source, row) in &options.crosstalk {
+        named.insert(source);
+        named.extend(row.keys());
+    }
+    if let Some(name) = named.iter().find(|name| name.split('-').count() != 2) {
+        return Err(get_error(format!(
+            "'{name}' in 'crosstalk' is not a port and a clock, such as 'q0:fl-cl0.baseband'"
+        )));
+    }
+    Ok(named.into_iter().cloned().collect())
+}
+
+/// The crosstalk matrix, by the port and clock a signal is on and the one it reaches. What
+/// `crosstalk` does not say is as the identity has it.
+fn get_matrix(options: &HardwareOptions, port_clocks: &[String]) -> Vec<Vec<Complex64>> {
+    // A closure: the position of a name, all of which are in `port_clocks`.
+    let get_index = |name: &String| port_clocks.binary_search(name).unwrap_or_default();
+    let mut matrix = get_identity(port_clocks.len());
+    for (source, row) in &options.crosstalk {
+        for (destination, value) in row {
+            matrix[get_index(source)][get_index(destination)] = value.0;
+        }
+    }
+    matrix
+}
+
+/// Refuses a pulse in the body of a loop or a conditional.
+fn check_has_no_nested_pulse(operation: &PulseOperation) -> Result<()> {
+    let nested = match operation {
+        PulseOperation::LoopOperation { operations, .. }
+        | PulseOperation::ConditionalOperation { operations, .. } => operations.as_slice(),
+        _ => &[],
+    };
+    if has_pulse(nested) {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            "a pulse in a LoopOperation or a ConditionalOperation with 'crosstalk' in \
+             the hardware options, which qblox-scheduler does not compensate there"
+                .to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+fn has_pulse(operations: &[TimedOperation]) -> bool {
+    operations.iter().any(|timed| match &timed.operation {
+        PulseOperation::LoopOperation { operations, .. }
+        | PulseOperation::ConditionalOperation { operations, .. } => has_pulse(operations),
+        operation => get_pulse_port_clock(operation).is_some(),
+    })
+}
+
 /// The inverse of a square matrix, by LU factorisation with partial pivoting, choosing the
-/// pivot as LAPACK does, so that the zeros of the inverse are those of numpy's.
+/// pivot as LAPACK does, so that the zeros of the inverse are those of numpy's. `None` if it
+/// has none.
 fn invert(mut matrix: Vec<Vec<Complex64>>) -> Option<Vec<Vec<Complex64>>> {
     let size = matrix.len();
     let zero = Complex64::new(0.0, 0.0);
-    let get_magnitude = |value: Complex64| value.re.abs() + value.im.abs();
-    let mut inverse = vec![vec![zero; size]; size];
-    for (index, row) in inverse.iter_mut().enumerate() {
-        row[index] = Complex64::new(1.0, 0.0);
-    }
+    let mut inverse = get_identity(size);
     for column in 0..size {
-        let mut pivot = column;
-        for row in column + 1..size {
-            if get_magnitude(matrix[row][column]) > get_magnitude(matrix[pivot][column]) {
-                pivot = row;
-            }
-        }
+        let pivot = find_pivot(&matrix, column);
         if matrix[pivot][column] == zero {
             return None;
         }
         matrix.swap(column, pivot);
         inverse.swap(column, pivot);
-        for row in column + 1..size {
-            let factor = matrix[row][column] / matrix[column][column];
-            if factor == zero {
-                continue;
-            }
-            for other in column..size {
-                let value = matrix[column][other];
-                matrix[row][other] -= factor * value;
-            }
-            for other in 0..size {
-                let value = inverse[column][other];
-                inverse[row][other] -= factor * value;
-            }
+        eliminate_below(&mut matrix, &mut inverse, column);
+    }
+    substitute_back(&matrix, &mut inverse);
+    Some(inverse)
+}
+
+/// The identity matrix of a size.
+fn get_identity(size: usize) -> Vec<Vec<Complex64>> {
+    let mut identity = vec![vec![Complex64::new(0.0, 0.0); size]; size];
+    for (index, row) in identity.iter_mut().enumerate() {
+        row[index] = Complex64::new(1.0, 0.0);
+    }
+    identity
+}
+
+/// The row, from the diagonal down, with the largest entry in a column: the first of equals.
+fn find_pivot(matrix: &[Vec<Complex64>], column: usize) -> usize {
+    // LAPACK's size of a complex number, not its absolute value.
+    let get_magnitude = |value: Complex64| value.re.abs() + value.im.abs();
+    let mut pivot = column;
+    for row in column + 1..matrix.len() {
+        if get_magnitude(matrix[row][column]) > get_magnitude(matrix[pivot][column]) {
+            pivot = row;
         }
     }
+    pivot
+}
+
+/// Subtracts the row of the pivot from those below it, so that the column is zero there, and
+/// does the same to the inverse.
+fn eliminate_below(matrix: &mut [Vec<Complex64>], inverse: &mut [Vec<Complex64>], column: usize) {
+    let size = matrix.len();
+    for row in column + 1..size {
+        let factor = matrix[row][column] / matrix[column][column];
+        if factor == Complex64::new(0.0, 0.0) {
+            continue;
+        }
+        for other in column..size {
+            let value = matrix[column][other];
+            matrix[row][other] -= factor * value;
+        }
+        for other in 0..size {
+            let value = inverse[column][other];
+            inverse[row][other] -= factor * value;
+        }
+    }
+}
+
+/// Solves for the inverse, from the last row up, once `matrix` is zero below its diagonal.
+fn substitute_back(matrix: &[Vec<Complex64>], inverse: &mut [Vec<Complex64>]) {
+    let size = matrix.len();
     for row in (0..size).rev() {
         for other in 0..size {
             let mut value = inverse[row][other];
@@ -254,7 +313,6 @@ fn invert(mut matrix: Vec<Vec<Complex64>>) -> Option<Vec<Vec<Complex64>>> {
             inverse[row][other] = value / matrix[row][row];
         }
     }
-    Some(inverse)
 }
 
 fn get_error(message: String) -> Error {
