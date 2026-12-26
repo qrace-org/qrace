@@ -9,5 +9,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- The design, the roadmap, `CONTRIBUTING.md`, `AGENTS.md` and a page on the Rust this code uses, for Python
-  readers.
+- The design, the roadmap, `CONTRIBUTING.md` and `AGENTS.md`.
