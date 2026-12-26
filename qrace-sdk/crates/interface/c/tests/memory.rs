@@ -67,6 +67,7 @@ fn nothing_is_left_once_every_text_and_handle_is_freed() {
 /// Calls every function that allocates, some that fail among them, and frees what each gave.
 fn use_the_library() {
     format_a_program();
+    convert_a_program();
     use_a_circuit();
     read_a_circuit_from_a_file();
     draw_a_circuit();
@@ -86,6 +87,23 @@ fn format_a_program() {
         alq_free_string(formatted);
         assert_eq!(
             alq_format_qasm(c"qubit q; h q".as_ptr(), &mut formatted),
+            AlqStatus::ALQ_INVALID_INPUT
+        );
+    }
+}
+
+fn convert_a_program() {
+    let mut converted: *mut c_char = ptr::null_mut();
+    // SAFETY: each text is zero-terminated, `converted` can be written to, and what it is
+    // given is freed once.
+    unsafe {
+        assert_eq!(
+            alq_convert_qasm2(c"OPENQASM 2.0; qreg q[1];".as_ptr(), &mut converted),
+            AlqStatus::ALQ_OK
+        );
+        alq_free_string(converted);
+        assert_eq!(
+            alq_convert_qasm2(c"qubit q;".as_ptr(), &mut converted),
             AlqStatus::ALQ_INVALID_INPUT
         );
     }

@@ -56,7 +56,8 @@ pub unsafe extern "C" fn alq_quantum_circuit_new(
     }
 }
 
-/// Reads the circuit an OpenQASM 3 program is. All of the program is kept.
+/// Reads the circuit an OpenQASM 3 program is. All of the program is kept. An OpenQASM 2 program
+/// is read too, converted first as `alq_convert_qasm2` converts one.
 ///
 /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
 /// null.

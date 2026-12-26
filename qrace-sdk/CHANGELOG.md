@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_convert_qasm2` writes an OpenQASM 2 program as OpenQASM 3. A C caller could read such
+  a program as a circuit, and not get its text converted, before.
 - `alqontrol-ffi`: `alq_quantum_circuit_from_qasm_file` reads the circuit of a program in a file, with the
   files it includes. A C caller read the file itself before, and an `include` was refused.
 - `alqontrol-ffi`: a C ABI with the generated header `alqontrol.h`, which builds a circuit, reads and writes it

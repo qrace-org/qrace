@@ -37,6 +37,11 @@ fn a_program_is_formatted() {
 }
 
 #[test]
+fn an_openqasm_2_program_is_converted() {
+    run_program("convert");
+}
+
+#[test]
 fn a_failure_leaves_its_message_line_and_column() {
     run_program("errors");
 }

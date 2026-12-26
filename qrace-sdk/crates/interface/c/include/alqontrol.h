@@ -114,7 +114,8 @@ AlqStatus alq_quantum_circuit_new(size_t num_qubits,
                                   size_t num_clbits,
                                   struct AlqQuantumCircuit **circuit);
 
-// Reads the circuit an OpenQASM 3 program is. All of the program is kept.
+// Reads the circuit an OpenQASM 3 program is. All of the program is kept. An OpenQASM 2 program
+// is read too, converted first as alq_convert_qasm2 converts one.
 //
 // On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
 // null.
@@ -285,13 +286,26 @@ uint32_t alq_last_error_line(void);
 uint32_t alq_last_error_column(void);
 
 // Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks
-// indented by four spaces. Comments are not kept.
+// indented by four spaces. Comments are not kept. An OpenQASM 2 program is written as
+// OpenQASM 3.
 //
 // On success *formatted is text to free with alq_free_string; on failure it is null.
 //
 // qasm must be zero-terminated text, and formatted must point to memory a pointer can be
 // written to.
 AlqStatus alq_format_qasm(const char *qasm, char **formatted);
+
+// Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
+// becomes 3.0, and qelib1.inc becomes stdgates.inc with definitions of the gates that file
+// lacks and the program uses.
+//
+// On success *converted is text to free with alq_free_string; on failure it is null. A
+// program that does not say it is OpenQASM 2, or one with an opaque gate, is
+// ALQ_INVALID_INPUT.
+//
+// qasm must be zero-terminated text, and converted must point to memory a pointer can be
+// written to.
+AlqStatus alq_convert_qasm2(const char *qasm, char **converted);
 
 // Writes to *count how many quantum registers the circuit has.
 //

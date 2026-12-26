@@ -34,6 +34,15 @@ static bool is_refused_as_not_utf8(AlqStatus status, const char *name) {
     return status == ALQ_INVALID_INPUT && strcmp(alq_last_error_message(), expected) == 0;
 }
 
+static void a_program_is_not_converted_from_null_or_into_null(void) {
+    char *converted = NULL;
+
+    CHECK(is_refused_as_null(alq_convert_qasm2(NULL, &converted), "qasm"));
+    CHECK(is_refused_as_not_utf8(alq_convert_qasm2(NOT_UTF8, &converted), "qasm"));
+    CHECK(is_refused_as_null(alq_convert_qasm2("OPENQASM 2.0;", NULL), "converted"));
+    CHECK(converted == NULL);
+}
+
 static void a_circuit_is_not_made_into_null(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_new(1, 1, NULL), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_from_qasm("qubit q;", NULL), "circuit"));
@@ -197,6 +206,7 @@ static void a_state_is_not_read_from_null_or_into_null(void) {
 }
 
 int main(void) {
+    a_program_is_not_converted_from_null_or_into_null();
     a_circuit_is_not_made_into_null();
     a_circuit_is_not_read_from_null_or_from_what_is_not_utf8();
     a_null_circuit_is_refused_by_every_function();
