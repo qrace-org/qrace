@@ -185,6 +185,16 @@ fn a_name_that_is_taken_is_escaped() {
 }
 
 #[test]
+fn an_array_of_doubles_is_copied_to_memory_of_javascripts_own() {
+    let addon = get_text(&get_small_abi(), "addon/src/generated.rs");
+
+    assert!(addon.contains(
+        "let weights_read = Floats(unsafe { read_array(weights_native, weight_count_native) });"
+    ));
+    assert!(addon.contains("impl ToNapiValue for Floats {"));
+}
+
+#[test]
 fn a_failure_is_thrown_as_the_class_of_the_wrapper_if_it_has_one() {
     let mut abi = get_small_abi();
     abi.error_classes.javascript = Some("../errors.js#DrawingError".to_owned());

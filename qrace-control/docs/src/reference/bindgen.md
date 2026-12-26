@@ -330,7 +330,7 @@ used by one call at a time, so a call on the event loop is refused a handle that
 still using, and a long call waits for it, and is refused it if it was closed meanwhile. A
 `uint64_t` or `int64_t` is a `bigint`, every other number a `number`, refused where C takes a
 whole number and it is not one in the range of the type. An array of `double`s that a function
-gives is a `Float64Array`, which holds millions of them without filling Node's heap. In an object,
+gives is a `Float64Array`, which holds millions of them without filling Node's heap and is freed as any other value. In an object,
 a text or a value that may be left out is a field that may be left out, not `null`. A value no enum
 has is refused, as the library must not be given one.
 

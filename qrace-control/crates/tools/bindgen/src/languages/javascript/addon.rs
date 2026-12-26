@@ -584,7 +584,7 @@ fn is_handle(parameter: &Parameter) -> bool {
 /// The object a function with several results returns them in.
 fn write_result_object(code: &mut Code, result_name: &str, plan: &Plan) -> Result<()> {
     code.line("");
-    code.line("#[napi(object)]");
+    code.line("#[napi(object, object_from_js = false)]");
     code.open(&format!("pub struct {result_name} {{"));
     for result in &plan.results {
         if let ValueType::Handle(_) = result.value {
@@ -697,7 +697,7 @@ fn write_return(
                 if is_float_array(&result.value, &result.pass) {
                     code.line(READ_SAFETY);
                     code.line(&format!(
-                        "let {read} = napi::bindgen_prelude::Float64Array::new(unsafe {{ read_array({native}, {count}) }});"
+                        "let {read} = Floats(unsafe {{ read_array({native}, {count}) }});"
                     ));
                     continue;
                 }

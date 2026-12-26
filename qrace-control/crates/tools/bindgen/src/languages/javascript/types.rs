@@ -174,8 +174,8 @@ pub fn get_addon_type(value: &ValueType) -> String {
     }
 }
 
-/// Whether a result is an array of `double`s, which JavaScript has an array of its own for: it
-/// is given the memory they are in, where a common array would take each of them on its heap.
+/// Whether a result is an array of `double`s, which JavaScript has an array of its own for: a
+/// common array would take each of them on Node's heap.
 pub fn is_float_array(value: &ValueType, pass: &Pass) -> bool {
     *value == ValueType::F64 && matches!(pass, Pass::OutArray { .. })
 }
@@ -183,7 +183,7 @@ pub fn is_float_array(value: &ValueType, pass: &Pass) -> bool {
 /// The addon's type of a parameter, a result or a field, by how it carries its values.
 pub fn get_addon_member_type(value: &ValueType, pass: &Pass) -> String {
     if is_float_array(value, pass) {
-        return "napi::bindgen_prelude::Float64Array".to_owned();
+        return "Floats".to_owned();
     }
     let one = get_addon_type(value);
     match pass {
