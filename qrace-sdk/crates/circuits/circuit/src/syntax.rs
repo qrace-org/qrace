@@ -14,10 +14,10 @@
 
 use alqontrol_evaluator::Register;
 use rfqontrol_qasm::ast::{
-    AssignmentOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind,
-    GateModifierName, Identifier, IndexElement, IndexItem, IndexedIdentifier, Measurement, Operand,
-    Program, QuantumGateModifier, QuantumMeasurement, Span, Statement, StatementKind, TimeUnit,
-    UnaryOperator,
+    AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
+    ExpressionKind, GateModifierName, Identifier, IndexElement, IndexItem, IndexedIdentifier,
+    Measurement, Operand, Program, QuantumGateModifier, QuantumMeasurement, Span, Statement,
+    StatementKind, TimeUnit, UnaryOperator,
 };
 
 /// The place of what a circuit builds: it is in no text.
@@ -134,6 +134,51 @@ pub(crate) fn get_delay(duration: f64, unit: TimeUnit, qubits: Vec<Operand>) -> 
         unit,
     });
     get_statement(StatementKind::DelayInstruction { duration, qubits })
+}
+
+/// `if (condition) { if_block } else { else_block }`
+pub(crate) fn get_branch(
+    condition: Expression,
+    if_block: Vec<Statement>,
+    else_block: Vec<Statement>,
+) -> Statement {
+    get_statement(StatementKind::BranchingStatement {
+        condition,
+        if_block,
+        else_block,
+    })
+}
+
+/// The value of a member of a register: `c[1]`, or `c`.
+pub(crate) fn get_member_value(register: &Register, place: usize) -> Expression {
+    let name = get_expression(ExpressionKind::Identifier {
+        name: register.name.clone(),
+    });
+    if !register.is_indexed {
+        return name;
+    }
+    let index = IndexItem::Expression(get_integer(place));
+    get_expression(ExpressionKind::IndexExpression {
+        collection: Box::new(name),
+        index: IndexElement::Items(vec![index]),
+    })
+}
+
+/// `!value`
+pub(crate) fn get_not(value: Expression) -> Expression {
+    get_expression(ExpressionKind::UnaryExpression {
+        op: UnaryOperator::Not,
+        expression: Box::new(value),
+    })
+}
+
+/// `lhs op rhs`
+pub(crate) fn get_binary(op: BinaryOperator, lhs: Expression, rhs: Expression) -> Expression {
+    get_expression(ExpressionKind::BinaryExpression {
+        op,
+        lhs: Box::new(lhs),
+        rhs: Box::new(rhs),
+    })
 }
 
 /// A member of a register as a program names it: `q[1]`, or `q` for one declared alone.

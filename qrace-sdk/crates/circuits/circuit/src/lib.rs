@@ -29,6 +29,7 @@
 //! ```
 
 mod circuit;
+mod conditions;
 mod qasm2;
 mod reading;
 mod rewriting;

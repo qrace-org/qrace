@@ -16,7 +16,7 @@
 // Each test file is its own crate and uses only some of this.
 #![allow(dead_code)]
 
-use alqontrol_evaluator::{Evaluation, Gate, Instruction, evaluate};
+use alqontrol_evaluator::{Branch, Evaluation, Gate, Instruction, evaluate};
 use rfqontrol_error::Error;
 
 /// What a program comes to. Panics if it is refused.
@@ -60,7 +60,30 @@ fn describe(instruction: &Instruction) -> String {
         Instruction::Barrier { qubits } => format!("barrier{}", join(qubits)),
         Instruction::Delay { qubits, seconds } => format!("delay({seconds}){}", join(qubits)),
         Instruction::SetClbit { clbit, value } => format!("set {clbit} = {}", u8::from(*value)),
+        Instruction::Branch(branch) => describe_branch(branch),
     }
+}
+
+/// `if [0, 1] is 1, 3 { x 0 } else { }`: the bits, and the numbers they make for which it holds.
+fn describe_branch(branch: &Branch) -> String {
+    let mut numbers = Vec::new();
+    for (number, holds) in branch.condition.holds.iter().enumerate() {
+        if *holds {
+            numbers.push(number.to_string());
+        }
+    }
+    format!(
+        "if {:?} is {} {{ {} }} else {{ {} }}",
+        branch.condition.clbits,
+        numbers.join(", "),
+        describe_all(&branch.if_block),
+        describe_all(&branch.else_block)
+    )
+}
+
+fn describe_all(instructions: &[Instruction]) -> String {
+    let described: Vec<String> = instructions.iter().map(describe).collect();
+    described.join("; ")
 }
 
 fn describe_gate(gate: &Gate) -> String {

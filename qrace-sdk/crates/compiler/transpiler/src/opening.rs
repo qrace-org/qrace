@@ -31,6 +31,10 @@ pub(crate) fn open_gates(instructions: &[Instruction]) -> Result<Vec<Step>> {
         match instruction {
             Instruction::Gate(gate) => open_gate(gate, &mut steps)?,
             Instruction::GlobalPhase { .. } => {}
+            Instruction::Branch(_) => {
+                let message = "a circuit whose gates depend on what it measures is not fitted yet";
+                return Err(Error::new(ErrorKind::Unsupported, message));
+            }
             _ => steps.push(Step::Other(instruction.clone())),
         }
         if steps.len() > MAX_STEPS {

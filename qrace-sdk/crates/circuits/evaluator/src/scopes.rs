@@ -52,12 +52,12 @@ pub(crate) struct Members {
 }
 
 /// The scopes a point of a program is in, the innermost last. The first is the program's own.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Scopes {
     scopes: Vec<Scope>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone, PartialEq)]
 struct Scope {
     bindings: BTreeMap<String, Binding>,
     /// The body of a gate or a subroutine sees its own names, the constants of the program

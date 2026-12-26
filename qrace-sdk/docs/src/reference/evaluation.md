@@ -105,17 +105,29 @@ An `Evaluation` has the registers of the program, `qregs` and `cregs`, and its `
 | `Barrier` | A line across qubits, which does nothing to them |
 | `Delay` | Qubits left alone for some seconds |
 | `SetClbit` | A bit given a value the program works out: `c[0] = 1;` |
+| `Branch` | An `if` on what is measured, with [both its sides](#what-depends-on-a-measurement) |
 
 A gate is applied where its `controls` are 1 and its `open_controls` are 0.
 
 ## What depends on a measurement
 
-A program that reads a bit it has measured, as `if (c) { x q; }` does, comes to no one list: what it does is
-known only as it runs. So does one that measures into a bit a block declares, or returns a measurement from a
-subroutine: `return measure q;`. `evaluate` refuses it as `Unsupported`, and `evaluate_static` gives `None` for it.
+An `if` or a `switch` on bits that were measured, as `if (c) { x q; }`, comes to a `Branch`:
 
-Such a program is run with a `Runner`, on a `Device`: the runner does each gate, measurement and reset on the
-device as the program reaches it, and puts what the device measured in the bit. The simulator is such a device.
+- Its `condition` has the bits it reads, `clbits`, and whether it holds for each value they can have, `holds`:
+  `c == 2` on two bits is `[false, false, true, false]`. It reads 10 measured bits at most.
+- Its `if_block` and `else_block` are the instructions of its sides, which may have branches of their own.
+- A `switch` is a branch for each case, each in the `else_block` of the one before.
+- One that holds whatever is measured is no branch: the instructions of that side are done.
+- A bit that the two sides leave different is not known after them, and a later `if` on it is a branch too.
+
+What else depends on a measurement is known only as the program runs, and `evaluate` refuses it as
+`Unsupported`: a `while` on a measured bit; an angle, a variable or an index worked out from one; a variable
+given a value in a branch; a `break`, `continue`, `return` or `end` in one; and a measurement into a bit a block
+declares, or returned from a subroutine: `return measure q;`.
+
+`evaluate_static` gives `None` for a program with any of this, a branch included. Such a program is run with a
+`Runner`, on a `Device`: the runner does each gate, measurement and reset on the device as the program reaches
+it, and puts what the device measured in the bit. The simulator is such a device.
 
 ```rust
 let runner = alqontrol_evaluator::Runner::new(&program)?;

@@ -71,6 +71,27 @@ pub enum Instruction {
         clbit: usize,
         value: bool,
     },
+    /// Instructions done only if what was measured says so: `if (c[0]) { x q; }`
+    Branch(Branch),
+}
+
+/// An `if` on bits that were measured, and its `else`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Branch {
+    pub condition: Condition,
+    /// What is done if the condition holds.
+    pub if_block: Vec<Instruction>,
+    /// What is done if it does not.
+    pub else_block: Vec<Instruction>,
+}
+
+/// What an `if` asks of bits: whether it holds for each value they can have.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Condition {
+    /// The bits it reads.
+    pub clbits: Vec<usize>,
+    /// Whether it holds, by the number the bits make, the first of them its lowest bit.
+    pub holds: Vec<bool>,
 }
 
 /// A gate of `stdgates.inc`, or `U`, on qubits.

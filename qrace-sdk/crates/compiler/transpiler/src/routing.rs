@@ -187,7 +187,10 @@ fn move_instruction(instruction: &Instruction, places: &[usize]) -> Instruction 
                 *qubit = places[*qubit];
             }
         }
-        Instruction::Gate(_) | Instruction::GlobalPhase { .. } | Instruction::SetClbit { .. } => {}
+        Instruction::Gate(_)
+        | Instruction::GlobalPhase { .. }
+        | Instruction::SetClbit { .. }
+        | Instruction::Branch(_) => {}
     }
     moved
 }

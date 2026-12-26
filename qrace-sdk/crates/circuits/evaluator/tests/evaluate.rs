@@ -474,7 +474,7 @@ fn what_a_program_may_not_say_is_invalid() {
 fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
     let cases = [
         (
-            "qubit q; bit c; c = measure q; if (c) { x q; }",
+            "qubit q; bit c; c = measure q; while (c) { x q; c = measure q; }",
             "this reads a bit that is measured as the program runs, so what depends on it is known only in a run",
         ),
         (
@@ -877,4 +877,104 @@ fn a_defcal_says_how_a_gate_is_played_and_not_what_it_does() {
         refusal.message,
         "the gate 'flip' has only a defcal, which says how it is played and not what it does: a gate definition says that"
     );
+}
+
+#[test]
+fn an_if_on_what_is_measured_has_both_its_sides() {
+    let start = "qubit[2] q; bit[2] c; c = measure q;";
+    let cases = [
+        ("if (c[0]) { x q[0]; }", "if [0] is 1 { x 0 } else {  }"),
+        (
+            "if (!c[1]) { x q[0]; } else { y q[0]; h q[1]; }",
+            "if [1] is 0 { x 0 } else { y 0; h 1 }",
+        ),
+        (
+            "if (c == 2) { x q[0]; }",
+            "if [0, 1] is 2 { x 0 } else {  }",
+        ),
+        (
+            "if (c[1] || c[0]) { x q[0]; }",
+            "if [1, 0] is 1, 2, 3 { x 0 } else {  }",
+        ),
+        (
+            "if (c[0]) { if (c[1]) { x q[0]; } }",
+            "if [0] is 1 { if [1] is 1 { x 0 } else {  } } else {  }",
+        ),
+        (
+            "switch (c) { case 0, 3 { x q[0]; } case 1 { y q[0]; } default { z q[0]; } }",
+            "if [0, 1] is 0, 3 { x 0 } else { if [0, 1] is 1 { y 0 } else { z 0 } }",
+        ),
+        (
+            "for int i in [0:1] { if (c[i]) { x q[i]; } }",
+            "if [0] is 1 { x 0 } else {  }|if [1] is 1 { x 1 } else {  }",
+        ),
+    ];
+
+    for (program, expected) in cases {
+        let instructions = run(&format!("{start} {program}"));
+
+        assert_eq!(instructions[2..].join("|"), expected, "{program}");
+    }
+}
+
+#[test]
+fn an_if_that_comes_to_the_same_whatever_is_measured_is_no_branch() {
+    let start = "qubit q; bit[2] c; c[0] = measure q;";
+
+    let always = run(&format!("{start} if (c[0] || !c[0]) {{ x q; }}"));
+    let never = run(&format!("{start} if (c[0] && c[1]) {{ x q; }}"));
+    let empty = run(&format!("{start} if (c[0]) {{ }}"));
+
+    assert_eq!(always, ["measure 0 -> 0", "x 0"]);
+    assert_eq!(never, ["measure 0 -> 0"]);
+    assert_eq!(empty, ["measure 0 -> 0"]);
+}
+
+#[test]
+fn a_bit_is_known_after_an_if_only_where_both_sides_leave_it_the_same() {
+    let start = "qubit q; bit[3] c; c[0] = measure q; c[2] = 0;";
+    let branch = "if (c[0]) { c[1] = 1; c[2] = 1; } else { c[2] = 1; }";
+
+    let instructions = run(&format!(
+        "{start} {branch} if (c[1]) {{ x q; }} if (c[2]) {{ y q; }}"
+    ));
+
+    assert_eq!(
+        instructions[2..],
+        [
+            "if [0] is 1 { set 1 = 1; set 2 = 1 } else { set 2 = 1 }",
+            "if [1] is 1 { x 0 } else {  }",
+            "y 0",
+        ]
+    );
+}
+
+#[test]
+fn what_an_if_on_a_measurement_cannot_do_is_unsupported() {
+    let start = "qubit[11] q; bit[11] c; int n = 0; c = measure q;";
+    let cases = [
+        (
+            "if (c[0]) { n = 1; }",
+            "a variable is given a value here that depends on what is measured, which is known only in a run",
+        ),
+        (
+            "for int i in [0:1] { if (c[0]) { break; } }",
+            "a 'break', 'continue', 'return' or 'end' that depends on what is measured is known only in a run",
+        ),
+        (
+            "if (c == 5) { x q[0]; }",
+            "a condition reads more than 10 bits that are measured",
+        ),
+        (
+            "def f(qubit a) -> int { x a; return 1; } if (c[0] && f(q[0]) == 1) { x q[1]; }",
+            "a condition on what is measured does something to the circuit",
+        ),
+    ];
+
+    for (program, message) in cases {
+        let refusal = get_refusal(&format!("{start} {program}"));
+
+        assert_eq!(refusal.kind, ErrorKind::Unsupported, "{program}");
+        assert_eq!(refusal.message, message, "{program}");
+    }
 }

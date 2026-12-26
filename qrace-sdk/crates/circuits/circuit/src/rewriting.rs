@@ -12,7 +12,7 @@
 
 //! Instructions changed one by one: undone, controlled, or put on other qubits.
 
-use alqontrol_evaluator::{Gate, Instruction, Operation, STANDARD_GATES};
+use alqontrol_evaluator::{Branch, Condition, Gate, Instruction, Operation, STANDARD_GATES};
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_gates::one_qubit;
 
@@ -26,9 +26,10 @@ pub(crate) fn get_inverse(instruction: &Instruction) -> Result<Instruction> {
             angle: negate(*angle),
         }),
         Instruction::Barrier { .. } | Instruction::Delay { .. } => Ok(instruction.clone()),
-        Instruction::Measure { .. } | Instruction::Reset { .. } | Instruction::SetClbit { .. } => {
-            Err(get_not_a_gate("undone"))
-        }
+        Instruction::Measure { .. }
+        | Instruction::Reset { .. }
+        | Instruction::SetClbit { .. }
+        | Instruction::Branch(_) => Err(get_not_a_gate("undone")),
     }
 }
 
@@ -57,9 +58,10 @@ pub(crate) fn add_controls(instruction: &Instruction, count: usize) -> Result<In
             qubits: shift(qubits),
             seconds: *seconds,
         }),
-        Instruction::Measure { .. } | Instruction::Reset { .. } | Instruction::SetClbit { .. } => {
-            Err(get_not_a_gate("controlled"))
-        }
+        Instruction::Measure { .. }
+        | Instruction::Reset { .. }
+        | Instruction::SetClbit { .. }
+        | Instruction::Branch(_) => Err(get_not_a_gate("controlled")),
     }
 }
 
@@ -93,6 +95,27 @@ pub(crate) fn place(instruction: &Instruction, qubits: &[usize], clbits: &[usize
             clbit: clbits[*clbit],
             value: *value,
         },
+        Instruction::Branch(branch) => {
+            let place_all = |block: &[Instruction]| -> Vec<Instruction> {
+                block
+                    .iter()
+                    .map(|instruction| place(instruction, qubits, clbits))
+                    .collect()
+            };
+            Instruction::Branch(Branch {
+                condition: Condition {
+                    clbits: branch
+                        .condition
+                        .clbits
+                        .iter()
+                        .map(|clbit| clbits[*clbit])
+                        .collect(),
+                    holds: branch.condition.holds.clone(),
+                },
+                if_block: place_all(&branch.if_block),
+                else_block: place_all(&branch.else_block),
+            })
+        }
     }
 }
 

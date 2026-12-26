@@ -41,8 +41,9 @@ pub(crate) fn get_qubits(instruction: &Instruction) -> Vec<usize> {
     match instruction {
         Instruction::Measure { qubit, .. } | Instruction::Reset { qubit } => vec![*qubit],
         Instruction::Barrier { qubits } | Instruction::Delay { qubits, .. } => qubits.clone(),
-        Instruction::Gate(_) | Instruction::GlobalPhase { .. } | Instruction::SetClbit { .. } => {
-            Vec::new()
-        }
+        Instruction::Gate(_)
+        | Instruction::GlobalPhase { .. }
+        | Instruction::SetClbit { .. }
+        | Instruction::Branch(_) => Vec::new(),
     }
 }

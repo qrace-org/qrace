@@ -20,6 +20,7 @@ use rfqontrol_gates::one_qubit::{get_rotations, is_close};
 use rfqontrol_qasm::ast::{Operand, Statement, TimeUnit};
 
 use crate::circuit::{get_operand, get_operands};
+use crate::conditions::write_condition;
 use crate::syntax::{self, Controls};
 
 /// How a hardware qubit's name starts: `$0`. A program uses one without declaring it.
@@ -78,8 +79,22 @@ pub(crate) fn get_statements(
         Instruction::SetClbit { clbit, value } => {
             syntax::get_bit_assignment(get_operand(cregs, *clbit, "bit")?, *value)
         }
+        Instruction::Branch(branch) => syntax::get_branch(
+            write_condition(&branch.condition, cregs)?,
+            get_block(&branch.if_block, evaluation)?,
+            get_block(&branch.else_block, evaluation)?,
+        ),
     };
     Ok(vec![statement])
+}
+
+/// The statements that do what several instructions do.
+fn get_block(instructions: &[Instruction], evaluation: &Evaluation) -> Result<Vec<Statement>> {
+    let mut statements = Vec::with_capacity(instructions.len());
+    for instruction in instructions {
+        statements.extend(get_statements(instruction, evaluation)?);
+    }
+    Ok(statements)
 }
 
 /// A gate by its name if `stdgates.inc` has it, and as a controlled `U` or `swap` if not.

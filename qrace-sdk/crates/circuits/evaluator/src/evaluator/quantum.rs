@@ -183,7 +183,7 @@ impl Evaluator<'_> {
         let mut number = 0;
         for (place, clbit) in clbits.iter().enumerate() {
             let Some(is_one) = self.clbits[*clbit] else {
-                return Err(self.refuse_measured_bit(span));
+                return Err(self.refuse_measured_bit(span, *clbit));
             };
             number |= i64::from(is_one) << place;
         }
@@ -309,8 +309,9 @@ impl Evaluator<'_> {
 
     /// Notes that the program reads a bit that only a run gives a value, and gives the error
     /// that says so.
-    fn refuse_measured_bit(&mut self, span: Span) -> Error {
+    fn refuse_measured_bit(&mut self, span: Span, clbit: usize) -> Error {
         self.is_run_needed = true;
+        self.unknown_clbit = Some(clbit);
         let message = "this reads a bit that is measured as the program runs, so what depends \
                        on it is known only in a run";
         get_unsupported(span, message)

@@ -37,6 +37,7 @@ pub fn get_counts_of_shots(
     evaluation: &Evaluation,
     measured: &BTreeMap<String, Vec<f64>>,
 ) -> Result<Counts> {
+    check_gives_every_bit_in_every_shot(&evaluation.instructions)?;
     let names = get_names(&evaluation.cregs);
     let endings = get_endings(evaluation);
     let measurement_counts = count_measurements(evaluation);
@@ -68,6 +69,32 @@ pub fn get_counts_of_shots(
         add_shot(&mut counts, get_key(bits, &evaluation.cregs));
     }
     Ok(counts)
+}
+
+/// Refuses a circuit that measures into a bit, or sets one, in some shots only: what the bit is
+/// at the end of the others is not told apart.
+fn check_gives_every_bit_in_every_shot(instructions: &[Instruction]) -> Result<()> {
+    for instruction in instructions {
+        if let Instruction::Branch(branch) = instruction
+            && (gives_a_bit(&branch.if_block) || gives_a_bit(&branch.else_block))
+        {
+            let message = "the shots of a circuit that measures into a bit, or sets one, in an \
+                           'if' on what is measured are not counted yet";
+            return Err(Error::new(ErrorKind::Unsupported, message));
+        }
+    }
+    Ok(())
+}
+
+fn gives_a_bit(instructions: &[Instruction]) -> bool {
+    instructions.iter().any(|instruction| match instruction {
+        Instruction::Measure { clbit, .. } => clbit.is_some(),
+        Instruction::SetClbit { .. } => true,
+        Instruction::Branch(branch) => {
+            gives_a_bit(&branch.if_block) || gives_a_bit(&branch.else_block)
+        }
+        _ => false,
+    })
 }
 
 /// How each bit ends, by its number.

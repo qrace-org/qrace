@@ -13,6 +13,7 @@
 //! Walks the statements of a program, and writes down what they do.
 
 mod arrays;
+mod branches;
 mod declarations;
 mod expressions;
 mod flow;
@@ -45,10 +46,12 @@ const STANDARD_LIBRARY: &str = "stdgates.inc";
 /// What a program comes to: the gates, measurements, resets and barriers it does, in order.
 ///
 /// Its loops are run, its gate definitions are opened down to the gates of `stdgates.inc`, and
-/// its constants and variables are worked out. A program is `Unsupported` if what it does
-/// depends on what it measures: it comes to no one list, and is run with a [`Runner`].
+/// its constants and variables are worked out. An `if` or a `switch` on what it measures comes to
+/// a [`Branch`](crate::Branch). What else depends on a measurement, as a `while` or an angle, is
+/// `Unsupported`: such a program is run with a [`Runner`].
 pub fn evaluate(program: &Program) -> Result<Evaluation> {
     let mut evaluator = Evaluator::new(None);
+    evaluator.is_branching = true;
     evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
     evaluator.run_statements(&program.statements)?;
     Ok(evaluator.into_evaluation())
@@ -137,6 +140,10 @@ struct Evaluator<'device> {
     clbits: Vec<Option<bool>>,
     /// Whether the program read a bit whose value only a run can tell.
     is_run_needed: bool,
+    /// Whether an `if` on what is measured is written down with both its sides.
+    is_branching: bool,
+    /// The bit that was read last with only a run to give it a value.
+    unknown_clbit: Option<usize>,
     /// The gates the program defines, by name. `Rc` is a shared pointer: a copy of it is a
     /// second pointer to the same definition, and not a copy of the gate's body.
     definitions: BTreeMap<String, Rc<Definition>>,
@@ -148,6 +155,8 @@ struct Evaluator<'device> {
     /// then, and a size that needs one is refused in words that say so.
     inputs_without_value: BTreeSet<String>,
     instructions: Vec<Instruction>,
+    /// How many instructions were written down so far, those within branches among them.
+    instruction_count: usize,
     /// What gates under modifiers come to before their modifiers change it: one list for
     /// each such gate being worked out, the innermost last.
     recordings: Vec<Vec<Instruction>>,
@@ -220,11 +229,14 @@ impl<'device> Evaluator<'device> {
             cregs: Vec::new(),
             clbits: Vec::new(),
             is_run_needed: false,
+            is_branching: false,
+            unknown_clbit: None,
             definitions: BTreeMap::new(),
             subroutines: BTreeMap::new(),
             calibrated: BTreeSet::new(),
             inputs_without_value: BTreeSet::new(),
             instructions: Vec::new(),
+            instruction_count: 0,
             recordings: Vec::new(),
             has_standard_library: false,
             gate_depth: 0,
@@ -438,14 +450,17 @@ impl<'device> Evaluator<'device> {
             Instruction::Delay { qubits, seconds } => device.delay(qubits, *seconds),
             Instruction::Measure { .. }
             | Instruction::Barrier { .. }
-            | Instruction::SetClbit { .. } => {}
+            | Instruction::SetClbit { .. }
+            | Instruction::Branch(_) => {}
         }
         Ok(())
     }
 
     fn write_down(&mut self, span: Span, instruction: Instruction) -> Result<()> {
-        let limit = self.limits.instructions;
-        push_within(&mut self.instructions, limit, span, instruction)
+        check_count(self.instruction_count, self.limits.instructions, span)?;
+        self.instruction_count += 1;
+        self.instructions.push(instruction);
+        Ok(())
     }
 }
 
@@ -456,12 +471,18 @@ fn push_within(
     span: Span,
     instruction: Instruction,
 ) -> Result<()> {
-    if instructions.len() == limit {
-        let message = format!("the program comes to more than {limit} instructions");
-        return Err(get_unsupported(span, message));
-    }
+    check_count(instructions.len(), limit, span)?;
     instructions.push(instruction);
     Ok(())
+}
+
+/// Refuses one more instruction where there are as many as there may be.
+fn check_count(count: usize, limit: usize, span: Span) -> Result<()> {
+    if count < limit {
+        return Ok(());
+    }
+    let message = format!("the program comes to more than {limit} instructions");
+    Err(get_unsupported(span, message))
 }
 
 /// How many hardware qubits a program has: one more than the highest it names, so that `$3`

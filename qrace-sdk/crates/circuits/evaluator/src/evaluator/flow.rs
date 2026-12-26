@@ -18,6 +18,7 @@ use rfqontrol_qasm::ast::{
 };
 
 use crate::errors::{get_invalid, get_unsupported};
+use crate::evaluator::branches::{Answer, Question};
 use crate::evaluator::expressions::Range;
 use crate::evaluator::{Evaluator, Flow, refuse};
 use crate::scopes::Binding;
@@ -60,10 +61,18 @@ impl Evaluator<'_> {
         if_block: &[Statement],
         else_block: &[Statement],
     ) -> Result<Flow> {
-        if self.is_true(condition)? {
-            return self.run_block(if_block);
+        match self.answer(&Question::IsTrue(condition))? {
+            Answer::Known(true) => self.run_block(if_block),
+            Answer::Known(false) => self.run_block(else_block),
+            Answer::Measured(measured) => {
+                let fork = self.start_fork(condition.span);
+                let flow = self.run_block(if_block)?;
+                let if_side = self.end_side(&fork, flow)?;
+                let flow = self.run_block(else_block)?;
+                let else_side = self.end_side(&fork, flow)?;
+                self.join(fork, measured, if_side, else_side)
+            }
         }
-        self.run_block(else_block)
     }
 
     /// `switch (target) { case 1, 2 { } default { } }` runs the first case that names the
@@ -74,17 +83,23 @@ impl Evaluator<'_> {
         cases: &[(Vec<Expression>, CompoundStatement)],
         default: Option<&CompoundStatement>,
     ) -> Result<Flow> {
-        let wanted = self.get_integer(target)?;
-        for (values, block) in cases {
-            for value in values {
-                if self.get_integer(value)? == wanted {
-                    return self.run_block(&block.statements);
-                }
+        let Some(((values, block), other_cases)) = cases.split_first() else {
+            return match default {
+                Some(block) => self.run_block(&block.statements),
+                None => Ok(Flow::Next),
+            };
+        };
+        match self.answer(&Question::IsAnyOf(target, values))? {
+            Answer::Known(true) => self.run_block(&block.statements),
+            Answer::Known(false) => self.run_switch(target, other_cases, default),
+            Answer::Measured(measured) => {
+                let fork = self.start_fork(target.span);
+                let flow = self.run_block(&block.statements)?;
+                let if_side = self.end_side(&fork, flow)?;
+                let flow = self.run_switch(target, other_cases, default)?;
+                let else_side = self.end_side(&fork, flow)?;
+                self.join(fork, measured, if_side, else_side)
             }
-        }
-        match default {
-            Some(block) => self.run_block(&block.statements),
-            None => Ok(Flow::Next),
         }
     }
 

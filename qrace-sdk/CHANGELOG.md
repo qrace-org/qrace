@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: a circuit with an `if` or a `switch` on what it measures is evaluated, to a `Branch` with both
+  sides, so it can be counted, composed and written out. It was `Unsupported` before.
 - `alqontrol-ffi`: the C ABI composes, undoes, controls and repeats circuits, fits them to a device, and counts
   what the device measured. They could be reached from Rust only before.
 - `alqontrol`: `compose`, `inverse`, `control` and `power` make a circuit of others. Each was written gate by gate

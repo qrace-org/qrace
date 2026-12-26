@@ -70,7 +70,10 @@ pub(crate) fn get_symbols(instructions: &[Instruction], wires: &Wires) -> Vec<Sy
                 symbols.extend(get_delay_symbols(qubits, *seconds));
             }
             // Neither is drawn on a wire.
-            Instruction::GlobalPhase { .. } | Instruction::SetClbit { .. } => {}
+            // A circuit with a branch is refused before it is drawn.
+            Instruction::GlobalPhase { .. }
+            | Instruction::SetClbit { .. }
+            | Instruction::Branch(_) => {}
         }
     }
     symbols

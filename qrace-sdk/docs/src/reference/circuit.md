@@ -153,7 +153,7 @@ gates in it. So each returns an error where the program is not [evaluated](evalu
 |---|---|
 | `depth()` | How many steps the circuit takes if operations on different qubits are done at once. A barrier is no step |
 | `size()` | How many gates, measurements, resets and delays it has |
-| `count_ops()` | How many of each operation it has, by name: `{"cx": 1, "h": 1, "measure": 2}` |
+| `count_ops()` | How many of each operation it has, by name: `{"cx": 1, "h": 1, "measure": 2}`. An `if` on what is measured is one, `if_else` |
 
 ## Parameters
 

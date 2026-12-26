@@ -47,7 +47,7 @@ Inside alqontrol:
 QuantumCircuit ◄──── OpenQASM 3 text       read and written without loss
   │
   ├─ evaluate ──► instructions             gates, measurements, resets and delays on numbered qubits: what is
-  │                                        drawn. For a program that does not depend on what it measures
+  │                                        drawn and fitted, and an `if` on what is measured with both its sides
   └─ simulate ──► counts                   the program run shot by shot, with what it measures and branches on
                                            (uses: shots, a seed, a noise model)
 ```

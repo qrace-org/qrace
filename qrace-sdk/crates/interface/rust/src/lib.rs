@@ -52,14 +52,14 @@ pub mod evaluator {
 ///
 /// What a loop or a gate definition of the program does is drawn gate by gate.
 pub fn draw(circuit: &QuantumCircuit, options: &DrawOptions) -> Result<String> {
-    let evaluation = circuit.evaluate()?;
+    let evaluation = evaluate_to_draw(circuit)?;
     Ok(alqontrol_diagram::draw(&evaluation, options))
 }
 
 /// A circuit as the text of an SVG file, for a page: one `<svg>` element that needs no other
 /// file, with in each column what [`draw`] has in it.
 pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String> {
-    let evaluation = circuit.evaluate()?;
+    let evaluation = evaluate_to_draw(circuit)?;
     Ok(alqontrol_diagram::draw_svg(&evaluation, options))
 }
 
@@ -115,4 +115,17 @@ pub fn transpile(
 pub fn format_qasm(text: &str) -> Result<String> {
     let program = alqontrol_circuit::parse_qasm(text)?;
     Ok(program.to_string())
+}
+
+/// What a circuit comes to, if it has a drawing.
+fn evaluate_to_draw(circuit: &QuantumCircuit) -> Result<evaluator::Evaluation> {
+    let evaluation = circuit.evaluate()?;
+    let is_branch = |instruction: &evaluator::Instruction| {
+        matches!(instruction, evaluator::Instruction::Branch(_))
+    };
+    if evaluation.instructions.iter().any(is_branch) {
+        let message = "a circuit whose gates depend on what it measures is not drawn yet";
+        return Err(Error::new(ErrorKind::Unsupported, message));
+    }
+    Ok(evaluation)
 }

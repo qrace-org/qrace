@@ -13,7 +13,7 @@
 //! How large a circuit is: its depth, its size and how many of each operation it has.
 //!
 //! Each is of what the program comes to, so a loop counts every pass and a gate the program
-//! defines counts as the gates in it.
+//! defines counts as the gates in it. An `if` on what is measured is one operation, `if_else`.
 
 use std::collections::BTreeMap;
 
@@ -26,6 +26,7 @@ const MEASURE: &str = "measure";
 const RESET: &str = "reset";
 const BARRIER: &str = "barrier";
 const DELAY: &str = "delay";
+const BRANCH: &str = "if_else";
 
 impl QuantumCircuit {
     /// How many steps the circuit takes if operations on different qubits are done at once:
@@ -36,12 +37,11 @@ impl QuantumCircuit {
         // How many steps each wire has had: the qubits first, then the bits.
         let mut step_counts = vec![0; num_qubits + self.num_clbits()];
         for instruction in &evaluation.instructions {
-            let Some((mut wires, clbit)) = get_wires(instruction) else {
+            if !is_step(instruction) {
                 continue;
-            };
-            if let Some(clbit) = clbit {
-                wires.push(num_qubits + clbit);
             }
+            let (mut wires, clbits) = get_wires(instruction);
+            wires.extend(clbits.iter().map(|clbit| num_qubits + clbit));
             let step = get_highest(&step_counts, &wires) + 1;
             for wire in wires {
                 step_counts[wire] = step;
@@ -53,8 +53,10 @@ impl QuantumCircuit {
     /// How many operations the circuit has: its gates, measurements, resets and delays.
     pub fn size(&self) -> Result<usize> {
         let evaluation = self.evaluate()?;
-        let operations = evaluation.instructions.iter().filter_map(get_wires);
-        Ok(operations.count())
+        let instructions = evaluation.instructions.iter();
+        Ok(instructions
+            .filter(|instruction| is_step(instruction))
+            .count())
     }
 
     /// How many of each operation the circuit has, by name: `{"cx": 1, "h": 1, "measure": 2}`.
@@ -79,9 +81,19 @@ fn get_highest(step_counts: &[usize], wires: &[usize]) -> usize {
     highest
 }
 
-/// The qubits an operation is on, and the bit it writes. None for what is no step of a
-/// circuit: a barrier, a phase of the whole state, and a bit the program sets.
-fn get_wires(instruction: &Instruction) -> Option<(Vec<usize>, Option<usize>)> {
+/// Whether an instruction is a step of a circuit: a barrier, a phase of the whole state, and a
+/// bit the program sets are not.
+fn is_step(instruction: &Instruction) -> bool {
+    !matches!(
+        instruction,
+        Instruction::Barrier { .. }
+            | Instruction::GlobalPhase { .. }
+            | Instruction::SetClbit { .. }
+    )
+}
+
+/// The qubits an instruction is on, and the bits it reads or writes. One may be in them twice.
+fn get_wires(instruction: &Instruction) -> (Vec<usize>, Vec<usize>) {
     match instruction {
         Instruction::Gate(gate) => {
             let qubits = [
@@ -90,14 +102,25 @@ fn get_wires(instruction: &Instruction) -> Option<(Vec<usize>, Option<usize>)> {
                 gate.targets.as_slice(),
             ]
             .concat();
-            Some((qubits, None))
+            (qubits, Vec::new())
         }
-        Instruction::Measure { qubit, clbit } => Some((vec![*qubit], *clbit)),
-        Instruction::Reset { qubit } => Some((vec![*qubit], None)),
-        Instruction::Delay { qubits, .. } => Some((qubits.clone(), None)),
-        Instruction::Barrier { .. }
-        | Instruction::GlobalPhase { .. }
-        | Instruction::SetClbit { .. } => None,
+        Instruction::Measure { qubit, clbit } => (vec![*qubit], clbit.iter().copied().collect()),
+        Instruction::Reset { qubit } => (vec![*qubit], Vec::new()),
+        Instruction::Barrier { qubits } | Instruction::Delay { qubits, .. } => {
+            (qubits.clone(), Vec::new())
+        }
+        Instruction::GlobalPhase { .. } => (Vec::new(), Vec::new()),
+        Instruction::SetClbit { clbit, .. } => (Vec::new(), vec![*clbit]),
+        Instruction::Branch(branch) => {
+            let mut qubits = Vec::new();
+            let mut clbits = branch.condition.clbits.clone();
+            for inner in branch.if_block.iter().chain(&branch.else_block) {
+                let (inner_qubits, inner_clbits) = get_wires(inner);
+                qubits.extend(inner_qubits);
+                clbits.extend(inner_clbits);
+            }
+            (qubits, clbits)
+        }
     }
 }
 
@@ -109,6 +132,7 @@ fn get_name(instruction: &Instruction) -> Option<&str> {
         Instruction::Reset { .. } => Some(RESET),
         Instruction::Barrier { .. } => Some(BARRIER),
         Instruction::Delay { .. } => Some(DELAY),
+        Instruction::Branch(_) => Some(BRANCH),
         Instruction::GlobalPhase { .. } | Instruction::SetClbit { .. } => None,
     }
 }

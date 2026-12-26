@@ -16,7 +16,9 @@
 
 use std::collections::BTreeSet;
 
-use alqontrol_evaluator::{Device, Evaluation, Gate, Instruction, Registers, Runner, get_size};
+use alqontrol_evaluator::{
+    Condition, Device, Evaluation, Gate, Instruction, Registers, Runner, get_size,
+};
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::Program;
 
@@ -44,6 +46,7 @@ pub(crate) fn is_measured_only_at_end(instructions: &[Instruction]) -> bool {
             Instruction::Gate(gate) if is_on_any(gate, &measured) => return false,
             Instruction::Gate(gate) => used.extend(get_qubits(gate)),
             Instruction::Reset { qubit } if used.contains(qubit) => return false,
+            Instruction::Branch(_) => return false,
             Instruction::Measure { qubit, .. } => {
                 measured.insert(*qubit);
                 used.insert(*qubit);
@@ -126,7 +129,12 @@ pub(crate) fn play_gates(evaluation: &Evaluation) -> Result<State> {
 /// Runs one shot on a device with every qubit at 0, and gives what its bits were measured as.
 fn run_shot(device: &mut SimulatedDevice, evaluation: &Evaluation) -> Vec<bool> {
     let mut bits = vec![false; get_size(&evaluation.cregs)];
-    for instruction in &evaluation.instructions {
+    run_instructions(device, &evaluation.instructions, &mut bits);
+    bits
+}
+
+fn run_instructions(device: &mut SimulatedDevice, instructions: &[Instruction], bits: &mut [bool]) {
+    for instruction in instructions {
         match instruction {
             Instruction::Gate(gate) => device.apply(gate),
             Instruction::GlobalPhase { angle } => device.add_phase(*angle),
@@ -140,9 +148,24 @@ fn run_shot(device: &mut SimulatedDevice, evaluation: &Evaluation) -> Vec<bool> 
             Instruction::Delay { qubits, seconds } => device.delay(qubits, *seconds),
             Instruction::SetClbit { clbit, value } => bits[*clbit] = *value,
             Instruction::Barrier { .. } => {}
+            Instruction::Branch(branch) => {
+                let block = if is_met(&branch.condition, bits) {
+                    &branch.if_block
+                } else {
+                    &branch.else_block
+                };
+                run_instructions(device, block, bits);
+            }
         }
     }
-    bits
+}
+
+fn is_met(condition: &Condition, bits: &[bool]) -> bool {
+    let mut number = 0;
+    for (place, clbit) in condition.clbits.iter().enumerate() {
+        number |= usize::from(bits[*clbit]) << place;
+    }
+    condition.holds[number]
 }
 
 fn is_on_any(gate: &Gate, qubits: &BTreeSet<usize>) -> bool {

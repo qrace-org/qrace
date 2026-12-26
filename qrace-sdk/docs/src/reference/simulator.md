@@ -45,8 +45,8 @@ A circuit that [ran through rfqontrol](../running-on-hardware.md) comes back bit
 for every shot. `get_counts_of_shots` counts them under the same keys as a simulation.
 
 - A bit that is measured into twice has two values a shot, and the last one counts.
-- A shot in which nothing was acquired for a bit is refused, and so is a circuit whose gates depend on what it
-  measures.
+- A shot in which nothing was acquired for a bit is refused, and so is a circuit that measures into a bit, or
+  sets one, in an `if` on what it measures.
 - A circuit that measures nothing has no counts: nothing says how many shots it ran.
 
 ## The state
