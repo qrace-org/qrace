@@ -55,6 +55,7 @@ fn get_qubits_to_reset(instructions: &[Instruction]) -> Vec<usize> {
     to_reset.into_iter().collect()
 }
 
+/// The qubits an instruction is on.
 fn get_qubits(instruction: &Instruction) -> Vec<usize> {
     match instruction {
         Instruction::Gate(gate) => [&gate.controls[..], &gate.targets].concat(),

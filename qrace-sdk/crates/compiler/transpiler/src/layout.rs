@@ -12,6 +12,8 @@
 
 //! Chooses the qubit of the device that each qubit of a circuit starts on.
 
+use std::collections::BTreeSet;
+
 use crate::couplings::Couplings;
 use crate::groups::Groups;
 use crate::routing::count_swaps;
@@ -195,12 +197,29 @@ fn get_trials(
         trials.extend(place_near(*start, meetings, free, couplings, &groups));
     }
     if trials.is_empty() {
-        let mut starts = free.iter();
-        trials.extend(
-            starts.find_map(|start| place_near(*start, meetings, free, couplings, &groups)),
-        );
+        trials.extend(place_from_any_group(meetings, free, couplings, &groups));
     }
     trials
+}
+
+/// A placement from the first qubit that gives one. Whether the qubits that meet fit depends on
+/// how large the group is that the first is in, so one qubit is tried of each size of group.
+fn place_from_any_group(
+    meetings: &Meetings,
+    free: &[usize],
+    couplings: &Couplings,
+    groups: &Groups,
+) -> Option<Vec<usize>> {
+    let mut tried_sizes = BTreeSet::new();
+    for start in free {
+        if tried_sizes.insert(groups.get_size(*start)) {
+            let places = place_near(*start, meetings, free, couplings, groups);
+            if places.is_some() {
+                return places;
+            }
+        }
+    }
+    None
 }
 
 /// Each qubit in order as close as can be to the partners that have a place, the first at

@@ -251,6 +251,30 @@ fn a_part_with_no_room_is_refused() {
 }
 
 #[test]
+fn a_large_device_with_no_room_is_refused() {
+    let mut pairs = Vec::new();
+    for first in (0..1024).step_by(4) {
+        pairs.extend([
+            (first, first + 1),
+            (first + 1, first + 2),
+            (first + 2, first + 3),
+        ]);
+    }
+    let target = Target::new(1024, &pairs, &BASIS);
+    let mut program = "qubit[1022] q;".to_owned();
+    for first in (0..768).step_by(3) {
+        let (second, third) = (first + 1, first + 2);
+        program += &format!("cx q[{first}], q[{second}]; cx q[{second}], q[{third}];");
+    }
+    for first in (768..1022).step_by(2) {
+        program += &format!("cx q[{first}], q[{}];", first + 1);
+    }
+
+    let options = TranspileOptions::default();
+    assert_is_refused(&program, &target, &options, "no places are found");
+}
+
+#[test]
 fn a_target_with_a_qubit_twice_is_refused() {
     let mut target = get_row(3);
     target.qubits = vec![0, 0, 1, 2];

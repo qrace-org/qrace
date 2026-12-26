@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 
 use crate::couplings::{Couplings, UNREACHABLE};
 
-/// How many ways to share out are tried.
+/// How many ways to share out are tried before the search gives up.
 const MAX_ATTEMPTS: usize = 10_000;
 
 /// The parts of a circuit, each of qubits that meet one another directly or through others, and
@@ -52,6 +52,11 @@ impl Groups {
             group_of,
             sizes,
         }
+    }
+
+    /// How many qubits the group of a qubit of the device has.
+    pub(crate) fn get_size(&self, place: usize) -> usize {
+        self.sizes[self.group_of[place]]
     }
 
     /// The group each qubit of the circuit is to be in, such that every part fits, with the part
@@ -139,6 +144,7 @@ impl Sharing<'_> {
         true
     }
 
+    /// Takes a part out of a group again.
     fn take_out(&mut self, part: usize, group: usize) {
         self.rooms[group] += self.parts[part].len();
         self.groups[part] = None;
