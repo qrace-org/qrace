@@ -35,6 +35,9 @@ use rfqontrol_ffi as _;
 /// message, line, column and detail, which `index.js` makes the error of.
 const ERROR_MARK: &str = "rfqontrol-error:";
 
+/// The largest whole number below which JavaScript's numbers hold every whole number.
+const MOST_WHOLE_NUMBER: f64 = 9_007_199_254_740_991.0;
+
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
 
@@ -289,16 +292,37 @@ fn get_library_error(
     Error::new(Status::GenericFailure, format!("{ERROR_MARK}{fields}"))
 }
 
-fn to_u8(name: &str, value: u32) -> Result<u8> {
-    u8::try_from(value).map_err(|_| get_range_error(name, "from 0 to 255"))
+/// The number JavaScript gave, if it is a whole one from `least` to `most`. JavaScript has
+/// one kind of number, so -1 and 1.5 arrive where C takes an unsigned whole number, and
+/// would be passed on as 4294967295 and 1.
+fn to_whole(name: &str, value: f64, least: f64, most: f64) -> Result<f64> {
+    // Neither infinity nor what is not a number has a fraction of 0.
+    if value.fract() != 0.0 || value < least || value > most {
+        return Err(get_range_error(name, &format!("a whole number from {least} to {most}")));
+    }
+    Ok(value)
 }
 
-fn to_u16(name: &str, value: u32) -> Result<u16> {
-    u16::try_from(value).map_err(|_| get_range_error(name, "from 0 to 65535"))
+// In each function below the cast is exact: the number is whole and in the type's range.
+
+fn to_u8(name: &str, value: f64) -> Result<u8> {
+    Ok(to_whole(name, value, 0.0, f64::from(u8::MAX))? as u8)
 }
 
-fn to_usize(name: &str, value: i64) -> Result<usize> {
-    usize::try_from(value).map_err(|_| get_range_error(name, "a whole number from 0"))
+fn to_u16(name: &str, value: f64) -> Result<u16> {
+    Ok(to_whole(name, value, 0.0, f64::from(u16::MAX))? as u16)
+}
+
+fn to_u32(name: &str, value: f64) -> Result<u32> {
+    Ok(to_whole(name, value, 0.0, f64::from(u32::MAX))? as u32)
+}
+
+fn to_i32(name: &str, value: f64) -> Result<i32> {
+    Ok(to_whole(name, value, f64::from(i32::MIN), f64::from(i32::MAX))? as i32)
+}
+
+fn to_usize(name: &str, value: f64) -> Result<usize> {
+    Ok(to_whole(name, value, 0.0, MOST_WHOLE_NUMBER)? as usize)
 }
 
 fn to_u64(name: &str, value: &BigInt) -> Result<u64> {
@@ -317,8 +341,10 @@ fn to_i64(name: &str, value: &BigInt) -> Result<i64> {
     Ok(number)
 }
 
-fn from_usize(value: usize) -> i64 {
-    i64::try_from(value).unwrap_or(i64::MAX)
+/// A size as JavaScript's number, which is exact up to `MOST_WHOLE_NUMBER`: no array is
+/// longer.
+fn from_usize(value: usize) -> f64 {
+    value as f64
 }
 
 fn get_range_error(name: &str, range: &str) -> Error {
@@ -326,11 +352,11 @@ fn get_range_error(name: &str, range: &str) -> Error {
 }
 
 /// The value of an enum, if the enum has it. The library must not be given any other.
-fn check_enum(type_name: &str, values: &[i32], value: i32) -> Result<i32> {
-    if values.contains(&value) {
-        return Ok(value);
+fn check_enum(type_name: &str, values: &[i32], value: f64) -> Result<i32> {
+    match to_i32(type_name, value) {
+        Ok(whole) if values.contains(&whole) => Ok(whole),
+        _ => Err(get_usage_error(format!("{type_name} has no variant {value}"))),
     }
-    Err(get_usage_error(format!("{type_name} has no variant {value}")))
 }
 
 /// The one length of the arrays that share it. An empty array is left out, so only those
@@ -625,7 +651,7 @@ pub struct RfqAcquisition {
     #[napi(js_name = "name")]
     pub name: Option<String>,
     #[napi(js_name = "index")]
-    pub index: u32,
+    pub index: f64,
     #[napi(js_name = "scopePath0")]
     pub scope_path0: RfqScopePath,
     #[napi(js_name = "scopePath1")]
@@ -637,7 +663,7 @@ pub struct RfqAcquisition {
     #[napi(js_name = "threshold")]
     pub threshold: Vec<f64>,
     #[napi(js_name = "avgCnt")]
-    pub avg_cnt: Vec<u32>,
+    pub avg_cnt: Vec<f64>,
 }
 
 impl RfqAcquisition {
@@ -649,7 +675,7 @@ impl RfqAcquisition {
     unsafe fn from_native(native: &RfqAcquisitionNative) -> Result<Self> {
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let name_read = unsafe { read_text(native.name) };
-        let index_read = native.index;
+        let index_read = f64::from(native.index);
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let scope_path0_read = unsafe { RfqScopePath::from_native(&native.scope_path0)? };
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
@@ -679,7 +705,7 @@ impl RfqAcquisition {
         let avg_cnt_read_native = unsafe { read_array(native.avg_cnt, native.avg_cnt_length) };
         let mut avg_cnt_read = Vec::new();
         for item in &avg_cnt_read_native {
-            let read = *item;
+            let read = f64::from(*item);
             avg_cnt_read.push(read);
         }
         Ok(Self {
@@ -725,23 +751,23 @@ pub struct RfqAcquisitionResult {
     #[napi(js_name = "label")]
     pub label: Option<String>,
     #[napi(js_name = "protocol")]
-    pub protocol: i32,
+    pub protocol: f64,
     #[napi(js_name = "binMode")]
-    pub bin_mode: i32,
+    pub bin_mode: f64,
     #[napi(js_name = "repetitions")]
-    pub repetitions: u32,
+    pub repetitions: f64,
     #[napi(js_name = "kind")]
-    pub kind: i32,
+    pub kind: f64,
     #[napi(js_name = "values")]
     pub values: Vec<f64>,
     #[napi(js_name = "imaginary")]
     pub imaginary: Vec<f64>,
     #[napi(js_name = "counts")]
-    pub counts: Vec<u32>,
+    pub counts: Vec<f64>,
     #[napi(js_name = "occurrences")]
-    pub occurrences: Vec<u32>,
+    pub occurrences: Vec<f64>,
     #[napi(js_name = "traceEnds")]
-    pub trace_ends: Vec<i64>,
+    pub trace_ends: Vec<f64>,
 }
 
 impl RfqAcquisitionResult {
@@ -750,7 +776,7 @@ impl RfqAcquisitionResult {
         let label_native = arena.text(&self.label)?;
         let protocol_native = check_enum("RfqAcquisitionProtocol", &RFQ_ACQUISITION_PROTOCOL_VALUES, self.protocol)?;
         let bin_mode_native = check_enum("RfqBinMode", &RFQ_BIN_MODE_VALUES, self.bin_mode)?;
-        let repetitions_native = self.repetitions;
+        let repetitions_native = to_u32("repetitions", self.repetitions)?;
         let kind_native = check_enum("RfqValuesKind", &RFQ_VALUES_KIND_VALUES, self.kind)?;
         let mut values_native = Vec::new();
         for item in &self.values {
@@ -765,12 +791,12 @@ impl RfqAcquisitionResult {
         let length_native = get_length("length", &[self.values.len(), self.imaginary.len()])?;
         let mut counts_native = Vec::new();
         for item in &self.counts {
-            counts_native.push(*item);
+            counts_native.push(to_u32("counts", *item)?);
         }
         let counts_native = arena.array(counts_native);
         let mut occurrences_native = Vec::new();
         for item in &self.occurrences {
-            occurrences_native.push(*item);
+            occurrences_native.push(to_u32("occurrences", *item)?);
         }
         let occurrences_native = arena.array(occurrences_native);
         let distribution_length_native = get_length("distribution_length", &[self.counts.len(), self.occurrences.len()])?;
@@ -805,10 +831,10 @@ impl RfqAcquisitionResult {
     unsafe fn from_native(native: &RfqAcquisitionResultNative) -> Result<Self> {
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let label_read = unsafe { read_text(native.label) };
-        let protocol_read = native.protocol;
-        let bin_mode_read = native.bin_mode;
-        let repetitions_read = native.repetitions;
-        let kind_read = native.kind;
+        let protocol_read = f64::from(native.protocol);
+        let bin_mode_read = f64::from(native.bin_mode);
+        let repetitions_read = f64::from(native.repetitions);
+        let kind_read = f64::from(native.kind);
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let values_read_native = unsafe { read_array(native.values, native.length) };
         let mut values_read = Vec::new();
@@ -827,14 +853,14 @@ impl RfqAcquisitionResult {
         let counts_read_native = unsafe { read_array(native.counts, native.distribution_length) };
         let mut counts_read = Vec::new();
         for item in &counts_read_native {
-            let read = *item;
+            let read = f64::from(*item);
             counts_read.push(read);
         }
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let occurrences_read_native = unsafe { read_array(native.occurrences, native.distribution_length) };
         let mut occurrences_read = Vec::new();
         for item in &occurrences_read_native {
-            let read = *item;
+            let read = f64::from(*item);
             occurrences_read.push(read);
         }
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
@@ -879,19 +905,19 @@ pub struct RfqAcquisitionSpec {
     #[napi(js_name = "name")]
     pub name: Option<String>,
     #[napi(js_name = "numBins")]
-    pub num_bins: u32,
+    pub num_bins: f64,
     #[napi(js_name = "index")]
-    pub index: Option<u32>,
+    pub index: Option<f64>,
 }
 
 impl RfqAcquisitionSpec {
     /// The struct for C to read. What it points to is kept by the arena.
     fn to_native(&self, arena: &mut Arena) -> Result<RfqAcquisitionSpecNative> {
         let name_native = arena.text(&self.name)?;
-        let num_bins_native = self.num_bins;
+        let num_bins_native = to_u32("num_bins", self.num_bins)?;
         let index_native = match &self.index {
             Some(given) => {
-                let value = *given;
+                let value = to_u32("index", *given)?;
                 arena.value(value)
             }
             None => ptr::null(),
@@ -923,9 +949,9 @@ impl RfqChannelMapNative {
 #[napi(object)]
 pub struct RfqChannelMap {
     #[napi(js_name = "path0")]
-    pub path0: Vec<u32>,
+    pub path0: Vec<f64>,
     #[napi(js_name = "path1")]
-    pub path1: Vec<u32>,
+    pub path1: Vec<f64>,
 }
 
 impl RfqChannelMap {
@@ -933,13 +959,13 @@ impl RfqChannelMap {
     fn to_native(&self, arena: &mut Arena) -> Result<RfqChannelMapNative> {
         let mut path0_native = Vec::new();
         for item in &self.path0 {
-            path0_native.push(*item);
+            path0_native.push(to_u32("path0", *item)?);
         }
         let path0_native = arena.array(path0_native);
         let path0_length_native = get_length("path0_length", &[self.path0.len()])?;
         let mut path1_native = Vec::new();
         for item in &self.path1 {
-            path1_native.push(*item);
+            path1_native.push(to_u32("path1", *item)?);
         }
         let path1_native = arena.array(path1_native);
         let path1_length_native = get_length("path1_length", &[self.path1.len()])?;
@@ -961,14 +987,14 @@ impl RfqChannelMap {
         let path0_read_native = unsafe { read_array(native.path0, native.path0_length) };
         let mut path0_read = Vec::new();
         for item in &path0_read_native {
-            let read = *item;
+            let read = f64::from(*item);
             path0_read.push(read);
         }
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let path1_read_native = unsafe { read_array(native.path1, native.path1_length) };
         let mut path1_read = Vec::new();
         for item in &path1_read_native {
-            let read = *item;
+            let read = f64::from(*item);
             path1_read.push(read);
         }
         Ok(Self {
@@ -1034,7 +1060,7 @@ pub struct RfqDeviceOverride {
     #[napi(js_name = "name")]
     pub name: Option<String>,
     #[napi(js_name = "kind")]
-    pub kind: u32,
+    pub kind: f64,
     #[napi(js_name = "number")]
     pub number: f64,
     #[napi(js_name = "text")]
@@ -1047,7 +1073,7 @@ impl RfqDeviceOverride {
     /// The struct for C to read. What it points to is kept by the arena.
     fn to_native(&self, arena: &mut Arena) -> Result<RfqDeviceOverrideNative> {
         let name_native = arena.text(&self.name)?;
-        let kind_native = self.kind;
+        let kind_native = to_u32("kind", self.kind)?;
         let number_native = self.number;
         let text_native = arena.text(&self.text)?;
         let flag_native = self.flag;
@@ -1090,9 +1116,9 @@ pub struct RfqIdentity {
     #[napi(js_name = "firmwareVersion")]
     pub firmware_version: Option<String>,
     #[napi(js_name = "scpiMajor")]
-    pub scpi_major: u32,
+    pub scpi_major: f64,
     #[napi(js_name = "scpiMinor")]
-    pub scpi_minor: u32,
+    pub scpi_minor: f64,
 }
 
 impl RfqIdentity {
@@ -1110,8 +1136,8 @@ impl RfqIdentity {
         let serial_read = unsafe { read_text(native.serial) };
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let firmware_version_read = unsafe { read_text(native.firmware_version) };
-        let scpi_major_read = native.scpi_major;
-        let scpi_minor_read = native.scpi_minor;
+        let scpi_major_read = f64::from(native.scpi_major);
+        let scpi_minor_read = f64::from(native.scpi_minor);
         Ok(Self {
             manufacturer: manufacturer_read,
             model: model_read,
@@ -1141,7 +1167,7 @@ impl RfqModuleNative {
 #[napi(object)]
 pub struct RfqModule {
     #[napi(js_name = "slot")]
-    pub slot: u32,
+    pub slot: f64,
     #[napi(js_name = "model")]
     pub model: Option<String>,
     #[napi(js_name = "isRf")]
@@ -1155,7 +1181,7 @@ impl RfqModule {
     ///
     /// The library wrote the struct, and what it points to is still there.
     unsafe fn from_native(native: &RfqModuleNative) -> Result<Self> {
-        let slot_read = native.slot;
+        let slot_read = f64::from(native.slot);
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let model_read = unsafe { read_text(native.model) };
         let is_rf_read = native.is_rf;
@@ -1193,11 +1219,11 @@ pub struct RfqOutput {
     #[napi(js_name = "name")]
     pub name: Option<String>,
     #[napi(js_name = "outputType")]
-    pub output_type: i32,
+    pub output_type: f64,
     #[napi(js_name = "width")]
-    pub width: u32,
+    pub width: f64,
     #[napi(js_name = "shape")]
-    pub shape: Vec<i64>,
+    pub shape: Vec<f64>,
     #[napi(js_name = "bools")]
     pub bools: Vec<bool>,
     #[napi(js_name = "integers")]
@@ -1215,8 +1241,8 @@ impl RfqOutput {
     unsafe fn from_native(native: &RfqOutputNative) -> Result<Self> {
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let name_read = unsafe { read_text(native.name) };
-        let output_type_read = native.output_type;
-        let width_read = native.width;
+        let output_type_read = f64::from(native.output_type);
+        let width_read = f64::from(native.width);
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let shape_read_native = unsafe { read_array(native.shape, native.dimension_count) };
         let mut shape_read = Vec::new();
@@ -1283,9 +1309,9 @@ pub struct RfqPlacement {
     #[napi(js_name = "refOp")]
     pub ref_op: Option<String>,
     #[napi(js_name = "refPt")]
-    pub ref_pt: u32,
+    pub ref_pt: f64,
     #[napi(js_name = "refPtNew")]
-    pub ref_pt_new: u32,
+    pub ref_pt_new: f64,
 }
 
 impl RfqPlacement {
@@ -1294,8 +1320,8 @@ impl RfqPlacement {
         let label_native = arena.text(&self.label)?;
         let rel_time_native = self.rel_time;
         let ref_op_native = arena.text(&self.ref_op)?;
-        let ref_pt_native = self.ref_pt;
-        let ref_pt_new_native = self.ref_pt_new;
+        let ref_pt_native = to_u32("ref_pt", self.ref_pt)?;
+        let ref_pt_new_native = to_u32("ref_pt_new", self.ref_pt_new)?;
         Ok(RfqPlacementNative {
             label: label_native,
             rel_time: rel_time_native,
@@ -1329,7 +1355,7 @@ pub struct RfqScopePath {
     #[napi(js_name = "isOutOfRange")]
     pub is_out_of_range: bool,
     #[napi(js_name = "avgCnt")]
-    pub avg_cnt: u32,
+    pub avg_cnt: f64,
 }
 
 impl RfqScopePath {
@@ -1347,7 +1373,7 @@ impl RfqScopePath {
             data_read.push(read);
         }
         let is_out_of_range_read = native.is_out_of_range;
-        let avg_cnt_read = native.avg_cnt;
+        let avg_cnt_read = f64::from(native.avg_cnt);
         Ok(Self {
             data: data_read,
             is_out_of_range: is_out_of_range_read,
@@ -1381,11 +1407,11 @@ impl RfqSequencerStatusNative {
 #[napi(object)]
 pub struct RfqSequencerStatus {
     #[napi(js_name = "status")]
-    pub status: i32,
+    pub status: f64,
     #[napi(js_name = "state")]
-    pub state: i32,
+    pub state: f64,
     #[napi(js_name = "exitCode")]
-    pub exit_code: i32,
+    pub exit_code: f64,
     #[napi(js_name = "infoFlags")]
     pub info_flags: Vec<Option<String>>,
     #[napi(js_name = "warnFlags")]
@@ -1403,9 +1429,9 @@ impl RfqSequencerStatus {
     ///
     /// The library wrote the struct, and what it points to is still there.
     unsafe fn from_native(native: &RfqSequencerStatusNative) -> Result<Self> {
-        let status_read = native.status;
-        let state_read = native.state;
-        let exit_code_read = native.exit_code;
+        let status_read = f64::from(native.status);
+        let state_read = f64::from(native.state);
+        let exit_code_read = f64::from(native.exit_code);
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let info_flags_read_native = unsafe { read_array(native.info_flags, native.info_flag_count) };
         let mut info_flags_read = Vec::new();
@@ -1461,9 +1487,9 @@ impl RfqSpiModuleNative {
 #[napi(object)]
 pub struct RfqSpiModule {
     #[napi(js_name = "address")]
-    pub address: u32,
+    pub address: f64,
     #[napi(js_name = "moduleType")]
-    pub module_type: i32,
+    pub module_type: f64,
 }
 
 impl RfqSpiModule {
@@ -1473,8 +1499,8 @@ impl RfqSpiModule {
     ///
     /// The library wrote the struct, and what it points to is still there.
     unsafe fn from_native(native: &RfqSpiModuleNative) -> Result<Self> {
-        let address_read = u32::from(native.address);
-        let module_type_read = native.module_type;
+        let address_read = f64::from(native.address);
+        let module_type_read = f64::from(native.module_type);
         Ok(Self {
             address: address_read,
             module_type: module_type_read,
@@ -1544,9 +1570,9 @@ pub struct RfqTimingConstraint {
     #[napi(js_name = "refSchedulable")]
     pub ref_schedulable: Option<String>,
     #[napi(js_name = "refPt")]
-    pub ref_pt: u32,
+    pub ref_pt: f64,
     #[napi(js_name = "refPtNew")]
-    pub ref_pt_new: u32,
+    pub ref_pt_new: f64,
 }
 
 impl RfqTimingConstraint {
@@ -1554,8 +1580,8 @@ impl RfqTimingConstraint {
     fn to_native(&self, arena: &mut Arena) -> Result<RfqTimingConstraintNative> {
         let rel_time_native = self.rel_time;
         let ref_schedulable_native = arena.text(&self.ref_schedulable)?;
-        let ref_pt_native = self.ref_pt;
-        let ref_pt_new_native = self.ref_pt_new;
+        let ref_pt_native = to_u32("ref_pt", self.ref_pt)?;
+        let ref_pt_new_native = to_u32("ref_pt_new", self.ref_pt_new)?;
         Ok(RfqTimingConstraintNative {
             rel_time: rel_time_native,
             ref_schedulable: ref_schedulable_native,
@@ -1588,7 +1614,7 @@ pub struct RfqWaveform {
     #[napi(js_name = "data")]
     pub data: Vec<f64>,
     #[napi(js_name = "index")]
-    pub index: Option<u32>,
+    pub index: Option<f64>,
 }
 
 impl RfqWaveform {
@@ -1603,7 +1629,7 @@ impl RfqWaveform {
         let length_native = get_length("length", &[self.data.len()])?;
         let index_native = match &self.index {
             Some(given) => {
-                let value = *given;
+                let value = to_u32("index", *given)?;
                 arena.value(value)
             }
             None => ptr::null(),
@@ -1649,12 +1675,12 @@ unsafe fn take_text(pointer: *mut c_char) -> Option<String> {
 }
 
 #[napi(js_name = "rfqAcquisitionsGet")]
-pub fn rfq_acquisitions_get(acquisitions: Option<&NativeHandle>, index: i64) -> Result<RfqAcquisition> {
+pub fn rfq_acquisitions_get(acquisitions: Option<&NativeHandle>, index: f64) -> Result<RfqAcquisition> {
     let acquisitions = share(acquisitions);
     call_rfq_acquisitions_get(acquisitions, index, false)
 }
 
-fn call_rfq_acquisitions_get(acquisitions: Option<Arc<Handle>>, index: i64, is_waiting: bool) -> Result<RfqAcquisition> {
+fn call_rfq_acquisitions_get(acquisitions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqAcquisition> {
     let holds = &mut Holds::default();
     let acquisitions_native = holds.hold(&acquisitions, "RfqAcquisitions", is_waiting)?;
     let index_native = to_usize("index", index)?;
@@ -1668,12 +1694,12 @@ fn call_rfq_acquisitions_get(acquisitions: Option<Arc<Handle>>, index: i64, is_w
 }
 
 #[napi(js_name = "rfqAcquisitionsGetCount")]
-pub fn rfq_acquisitions_get_count(acquisitions: Option<&NativeHandle>) -> Result<i64> {
+pub fn rfq_acquisitions_get_count(acquisitions: Option<&NativeHandle>) -> Result<f64> {
     let acquisitions = share(acquisitions);
     call_rfq_acquisitions_get_count(acquisitions, false)
 }
 
-fn call_rfq_acquisitions_get_count(acquisitions: Option<Arc<Handle>>, is_waiting: bool) -> Result<i64> {
+fn call_rfq_acquisitions_get_count(acquisitions: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let acquisitions_native = holds.hold(&acquisitions, "RfqAcquisitions", is_waiting)?;
     let mut count_native: usize = 0;
@@ -1703,11 +1729,11 @@ fn call_rfq_channels_get(channels: Option<Arc<Handle>>, is_waiting: bool) -> Res
 }
 
 #[napi(js_name = "rfqClusterInstructionsRead")]
-pub fn rfq_cluster_instructions_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+pub fn rfq_cluster_instructions_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     call_rfq_cluster_instructions_read(text, format)
 }
 
-fn call_rfq_cluster_instructions_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+fn call_rfq_cluster_instructions_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let text_native = arena.text(&text)?;
     let format_native = check_enum("RfqFormat", &RFQ_FORMAT_VALUES, format)?;
@@ -1738,20 +1764,20 @@ fn call_rfq_cluster_instructions_to_json(instructions: Option<Arc<Handle>>, is_w
 }
 
 #[napi(js_name = "rfqCompile")]
-pub fn rfq_compile(qasm: Option<String>, device: Option<&NativeHandle>, hardware: Option<&NativeHandle>, repetitions: u32, options: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_compile(qasm: Option<String>, device: Option<&NativeHandle>, hardware: Option<&NativeHandle>, repetitions: f64, options: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
     let device = share(device);
     let hardware = share(hardware);
     let options = share(options);
     LongCall::start(move || call_rfq_compile(qasm, device, hardware, repetitions, options, true))
 }
 
-fn call_rfq_compile(qasm: Option<String>, device: Option<Arc<Handle>>, hardware: Option<Arc<Handle>>, repetitions: u32, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+fn call_rfq_compile(qasm: Option<String>, device: Option<Arc<Handle>>, hardware: Option<Arc<Handle>>, repetitions: f64, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let qasm_native = arena.text(&qasm)?;
     let device_native = holds.hold(&device, "RfqDeviceConfig", is_waiting)?;
     let hardware_native = holds.hold(&hardware, "RfqHardwareConfig", is_waiting)?;
-    let repetitions_native = repetitions;
+    let repetitions_native = to_u32("repetitions", repetitions)?;
     let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
     let mut compiled_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -1808,12 +1834,12 @@ pub struct RfqCompiledInstructionsGetGenericResult {
 }
 
 #[napi(js_name = "rfqCompiledInstructionsGetGeneric")]
-pub fn rfq_compiled_instructions_get_generic(compiled: Option<&NativeHandle>, index: i64) -> Result<RfqCompiledInstructionsGetGenericResult> {
+pub fn rfq_compiled_instructions_get_generic(compiled: Option<&NativeHandle>, index: f64) -> Result<RfqCompiledInstructionsGetGenericResult> {
     let compiled = share(compiled);
     call_rfq_compiled_instructions_get_generic(compiled, index, false)
 }
 
-fn call_rfq_compiled_instructions_get_generic(compiled: Option<Arc<Handle>>, index: i64, is_waiting: bool) -> Result<RfqCompiledInstructionsGetGenericResult> {
+fn call_rfq_compiled_instructions_get_generic(compiled: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqCompiledInstructionsGetGenericResult> {
     let holds = &mut Holds::default();
     let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
     let index_native = to_usize("index", index)?;
@@ -1832,12 +1858,12 @@ fn call_rfq_compiled_instructions_get_generic(compiled: Option<Arc<Handle>>, ind
 }
 
 #[napi(js_name = "rfqCompiledInstructionsGetGenericCount")]
-pub fn rfq_compiled_instructions_get_generic_count(compiled: Option<&NativeHandle>) -> Result<i64> {
+pub fn rfq_compiled_instructions_get_generic_count(compiled: Option<&NativeHandle>) -> Result<f64> {
     let compiled = share(compiled);
     call_rfq_compiled_instructions_get_generic_count(compiled, false)
 }
 
-fn call_rfq_compiled_instructions_get_generic_count(compiled: Option<Arc<Handle>>, is_waiting: bool) -> Result<i64> {
+fn call_rfq_compiled_instructions_get_generic_count(compiled: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
     let mut count_native: usize = 0;
@@ -1849,12 +1875,12 @@ fn call_rfq_compiled_instructions_get_generic_count(compiled: Option<Arc<Handle>
 }
 
 #[napi(js_name = "rfqCompiledInstructionsGetName")]
-pub fn rfq_compiled_instructions_get_name(compiled: Option<&NativeHandle>, index: i64) -> Result<Option<String>> {
+pub fn rfq_compiled_instructions_get_name(compiled: Option<&NativeHandle>, index: f64) -> Result<Option<String>> {
     let compiled = share(compiled);
     call_rfq_compiled_instructions_get_name(compiled, index, false)
 }
 
-fn call_rfq_compiled_instructions_get_name(compiled: Option<Arc<Handle>>, index: i64, is_waiting: bool) -> Result<Option<String>> {
+fn call_rfq_compiled_instructions_get_name(compiled: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Option<String>> {
     let holds = &mut Holds::default();
     let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
     let index_native = to_usize("index", index)?;
@@ -1868,12 +1894,12 @@ fn call_rfq_compiled_instructions_get_name(compiled: Option<Arc<Handle>>, index:
 }
 
 #[napi(js_name = "rfqCompiledInstructionsGetNameCount")]
-pub fn rfq_compiled_instructions_get_name_count(compiled: Option<&NativeHandle>) -> Result<i64> {
+pub fn rfq_compiled_instructions_get_name_count(compiled: Option<&NativeHandle>) -> Result<f64> {
     let compiled = share(compiled);
     call_rfq_compiled_instructions_get_name_count(compiled, false)
 }
 
-fn call_rfq_compiled_instructions_get_name_count(compiled: Option<Arc<Handle>>, is_waiting: bool) -> Result<i64> {
+fn call_rfq_compiled_instructions_get_name_count(compiled: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
     let mut count_native: usize = 0;
@@ -1903,12 +1929,12 @@ fn call_rfq_compiled_instructions_to_json(compiled: Option<Arc<Handle>>, is_wait
 }
 
 #[napi(js_name = "rfqComputeOutputs")]
-pub fn rfq_compute_outputs(qasm: Option<String>, options: Option<&NativeHandle>, results: Vec<RfqAcquisitionResult>, repetitions: u32) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_compute_outputs(qasm: Option<String>, options: Option<&NativeHandle>, results: Vec<RfqAcquisitionResult>, repetitions: f64) -> AsyncTask<LongCall<NativeHandle>> {
     let options = share(options);
     LongCall::start(move || call_rfq_compute_outputs(qasm, options, results, repetitions, true))
 }
 
-fn call_rfq_compute_outputs(qasm: Option<String>, options: Option<Arc<Handle>>, results: Vec<RfqAcquisitionResult>, repetitions: u32, is_waiting: bool) -> Result<NativeHandle> {
+fn call_rfq_compute_outputs(qasm: Option<String>, options: Option<Arc<Handle>>, results: Vec<RfqAcquisitionResult>, repetitions: f64, is_waiting: bool) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let qasm_native = arena.text(&qasm)?;
@@ -1919,7 +1945,7 @@ fn call_rfq_compute_outputs(qasm: Option<String>, options: Option<Arc<Handle>>, 
     }
     let results_native = arena.array(results_native);
     let count_native = get_length("count", &[results.len()])?;
-    let repetitions_native = repetitions;
+    let repetitions_native = to_u32("repetitions", repetitions)?;
     let mut outputs_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compute_outputs(qasm_native, options_native, results_native, count_native, repetitions_native, &mut outputs_native) };
@@ -1929,12 +1955,12 @@ fn call_rfq_compute_outputs(qasm: Option<String>, options: Option<Arc<Handle>>, 
 }
 
 #[napi(js_name = "rfqConversionOptionsAddBools")]
-pub fn rfq_conversion_options_add_bools(options: Option<&NativeHandle>, name: Option<String>, values: Vec<bool>, dimensions: Vec<i64>) -> Result<()> {
+pub fn rfq_conversion_options_add_bools(options: Option<&NativeHandle>, name: Option<String>, values: Vec<bool>, dimensions: Vec<f64>) -> Result<()> {
     let options = share(options);
     call_rfq_conversion_options_add_bools(options, name, values, dimensions, false)
 }
 
-fn call_rfq_conversion_options_add_bools(options: Option<Arc<Handle>>, name: Option<String>, values: Vec<bool>, dimensions: Vec<i64>, is_waiting: bool) -> Result<()> {
+fn call_rfq_conversion_options_add_bools(options: Option<Arc<Handle>>, name: Option<String>, values: Vec<bool>, dimensions: Vec<f64>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
@@ -1958,12 +1984,12 @@ fn call_rfq_conversion_options_add_bools(options: Option<Arc<Handle>>, name: Opt
 }
 
 #[napi(js_name = "rfqConversionOptionsAddFloats")]
-pub fn rfq_conversion_options_add_floats(options: Option<&NativeHandle>, name: Option<String>, values: Vec<f64>, dimensions: Vec<i64>) -> Result<()> {
+pub fn rfq_conversion_options_add_floats(options: Option<&NativeHandle>, name: Option<String>, values: Vec<f64>, dimensions: Vec<f64>) -> Result<()> {
     let options = share(options);
     call_rfq_conversion_options_add_floats(options, name, values, dimensions, false)
 }
 
-fn call_rfq_conversion_options_add_floats(options: Option<Arc<Handle>>, name: Option<String>, values: Vec<f64>, dimensions: Vec<i64>, is_waiting: bool) -> Result<()> {
+fn call_rfq_conversion_options_add_floats(options: Option<Arc<Handle>>, name: Option<String>, values: Vec<f64>, dimensions: Vec<f64>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
@@ -2005,12 +2031,12 @@ fn call_rfq_conversion_options_add_include(options: Option<Arc<Handle>>, name: O
 }
 
 #[napi(js_name = "rfqConversionOptionsAddIntegers")]
-pub fn rfq_conversion_options_add_integers(options: Option<&NativeHandle>, name: Option<String>, values: Vec<BigInt>, dimensions: Vec<i64>) -> Result<()> {
+pub fn rfq_conversion_options_add_integers(options: Option<&NativeHandle>, name: Option<String>, values: Vec<BigInt>, dimensions: Vec<f64>) -> Result<()> {
     let options = share(options);
     call_rfq_conversion_options_add_integers(options, name, values, dimensions, false)
 }
 
-fn call_rfq_conversion_options_add_integers(options: Option<Arc<Handle>>, name: Option<String>, values: Vec<BigInt>, dimensions: Vec<i64>, is_waiting: bool) -> Result<()> {
+fn call_rfq_conversion_options_add_integers(options: Option<Arc<Handle>>, name: Option<String>, values: Vec<BigInt>, dimensions: Vec<f64>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
@@ -2065,15 +2091,15 @@ fn call_rfq_conversion_options_set_device(options: Option<Arc<Handle>>, device: 
 }
 
 #[napi(js_name = "rfqConversionOptionsSetLoopStrategy")]
-pub fn rfq_conversion_options_set_loop_strategy(options: Option<&NativeHandle>, strategy: u32) -> Result<()> {
+pub fn rfq_conversion_options_set_loop_strategy(options: Option<&NativeHandle>, strategy: f64) -> Result<()> {
     let options = share(options);
     call_rfq_conversion_options_set_loop_strategy(options, strategy, false)
 }
 
-fn call_rfq_conversion_options_set_loop_strategy(options: Option<Arc<Handle>>, strategy: u32, is_waiting: bool) -> Result<()> {
+fn call_rfq_conversion_options_set_loop_strategy(options: Option<Arc<Handle>>, strategy: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
-    let strategy_native = strategy;
+    let strategy_native = to_u32("strategy", strategy)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_conversion_options_set_loop_strategy(options_native, strategy_native) };
     check(status)?;
@@ -2132,11 +2158,11 @@ fn call_rfq_convert_to_schedule(qasm: Option<String>, options: Option<Arc<Handle
 }
 
 #[napi(js_name = "rfqDeviceConfigRead")]
-pub fn rfq_device_config_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+pub fn rfq_device_config_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     call_rfq_device_config_read(text, format)
 }
 
-fn call_rfq_device_config_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+fn call_rfq_device_config_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let text_native = arena.text(&text)?;
     let format_native = check_enum("RfqFormat", &RFQ_FORMAT_VALUES, format)?;
@@ -2167,11 +2193,11 @@ fn call_rfq_device_config_to_json(config: Option<Arc<Handle>>, is_waiting: bool)
 }
 
 #[napi(js_name = "rfqHardwareConfigRead")]
-pub fn rfq_hardware_config_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+pub fn rfq_hardware_config_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     call_rfq_hardware_config_read(text, format)
 }
 
-fn call_rfq_hardware_config_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+fn call_rfq_hardware_config_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let text_native = arena.text(&text)?;
     let format_native = check_enum("RfqFormat", &RFQ_FORMAT_VALUES, format)?;
@@ -2226,12 +2252,12 @@ fn call_rfq_numbers_get(numbers: Option<Arc<Handle>>, is_waiting: bool) -> Resul
 }
 
 #[napi(js_name = "rfqOperationConditional")]
-pub fn rfq_operation_conditional(body: Option<&NativeHandle>, labels: Vec<Option<String>>, operator: u32) -> Result<NativeHandle> {
+pub fn rfq_operation_conditional(body: Option<&NativeHandle>, labels: Vec<Option<String>>, operator: f64) -> Result<NativeHandle> {
     let body = share(body);
     call_rfq_operation_conditional(body, labels, operator, false)
 }
 
-fn call_rfq_operation_conditional(body: Option<Arc<Handle>>, labels: Vec<Option<String>>, operator: u32, is_waiting: bool) -> Result<NativeHandle> {
+fn call_rfq_operation_conditional(body: Option<Arc<Handle>>, labels: Vec<Option<String>>, operator: f64, is_waiting: bool) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let body_native = holds.hold(&body, "RfqOperation", is_waiting)?;
@@ -2241,7 +2267,7 @@ fn call_rfq_operation_conditional(body: Option<Arc<Handle>>, labels: Vec<Option<
     }
     let labels_native = arena.array(labels_native);
     let label_count_native = get_length("label_count", &[labels.len()])?;
-    let operator_native = operator;
+    let operator_native = to_u32("operator", operator)?;
     let mut operation_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_conditional(body_native, labels_native, label_count_native, operator_native, &mut operation_native) };
@@ -2303,13 +2329,13 @@ fn call_rfq_operation_drag_pulse(amplitude: f64, beta: f64, duration: f64, port:
 }
 
 #[napi(js_name = "rfqOperationGate")]
-pub fn rfq_operation_gate(gate: u32, qubits: Vec<Option<String>>, overrides: Vec<RfqDeviceOverride>) -> Result<NativeHandle> {
+pub fn rfq_operation_gate(gate: f64, qubits: Vec<Option<String>>, overrides: Vec<RfqDeviceOverride>) -> Result<NativeHandle> {
     call_rfq_operation_gate(gate, qubits, overrides)
 }
 
-fn call_rfq_operation_gate(gate: u32, qubits: Vec<Option<String>>, overrides: Vec<RfqDeviceOverride>) -> Result<NativeHandle> {
+fn call_rfq_operation_gate(gate: f64, qubits: Vec<Option<String>>, overrides: Vec<RfqDeviceOverride>) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let gate_native = gate;
+    let gate_native = to_u32("gate", gate)?;
     let mut qubits_native = Vec::new();
     for item in &qubits {
         qubits_native.push(arena.text(item)?);
@@ -2416,16 +2442,16 @@ fn call_rfq_operation_iq_integration(port: Option<String>, clock: Option<String>
 }
 
 #[napi(js_name = "rfqOperationLoop")]
-pub fn rfq_operation_loop(body: Option<&NativeHandle>, repetitions: u32, strategy: u32) -> Result<NativeHandle> {
+pub fn rfq_operation_loop(body: Option<&NativeHandle>, repetitions: f64, strategy: f64) -> Result<NativeHandle> {
     let body = share(body);
     call_rfq_operation_loop(body, repetitions, strategy, false)
 }
 
-fn call_rfq_operation_loop(body: Option<Arc<Handle>>, repetitions: u32, strategy: u32, is_waiting: bool) -> Result<NativeHandle> {
+fn call_rfq_operation_loop(body: Option<Arc<Handle>>, repetitions: f64, strategy: f64, is_waiting: bool) -> Result<NativeHandle> {
     let holds = &mut Holds::default();
     let body_native = holds.hold(&body, "RfqOperation", is_waiting)?;
-    let repetitions_native = repetitions;
-    let strategy_native = strategy;
+    let repetitions_native = to_u32("repetitions", repetitions)?;
+    let strategy_native = to_u32("strategy", strategy)?;
     let mut operation_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_loop(body_native, repetitions_native, strategy_native, &mut operation_native) };
@@ -2492,11 +2518,11 @@ fn call_rfq_operation_measure(qubits: Vec<Option<String>>, acq_label: Option<Str
 }
 
 #[napi(js_name = "rfqOperationNumericalPulse")]
-pub fn rfq_operation_numerical_pulse(samples: Vec<RfqComplex>, t_samples: Vec<f64>, port: Option<String>, clock: Option<String>, amplitude: Option<RfqComplex>, interpolation: u32, phase: f64) -> Result<NativeHandle> {
+pub fn rfq_operation_numerical_pulse(samples: Vec<RfqComplex>, t_samples: Vec<f64>, port: Option<String>, clock: Option<String>, amplitude: Option<RfqComplex>, interpolation: f64, phase: f64) -> Result<NativeHandle> {
     call_rfq_operation_numerical_pulse(samples, t_samples, port, clock, amplitude, interpolation, phase)
 }
 
-fn call_rfq_operation_numerical_pulse(samples: Vec<RfqComplex>, t_samples: Vec<f64>, port: Option<String>, clock: Option<String>, amplitude: Option<RfqComplex>, interpolation: u32, phase: f64) -> Result<NativeHandle> {
+fn call_rfq_operation_numerical_pulse(samples: Vec<RfqComplex>, t_samples: Vec<f64>, port: Option<String>, clock: Option<String>, amplitude: Option<RfqComplex>, interpolation: f64, phase: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let mut samples_native = Vec::new();
     for item in &samples {
@@ -2518,7 +2544,7 @@ fn call_rfq_operation_numerical_pulse(samples: Vec<RfqComplex>, t_samples: Vec<f
         }
         None => ptr::null(),
     };
-    let interpolation_native = interpolation;
+    let interpolation_native = to_u32("interpolation", interpolation)?;
     let phase_native = phase;
     let mut operation_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -2887,17 +2913,17 @@ fn call_rfq_operation_thresholded_iq_integration(port: Option<String>, clock: Op
 }
 
 #[napi(js_name = "rfqOperationThresholdedTriggerCount")]
-pub fn rfq_operation_thresholded_trigger_count(port: Option<String>, clock: Option<String>, duration: f64, threshold: u32, feedback_trigger_condition: u32, acq_label: Option<String>, average_segment_repetitions: Option<bool>, feedback_trigger_label: Option<String>) -> Result<NativeHandle> {
+pub fn rfq_operation_thresholded_trigger_count(port: Option<String>, clock: Option<String>, duration: f64, threshold: f64, feedback_trigger_condition: f64, acq_label: Option<String>, average_segment_repetitions: Option<bool>, feedback_trigger_label: Option<String>) -> Result<NativeHandle> {
     call_rfq_operation_thresholded_trigger_count(port, clock, duration, threshold, feedback_trigger_condition, acq_label, average_segment_repetitions, feedback_trigger_label)
 }
 
-fn call_rfq_operation_thresholded_trigger_count(port: Option<String>, clock: Option<String>, duration: f64, threshold: u32, feedback_trigger_condition: u32, acq_label: Option<String>, average_segment_repetitions: Option<bool>, feedback_trigger_label: Option<String>) -> Result<NativeHandle> {
+fn call_rfq_operation_thresholded_trigger_count(port: Option<String>, clock: Option<String>, duration: f64, threshold: f64, feedback_trigger_condition: f64, acq_label: Option<String>, average_segment_repetitions: Option<bool>, feedback_trigger_label: Option<String>) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let port_native = arena.text(&port)?;
     let clock_native = arena.text(&clock)?;
     let duration_native = duration;
-    let threshold_native = threshold;
-    let feedback_trigger_condition_native = feedback_trigger_condition;
+    let threshold_native = to_u32("threshold", threshold)?;
+    let feedback_trigger_condition_native = to_u32("feedback_trigger_condition", feedback_trigger_condition)?;
     let acq_label_native = arena.text(&acq_label)?;
     let average_segment_repetitions_native = match &average_segment_repetitions {
         Some(given) => {
@@ -2933,11 +2959,11 @@ fn call_rfq_operation_timestamp(port: Option<String>, clock: Option<String>) -> 
 }
 
 #[napi(js_name = "rfqOperationTimetag")]
-pub fn rfq_operation_timetag(duration: f64, port: Option<String>, clock: Option<String>, acq_label: Option<String>, average_segment_repetitions: Option<bool>, time_source: u32, time_ref: u32, time_ref_port: Option<String>, fine_start_delay: f64, fine_end_delay: f64) -> Result<NativeHandle> {
+pub fn rfq_operation_timetag(duration: f64, port: Option<String>, clock: Option<String>, acq_label: Option<String>, average_segment_repetitions: Option<bool>, time_source: f64, time_ref: f64, time_ref_port: Option<String>, fine_start_delay: f64, fine_end_delay: f64) -> Result<NativeHandle> {
     call_rfq_operation_timetag(duration, port, clock, acq_label, average_segment_repetitions, time_source, time_ref, time_ref_port, fine_start_delay, fine_end_delay)
 }
 
-fn call_rfq_operation_timetag(duration: f64, port: Option<String>, clock: Option<String>, acq_label: Option<String>, average_segment_repetitions: Option<bool>, time_source: u32, time_ref: u32, time_ref_port: Option<String>, fine_start_delay: f64, fine_end_delay: f64) -> Result<NativeHandle> {
+fn call_rfq_operation_timetag(duration: f64, port: Option<String>, clock: Option<String>, acq_label: Option<String>, average_segment_repetitions: Option<bool>, time_source: f64, time_ref: f64, time_ref_port: Option<String>, fine_start_delay: f64, fine_end_delay: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let duration_native = duration;
     let port_native = arena.text(&port)?;
@@ -2950,8 +2976,8 @@ fn call_rfq_operation_timetag(duration: f64, port: Option<String>, clock: Option
         }
         None => ptr::null(),
     };
-    let time_source_native = time_source;
-    let time_ref_native = time_ref;
+    let time_source_native = to_u32("time_source", time_source)?;
+    let time_ref_native = to_u32("time_ref", time_ref)?;
     let time_ref_port_native = arena.text(&time_ref_port)?;
     let fine_start_delay_native = fine_start_delay;
     let fine_end_delay_native = fine_end_delay;
@@ -2964,17 +2990,17 @@ fn call_rfq_operation_timetag(duration: f64, port: Option<String>, clock: Option
 }
 
 #[napi(js_name = "rfqOperationTimetagTrace")]
-pub fn rfq_operation_timetag_trace(duration: f64, port: Option<String>, clock: Option<String>, acq_label: Option<String>, time_ref: u32, time_ref_port: Option<String>, fine_start_delay: f64, fine_end_delay: f64) -> Result<NativeHandle> {
+pub fn rfq_operation_timetag_trace(duration: f64, port: Option<String>, clock: Option<String>, acq_label: Option<String>, time_ref: f64, time_ref_port: Option<String>, fine_start_delay: f64, fine_end_delay: f64) -> Result<NativeHandle> {
     call_rfq_operation_timetag_trace(duration, port, clock, acq_label, time_ref, time_ref_port, fine_start_delay, fine_end_delay)
 }
 
-fn call_rfq_operation_timetag_trace(duration: f64, port: Option<String>, clock: Option<String>, acq_label: Option<String>, time_ref: u32, time_ref_port: Option<String>, fine_start_delay: f64, fine_end_delay: f64) -> Result<NativeHandle> {
+fn call_rfq_operation_timetag_trace(duration: f64, port: Option<String>, clock: Option<String>, acq_label: Option<String>, time_ref: f64, time_ref_port: Option<String>, fine_start_delay: f64, fine_end_delay: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let duration_native = duration;
     let port_native = arena.text(&port)?;
     let clock_native = arena.text(&clock)?;
     let acq_label_native = arena.text(&acq_label)?;
-    let time_ref_native = time_ref;
+    let time_ref_native = to_u32("time_ref", time_ref)?;
     let time_ref_port_native = arena.text(&time_ref_port)?;
     let fine_start_delay_native = fine_start_delay;
     let fine_end_delay_native = fine_end_delay;
@@ -3074,12 +3100,12 @@ fn call_rfq_operation_voltage_offset(offset_path_i: f64, offset_path_q: f64, por
 }
 
 #[napi(js_name = "rfqOutputsGet")]
-pub fn rfq_outputs_get(outputs: Option<&NativeHandle>, index: i64) -> Result<RfqOutput> {
+pub fn rfq_outputs_get(outputs: Option<&NativeHandle>, index: f64) -> Result<RfqOutput> {
     let outputs = share(outputs);
     call_rfq_outputs_get(outputs, index, false)
 }
 
-fn call_rfq_outputs_get(outputs: Option<Arc<Handle>>, index: i64, is_waiting: bool) -> Result<RfqOutput> {
+fn call_rfq_outputs_get(outputs: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqOutput> {
     let holds = &mut Holds::default();
     let outputs_native = holds.hold(&outputs, "RfqOutputs", is_waiting)?;
     let index_native = to_usize("index", index)?;
@@ -3093,12 +3119,12 @@ fn call_rfq_outputs_get(outputs: Option<Arc<Handle>>, index: i64, is_waiting: bo
 }
 
 #[napi(js_name = "rfqOutputsGetCount")]
-pub fn rfq_outputs_get_count(outputs: Option<&NativeHandle>) -> Result<i64> {
+pub fn rfq_outputs_get_count(outputs: Option<&NativeHandle>) -> Result<f64> {
     let outputs = share(outputs);
     call_rfq_outputs_get_count(outputs, false)
 }
 
-fn call_rfq_outputs_get_count(outputs: Option<Arc<Handle>>, is_waiting: bool) -> Result<i64> {
+fn call_rfq_outputs_get_count(outputs: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let outputs_native = holds.hold(&outputs, "RfqOutputs", is_waiting)?;
     let mut count_native: usize = 0;
@@ -3164,16 +3190,16 @@ fn call_rfq_qblox_arm(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Han
 }
 
 #[napi(js_name = "rfqQbloxArmSequencer")]
-pub fn rfq_qblox_arm_sequencer(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_arm_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_arm_sequencer(cluster, slot, sequencer, true))
 }
 
-fn call_rfq_qblox_arm_sequencer(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_arm_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_arm_sequencer(cluster_native, slot_native, sequencer_native) };
     check(status)?;
@@ -3215,14 +3241,14 @@ fn call_rfq_qblox_compile(schedule: Option<Arc<Handle>>, hardware: Option<Arc<Ha
 }
 
 #[napi(js_name = "rfqQbloxConnect")]
-pub fn rfq_qblox_connect(address: Option<String>, timeout_ms: u32) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_connect(address: Option<String>, timeout_ms: f64) -> AsyncTask<LongCall<NativeHandle>> {
     LongCall::start(move || call_rfq_qblox_connect(address, timeout_ms))
 }
 
-fn call_rfq_qblox_connect(address: Option<String>, timeout_ms: u32) -> Result<NativeHandle> {
+fn call_rfq_qblox_connect(address: Option<String>, timeout_ms: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let address_native = arena.text(&address)?;
-    let timeout_ms_native = timeout_ms;
+    let timeout_ms_native = to_u32("timeout_ms", timeout_ms)?;
     let mut cluster_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_connect(address_native, timeout_ms_native, &mut cluster_native) };
@@ -3232,16 +3258,16 @@ fn call_rfq_qblox_connect(address: Option<String>, timeout_ms: u32) -> Result<Na
 }
 
 #[napi(js_name = "rfqQbloxDeleteAcquisitionData")]
-pub fn rfq_qblox_delete_acquisition_data(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_delete_acquisition_data(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_delete_acquisition_data(cluster, slot, sequencer, true))
 }
 
-fn call_rfq_qblox_delete_acquisition_data(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_delete_acquisition_data(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_delete_acquisition_data(cluster_native, slot_native, sequencer_native) };
     check(status)?;
@@ -3249,16 +3275,16 @@ fn call_rfq_qblox_delete_acquisition_data(cluster: Option<Arc<Handle>>, slot: u3
 }
 
 #[napi(js_name = "rfqQbloxGetAcquisitionChannelMap")]
-pub fn rfq_qblox_get_acquisition_channel_map(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_get_acquisition_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<NativeHandle>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_acquisition_channel_map(cluster, slot, sequencer, true))
 }
 
-fn call_rfq_qblox_get_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, is_waiting: bool) -> Result<NativeHandle> {
+fn call_rfq_qblox_get_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut channels_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_acquisition_channel_map(cluster_native, slot_native, sequencer_native, &mut channels_native) };
@@ -3268,16 +3294,16 @@ fn call_rfq_qblox_get_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot
 }
 
 #[napi(js_name = "rfqQbloxGetAcquisitions")]
-pub fn rfq_qblox_get_acquisitions(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_get_acquisitions(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<NativeHandle>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_acquisitions(cluster, slot, sequencer, true))
 }
 
-fn call_rfq_qblox_get_acquisitions(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, is_waiting: bool) -> Result<NativeHandle> {
+fn call_rfq_qblox_get_acquisitions(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut acquisitions_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_acquisitions(cluster_native, slot_native, sequencer_native, &mut acquisitions_native) };
@@ -3287,16 +3313,16 @@ fn call_rfq_qblox_get_acquisitions(cluster: Option<Arc<Handle>>, slot: u32, sequ
 }
 
 #[napi(js_name = "rfqQbloxGetChannelMap")]
-pub fn rfq_qblox_get_channel_map(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_get_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<NativeHandle>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_channel_map(cluster, slot, sequencer, true))
 }
 
-fn call_rfq_qblox_get_channel_map(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, is_waiting: bool) -> Result<NativeHandle> {
+fn call_rfq_qblox_get_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut channels_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_channel_map(cluster_native, slot_native, sequencer_native, &mut channels_native) };
@@ -3324,16 +3350,16 @@ fn call_rfq_qblox_get_identity(cluster: Option<Arc<Handle>>, is_waiting: bool) -
 }
 
 #[napi(js_name = "rfqQbloxGetIoChannelConfig")]
-pub fn rfq_qblox_get_io_channel_config(cluster: Option<&NativeHandle>, slot: u32, channel: u32) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_qblox_get_io_channel_config(cluster: Option<&NativeHandle>, slot: f64, channel: f64) -> AsyncTask<LongCall<Option<String>>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_io_channel_config(cluster, slot, channel, true))
 }
 
-fn call_rfq_qblox_get_io_channel_config(cluster: Option<Arc<Handle>>, slot: u32, channel: u32, is_waiting: bool) -> Result<Option<String>> {
+fn call_rfq_qblox_get_io_channel_config(cluster: Option<Arc<Handle>>, slot: f64, channel: f64, is_waiting: bool) -> Result<Option<String>> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let channel_native = channel;
+    let slot_native = to_u32("slot", slot)?;
+    let channel_native = to_u32("channel", channel)?;
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_io_channel_config(cluster_native, slot_native, channel_native, &mut json_native) };
@@ -3344,16 +3370,16 @@ fn call_rfq_qblox_get_io_channel_config(cluster: Option<Arc<Handle>>, slot: u32,
 }
 
 #[napi(js_name = "rfqQbloxGetIoChannelScopeData")]
-pub fn rfq_qblox_get_io_channel_scope_data(cluster: Option<&NativeHandle>, slot: u32, channel: u32) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_qblox_get_io_channel_scope_data(cluster: Option<&NativeHandle>, slot: f64, channel: f64) -> AsyncTask<LongCall<Option<String>>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_io_channel_scope_data(cluster, slot, channel, true))
 }
 
-fn call_rfq_qblox_get_io_channel_scope_data(cluster: Option<Arc<Handle>>, slot: u32, channel: u32, is_waiting: bool) -> Result<Option<String>> {
+fn call_rfq_qblox_get_io_channel_scope_data(cluster: Option<Arc<Handle>>, slot: f64, channel: f64, is_waiting: bool) -> Result<Option<String>> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let channel_native = channel;
+    let slot_native = to_u32("slot", slot)?;
+    let channel_native = to_u32("channel", channel)?;
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_io_channel_scope_data(cluster_native, slot_native, channel_native, &mut json_native) };
@@ -3364,12 +3390,12 @@ fn call_rfq_qblox_get_io_channel_scope_data(cluster: Option<Arc<Handle>>, slot: 
 }
 
 #[napi(js_name = "rfqQbloxGetModule")]
-pub fn rfq_qblox_get_module(cluster: Option<&NativeHandle>, index: i64) -> AsyncTask<LongCall<RfqModule>> {
+pub fn rfq_qblox_get_module(cluster: Option<&NativeHandle>, index: f64) -> AsyncTask<LongCall<RfqModule>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_module(cluster, index, true))
 }
 
-fn call_rfq_qblox_get_module(cluster: Option<Arc<Handle>>, index: i64, is_waiting: bool) -> Result<RfqModule> {
+fn call_rfq_qblox_get_module(cluster: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqModule> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
     let index_native = to_usize("index", index)?;
@@ -3383,12 +3409,12 @@ fn call_rfq_qblox_get_module(cluster: Option<Arc<Handle>>, index: i64, is_waitin
 }
 
 #[napi(js_name = "rfqQbloxGetModuleCount")]
-pub fn rfq_qblox_get_module_count(cluster: Option<&NativeHandle>) -> AsyncTask<LongCall<i64>> {
+pub fn rfq_qblox_get_module_count(cluster: Option<&NativeHandle>) -> AsyncTask<LongCall<f64>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_module_count(cluster, true))
 }
 
-fn call_rfq_qblox_get_module_count(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<i64> {
+fn call_rfq_qblox_get_module_count(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
     let mut count_native: usize = 0;
@@ -3400,17 +3426,17 @@ fn call_rfq_qblox_get_module_count(cluster: Option<Arc<Handle>>, is_waiting: boo
 }
 
 #[napi(js_name = "rfqQbloxGetModuleParameter")]
-pub fn rfq_qblox_get_module_parameter(cluster: Option<&NativeHandle>, slot: u32, parameter: u32, index: u32) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_qblox_get_module_parameter(cluster: Option<&NativeHandle>, slot: f64, parameter: f64, index: f64) -> AsyncTask<LongCall<f64>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_module_parameter(cluster, slot, parameter, index, true))
 }
 
-fn call_rfq_qblox_get_module_parameter(cluster: Option<Arc<Handle>>, slot: u32, parameter: u32, index: u32, is_waiting: bool) -> Result<f64> {
+fn call_rfq_qblox_get_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, parameter: f64, index: f64, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let parameter_native = parameter;
-    let index_native = index;
+    let slot_native = to_u32("slot", slot)?;
+    let parameter_native = to_u32("parameter", parameter)?;
+    let index_native = to_u32("index", index)?;
     let mut value_native: f64 = 0.0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_module_parameter(cluster_native, slot_native, parameter_native, index_native, &mut value_native) };
@@ -3439,15 +3465,15 @@ fn call_rfq_qblox_get_results(cluster: Option<Arc<Handle>>, instructions: Option
 }
 
 #[napi(js_name = "rfqQbloxGetScopeConfig")]
-pub fn rfq_qblox_get_scope_config(cluster: Option<&NativeHandle>, slot: u32) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_qblox_get_scope_config(cluster: Option<&NativeHandle>, slot: f64) -> AsyncTask<LongCall<Option<String>>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_scope_config(cluster, slot, true))
 }
 
-fn call_rfq_qblox_get_scope_config(cluster: Option<Arc<Handle>>, slot: u32, is_waiting: bool) -> Result<Option<String>> {
+fn call_rfq_qblox_get_scope_config(cluster: Option<Arc<Handle>>, slot: f64, is_waiting: bool) -> Result<Option<String>> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
+    let slot_native = to_u32("slot", slot)?;
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_scope_config(cluster_native, slot_native, &mut json_native) };
@@ -3458,16 +3484,16 @@ fn call_rfq_qblox_get_scope_config(cluster: Option<Arc<Handle>>, slot: u32, is_w
 }
 
 #[napi(js_name = "rfqQbloxGetSequencerConfig")]
-pub fn rfq_qblox_get_sequencer_config(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_qblox_get_sequencer_config(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<Option<String>>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_sequencer_config(cluster, slot, sequencer, true))
 }
 
-fn call_rfq_qblox_get_sequencer_config(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, is_waiting: bool) -> Result<Option<String>> {
+fn call_rfq_qblox_get_sequencer_config(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<Option<String>> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_sequencer_config(cluster_native, slot_native, sequencer_native, &mut json_native) };
@@ -3478,16 +3504,16 @@ fn call_rfq_qblox_get_sequencer_config(cluster: Option<Arc<Handle>>, slot: u32, 
 }
 
 #[napi(js_name = "rfqQbloxGetSequencerStatus")]
-pub fn rfq_qblox_get_sequencer_status(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_get_sequencer_status(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<NativeHandle>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_get_sequencer_status(cluster, slot, sequencer, true))
 }
 
-fn call_rfq_qblox_get_sequencer_status(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, is_waiting: bool) -> Result<NativeHandle> {
+fn call_rfq_qblox_get_sequencer_status(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut report_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_sequencer_status(cluster_native, slot_native, sequencer_native, &mut report_native) };
@@ -3536,17 +3562,17 @@ fn call_rfq_qblox_prepare(cluster: Option<Arc<Handle>>, instructions: Option<Arc
 }
 
 #[napi(js_name = "rfqQbloxSetAcquisitionChannelMap")]
-pub fn rfq_qblox_set_acquisition_channel_map(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32, map: Option<RfqChannelMap>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_set_acquisition_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_set_acquisition_channel_map(cluster, slot, sequencer, map, true))
 }
 
-fn call_rfq_qblox_set_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, map: Option<RfqChannelMap>, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_set_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let map_native = match &map {
         Some(given) => {
             let value = given.to_native(arena)?;
@@ -3561,17 +3587,17 @@ fn call_rfq_qblox_set_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot
 }
 
 #[napi(js_name = "rfqQbloxSetChannelMap")]
-pub fn rfq_qblox_set_channel_map(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32, map: Option<RfqChannelMap>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_set_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_set_channel_map(cluster, slot, sequencer, map, true))
 }
 
-fn call_rfq_qblox_set_channel_map(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, map: Option<RfqChannelMap>, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_set_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let map_native = match &map {
         Some(given) => {
             let value = given.to_native(arena)?;
@@ -3586,17 +3612,17 @@ fn call_rfq_qblox_set_channel_map(cluster: Option<Arc<Handle>>, slot: u32, seque
 }
 
 #[napi(js_name = "rfqQbloxSetModuleParameter")]
-pub fn rfq_qblox_set_module_parameter(cluster: Option<&NativeHandle>, slot: u32, parameter: u32, index: u32, value: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_set_module_parameter(cluster: Option<&NativeHandle>, slot: f64, parameter: f64, index: f64, value: f64) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_set_module_parameter(cluster, slot, parameter, index, value, true))
 }
 
-fn call_rfq_qblox_set_module_parameter(cluster: Option<Arc<Handle>>, slot: u32, parameter: u32, index: u32, value: f64, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_set_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, parameter: f64, index: f64, value: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let parameter_native = parameter;
-    let index_native = index;
+    let slot_native = to_u32("slot", slot)?;
+    let parameter_native = to_u32("parameter", parameter)?;
+    let index_native = to_u32("index", index)?;
     let value_native = value;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_set_module_parameter(cluster_native, slot_native, parameter_native, index_native, value_native) };
@@ -3653,16 +3679,16 @@ fn call_rfq_qblox_start_all_sequencers(cluster: Option<Arc<Handle>>, is_waiting:
 }
 
 #[napi(js_name = "rfqQbloxStartSequencer")]
-pub fn rfq_qblox_start_sequencer(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_start_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_start_sequencer(cluster, slot, sequencer, true))
 }
 
-fn call_rfq_qblox_start_sequencer(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_start_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_start_sequencer(cluster_native, slot_native, sequencer_native) };
     check(status)?;
@@ -3685,16 +3711,16 @@ fn call_rfq_qblox_stop_all_sequencers(cluster: Option<Arc<Handle>>, is_waiting: 
 }
 
 #[napi(js_name = "rfqQbloxStopSequencer")]
-pub fn rfq_qblox_stop_sequencer(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_stop_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_stop_sequencer(cluster, slot, sequencer, true))
 }
 
-fn call_rfq_qblox_stop_sequencer(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_stop_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_stop_sequencer(cluster_native, slot_native, sequencer_native) };
     check(status)?;
@@ -3702,17 +3728,17 @@ fn call_rfq_qblox_stop_sequencer(cluster: Option<Arc<Handle>>, slot: u32, sequen
 }
 
 #[napi(js_name = "rfqQbloxStoreScopeAcquisition")]
-pub fn rfq_qblox_store_scope_acquisition(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32, name: Option<String>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_store_scope_acquisition(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, name: Option<String>) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_store_scope_acquisition(cluster, slot, sequencer, name, true))
 }
 
-fn call_rfq_qblox_store_scope_acquisition(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, name: Option<String>, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_store_scope_acquisition(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, name: Option<String>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let name_native = arena.text(&name)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_store_scope_acquisition(cluster_native, slot_native, sequencer_native, name_native) };
@@ -3721,17 +3747,17 @@ fn call_rfq_qblox_store_scope_acquisition(cluster: Option<Arc<Handle>>, slot: u3
 }
 
 #[napi(js_name = "rfqQbloxUpdateIoChannelConfig")]
-pub fn rfq_qblox_update_io_channel_config(cluster: Option<&NativeHandle>, slot: u32, channel: u32, changes_json: Option<String>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_update_io_channel_config(cluster: Option<&NativeHandle>, slot: f64, channel: f64, changes_json: Option<String>) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_update_io_channel_config(cluster, slot, channel, changes_json, true))
 }
 
-fn call_rfq_qblox_update_io_channel_config(cluster: Option<Arc<Handle>>, slot: u32, channel: u32, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_update_io_channel_config(cluster: Option<Arc<Handle>>, slot: f64, channel: f64, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let channel_native = channel;
+    let slot_native = to_u32("slot", slot)?;
+    let channel_native = to_u32("channel", channel)?;
     let changes_json_native = arena.text(&changes_json)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_update_io_channel_config(cluster_native, slot_native, channel_native, changes_json_native) };
@@ -3740,16 +3766,16 @@ fn call_rfq_qblox_update_io_channel_config(cluster: Option<Arc<Handle>>, slot: u
 }
 
 #[napi(js_name = "rfqQbloxUpdateScopeConfig")]
-pub fn rfq_qblox_update_scope_config(cluster: Option<&NativeHandle>, slot: u32, changes_json: Option<String>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_update_scope_config(cluster: Option<&NativeHandle>, slot: f64, changes_json: Option<String>) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_update_scope_config(cluster, slot, changes_json, true))
 }
 
-fn call_rfq_qblox_update_scope_config(cluster: Option<Arc<Handle>>, slot: u32, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_update_scope_config(cluster: Option<Arc<Handle>>, slot: f64, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
+    let slot_native = to_u32("slot", slot)?;
     let changes_json_native = arena.text(&changes_json)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_update_scope_config(cluster_native, slot_native, changes_json_native) };
@@ -3758,17 +3784,17 @@ fn call_rfq_qblox_update_scope_config(cluster: Option<Arc<Handle>>, slot: u32, c
 }
 
 #[napi(js_name = "rfqQbloxUpdateSequencerConfig")]
-pub fn rfq_qblox_update_sequencer_config(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32, changes_json: Option<String>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_update_sequencer_config(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, changes_json: Option<String>) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_update_sequencer_config(cluster, slot, sequencer, changes_json, true))
 }
 
-fn call_rfq_qblox_update_sequencer_config(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_update_sequencer_config(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let changes_json_native = arena.text(&changes_json)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_update_sequencer_config(cluster_native, slot_native, sequencer_native, changes_json_native) };
@@ -3777,17 +3803,17 @@ fn call_rfq_qblox_update_sequencer_config(cluster: Option<Arc<Handle>>, slot: u3
 }
 
 #[napi(js_name = "rfqQbloxUploadSequence")]
-pub fn rfq_qblox_upload_sequence(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32, sequence: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_upload_sequence(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, sequence: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     let sequence = share(sequence);
     LongCall::start(move || call_rfq_qblox_upload_sequence(cluster, slot, sequencer, sequence, true))
 }
 
-fn call_rfq_qblox_upload_sequence(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, sequence: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_upload_sequence(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, sequence: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
     let sequence_native = holds.hold(&sequence, "RfqSequence", is_waiting)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_upload_sequence(cluster_native, slot_native, sequencer_native, sequence_native) };
@@ -3796,17 +3822,17 @@ fn call_rfq_qblox_upload_sequence(cluster: Option<Arc<Handle>>, slot: u32, seque
 }
 
 #[napi(js_name = "rfqQbloxWaitDone")]
-pub fn rfq_qblox_wait_done(cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>, timeout_ms: u32) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_wait_done(cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>, timeout_ms: f64) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     let instructions = share(instructions);
     LongCall::start(move || call_rfq_qblox_wait_done(cluster, instructions, timeout_ms, true))
 }
 
-fn call_rfq_qblox_wait_done(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, timeout_ms: u32, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_wait_done(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, timeout_ms: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
     let instructions_native = holds.hold(&instructions, "RfqClusterInstructions", is_waiting)?;
-    let timeout_ms_native = timeout_ms;
+    let timeout_ms_native = to_u32("timeout_ms", timeout_ms)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_wait_done(cluster_native, instructions_native, timeout_ms_native) };
     check(status)?;
@@ -3814,17 +3840,17 @@ fn call_rfq_qblox_wait_done(cluster: Option<Arc<Handle>>, instructions: Option<A
 }
 
 #[napi(js_name = "rfqQbloxWaitForSequencer")]
-pub fn rfq_qblox_wait_for_sequencer(cluster: Option<&NativeHandle>, slot: u32, sequencer: u32, timeout_ms: u32) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_wait_for_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, timeout_ms: f64) -> AsyncTask<LongCall<NativeHandle>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms, true))
 }
 
-fn call_rfq_qblox_wait_for_sequencer(cluster: Option<Arc<Handle>>, slot: u32, sequencer: u32, timeout_ms: u32, is_waiting: bool) -> Result<NativeHandle> {
+fn call_rfq_qblox_wait_for_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, timeout_ms: f64, is_waiting: bool) -> Result<NativeHandle> {
     let holds = &mut Holds::default();
     let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let slot_native = slot;
-    let sequencer_native = sequencer;
-    let timeout_ms_native = timeout_ms;
+    let slot_native = to_u32("slot", slot)?;
+    let sequencer_native = to_u32("sequencer", sequencer)?;
+    let timeout_ms_native = to_u32("timeout_ms", timeout_ms)?;
     let mut report_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_wait_for_sequencer(cluster_native, slot_native, sequencer_native, timeout_ms_native, &mut report_native) };
@@ -3866,12 +3892,12 @@ fn call_rfq_ramp_control_stop(control: Option<Arc<Handle>>, is_waiting: bool) ->
 }
 
 #[napi(js_name = "rfqResultsGet")]
-pub fn rfq_results_get(results: Option<&NativeHandle>, index: i64) -> Result<RfqAcquisitionResult> {
+pub fn rfq_results_get(results: Option<&NativeHandle>, index: f64) -> Result<RfqAcquisitionResult> {
     let results = share(results);
     call_rfq_results_get(results, index, false)
 }
 
-fn call_rfq_results_get(results: Option<Arc<Handle>>, index: i64, is_waiting: bool) -> Result<RfqAcquisitionResult> {
+fn call_rfq_results_get(results: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqAcquisitionResult> {
     let holds = &mut Holds::default();
     let results_native = holds.hold(&results, "RfqResults", is_waiting)?;
     let index_native = to_usize("index", index)?;
@@ -3885,12 +3911,12 @@ fn call_rfq_results_get(results: Option<Arc<Handle>>, index: i64, is_waiting: bo
 }
 
 #[napi(js_name = "rfqResultsGetCount")]
-pub fn rfq_results_get_count(results: Option<&NativeHandle>) -> Result<i64> {
+pub fn rfq_results_get_count(results: Option<&NativeHandle>) -> Result<f64> {
     let results = share(results);
     call_rfq_results_get_count(results, false)
 }
 
-fn call_rfq_results_get_count(results: Option<Arc<Handle>>, is_waiting: bool) -> Result<i64> {
+fn call_rfq_results_get_count(results: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let results_native = holds.hold(&results, "RfqResults", is_waiting)?;
     let mut count_native: usize = 0;
@@ -3950,14 +3976,14 @@ fn call_rfq_schedule_builder_build(builder: Option<Arc<Handle>>, is_waiting: boo
 }
 
 #[napi(js_name = "rfqScheduleBuilderNew")]
-pub fn rfq_schedule_builder_new(name: Option<String>, repetitions: u32) -> Result<NativeHandle> {
+pub fn rfq_schedule_builder_new(name: Option<String>, repetitions: f64) -> Result<NativeHandle> {
     call_rfq_schedule_builder_new(name, repetitions)
 }
 
-fn call_rfq_schedule_builder_new(name: Option<String>, repetitions: u32) -> Result<NativeHandle> {
+fn call_rfq_schedule_builder_new(name: Option<String>, repetitions: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let name_native = arena.text(&name)?;
-    let repetitions_native = repetitions;
+    let repetitions_native = to_u32("repetitions", repetitions)?;
     let mut builder_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_schedule_builder_new(name_native, repetitions_native, &mut builder_native) };
@@ -4001,11 +4027,11 @@ fn call_rfq_schedule_builder_set_duration(builder: Option<Arc<Handle>>, duration
 }
 
 #[napi(js_name = "rfqScheduleRead")]
-pub fn rfq_schedule_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+pub fn rfq_schedule_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     call_rfq_schedule_read(text, format)
 }
 
-fn call_rfq_schedule_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+fn call_rfq_schedule_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let text_native = arena.text(&text)?;
     let format_native = check_enum("RfqFormat", &RFQ_FORMAT_VALUES, format)?;
@@ -4088,12 +4114,12 @@ fn call_rfq_sequencer_report_get(report: Option<Arc<Handle>>, is_waiting: bool) 
 }
 
 #[napi(js_name = "rfqSpiRackAddSpiModule")]
-pub fn rfq_spi_rack_add_spi_module(rack: Option<&NativeHandle>, address: u32, module_type: i32) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_add_spi_module(rack: Option<&NativeHandle>, address: f64, module_type: f64) -> AsyncTask<LongCall<()>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_add_spi_module(rack, address, module_type, true))
 }
 
-fn call_rfq_spi_rack_add_spi_module(rack: Option<Arc<Handle>>, address: u32, module_type: i32, is_waiting: bool) -> Result<()> {
+fn call_rfq_spi_rack_add_spi_module(rack: Option<Arc<Handle>>, address: f64, module_type: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let address_native = to_u8("address", address)?;
@@ -4105,12 +4131,12 @@ fn call_rfq_spi_rack_add_spi_module(rack: Option<Arc<Handle>>, address: u32, mod
 }
 
 #[napi(js_name = "rfqSpiRackClearRamp")]
-pub fn rfq_spi_rack_clear_ramp(rack: Option<&NativeHandle>, module: u32, dac: u32) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_clear_ramp(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<()>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_clear_ramp(rack, module, dac, true))
 }
 
-fn call_rfq_spi_rack_clear_ramp(rack: Option<Arc<Handle>>, module: u32, dac: u32, is_waiting: bool) -> Result<()> {
+fn call_rfq_spi_rack_clear_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4122,14 +4148,14 @@ fn call_rfq_spi_rack_clear_ramp(rack: Option<Arc<Handle>>, module: u32, dac: u32
 }
 
 #[napi(js_name = "rfqSpiRackConnect")]
-pub fn rfq_spi_rack_connect(port: Option<String>, timeout_ms: u32) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_spi_rack_connect(port: Option<String>, timeout_ms: f64) -> AsyncTask<LongCall<NativeHandle>> {
     LongCall::start(move || call_rfq_spi_rack_connect(port, timeout_ms))
 }
 
-fn call_rfq_spi_rack_connect(port: Option<String>, timeout_ms: u32) -> Result<NativeHandle> {
+fn call_rfq_spi_rack_connect(port: Option<String>, timeout_ms: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let port_native = arena.text(&port)?;
-    let timeout_ms_native = timeout_ms;
+    let timeout_ms_native = to_u32("timeout_ms", timeout_ms)?;
     let mut rack_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_spi_rack_connect(port_native, timeout_ms_native, &mut rack_native) };
@@ -4169,12 +4195,12 @@ fn call_rfq_spi_rack_get_battery_voltages(rack: Option<Arc<Handle>>, is_waiting:
 }
 
 #[napi(js_name = "rfqSpiRackGetCurrent")]
-pub fn rfq_spi_rack_get_current(rack: Option<&NativeHandle>, module: u32, dac: u32) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_spi_rack_get_current(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<f64>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_get_current(rack, module, dac, true))
 }
 
-fn call_rfq_spi_rack_get_current(rack: Option<Arc<Handle>>, module: u32, dac: u32, is_waiting: bool) -> Result<f64> {
+fn call_rfq_spi_rack_get_current(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4232,12 +4258,12 @@ pub struct RfqSpiRackGetRampResult {
 }
 
 #[napi(js_name = "rfqSpiRackGetRamp")]
-pub fn rfq_spi_rack_get_ramp(rack: Option<&NativeHandle>, module: u32, dac: u32) -> AsyncTask<LongCall<RfqSpiRackGetRampResult>> {
+pub fn rfq_spi_rack_get_ramp(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<RfqSpiRackGetRampResult>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_get_ramp(rack, module, dac, true))
 }
 
-fn call_rfq_spi_rack_get_ramp(rack: Option<Arc<Handle>>, module: u32, dac: u32, is_waiting: bool) -> Result<RfqSpiRackGetRampResult> {
+fn call_rfq_spi_rack_get_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<RfqSpiRackGetRampResult> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4273,12 +4299,12 @@ fn call_rfq_spi_rack_get_ramp_control(rack: Option<Arc<Handle>>, is_waiting: boo
 }
 
 #[napi(js_name = "rfqSpiRackGetSpan")]
-pub fn rfq_spi_rack_get_span(rack: Option<&NativeHandle>, module: u32, dac: u32) -> AsyncTask<LongCall<i32>> {
+pub fn rfq_spi_rack_get_span(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<f64>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_get_span(rack, module, dac, true))
 }
 
-fn call_rfq_spi_rack_get_span(rack: Option<Arc<Handle>>, module: u32, dac: u32, is_waiting: bool) -> Result<i32> {
+fn call_rfq_spi_rack_get_span(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4287,17 +4313,17 @@ fn call_rfq_spi_rack_get_span(rack: Option<Arc<Handle>>, module: u32, dac: u32, 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_spi_rack_get_span(rack_native, module_native, dac_native, &mut span_native) };
     check(status)?;
-    let span_read = span_native;
+    let span_read = f64::from(span_native);
     Ok(span_read)
 }
 
 #[napi(js_name = "rfqSpiRackGetStepsize")]
-pub fn rfq_spi_rack_get_stepsize(rack: Option<&NativeHandle>, module: u32, dac: u32) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_spi_rack_get_stepsize(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<f64>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_get_stepsize(rack, module, dac, true))
 }
 
-fn call_rfq_spi_rack_get_stepsize(rack: Option<Arc<Handle>>, module: u32, dac: u32, is_waiting: bool) -> Result<f64> {
+fn call_rfq_spi_rack_get_stepsize(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4328,12 +4354,12 @@ fn call_rfq_spi_rack_get_temperature(rack: Option<Arc<Handle>>, is_waiting: bool
 }
 
 #[napi(js_name = "rfqSpiRackGetVoltage")]
-pub fn rfq_spi_rack_get_voltage(rack: Option<&NativeHandle>, module: u32, dac: u32) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_spi_rack_get_voltage(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<f64>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_get_voltage(rack, module, dac, true))
 }
 
-fn call_rfq_spi_rack_get_voltage(rack: Option<Arc<Handle>>, module: u32, dac: u32, is_waiting: bool) -> Result<f64> {
+fn call_rfq_spi_rack_get_voltage(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4347,12 +4373,12 @@ fn call_rfq_spi_rack_get_voltage(rack: Option<Arc<Handle>>, module: u32, dac: u3
 }
 
 #[napi(js_name = "rfqSpiRackSetCurrent")]
-pub fn rfq_spi_rack_set_current(rack: Option<&NativeHandle>, module: u32, dac: u32, current: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_set_current(rack: Option<&NativeHandle>, module: f64, dac: f64, current: f64) -> AsyncTask<LongCall<()>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_set_current(rack, module, dac, current, true))
 }
 
-fn call_rfq_spi_rack_set_current(rack: Option<Arc<Handle>>, module: u32, dac: u32, current: f64, is_waiting: bool) -> Result<()> {
+fn call_rfq_spi_rack_set_current(rack: Option<Arc<Handle>>, module: f64, dac: f64, current: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4380,12 +4406,12 @@ fn call_rfq_spi_rack_set_dacs_zero(rack: Option<Arc<Handle>>, is_waiting: bool) 
 }
 
 #[napi(js_name = "rfqSpiRackSetRamp")]
-pub fn rfq_spi_rack_set_ramp(rack: Option<&NativeHandle>, module: u32, dac: u32, rate: f64, max_step: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_set_ramp(rack: Option<&NativeHandle>, module: f64, dac: f64, rate: f64, max_step: f64) -> AsyncTask<LongCall<()>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_set_ramp(rack, module, dac, rate, max_step, true))
 }
 
-fn call_rfq_spi_rack_set_ramp(rack: Option<Arc<Handle>>, module: u32, dac: u32, rate: f64, max_step: f64, is_waiting: bool) -> Result<()> {
+fn call_rfq_spi_rack_set_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, rate: f64, max_step: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4399,12 +4425,12 @@ fn call_rfq_spi_rack_set_ramp(rack: Option<Arc<Handle>>, module: u32, dac: u32, 
 }
 
 #[napi(js_name = "rfqSpiRackSetSpan")]
-pub fn rfq_spi_rack_set_span(rack: Option<&NativeHandle>, module: u32, dac: u32, span: i32) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_set_span(rack: Option<&NativeHandle>, module: f64, dac: f64, span: f64) -> AsyncTask<LongCall<()>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_set_span(rack, module, dac, span, true))
 }
 
-fn call_rfq_spi_rack_set_span(rack: Option<Arc<Handle>>, module: u32, dac: u32, span: i32, is_waiting: bool) -> Result<()> {
+fn call_rfq_spi_rack_set_span(rack: Option<Arc<Handle>>, module: f64, dac: f64, span: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4417,12 +4443,12 @@ fn call_rfq_spi_rack_set_span(rack: Option<Arc<Handle>>, module: u32, dac: u32, 
 }
 
 #[napi(js_name = "rfqSpiRackSetVoltage")]
-pub fn rfq_spi_rack_set_voltage(rack: Option<&NativeHandle>, module: u32, dac: u32, voltage: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_set_voltage(rack: Option<&NativeHandle>, module: f64, dac: f64, voltage: f64) -> AsyncTask<LongCall<()>> {
     let rack = share(rack);
     LongCall::start(move || call_rfq_spi_rack_set_voltage(rack, module, dac, voltage, true))
 }
 
-fn call_rfq_spi_rack_set_voltage(rack: Option<Arc<Handle>>, module: u32, dac: u32, voltage: f64, is_waiting: bool) -> Result<()> {
+fn call_rfq_spi_rack_set_voltage(rack: Option<Arc<Handle>>, module: f64, dac: f64, voltage: f64, is_waiting: bool) -> Result<()> {
     let holds = &mut Holds::default();
     let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
     let module_native = to_u8("module", module)?;
@@ -4435,11 +4461,11 @@ fn call_rfq_spi_rack_set_voltage(rack: Option<Arc<Handle>>, module: u32, dac: u3
 }
 
 #[napi(js_name = "rfqTimedScheduleRead")]
-pub fn rfq_timed_schedule_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+pub fn rfq_timed_schedule_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     call_rfq_timed_schedule_read(text, format)
 }
 
-fn call_rfq_timed_schedule_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+fn call_rfq_timed_schedule_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let text_native = arena.text(&text)?;
     let format_native = check_enum("RfqFormat", &RFQ_FORMAT_VALUES, format)?;

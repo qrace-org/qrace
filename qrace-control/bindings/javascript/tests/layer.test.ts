@@ -132,6 +132,16 @@ test('a handle of another type, or a value no enum has, is refused', () => {
   options.close();
 });
 
+test('a number that is no whole number in the range of its type is refused', () => {
+  const refused = /repetitions is not a whole number from 0 to 4294967295/;
+
+  for (const repetitions of [-1, 1.9, 2 ** 32, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => rfq.scheduleBuilderNew('pulse', repetitions), refused, String(repetitions));
+  }
+  assert.throws(() => rfq.scheduleRead('{}', 0.5 as never), /RfqFormat has no variant 0.5/);
+  rfq.scheduleBuilderNew('pulse', 2 ** 32 - 1).close();
+});
+
 test('structs cross both ways with their arrays', async () => {
   const program =
     'qubit q; bit c; c = measure q; output int[8] sign; sign = 1 - 2 * int(c); ' +

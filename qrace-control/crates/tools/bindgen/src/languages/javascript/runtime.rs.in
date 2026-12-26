@@ -15,6 +15,9 @@ use __LIBRARY__ as _;
 /// message, line, column and detail, which `index.js` makes the error of.
 const ERROR_MARK: &str = "__NAME__-error:";
 
+/// The largest whole number below which JavaScript's numbers hold every whole number.
+const MOST_WHOLE_NUMBER: f64 = 9_007_199_254_740_991.0;
+
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
 
@@ -269,16 +272,37 @@ fn get_library_error(
     Error::new(Status::GenericFailure, format!("{ERROR_MARK}{fields}"))
 }
 
-fn to_u8(name: &str, value: u32) -> Result<u8> {
-    u8::try_from(value).map_err(|_| get_range_error(name, "from 0 to 255"))
+/// The number JavaScript gave, if it is a whole one from `least` to `most`. JavaScript has
+/// one kind of number, so -1 and 1.5 arrive where C takes an unsigned whole number, and
+/// would be passed on as 4294967295 and 1.
+fn to_whole(name: &str, value: f64, least: f64, most: f64) -> Result<f64> {
+    // Neither infinity nor what is not a number has a fraction of 0.
+    if value.fract() != 0.0 || value < least || value > most {
+        return Err(get_range_error(name, &format!("a whole number from {least} to {most}")));
+    }
+    Ok(value)
 }
 
-fn to_u16(name: &str, value: u32) -> Result<u16> {
-    u16::try_from(value).map_err(|_| get_range_error(name, "from 0 to 65535"))
+// In each function below the cast is exact: the number is whole and in the type's range.
+
+fn to_u8(name: &str, value: f64) -> Result<u8> {
+    Ok(to_whole(name, value, 0.0, f64::from(u8::MAX))? as u8)
 }
 
-fn to_usize(name: &str, value: i64) -> Result<usize> {
-    usize::try_from(value).map_err(|_| get_range_error(name, "a whole number from 0"))
+fn to_u16(name: &str, value: f64) -> Result<u16> {
+    Ok(to_whole(name, value, 0.0, f64::from(u16::MAX))? as u16)
+}
+
+fn to_u32(name: &str, value: f64) -> Result<u32> {
+    Ok(to_whole(name, value, 0.0, f64::from(u32::MAX))? as u32)
+}
+
+fn to_i32(name: &str, value: f64) -> Result<i32> {
+    Ok(to_whole(name, value, f64::from(i32::MIN), f64::from(i32::MAX))? as i32)
+}
+
+fn to_usize(name: &str, value: f64) -> Result<usize> {
+    Ok(to_whole(name, value, 0.0, MOST_WHOLE_NUMBER)? as usize)
 }
 
 fn to_u64(name: &str, value: &BigInt) -> Result<u64> {
@@ -297,8 +321,10 @@ fn to_i64(name: &str, value: &BigInt) -> Result<i64> {
     Ok(number)
 }
 
-fn from_usize(value: usize) -> i64 {
-    i64::try_from(value).unwrap_or(i64::MAX)
+/// A size as JavaScript's number, which is exact up to `MOST_WHOLE_NUMBER`: no array is
+/// longer.
+fn from_usize(value: usize) -> f64 {
+    value as f64
 }
 
 fn get_range_error(name: &str, range: &str) -> Error {
@@ -306,11 +332,11 @@ fn get_range_error(name: &str, range: &str) -> Error {
 }
 
 /// The value of an enum, if the enum has it. The library must not be given any other.
-fn check_enum(type_name: &str, values: &[i32], value: i32) -> Result<i32> {
-    if values.contains(&value) {
-        return Ok(value);
+fn check_enum(type_name: &str, values: &[i32], value: f64) -> Result<i32> {
+    match to_i32(type_name, value) {
+        Ok(whole) if values.contains(&whole) => Ok(whole),
+        _ => Err(get_usage_error(format!("{type_name} has no variant {value}"))),
     }
-    Err(get_usage_error(format!("{type_name} has no variant {value}")))
 }
 
 /// The one length of the arrays that share it. An empty array is left out, so only those

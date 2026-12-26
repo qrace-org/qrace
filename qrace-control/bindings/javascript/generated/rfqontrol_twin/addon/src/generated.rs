@@ -35,6 +35,9 @@ use rfqontrol_twin_ffi as _;
 /// message, line, column and detail, which `index.js` makes the error of.
 const ERROR_MARK: &str = "rfqontrol_twin-error:";
 
+/// The largest whole number below which JavaScript's numbers hold every whole number.
+const MOST_WHOLE_NUMBER: f64 = 9_007_199_254_740_991.0;
+
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
 
@@ -289,16 +292,37 @@ fn get_library_error(
     Error::new(Status::GenericFailure, format!("{ERROR_MARK}{fields}"))
 }
 
-fn to_u8(name: &str, value: u32) -> Result<u8> {
-    u8::try_from(value).map_err(|_| get_range_error(name, "from 0 to 255"))
+/// The number JavaScript gave, if it is a whole one from `least` to `most`. JavaScript has
+/// one kind of number, so -1 and 1.5 arrive where C takes an unsigned whole number, and
+/// would be passed on as 4294967295 and 1.
+fn to_whole(name: &str, value: f64, least: f64, most: f64) -> Result<f64> {
+    // Neither infinity nor what is not a number has a fraction of 0.
+    if value.fract() != 0.0 || value < least || value > most {
+        return Err(get_range_error(name, &format!("a whole number from {least} to {most}")));
+    }
+    Ok(value)
 }
 
-fn to_u16(name: &str, value: u32) -> Result<u16> {
-    u16::try_from(value).map_err(|_| get_range_error(name, "from 0 to 65535"))
+// In each function below the cast is exact: the number is whole and in the type's range.
+
+fn to_u8(name: &str, value: f64) -> Result<u8> {
+    Ok(to_whole(name, value, 0.0, f64::from(u8::MAX))? as u8)
 }
 
-fn to_usize(name: &str, value: i64) -> Result<usize> {
-    usize::try_from(value).map_err(|_| get_range_error(name, "a whole number from 0"))
+fn to_u16(name: &str, value: f64) -> Result<u16> {
+    Ok(to_whole(name, value, 0.0, f64::from(u16::MAX))? as u16)
+}
+
+fn to_u32(name: &str, value: f64) -> Result<u32> {
+    Ok(to_whole(name, value, 0.0, f64::from(u32::MAX))? as u32)
+}
+
+fn to_i32(name: &str, value: f64) -> Result<i32> {
+    Ok(to_whole(name, value, f64::from(i32::MIN), f64::from(i32::MAX))? as i32)
+}
+
+fn to_usize(name: &str, value: f64) -> Result<usize> {
+    Ok(to_whole(name, value, 0.0, MOST_WHOLE_NUMBER)? as usize)
 }
 
 fn to_u64(name: &str, value: &BigInt) -> Result<u64> {
@@ -317,8 +341,10 @@ fn to_i64(name: &str, value: &BigInt) -> Result<i64> {
     Ok(number)
 }
 
-fn from_usize(value: usize) -> i64 {
-    i64::try_from(value).unwrap_or(i64::MAX)
+/// A size as JavaScript's number, which is exact up to `MOST_WHOLE_NUMBER`: no array is
+/// longer.
+fn from_usize(value: usize) -> f64 {
+    value as f64
 }
 
 fn get_range_error(name: &str, range: &str) -> Error {
@@ -326,11 +352,11 @@ fn get_range_error(name: &str, range: &str) -> Error {
 }
 
 /// The value of an enum, if the enum has it. The library must not be given any other.
-fn check_enum(type_name: &str, values: &[i32], value: i32) -> Result<i32> {
-    if values.contains(&value) {
-        return Ok(value);
+fn check_enum(type_name: &str, values: &[i32], value: f64) -> Result<i32> {
+    match to_i32(type_name, value) {
+        Ok(whole) if values.contains(&whole) => Ok(whole),
+        _ => Err(get_usage_error(format!("{type_name} has no variant {value}"))),
     }
-    Err(get_usage_error(format!("{type_name} has no variant {value}")))
 }
 
 /// The one length of the arrays that share it. An empty array is left out, so only those
@@ -500,9 +526,9 @@ pub struct RfqTwinBiasLine {
     #[napi(js_name = "component")]
     pub component: Option<String>,
     #[napi(js_name = "module")]
-    pub module: u32,
+    pub module: f64,
     #[napi(js_name = "dac")]
-    pub dac: u32,
+    pub dac: f64,
     #[napi(js_name = "resistance")]
     pub resistance: Option<f64>,
 }
@@ -540,8 +566,8 @@ impl RfqTwinBiasLine {
         let coupler_read = unsafe { read_text(native.coupler) };
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let component_read = unsafe { read_text(native.component) };
-        let module_read = u32::from(native.module);
-        let dac_read = u32::from(native.dac);
+        let module_read = f64::from(native.module);
+        let dac_read = f64::from(native.dac);
         let mut resistance_read = None;
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         if let Some(given) = unsafe { native.resistance.as_ref() } {
@@ -592,7 +618,7 @@ pub struct RfqTwinChipValues {
     #[napi(js_name = "noiseSeed")]
     pub noise_seed: Option<BigInt>,
     #[napi(js_name = "fluxPhaseBins")]
-    pub flux_phase_bins: Option<u32>,
+    pub flux_phase_bins: Option<f64>,
 }
 
 impl RfqTwinChipValues {
@@ -632,7 +658,7 @@ impl RfqTwinChipValues {
         };
         let flux_phase_bins_native = match &self.flux_phase_bins {
             Some(given) => {
-                let value = *given;
+                let value = to_u32("flux_phase_bins", *given)?;
                 arena.value(value)
             }
             None => ptr::null(),
@@ -695,7 +721,7 @@ impl RfqTwinChipValues {
         let mut flux_phase_bins_read = None;
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         if let Some(given) = unsafe { native.flux_phase_bins.as_ref() } {
-            let read = *given;
+            let read = f64::from(*given);
             flux_phase_bins_read = Some(read);
         }
         Ok(Self {
@@ -730,7 +756,7 @@ pub struct RfqTwinCluster {
     #[napi(js_name = "name")]
     pub name: Option<String>,
     #[napi(js_name = "port")]
-    pub port: u32,
+    pub port: f64,
     #[napi(js_name = "modules")]
     pub modules: Vec<RfqTwinModule>,
 }
@@ -816,9 +842,9 @@ pub struct RfqTwinConnector {
     #[napi(js_name = "component")]
     pub component: Option<String>,
     #[napi(js_name = "slot")]
-    pub slot: u32,
+    pub slot: f64,
     #[napi(js_name = "index")]
-    pub index: u32,
+    pub index: f64,
     #[napi(js_name = "gain")]
     pub gain: f64,
 }
@@ -827,8 +853,8 @@ impl RfqTwinConnector {
     /// The struct for C to read. What it points to is kept by the arena.
     fn to_native(&self, arena: &mut Arena) -> Result<RfqTwinConnectorNative> {
         let component_native = arena.text(&self.component)?;
-        let slot_native = self.slot;
-        let index_native = self.index;
+        let slot_native = to_u32("slot", self.slot)?;
+        let index_native = to_u32("index", self.index)?;
         let gain_native = self.gain;
         Ok(RfqTwinConnectorNative {
             component: component_native,
@@ -846,8 +872,8 @@ impl RfqTwinConnector {
     unsafe fn from_native(native: &RfqTwinConnectorNative) -> Result<Self> {
         // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
         let component_read = unsafe { read_text(native.component) };
-        let slot_read = native.slot;
-        let index_read = native.index;
+        let slot_read = f64::from(native.slot);
+        let index_read = f64::from(native.index);
         let gain_read = native.gain;
         Ok(Self {
             component: component_read,
@@ -1300,15 +1326,15 @@ impl RfqTwinModuleNative {
 #[napi(object)]
 pub struct RfqTwinModule {
     #[napi(js_name = "slot")]
-    pub slot: u32,
+    pub slot: f64,
     #[napi(js_name = "moduleType")]
-    pub module_type: i32,
+    pub module_type: f64,
 }
 
 impl RfqTwinModule {
     /// The struct for C to read. What it points to is kept by the arena.
     fn to_native(&self, _arena: &mut Arena) -> Result<RfqTwinModuleNative> {
-        let slot_native = self.slot;
+        let slot_native = to_u32("slot", self.slot)?;
         let module_type_native = check_enum("RfqTwinModuleType", &RFQ_TWIN_MODULE_TYPE_VALUES, self.module_type)?;
         Ok(RfqTwinModuleNative {
             slot: slot_native,
@@ -1342,7 +1368,7 @@ pub struct RfqTwinOptions {
     #[napi(js_name = "cluster")]
     pub cluster: Option<String>,
     #[napi(js_name = "port")]
-    pub port: u32,
+    pub port: f64,
     #[napi(js_name = "seed")]
     pub seed: Option<BigInt>,
     #[napi(js_name = "modules")]
@@ -1551,7 +1577,7 @@ pub struct RfqTwinTransmon {
     #[napi(js_name = "t2")]
     pub t2: f64,
     #[napi(js_name = "phaseDirection")]
-    pub phase_direction: i32,
+    pub phase_direction: f64,
     #[napi(js_name = "residualPopulation")]
     pub residual_population: f64,
     #[napi(js_name = "frequencyDrift")]
@@ -1596,7 +1622,7 @@ impl RfqTwinTransmon {
         let rabi_frequency_read = native.rabi_frequency;
         let t1_read = native.t1;
         let t2_read = native.t2;
-        let phase_direction_read = native.phase_direction;
+        let phase_direction_read = f64::from(native.phase_direction);
         let residual_population_read = native.residual_population;
         let frequency_drift_read = native.frequency_drift;
         Ok(Self {
@@ -1845,11 +1871,11 @@ fn call_rfq_twin_chip_new(values: Option<RfqTwinChipValues>) -> Result<NativeHan
 }
 
 #[napi(js_name = "rfqTwinChipRead")]
-pub fn rfq_twin_chip_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+pub fn rfq_twin_chip_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     call_rfq_twin_chip_read(text, format)
 }
 
-fn call_rfq_twin_chip_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+fn call_rfq_twin_chip_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let text_native = arena.text(&text)?;
     let format_native = check_enum("RfqFormat", &RFQ_FORMAT_VALUES, format)?;
@@ -1965,11 +1991,11 @@ fn call_rfq_twin_wiring_new(values: Option<RfqTwinWiringValues>) -> Result<Nativ
 }
 
 #[napi(js_name = "rfqTwinWiringRead")]
-pub fn rfq_twin_wiring_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+pub fn rfq_twin_wiring_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     call_rfq_twin_wiring_read(text, format)
 }
 
-fn call_rfq_twin_wiring_read(text: Option<String>, format: i32) -> Result<NativeHandle> {
+fn call_rfq_twin_wiring_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
     let text_native = arena.text(&text)?;
     let format_native = check_enum("RfqFormat", &RFQ_FORMAT_VALUES, format)?;

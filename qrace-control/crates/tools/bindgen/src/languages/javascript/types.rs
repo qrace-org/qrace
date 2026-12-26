@@ -86,15 +86,16 @@ pub fn get_c_zero(value: &ValueType) -> String {
 }
 
 /// The type one value arrives from JavaScript as, and leaves for it as, in the addon.
-/// JavaScript's numbers hold whole numbers up to 2^53, so 64 bits are a `BigInt`.
+/// JavaScript's numbers hold whole numbers up to 2^53, so 64 bits are a `BigInt`. Every
+/// other number is taken as the `f64` JavaScript has: taken as a `u32`, -1 and 1.5 would
+/// arrive as 4294967295 and 1, with no error.
 pub fn get_addon_type(value: &ValueType) -> String {
     match value {
         ValueType::Bool => "bool".to_owned(),
-        ValueType::U8 | ValueType::U16 | ValueType::U32 => "u32".to_owned(),
-        ValueType::I32 | ValueType::Enum(_) => "i32".to_owned(),
+        ValueType::U8 | ValueType::U16 | ValueType::U32 => "f64".to_owned(),
+        ValueType::I32 | ValueType::Enum(_) => "f64".to_owned(),
         ValueType::I64 | ValueType::U64 => "BigInt".to_owned(),
-        ValueType::Usize => "i64".to_owned(),
-        ValueType::F64 => "f64".to_owned(),
+        ValueType::Usize | ValueType::F64 => "f64".to_owned(),
         ValueType::Text | ValueType::OwnedText => "Option<String>".to_owned(),
         ValueType::Struct(name) => name.clone(),
         ValueType::Handle(_) => "NativeHandle".to_owned(),
@@ -130,6 +131,8 @@ pub fn to_native(value: &ValueType, given: &str, is_reference: bool, name: &str)
     Ok(match value {
         ValueType::U8 => format!("to_u8(\"{name}\", {copied})?"),
         ValueType::U16 => format!("to_u16(\"{name}\", {copied})?"),
+        ValueType::U32 => format!("to_u32(\"{name}\", {copied})?"),
+        ValueType::I32 => format!("to_i32(\"{name}\", {copied})?"),
         ValueType::Usize => format!("to_usize(\"{name}\", {copied})?"),
         ValueType::I64 => format!("to_i64(\"{name}\", {borrowed})?"),
         ValueType::U64 => format!("to_u64(\"{name}\", {borrowed})?"),
@@ -140,7 +143,7 @@ pub fn to_native(value: &ValueType, given: &str, is_reference: bool, name: &str)
         }
         ValueType::Struct(_) => format!("{given}.to_native(arena)?"),
         ValueType::OwnedText | ValueType::Handle(_) => return Err(get_unwritten_error(value)),
-        ValueType::Bool | ValueType::U32 | ValueType::I32 | ValueType::F64 => copied,
+        ValueType::Bool | ValueType::F64 => copied,
     })
 }
 
@@ -158,7 +161,9 @@ pub fn from_native(
         native.to_owned()
     };
     Ok(match value {
-        ValueType::U8 | ValueType::U16 => (format!("u32::from({copied})"), false),
+        ValueType::U8 | ValueType::U16 | ValueType::U32 | ValueType::I32 | ValueType::Enum(_) => {
+            (format!("f64::from({copied})"), false)
+        }
         ValueType::Usize => (format!("from_usize({copied})"), false),
         ValueType::I64 | ValueType::U64 => (format!("BigInt::from({copied})"), false),
         ValueType::Text => (format!("read_text({copied})"), true),
@@ -180,9 +185,7 @@ pub fn from_native(
                 false,
             )
         }
-        ValueType::Bool | ValueType::U32 | ValueType::I32 | ValueType::Enum(_) | ValueType::F64 => {
-            (copied, false)
-        }
+        ValueType::Bool | ValueType::F64 => (copied, false),
     })
 }
 
