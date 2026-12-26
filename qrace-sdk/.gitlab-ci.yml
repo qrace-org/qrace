@@ -36,11 +36,15 @@ checks:
 #   TOOLCHAINS_IMAGE     the image, built from rfqontrol's tools/toolchains, in a registry
 #   HAS_ARM64_RUNNER     "true" with a runner for Linux on arm64, tagged arm64
 #   HAS_MACOS_RUNNER     "true" with a Mac on arm64 and the shell executor, tagged macos
+#
+# The x86_64 jobs have no tag, as the checks have none, so no arm64 runner may take jobs without
+# one ("Run untagged jobs" in its settings). A job that lands on the wrong system stops at once.
 .linux-x86_64:
   image: $TOOLCHAINS_IMAGE
   rules:
     - if: $TOOLCHAINS_IMAGE
   before_script:
+    - test "$(uname -m)" = x86_64 || { echo "This runner is $(uname -m), not x86_64"; exit 1; }
     - !reference [.rfqontrol-over-https, before_script]
 
 .linux-arm64:
@@ -49,6 +53,7 @@ checks:
   rules:
     - if: $TOOLCHAINS_IMAGE && $HAS_ARM64_RUNNER == "true"
   before_script:
+    - test "$(uname -m)" = aarch64 || { echo "This runner is $(uname -m), not aarch64"; exit 1; }
     - !reference [.rfqontrol-over-https, before_script]
 
 # A shell runner has no image, so the job installs its tools: Rust in the home folder, where it
