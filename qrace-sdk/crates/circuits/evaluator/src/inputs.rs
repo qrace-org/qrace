@@ -12,6 +12,8 @@
 
 //! The inputs of a program, `input float theta;`, and the values they are given.
 
+use std::collections::{HashMap, HashSet};
+
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     self, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, IOKeyword, Identifier,
@@ -41,19 +43,19 @@ pub fn get_input_names(program: &Program) -> Vec<String> {
 /// An input that `values` does not name stays an input, to be given a value later. An integer
 /// is given as a whole number, and a `bool` or a `bit` as 0 or 1.
 pub fn bind_inputs(program: &Program, values: &[(&str, f64)]) -> Result<Program> {
-    check_are_inputs(program, values)?;
+    let values = get_values_by_name(program, values)?;
     let mut bound = program.clone();
     for statement in &mut bound.statements {
         let Some((classical_type, name)) = get_input(statement) else {
             continue;
         };
-        let Some(value) = find_value(values, &name.name) else {
+        let Some(value) = values.get(name.name.as_str()) else {
             continue;
         };
         statement.kind = StatementKind::ConstantDeclaration {
             classical_type: classical_type.clone(),
             identifier: name.clone(),
-            init_expression: ast::Value::Expression(get_literal(classical_type, name, value)?),
+            init_expression: ast::Value::Expression(get_literal(classical_type, name, *value)?),
         };
     }
     Ok(bound)
@@ -71,30 +73,25 @@ fn get_input(statement: &Statement) -> Option<(&ClassicalType, &Identifier)> {
     }
 }
 
-fn find_value(values: &[(&str, f64)], name: &str) -> Option<f64> {
+/// The value of each input. A value for what is no input of the program is refused, and so are
+/// two values for one input.
+fn get_values_by_name<'a>(
+    program: &Program,
+    values: &[(&'a str, f64)],
+) -> Result<HashMap<&'a str, f64>> {
+    let names: HashSet<String> = get_input_names(program).into_iter().collect();
+    let mut values_by_name = HashMap::new();
     for (input, value) in values {
-        if *input == name {
-            return Some(*value);
-        }
-    }
-    None
-}
-
-/// Refuses a value for what is no input of the program, and two values for one input.
-fn check_are_inputs(program: &Program, values: &[(&str, f64)]) -> Result<()> {
-    let names = get_input_names(program);
-    for (place, (input, _)) in values.iter().enumerate() {
-        if !names.iter().any(|name| name == input) {
+        if !names.contains(*input) {
             let message = format!("the program has no input named '{input}' to give a value");
             return Err(get_invalid(NOWHERE, message));
         }
-        let is_given_before = values[..place].iter().any(|(earlier, _)| earlier == input);
-        if is_given_before {
+        if values_by_name.insert(*input, *value).is_some() {
             let message = format!("the input '{input}' is given a value twice");
             return Err(get_invalid(NOWHERE, message));
         }
     }
-    Ok(())
+    Ok(values_by_name)
 }
 
 /// A value as the program would write it for an input of a type.

@@ -100,6 +100,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol`: `assign_parameters` takes a time that grows with the parameters and not with their square: 66,666 of
+  them took 10 s.
 - `alqontrol`: `get_statevector` gives a `Statevector`, whose `amplitudes` are what it gave before.
 - `alqontrol`: an `int[n]` and a `uint[n]` wrap around as `n` bits do. They held any 64-bit number before.
 - `alqontrol-simulator`: `simulate` and `get_statevector` take a program and run it. They took its
