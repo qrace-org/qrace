@@ -34,41 +34,13 @@ import "C"
 import (
 	"runtime"
 	"runtime/cgo"
-	"strings"
 	"sync"
 	"time"
 	"unsafe"
 )
 
-// Config is how a session is opened. Its configurations are the library's own types, read and
-// checked where they are made; Open checks the rest.
-type Config struct {
-	// Qubits to tune, numbered from 0 in this order in the device file.
-	Qubits []string
-	// Couplers to tune; with couplers, SPIConfig and SPIPort are needed.
-	Couplers []string
-	// DeviceConfig is tergite-tuner's device_config.toml.
-	DeviceConfig DeviceConfig
-	// NodeConfig is its node_config.toml; the zero value is none.
-	NodeConfig NodeConfig
-	// HardwareConfig is qblox-scheduler's hardware configuration.
-	HardwareConfig HardwareConfig
-	// Clusters are each cluster's address, by its name in the hardware configuration.
-	Clusters map[string]string
-	// SPIConfig is tergite-tuner's spi_config.toml; the zero value is none. It is given with
-	// SPIPort.
-	SPIConfig SPIConfig
-	// SPIPort is the SPI rack's port: a serial port, or socket://HOST:PORT.
-	SPIPort string
-	// Start is an earlier session's device state; the zero value is none.
-	Start DeviceState
-	// Output is the run's folder; nothing is written without one.
-	Output string
-	// Timeout is how long a cluster may take to answer, and to run a program; 60 s if 0.
-	Timeout time.Duration
-	// DependsOn are the nodes each named node runs after, in place of its own.
-	DependsOn map[string][]string
-}
+// closedMessage is what a call on a closed session, or a nil one, is refused with.
+const closedMessage = "the session is closed"
 
 // Run is a node's run: what it measured, each calibrated element's fits, and why each other one
 // is not.
@@ -77,32 +49,6 @@ type Run struct {
 	Dataset  *Dataset
 	Fits     map[string]Fits
 	Failures map[string]*Error
-}
-
-// Event is whether a node of a tune is starting or has ended.
-type Event int
-
-// The events of a tune.
-const (
-	Started Event = iota
-	Finished
-)
-
-// String names the event, as in "started".
-func (e Event) String() string {
-	if e == Started {
-		return "started"
-	}
-	return "finished"
-}
-
-// Progress is a node of a tune starting (Started) for its elements, or ending (Finished), when Run
-// holds its fits, failures and dataset.
-type Progress struct {
-	Event    Event
-	Node     string
-	Elements []string
-	Run      *Run
 }
 
 // Session is a calibration session: the device state, and the clusters it opened. One call runs
@@ -115,12 +61,12 @@ type Session struct {
 	// mutex guards the fields below. It is not held while the library runs.
 	mutex  sync.Mutex
 	handle *C.RfqTunerSession
-	// holder is the thread of the call in hand, if holding: a call from it is its progress
+	// holder is the thread of the call in hand, if isHeld: a call from it is its progress
 	// callback's, which cannot wait for the call that called it back.
-	holder  C.pthread_t
-	holding bool
-	// closing is set by Close from a progress callback: the call in hand closes the session.
-	closing bool
+	holder C.pthread_t
+	isHeld bool
+	// shouldClose is set by Close from a progress callback: the call in hand closes the session.
+	shouldClose bool
 }
 
 // Open checks the configuration, connects to each cluster, and opens a session.
@@ -144,121 +90,12 @@ func Open(config Config) (*Session, error) {
 	return session, nil
 }
 
-// cMemory is what C memory a call is given, freed once the call returns: a C struct may not
-// point to Go memory.
-type cMemory struct {
-	pointers []unsafe.Pointer
-}
-
-func (m *cMemory) alloc(size uintptr) unsafe.Pointer {
-	if size == 0 {
-		size = 1
-	}
-	pointer := C.calloc(1, C.size_t(size))
-	m.pointers = append(m.pointers, pointer)
-	return pointer
-}
-
-func (m *cMemory) text(text, name string) (*C.char, error) {
-	converted, err := toCString(text, name)
-	if err != nil {
-		return nil, err
-	}
-	m.pointers = append(m.pointers, unsafe.Pointer(converted))
-	return converted, nil
-}
-
-// optionalText is text, or null if it is empty.
-func (m *cMemory) optionalText(text, name string) (*C.char, error) {
-	if text == "" {
-		return nil, nil
-	}
-	return m.text(text, name)
-}
-
-// texts is an array of texts, or null if there are none.
-func (m *cMemory) texts(texts []string, name string) (**C.char, C.size_t, error) {
-	if len(texts) == 0 {
-		return nil, 0, nil
-	}
-	array := unsafe.Slice((**C.char)(m.alloc(uintptr(len(texts))*unsafe.Sizeof((*C.char)(nil)))), len(texts))
-	for i, text := range texts {
-		converted, err := m.text(text, name)
-		if err != nil {
-			return nil, 0, err
-		}
-		array[i] = converted
-	}
-	return &array[0], C.size_t(len(texts)), nil
-}
-
-func (m *cMemory) free() {
-	for _, pointer := range m.pointers {
-		C.free(pointer)
-	}
-}
-
-// newConfig is the configuration as the library takes it. The documents' handles stay the
-// caller's, who keeps config alive until the library is done with them.
-func (m *cMemory) newConfig(config Config) (*C.RfqTunerSessionConfig, error) {
-	cConfig := (*C.RfqTunerSessionConfig)(m.alloc(unsafe.Sizeof(C.RfqTunerSessionConfig{})))
-	var err error
-	if cConfig.qubits, cConfig.qubit_count, err = m.texts(config.Qubits, "a qubit"); err != nil {
-		return nil, err
-	}
-	if cConfig.couplers, cConfig.coupler_count, err = m.texts(config.Couplers, "a coupler"); err != nil {
-		return nil, err
-	}
-	cConfig.device_config = (*C.RfqTunerDeviceConfig)(config.DeviceConfig.pointer())
-	cConfig.node_config = (*C.RfqTunerNodeConfig)(config.NodeConfig.pointer())
-	cConfig.hardware_config = (*C.RfqTunerHardwareConfig)(config.HardwareConfig.pointer())
-	cConfig.spi_config = (*C.RfqTunerSpiConfig)(config.SPIConfig.pointer())
-	cConfig.start = (*C.RfqTunerDeviceState)(config.Start.pointer())
-	if cConfig.spi_port, err = m.optionalText(config.SPIPort, "the SPI port"); err != nil {
-		return nil, err
-	}
-	if cConfig.output, err = m.optionalText(config.Output, "the output"); err != nil {
-		return nil, err
-	}
-	cConfig.timeout_ms = C.uint64_t(config.Timeout.Milliseconds())
-	if len(config.Clusters) > 0 {
-		clusters := unsafe.Slice((*C.RfqTunerCluster)(m.alloc(uintptr(len(config.Clusters))*unsafe.Sizeof(C.RfqTunerCluster{}))), len(config.Clusters))
-		i := 0
-		for name, address := range config.Clusters {
-			if clusters[i].name, err = m.text(name, "a cluster's name"); err != nil {
-				return nil, err
-			}
-			if clusters[i].address, err = m.text(address, "a cluster's address"); err != nil {
-				return nil, err
-			}
-			i++
-		}
-		cConfig.clusters, cConfig.cluster_count = &clusters[0], C.size_t(len(clusters))
-	}
-	if len(config.DependsOn) > 0 {
-		dependencies := unsafe.Slice((*C.RfqTunerDependency)(m.alloc(uintptr(len(config.DependsOn))*unsafe.Sizeof(C.RfqTunerDependency{}))), len(config.DependsOn))
-		i := 0
-		for node, nodes := range config.DependsOn {
-			if dependencies[i].node, err = m.text(node, "a node"); err != nil {
-				return nil, err
-			}
-			if dependencies[i].nodes, dependencies[i].node_count, err = m.texts(nodes, "a node"); err != nil {
-				return nil, err
-			}
-			i++
-		}
-		cConfig.depends_on, cConfig.depends_on_count = &dependencies[0], C.size_t(len(dependencies))
-	}
-	return cConfig, nil
-}
-
 // RunNode runs one node for every qubit, or every coupler, calibrated or not.
 func (s *Session) RunNode(node string) (*Run, error) {
-	end, err := s.begin()
-	if err != nil {
+	if err := s.begin(); err != nil {
 		return nil, err
 	}
-	defer end()
+	defer s.end()
 	name, err := toCString(node, "the node")
 	if err != nil {
 		return nil, err
@@ -294,38 +131,13 @@ func (s *Session) Tune(target string, onProgress func(Progress)) ([]*Run, error)
 func (s *Session) RunNodes(nodes []string, onProgress func(Progress)) ([]*Run, error) {
 	memory := &cMemory{}
 	defer memory.free()
-	names, count, err := memory.texts(nodes, "a node")
+	names, count, err := memory.copyTexts(nodes, "a node")
 	if err != nil {
 		return nil, err
 	}
 	return s.runWithProgress(onProgress, func(context unsafe.Pointer) C.RfqTunerStatus {
 		return C.run_nodes_with_go(s.handle, names, count, context)
 	})
-}
-
-// runWithProgress makes a call that reports progress to onProgress, and gives the runs it reported.
-func (s *Session) runWithProgress(onProgress func(Progress), start func(unsafe.Pointer) C.RfqTunerStatus) ([]*Run, error) {
-	end, err := s.begin()
-	if err != nil {
-		return nil, err
-	}
-	defer end()
-
-	state := &tuning{session: s, onProgress: onProgress}
-	handle := cgo.NewHandle(state)
-	defer handle.Delete()
-	context := C.malloc(C.size_t(unsafe.Sizeof(handle)))
-	defer C.free(context)
-	*(*cgo.Handle)(context) = handle
-
-	err = call(func() C.RfqTunerStatus { return start(context) })
-	if state.panicked != nil {
-		panic(state.panicked)
-	}
-	if state.err != nil {
-		err = state.err
-	}
-	return state.runs, err
 }
 
 // Stop ends a tune before its next node, and a coupler node, of a tune or of RunNode, before its
@@ -344,25 +156,29 @@ func (s *Session) Stop() {
 
 // DeviceState returns the device state, which a later session's Config.Start takes.
 func (s *Session) DeviceState() (DeviceState, error) {
-	end, err := s.begin()
-	if err != nil {
+	if err := s.begin(); err != nil {
 		return DeviceState{}, err
 	}
-	defer end()
-	var pointer unsafe.Pointer
-	err = call(func() C.RfqTunerStatus {
-		return C.rfq_tuner_get_device_state(s.handle, (**C.RfqTunerDeviceState)(unsafe.Pointer(&pointer)))
-	})
-	if err != nil {
+	defer s.end()
+	var state *C.RfqTunerDeviceState
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_get_device_state(s.handle, &state) }); err != nil {
 		return DeviceState{}, err
 	}
-	return newState(hold(deviceStateKind, pointer), nil)
+	return newState(hold(deviceStateKind, unsafe.Pointer(state)), nil)
 }
 
 // DeviceFile returns the device file of the device as calibrated: OpenPulse that a program
 // includes as device.inc to run the calibrated gates through rfqontrol.
 func (s *Session) DeviceFile() (string, error) {
-	return s.getText(func(text **C.char) C.RfqTunerStatus { return C.rfq_tuner_get_device_file(s.handle, text) })
+	if err := s.begin(); err != nil {
+		return "", err
+	}
+	defer s.end()
+	var text *C.char
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_get_device_file(s.handle, &text) }); err != nil {
+		return "", err
+	}
+	return takeString(text), nil
 }
 
 // Close closes the session and its connections, once a call in hand returns: Stop ends a tune
@@ -375,13 +191,9 @@ func (s *Session) Close() {
 	}
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	s.mutex.Lock()
-	if s.isHolder() {
-		s.closing = true
-		s.mutex.Unlock()
+	if s.deferClose() {
 		return
 	}
-	s.mutex.Unlock()
 	s.serial.Lock()
 	defer s.serial.Unlock()
 	s.mutex.Lock()
@@ -389,155 +201,104 @@ func (s *Session) Close() {
 	s.free()
 }
 
-// Analyse analyses a recorded dataset, the folder at datasetPath, for one element, with no
-// instrument.
-func Analyse(node, datasetPath, element string) (Fits, error) {
-	dataset, err := readDataset(datasetPath)
-	if err != nil {
+// runWithProgress makes a call that reports progress to onProgress, and gives the runs it reported.
+func (s *Session) runWithProgress(onProgress func(Progress), start func(unsafe.Pointer) C.RfqTunerStatus) ([]*Run, error) {
+	if err := s.begin(); err != nil {
 		return nil, err
 	}
-	defer C.rfq_tuner_dataset_free(dataset)
-	memory := &cMemory{}
-	defer memory.free()
-	cNode, err := memory.text(node, "the node")
-	if err != nil {
-		return nil, err
-	}
-	cElement, err := memory.text(element, "the element")
-	if err != nil {
-		return nil, err
-	}
-	var fits *C.RfqTunerFits
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_analyse(cNode, dataset, cElement, &fits) }); err != nil {
-		return nil, err
-	}
-	defer C.rfq_tuner_fits_free(fits)
-	return toFits(fits)
-}
+	defer s.end()
 
-// ReadDataset reads the dataset recorded in the folder at path, as a session with an output
-// writes it.
-func ReadDataset(path string) (*Dataset, error) {
-	dataset, err := readDataset(path)
-	if err != nil {
-		return nil, err
-	}
-	defer C.rfq_tuner_dataset_free(dataset)
-	return toDataset(dataset)
-}
+	// The library gives the callback back a pointer to C memory, which may not hold a Go
+	// pointer: it holds a cgo.Handle, a number that stands for state.
+	state := &tuning{session: s, onProgress: onProgress}
+	handle := cgo.NewHandle(state)
+	defer handle.Delete()
+	context := C.malloc(C.size_t(unsafe.Sizeof(handle)))
+	defer C.free(context)
+	*(*cgo.Handle)(context) = handle
 
-func readDataset(path string) (*C.RfqTunerDataset, error) {
-	folder, err := toCString(path, "the path")
-	if err != nil {
-		return nil, err
+	err := call(func() C.RfqTunerStatus { return start(context) })
+	if state.panicked != nil {
+		panic(state.panicked)
 	}
-	defer C.free(unsafe.Pointer(folder))
-	var dataset *C.RfqTunerDataset
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_read(folder, &dataset) }); err != nil {
-		return nil, err
+	if state.err != nil {
+		err = state.err
 	}
-	return dataset, nil
-}
-
-// tuning is what a tune's progress callback works on.
-type tuning struct {
-	session    *Session
-	onProgress func(Progress)
-	runs       []*Run
-	err        error
-	panicked   any
-}
-
-// report reads an event while the library holds it, and tells onProgress.
-func (t *tuning) report(event *C.RfqTunerEvent) {
-	if t.panicked != nil || t.err != nil {
-		return
-	}
-	progress := Progress{Node: C.GoString(event.node), Elements: toStrings(event.elements, event.element_count)}
-	if event.kind == C.RFQ_TUNER_STARTED {
-		progress.Event = Started
-	} else {
-		run, err := toRun(progress.Node, event.run)
-		if err != nil {
-			t.err = err
-			t.session.Stop()
-			return
-		}
-		t.runs = append(t.runs, run)
-		progress.Event, progress.Run = Finished, run
-	}
-	if t.onProgress == nil {
-		return
-	}
-	// A panic must not unwind through the library: it is kept, and goes on after the tune.
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			t.panicked = recovered
-			t.session.Stop()
-		}
-	}()
-	t.onProgress(progress)
-}
-
-func (s *Session) getText(action func(**C.char) C.RfqTunerStatus) (string, error) {
-	end, err := s.begin()
-	if err != nil {
-		return "", err
-	}
-	defer end()
-	var text *C.char
-	if err := call(func() C.RfqTunerStatus { return action(&text) }); err != nil {
-		return "", err
-	}
-	return takeString(text), nil
+	return state.runs, err
 }
 
 // begin starts a call: it waits for the call in hand, and refuses one from that call's progress
-// callback, and one on a closed session. end, which the caller defers, ends it.
-func (s *Session) begin() (end func(), err error) {
-	closed := invalid("the session is closed")
+// callback, and one on a closed session. The caller defers end.
+func (s *Session) begin() error {
 	if s == nil {
-		return nil, closed
+		return invalid(closedMessage)
 	}
 	// The thread is the call's: its progress callback runs on it, as does each call into the
 	// library, whose last error is kept per thread.
 	runtime.LockOSThread()
-	s.mutex.Lock()
-	nested := s.isHolder()
-	s.mutex.Unlock()
-	if nested {
+	if s.isNestedCall() {
 		runtime.UnlockOSThread()
-		return nil, &Error{
+		return &Error{
 			Kind: InvalidInput,
 			Message: "invalid input: the session is in a call on this thread, such as a tune whose " +
 				"progress called back: call it after the call returns",
 		}
 	}
 	s.serial.Lock()
-	s.mutex.Lock()
-	if s.handle == nil {
-		s.mutex.Unlock()
+	if !s.markHeld() {
 		s.serial.Unlock()
 		runtime.UnlockOSThread()
-		return nil, closed
+		return invalid(closedMessage)
 	}
-	s.holder, s.holding = C.pthread_self(), true
+	return nil
+}
+
+// end ends the call that begin started, and closes the session if Close was asked for during it.
+func (s *Session) end() {
+	s.mutex.Lock()
+	s.isHeld = false
+	if s.shouldClose {
+		s.free()
+	}
 	s.mutex.Unlock()
-	return func() {
-		s.mutex.Lock()
-		s.holding = false
-		if s.closing {
-			s.free()
-		}
-		s.mutex.Unlock()
-		s.serial.Unlock()
-		runtime.UnlockOSThread()
-	}, nil
+	s.serial.Unlock()
+	runtime.UnlockOSThread()
+}
+
+// isNestedCall reports whether the calling thread is already in a call on the session.
+func (s *Session) isNestedCall() bool {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	return s.isHolder()
+}
+
+// markHeld records the calling thread as that of the call in hand, and reports whether the
+// session is open.
+func (s *Session) markHeld() bool {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if s.handle == nil {
+		return false
+	}
+	s.holder, s.isHeld = C.pthread_self(), true
+	return true
+}
+
+// deferClose leaves the closing to the call in hand if the calling thread is in it, as from a
+// progress callback, and reports whether it did.
+func (s *Session) deferClose() bool {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	if !s.isHolder() {
+		return false
+	}
+	s.shouldClose = true
+	return true
 }
 
 // isHolder reports whether the calling thread is in a call on the session. s.mutex is held.
 func (s *Session) isHolder() bool {
-	return s.holding && C.pthread_equal(s.holder, C.pthread_self()) != 0
+	return s.isHeld && C.pthread_equal(s.holder, C.pthread_self()) != 0
 }
 
 // free closes the handle. s.mutex is held.
@@ -546,39 +307,4 @@ func (s *Session) free() {
 		C.rfq_tuner_close(s.handle)
 		s.handle = nil
 	}
-}
-
-// call runs a function of the C ABI and turns its failure into an *Error.
-func call(action func() C.RfqTunerStatus) error {
-	// The message of a failure is kept per thread, and a goroutine may change threads between
-	// two calls into C. A progress callback runs on the thread of its tune.
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
-	status := action()
-	if status == C.RFQ_TUNER_OK {
-		return nil
-	}
-	return toError(status, C.GoString(C.rfq_tuner_last_error_message()))
-}
-
-// toError is the error of a status the library gave, and its message.
-func toError(status C.RfqTunerStatus, message string) *Error {
-	kind := ErrorKind(status)
-	if kind < Connection || kind > AnalysisFailed {
-		kind = Internal
-	}
-	return &Error{Kind: kind, Message: message}
-}
-
-func takeString(text *C.char) string {
-	defer C.rfq_tuner_free_string(text)
-	return C.GoString(text)
-}
-
-func toCString(text, name string) (*C.char, error) {
-	if strings.ContainsRune(text, 0) {
-		return nil, invalid("%s holds a zero byte", name)
-	}
-	return C.CString(text), nil
 }

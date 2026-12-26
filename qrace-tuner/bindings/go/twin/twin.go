@@ -52,9 +52,16 @@ const (
 	QTM   ModuleType = "qtm"
 )
 
+// moduleTypes are the types of module as the library names them.
 var moduleTypes = map[ModuleType]C.RfqTunerModuleType{
 	QCM: C.RFQ_TUNER_QCM, QCMRF: C.RFQ_TUNER_QCM_RF, QRM: C.RFQ_TUNER_QRM, QRMRF: C.RFQ_TUNER_QRM_RF, QTM: C.RFQ_TUNER_QTM,
 }
+
+// cFormats are the formats as the library names them.
+var cFormats = map[tuner.Format]C.RfqFormat{tuner.JSON: C.RFQ_FORMAT_JSON, tuner.YAML: C.RFQ_FORMAT_YAML, tuner.TOML: C.RFQ_FORMAT_TOML}
+
+// extensionFormats are the formats of files by their extensions.
+var extensionFormats = map[string]tuner.Format{".json": tuner.JSON, ".yaml": tuner.YAML, ".yml": tuner.YAML, ".toml": tuner.TOML}
 
 // Options say how a twin is started. Every field may be left at its zero value.
 type Options struct {
@@ -83,20 +90,24 @@ type Addresses struct {
 // holds none, and Start refuses it.
 type Chip struct{ handle *chipHandle }
 
+// chipHandle is the library's chip, shared by the copies of a Chip and freed with the last.
 type chipHandle struct{ pointer *C.RfqTunerTwinChip }
 
 // Wiring is how a twin's instruments are wired to its chip, read and checked as Chip is.
 type Wiring struct{ handle *wiringHandle }
 
+// wiringHandle is the library's wiring, shared as a chipHandle is.
 type wiringHandle struct{ pointer *C.RfqTunerTwinWiring }
 
 // ParseChip reads the text of a chip, JSON, YAML or TOML.
 func ParseChip(text string, format tuner.Format) (Chip, error) {
-	var pointer *C.RfqTunerTwinChip
-	err := parse(text, format, "chip", func(text *C.char, format C.RfqFormat) C.RfqTunerStatus {
-		return C.rfq_tuner_twin_chip_read(text, format, &pointer)
-	})
+	cText, cFormat, err := toCText(text, format, "chip")
 	if err != nil {
+		return Chip{}, err
+	}
+	defer C.free(unsafe.Pointer(cText))
+	var pointer *C.RfqTunerTwinChip
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_twin_chip_read(cText, cFormat, &pointer) }); err != nil {
 		return Chip{}, err
 	}
 	h := &chipHandle{pointer}
@@ -125,11 +136,13 @@ func NewChip(chip json.Marshaler) (Chip, error) {
 
 // ParseWiring reads the text of a wiring, JSON, YAML or TOML.
 func ParseWiring(text string, format tuner.Format) (Wiring, error) {
-	var pointer *C.RfqTunerTwinWiring
-	err := parse(text, format, "wiring", func(text *C.char, format C.RfqFormat) C.RfqTunerStatus {
-		return C.rfq_tuner_twin_wiring_read(text, format, &pointer)
-	})
+	cText, cFormat, err := toCText(text, format, "wiring")
 	if err != nil {
+		return Wiring{}, err
+	}
+	defer C.free(unsafe.Pointer(cText))
+	var pointer *C.RfqTunerTwinWiring
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_twin_wiring_read(cText, cFormat, &pointer) }); err != nil {
 		return Wiring{}, err
 	}
 	h := &wiringHandle{pointer}
@@ -169,54 +182,11 @@ func Start(chip Chip, wiring Wiring, options Options) (*Twin, error) {
 	}
 	defer runtime.KeepAlive(chip.handle)
 	defer runtime.KeepAlive(wiring.handle)
-	var pointers []unsafe.Pointer
-	defer func() {
-		for _, pointer := range pointers {
-			C.free(pointer)
-		}
-	}()
-	allocate := func(size uintptr) unsafe.Pointer {
-		pointer := C.calloc(1, C.size_t(max(size, 1)))
-		pointers = append(pointers, pointer)
-		return pointer
-	}
-	text := func(text, name string) (*C.char, error) {
-		if text == "" {
-			return nil, nil
-		}
-		if strings.ContainsRune(text, 0) {
-			return nil, invalid("the %s holds a zero byte", name)
-		}
-		converted := C.CString(text)
-		pointers = append(pointers, unsafe.Pointer(converted))
-		return converted, nil
-	}
-	cOptions := (*C.RfqTunerTwinOptions)(allocate(unsafe.Sizeof(C.RfqTunerTwinOptions{})))
-	var err error
-	if cOptions.cluster, err = text(options.Cluster, "cluster"); err != nil {
+	memory := &cMemory{}
+	defer memory.free()
+	cOptions, err := memory.newOptions(options)
+	if err != nil {
 		return nil, err
-	}
-	if cOptions.idn, err = text(options.IDN, "IDN"); err != nil {
-		return nil, err
-	}
-	cOptions.port = C.uint16_t(options.Port)
-	if options.Seed != nil {
-		seed := (*C.uint64_t)(allocate(unsafe.Sizeof(C.uint64_t(0))))
-		*seed = C.uint64_t(*options.Seed)
-		cOptions.seed = seed
-	}
-	if len(options.Modules) > 0 {
-		modules := unsafe.Slice((*C.RfqTunerModule)(allocate(uintptr(len(options.Modules))*unsafe.Sizeof(C.RfqTunerModule{}))), len(options.Modules))
-		i := 0
-		for slot, moduleType := range options.Modules {
-			cType, ok := moduleTypes[moduleType]
-			if !ok {
-				return nil, invalid("the module of slot %d is %q, none of qcm, qcm-rf, qrm, qrm-rf and qtm", slot, string(moduleType))
-			}
-			modules[i] = C.RfqTunerModule{slot: C.uint32_t(slot), module_type: uint32(cType)}
-			i++
-		}
-		cOptions.modules, cOptions.module_count = &modules[0], C.size_t(len(modules))
 	}
 
 	var handle *C.RfqTunerTwin
@@ -242,23 +212,14 @@ func (t *Twin) Addresses() (Addresses, error) {
 		return Addresses{}, invalid("the twin is stopped")
 	}
 	var cluster *C.char
-	var count C.size_t
-	err := call(func() C.RfqTunerStatus { return C.rfq_tuner_twin_get_cluster_address(t.handle, &cluster) })
-	if err == nil {
-		err = call(func() C.RfqTunerStatus { return C.rfq_tuner_twin_get_rack_count(t.handle, &count) })
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_twin_get_cluster_address(t.handle, &cluster) }); err != nil {
+		return Addresses{}, err
 	}
+	racks, err := t.getRacks()
 	if err != nil {
 		return Addresses{}, err
 	}
-	addresses := Addresses{Cluster: C.GoString(cluster), Racks: make(map[string]string, int(count))}
-	for i := C.size_t(0); i < count; i++ {
-		var rack C.RfqTunerRack
-		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_twin_get_rack(t.handle, i, &rack) }); err != nil {
-			return Addresses{}, err
-		}
-		addresses.Racks[C.GoString(rack.name)] = C.GoString(rack.port)
-	}
-	return addresses, nil
+	return Addresses{Cluster: C.GoString(cluster), Racks: racks}, nil
 }
 
 // Stop stops its instruments. Stopping twice, or a nil twin, does nothing. A twin that is not
@@ -275,24 +236,26 @@ func (t *Twin) Stop() {
 	}
 }
 
-// parse has the library read the text of a chip or a wiring.
-func parse(text string, format tuner.Format, name string, read func(*C.char, C.RfqFormat) C.RfqTunerStatus) error {
-	formats := map[tuner.Format]C.RfqFormat{tuner.JSON: C.RFQ_FORMAT_JSON, tuner.YAML: C.RFQ_FORMAT_YAML, tuner.TOML: C.RFQ_FORMAT_TOML}
-	cFormat, ok := formats[format]
-	if !ok {
-		return invalid("the format is %d, and must be tuner.JSON, YAML or TOML", int(format))
+// getRacks returns the address of each SPI rack by its name. t.mutex is held.
+func (t *Twin) getRacks() (map[string]string, error) {
+	var count C.size_t
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_twin_get_rack_count(t.handle, &count) }); err != nil {
+		return nil, err
 	}
-	if strings.ContainsRune(text, 0) {
-		return invalid("the %s holds a zero byte", name)
+	racks := make(map[string]string, int(count))
+	for i := C.size_t(0); i < count; i++ {
+		var rack C.RfqTunerRack
+		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_twin_get_rack(t.handle, i, &rack) }); err != nil {
+			return nil, err
+		}
+		racks[C.GoString(rack.name)] = C.GoString(rack.port)
 	}
-	cText := C.CString(text)
-	defer C.free(unsafe.Pointer(cText))
-	return call(func() C.RfqTunerStatus { return read(cText, cFormat) })
+	return racks, nil
 }
 
+// readFile reads a file, and takes its format from its extension.
 func readFile(path string) (string, tuner.Format, error) {
-	formats := map[string]tuner.Format{".json": tuner.JSON, ".yaml": tuner.YAML, ".yml": tuner.YAML, ".toml": tuner.TOML}
-	format, ok := formats[strings.ToLower(filepath.Ext(path))]
+	format, ok := extensionFormats[strings.ToLower(filepath.Ext(path))]
 	if !ok {
 		return "", 0, invalid("%s: %q is none of .json, .yaml, .yml and .toml", path, filepath.Ext(path))
 	}
@@ -303,6 +266,20 @@ func readFile(path string) (string, tuner.Format, error) {
 	return string(text), format, nil
 }
 
+// toCText is the text and format of a chip or a wiring as the library takes them; the caller
+// frees the text.
+func toCText(text string, format tuner.Format, name string) (*C.char, C.RfqFormat, error) {
+	cFormat, ok := cFormats[format]
+	if !ok {
+		return nil, 0, invalid("the format is %d, and must be tuner.JSON, YAML or TOML", int(format))
+	}
+	if strings.ContainsRune(text, 0) {
+		return nil, 0, invalid("the %s holds a zero byte", name)
+	}
+	return C.CString(text), cFormat, nil
+}
+
+// marshal writes a chip or a wiring of another package as JSON.
 func marshal(value json.Marshaler, name string) (string, error) {
 	text, err := json.Marshal(value)
 	if err != nil {
@@ -311,6 +288,7 @@ func marshal(value json.Marshaler, name string) (string, error) {
 	return string(text), nil
 }
 
+// invalid is an InvalidInput error with a message of the format and arguments.
 func invalid(format string, arguments ...any) error {
 	return &tuner.Error{Kind: tuner.InvalidInput, Message: "invalid input: " + fmt.Sprintf(format, arguments...)}
 }

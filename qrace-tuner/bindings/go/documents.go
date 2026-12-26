@@ -42,10 +42,17 @@ const (
 // names are what the Go types that hold each kind are called.
 var names = [...]string{"DeviceConfig", "NodeConfig", "SPIConfig", "HardwareConfig", "DeviceState"}
 
+// cFormats are the formats as the library names them.
+var cFormats = map[Format]C.RfqFormat{JSON: C.RFQ_FORMAT_JSON, YAML: C.RFQ_FORMAT_YAML, TOML: C.RFQ_FORMAT_TOML}
+
+// extensionFormats are the formats of files by their extensions.
+var extensionFormats = map[string]Format{".json": JSON, ".yaml": YAML, ".yml": YAML, ".toml": TOML}
+
 // document is a document the library has read and checked, which cannot change. Its zero value
 // holds none. Copies share the library's handle, which is freed once no copy is left.
 type document struct{ handle *handle }
 
+// handle is a document the library holds, shared by the copies of the Go value.
 type handle struct {
 	pointer unsafe.Pointer
 	kind    kind
@@ -53,15 +60,8 @@ type handle struct {
 
 // parse has the library read and check the text of a document.
 func parse(k kind, text string, format Format) (document, error) {
-	var cFormat C.RfqFormat
-	switch format {
-	case JSON:
-		cFormat = C.RFQ_FORMAT_JSON
-	case YAML:
-		cFormat = C.RFQ_FORMAT_YAML
-	case TOML:
-		cFormat = C.RFQ_FORMAT_TOML
-	default:
+	cFormat, ok := cFormats[format]
+	if !ok {
 		return document{}, invalid("the format is %d, and must be tuner.JSON, YAML or TOML", int(format))
 	}
 	cText, err := toCString(text, "the "+names[k])
@@ -70,7 +70,7 @@ func parse(k kind, text string, format Format) (document, error) {
 	}
 	defer C.free(unsafe.Pointer(cText))
 	var pointer unsafe.Pointer
-	if err := call(func() C.RfqTunerStatus { return read(k, cText, cFormat, &pointer) }); err != nil {
+	if err := call(func() C.RfqTunerStatus { return readText(k, cText, cFormat, &pointer) }); err != nil {
 		return document{}, err
 	}
 	return hold(k, pointer), nil
@@ -86,8 +86,7 @@ func hold(k kind, pointer unsafe.Pointer) document {
 // readFile has the library read and check a file of a document, of the format its extension
 // names: .json, .yaml, .yml or .toml.
 func readFile(k kind, path string) (document, error) {
-	formats := map[string]Format{".json": JSON, ".yaml": YAML, ".yml": YAML, ".toml": TOML}
-	format, ok := formats[strings.ToLower(filepath.Ext(path))]
+	format, ok := extensionFormats[strings.ToLower(filepath.Ext(path))]
 	if !ok {
 		return document{}, invalid("%s: %q is none of .json, .yaml, .yml and .toml", path, filepath.Ext(path))
 	}
@@ -135,7 +134,8 @@ func (d document) pointer() unsafe.Pointer {
 	return d.handle.pointer
 }
 
-func read(k kind, text *C.char, format C.RfqFormat, output *unsafe.Pointer) C.RfqTunerStatus {
+// readText calls the library's reader for the kind of document.
+func readText(k kind, text *C.char, format C.RfqFormat, output *unsafe.Pointer) C.RfqTunerStatus {
 	switch k {
 	case deviceConfigKind:
 		return C.rfq_tuner_device_config_read(text, format, (**C.RfqTunerDeviceConfig)(unsafe.Pointer(output)))
@@ -150,6 +150,7 @@ func read(k kind, text *C.char, format C.RfqFormat, output *unsafe.Pointer) C.Rf
 	}
 }
 
+// toJSON calls the library's JSON writer for the kind of document.
 func toJSON(h *handle, json **C.char) C.RfqTunerStatus {
 	switch h.kind {
 	case deviceConfigKind:
@@ -165,6 +166,7 @@ func toJSON(h *handle, json **C.char) C.RfqTunerStatus {
 	}
 }
 
+// free calls the library's free for the kind of document.
 func free(h handle) {
 	switch h.kind {
 	case deviceConfigKind:
@@ -187,14 +189,14 @@ type DeviceConfig struct{ document }
 
 // ParseDeviceConfig reads the text of a device configuration, TOML or JSON.
 func ParseDeviceConfig(text string, format Format) (DeviceConfig, error) {
-	read, err := parse(deviceConfigKind, text, format)
-	return DeviceConfig{read}, err
+	parsed, err := parse(deviceConfigKind, text, format)
+	return DeviceConfig{parsed}, err
 }
 
 // ReadDeviceConfig reads a device configuration from a file ending in .toml or .json.
 func ReadDeviceConfig(path string) (DeviceConfig, error) {
-	read, err := readFile(deviceConfigKind, path)
-	return DeviceConfig{read}, err
+	parsed, err := readFile(deviceConfigKind, path)
+	return DeviceConfig{parsed}, err
 }
 
 // NodeConfig is tergite-tuner's node_config.toml: values laid over the device state while a node
@@ -204,14 +206,14 @@ type NodeConfig struct{ document }
 
 // ParseNodeConfig reads the text of a node configuration, TOML or JSON.
 func ParseNodeConfig(text string, format Format) (NodeConfig, error) {
-	read, err := parse(nodeConfigKind, text, format)
-	return NodeConfig{read}, err
+	parsed, err := parse(nodeConfigKind, text, format)
+	return NodeConfig{parsed}, err
 }
 
 // ReadNodeConfig reads a node configuration from a file ending in .toml or .json.
 func ReadNodeConfig(path string) (NodeConfig, error) {
-	read, err := readFile(nodeConfigKind, path)
-	return NodeConfig{read}, err
+	parsed, err := readFile(nodeConfigKind, path)
+	return NodeConfig{parsed}, err
 }
 
 // SPIConfig is tergite-tuner's spi_config.toml: the DAC of an SPI rack that biases each coupler,
@@ -221,14 +223,14 @@ type SPIConfig struct{ document }
 
 // ParseSPIConfig reads the text of an SPI configuration, TOML or JSON.
 func ParseSPIConfig(text string, format Format) (SPIConfig, error) {
-	read, err := parse(spiConfigKind, text, format)
-	return SPIConfig{read}, err
+	parsed, err := parse(spiConfigKind, text, format)
+	return SPIConfig{parsed}, err
 }
 
 // ReadSPIConfig reads an SPI configuration from a file ending in .toml or .json.
 func ReadSPIConfig(path string) (SPIConfig, error) {
-	read, err := readFile(spiConfigKind, path)
-	return SPIConfig{read}, err
+	parsed, err := readFile(spiConfigKind, path)
+	return SPIConfig{parsed}, err
 }
 
 // HardwareConfig is qblox-scheduler's hardware configuration, as rfqontrol reads and checks it.
@@ -239,21 +241,21 @@ type HardwareConfig struct{ document }
 
 // ParseHardwareConfig reads the text of a hardware configuration, JSON or YAML.
 func ParseHardwareConfig(text string, format Format) (HardwareConfig, error) {
-	read, err := parse(hardwareConfigKind, text, format)
-	return HardwareConfig{read}, err
+	parsed, err := parse(hardwareConfigKind, text, format)
+	return HardwareConfig{parsed}, err
 }
 
 // ReadHardwareConfig reads a hardware configuration from a file ending in .json, .yaml or .yml.
 func ReadHardwareConfig(path string) (HardwareConfig, error) {
-	read, err := readFile(hardwareConfigKind, path)
-	return HardwareConfig{read}, err
+	parsed, err := readFile(hardwareConfigKind, path)
+	return HardwareConfig{parsed}, err
 }
 
 // NewHardwareConfig makes a hardware configuration of rfqontrol's own, such as its Go module's
 // qblox.HardwareConfig, which the library reads and checks again.
 func NewHardwareConfig(config json.Marshaler) (HardwareConfig, error) {
-	read, err := newDocument(hardwareConfigKind, config)
-	return HardwareConfig{read}, err
+	parsed, err := newDocument(hardwareConfigKind, config)
+	return HardwareConfig{parsed}, err
 }
 
 // Status is whether an element is calibrated for a node.
@@ -273,6 +275,7 @@ type DeviceState struct {
 	values stateValues
 }
 
+// stateValues are what of a device state is read from its JSON.
 type stateValues struct {
 	Transmons map[string]map[string]any    `json:"transmons"`
 	Couplers  map[string]map[string]any    `json:"couplers"`
@@ -291,15 +294,16 @@ func ReadDeviceState(path string) (DeviceState, error) {
 }
 
 // newState holds a device state the library made, with its values as the library writes them.
-func newState(read document, err error) (DeviceState, error) {
+// It takes what parse returns, so it passes err on.
+func newState(parsed document, err error) (DeviceState, error) {
 	if err != nil {
 		return DeviceState{}, err
 	}
-	text, err := read.JSON()
+	text, err := parsed.JSON()
 	if err != nil {
 		return DeviceState{}, err
 	}
-	state := DeviceState{document: read}
+	state := DeviceState{document: parsed}
 	if err := json.Unmarshal([]byte(text), &state.values); err != nil {
 		return DeviceState{}, &Error{Kind: Internal, Message: fmt.Sprintf("internal error: the device state is not valid: %v", err)}
 	}
@@ -314,7 +318,3 @@ func (s DeviceState) Couplers() map[string]map[string]any { return s.values.Coup
 
 // Statuses are each element's status by node.
 func (s DeviceState) Statuses() map[string]map[string]Status { return s.values.Statuses }
-
-func invalid(format string, arguments ...any) error {
-	return &Error{Kind: InvalidInput, Message: "invalid input: " + fmt.Sprintf(format, arguments...)}
-}

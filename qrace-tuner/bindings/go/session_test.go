@@ -34,58 +34,6 @@ var (
 	resonator = filepath.Join("..", "..", "crates", "tuner", "tests", "data", "resonator_spectroscopy", "20240904-151511-375")
 )
 
-func read(t *testing.T, name string) string {
-	t.Helper()
-	text, err := os.ReadFile(filepath.Join(chip, name))
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
-	}
-	return string(text)
-}
-
-// must is what a call gives; a call that fails panics, which fails the test.
-func must[T any](value T, err error) T {
-	if err != nil {
-		panic(err)
-	}
-	return value
-}
-
-// config starts the twin of the two-transmon test chip, and gives a session's configuration of
-// its q06.
-func config(t *testing.T) tuner.Config {
-	t.Helper()
-	config, _ := configWithRacks(t)
-	return config
-}
-
-// configWithRacks is config, with the twin's SPI racks by name.
-func configWithRacks(t *testing.T) (tuner.Config, map[string]string) {
-	t.Helper()
-	chipOfTwin := must(twin.ReadChip(filepath.Join(chip, "chip.toml")))
-	wiring := must(twin.ReadWiring(filepath.Join(chip, "wiring.toml")))
-	started := must(twin.Start(chipOfTwin, wiring, twin.Options{Cluster: cluster}))
-	t.Cleanup(started.Stop)
-	addresses := must(started.Addresses())
-	return tuner.Config{
-		Qubits:         []string{"q06"},
-		DeviceConfig:   must(tuner.ReadDeviceConfig(filepath.Join(chip, "device_config.toml"))),
-		NodeConfig:     must(tuner.ReadNodeConfig(filepath.Join(chip, "node_config.toml"))),
-		HardwareConfig: must(tuner.ReadHardwareConfig(filepath.Join(chip, "hardware.json"))),
-		Clusters:       map[string]string{cluster: addresses.Cluster},
-	}, addresses.Racks
-}
-
-func open(t *testing.T, config tuner.Config) *tuner.Session {
-	t.Helper()
-	session, err := tuner.Open(config)
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(session.Close)
-	return session
-}
-
 func TestNodesGivenRunInTheirOrderCalibratedOrNot(t *testing.T) {
 	session := open(t, config(t))
 	if _, err := session.Tune("resonator_spectroscopy", nil); err != nil {
@@ -502,6 +450,61 @@ func TestADocumentIsCheckedAsItIsMadeAndWrittenAsJSON(t *testing.T) {
 	}
 }
 
+// read is the text of a file of the test chip.
+func read(t *testing.T, name string) string {
+	t.Helper()
+	text, err := os.ReadFile(filepath.Join(chip, name))
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+	return string(text)
+}
+
+// must is what a call gives; a call that fails panics, which fails the test.
+func must[T any](value T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return value
+}
+
+// config starts the twin of the two-transmon test chip, and gives a session's configuration of
+// its q06.
+func config(t *testing.T) tuner.Config {
+	t.Helper()
+	config, _ := configWithRacks(t)
+	return config
+}
+
+// configWithRacks is config, with the twin's SPI racks by name.
+func configWithRacks(t *testing.T) (tuner.Config, map[string]string) {
+	t.Helper()
+	chipOfTwin := must(twin.ReadChip(filepath.Join(chip, "chip.toml")))
+	wiring := must(twin.ReadWiring(filepath.Join(chip, "wiring.toml")))
+	started := must(twin.Start(chipOfTwin, wiring, twin.Options{Cluster: cluster}))
+	t.Cleanup(started.Stop)
+	addresses := must(started.Addresses())
+	return tuner.Config{
+		Qubits:         []string{"q06"},
+		DeviceConfig:   must(tuner.ReadDeviceConfig(filepath.Join(chip, "device_config.toml"))),
+		NodeConfig:     must(tuner.ReadNodeConfig(filepath.Join(chip, "node_config.toml"))),
+		HardwareConfig: must(tuner.ReadHardwareConfig(filepath.Join(chip, "hardware.json"))),
+		Clusters:       map[string]string{cluster: addresses.Cluster},
+	}, addresses.Racks
+}
+
+// open opens a session, closed when the test ends.
+func open(t *testing.T, config tuner.Config) *tuner.Session {
+	t.Helper()
+	session, err := tuner.Open(config)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(session.Close)
+	return session
+}
+
+// second is the error of a call that gives a value and an error.
 func second[T any](_ T, err error) error {
 	return err
 }

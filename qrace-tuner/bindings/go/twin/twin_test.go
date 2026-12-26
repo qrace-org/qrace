@@ -25,28 +25,6 @@ import (
 
 var chip = filepath.Join("..", "..", "..", "crates", "tuner", "tests", "chips", "two_transmons")
 
-func read(t *testing.T, name string) string {
-	t.Helper()
-	text, err := os.ReadFile(filepath.Join(chip, name))
-	if err != nil {
-		t.Fatalf("ReadFile: %v", err)
-	}
-	return string(text)
-}
-
-func start(t *testing.T, options twin.Options) (*twin.Twin, error) {
-	t.Helper()
-	chipOfTwin, err := twin.ReadChip(filepath.Join(chip, "chip.toml"))
-	if err != nil {
-		t.Fatalf("ReadChip: %v", err)
-	}
-	wiring, err := twin.ParseWiring(read(t, "wiring.toml"), tuner.TOML)
-	if err != nil {
-		t.Fatalf("ParseWiring: %v", err)
-	}
-	return twin.Start(chipOfTwin, wiring, options)
-}
-
 func TestATwinGivesItsAddressesUntilItStops(t *testing.T) {
 	seed := uint64(7)
 	started, err := start(t, twin.Options{Cluster: "cluster0", Seed: &seed})
@@ -96,4 +74,28 @@ func TestANilTwinIsStopped(t *testing.T) {
 	if _, err := started.Addresses(); !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) {
 		t.Errorf("Addresses: %v", err)
 	}
+}
+
+// read is the text of a file of the test chip.
+func read(t *testing.T, name string) string {
+	t.Helper()
+	text, err := os.ReadFile(filepath.Join(chip, name))
+	if err != nil {
+		t.Fatalf("ReadFile: %v", err)
+	}
+	return string(text)
+}
+
+// start starts a twin of the test chip with the options.
+func start(t *testing.T, options twin.Options) (*twin.Twin, error) {
+	t.Helper()
+	chipOfTwin, err := twin.ReadChip(filepath.Join(chip, "chip.toml"))
+	if err != nil {
+		t.Fatalf("ReadChip: %v", err)
+	}
+	wiring, err := twin.ParseWiring(read(t, "wiring.toml"), tuner.TOML)
+	if err != nil {
+		t.Fatalf("ParseWiring: %v", err)
+	}
+	return twin.Start(chipOfTwin, wiring, options)
 }

@@ -17,6 +17,8 @@
 //	cargo build --release -p rfqontrol-tuner-ffi --features twin
 package tuner
 
+import "fmt"
+
 // ErrorKind is the broad cause of an Error, for callers that react differently to each.
 type ErrorKind int32
 
@@ -77,6 +79,7 @@ type Error struct {
 	Message string
 }
 
+// Error is the message, which starts with the kind.
 func (e *Error) Error() string {
 	return e.Message
 }
@@ -86,4 +89,9 @@ func (e *Error) Error() string {
 func (e *Error) Is(target error) bool {
 	other, ok := target.(*Error)
 	return ok && other.Kind == e.Kind
+}
+
+// invalid is an InvalidInput error with a message of the format and arguments.
+func invalid(format string, arguments ...any) error {
+	return &Error{Kind: InvalidInput, Message: "invalid input: " + fmt.Sprintf(format, arguments...)}
 }

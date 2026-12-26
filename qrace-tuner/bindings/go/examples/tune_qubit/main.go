@@ -31,6 +31,7 @@ import (
 
 const cluster = "cluster0"
 
+// main tunes what the command line names, or the default.
 func main() {
 	arguments := append(os.Args[1:], "", "", "")
 	folder := orDefault(arguments[0], filepath.Join("..", "..", "crates", "tuner", "tests", "chips", "two_transmons"))
@@ -42,28 +43,13 @@ func main() {
 	}
 }
 
+// run tunes a qubit of the chip in folder on a twin of it, and prints what was found.
 func run(folder, qubit, target string) error {
-	chip, err := twin.ReadChip(filepath.Join(folder, "chip.toml"))
+	config, err := readConfig(folder, qubit)
 	if err != nil {
 		return err
 	}
-	wiring, err := twin.ReadWiring(filepath.Join(folder, "wiring.toml"))
-	if err != nil {
-		return err
-	}
-	deviceConfig, err := tuner.ReadDeviceConfig(filepath.Join(folder, "device_config.toml"))
-	if err != nil {
-		return err
-	}
-	nodeConfig, err := tuner.ReadNodeConfig(filepath.Join(folder, "node_config.toml"))
-	if err != nil {
-		return err
-	}
-	hardwareConfig, err := tuner.ReadHardwareConfig(filepath.Join(folder, "hardware.json"))
-	if err != nil {
-		return err
-	}
-	started, err := twin.Start(chip, wiring, twin.Options{Cluster: cluster})
+	started, err := startTwin(folder)
 	if err != nil {
 		return err
 	}
@@ -72,13 +58,50 @@ func run(folder, qubit, target string) error {
 	if err != nil {
 		return err
 	}
-	session, err := tuner.Open(tuner.Config{
+	config.Clusters = map[string]string{cluster: addresses.Cluster}
+	return tune(config, target)
+}
+
+// readConfig reads the session's configuration of a qubit from the chip folder, without the
+// cluster's address.
+func readConfig(folder, qubit string) (tuner.Config, error) {
+	var none tuner.Config
+	deviceConfig, err := tuner.ReadDeviceConfig(filepath.Join(folder, "device_config.toml"))
+	if err != nil {
+		return none, err
+	}
+	nodeConfig, err := tuner.ReadNodeConfig(filepath.Join(folder, "node_config.toml"))
+	if err != nil {
+		return none, err
+	}
+	hardwareConfig, err := tuner.ReadHardwareConfig(filepath.Join(folder, "hardware.json"))
+	if err != nil {
+		return none, err
+	}
+	return tuner.Config{
 		Qubits:         []string{qubit},
 		DeviceConfig:   deviceConfig,
 		NodeConfig:     nodeConfig,
 		HardwareConfig: hardwareConfig,
-		Clusters:       map[string]string{cluster: addresses.Cluster},
-	})
+	}, nil
+}
+
+// startTwin starts a twin of the chip and wiring in the chip folder.
+func startTwin(folder string) (*twin.Twin, error) {
+	chip, err := twin.ReadChip(filepath.Join(folder, "chip.toml"))
+	if err != nil {
+		return nil, err
+	}
+	wiring, err := twin.ReadWiring(filepath.Join(folder, "wiring.toml"))
+	if err != nil {
+		return nil, err
+	}
+	return twin.Start(chip, wiring, twin.Options{Cluster: cluster})
+}
+
+// tune tunes target in a session, and prints each node's fits and the device file.
+func tune(config tuner.Config, target string) error {
+	session, err := tuner.Open(config)
 	if err != nil {
 		return err
 	}
@@ -95,6 +118,7 @@ func run(folder, qubit, target string) error {
 	return nil
 }
 
+// report prints a node as it starts, and what it found as it ends.
 func report(event tuner.Progress) {
 	if event.Event == tuner.Started {
 		fmt.Printf("%s: %v\n", event.Node, event.Elements)
@@ -106,19 +130,25 @@ func report(event tuner.Progress) {
 			fmt.Printf("  %s: not calibrated, %v\n", element, event.Run.Failures[element])
 			continue
 		}
-		names := make([]string, 0, len(fits))
-		for name := range fits {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		fmt.Printf("  %s:", element)
-		for _, name := range names {
-			fmt.Printf(" %s = %.6g", name, fits[name].Value)
-		}
-		fmt.Println()
+		printFits(element, fits)
 	}
 }
 
+// printFits prints an element's fits on a line, in the order of their names.
+func printFits(element string, fits tuner.Fits) {
+	names := make([]string, 0, len(fits))
+	for name := range fits {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	fmt.Printf("  %s:", element)
+	for _, name := range names {
+		fmt.Printf(" %s = %.6g", name, fits[name].Value)
+	}
+	fmt.Println()
+}
+
+// orDefault is value, or otherwise if it is empty.
 func orDefault(value, otherwise string) string {
 	if value == "" {
 		return otherwise

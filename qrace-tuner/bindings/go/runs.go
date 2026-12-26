@@ -23,29 +23,11 @@ import (
 	"unsafe"
 )
 
-// What the library gives of a run, copied out of it while it holds it.
-
+// toRun copies what the library gives of a node's run, while it holds it.
 func toRun(node string, run *C.RfqTunerRun) (*Run, error) {
-	var count C.size_t
-	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get_count(run, &count) }); err != nil {
-		return nil, err
-	}
 	result := &Run{Node: node, Fits: map[string]Fits{}, Failures: map[string]*Error{}}
-	for i := C.size_t(0); i < count; i++ {
-		var outcome C.RfqTunerOutcome
-		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get(run, i, &outcome) }); err != nil {
-			return nil, err
-		}
-		element := C.GoString(outcome.element)
-		if outcome.status != C.RFQ_TUNER_OK {
-			result.Failures[element] = toError(outcome.status, C.GoString(outcome.message))
-			continue
-		}
-		fits, err := toFits(outcome.fits)
-		if err != nil {
-			return nil, err
-		}
-		result.Fits[element] = fits
+	if err := addOutcomes(result, run); err != nil {
+		return nil, err
 	}
 	var dataset *C.RfqTunerDataset
 	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get_dataset(run, &dataset) }); err != nil {
@@ -56,6 +38,32 @@ func toRun(node string, run *C.RfqTunerRun) (*Run, error) {
 	return result, err
 }
 
+// addOutcomes adds to result each element's fits, or why it is not calibrated.
+func addOutcomes(result *Run, run *C.RfqTunerRun) error {
+	var count C.size_t
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get_count(run, &count) }); err != nil {
+		return err
+	}
+	for i := C.size_t(0); i < count; i++ {
+		var outcome C.RfqTunerOutcome
+		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get(run, i, &outcome) }); err != nil {
+			return err
+		}
+		element := C.GoString(outcome.element)
+		if outcome.status != C.RFQ_TUNER_OK {
+			result.Failures[element] = toError(outcome.status, C.GoString(outcome.message))
+			continue
+		}
+		fits, err := toFits(outcome.fits)
+		if err != nil {
+			return err
+		}
+		result.Fits[element] = fits
+	}
+	return nil
+}
+
+// toFits copies the fits the library holds.
 func toFits(fits *C.RfqTunerFits) (Fits, error) {
 	var count C.size_t
 	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_fits_get_count(fits, &count) }); err != nil {
@@ -77,60 +85,94 @@ func toFits(fits *C.RfqTunerFits) (Fits, error) {
 	return result, nil
 }
 
+// toDataset copies the dataset the library holds.
 func toDataset(dataset *C.RfqTunerDataset) (*Dataset, error) {
-	var attributes *C.char
-	var axisCount, variableCount C.size_t
-	err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_attributes(dataset, &attributes) })
-	if err == nil {
-		err = call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_axis_count(dataset, &axisCount) })
+	var text *C.char
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_attributes(dataset, &text) }); err != nil {
+		return nil, err
 	}
-	if err == nil {
-		err = call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_variable_count(dataset, &variableCount) })
-	}
+	attributes, err := toAttributes(text)
 	if err != nil {
 		return nil, err
 	}
-	result := &Dataset{Axes: make(map[string]Axis, int(axisCount)), Variables: make(map[string]Variable, int(variableCount))}
-	if result.Attributes, err = toAttributes(attributes); err != nil {
+	axes, err := toAxes(dataset)
+	if err != nil {
 		return nil, err
 	}
-	for i := C.size_t(0); i < axisCount; i++ {
+	variables, err := toVariables(dataset, axes)
+	if err != nil {
+		return nil, err
+	}
+	return &Dataset{Axes: axes, Variables: variables, Attributes: attributes}, nil
+}
+
+// toAxes copies a dataset's axes, by name.
+func toAxes(dataset *C.RfqTunerDataset) (map[string]Axis, error) {
+	var count C.size_t
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_axis_count(dataset, &count) }); err != nil {
+		return nil, err
+	}
+	axes := make(map[string]Axis, int(count))
+	for i := C.size_t(0); i < count; i++ {
 		var axis C.RfqTunerAxis
 		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_axis(dataset, i, &axis) }); err != nil {
 			return nil, err
 		}
-		entry := Axis{Values: toFloats(axis.values, axis.length)}
-		if entry.Attributes, err = toAttributes(axis.attributes); err != nil {
+		attributes, err := toAttributes(axis.attributes)
+		if err != nil {
 			return nil, err
 		}
-		result.Axes[C.GoString(axis.name)] = entry
+		axes[C.GoString(axis.name)] = Axis{Values: toFloats(axis.values, axis.length), Attributes: attributes}
 	}
-	for i := C.size_t(0); i < variableCount; i++ {
+	return axes, nil
+}
+
+// toVariables copies a dataset's variables, by name, shaped by the lengths of its axes.
+func toVariables(dataset *C.RfqTunerDataset, axes map[string]Axis) (map[string]Variable, error) {
+	var count C.size_t
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_variable_count(dataset, &count) }); err != nil {
+		return nil, err
+	}
+	variables := make(map[string]Variable, int(count))
+	for i := C.size_t(0); i < count; i++ {
 		var variable C.RfqTunerVariable
 		if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_dataset_get_variable(dataset, i, &variable) }); err != nil {
 			return nil, err
 		}
-		entry := Variable{Axes: toStrings(variable.axes, variable.axis_count)}
-		entry.Shape = make([]int, len(entry.Axes))
-		for j, axis := range entry.Axes {
-			entry.Shape[j] = len(result.Axes[axis].Values)
-		}
-		real := toFloats(variable.real, variable.length)
-		if variable.imaginary == nil {
-			entry.Real = real
-		} else {
-			imaginary := toFloats(variable.imaginary, variable.length)
-			entry.Complex = make([]complex128, len(real))
-			for j := range real {
-				entry.Complex[j] = complex(real[j], imaginary[j])
-			}
-		}
-		if entry.Attributes, err = toAttributes(variable.attributes); err != nil {
+		copied, err := toVariable(&variable, axes)
+		if err != nil {
 			return nil, err
 		}
-		result.Variables[C.GoString(variable.name)] = entry
+		variables[C.GoString(variable.name)] = copied
 	}
-	return result, nil
+	return variables, nil
+}
+
+// toVariable copies one variable, as real or complex values.
+func toVariable(variable *C.RfqTunerVariable, axes map[string]Axis) (Variable, error) {
+	result := Variable{Axes: toStrings(variable.axes, variable.axis_count)}
+	result.Shape = make([]int, len(result.Axes))
+	for i, axis := range result.Axes {
+		result.Shape[i] = len(axes[axis].Values)
+	}
+	realParts := toFloats(variable.real, variable.length)
+	if variable.imaginary == nil {
+		result.Real = realParts
+	} else {
+		result.Complex = toComplex(realParts, toFloats(variable.imaginary, variable.length))
+	}
+	var err error
+	result.Attributes, err = toAttributes(variable.attributes)
+	return result, err
+}
+
+// toComplex pairs real and imaginary parts.
+func toComplex(realParts, imaginaryParts []float64) []complex128 {
+	values := make([]complex128, len(realParts))
+	for i := range realParts {
+		values[i] = complex(realParts[i], imaginaryParts[i])
+	}
+	return values
 }
 
 // toFloats copies numbers the library holds.
