@@ -15,9 +15,10 @@
 use alqontrol_circuit::{QuantumCircuit, Register};
 use alqontrol_evaluator::Evaluation;
 use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{Program, StatementKind};
+use rfqontrol_qasm::ast::Program;
 
 use crate::basis::{choose_basis, write_in_basis};
+use crate::calibrations::has_calibration;
 use crate::couplings::{Couplings, UNREACHABLE};
 use crate::layout::choose_layout;
 use crate::merging::merge_blocks;
@@ -146,18 +147,12 @@ fn check_fits(num_qubits: usize, target: &Target) -> Result<()> {
 }
 
 fn check_has_no_calibration(program: &Program) -> Result<()> {
-    for statement in &program.statements {
-        if matches!(
-            statement.kind,
-            StatementKind::CalibrationStatement { .. }
-                | StatementKind::CalibrationDefinition { .. }
-        ) {
-            let message = "a circuit with 'cal' or 'defcal' is not fitted to a target: its gates \
-                           are the pulses it gives them";
-            return Err(Error::new(ErrorKind::Unsupported, message));
-        }
+    if !has_calibration(&program.statements) {
+        return Ok(());
     }
-    Ok(())
+    let message = "a circuit with 'cal' or 'defcal' is not fitted to a target: its gates are the \
+                   pulses it gives them";
+    Err(Error::new(ErrorKind::Unsupported, message))
 }
 
 fn check_layout(layout: &[usize], num_qubits: usize, target: &Target) -> Result<()> {

@@ -67,7 +67,13 @@ pub(crate) fn get_statements(
         Instruction::Barrier { qubits } => syntax::get_barrier(get_operands(qregs, qubits)?),
         Instruction::Delay { qubits, seconds } => {
             let nanoseconds = get_nanoseconds(*seconds);
-            syntax::get_delay(nanoseconds, TimeUnit::Ns, get_operands(qregs, qubits)?)
+            // A delay near the largest number there is has no number of nanoseconds.
+            let (duration, unit) = if nanoseconds.is_finite() {
+                (nanoseconds, TimeUnit::Ns)
+            } else {
+                (*seconds, TimeUnit::S)
+            };
+            syntax::get_delay(duration, unit, get_operands(qregs, qubits)?)
         }
         Instruction::SetClbit { clbit, value } => {
             syntax::get_bit_assignment(get_operand(cregs, *clbit, "bit")?, *value)

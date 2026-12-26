@@ -64,6 +64,7 @@ struct Merger {
 }
 
 impl Merger {
+    /// Adds a step. One that is no gate is written after all its qubits have waiting.
     fn add(&mut self, step: Step) {
         match step {
             Step::Turn { qubit, matrix } => self.add_turn(qubit, &matrix),
@@ -77,6 +78,7 @@ impl Merger {
         }
     }
 
+    /// Adds a turn to what waits on its qubit.
     fn add_turn(&mut self, qubit: usize, matrix: &Matrix) {
         match &mut self.waiting[qubit] {
             Waiting::Turn(before) => *before = multiply(matrix, before),
@@ -89,6 +91,7 @@ impl Merger {
         }
     }
 
+    /// Adds a flip to the block both its qubits are in, or to a new one.
     fn add_flip(&mut self, control: usize, target: usize) {
         let number = match (self.waiting[control], self.waiting[target]) {
             (Waiting::Block(first), Waiting::Block(second)) if first == second => first,
@@ -122,6 +125,7 @@ impl Merger {
         number
     }
 
+    /// Writes what a qubit has waiting, and leaves it with nothing.
     fn write_waiting(&mut self, qubit: usize) {
         match self.waiting[qubit] {
             Waiting::Turn(matrix) => {

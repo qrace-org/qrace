@@ -12,7 +12,8 @@
 
 //! Chooses the qubit of the device that each qubit of a circuit starts on.
 
-use crate::couplings::{Couplings, UNREACHABLE};
+use crate::couplings::Couplings;
+use crate::groups::Groups;
 use crate::routing::count_swaps;
 
 /// How many placements of a qubit are tried in search of one that needs no swap.
@@ -188,32 +189,42 @@ fn get_trials(
     num_trials: usize,
 ) -> Vec<Vec<usize>> {
     let stride = free.len().div_ceil(num_trials).max(1);
+    let groups = Groups::new(&meetings.partners, free, couplings);
     let mut trials = Vec::new();
     for start in free.iter().step_by(stride) {
-        trials.extend(place_near(*start, meetings, free, couplings));
+        trials.extend(place_near(*start, meetings, free, couplings, &groups));
     }
     if trials.is_empty() {
         let mut starts = free.iter();
-        trials.extend(starts.find_map(|start| place_near(*start, meetings, free, couplings)));
+        trials.extend(
+            starts.find_map(|start| place_near(*start, meetings, free, couplings, &groups)),
+        );
     }
     trials
 }
 
 /// Each qubit in order as close as can be to the partners that have a place, the first at
-/// `start`. None if one of them is out of reach.
+/// `start`. None if the qubits that meet do not fit in the groups of the device from there.
 fn place_near(
     start: usize,
     meetings: &Meetings,
     free: &[usize],
     couplings: &Couplings,
+    groups: &Groups,
 ) -> Option<Vec<usize>> {
+    let Some(first) = meetings.order.first() else {
+        return Some(Vec::new());
+    };
+    let group_of_qubit = groups.share_out(*first, groups.group_of[start])?;
     let mut places = vec![None; meetings.order.len()];
     let mut left = free.to_vec();
     for (index, qubit) in meetings.order.iter().enumerate() {
         let place = if index == 0 {
             start
         } else {
-            get_closest(&meetings.partners[*qubit], &places, &left, couplings)?
+            let mut reachable = left.clone();
+            reachable.retain(|place| groups.group_of[*place] == group_of_qubit[*qubit]);
+            get_closest(&meetings.partners[*qubit], &places, &reachable, couplings)?
         };
         places[*qubit] = Some(place);
         left.retain(|other| *other != place);
@@ -230,7 +241,7 @@ fn get_closest(
     couplings: &Couplings,
 ) -> Option<usize> {
     let mut best = None;
-    let mut lowest_cost = UNREACHABLE;
+    let mut lowest_cost = usize::MAX;
     for place in left {
         let mut cost: usize = 0;
         for (partner, count) in partners {

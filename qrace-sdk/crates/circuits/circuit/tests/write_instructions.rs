@@ -40,6 +40,14 @@ fn what_is_no_gate_is_written_as_it_was() {
 }
 
 #[test]
+fn a_delay_too_long_for_nanoseconds_is_written_in_seconds() {
+    let text = rewrite("qubit q; delay[1e300s] q;");
+
+    assert!(text.ends_with("s] q;\n") && !text.contains("inf"), "{text}");
+    assert_eq!(rewrite(&text), text);
+}
+
+#[test]
 fn hardware_qubits_are_used_without_being_declared() {
     let program = "cx $2, $0;\nbarrier $0, $1, $2;\n";
 

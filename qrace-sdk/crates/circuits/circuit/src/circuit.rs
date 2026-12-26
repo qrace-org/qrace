@@ -102,7 +102,8 @@ impl QuantumCircuit {
     /// evaluation: loops, variables and gate definitions are gone from its program.
     ///
     /// A gate that `stdgates.inc` has is written by its name, and any other as a `U` or a `swap`
-    /// with controls. Hardware qubits, `$0`, are used without being declared.
+    /// with controls. Hardware qubits, `$0`, are used without being declared, so the circuit has
+    /// only those that an instruction is on.
     pub fn from_evaluation(evaluation: &Evaluation) -> Result<Self> {
         let mut program = Self::get_empty().program;
         program

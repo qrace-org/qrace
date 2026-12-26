@@ -12,7 +12,7 @@
 
 //! Which qubits of a device are next to one another, and how far apart the others are.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
@@ -56,6 +56,7 @@ fn get_neighbors(target: &Target) -> Result<Vec<Vec<usize>>> {
         let message = format!("a target has qubits up to {MAX_QUBIT}, and not {highest}");
         return Err(Error::new(ErrorKind::Unsupported, message));
     }
+    check_no_qubit_twice(&target.qubits)?;
     let mut neighbors = vec![Vec::new(); highest + 1];
     for (qubit1, qubit2) in &target.coupling_map {
         check_pair(target, *qubit1, *qubit2)?;
@@ -67,6 +68,17 @@ fn get_neighbors(target: &Target) -> Result<Vec<Vec<usize>>> {
         list.dedup();
     }
     Ok(neighbors)
+}
+
+fn check_no_qubit_twice(qubits: &[usize]) -> Result<()> {
+    let mut seen = BTreeSet::new();
+    for qubit in qubits {
+        if !seen.insert(*qubit) {
+            let message = format!("the target has qubit {qubit} twice");
+            return Err(Error::new(ErrorKind::InvalidInput, message));
+        }
+    }
+    Ok(())
 }
 
 fn check_pair(target: &Target, qubit1: usize, qubit2: usize) -> Result<()> {

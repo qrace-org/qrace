@@ -221,6 +221,60 @@ fn the_qubits_a_circuit_uses_are_reset_unless_it_resets_them_first() {
 }
 
 #[test]
+fn parts_of_a_circuit_are_placed_where_each_has_room() {
+    let triangle = "cx q[0], q[1]; cx q[1], q[2]; cx q[0], q[2];";
+    let beside_a_lone_qubit = Target::new(6, &[(1, 2), (2, 3), (3, 4), (4, 5)], &BASIS);
+    let two_rows = Target::new(7, &[(0, 1), (1, 2), (3, 4), (4, 5), (5, 6)], &BASIS);
+
+    for level in 1..=3 {
+        let options = TranspileOptions {
+            optimization_level: level,
+            ..TranspileOptions::default()
+        };
+        let pair = read(&format!("qubit[5] q; {triangle} cx q[3], q[4];"));
+        let row = read(&format!(
+            "qubit[7] q; {triangle} cx q[3], q[4]; cx q[4], q[5]; cx q[5], q[6]; cx q[3], q[6];"
+        ));
+
+        assert!(transpile(&pair, &beside_a_lone_qubit, &options).is_ok());
+        assert!(transpile(&row, &two_rows, &options).is_ok());
+    }
+}
+
+#[test]
+fn a_part_with_no_room_is_refused() {
+    let target = Target::new(4, &[(0, 1), (2, 3)], &BASIS);
+    let program = "qubit[3] q; cx q[0], q[1]; cx q[1], q[2];";
+
+    let options = TranspileOptions::default();
+    assert_is_refused(program, &target, &options, "no places are found");
+}
+
+#[test]
+fn a_target_with_a_qubit_twice_is_refused() {
+    let mut target = get_row(3);
+    target.qubits = vec![0, 0, 1, 2];
+
+    let options = TranspileOptions::default();
+    assert_is_refused("qubit q;", &target, &options, "has qubit 0 twice");
+}
+
+#[test]
+fn a_calibration_in_a_block_is_refused() {
+    let cal = "defcalgrammar \"openpulse\"; qubit q;";
+    let options = TranspileOptions::default();
+    for block in [
+        "box { cal { } }",
+        "if (true) { cal { } }",
+        "for int i in [0:1] { while (false) { cal { } } }",
+        "switch (1) { case 0 { } default { cal { } } }",
+    ] {
+        let program = format!("{cal} {block}");
+        assert_is_refused(&program, &get_row(1), &options, "'cal' or 'defcal'");
+    }
+}
+
+#[test]
 fn options_that_cannot_be_used_are_refused() {
     let target = Target::new(4, &[(0, 1), (2, 3)], &BASIS);
     let pair = "qubit[2] q; cx q[0], q[1];";

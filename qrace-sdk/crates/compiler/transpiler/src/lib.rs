@@ -16,7 +16,7 @@
 //! gives a circuit that does the same with those gates, on those qubits:
 //!
 //! 1. every gate is opened into gates on one qubit and `cx` (`opening`, `controls`),
-//! 2. each qubit of the circuit is placed on one of the device (`layout`),
+//! 2. each qubit of the circuit is placed on one of the device (`layout`, `groups`),
 //! 3. qubits that are to meet are swapped next to one another (`routing`, `couplings`),
 //! 4. gates that follow one another are merged (`merging`),
 //! 5. what is left is written in the gates of the target (`basis`),
@@ -40,8 +40,10 @@
 //! ```
 
 mod basis;
+mod calibrations;
 mod controls;
 mod couplings;
+mod groups;
 mod layout;
 mod merging;
 mod opening;

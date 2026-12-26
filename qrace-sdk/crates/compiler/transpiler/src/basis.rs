@@ -140,6 +140,7 @@ impl Writer {
         Ok(())
     }
 
+    /// Writes a `cx`: as itself, or as a `cz` with an `h` on the target before and after it.
     fn write_flip(&mut self, control: usize, target: usize) -> Result<()> {
         let Some(pair) = self.basis.pair else {
             let message = "the target has neither 'cz' nor 'cx', and the circuit has a gate on \
