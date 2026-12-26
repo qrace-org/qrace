@@ -113,6 +113,7 @@ fn start(arguments: &Arguments) -> Result<Running, Failure> {
     })
 }
 
+/// The chip and the wiring of the files the arguments name.
 fn read_files(arguments: &Arguments) -> Result<(Chip, Wiring), Failure> {
     let chip = Chip::read(&arguments.chip).map_err(refuse)?;
     let wiring = Wiring::read(&arguments.wiring).map_err(refuse)?;
@@ -277,6 +278,7 @@ fn get_synq_indices(wiring: &Wiring, configs: &ClusterConfigs) -> Vec<usize> {
     indices
 }
 
+/// Prints where each emulated cluster listens.
 fn print_addresses(configs: &ClusterConfigs, emulators: &[ClusterEmulator]) {
     println!(
         "Emulated Qblox cluster with a twin listening on {}",
@@ -290,10 +292,12 @@ fn print_addresses(configs: &ClusterConfigs, emulators: &[ClusterEmulator]) {
     }
 }
 
+/// The failure of arguments or files that the twin refuses.
 fn refuse(error: rfqontrol_twin::Error) -> Failure {
     Failure::Usage(error.to_string())
 }
 
+/// A `--rack` argument, `NAME=PORT`, as the name and the port.
 fn parse_named_port(text: &str) -> Result<(String, u16), String> {
     let (name, port) = text
         .split_once('=')

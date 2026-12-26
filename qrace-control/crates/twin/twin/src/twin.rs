@@ -282,18 +282,10 @@ impl Twin {
         })
     }
 
-    /// Moves the chip on as a run starts: its frequencies drift, and its couplers take the
-    /// currents of their biases.
-    fn move_chip(&mut self) -> Result<()> {
-        self.drift()?;
-        self.take_currents()
-    }
-
     /// Moves the frequency of each transmon that drifts by a step of a random walk over the time
     /// the chip played since the last step: of a standard deviation of its drift times the
     /// square root of that time in seconds.
     fn drift(&mut self) -> Result<()> {
-        // `take` gives the value and leaves 0 in its place.
         let seconds = std::mem::take(&mut self.played) as f64 * 1e-9;
         if seconds == 0.0 {
             return Ok(());
@@ -487,7 +479,7 @@ impl Link for Twin {
     fn start_run(&mut self) {
         self.played += self.run.end;
         self.run = Run::default();
-        if let Err(error) = self.move_chip() {
+        if let Err(error) = self.drift().and_then(|()| self.take_currents()) {
             self.run.add_error(&error);
         }
     }

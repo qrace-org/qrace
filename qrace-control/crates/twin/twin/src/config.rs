@@ -178,6 +178,7 @@ impl Chip {
         self.check_couplers()
     }
 
+    /// Requires `flux_phase_bins`, if the chip gives it, to be in its range.
     fn check_flux_phase_bins(&self) -> Result<()> {
         if let Some(bins) = self.flux_phase_bins
             && !(4..=1 << 20).contains(&bins)
@@ -210,7 +211,6 @@ impl Chip {
             let mut pair = coupler.transmons.clone();
             // Sorted, so that either order of the two is the same pair.
             pair.sort();
-            // `insert` gives the coupler the pair already had, if any.
             if let Some(other) = pairs.insert(pair, name) {
                 return Err(Error::new(format!(
                     "couplers {other} and {name} couple the same transmons; a pair has one coupler"
@@ -319,6 +319,7 @@ impl Coupler {
         self.check_decay(owner)
     }
 
+    /// Requires the values that may be 0 or negative to be numbers.
     fn check_finite(&self, owner: &str) -> Result<()> {
         let finite = [
             ("direct_coupling", self.direct_coupling),
@@ -335,6 +336,7 @@ impl Coupler {
         Ok(())
     }
 
+    /// Requires the couplings and the flux per amplitude to be numbers other than 0.
     fn check_nonzero(&self, owner: &str) -> Result<()> {
         // A coupler that couples nothing, or a flux line that moves no flux, is a value left out.
         let nonzero = [
@@ -371,6 +373,7 @@ fn get_true() -> bool {
     true
 }
 
+/// Requires an anharmonicity below 0; `owner` names whose it is in the error.
 fn check_anharmonicity(owner: &str, anharmonicity: f64) -> Result<()> {
     if !(anharmonicity < 0.0 && anharmonicity.is_finite()) {
         return Err(Error::new(format!(
@@ -380,6 +383,7 @@ fn check_anharmonicity(owner: &str, anharmonicity: f64) -> Result<()> {
     Ok(())
 }
 
+/// Requires a `t2` no longer than twice the `t1`; `owner` names whose they are in the error.
 fn check_dephasing(owner: &str, t1: f64, t2: f64) -> Result<()> {
     if t2 > 2.0 * t1 {
         return Err(Error::new(format!(

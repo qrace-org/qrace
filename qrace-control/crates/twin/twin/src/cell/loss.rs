@@ -36,6 +36,7 @@ impl Cell {
         Arc::clone(&self.dampings[&key])
     }
 
+    /// The loss over a duration in seconds, by its elements above `MIN_ELEMENT`.
     fn get_sparse_damping(&self, duration: f64) -> Sparse {
         let size = self.get_size();
         let liouvillian = get_liouvillian(&Matrix::zeros(size, size), &self.collapses);
@@ -154,6 +155,7 @@ fn is_number_kept(unitary: &Matrix, totals: &[usize]) -> bool {
     })
 }
 
+/// [`get_turned_by`] for a unitary that keeps the number of excitations.
 fn get_turned_by_blocks(states: &States, unitary: &Matrix, totals: &[usize]) -> States {
     let size = unitary.nrows();
     let mut turned = States::zeros(states.nrows(), states.ncols());
@@ -189,6 +191,7 @@ fn get_turned_by_blocks(states: &States, unitary: &Matrix, totals: &[usize]) -> 
     turned
 }
 
+/// [`get_turned_by`] for any unitary.
 fn get_turned_whole(states: &States, unitary: &Matrix) -> States {
     let size = unitary.nrows();
     let mut turned = States::zeros(states.nrows(), states.ncols());

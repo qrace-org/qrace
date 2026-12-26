@@ -33,9 +33,13 @@ impl Twin {
             return Ok(level);
         }
         self.update_groups(outputs);
-        let index = self.get_group_index(name);
+        let index = self
+            .run
+            .groups
+            .iter()
+            .position(|group| group.transmons.iter().any(|transmon| transmon == name))
+            .expect("each transmon is in a group");
         let level = self.find_level(outputs, index, name, time)?;
-        // `entry`: the readings of a transmon read for the first time are added.
         let readings = self.run.readings.entry(name.to_owned()).or_default();
         readings.insert(time, level);
         Ok(level)
@@ -45,14 +49,6 @@ impl Twin {
     fn get_reading(&self, name: &str, time: i64) -> Option<usize> {
         let levels = self.run.readings.get(name)?;
         levels.get(&time).copied()
-    }
-
-    fn get_group_index(&self, name: &str) -> usize {
-        self.run
-            .groups
-            .iter()
-            .position(|group| group.transmons.iter().any(|transmon| transmon == name))
-            .expect("each transmon is in a group")
     }
 
     /// The level of a transmon at a time it has not been read at, from the group of an index:

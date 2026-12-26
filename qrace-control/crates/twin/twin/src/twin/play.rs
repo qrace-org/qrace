@@ -226,29 +226,35 @@ pub(super) fn play_stretch(
     to: i64,
 ) -> Dressed {
     let binned = get_binned(&kept.cell, pulses);
-    let pulses = &binned[..];
-    let (key, references) = get_stretch_key(&kept.cell, pulses, from, to);
+    let (key, references) = get_stretch_key(&kept.cell, &binned, from, to);
     forget_if_full(kept, &key);
-    let factors = get_phase_factors(&kept.cell, &references);
+    let play = StretchPlay {
+        pulses: binned,
+        from,
+        to,
+        factors: get_phase_factors(&kept.cell, &references),
+    };
     let elements = get_held_elements(state);
     // The stretch is borrowed from `kept.stretches` while `kept.cell` plays what it lacks.
     let stretch = kept.stretches.entry(key).or_default();
-    let added = play_missing(
-        &mut kept.cell,
-        stretch,
-        &elements,
-        &factors,
-        pulses,
-        from,
-        to,
-    );
-    kept.operators += added;
-    let mut left = sum_operators(stretch, state, &elements, &factors);
+    kept.operators += play_missing(&mut kept.cell, stretch, &elements, &play);
+    let mut left = sum_operators(stretch, state, &elements, &play.factors);
     if !references.is_empty() {
-        turn_back(&mut left, &factors);
+        turn_back(&mut left, &play.factors);
     }
     let total: f64 = left.diagonal().iter().map(|value| value.re).sum();
     left / Complex64::new(total, 0.0)
+}
+
+/// What a stretch between readings plays, from its start to its end, and how the common phases
+/// of its pulses turn each dressed state.
+///
+/// The `'a` says the pulses borrow their samples.
+struct StretchPlay<'a> {
+    pulses: Vec<Pulse<'a>>,
+    from: i64,
+    to: i64,
+    factors: Vec<Complex64>,
 }
 
 /// Forgets all the stretches of a cell if a new one would be one too many, or if they keep too
@@ -305,28 +311,13 @@ fn get_held_elements(state: &Dressed) -> Vec<(usize, usize)> {
     elements
 }
 
-/// What the common phases do to the element (row, column) of what a stretch leaves of |k><l|,
-/// where (k, l) is `operator`.
-fn get_turn(
-    factors: &[Complex64],
-    operator: (usize, usize),
-    row: usize,
-    column: usize,
-) -> Complex64 {
-    let (first, second) = operator;
-    factors[first] * factors[second].conj() * factors[row].conj() * factors[column]
-}
-
 /// Plays the pulses on the operators of `elements` that the stretch does not have yet, and keeps
 /// what each leaves, without the common phases. Gives how many it added.
 fn play_missing(
     cell: &mut Cell,
     stretch: &mut Stretch,
     elements: &[(usize, usize)],
-    factors: &[Complex64],
-    pulses: &[Pulse],
-    from: i64,
-    to: i64,
+    play: &StretchPlay,
 ) -> usize {
     let unplayed: Vec<(usize, usize)> = elements
         .iter()
@@ -344,7 +335,7 @@ fn play_missing(
         Complex64::new(value, 0.0)
     });
     let dressed = dressed.map(|value| Complex64::new(value, 0.0));
-    let played = play_through(cell, &operators, pulses, from, to);
+    let played = play_through(cell, &operators, &play.pulses, play.from, play.to);
     for (column, element) in unplayed.iter().enumerate() {
         let bare = Dressed::from_fn(size, size, |row, other| {
             played[(row * size + other, column)]
@@ -352,12 +343,24 @@ fn play_missing(
         let mut left = dressed.transpose() * bare * &dressed;
         for row in 0..size {
             for other in 0..size {
-                left[(row, other)] /= get_turn(factors, *element, row, other);
+                left[(row, other)] /= get_turn(&play.factors, *element, row, other);
             }
         }
         stretch.insert(*element, left);
     }
     unplayed.len()
+}
+
+/// What the common phases do to the element (row, column) of what a stretch leaves of |k><l|,
+/// where (k, l) is `operator`.
+fn get_turn(
+    factors: &[Complex64],
+    operator: (usize, usize),
+    row: usize,
+    column: usize,
+) -> Complex64 {
+    let (first, second) = operator;
+    factors[first] * factors[second].conj() * factors[row].conj() * factors[column]
 }
 
 /// What a stretch does to a density matrix: the sum over its elements of what it does to each
@@ -418,7 +421,7 @@ pub(super) fn get_binned<'a>(cell: &Cell, pulses: &[Pulse<'a>]) -> Vec<Pulse<'a>
             continue;
         }
         let reference = *reference.get_or_insert(pulse.phase);
-        // `entry`: works the shift out only for the first pulse of the mode.
+        // The first pulse of a mode sets the shift of them all.
         let shift = *shifts.entry(pulse.mode).or_insert_with(|| {
             let offset = (pulse.phase - reference).rem_euclid(1.0);
             cell.get_flux_phase(offset) - offset
@@ -434,7 +437,7 @@ pub(super) fn get_binned<'a>(cell: &Cell, pulses: &[Pulse<'a>]) -> Vec<Pulse<'a>
 /// What decides what a stretch between readings does to each operator of dressed states: its
 /// length, and its pulses, each from its start, with its phase on a drive line relative to a
 /// phase common to them that only turns what it leaves. And those common phases: of all the
-/// drive lines, by `usize::MAX`, or in a cell whose modes each keep their excitations, of each
+/// drive lines, by `ALL_DRIVES`, or in a cell whose modes each keep their excitations, of each
 /// mode's.
 pub(super) fn get_stretch_key(
     cell: &Cell,

@@ -575,6 +575,7 @@ fn multiply_chunks(samples: &[Matrix], chunk: usize) -> Vec<(f64, Matrix)> {
         .collect()
 }
 
+/// The greatest magnitude of a matrix's entries.
 fn get_greatest_magnitude(matrix: &Matrix) -> f64 {
     let mut greatest = 0.0_f64;
     for entry in matrix.iter() {

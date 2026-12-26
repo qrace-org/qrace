@@ -295,7 +295,6 @@ impl Wiring {
         let mut pairs = BTreeSet::new();
         for crosstalk in &self.crosstalk {
             crosstalk.check()?;
-            // `insert` is false for a pair the set has.
             if !pairs.insert((&crosstalk.line, &crosstalk.transmon)) {
                 return Err(Error::new(format!(
                     "the crosstalk from {} to {} is given twice",
@@ -359,7 +358,7 @@ impl Wiring {
                 }
             }
         }
-        // `or_insert` leaves a slot that a feedline has taken as it is.
+        // A slot that a feedline has taken stays the feedline's.
         for drive in self.drives.values() {
             if drive.component == cluster {
                 modules.entry(drive.slot).or_insert(ModuleType::QcmRf);
@@ -416,6 +415,7 @@ impl Wiring {
         self.check_connectors(clusters)
     }
 
+    /// Requires each cluster `synq` names to be one of the clusters.
     fn check_synq_names(&self, clusters: &Clusters<'_>) -> Result<()> {
         for name in &self.synq {
             if !clusters.contains_key(name.as_str()) {

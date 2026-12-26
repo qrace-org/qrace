@@ -174,7 +174,7 @@ impl TwinChip {
     ) -> Result<&mut KeptCell> {
         let key = self.get_cell_key(transmons, couplers, active);
         if !self.cells.contains_key(&key) {
-            let cell = self.make_cell(&key)?;
+            let cell = self.get_new_cell(&key)?;
             let kept = KeptCell {
                 cell,
                 stretches: HashMap::new(),
@@ -185,6 +185,8 @@ impl TwinChip {
         Ok(self.cells.get_mut(&key).expect("the cell was just kept"))
     }
 
+    /// What a cell is kept by: its transmons, which of its couplers play and which are static, and
+    /// the couplers of the chip that are parked.
     fn get_cell_key(
         &self,
         transmons: &[String],
@@ -216,7 +218,8 @@ impl TwinChip {
         }
     }
 
-    fn make_cell(&mut self, key: &CellKey) -> Result<Cell> {
+    /// The cell of a key, as the chip is now.
+    fn get_new_cell(&mut self, key: &CellKey) -> Result<Cell> {
         let mut transmons = Vec::new();
         for name in &key.transmons {
             transmons.push((name.clone(), self.get_shifted(name, &key.parked)?));

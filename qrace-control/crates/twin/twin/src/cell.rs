@@ -497,6 +497,8 @@ impl Cell {
             .collect()
     }
 
+    /// What a drive tone of a frequency in Hz does to the states, the tone on a mode's line: its
+    /// superoperator, or for a cell of many states the unitaries of its runs of equal samples.
     fn get_tone_effect(&self, mode: usize, envelope: &[Complex64], frequency: f64) -> ToneEffect {
         let frame = self.get_frame_hamiltonian(frequency);
         let lowering = self.lowerings[mode].map(|value| Complex64::new(value, 0.0));
@@ -565,6 +567,7 @@ fn get_rabi_frequencies(transmons: &[(String, Transmon)], coupler_count: usize) 
         .collect()
 }
 
+/// The mean of the transmons' frequencies in Hz, which a cell's frame turns at.
 fn get_mean_frequency(transmons: &[(String, Transmon)]) -> f64 {
     let total: f64 = transmons
         .iter()
