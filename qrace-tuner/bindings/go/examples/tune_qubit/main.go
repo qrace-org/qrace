@@ -45,11 +45,15 @@ func main() {
 
 // run tunes a qubit of the chip in folder on a twin of it, and prints what was found.
 func run(folder, qubit, target string) error {
+	chip, wiring, err := readTwinFiles(folder)
+	if err != nil {
+		return err
+	}
 	config, err := readConfig(folder, qubit)
 	if err != nil {
 		return err
 	}
-	started, err := startTwin(folder)
+	started, err := twin.Start(chip, wiring, twin.Options{Cluster: cluster})
 	if err != nil {
 		return err
 	}
@@ -60,6 +64,19 @@ func run(folder, qubit, target string) error {
 	}
 	config.Clusters = map[string]string{cluster: addresses.Cluster}
 	return tune(config, target)
+}
+
+// readTwinFiles reads the twin's chip and wiring from the chip folder.
+func readTwinFiles(folder string) (twin.Chip, twin.Wiring, error) {
+	chip, err := twin.ReadChip(filepath.Join(folder, "chip.toml"))
+	if err != nil {
+		return twin.Chip{}, twin.Wiring{}, err
+	}
+	wiring, err := twin.ReadWiring(filepath.Join(folder, "wiring.toml"))
+	if err != nil {
+		return twin.Chip{}, twin.Wiring{}, err
+	}
+	return chip, wiring, nil
 }
 
 // readConfig reads the session's configuration of a qubit from the chip folder, without the
@@ -84,19 +101,6 @@ func readConfig(folder, qubit string) (tuner.Config, error) {
 		NodeConfig:     nodeConfig,
 		HardwareConfig: hardwareConfig,
 	}, nil
-}
-
-// startTwin starts a twin of the chip and wiring in the chip folder.
-func startTwin(folder string) (*twin.Twin, error) {
-	chip, err := twin.ReadChip(filepath.Join(folder, "chip.toml"))
-	if err != nil {
-		return nil, err
-	}
-	wiring, err := twin.ReadWiring(filepath.Join(folder, "wiring.toml"))
-	if err != nil {
-		return nil, err
-	}
-	return twin.Start(chip, wiring, twin.Options{Cluster: cluster})
 }
 
 // tune tunes target in a session, and prints each node's fits and the device file.
