@@ -48,37 +48,55 @@ fn prepare(value: usize, num_qubits: usize) -> String {
     statements
 }
 
-/// Checks that a gate flips its last qubit where all the others are 1, and nowhere else. A
-/// phase on a value is passed over if `is_phase_free` is false.
-fn assert_flips_last_where_others_are_1(call: &str, num_qubits: usize, is_phase_free: bool) {
+/// Checks that a gate flips its last qubit where all the others are 1, and nowhere else.
+/// `phases` has the values of the qubits that the gate also gives a phase, each with the
+/// phase: any other value is given none.
+fn assert_flips_last_where_others_are_1(
+    call: &str,
+    num_qubits: usize,
+    phases: &[(usize, Complex64)],
+) {
     let target_bit = 1 << (num_qubits - 1);
     let all_controls = target_bit - 1;
     for value in 0..1 << num_qubits {
         let statements = format!("{} {call};", prepare(value, num_qubits));
-        let expected = if value & all_controls == all_controls {
+        let flipped = if value & all_controls == all_controls {
             value ^ target_bit
         } else {
             value
         };
+        let mut expected = vec![Complex64::ZERO; 1 << num_qubits];
+        expected[flipped] = find_phase(phases, value);
 
-        let state = get_state(&statements);
+        assert_is_close(&get_state(&statements), &expected, &statements);
+    }
+}
 
-        assert!((state[expected].norm() - 1.0).abs() < CLOSE, "{statements}");
-        if is_phase_free {
-            assert!(
-                (state[expected] - Complex64::ONE).norm() < CLOSE,
-                "{statements}"
-            );
+/// The phase a gate gives a value of its qubits: the one listed for it, or none.
+fn find_phase(phases: &[(usize, Complex64)], value: usize) -> Complex64 {
+    for (phased, phase) in phases {
+        if *phased == value {
+            return *phase;
         }
     }
+    Complex64::ONE
 }
 
 #[test]
 fn the_gates_with_many_controls_flip_their_last_qubit_where_the_others_are_1() {
-    assert_flips_last_where_others_are_1("c3x q[0], q[1], q[2], q[3]", 4, true);
-    assert_flips_last_where_others_are_1("c4x q[0], q[1], q[2], q[3], q[4]", 5, true);
-    assert_flips_last_where_others_are_1("rccx q[0], q[1], q[2]", 3, false);
-    assert_flips_last_where_others_are_1("rc3x q[0], q[1], q[2], q[3]", 4, false);
+    assert_flips_last_where_others_are_1("c3x q[0], q[1], q[2], q[3]", 4, &[]);
+    assert_flips_last_where_others_are_1("c4x q[0], q[1], q[2], q[3], q[4]", 5, &[]);
+}
+
+#[test]
+fn the_simplified_gates_flip_as_the_full_ones_and_keep_their_phases() {
+    let (minus, i) = (-Complex64::ONE, Complex64::I);
+
+    // What the definitions of `qelib1.inc` give: a plain `ccx` or `c3x` in their place fails.
+    let rccx_phases = [(0b011, i), (0b101, minus), (0b111, -i)];
+    let rc3x_phases = [(0b0011, i), (0b1011, -i), (0b0111, minus)];
+    assert_flips_last_where_others_are_1("rccx q[0], q[1], q[2]", 3, &rccx_phases);
+    assert_flips_last_where_others_are_1("rc3x q[0], q[1], q[2], q[3]", 4, &rc3x_phases);
 }
 
 #[test]
