@@ -18,7 +18,7 @@ use super::Context;
 use super::types::get_script_name;
 use super::types::{get_parameter_name, get_script_field, get_script_member_type};
 use crate::abi::{Abi, Function, Parameter, Pass, Returns, Struct, ValueType, is_called_by_users};
-use crate::languages::code::Code;
+use crate::languages::code::{Code, get_template_body};
 use crate::languages::names::{get_constant_words, get_function_words, get_variant_words};
 use crate::languages::names::{to_camel_case, to_upper_snake_case};
 use crate::languages::plan::{Plan, get_plan};
@@ -26,10 +26,29 @@ use crate::languages::plan::{Plan, get_plan};
 const SCRIPT_RUNTIME: &str = include_str!("runtime.js");
 const INDENT: &str = "  ";
 
+/// The text of `index.js`: what every layer has, then the constants, enums, classes and
+/// functions of the ABI, and the list of all it exports.
 pub fn write_script(context: &Context) -> String {
     let abi = context.abi;
     let mut code = Code::new(INDENT);
-    let runtime = SCRIPT_RUNTIME
+    let mut exports = vec![
+        "version".to_owned(),
+        format!("{}Error", context.prefix),
+        format!("{}Handle", context.prefix),
+    ];
+    write_runtime(&mut code, context);
+    write_constants(&mut code, abi, &mut exports);
+    write_enums(&mut code, abi, &mut exports);
+    write_handle_classes(&mut code, context, &mut exports);
+    write_functions(&mut code, abi, &mut exports);
+    write_exports(&mut code, &exports);
+    code.finish()
+}
+
+/// What every layer has: the loading of the addon, the error and the class of a handle.
+fn write_runtime(code: &mut Code, context: &Context) {
+    let abi = context.abi;
+    let runtime = get_template_body(SCRIPT_RUNTIME)
         .replace("__ADDON_VARIABLE__", &context.addon_variable)
         .replace("__ADDON_FILE__", &format!("{}.node", abi.name))
         .replace("__NAME__", &abi.name)
@@ -38,17 +57,19 @@ pub fn write_script(context: &Context) -> String {
     for line in runtime.lines() {
         code.line(line);
     }
-    let mut exports = vec![
-        "version".to_owned(),
-        format!("{}Error", context.prefix),
-        format!("{}Handle", context.prefix),
-    ];
+}
+
+fn write_constants(code: &mut Code, abi: &Abi, exports: &mut Vec<String>) {
     for constant in &abi.constants {
         let name = to_upper_snake_case(&get_constant_words(abi, &constant.name));
         code.line("");
         code.line(&format!("const {name} = {};", constant.value));
         exports.push(name);
     }
+}
+
+/// An object for each enum, that has the number of each variant and cannot be changed.
+fn write_enums(code: &mut Code, abi: &Abi, exports: &mut Vec<String>) {
     for item in &abi.enums {
         code.line("");
         code.open(&format!("const {} = Object.freeze({{", item.name));
@@ -60,7 +81,11 @@ pub fn write_script(context: &Context) -> String {
         code.close("});");
         exports.push(item.name.clone());
     }
-    for handle in &abi.handles {
+}
+
+/// A class for each handle, so that one kind of handle is not taken for another.
+fn write_handle_classes(code: &mut Code, context: &Context, exports: &mut Vec<String>) {
+    for handle in &context.abi.handles {
         code.line("");
         code.line(&format!(
             "class {} extends {}Handle {{}}",
@@ -68,20 +93,25 @@ pub fn write_script(context: &Context) -> String {
         ));
         exports.push(handle.name.clone());
     }
+}
+
+fn write_functions(code: &mut Code, abi: &Abi, exports: &mut Vec<String>) {
     for function in &abi.functions {
         if is_called_by_users(abi, function) {
             code.line("");
-            write_function(&mut code, abi, function);
+            write_function(code, abi, function);
             exports.push(to_camel_case(&get_function_words(abi, &function.name)));
         }
     }
+}
+
+fn write_exports(code: &mut Code, exports: &[String]) {
     code.line("");
     code.open("module.exports = {");
     for export in exports {
         code.line(&format!("{export},"));
     }
     code.close("};");
-    code.finish()
 }
 
 /// A function that passes what it is given to the addon, with each handle unwrapped, and
@@ -140,25 +170,48 @@ fn get_handle_result<'a>(function: &'a Function, plan: &Plan<'a>) -> Option<&'a 
     }
 }
 
+/// The text of `index.d.ts`: the type of everything `index.js` exports, with its docs.
 pub fn write_declarations(context: &Context) -> String {
     let abi = context.abi;
-    let prefix = &context.prefix;
     let mut code = Code::new(INDENT);
+    declare_constants(&mut code, abi);
+    declare_error(&mut code, context);
+    declare_handle_base(&mut code, &context.prefix);
+    declare_enums(&mut code, abi);
+    declare_handle_classes(&mut code, context);
+    for item in &abi.structs {
+        code.line("");
+        write_interface(&mut code, item);
+    }
+    for function in &abi.functions {
+        if is_called_by_users(abi, function) {
+            code.line("");
+            write_declaration(&mut code, abi, function);
+        }
+    }
+    code.finish()
+}
+
+fn declare_constants(code: &mut Code, abi: &Abi) {
     code.line("/** The version of the library this was generated from. */");
     code.line("export declare const version: string;");
     for constant in &abi.constants {
         let name = to_upper_snake_case(&get_constant_words(abi, &constant.name));
         code.line("");
-        write_docs(&mut code, &constant.docs);
+        write_docs(code, &constant.docs);
         code.line(&format!("export declare const {name}: {};", constant.value));
     }
+}
+
+fn declare_error(code: &mut Code, context: &Context) {
     code.line("");
     code.line("/** A call the library refused or failed. */");
     code.open(&format!(
-        "export declare class {prefix}Error extends Error {{"
+        "export declare class {}Error extends Error {{",
+        context.prefix
     ));
     code.line("/** What kind of failure it is. */");
-    code.line(&format!("readonly kind: {};", abi.status));
+    code.line(&format!("readonly kind: {};", context.abi.status));
     code.line(
         "/** The line of the program's text the failure is at, from 1, or 0 if it is at none. */",
     );
@@ -168,6 +221,10 @@ pub fn write_declarations(context: &Context) -> String {
     code.line("/** What a program was refused for, as JSON text, or null. */");
     code.line("readonly detail: string | null;");
     code.close("}");
+}
+
+/// The class every handle's class extends.
+fn declare_handle_base(code: &mut Code, prefix: &str) {
     code.line("");
     code.line("/**");
     code.line(
@@ -182,13 +239,17 @@ pub fn write_declarations(context: &Context) -> String {
     code.line("close(): void;");
     code.line("[Symbol.dispose](): void;");
     code.close("}");
+}
+
+/// For each enum, the object that has its values, and the type that is one of them.
+fn declare_enums(code: &mut Code, abi: &Abi) {
     for item in &abi.enums {
         code.line("");
-        write_docs(&mut code, &item.docs);
+        write_docs(code, &item.docs);
         code.open(&format!("export declare const {}: {{", item.name));
         let names = get_variant_words(abi, item);
         for (variant, words) in item.variants.iter().zip(names) {
-            write_docs(&mut code, &variant.docs);
+            write_docs(code, &variant.docs);
             let name = to_upper_snake_case(&words);
             code.line(&format!("readonly {name}: {};", variant.value));
         }
@@ -198,28 +259,20 @@ pub fn write_declarations(context: &Context) -> String {
             item.name
         ));
     }
-    for handle in &abi.handles {
+}
+
+fn declare_handle_classes(code: &mut Code, context: &Context) {
+    for handle in &context.abi.handles {
         code.line("");
-        write_docs(&mut code, &handle.docs);
+        write_docs(code, &handle.docs);
         code.open(&format!(
-            "export declare class {} extends {prefix}Handle {{",
-            handle.name
+            "export declare class {} extends {}Handle {{",
+            handle.name, context.prefix
         ));
         // TypeScript tells classes apart by what is in them, so each is given something.
         code.line(&format!("private readonly type: '{}';", handle.name));
         code.close("}");
     }
-    for item in &abi.structs {
-        code.line("");
-        write_interface(&mut code, item);
-    }
-    for function in &abi.functions {
-        if is_called_by_users(abi, function) {
-            code.line("");
-            write_declaration(&mut code, abi, function);
-        }
-    }
-    code.finish()
 }
 
 /// An interface for a struct. A text, or a value that may be left out, is a field that may

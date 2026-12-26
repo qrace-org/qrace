@@ -17,6 +17,7 @@ use super::{Context, start_file};
 use crate::abi::{Pass, Returns, Struct};
 use crate::languages::code::Code;
 
+/// The file that declares the functions and the structs as C has them.
 pub fn write_native(context: &Context) -> String {
     let mut code = start_file(context);
     code.line("internal static unsafe class Native");

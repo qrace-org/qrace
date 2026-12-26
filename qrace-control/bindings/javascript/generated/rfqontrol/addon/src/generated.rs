@@ -198,6 +198,8 @@ fn share(handle: Option<&NativeHandle>) -> Option<Arc<Handle>> {
 #[derive(Default)]
 struct Arena {
     texts: Vec<CString>,
+    // The arrays hold values of many types, so each is kept as a box of any type: nothing
+    // reads it again, it is only kept from being freed.
     arrays: Vec<Box<dyn Any>>,
 }
 
@@ -215,7 +217,8 @@ impl Arena {
         Ok(pointer)
     }
 
-    /// A pointer to the values, or null for none: an empty array is passed as null.
+    /// A pointer to the values, or null for none: an empty array is passed as null. `T` is
+    /// the type of a value, and `'static` says it borrows nothing, as what is kept must not.
     fn array<T: 'static>(&mut self, values: Vec<T>) -> *const T {
         if values.is_empty() {
             return ptr::null();
@@ -235,10 +238,14 @@ impl Arena {
 /// A call that may take long, run off the event loop. JavaScript gets a promise of what it
 /// returns.
 pub struct LongCall<T> {
+    // The call, as a function to run once on another thread (`Send`). It is boxed as each
+    // call is a function of its own type, and taken out of the `Option` when it is run.
     run: Option<Box<dyn FnOnce() -> Result<T> + Send>>,
 }
 
 impl<T> LongCall<T> {
+    /// Starts `run` off the event loop. `T` is what it returns: something Node-API can give
+    /// to JavaScript (`ToNapiValue`, `TypeName`) from another thread (`Send`).
     fn start(run: impl FnOnce() -> Result<T> + Send + 'static) -> AsyncTask<LongCall<T>>
     where
         T: ToNapiValue + TypeName + Send + 'static,

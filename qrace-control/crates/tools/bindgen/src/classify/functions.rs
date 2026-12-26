@@ -64,9 +64,17 @@ pub fn classify_functions(
 }
 
 fn check_status_has_success(source: &Source, status: String) -> Result<String> {
-    let has_success = (source.enums.iter())
-        .filter(|item| item.name == status)
-        .any(|item| item.variants.iter().any(|variant| variant.value == 0));
+    let mut has_success = false;
+    for item in &source.enums {
+        if item.name != status {
+            continue;
+        }
+        for variant in &item.variants {
+            if variant.value == 0 {
+                has_success = true;
+            }
+        }
+    }
     if !has_success {
         return Err(Error::new(format!(
             "`{status}` is the status, and has no variant of value 0 for success"

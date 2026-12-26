@@ -22,6 +22,7 @@ use crate::error::Result;
 use crate::languages::code::Code;
 use crate::languages::plan::get_fields_counted_by;
 
+/// The file of the records, one for each struct of the ABI.
 pub fn write_structs(context: &Context) -> Result<String> {
     let mut code = start_file(context);
     for item in &context.abi.structs {

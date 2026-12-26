@@ -14,7 +14,8 @@
 
 use crate::abi::{Field, Function, Parameter, Pass};
 
-/// The parameters of a function, by what a wrapper does with each.
+/// The parameters of a function, by what a wrapper does with each. It points to them where
+/// they are, in the function: `'a` is how long the function is there.
 pub struct Plan<'a> {
     /// What the caller of the wrapper passes: values, values that may be left out, arrays.
     pub inputs: Vec<&'a Parameter>,
@@ -24,6 +25,7 @@ pub struct Plan<'a> {
     pub lengths: Vec<&'a Parameter>,
 }
 
+/// Sorts the parameters of a function by what a wrapper does with each.
 pub fn get_plan(function: &Function) -> Plan<'_> {
     let mut plan = Plan {
         inputs: Vec::new(),

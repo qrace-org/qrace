@@ -42,7 +42,8 @@ const LIBRARY_ROOT: &str = "\
 mod generated;
 ";
 
-/// The names the files of the layer share.
+/// The names the files of the layer share, with the ABI they are written from: `'a` is how
+/// long the ABI is there, which is longer than this.
 pub struct Context<'a> {
     pub abi: &'a Abi,
     /// What the layer's own types start with: `Rfq`.
@@ -51,6 +52,8 @@ pub struct Context<'a> {
     pub addon_variable: String,
 }
 
+/// The files of the layer for JavaScript and TypeScript: the crate of the addon, `index.js`
+/// and `index.d.ts`.
 pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
     let prefix = to_pascal_case(&get_prefix_words(abi));
     let words = split_words(&abi.name);

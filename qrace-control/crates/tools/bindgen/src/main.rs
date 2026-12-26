@@ -91,15 +91,20 @@ fn write_abi(crate_dir: &Path, prefix: &str, is_check: bool) -> Result<()> {
     write_or_check(crate_dir, &files, is_check)
 }
 
-fn write_language(abi: &Path, language: &str, output: &Path, is_check: bool) -> Result<()> {
-    let Some(language) = find_language(language) else {
+fn write_language(
+    abi_path: &Path,
+    language_name: &str,
+    output: &Path,
+    is_check: bool,
+) -> Result<()> {
+    let Some(language) = find_language(language_name) else {
         let known: Vec<&str> = LANGUAGES.iter().map(|(_, name)| *name).collect();
         return Err(Error::new(format!(
-            "`{language}` is no language the generator writes: it writes {}",
+            "`{language_name}` is no language the generator writes: it writes {}",
             known.join(", ")
         )));
     };
-    let abi = read_abi_file(abi)?;
+    let abi = read_abi_file(abi_path)?;
     let files = generate(&abi, language)?;
     let leftovers = find_leftover_files(output, &files)?;
     if is_check && !leftovers.is_empty() {

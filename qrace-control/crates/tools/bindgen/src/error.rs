@@ -22,6 +22,7 @@ pub struct Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl Error {
+    /// An error that says `message`.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),

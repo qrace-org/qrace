@@ -21,7 +21,7 @@ use super::types::{get_c_member_type, get_c_type, get_c_zero, get_script_name, g
 use crate::abi::is_called_by_users;
 use crate::abi::{Abi, Field, Function, Parameter, Pass, Returns, Struct, ValueType};
 use crate::error::{Error, Result};
-use crate::languages::code::Code;
+use crate::languages::code::{Code, get_template_body};
 use crate::languages::names::{check_own_names, split_words, to_pascal_case};
 use crate::languages::plan::{Plan, get_arrays_counted_by, get_fields_counted_by, get_plan};
 
@@ -40,7 +40,7 @@ pub fn write_addon(context: &Context) -> Result<String> {
     code.line("#![allow(dead_code, unused_imports)]");
     code.line("#![allow(clippy::too_many_arguments)]");
     code.line("");
-    let runtime = RUNTIME
+    let runtime = get_template_body(RUNTIME)
         .replace("__LIBRARY__", &abi.library)
         .replace("__NAME__", &abi.name);
     for line in runtime.lines() {
@@ -178,24 +178,21 @@ fn write_conversions(code: &mut Code, abi: &Abi, item: &Struct) -> Result<()> {
 }
 
 fn write_to_native(code: &mut Code, item: &Struct) -> Result<()> {
-    let mut body = Code::new(INDENT);
+    let mut is_arena_used = false;
     for field in &item.fields {
-        write_field_to_native(&mut body, item, field)?;
+        if is_kept_by_arena(&field.value, &field.pass) {
+            is_arena_used = true;
+        }
     }
-    let body = body.finish();
     // A struct that points to nothing keeps nothing in the arena.
-    let arena = if body.contains("arena") {
-        "arena"
-    } else {
-        "_arena"
-    };
+    let arena = if is_arena_used { "arena" } else { "_arena" };
     code.line("/// The struct for C to read. What it points to is kept by the arena.");
     code.open(&format!(
         "fn to_native(&self, {arena}: &mut Arena) -> Result<{}Native> {{",
         item.name
     ));
-    for line in body.lines() {
-        code.line(line);
+    for field in &item.fields {
+        write_field_to_native(code, item, field)?;
     }
     code.open(&format!("Ok({}Native {{", item.name));
     for field in &item.fields {
@@ -438,42 +435,44 @@ fn write_take_text(code: &mut Code, abi: &Abi) {
 /// loop, or off it for a function that may take long.
 fn write_function(code: &mut Code, abi: &Abi, function: &Function) -> Result<()> {
     let plan = get_plan(function);
-    let name = &function.name;
-    let result_name = format!("{}Result", to_pascal_case(&split_words(name)));
+    let result_name = format!("{}Result", to_pascal_case(&split_words(&function.name)));
     if plan.results.len() > 1 {
         check_own_names(abi, std::slice::from_ref(&result_name))?;
         write_result_object(code, &result_name, &plan)?;
     }
     let returned = get_return_type(function, &result_name, &plan);
-    let has_handles = plan.inputs.iter().any(|input| is_handle(input));
+    write_exported_function(code, function, &plan, &returned);
+    write_calling_function(code, abi, function, &plan, &result_name, &returned)
+}
 
+/// The function JavaScript calls. It shares each handle it is given with the call, which
+/// it makes there and then, or starts off the event loop.
+fn write_exported_function(code: &mut Code, function: &Function, plan: &Plan, returned: &str) {
+    let name = &function.name;
     let mut parameters = Vec::new();
-    let mut call_parameters = Vec::new();
     let mut arguments = Vec::new();
     for input in &plan.inputs {
         let input_name = &input.name;
         if is_handle(input) {
             parameters.push(format!("{input_name}: Option<&NativeHandle>"));
-            call_parameters.push(format!("{input_name}: Option<Arc<Handle>>"));
         } else {
             let addon_type = get_addon_member_type(&input.value, &input.pass);
             parameters.push(format!("{input_name}: {addon_type}"));
-            call_parameters.push(format!("{input_name}: {addon_type}"));
         }
         arguments.push(input_name.clone());
     }
-    if has_handles {
-        call_parameters.push("is_waiting: bool".to_owned());
+    if has_handles(plan) {
+        // Whether the call waits for a handle another call is using: a long one does.
         arguments.push(function.is_long.to_string());
     }
-
-    code.line("");
-    code.line(&format!("#[napi(js_name = \"{}\")]", get_script_name(name)));
     let export_returned = if function.is_long {
         format!("AsyncTask<LongCall<{returned}>>")
     } else {
         format!("Result<{returned}>")
     };
+
+    code.line("");
+    code.line(&format!("#[napi(js_name = \"{}\")]", get_script_name(name)));
     code.open(&format!(
         "pub fn {name}({}) -> {export_returned} {{",
         parameters.join(", ")
@@ -490,30 +489,72 @@ fn write_function(code: &mut Code, abi: &Abi, function: &Function) -> Result<()>
         code.line(&call);
     }
     code.close("}");
+}
+
+/// The function that makes the call: it turns what it is given into what C reads, calls
+/// the library, and reads what the library wrote.
+fn write_calling_function(
+    code: &mut Code,
+    abi: &Abi,
+    function: &Function,
+    plan: &Plan,
+    result_name: &str,
+    returned: &str,
+) -> Result<()> {
+    let mut parameters = Vec::new();
+    let mut is_arena_used = false;
+    for input in &plan.inputs {
+        let input_name = &input.name;
+        if is_handle(input) {
+            parameters.push(format!("{input_name}: Option<Arc<Handle>>"));
+        } else {
+            let addon_type = get_addon_member_type(&input.value, &input.pass);
+            parameters.push(format!("{input_name}: {addon_type}"));
+        }
+        if is_kept_by_arena(&input.value, &input.pass) {
+            is_arena_used = true;
+        }
+    }
+    if has_handles(plan) {
+        parameters.push("is_waiting: bool".to_owned());
+    }
 
     code.line("");
     code.open(&format!(
-        "fn call_{name}({}) -> Result<{returned}> {{",
-        call_parameters.join(", ")
+        "fn call_{}({}) -> Result<{returned}> {{",
+        function.name,
+        parameters.join(", ")
     ));
-    let mut body = Code::new(INDENT);
-    for parameter in &function.parameters {
-        write_argument_setup(&mut body, function, parameter)?;
-    }
-    write_call(&mut body, function)?;
-    write_return(&mut body, abi, function, &result_name, &plan)?;
-    let body = body.finish();
-    if body.contains("arena") {
+    if is_arena_used {
         code.line("let arena = &mut Arena::default();");
     }
-    if has_handles {
+    if has_handles(plan) {
         code.line("let holds = &mut Holds::default();");
     }
-    for line in body.lines() {
-        code.line(line);
+    for parameter in &function.parameters {
+        write_argument_setup(code, function, parameter)?;
     }
+    write_call(code, function)?;
+    write_return(code, abi, function, result_name, plan)?;
     code.close("}");
     Ok(())
+}
+
+/// Whether what C reads of a parameter or a field points to something, which the arena
+/// then keeps: a value that may be left out, an array, a text, or a struct that may itself
+/// point to something.
+fn is_kept_by_arena(value: &ValueType, pass: &Pass) -> bool {
+    match pass {
+        Pass::Optional | Pass::Array { .. } => true,
+        Pass::Value | Pass::FixedArray { .. } => {
+            matches!(value, ValueType::Text | ValueType::Struct(_))
+        }
+        Pass::Length | Pass::Out | Pass::OutArray { .. } | Pass::OutLength => false,
+    }
+}
+
+fn has_handles(plan: &Plan) -> bool {
+    plan.inputs.iter().any(|input| is_handle(input))
 }
 
 fn is_handle(parameter: &Parameter) -> bool {

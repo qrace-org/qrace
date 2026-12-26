@@ -24,6 +24,7 @@ use crate::languages::names::to_pascal_case;
 use crate::languages::names::{check_own_names, get_constant_words, get_function_words};
 use crate::languages::plan::{Plan, get_arrays_counted_by, get_plan};
 
+/// The file of the static class that has a method for each function of the ABI.
 pub fn write_functions(context: &Context) -> Result<String> {
     let abi = context.abi;
     let mut code = start_file(context);

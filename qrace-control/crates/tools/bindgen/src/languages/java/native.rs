@@ -17,6 +17,8 @@ use super::{Context, start_file};
 use crate::abi::{Function, Parameter, Pass, Returns};
 use crate::languages::code::Code;
 
+/// The file of the class that finds the functions in the library and calls them as C
+/// declares them.
 pub fn write_native(context: &Context) -> String {
     let abi = context.abi;
     let mut code = start_file(context);

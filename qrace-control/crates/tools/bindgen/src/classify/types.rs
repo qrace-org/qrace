@@ -31,6 +31,7 @@ pub struct Types {
     pub constants: BTreeMap<String, u64>,
 }
 
+/// The names of the types a crate declares for C, by kind.
 pub fn get_types(source: &Source) -> Types {
     let mut types = Types::default();
     for item in &source.enums {

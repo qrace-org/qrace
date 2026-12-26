@@ -20,7 +20,7 @@ mod native;
 mod structs;
 mod types;
 
-use super::code::{Code, get_file_header};
+use super::code::{Code, get_file_header, get_template_body};
 use super::names::{check_own_names, get_prefix_words, get_variant_words, split_words};
 use super::names::{to_pascal_case, to_upper_snake_case};
 use crate::abi::{Abi, Enum, Handle};
@@ -32,7 +32,8 @@ const HANDLE: &str = include_str!("Handle.java");
 const EXCEPTION: &str = include_str!("Exception.java");
 const INDENT: &str = "    ";
 
-/// The names every file of the layer uses.
+/// The names every file of the layer uses, with the ABI they are written from: `'a` is how
+/// long the ABI is there, which is longer than this.
 pub struct Context<'a> {
     pub abi: &'a Abi,
     /// The package of the layer: `rfqontrol.generated`.
@@ -45,26 +46,12 @@ pub struct Context<'a> {
     pub library_property: String,
 }
 
+/// The files of the layer for Java, one for each class.
 pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
-    let prefix = to_pascal_case(&get_prefix_words(abi));
-    let name = split_words(&abi.name).join(".");
-    let context = Context {
-        abi,
-        package: format!("{name}.generated"),
-        prefix: prefix.clone(),
-        class_name: format!("{prefix}Api"),
-        library_property: format!("{name}.library"),
-    };
-    let exception_name = format!("{prefix}Exception");
-    let handle_name = format!("{prefix}Handle");
-    let own_names = [
-        context.class_name.clone(),
-        exception_name.clone(),
-        handle_name.clone(),
-        "Native".to_owned(),
-        "Memory".to_owned(),
-    ];
-    check_own_names(abi, &own_names)?;
+    let context = get_context(abi);
+    let exception_name = format!("{}Exception", context.prefix);
+    let handle_name = format!("{}Handle", context.prefix);
+    check_names_are_free(&context, &exception_name, &handle_name)?;
 
     let mut files = vec![
         get_file(&context, "Memory", fill_template(&context, MEMORY)),
@@ -81,18 +68,55 @@ pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
             functions::write_functions(&context)?,
         ),
     ];
-    for item in &abi.enums {
-        files.push(get_file(&context, &item.name, write_enum(&context, item)));
-    }
-    for handle in &abi.handles {
-        let text = write_handle(&context, handle);
-        files.push(get_file(&context, &handle.name, text));
-    }
-    for item in &abi.structs {
-        let text = structs::write_struct(&context, item)?;
-        files.push(get_file(&context, &item.name, text));
-    }
+    add_enum_files(&mut files, &context);
+    add_handle_files(&mut files, &context);
+    add_struct_files(&mut files, &context)?;
     Ok(files)
+}
+
+fn get_context(abi: &Abi) -> Context<'_> {
+    let prefix = to_pascal_case(&get_prefix_words(abi));
+    let name = split_words(&abi.name).join(".");
+    Context {
+        abi,
+        package: format!("{name}.generated"),
+        class_name: format!("{prefix}Api"),
+        prefix,
+        library_property: format!("{name}.library"),
+    }
+}
+
+/// Refuses an ABI one of whose types is named as a class of the layer's own.
+fn check_names_are_free(context: &Context, exception_name: &str, handle_name: &str) -> Result<()> {
+    let own_names = [
+        context.class_name.clone(),
+        exception_name.to_owned(),
+        handle_name.to_owned(),
+        "Native".to_owned(),
+        "Memory".to_owned(),
+    ];
+    check_own_names(context.abi, &own_names)
+}
+
+fn add_enum_files(files: &mut Vec<GeneratedFile>, context: &Context) {
+    for item in &context.abi.enums {
+        files.push(get_file(context, &item.name, write_enum(context, item)));
+    }
+}
+
+fn add_handle_files(files: &mut Vec<GeneratedFile>, context: &Context) {
+    for handle in &context.abi.handles {
+        let text = write_handle(context, handle);
+        files.push(get_file(context, &handle.name, text));
+    }
+}
+
+fn add_struct_files(files: &mut Vec<GeneratedFile>, context: &Context) -> Result<()> {
+    for item in &context.abi.structs {
+        let text = structs::write_struct(context, item)?;
+        files.push(get_file(context, &item.name, text));
+    }
+    Ok(())
 }
 
 /// Starts a file of the layer: its package, and what it uses of Java's.
@@ -152,7 +176,7 @@ fn get_file(context: &Context, class_name: &str, text: String) -> GeneratedFile 
 }
 
 fn fill_template(context: &Context, template: &str) -> String {
-    template
+    get_template_body(template)
         .replace("__PACKAGE__", &context.package)
         .replace("__PREFIX__", &context.prefix)
         .replace("__STATUS__", &context.abi.status)

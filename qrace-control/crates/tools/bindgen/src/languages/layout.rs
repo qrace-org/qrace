@@ -54,6 +54,7 @@ pub fn get_value_size(abi: &Abi, value: &ValueType) -> Result<Size> {
     })
 }
 
+/// Where C puts each field of a struct, and how large the struct is.
 pub fn get_struct_layout(abi: &Abi, item: &Struct) -> Result<StructLayout> {
     let mut offsets = Vec::new();
     let mut ends = Vec::new();

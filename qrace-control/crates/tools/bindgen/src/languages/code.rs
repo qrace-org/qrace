@@ -53,9 +53,23 @@ impl Code {
         self.line(line);
     }
 
+    /// The text of every line added.
     pub fn finish(self) -> String {
         self.text
     }
+}
+
+/// A template without the notice its own file starts with: the comment at its top, and the
+/// empty line after it. What is written from it starts with the notice of the ABI.
+pub fn get_template_body(template: &str) -> &str {
+    let mut body = template;
+    while let Some((line, rest)) = body.split_once('\n') {
+        if !line.starts_with("//") {
+            break;
+        }
+        body = rest;
+    }
+    body.strip_prefix('\n').unwrap_or(body)
 }
 
 /// Every generated file's first lines: the ABI's header and a note that the file is
@@ -72,4 +86,19 @@ pub fn get_file_header(header: &str, abi_name: &str, mark: &str) -> String {
         "{mark} Generated from the abi.json of {abi_name} {GENERATED_MARK}"
     ));
     code.finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::get_template_body;
+
+    #[test]
+    fn a_template_is_written_without_its_own_notice() {
+        let template = "// A notice.\n//\n// Its end.\n\n// What it is.\nclass Thing {}\n";
+        assert_eq!(
+            get_template_body(template),
+            "// What it is.\nclass Thing {}\n"
+        );
+        assert_eq!(get_template_body("'use strict';\n"), "'use strict';\n");
+    }
 }
