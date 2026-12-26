@@ -273,6 +273,14 @@ function getCountsOfShots(circuit, measured) {
   }
 }
 
+async function getExpectationValue(circuit, observable) {
+  try {
+    return await addon.alqGetExpectationValue(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(observable, AlqSparsePauliOp, 'observable'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function getExpectationValueOfCounts(counts, observable) {
   try {
     return addon.alqGetExpectationValueOfCounts(unwrap(counts, AlqCounts, 'counts'), unwrap(observable, AlqSparsePauliOp, 'observable'));
@@ -1040,6 +1048,7 @@ module.exports = {
   fittedCircuitGetInitialLayout,
   formatQasm,
   getCountsOfShots,
+  getExpectationValue,
   getExpectationValueOfCounts,
   getGradient,
   getStatevector,

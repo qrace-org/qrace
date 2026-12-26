@@ -327,6 +327,23 @@ public final class AlqApi {
     }
 
     /**
+     * Writes to `*value` what an observable is expected to measure of the state a circuit leaves: its
+     * mean over many shots, exactly.
+     *
+     * The circuit is one that `alq_get_statevector` takes, or one of Clifford gates alone, as `h`, `s`
+     * and `cx` are, on up to 10,000 qubits. The observable is on every qubit of the circuit.
+     */
+    public static double getExpectationValue(AlqQuantumCircuit circuit, AlqSparsePauliOp observable) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit, observable)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment observableNative = uses.getPointer(observable);
+            MemorySegment valueNative = arena.allocate(8L, 8L);
+            check(Native.alq_get_expectation_value(circuitNative, observableNative, valueNative));
+            return valueNative.get(JAVA_DOUBLE, 0);
+        }
+    }
+
+    /**
      * Writes to `*value` the mean of an observable over the shots that were counted.
      *
      * The observable is of `I` and `Z` only, since a count says what each qubit was and nothing of
@@ -1321,8 +1338,8 @@ public final class AlqApi {
     }
 
     /**
-     * Makes an observable that is the same as another, and apart from it: a gradient may be worked
-     * out with one on a thread while the other is used, or freed.
+     * Makes an observable that is the same as another, and apart from it: a gradient or an
+     * expectation value may be worked out with one on a thread while the other is used, or freed.
      *
      * On success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
      */

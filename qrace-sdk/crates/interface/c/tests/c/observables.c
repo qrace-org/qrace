@@ -135,6 +135,31 @@ static void the_last_letter_is_qubit_0(void) {
     alq_statevector_free(statevector);
 }
 
+static void a_circuit_has_an_expectation_value_without_a_state(void) {
+    /* A state of 500 qubits fits in no memory: only the gates being Clifford gates allows it. */
+    enum { QUBIT_COUNT = 500 };
+    char letters[QUBIT_COUNT + 1] = {0};
+    const char *label = letters;
+    double coefficient = 2.0;
+    double value = 0.0;
+    const char *program =
+        "qubit[500] q; h q[0]; for int i in [0:498] { cx q[i], q[i + 1]; }";
+    size_t first_qubit = 0;
+    AlqQuantumCircuit *circuit = NULL;
+    AlqSparsePauliOp *parity = NULL;
+    memset(letters, 'X', QUBIT_COUNT);
+    CHECK(alq_quantum_circuit_from_qasm(program, &circuit) == ALQ_OK);
+    CHECK(alq_sparse_pauli_op_from_list(&label, 1, &coefficient, 1, &parity) == ALQ_OK);
+
+    CHECK(alq_get_expectation_value(circuit, parity, &value) == ALQ_OK);
+    CHECK(value == 2.0);
+
+    CHECK(alq_quantum_circuit_append(circuit, "t", NULL, 0, &first_qubit, 1) == ALQ_OK);
+    CHECK(alq_get_expectation_value(circuit, parity, &value) == ALQ_UNSUPPORTED);
+    alq_sparse_pauli_op_free(parity);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void counts_from_elsewhere_have_an_expectation_value(void) {
     AlqSparsePauliOp *observable = new_observable("ZZ");
     AlqCounts *counts = NULL;
@@ -215,6 +240,7 @@ int main(void) {
     what_is_no_observable_is_refused();
     the_qubits_of_a_bell_pair_agree_in_z_and_in_x();
     the_last_letter_is_qubit_0();
+    a_circuit_has_an_expectation_value_without_a_state();
     counts_from_elsewhere_have_an_expectation_value();
     a_key_given_twice_or_without_a_count_is_refused();
     an_observable_on_other_qubits_is_refused();

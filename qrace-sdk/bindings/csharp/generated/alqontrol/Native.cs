@@ -88,6 +88,9 @@ internal static unsafe class Native
     internal static extern int alq_get_counts_of_shots(nint @circuit, nint @measured, nint* @counts);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_get_expectation_value(nint @circuit, nint @observable, double* @value);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_get_expectation_value_of_counts(nint @counts, nint @observable, double* @value);
 
     [DllImport(Library, ExactSpelling = true)]

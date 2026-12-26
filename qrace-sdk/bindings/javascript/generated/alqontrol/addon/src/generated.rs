@@ -499,6 +499,7 @@ mod library {
         pub fn alq_format_qasm(qasm: *const c_char, formatted: *mut *mut c_char) -> i32;
         pub fn alq_free_string(text: *mut c_char);
         pub fn alq_get_counts_of_shots(circuit: *mut c_void, measured: *mut c_void, counts: *mut *mut c_void) -> i32;
+        pub fn alq_get_expectation_value(circuit: *mut c_void, observable: *mut c_void, value: *mut f64) -> i32;
         pub fn alq_get_expectation_value_of_counts(counts: *mut c_void, observable: *mut c_void, value: *mut f64) -> i32;
         pub fn alq_get_gradient(circuit: *mut c_void, names: *const *const c_char, name_count: usize, values: *const f64, value_count: usize, observable: *mut c_void, gradient: *mut *mut c_void) -> i32;
         pub fn alq_get_statevector(circuit: *mut c_void, statevector: *mut *mut c_void) -> i32;
@@ -1185,6 +1186,25 @@ fn call_alq_get_counts_of_shots(circuit: Option<Arc<Handle>>, measured: Option<A
     check(status)?;
     let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts");
     Ok(counts_read)
+}
+
+#[napi(js_name = "alqGetExpectationValue")]
+pub fn alq_get_expectation_value(circuit: Option<&NativeHandle>, observable: Option<&NativeHandle>) -> AsyncTask<LongCall<f64>> {
+    let circuit = share(circuit);
+    let observable = share(observable);
+    LongCall::start(move || call_alq_get_expectation_value(circuit, observable, true))
+}
+
+fn call_alq_get_expectation_value(circuit: Option<Arc<Handle>>, observable: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&circuit, "AlqQuantumCircuit"), (&observable, "AlqSparsePauliOp")], is_waiting)?;
+    let circuit_native = holds.get_pointer(&circuit);
+    let observable_native = holds.get_pointer(&observable);
+    let mut value_native: f64 = 0.0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_get_expectation_value(circuit_native, observable_native, &mut value_native) };
+    check(status)?;
+    let value_read = value_native;
+    Ok(value_read)
 }
 
 #[napi(js_name = "alqGetExpectationValueOfCounts")]

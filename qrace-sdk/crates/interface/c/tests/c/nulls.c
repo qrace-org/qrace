@@ -420,6 +420,9 @@ static void an_expectation_value_is_not_of_null_or_written_to_null(void) {
                              "observable"));
     CHECK(is_refused_as_null(alq_statevector_expectation_value(statevector, observable, NULL),
                              "value"));
+    CHECK(is_refused_as_null(alq_get_expectation_value(NULL, observable, &value), "circuit"));
+    CHECK(is_refused_as_null(alq_get_expectation_value(circuit, NULL, &value), "observable"));
+    CHECK(is_refused_as_null(alq_get_expectation_value(circuit, observable, NULL), "value"));
     CHECK(is_refused_as_null(alq_get_expectation_value_of_counts(NULL, observable, &value),
                              "counts"));
     CHECK(is_refused_as_null(alq_get_expectation_value_of_counts(counts, NULL, &value),

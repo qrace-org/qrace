@@ -192,9 +192,10 @@ reads both libraries.
 | `alq_sparse_pauli_op_from_list(labels, label_count, coefficients, coefficient_count, &observable)` | An [observable](./observables.md): the sum of Pauli strings, `labels[i]` times `coefficients[i]`. |
 | `alq_sparse_pauli_op_num_qubits(observable, &num_qubits)` | How many qubits the observable is on. |
 | `alq_sparse_pauli_op_get_term_count(observable, &count)`, `alq_sparse_pauli_op_get_term(observable, index, &term)` | Its Pauli strings, in the order they were given in, as `AlqPauliTerm`s: a `label` and a `coefficient`. |
-| `alq_sparse_pauli_op_copy(observable, &copy)` | An observable of its own that is the same: a gradient may be worked out with one while the other is used or freed. |
+| `alq_sparse_pauli_op_copy(observable, &copy)` | An observable of its own that is the same: a gradient or an expectation value may be worked out with one while the other is used or freed. |
 | `alq_sparse_pauli_op_free(observable)` | Frees an observable. |
 | `alq_statevector_expectation_value(statevector, observable, &value)` | What a state is expected to measure of an observable. |
+| `alq_get_expectation_value(circuit, observable, &value)` | What a circuit is expected to measure of an observable, with no state asked for: also for a [Clifford circuit](./observables.md#from-a-circuit) on up to 10,000 qubits. |
 | `alq_get_expectation_value_of_counts(counts, observable, &value)` | The mean of an observable of `I` and `Z` over the shots that were counted. |
 | `alq_get_gradient(circuit, names, name_count, values, value_count, observable, &gradient)` | How fast the expected value of an observable grows with each parameter, as an `AlqGradient`: its [gradient](./observables.md#gradients), where the parameter `names[i]` is `values[i]`. |
 | `alq_gradient_get_values(gradient, &values, &value_count)` | The numbers of the gradient, in the order of the circuit's parameters. |

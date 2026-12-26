@@ -296,6 +296,22 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Writes to `*value` what an observable is expected to measure of the state a circuit leaves: its
+    /// mean over many shots, exactly.
+    ///
+    /// The circuit is one that `alq_get_statevector` takes, or one of Clifford gates alone, as `h`, `s`
+    /// and `cx` are, on up to 10,000 qubits. The observable is on every qubit of the circuit.
+    /// </summary>
+    public static double GetExpectationValue(AlqQuantumCircuit? circuit, AlqSparsePauliOp? observable)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(circuit, observable);
+        double valueNative = default;
+        Check(Native.alq_get_expectation_value(uses.GetPointer(circuit), uses.GetPointer(observable), &valueNative));
+        return valueNative;
+    }
+
+    /// <summary>
     /// Writes to `*value` the mean of an observable over the shots that were counted.
     ///
     /// The observable is of `I` and `Z` only, since a count says what each qubit was and nothing of
@@ -1245,8 +1261,8 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
-    /// Makes an observable that is the same as another, and apart from it: a gradient may be worked
-    /// out with one on a thread while the other is used, or freed.
+    /// Makes an observable that is the same as another, and apart from it: a gradient or an
+    /// expectation value may be worked out with one on a thread while the other is used, or freed.
     ///
     /// On success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
     /// </summary>

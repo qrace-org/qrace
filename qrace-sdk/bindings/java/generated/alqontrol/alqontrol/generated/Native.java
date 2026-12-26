@@ -301,6 +301,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_get_expectation_value_handle = find("alq_get_expectation_value", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+    static int alq_get_expectation_value(MemorySegment circuit, MemorySegment observable, MemorySegment value) {
+        try {
+            return (int) alq_get_expectation_value_handle.invokeExact(circuit, observable, value);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_get_expectation_value_of_counts_handle = find("alq_get_expectation_value_of_counts", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
 
     static int alq_get_expectation_value_of_counts(MemorySegment counts, MemorySegment observable, MemorySegment value) {

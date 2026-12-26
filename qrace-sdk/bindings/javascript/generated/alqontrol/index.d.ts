@@ -427,6 +427,15 @@ export declare function formatQasm(qasm: string | null): string | null;
 export declare function getCountsOfShots(circuit: AlqQuantumCircuit | null, measured: AlqMeasuredBits | null): AlqCounts;
 
 /**
+ * Writes to `*value` what an observable is expected to measure of the state a circuit leaves: its
+ * mean over many shots, exactly.
+ *
+ * The circuit is one that `alq_get_statevector` takes, or one of Clifford gates alone, as `h`, `s`
+ * and `cx` are, on up to 10,000 qubits. The observable is on every qubit of the circuit.
+ */
+export declare function getExpectationValue(circuit: AlqQuantumCircuit | null, observable: AlqSparsePauliOp | null): Promise<number>;
+
+/**
  * Writes to `*value` the mean of an observable over the shots that were counted.
  *
  * The observable is of `I` and `Z` only, since a count says what each qubit was and nothing of
@@ -942,8 +951,8 @@ export declare function simulationResultGetSeed(result: AlqSimulationResult | nu
 export declare function simulationResultGetShots(result: AlqSimulationResult | null): bigint;
 
 /**
- * Makes an observable that is the same as another, and apart from it: a gradient may be worked
- * out with one on a thread while the other is used, or freed.
+ * Makes an observable that is the same as another, and apart from it: a gradient or an
+ * expectation value may be worked out with one on a thread while the other is used, or freed.
  *
  * On success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
  */

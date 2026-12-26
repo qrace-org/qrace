@@ -18,6 +18,7 @@ use std::ffi::{CString, c_char};
 use alqontrol::{Result, SparsePauliOp};
 
 use crate::arrays::{get_array, pair};
+use crate::circuit::AlqQuantumCircuit;
 use crate::counts::AlqCounts;
 use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, put, set};
@@ -71,8 +72,8 @@ pub unsafe extern "C" fn alq_sparse_pauli_op_from_list(
     }
 }
 
-/// Makes an observable that is the same as another, and apart from it: a gradient may be worked
-/// out with one on a thread while the other is used, or freed.
+/// Makes an observable that is the same as another, and apart from it: a gradient or an
+/// expectation value may be worked out with one on a thread while the other is used, or freed.
 ///
 /// On success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
 ///
@@ -193,6 +194,33 @@ pub unsafe extern "C" fn alq_statevector_expectation_value(
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(observable, "observable") }?;
         let mean = state.statevector.expectation_value(&handle.operator)?;
+        // SAFETY: as the caller guarantees.
+        unsafe { set(value, "value", mean) }
+    })
+}
+
+/// Writes to `*value` what an observable is expected to measure of the state a circuit leaves: its
+/// mean over many shots, exactly.
+///
+/// The circuit is one that `alq_get_statevector` takes, or one of Clifford gates alone, as `h`, `s`
+/// and `cx` are, on up to 10,000 qubits. The observable is on every qubit of the circuit.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit, `observable` a handle of an observable, and `value`
+/// must point to memory a double can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_get_expectation_value(
+    circuit: *const AlqQuantumCircuit,
+    observable: *const AlqSparsePauliOp,
+    value: *mut f64,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let circuit = unsafe { get(circuit, "circuit") }?;
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(observable, "observable") }?;
+        let mean = alqontrol::get_expectation_value(&circuit.circuit, &handle.operator)?;
         // SAFETY: as the caller guarantees.
         unsafe { set(value, "value", mean) }
     })
