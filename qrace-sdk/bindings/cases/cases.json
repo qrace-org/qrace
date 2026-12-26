@@ -266,5 +266,43 @@
     "combinations": [
       {"method": "compose", "qasm": "qubit[2] q; cx q[0], q[1];", "qubits": [1, 1]}
     ]
+  },
+  {
+    "name": "a circuit fitted to three qubits in a row",
+    "circuit": {"qubits": 3, "clbits": 0},
+    "calls": [
+      {"method": "ry", "params": [0.7], "qubits": [0]},
+      {"method": "cx", "qubits": [0, 1]},
+      {"method": "cx", "qubits": [0, 2]},
+      {"method": "cx", "qubits": [1, 2]},
+      {"method": "measure_all"}
+    ],
+    "run": {"shots": 200, "seed": 6},
+    "fit": {"num_qubits": 3, "coupling_map": [[0, 1], [1, 2]], "basis_gates": ["rx", "ry", "rz", "cz"]}
+  },
+  {
+    "name": "a circuit fitted with options",
+    "circuit": {"qubits": 3, "clbits": 0},
+    "calls": [
+      {"method": "ry", "params": [0.7], "qubits": [0]},
+      {"method": "cx", "qubits": [0, 1]},
+      {"method": "cx", "qubits": [0, 2]},
+      {"method": "cx", "qubits": [1, 2]},
+      {"method": "measure_all"}
+    ],
+    "run": {"shots": 200, "seed": 6},
+    "fit": {"num_qubits": 3, "coupling_map": [[0, 1], [1, 2]], "basis_gates": ["rx", "ry", "rz", "cz"], "optimization_level": 0, "initial_layout": [2, 0, 1], "should_reset_qubits": false}
+  },
+  {
+    "name": "a circuit with an if on a measurement, fitted to a device configuration",
+    "qasm": "qubit[2] q; bit[2] c; ry(1.0) q[1]; c[0] = measure q[1]; if (c[0]) { cx q[1], q[0]; } else { h q[0]; } c[1] = measure q[0];",
+    "is_drawn": false,
+    "run": {"shots": 300, "seed": 8},
+    "fit": {"device_config": "../../examples/device.json"}
+  },
+  {
+    "name": "a circuit a device has no room for",
+    "circuit": {"qubits": 3, "clbits": 0},
+    "fit": {"device_config": "../../examples/device.json"}
   }
 ]

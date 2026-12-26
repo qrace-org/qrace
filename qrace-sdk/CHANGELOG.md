@@ -10,7 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `bindings/javascript`: a package for Node, with types for TypeScript, that builds, draws and simulates circuits
-  with Qiskit's names, as `measureAll`. A JavaScript program had no way to call the library before.
+  with Qiskit's names, as `measureAll`, and fits them to a device. A JavaScript program had no way to call the
+  library before.
 - `alqontrol`: `transpile` fits a circuit with an `if` or a `switch` on what it measures. It was `Unsupported`
   before.
 - `alqontrol`: a circuit with an `if` or a `switch` on what it measures is evaluated, to a `Branch` with both

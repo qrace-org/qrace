@@ -37,6 +37,14 @@ export function checkNumber(value: unknown, name: string): number {
   return value;
 }
 
+/** True or false, and nothing that JavaScript takes for one of them. */
+export function checkBoolean(value: unknown, name: string): boolean {
+  if (typeof value !== 'boolean') {
+    throw refuse(`${name} must be true or false, not ${describe(value)}`);
+  }
+  return value;
+}
+
 /** A whole number from 0 that a number holds exactly: how many there are, or which one. */
 export function checkCount(value: unknown, name: string): number {
   if (!isSafeInteger(value) || value < 0) {

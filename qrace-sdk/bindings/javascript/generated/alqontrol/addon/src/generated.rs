@@ -2413,11 +2413,11 @@ fn call_alq_target_new(num_qubits: f64, couplings: Vec<AlqCoupling>, basis_gates
 }
 
 #[napi(js_name = "alqTranspile")]
-pub fn alq_transpile(circuit: Option<&NativeHandle>, target: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<NativeHandle> {
+pub fn alq_transpile(circuit: Option<&NativeHandle>, target: Option<&NativeHandle>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
     let circuit = share(circuit);
     let target = share(target);
     let options = share(options);
-    call_alq_transpile(circuit, target, options, false)
+    LongCall::start(move || call_alq_transpile(circuit, target, options, true))
 }
 
 fn call_alq_transpile(circuit: Option<Arc<Handle>>, target: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {

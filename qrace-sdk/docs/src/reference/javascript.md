@@ -1,7 +1,7 @@
 # JavaScript and TypeScript
 
-The package builds, draws and simulates circuits in Node, from JavaScript or TypeScript. Its names are Qiskit's in
-JavaScript's casing: `measure_all` is `measureAll`.
+The package builds, draws and simulates circuits in Node, and fits them to a device, from JavaScript or TypeScript.
+Its names are Qiskit's in JavaScript's casing: `measure_all` is `measureAll`.
 
 > `@placeholder/alqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
 
@@ -39,14 +39,14 @@ npm pack
 
 ## What gives a promise
 
-`simulate` and `getStatevector` may take long, so each gives a promise and runs on another thread: a server goes on
-answering meanwhile. Everything else gives its result at once.
+`simulate`, `getStatevector` and `transpile` may take long, so each gives a promise and runs on another thread: a
+server goes on answering meanwhile. Everything else gives its result at once.
 
 They run on the threads Node keeps for work of this kind, which reading a file uses too: there are 4, or as many as
 the environment variable `UV_THREADPOOL_SIZE` says when Node starts. While as many simulations run, a file read
 waits for one of them to end. A simulation cannot be stopped once it runs.
 
-A circuit is simulated as it is when the function is called. It may be added to, or closed, before the
+A circuit is taken as it is when the function is called. It may be added to, or closed, before the
 promise is kept.
 
 ## Circuits
@@ -124,6 +124,35 @@ console.log(state.expectationValue(observable));
 | `state.probabilitiesDict()` | A `Map` of the values that can be measured, for 20 qubits at most |
 | `state.expectationValue(observable)`, `getExpectationValueOfCounts(counts, observable)` | What an observable is expected to measure |
 
+## Fitting a circuit to a device
+
+```js
+import { QuantumCircuit, Target, transpile } from '@placeholder/alqontrol';
+
+const circuit = new QuantumCircuit(3);
+circuit.h(0);
+circuit.cx(0, 1);
+circuit.cx(0, 2);
+circuit.measureAll();
+
+const target = new Target(3, [[0, 1], [1, 2]], ['rx', 'ry', 'rz', 'cz']);
+const fitted = await transpile(circuit, target, { optimizationLevel: 3 });
+console.log(fitted.circuit.toQasm());
+console.log(fitted.initialLayout, fitted.finalLayout);
+```
+
+[Fitting a circuit to a device](transpiler.md) says what is done, and what is refused. In JavaScript it is:
+
+| | |
+|---|---|
+| `new Target(numQubits, couplingMap, basisGates)` | A device of qubits numbered from 0 |
+| `Target.fromDeviceConfig(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `target.qubits`, `target.couplingMap` | The numbers of its qubits, and the pairs of them a gate can be on |
+| `transpile(circuit, target, options)` | An object of the `circuit`, on hardware qubits, its `initialLayout` and its `finalLayout` |
+
+The options are `optimizationLevel`, from 0 to 3 and 2 if left out, `initialLayout`, a list of the target's qubits,
+and `shouldResetQubits`, which is `true` if left out.
+
 ## Errors
 
 What the library refuses is thrown as an `AlqontrolError`:
@@ -150,8 +179,8 @@ refused.
 
 ## Memory
 
-The library keeps circuits, states and observables outside JavaScript's own memory. Each is freed some time after
-nothing uses it, so a short program need not close any. Two are worth closing, with `close()` or with `using`, which
+The library keeps circuits, states, observables and targets outside JavaScript's own memory. Each is freed some time
+after nothing uses it, so a short program need not close any. Two are worth closing, with `close()` or with `using`, which
 needs TypeScript or Node 24:
 
 - **What a long loop makes.** Node frees what is no longer used only when the loop lets it do other work, at an

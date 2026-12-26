@@ -36,6 +36,7 @@ export interface Case {
   is_drawn?: boolean;
   drawings?: Drawing[];
   run?: Run;
+  fit?: Fit;
   counts?: [string, number][];
   histogram?: HistogramOptions;
   has_state?: boolean;
@@ -68,6 +69,17 @@ export interface Run {
   seed: number;
   max_qubits?: number;
   noise?: Noise;
+}
+
+/** A device, of its parts or from the file `device_config`, and how the circuit is fitted to it. */
+export interface Fit {
+  num_qubits?: number;
+  coupling_map?: [number, number][];
+  basis_gates?: string[];
+  device_config?: string;
+  optimization_level?: number;
+  initial_layout?: number[];
+  should_reset_qubits?: boolean;
 }
 
 export interface Noise {

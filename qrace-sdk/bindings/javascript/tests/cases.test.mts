@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
@@ -21,12 +22,15 @@ import {
   type Register,
   type SimulationOptions,
   SparsePauliOp,
+  Target,
+  type TranspileOptions,
   convertQasm2,
   drawHistogramSvg,
   formatQasm,
   getExpectationValueOfCounts,
   getStatevector,
   simulate,
+  transpile,
 } from '@placeholder/alqontrol';
 
 import {
@@ -34,6 +38,7 @@ import {
   type Case,
   type Combination,
   type Drawing,
+  type Fit,
   getCasesPath,
   type Noise,
   readCasesFile,
@@ -101,6 +106,7 @@ async function getOutcome(testCase: Case): Promise<Outcome> {
     ...measureSize(circuit),
     ...(testCase.run && (await runCircuit(circuit, testCase.run, testCase))),
     ...(testCase.has_state && (await describeState(circuit, testCase))),
+    ...(testCase.fit && { fitted: await fitCircuit(circuit, testCase.fit, testCase) }),
   };
 }
 
@@ -289,6 +295,44 @@ async function describeState(circuit: QuantumCircuit, testCase: Case): Promise<O
     outcome.expectation_value_of_state = state.expectationValue(observable);
   }
   return outcome;
+}
+
+/**
+ * What a circuit is once it is fitted. Its program is not in it: the last digits of its angles
+ * differ between processors.
+ */
+async function fitCircuit(circuit: QuantumCircuit, fit: Fit, testCase: Case): Promise<Outcome> {
+  const target = getTarget(fit);
+  const fitted = await transpile(circuit, target, getTranspileOptions(fit));
+  return {
+    qubits: target.qubits,
+    coupling_map: target.couplingMap,
+    initial_layout: fitted.initialLayout,
+    final_layout: fitted.finalLayout,
+    ...measureSize(fitted.circuit),
+    ...(testCase.run && (await runCircuit(fitted.circuit, testCase.run, testCase))),
+  };
+}
+
+function getTarget(fit: Fit): Target {
+  if (fit.device_config !== undefined) {
+    return Target.fromDeviceConfig(readFileSync(getCasesPath(fit.device_config), 'utf8'));
+  }
+  return new Target(fit.num_qubits!, fit.coupling_map!, fit.basis_gates!);
+}
+
+function getTranspileOptions(fit: Fit): TranspileOptions {
+  const options: TranspileOptions = {};
+  if (fit.optimization_level !== undefined) {
+    options.optimizationLevel = fit.optimization_level;
+  }
+  if (fit.initial_layout !== undefined) {
+    options.initialLayout = fit.initial_layout;
+  }
+  if (fit.should_reset_qubits !== undefined) {
+    options.shouldResetQubits = fit.should_reset_qubits;
+  }
+  return options;
 }
 
 function describeError(error: unknown): Outcome {

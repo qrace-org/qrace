@@ -869,7 +869,7 @@ export declare function targetNew(numQubits: number, couplings: AlqCoupling[], b
  * `alq_fitted_circuit_free`; on failure it is null. A circuit the device has no room for is
  * `ALQ_INVALID_INPUT`.
  */
-export declare function transpile(circuit: AlqQuantumCircuit | null, target: AlqTarget | null, options: AlqTranspileOptions | null): AlqFittedCircuit;
+export declare function transpile(circuit: AlqQuantumCircuit | null, target: AlqTarget | null, options: AlqTranspileOptions | null): Promise<AlqFittedCircuit>;
 
 /**
  * Makes the options a circuit is fitted with unless told otherwise: optimization level 2, a

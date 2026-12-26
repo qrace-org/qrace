@@ -53,6 +53,8 @@ pub struct Case {
     #[serde(default)]
     pub drawings: Vec<Drawing>,
     pub run: Option<Run>,
+    /// How the circuit is fitted to a device. What it is then is run too, if the circuit is.
+    pub fit: Option<Fit>,
     /// Counts that are not from a simulation, each with its key.
     #[serde(default)]
     pub counts: Vec<(String, u64)>,
@@ -117,6 +119,23 @@ pub struct Run {
     pub max_qubits: Option<usize>,
     #[serde(default)]
     pub noise: Noise,
+}
+
+/// A device, of its parts or from the file `device_config`, seen from `bindings/cases`, and the
+/// options that are not left to the library.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fit {
+    #[serde(default)]
+    pub num_qubits: usize,
+    #[serde(default)]
+    pub coupling_map: Vec<(usize, usize)>,
+    #[serde(default)]
+    pub basis_gates: Vec<String>,
+    pub device_config: Option<String>,
+    pub optimization_level: Option<u8>,
+    pub initial_layout: Option<Vec<usize>>,
+    pub should_reset_qubits: Option<bool>,
 }
 
 #[derive(Deserialize, Default)]

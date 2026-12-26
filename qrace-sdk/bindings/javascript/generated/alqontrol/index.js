@@ -814,9 +814,9 @@ function targetNew(numQubits, couplings, basisGates) {
   }
 }
 
-function transpile(circuit, target, options) {
+async function transpile(circuit, target, options) {
   try {
-    return new AlqFittedCircuit(addon.alqTranspile(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(target, AlqTarget, 'target'), unwrap(options, AlqTranspileOptions, 'options')));
+    return new AlqFittedCircuit(await addon.alqTranspile(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(target, AlqTarget, 'target'), unwrap(options, AlqTranspileOptions, 'options')));
   } catch (error) {
     throw convert(error);
   }

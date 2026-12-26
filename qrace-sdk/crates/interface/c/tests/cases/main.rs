@@ -21,13 +21,13 @@ use std::iter::zip;
 
 use alqontrol::{
     Counts, DrawOptions, Error, ErrorKind, HistogramOptions, NoiseModel, QuantumCircuit, Register,
-    Relaxation, Result, SimulationOptions, SparsePauliOp, SvgOptions, Theme, convert_qasm2, draw,
-    draw_histogram_svg, draw_svg, format_qasm, get_expectation_value_of_counts, get_statevector,
-    simulate,
+    Relaxation, Result, SimulationOptions, SparsePauliOp, SvgOptions, Target, Theme,
+    TranspileOptions, convert_qasm2, draw, draw_histogram_svg, draw_svg, format_qasm,
+    get_expectation_value_of_counts, get_statevector, simulate, transpile,
 };
 use serde_json::{Map, Value, json};
 
-use case::{Call, Case, Chart, Combination, Drawing, Noise, Run, get_cases_dir, read_cases};
+use case::{Call, Case, Chart, Combination, Drawing, Fit, Noise, Run, get_cases_dir, read_cases};
 
 /// Set to any value to write what is expected instead of checking it.
 const UPDATE_VARIABLE: &str = "ALQONTROL_UPDATE_CASES";
@@ -105,6 +105,9 @@ fn get_outcome(case: &Case) -> Result<Map<String, Value>> {
     }
     if case.has_state {
         describe_state(&circuit, case, &mut outcome)?;
+    }
+    if let Some(fit) = &case.fit {
+        insert(&mut outcome, "fitted", fit_circuit(&circuit, fit, case)?);
     }
     Ok(outcome)
 }
@@ -397,6 +400,42 @@ fn describe_state(
         insert(outcome, "expectation_value_of_state", json!(value));
     }
     Ok(())
+}
+
+/// What a circuit is once it is fitted. Its program is not in it: the last digits of its angles
+/// differ between processors.
+fn fit_circuit(circuit: &QuantumCircuit, fit: &Fit, case: &Case) -> Result<Value> {
+    let target = get_target(fit)?;
+    let fitted = transpile(circuit, &target, &get_transpile_options(fit))?;
+    let mut outcome = Map::new();
+    insert(&mut outcome, "qubits", json!(target.qubits));
+    insert(&mut outcome, "coupling_map", json!(target.coupling_map));
+    insert(&mut outcome, "initial_layout", json!(fitted.initial_layout));
+    insert(&mut outcome, "final_layout", json!(fitted.final_layout));
+    measure_size(&fitted.circuit, &mut outcome)?;
+    if let Some(run) = &case.run {
+        run_circuit(&fitted.circuit, run, case, &mut outcome)?;
+    }
+    Ok(Value::Object(outcome))
+}
+
+fn get_target(fit: &Fit) -> Result<Target> {
+    if let Some(name) = &fit.device_config {
+        return Target::from_device_config(
+            &fs::read_to_string(get_cases_dir().join(name)).unwrap(),
+        );
+    }
+    let basis_gates: Vec<&str> = fit.basis_gates.iter().map(String::as_str).collect();
+    Ok(Target::new(fit.num_qubits, &fit.coupling_map, &basis_gates))
+}
+
+fn get_transpile_options(fit: &Fit) -> TranspileOptions {
+    let default = TranspileOptions::default();
+    TranspileOptions {
+        optimization_level: fit.optimization_level.unwrap_or(default.optimization_level),
+        initial_layout: fit.initial_layout.clone(),
+        should_reset_qubits: (fit.should_reset_qubits).unwrap_or(default.should_reset_qubits),
+    }
 }
 
 /// An error as a wrapper gives it: by its kind in words, and 0 for no line.

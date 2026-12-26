@@ -2587,7 +2587,7 @@
     {
       "name": "alq_transpile",
       "docs": "Fits a circuit to a device: gives one that does the same, but for a phase of the whole state,\nwith the gates of the device only, on qubits it couples.\n\n`options` is null, or how it is fitted. On success `*fitted` is a handle to free with\n`alq_fitted_circuit_free`; on failure it is null. A circuit the device has no room for is\n`ALQ_INVALID_INPUT`.",
-      "is_long": false,
+      "is_long": true,
       "returns": "status",
       "parameters": [
         {
