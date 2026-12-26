@@ -20,6 +20,8 @@
 
 mod code;
 mod csharp;
+mod java;
+mod layout;
 mod names;
 mod plan;
 
@@ -30,10 +32,12 @@ use crate::files::GeneratedFile;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Language {
     CSharp,
+    Java,
 }
 
 /// Every language, with the name its folder under `bindings/` has.
-pub const LANGUAGES: [(Language, &str); 1] = [(Language::CSharp, "csharp")];
+pub const LANGUAGES: [(Language, &str); 2] =
+    [(Language::CSharp, "csharp"), (Language::Java, "java")];
 
 /// The language whose folder under `bindings/` has that name.
 pub fn find_language(name: &str) -> Option<Language> {
@@ -46,6 +50,7 @@ pub fn find_language(name: &str) -> Option<Language> {
 pub fn generate(abi: &Abi, language: Language) -> Result<Vec<GeneratedFile>> {
     match language {
         Language::CSharp => csharp::generate(abi),
+        Language::Java => java::generate(abi),
     }
 }
 

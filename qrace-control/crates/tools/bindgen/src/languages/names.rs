@@ -44,6 +44,12 @@ pub fn to_camel_case(words: &[String]) -> String {
     name
 }
 
+/// `REL_TIME`.
+pub fn to_upper_snake_case(words: &[String]) -> String {
+    let upper: Vec<String> = words.iter().map(|word| word.to_uppercase()).collect();
+    upper.join("_")
+}
+
 /// Fails if a type the layer adds of its own has the name of a type of the ABI.
 pub fn check_own_names(abi: &Abi, own_names: &[String]) -> Result<()> {
     let handles = abi.handles.iter().map(|handle| &handle.name);

@@ -16,6 +16,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The generator's second stage writes the low layer of a wrapper from `abi.json`, first for C#: P/Invoke
   declarations under records, handles that close themselves and an exception with the kind, line and column
   of a failure, in `bindings/csharp/generated`. Before, C# had no way to call the library.
+- The generator writes the low layer for Java 22 or later, in `bindings/java/generated`: the functions called
+  through Java's foreign function and memory API, under records, handles that are `AutoCloseable` and an
+  exception with the kind, line and column of a failure. Before, Java had no way to call the library.
 - An image with the compiler and package tool of every language a wrapper is written in, each at one version:
   `tools/toolchains/Dockerfile`, built and used with `tools/toolchains/image.sh`. Before, testing a wrapper
   meant installing its language by hand, and .NET, R and a JDK of 22 or later were on no developer's machine.

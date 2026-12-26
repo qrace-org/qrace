@@ -177,8 +177,9 @@ Every language keeps the same rules:
 - **The version** of the library the layer was generated from is a constant, as the C ABIs have no
   function for it.
 
-Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RFQ_INVALID_INPUT` is
-`RfqStatus.InvalidInput`. The variants of an enum lose the words they all start with.
+Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C# and `RfqApi.qasmParse` in
+Java, `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` and `RfqStatus.INVALID_INPUT`. The variants
+of an enum lose the words they all start with.
 
 ### C\#
 
@@ -208,11 +209,43 @@ tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi -p rfqontro
 tools/toolchains/image.sh run dotnet run --project bindings/csharp/tests
 ```
 
+### Java
+
+For Java 22 or later, through its foreign function and memory API, with no library but Java's
+own. The package is `<name>.generated`, in the folders of that name: `rfqontrol.generated`,
+`rfqontrol.twin.generated`. `Native` holds the library and a method for each function as C
+declares it; over it there is a record for each struct, which reads and writes itself at the
+offsets C has its fields at, an enum for each enum, a class for each handle, and `<Prefix>Api`
+with a static method for each function, which throw `<Prefix>Exception`. A handle is
+`AutoCloseable`, so `try` closes it, and a `Cleaner` frees one nobody closed.
+
+Java has no unsigned numbers, so a `uint8_t` or `uint16_t` is an `int` and a `uint32_t` a `long`,
+and a value that does not fit is refused; a `uint64_t` or `size_t` is a `long`. A record holds its
+arrays as arrays, so two records with equal arrays are not `equals`.
+
+```java
+try (RfqSchedule schedule = RfqApi.convertToSchedule(program, null)) {
+    RfqApi.qasmParse("qubit q;\n\n  ¤");
+} catch (RfqException error) {
+    System.out.println(error.kind() + " at " + error.line() + ":" + error.column());
+}
+```
+
+The library is the one of its name that the system finds, or the file the system property
+`<name>.library` names: `-Drfqontrol.library=/opt/lib/librfqontrol_ffi.so`. Java asks that
+native access be allowed, with `--enable-native-access`. Its test is `bindings/java/tests`, which
+compiles the layer with every warning an error:
+
+```sh
+tools/toolchains/image.sh run bindings/java/tests/run.sh
+```
+
 ### What a layer does not do yet
 
 A parameter that is an enum's value passed as a `uint32_t`, as the gate of `rfq_operation_gate`,
 stays a number: the source does not say which enum it is. An array of enums or of handles is
-refused when a language is written, as no ABI has one yet.
+refused when a language is written, as no ABI has one yet; so is, in Java, a handle inside a
+struct.
 
 ## Adding a language
 
@@ -221,7 +254,8 @@ A language is a folder in `crates/tools/bindgen/src/languages`, with one functio
 
 1. Add the folder, with `pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>>` in its
    `mod.rs`. `names.rs` has the words of a name in each case, `plan.rs` what a function takes and
-   returns, `code.rs` the indenting of what is written. What the language's runtime needs and no
+   returns, `code.rs` the indenting of what is written, `layout.rs` where C puts the fields of a
+   struct. What the language's runtime needs and no
    ABI changes, such as the base class of handles, is a file of that language beside the Rust,
    included as text.
 2. Add the language to `Language` and `LANGUAGES` in `languages/mod.rs`, with the name of its

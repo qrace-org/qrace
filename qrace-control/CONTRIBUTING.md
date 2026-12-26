@@ -51,6 +51,7 @@ tools/toolchains/image.sh build
 tools/toolchains/image.sh run toolchain-versions
 tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
 tools/toolchains/image.sh run dotnet run --project bindings/csharp/tests
+tools/toolchains/image.sh run bindings/java/tests/run.sh
 ```
 
 A command runs as you, with the repository mounted. Cargo builds into `target/toolchains` there, apart from

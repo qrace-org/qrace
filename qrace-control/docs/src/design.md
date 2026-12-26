@@ -201,7 +201,7 @@ void rfq_qblox_close(RfqQbloxCluster *cluster);
   hand in the language's own idiom. The [wrapper generator](reference/bindgen.md) reads the source of a C
   ABI and writes what it is to `abi.json`, beside the crate's `Cargo.toml`: its functions, handles, structs
   and enums, and who frees what. From that it writes each language's low layer to
-  `bindings/<language>/generated`: so far C#, in `bindings/csharp`. It serves any library whose C ABI keeps
+  `bindings/<language>/generated`: so far C#, in `bindings/csharp`, and Java, in `bindings/java`. It serves any library whose C ABI keeps
   to the same conventions, so alqontrol and `rfqontrol-tuner` use it too.
 
 A wrapper adds its language's idioms (exceptions or error values, native arrays) and no behaviour.

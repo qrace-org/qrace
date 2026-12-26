@@ -41,6 +41,7 @@ internal static class Program
             ("a handle is used, closed early, and refused after", AHandleIsClosedEarly),
             ("a handle nobody closes is freed by the collector", AHandleIsFreedByTheCollector),
             ("structs cross both ways with their arrays", StructsCrossBothWays),
+            ("a struct is passed by value", AStructIsPassedByValue),
             ("the twin's chip is made of values and read back", TheTwinsChipIsReadBack),
         };
         var failures = 0;
@@ -156,6 +157,18 @@ internal static class Program
 
         using var numbers = RfqApi.QbloxJoinBits([result], "c");
         Assert(RfqApi.NumbersGet(numbers).SequenceEqual(new ulong[] { 1, 0 }), "the bits of c");
+    }
+
+    private static void AStructIsPassedByValue()
+    {
+        var amplitude = new RfqComplex { Re = 0.4375, Im = -0.15625 };
+        using var builder = RfqApi.ScheduleBuilderNew("pulse", 1);
+        using var pulse = RfqApi.OperationSquarePulse(amplitude, 2e-8, "q0:mw", null, 0.0);
+        RfqApi.ScheduleBuilderAdd(builder, pulse, null, []);
+        using var schedule = RfqApi.ScheduleBuilderBuild(builder);
+
+        var json = RfqApi.ScheduleToJson(schedule) ?? "";
+        Assert(json.Contains("0.4375") && json.Contains("-0.15625"), json);
     }
 
     private static void TheTwinsChipIsReadBack()
