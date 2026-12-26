@@ -13,6 +13,7 @@
 //! The state of the qubits of a circuit: an amplitude for each value they can be measured as.
 
 mod kernels;
+mod threads;
 
 use alqontrol_evaluator::{Gate, Matrix, Operation};
 use num_complex::Complex64;

@@ -26,7 +26,8 @@ const MISSING_PROGRAM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/qasm/n
 
 thread_local! {
     /// How many blocks of memory this thread has allocated and not freed. The library works
-    /// on the thread that calls it, so what the test's thread holds is what the library holds.
+    /// on the thread that calls it, but for a large state, so what the test's thread holds is
+    /// what the library holds.
     static LIVE_BLOCKS: Cell<isize> = const { Cell::new(0) };
 }
 

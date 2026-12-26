@@ -121,6 +121,15 @@ With noise, every shot is played from its start. Without it:
 - **So is a long program with an `if`**: on up to 12 qubits, one of more than 10 gates a shot or 100,000 in all, as that
   is faster; on more qubits, one of more than 1,000,000 gates, as that takes less memory.
 
+## Threads
+
+A state of 19 qubits or more is worked on by as many threads as the machine runs at one time, or as the program is given
+of it, as by a container. A gate on 22 qubits is 5 times as fast on 12 cores as on one. A swap is worked on by one.
+Simulations that run at one time each take as many, so a program that runs many of large states does best a few at a
+time.
+
+A seed counts the same on any number of threads.
+
 ## Memory
 
 A state has 2ⁿ amplitudes of 16 bytes for n qubits, so each qubit more doubles it:

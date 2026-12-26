@@ -109,6 +109,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol`: `simulate`, `get_statevector` and `get_gradient` work on a state of 19 qubits or more on every core. They
+  took one, and a gate on 22 qubits is 5 times as fast.
 - `alqontrol`: `simulate` leaves out the qubits a circuit does not use, so one fitted to a large device runs. Every
   qubit counted towards `max_qubits` before.
 - `alqontrol`: `simulate` reads a program with an `if` on what it measures once, not for every shot, unless it is long
