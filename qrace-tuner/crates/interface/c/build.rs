@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+/// Names the macOS shared library so that it is found through the caller's run path, wherever Cargo built
+/// it: rustc would name it by the folder it was linked in.
 fn main() {
-    // A shared library found through the caller's run path, wherever Cargo built it: rustc would name it
-    // by the folder it was linked in.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!(
             "cargo:rustc-cdylib-link-arg=-Wl,-install_name,@rpath/librfqontrol_tuner_ffi.dylib"

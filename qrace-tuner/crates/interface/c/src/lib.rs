@@ -280,69 +280,6 @@ pub unsafe extern "C" fn rfq_tuner_run_nodes(
     })
 }
 
-/// Tells `on_progress`, if not null, of `progress`.
-///
-/// # Safety
-///
-/// `on_progress` is null or a function that may be called with `context`.
-unsafe fn report(progress: Progress<'_>, on_progress: RfqTunerProgress, context: *mut c_void) {
-    let Some(on_progress) = on_progress else {
-        return;
-    };
-    let (kind, node, elements, run) = get_event_parts(progress);
-    // A name that holds a zero byte cannot be told: no session takes one.
-    let (Ok(node), Ok(elements)) = (CString::new(node), get_c_strings(&elements)) else {
-        return;
-    };
-    let pointers: Vec<*const c_char> = elements.iter().map(|element| element.as_ptr()).collect();
-    let run = match run {
-        Some(Ok(run)) => Some(run),
-        Some(Err(_)) => return,
-        None => None,
-    };
-    let event = RfqTunerEvent {
-        kind,
-        node: node.as_ptr(),
-        elements: get_start(&pointers),
-        element_count: pointers.len(),
-        run: match &run {
-            Some(run) => run as *const RfqTunerRun,
-            None => ptr::null(),
-        },
-    };
-    // SAFETY: the caller guarantees `on_progress` may be called with `context`; `event` outlives the call.
-    unsafe { on_progress(&event, context) };
-}
-
-/// An event's kind, node, elements and, once the node has ended, its run.
-// `'a`: the node's name is borrowed from `progress`, not copied.
-type EventParts<'a> = (
-    RfqTunerEventKind,
-    &'a str,
-    Vec<String>,
-    Option<Result<RfqTunerRun, Error>>,
-);
-
-fn get_event_parts(progress: Progress<'_>) -> EventParts<'_> {
-    match progress {
-        Progress::Started { node, elements } => (
-            RfqTunerEventKind::RFQ_TUNER_STARTED,
-            node,
-            elements.to_vec(),
-            None,
-        ),
-        Progress::Finished { node, run } => {
-            let elements = run.fits.keys().cloned().collect();
-            (
-                RfqTunerEventKind::RFQ_TUNER_FINISHED,
-                node,
-                elements,
-                Some(RfqTunerRun::new(node, run)),
-            )
-        }
-    }
-}
-
 /// Runs one node for every qubit, or every coupler, calibrated or not, and gives its run: each element's
 /// fits or failure, and its dataset. The run is the caller's, to free with `rfq_tuner_run_free`.
 ///
@@ -460,6 +397,8 @@ unsafe fn get_session_config(config: &RfqTunerSessionConfig) -> Result<SessionCo
     }
 }
 
+/// The address of each cluster, by its name.
+///
 /// # Safety
 ///
 /// `clusters` is null or points to `count` clusters whose strings are null or zero-terminated.
@@ -490,6 +429,8 @@ unsafe fn get_clusters(
     Ok(addresses)
 }
 
+/// What each node named runs after.
+///
 /// # Safety
 ///
 /// `dependencies` is null or points to `count` dependencies whose strings are null or zero-terminated, and
@@ -518,9 +459,71 @@ unsafe fn get_dependencies(
     Ok(depends_on)
 }
 
-// Runs `action`, and turns what came of it into a status. `impl FnOnce` is any closure that is run once.
-// A Rust panic may not unwind into C, so it is caught here; `AssertUnwindSafe` says that what it may have
-// left part-way is safe to use after.
+/// Tells `on_progress`, if not null, of `progress`.
+///
+/// # Safety
+///
+/// `on_progress` is null or a function that may be called with `context`.
+unsafe fn report(progress: Progress<'_>, on_progress: RfqTunerProgress, context: *mut c_void) {
+    let Some(on_progress) = on_progress else {
+        return;
+    };
+    let parts = get_event_parts(progress);
+    // A name that holds a zero byte cannot be told: no session takes one.
+    let (Ok(node), Ok(elements)) = (CString::new(parts.node), get_c_strings(&parts.elements))
+    else {
+        return;
+    };
+    let pointers: Vec<*const c_char> = elements.iter().map(|element| element.as_ptr()).collect();
+    let run = match parts.run {
+        Some(Ok(run)) => Some(run),
+        Some(Err(_)) => return,
+        None => None,
+    };
+    let event = RfqTunerEvent {
+        kind: parts.kind,
+        node: node.as_ptr(),
+        elements: get_start(&pointers),
+        element_count: pointers.len(),
+        run: match &run {
+            Some(run) => run as *const RfqTunerRun,
+            None => ptr::null(),
+        },
+    };
+    // SAFETY: the caller guarantees `on_progress` may be called with `context`; `event` outlives the call.
+    unsafe { on_progress(&event, context) };
+}
+
+/// What an event tells of: its kind, node, elements and, once the node has ended, its run.
+// `'a`: the node's name is borrowed from the progress, not copied.
+struct EventParts<'a> {
+    kind: RfqTunerEventKind,
+    node: &'a str,
+    elements: Vec<String>,
+    run: Option<Result<RfqTunerRun, Error>>,
+}
+
+/// Takes `progress` apart into what an event tells of.
+fn get_event_parts(progress: Progress<'_>) -> EventParts<'_> {
+    match progress {
+        Progress::Started { node, elements } => EventParts {
+            kind: RfqTunerEventKind::RFQ_TUNER_STARTED,
+            node,
+            elements: elements.to_vec(),
+            run: None,
+        },
+        Progress::Finished { node, run } => EventParts {
+            kind: RfqTunerEventKind::RFQ_TUNER_FINISHED,
+            node,
+            elements: run.fits.keys().cloned().collect(),
+            run: Some(RfqTunerRun::new(node, run)),
+        },
+    }
+}
+
+/// Runs `action`, and turns what came of it into a status.
+// `impl FnOnce` is any closure that is run once. A Rust panic may not unwind into C, so it is caught here;
+// `AssertUnwindSafe` says that what it may have left part-way is safe to use after.
 pub(crate) fn run(action: impl FnOnce() -> Result<(), Error>) -> RfqTunerStatus {
     match catch_unwind(AssertUnwindSafe(action)) {
         Ok(Ok(())) => RfqTunerStatus::RFQ_TUNER_OK,
@@ -535,6 +538,7 @@ pub(crate) fn run(action: impl FnOnce() -> Result<(), Error>) -> RfqTunerStatus 
     }
 }
 
+/// The status that stands for an error of `kind`.
 pub(crate) fn get_status(kind: ErrorKind) -> RfqTunerStatus {
     match kind {
         ErrorKind::Connection => RfqTunerStatus::RFQ_TUNER_CONNECTION_ERROR,
@@ -550,12 +554,14 @@ pub(crate) fn get_status(kind: ErrorKind) -> RfqTunerStatus {
     }
 }
 
+/// Keeps `message` for `rfq_tuner_last_error_message` on this thread.
 fn set_last_error_message(message: &str) {
     // C strings end at the first zero byte, so a message cannot hold one.
     let message = CString::new(message.replace('\0', " ")).unwrap_or_default();
     LAST_ERROR_MESSAGE.with(|last| *last.borrow_mut() = message);
 }
 
+/// The error of a null pointer passed as `name`.
 pub(crate) fn get_null_error(name: &str) -> Error {
     Error::invalid_input(format!("'{name}' is null"))
 }
@@ -624,6 +630,8 @@ pub(crate) unsafe fn write<T>(output: *mut T, name: &str, value: T) -> Result<()
     Ok(())
 }
 
+/// A string the caller passes.
+///
 /// # Safety
 ///
 /// `text` is null or a zero-terminated string that outlives `'a`.
@@ -648,9 +656,10 @@ pub(crate) unsafe fn get_optional_text<'a>(
     }
     // SAFETY: `text` is not null, and the caller guarantees it is a zero-terminated string.
     let text = unsafe { CStr::from_ptr(text) };
-    text.to_str()
-        .map(Some)
-        .map_err(|_| Error::invalid_input(format!("'{name}' is not UTF-8 text")))
+    match text.to_str() {
+        Ok(text) => Ok(Some(text)),
+        Err(_) => Err(Error::invalid_input(format!("'{name}' is not UTF-8 text"))),
+    }
 }
 
 /// The items of an array the caller passes: none if it is null with a count of 0.
@@ -700,6 +709,8 @@ pub(crate) unsafe fn clear_output<T>(output: *mut *mut T, name: &str) -> Result<
     unsafe { write(output, name, ptr::null_mut()) }
 }
 
+/// Writes `text` to `*output` as a C string the caller owns.
+///
 /// # Safety
 ///
 /// `output` is null or can be written to.
@@ -718,6 +729,7 @@ pub(crate) fn get_c_string(text: &str) -> Result<CString, Error> {
     CString::new(text).map_err(|_| Error::invalid_input(format!("{text:?} holds a zero byte")))
 }
 
+/// Each of `texts` as `get_c_string` gives it.
 pub(crate) fn get_c_strings(texts: &[String]) -> Result<Vec<CString>, Error> {
     texts.iter().map(|text| get_c_string(text)).collect()
 }
@@ -748,6 +760,7 @@ fn lock(handle: &RfqTunerSession) -> Result<Held<'_>, Error> {
     Ok(Held { session, handle })
 }
 
+/// The thread in a call on the session, locked while it is read or set.
 // A `MutexGuard` holds the lock until it is dropped; `'_` ties it to `handle`.
 fn get_holder(handle: &RfqTunerSession) -> MutexGuard<'_, Option<ThreadId>> {
     (handle.holder.lock()).unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -764,18 +777,21 @@ struct Held<'a> {
 impl Deref for Held<'_> {
     type Target = Session;
 
+    /// The session held.
     fn deref(&self) -> &Session {
         &self.session
     }
 }
 
 impl DerefMut for Held<'_> {
+    /// The session held, to change.
     fn deref_mut(&mut self) -> &mut Session {
         &mut self.session
     }
 }
 
 impl Drop for Held<'_> {
+    /// Lets the next call have the session.
     fn drop(&mut self) {
         *get_holder(self.handle) = None;
     }

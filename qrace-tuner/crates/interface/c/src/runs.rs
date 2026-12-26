@@ -77,13 +77,14 @@ pub struct RfqTunerDataset {
     variables: Vec<VariableEntry>,
 }
 
+/// An axis of a dataset, with what C is given pointers into.
 struct AxisEntry {
     name: CString,
     values: Vec<f64>,
     attributes: CString,
 }
 
-// C is given pointers into these, so each is kept here for as long as the dataset is.
+/// A variable of a dataset, with what C is given pointers into.
 struct VariableEntry {
     name: CString,
     /// The names of its axes, which `axis_names` points to.
@@ -119,101 +120,6 @@ pub struct RfqTunerVariable {
     pub length: usize,
     /// Its attributes, a JSON object.
     pub attributes: *const c_char,
-}
-
-impl RfqTunerRun {
-    pub(crate) fn new(node: &str, run: &NodeRun) -> Result<Self, Error> {
-        let mut outcomes = Vec::new();
-        for (element, result) in &run.fits {
-            outcomes.push(Outcome::new(element, result)?);
-        }
-        Ok(Self {
-            node: get_c_string(node)?,
-            outcomes,
-            dataset: RfqTunerDataset::new(run.dataset.clone())?,
-        })
-    }
-}
-
-impl Outcome {
-    fn new(element: &str, result: &Result<Fits, Error>) -> Result<Self, Error> {
-        let element = get_c_string(element)?;
-        Ok(match result {
-            Ok(fits) => Self {
-                element,
-                status: RfqTunerStatus::RFQ_TUNER_OK,
-                message: None,
-                fits: Some(RfqTunerFits::new(fits)?),
-            },
-            Err(error) => Self {
-                element,
-                status: get_status(error.kind),
-                message: Some(get_c_string(&error.to_string().replace('\0', " "))?),
-                fits: None,
-            },
-        })
-    }
-}
-
-impl RfqTunerFits {
-    fn new(fits: &Fits) -> Result<Self, Error> {
-        let fits = (fits.iter())
-            .map(|(name, fit)| Ok((get_c_string(name)?, *fit)))
-            .collect::<Result<_, Error>>()?;
-        Ok(Self { fits })
-    }
-}
-
-impl RfqTunerDataset {
-    fn new(dataset: Dataset) -> Result<Self, Error> {
-        let mut axes = Vec::new();
-        for (name, axis) in &dataset.axes {
-            axes.push(AxisEntry::new(name, axis)?);
-        }
-        let mut variables = Vec::new();
-        for (name, variable) in &dataset.variables {
-            variables.push(VariableEntry::new(name, variable)?);
-        }
-        Ok(Self {
-            attributes: get_attributes(&dataset.attributes)?,
-            dataset,
-            axes,
-            variables,
-        })
-    }
-}
-
-impl AxisEntry {
-    fn new(name: &str, axis: &Axis) -> Result<Self, Error> {
-        Ok(Self {
-            name: get_c_string(name)?,
-            values: axis.values.clone(),
-            attributes: get_attributes(&axis.attributes)?,
-        })
-    }
-}
-
-impl VariableEntry {
-    fn new(name: &str, variable: &Variable) -> Result<Self, Error> {
-        let axes = get_c_strings(&variable.axes)?;
-        // C reads the real and the imaginary parts as two arrays.
-        let (real, imaginary) = match &variable.values {
-            Values::Real(values) => (values.clone(), Vec::new()),
-            Values::Complex(values) => (
-                values.iter().map(|value| value.re).collect(),
-                values.iter().map(|value| value.im).collect(),
-            ),
-        };
-        Ok(Self {
-            name: get_c_string(name)?,
-            // The pointers stay good as `axes` moves into `_axes`: each string is on the heap, and stays.
-            axis_names: axes.iter().map(|axis| axis.as_ptr()).collect(),
-            _axes: axes,
-            real,
-            imaginary,
-            attributes: get_attributes(&variable.attributes)?,
-        })
-    }
 }
 
 /// Writes to `*node` the name of the node that ran. It is valid until the run is freed.
@@ -264,20 +170,8 @@ pub unsafe extern "C" fn rfq_tuner_run_get(
         // SAFETY: as the caller guarantees.
         let run = unsafe { get(run, "run") }?;
         let entry = get_entry(&run.outcomes, index, "the run")?;
-        let written = RfqTunerOutcome {
-            element: entry.element.as_ptr(),
-            status: entry.status,
-            message: match &entry.message {
-                Some(message) => message.as_ptr(),
-                None => std::ptr::null(),
-            },
-            fits: match &entry.fits {
-                Some(fits) => fits as *const RfqTunerFits,
-                None => std::ptr::null(),
-            },
-        };
         // SAFETY: as the caller guarantees.
-        unsafe { write(outcome, "outcome", written) }
+        unsafe { write(outcome, "outcome", entry.get_c_outcome()) }
     })
 }
 
@@ -522,6 +416,123 @@ pub unsafe extern "C" fn rfq_tuner_analyse(
     }
 }
 
+impl RfqTunerRun {
+    /// The handle of what `node` found and measured.
+    pub(crate) fn new(node: &str, run: &NodeRun) -> Result<Self, Error> {
+        let mut outcomes = Vec::new();
+        for (element, result) in &run.fits {
+            outcomes.push(Outcome::new(element, result)?);
+        }
+        Ok(Self {
+            node: get_c_string(node)?,
+            outcomes,
+            dataset: RfqTunerDataset::new(run.dataset.clone())?,
+        })
+    }
+}
+
+impl Outcome {
+    /// The handle's copy of one element's result.
+    fn new(element: &str, result: &Result<Fits, Error>) -> Result<Self, Error> {
+        let element = get_c_string(element)?;
+        Ok(match result {
+            Ok(fits) => Self {
+                element,
+                status: RfqTunerStatus::RFQ_TUNER_OK,
+                message: None,
+                fits: Some(RfqTunerFits::new(fits)?),
+            },
+            Err(error) => Self {
+                element,
+                status: get_status(error.kind),
+                message: Some(get_c_string(&error.to_string().replace('\0', " "))?),
+                fits: None,
+            },
+        })
+    }
+
+    /// What C reads of the element, pointing into this.
+    fn get_c_outcome(&self) -> RfqTunerOutcome {
+        RfqTunerOutcome {
+            element: self.element.as_ptr(),
+            status: self.status,
+            message: match &self.message {
+                Some(message) => message.as_ptr(),
+                None => std::ptr::null(),
+            },
+            fits: match &self.fits {
+                Some(fits) => fits as *const RfqTunerFits,
+                None => std::ptr::null(),
+            },
+        }
+    }
+}
+
+impl RfqTunerFits {
+    /// The handle of an element's fits.
+    fn new(fits: &Fits) -> Result<Self, Error> {
+        let fits = (fits.iter())
+            .map(|(name, fit)| Ok((get_c_string(name)?, *fit)))
+            .collect::<Result<_, Error>>()?;
+        Ok(Self { fits })
+    }
+}
+
+impl RfqTunerDataset {
+    /// The handle of a dataset, with its names and attributes as C strings.
+    fn new(dataset: Dataset) -> Result<Self, Error> {
+        let mut axes = Vec::new();
+        for (name, axis) in &dataset.axes {
+            axes.push(AxisEntry::new(name, axis)?);
+        }
+        let mut variables = Vec::new();
+        for (name, variable) in &dataset.variables {
+            variables.push(VariableEntry::new(name, variable)?);
+        }
+        Ok(Self {
+            attributes: get_attributes(&dataset.attributes)?,
+            dataset,
+            axes,
+            variables,
+        })
+    }
+}
+
+impl AxisEntry {
+    /// The handle's copy of an axis.
+    fn new(name: &str, axis: &Axis) -> Result<Self, Error> {
+        Ok(Self {
+            name: get_c_string(name)?,
+            values: axis.values.clone(),
+            attributes: get_attributes(&axis.attributes)?,
+        })
+    }
+}
+
+impl VariableEntry {
+    /// The handle's copy of a variable.
+    fn new(name: &str, variable: &Variable) -> Result<Self, Error> {
+        let axes = get_c_strings(&variable.axes)?;
+        // C reads the real and the imaginary parts as two arrays.
+        let (real, imaginary) = match &variable.values {
+            Values::Real(values) => (values.clone(), Vec::new()),
+            Values::Complex(values) => (
+                values.iter().map(|value| value.re).collect(),
+                values.iter().map(|value| value.im).collect(),
+            ),
+        };
+        Ok(Self {
+            name: get_c_string(name)?,
+            // The pointers stay good as `axes` moves into `_axes`: each string is on the heap, and stays.
+            axis_names: axes.iter().map(|axis| axis.as_ptr()).collect(),
+            _axes: axes,
+            real,
+            imaginary,
+            attributes: get_attributes(&variable.attributes)?,
+        })
+    }
+}
+
 /// The entry at `index`, or an error that says how many there are.
 // `'a`: the entry returned is borrowed from `entries`, not copied; `T` is any kind of entry.
 fn get_entry<'a, T>(entries: &'a [T], index: usize, what: &str) -> Result<&'a T, Error> {
@@ -533,6 +544,7 @@ fn get_entry<'a, T>(entries: &'a [T], index: usize, what: &str) -> Result<&'a T,
     })
 }
 
+/// A dataset's, axis's or variable's attributes as a JSON object.
 fn get_attributes(attributes: &Attributes) -> Result<CString, Error> {
     let text = serde_json::to_string(attributes)
         .map_err(|error| Error::invalid_input(format!("attributes as JSON: {error}")))?;

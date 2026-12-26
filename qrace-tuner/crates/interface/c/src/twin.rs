@@ -208,24 +208,8 @@ pub unsafe extern "C" fn rfq_tuner_twin_start(
                 Some(options) => get_options(options)?,
                 None => Options::default(),
             };
-            let emulators = Twin::start_with_options(chip.0.clone(), wiring.0.clone(), &options)
-                .map_err(|error| {
-                    let kind = if error.is_listening() {
-                        ErrorKind::Connection
-                    } else {
-                        ErrorKind::InvalidInput
-                    };
-                    Error::new(kind, error.to_string())
-                })?;
-            let (cluster, racks) = emulators.get_addresses();
-            let racks = (racks.into_iter())
-                .map(|(name, port)| Ok((get_c_string(&name)?, get_c_string(&port)?)))
-                .collect::<Result<_, Error>>()?;
-            Ok(RfqTunerTwin {
-                cluster: get_c_string(&cluster)?,
-                racks,
-                _emulators: emulators,
-            })
+            let emulators = start_emulators(chip, wiring, &options)?;
+            get_twin(emulators)
         })
     }
 }
@@ -304,12 +288,72 @@ pub unsafe extern "C" fn rfq_tuner_twin_stop(twin: *mut RfqTunerTwin) {
     unsafe { free(twin) }
 }
 
+/// Starts the twin crate's emulators; a port that cannot be listened on is a connection error.
+fn start_emulators(
+    chip: &RfqTunerTwinChip,
+    wiring: &RfqTunerTwinWiring,
+    options: &Options,
+) -> Result<Emulators, Error> {
+    Twin::start_with_options(chip.0.clone(), wiring.0.clone(), options).map_err(|error| {
+        let kind = if error.is_listening() {
+            ErrorKind::Connection
+        } else {
+            ErrorKind::InvalidInput
+        };
+        Error::new(kind, error.to_string())
+    })
+}
+
+/// The handle of running emulators, with their addresses as C strings.
+fn get_twin(emulators: Emulators) -> Result<RfqTunerTwin, Error> {
+    let (cluster, racks) = emulators.get_addresses();
+    let racks = (racks.into_iter())
+        .map(|(name, port)| Ok((get_c_string(&name)?, get_c_string(&port)?)))
+        .collect::<Result<_, Error>>()?;
+    Ok(RfqTunerTwin {
+        cluster: get_c_string(&cluster)?,
+        racks,
+        _emulators: emulators,
+    })
+}
+
 /// The options of the twin crate, from those of the C ABI.
 ///
 /// # Safety
 ///
 /// As `rfq_tuner_twin_start` requires of `options`.
 unsafe fn get_options(options: &RfqTunerTwinOptions) -> Result<Options, Error> {
+    // SAFETY: as the caller guarantees.
+    let modules = unsafe { get_modules(options) }?;
+    // SAFETY: the caller guarantees each string is null or zero-terminated, and `seed` null or a number.
+    let (cluster, idn, seed) = unsafe {
+        (
+            get_optional_text(options.cluster, "cluster")?,
+            get_optional_text(options.idn, "idn")?,
+            options.seed.as_ref().copied(),
+        )
+    };
+    let mut chosen = Options {
+        port: options.port,
+        seed,
+        modules,
+        ..Options::default()
+    };
+    if let Some(cluster) = cluster {
+        chosen.cluster = cluster.to_owned();
+    }
+    if let Some(idn) = idn {
+        chosen.idn = idn.to_owned();
+    }
+    Ok(chosen)
+}
+
+/// The type of each module given, by its slot, as the twin crate names them.
+///
+/// # Safety
+///
+/// As `rfq_tuner_twin_start` requires of `options`.
+unsafe fn get_modules(options: &RfqTunerTwinOptions) -> Result<BTreeMap<u32, String>, Error> {
     // SAFETY: the caller guarantees `modules` points to `module_count` modules.
     let modules = unsafe { get_slice(options.modules, options.module_count, "modules") }?;
     let mut given = BTreeMap::new();
@@ -328,25 +372,10 @@ unsafe fn get_options(options: &RfqTunerTwinOptions) -> Result<Options, Error> {
             )));
         }
     }
-    let defaults = Options::default();
-    // SAFETY: the caller guarantees each string is null or zero-terminated, and `seed` null or a number.
-    let (cluster, idn, seed) = unsafe {
-        (
-            get_optional_text(options.cluster, "cluster")?,
-            get_optional_text(options.idn, "idn")?,
-            options.seed.as_ref().copied(),
-        )
-    };
-    Ok(Options {
-        cluster: cluster.map_or(defaults.cluster, str::to_owned),
-        port: options.port,
-        seed,
-        modules: given,
-        idn: idn.map_or(defaults.idn, str::to_owned),
-        ..Options::default()
-    })
+    Ok(given)
 }
 
+/// The twin crate's format, which reads all three.
 fn get_format(format: RfqFormat) -> Format {
     match format {
         RfqFormat::RFQ_FORMAT_JSON => Format::Json,
@@ -355,6 +384,7 @@ fn get_format(format: RfqFormat) -> Format {
     }
 }
 
+/// An error of the twin crate's about what the caller gave.
 fn invalid(error: rfqontrol_twin::Error) -> Error {
     Error::invalid_input(error.to_string())
 }
