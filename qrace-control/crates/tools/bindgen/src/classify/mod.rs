@@ -45,7 +45,7 @@ pub fn classify(
     let status = functions::find_status(source, &types)?;
     let functions = functions::classify_functions(source, &types, settings)?;
     let structs = structs::classify_structs(source, &functions, &types, settings)?;
-    let handles = plumbing::find_handles(source, &functions)?;
+    let handles = plumbing::find_handles(source, &functions, &settings.free)?;
     let errors = plumbing::find_error_functions(&functions, prefix)?;
     let free_text = plumbing::find_free_text(&functions, prefix)?;
 
@@ -100,6 +100,14 @@ fn check_settings_name_what_exists(source: &Source, settings: &Settings) -> Resu
     }
     for name in settings.values.keys() {
         check_names_function_or_struct(source, "values", name)?;
+    }
+    for name in settings.free.keys() {
+        let is_handle = (source.structs.iter()).any(|item| item.name == *name && !item.is_repr_c);
+        if !is_handle {
+            return Err(Error::new(format!(
+                "bindings.toml: `{name}` under [free] names no handle"
+            )));
+        }
     }
     Ok(())
 }

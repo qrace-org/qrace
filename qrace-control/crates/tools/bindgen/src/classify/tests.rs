@@ -553,6 +553,49 @@ fn a_handle_nothing_frees_is_refused() {
 }
 
 #[test]
+fn what_frees_a_handle_is_told_by_its_name_or_stated() {
+    let text = r#"
+        pub struct AbcThing(String);
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_new(thing: *mut *mut AbcThing) -> AbcStatus { todo!() }
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_reset(thing: *mut AbcThing) {}
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_release(thing: *mut AbcThing) {}
+    "#;
+    let free = r#"
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_free(thing: *mut AbcThing) {}
+    "#;
+
+    let message = get_message(classify_text(text, ""));
+    assert!(
+        message.starts_with("nothing frees a `AbcThing`"),
+        "{message}"
+    );
+
+    let by_name = classify_text(&format!("{text}{free}"), "").unwrap();
+    assert_eq!(by_name.handles[0].free, "abc_thing_free");
+
+    let stated = classify_text(text, r#"free.AbcThing = "abc_thing_release""#).unwrap();
+    assert_eq!(stated.handles[0].free, "abc_thing_release");
+
+    let message = get_message(classify_text(text, r#"free.AbcThing = "abc_thing_new""#));
+    assert!(
+        message.starts_with("bindings.toml: `abc_thing_new` under [free] is no function"),
+        "{message}"
+    );
+    let message = get_message(classify_text(text, r#"free.AbcGone = "abc_thing_release""#));
+    assert_eq!(
+        message,
+        "bindings.toml: `AbcGone` under [free] names no handle"
+    );
+}
+
+#[test]
 fn a_result_before_an_input_is_refused() {
     let message = get_message(classify_text(
         r#"

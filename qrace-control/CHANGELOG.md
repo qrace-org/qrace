@@ -29,6 +29,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The generator refuses a struct that is packed, aligned or has a field under a `cfg`, a variant that does
   not fit an `int`, two public types of one name, and a function exported with `export_name` or as `extern`
   with no `"C"`. Before, the first three gave a wrapper with a wrong layout, and such a function was left out.
+- The generator takes a function to free a handle only if its name ends in `_free`, `_close` or `_stop`,
+  or `bindings.toml` states it under the new `free`. Before, a function that reset a handle, which has the
+  same shape, could be taken for the one that frees it.
 - An image with the compiler and package tool of every language a wrapper is written in, each at one version:
   `tools/toolchains/Dockerfile`, built and used with `tools/toolchains/image.sh`. Before, testing a wrapper
   meant installing its language by hand, and .NET, R and a JDK of 22 or later were on no developer's machine.

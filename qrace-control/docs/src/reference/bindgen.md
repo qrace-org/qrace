@@ -61,8 +61,9 @@ The ABI is regular, so the type and the name of a parameter or a field say what 
 And the names and shapes of functions say what the rest is:
 
 - **The status** is the one enum that functions return. Its variant of value 0 is success.
-- **What frees a handle** is the function that takes only that handle and returns nothing:
-  `rfq_schedule_free`, `rfq_qblox_close`, `rfq_twin_stop`.
+- **What frees a handle** is the function that takes only that handle, returns nothing, and has a
+  name that ends in `_free`, `_close` or `_stop`: `rfq_schedule_free`, `rfq_qblox_close`,
+  `rfq_twin_stop`. The name is needed: a function that resets a handle has the same shape.
 - **What describes a failure** is `<prefix>last_error_message`, and `<prefix>last_error_detail`,
   `_line` and `_column` if the ABI has them.
 - **Which way a struct crosses**: to the library if a function takes it, from it if a function
@@ -82,6 +83,9 @@ RfqScopePath = { data = "length" }
 
 [values]
 RfqAcquisitionSpec = ["index"]
+
+[free]
+AbcThing = "abc_thing_release"
 ```
 
 | Key | States |
@@ -91,6 +95,7 @@ RfqAcquisitionSpec = ["index"]
 | `long` | The functions that may take long, by name: those that talk to an instrument, parse or compile. A `*` stands for any run of characters. A wrapper for a language with an event loop runs these off it. |
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 | `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer and one beside it is named as a length. `index` above is one number that may be left out, beside `num_bins`. |
+| `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
 
@@ -115,7 +120,8 @@ than write a wrapper that may be wrong:
   byte, until `values` lists it.
 - An array of texts, or an array the function gives, with no length.
 - A result with a parameter that is not a result after it.
-- A handle nothing frees, or two functions that could.
+- A handle nothing frees, or two functions that could. One that frees and returns a status is
+  not one the layers can call when a handle is collected.
 - A text given away with no `<prefix>free_string`, or an ABI with no `<prefix>last_error_message`.
 - Functions that return two different enums.
 

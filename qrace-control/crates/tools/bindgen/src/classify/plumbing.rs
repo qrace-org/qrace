@@ -13,7 +13,7 @@
 //! Finds the functions a wrapper calls for its users: the ones that free a handle or a
 //! text, and the ones that read the last error.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::abi::{ErrorFunctions, Function, Handle, Pass, Returns, ValueType};
 use crate::error::{Error, Result};
@@ -24,10 +24,17 @@ const ERROR_DETAIL_ENDING: &str = "last_error_detail";
 const ERROR_LINE_ENDING: &str = "last_error_line";
 const ERROR_COLUMN_ENDING: &str = "last_error_column";
 const FREE_TEXT_ENDING: &str = "free_string";
+/// What the name of the function that frees a handle ends with.
+const FREE_ENDINGS: [&str; 3] = ["_free", "_close", "_stop"];
 
 /// The handles the functions take or give, each with the function that frees it: the one
-/// that takes only that handle and returns nothing.
-pub fn find_handles(source: &Source, functions: &[Function]) -> Result<Vec<Handle>> {
+/// that takes only that handle, returns nothing and is named as one that frees, or the one
+/// `bindings.toml` states, in `stated_frees` by the name of its handle.
+pub fn find_handles(
+    source: &Source,
+    functions: &[Function],
+    stated_frees: &BTreeMap<String, String>,
+) -> Result<Vec<Handle>> {
     let mut names = BTreeSet::new();
     for function in functions {
         for parameter in &function.parameters {
@@ -42,7 +49,7 @@ pub fn find_handles(source: &Source, functions: &[Function]) -> Result<Vec<Handl
             .find(|item| item.name == name)
             .map(|item| item.docs.clone());
         handles.push(Handle {
-            free: find_free_function(&name, functions)?,
+            free: find_free_function(&name, functions, stated_frees.get(&name))?,
             docs: docs.unwrap_or_default(),
             name,
         });
@@ -103,20 +110,42 @@ pub fn find_free_text(functions: &[Function], prefix: &str) -> Result<Option<Str
     }
 }
 
-fn find_free_function(handle: &str, functions: &[Function]) -> Result<String> {
+fn find_free_function(
+    handle: &str,
+    functions: &[Function],
+    stated_free: Option<&String>,
+) -> Result<String> {
     let handle_type = ValueType::Handle(handle.to_owned());
-    let mut frees = (functions.iter()).filter(|function| is_free_of(function, &handle_type));
+    if let Some(stated_free) = stated_free {
+        let stated = functions.iter().find(|item| item.name == *stated_free);
+        return match stated {
+            Some(function) if is_free_of(function, &handle_type) => Ok(stated_free.clone()),
+            _ => Err(Error::new(format!(
+                "bindings.toml: `{stated_free}` under [free] is no function that takes only a \
+                 `{handle}` and returns nothing"
+            ))),
+        };
+    }
+    let mut frees = (functions.iter())
+        .filter(|function| is_free_of(function, &handle_type) && is_named_as_free(function));
     match (frees.next(), frees.next()) {
         (Some(free), None) => Ok(free.name.clone()),
         (Some(first), Some(second)) => Err(Error::new(format!(
-            "both `{}` and `{}` take only a `{handle}` and return nothing: one function frees \
-             a handle",
+            "both `{}` and `{}` read as what frees a `{handle}`: state which does under [free] \
+             in bindings.toml",
             first.name, second.name
         ))),
         (None, _) => Err(Error::new(format!(
-            "nothing frees a `{handle}`: the function that does takes only it and returns nothing"
+            "nothing frees a `{handle}`: the function that does takes only it, returns nothing, \
+             and has a name that ends in `_free`, `_close` or `_stop`, or is stated under \
+             [free] in bindings.toml"
         ))),
     }
+}
+
+/// A function of the shape of one that frees may as well reset or flush: its name tells.
+fn is_named_as_free(function: &Function) -> bool {
+    (FREE_ENDINGS.iter()).any(|ending| function.name.ends_with(ending))
 }
 
 /// Whether a function takes one value of the type, and nothing else, and returns nothing.

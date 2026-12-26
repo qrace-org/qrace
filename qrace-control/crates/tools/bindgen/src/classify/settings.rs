@@ -39,6 +39,9 @@ pub struct Settings {
     /// is a pointer and one beside it is named as a length.
     #[serde(default)]
     pub values: BTreeMap<String, Vec<String>>,
+    /// By handle: the function that frees it, where its name does not end as one that frees.
+    #[serde(default)]
+    pub free: BTreeMap<String, String>,
 }
 
 impl Settings {
