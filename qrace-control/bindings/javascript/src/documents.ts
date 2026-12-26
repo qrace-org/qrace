@@ -143,5 +143,5 @@ export function readDocument(path: string): { text: string; format: RfqFormat } 
     const known = Object.keys(FORMATS).join(', ');
     throw refuse(`the name of a file must end in one of ${known}, and not '${path}'`);
   }
-  return { text: readFileSync(path, 'utf8'), format };
+  return { text: checkText(readFileSync(path, 'utf8'), `the text of '${path}'`), format };
 }

@@ -11,7 +11,9 @@
 // that they have been altered from the originals.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -139,4 +141,16 @@ test('what cannot be used is refused before the library has it', async () => {
   }
   assert.throws(() => DeviceConfig.fromFile('device.txt'), /must end in one of/);
   assert.throws(() => Reflect.construct(DeviceConfig, []), /DeviceConfig.fromFile gives one/);
+});
+
+test('a file with a zero byte is refused by its name, and not read up to it', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'rfqontrol-'));
+  const path = join(folder, 'device.json');
+  writeFileSync(path, `${readFileSync(DEVICE_PATH, 'utf8')}\0`);
+  try {
+    const error = { name: 'RfqontrolError', message: /device.json' has a zero byte/ };
+    assert.throws(() => DeviceConfig.fromFile(path), error);
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });

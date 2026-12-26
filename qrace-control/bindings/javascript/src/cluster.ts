@@ -23,8 +23,8 @@ import { ClusterInstructions } from './documents.js';
 import { native } from './native.js';
 import { type Results, readResults } from './results.js';
 
-/** The names `ConnectOptions` has. */
 const CLOSED = 'the cluster is closed';
+/** The names `ConnectOptions` has. */
 const OPTION_NAMES = ['timeout'];
 const DEFAULT_TIMEOUT = 10;
 /** The library counts milliseconds in 32 bits: 49 days. */
