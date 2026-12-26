@@ -64,6 +64,15 @@ dotnet test tests
 scripts/test-package.sh   # the example, run from the package installed in a new project
 ```
 
+A change to the C ABI or to `bindings/java` passes those of the Java package, with a JDK of version 22 or later:
+
+```shell
+cd bindings/java
+scripts/build-library.sh
+./gradlew test
+scripts/test-package.sh   # the example, run from the package installed in a new project
+```
+
 The simulator is compared with Qiskit on the fixtures in `crates/simulation/simulator/tests/fixtures`: circuits that
 Qiskit wrote as OpenQASM 3, with the state it works out for each, or how likely each result is on noisy qubits. After
 changing which circuits they are, rewrite them, which needs Python:
