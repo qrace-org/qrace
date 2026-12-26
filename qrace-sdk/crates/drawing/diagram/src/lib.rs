@@ -10,16 +10,17 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Draws a circuit as text, for a terminal: a line a qubit, a double line a register of bits,
-//! and a column for what is done at one time, as Qiskit draws it.
+//! Draws a circuit as text for a terminal, and as SVG for a page: a line a qubit, a double line a
+//! register of bits, and a column for what is done at one time, as Qiskit draws it.
 //!
 //! ```
-//! use alqontrol_diagram::{DrawOptions, draw};
+//! use alqontrol_diagram::{DrawOptions, SvgOptions, draw, draw_svg};
 //!
 //! let bell = "qubit[2] q; h q[0]; cx q[0], q[1];";
 //! let evaluation = alqontrol_evaluator::evaluate(&rfqontrol_qasm::parse(bell).unwrap()).unwrap();
 //!
 //! let drawing = draw(&evaluation, &DrawOptions::default());
+//! let svg = draw_svg(&evaluation, &SvgOptions::default());
 //!
 //! assert_eq!(
 //!     drawing,
@@ -29,6 +30,7 @@
 //!      q_1: ─────┤ X ├\n\
 //!      \x20         └───┘\n"
 //! );
+//! assert!(svg.starts_with("<svg "));
 //! ```
 
 mod canvas;
@@ -36,15 +38,19 @@ mod labels;
 mod layout;
 mod page;
 mod paint;
+mod svg;
 mod symbols;
 mod wires;
 
 use alqontrol_evaluator::Evaluation;
 
+pub use crate::svg::palette::Theme;
 use crate::wires::Wires;
 
 /// How wide a drawing is before it goes on below, unless set: the width of a terminal.
 const DEFAULT_FOLD: usize = 80;
+/// How many columns a row of an SVG drawing has before it goes on below, unless set: Qiskit's.
+const DEFAULT_SVG_FOLD: usize = 25;
 
 /// How a circuit is drawn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +68,28 @@ impl Default for DrawOptions {
     }
 }
 
+/// How a circuit is drawn as SVG.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SvgOptions {
+    /// The most columns of the circuit a row has: a longer drawing goes on in a row below,
+    /// marked with `»` and `«`. `None` for one row as long as the circuit. 25 unless set.
+    pub fold: Option<usize>,
+    /// How many times its own size the drawing is shown at: 2 for twice as large. 1 unless set.
+    pub scale: f64,
+    /// Whether the drawing is for a light page or a dark one. Light unless set.
+    pub theme: Theme,
+}
+
+impl Default for SvgOptions {
+    fn default() -> Self {
+        Self {
+            fold: Some(DEFAULT_SVG_FOLD),
+            scale: 1.0,
+            theme: Theme::Light,
+        }
+    }
+}
+
 /// A circuit as text. Each line ends with a line break.
 pub fn draw(evaluation: &Evaluation, options: &DrawOptions) -> String {
     let wires = Wires::new(evaluation);
@@ -71,4 +99,14 @@ pub fn draw(evaluation: &Evaluation, options: &DrawOptions) -> String {
     let mut text = labels::get_phase_line(&evaluation.instructions);
     text.push_str(&page::get_text(&painting, &wires, options.fold));
     text
+}
+
+/// A circuit as the text of an SVG file: one `<svg>` element that needs no other file. What is
+/// in each column is what [`draw`] has in it.
+pub fn draw_svg(evaluation: &Evaluation, options: &SvgOptions) -> String {
+    let wires = Wires::new(evaluation);
+    let symbols = symbols::get_symbols(&evaluation.instructions, &wires);
+    let columns = layout::arrange(symbols, wires.get_count());
+    let phase_line = labels::get_phase_line(&evaluation.instructions);
+    svg::circuit::get_svg(&columns, &wires, phase_line.trim_end(), options)
 }

@@ -1,6 +1,6 @@
 [package]
 name = "alqontrol-diagram"
-description = "Draws what an OpenQASM 3 program comes to as a circuit diagram in text"
+description = "Draws what an OpenQASM 3 program comes to as a circuit diagram in text and SVG"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

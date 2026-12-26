@@ -12,7 +12,7 @@
 
 //! A circuit is drawn through the public API alone.
 
-use alqontrol::{DrawOptions, QuantumCircuit, draw};
+use alqontrol::{DrawOptions, QuantumCircuit, SvgOptions, Theme, draw, draw_svg};
 
 #[test]
 fn a_circuit_that_is_built_is_drawn() {
@@ -34,9 +34,31 @@ fn a_circuit_that_is_built_is_drawn() {
 }
 
 #[test]
+fn a_circuit_that_is_built_is_drawn_as_svg() {
+    let mut circuit = QuantumCircuit::new(2, 0);
+    circuit.h(0).unwrap();
+    circuit.cx(0, 1).unwrap();
+    let dark = SvgOptions {
+        theme: Theme::Dark,
+        ..SvgOptions::default()
+    };
+
+    let light_drawing = draw_svg(&circuit, &SvgOptions::default()).unwrap();
+    let dark_drawing = draw_svg(&circuit, &dark).unwrap();
+
+    assert!(light_drawing.starts_with("<svg "), "{light_drawing}");
+    assert!(light_drawing.ends_with("</svg>\n"), "{light_drawing}");
+    for text in [">q_0<", ">q_1<", ">H<"] {
+        assert!(light_drawing.contains(text), "{text} in {light_drawing}");
+    }
+    assert_ne!(dark_drawing, light_drawing);
+}
+
+#[test]
 fn a_program_that_is_not_evaluated_yet_is_not_drawn() {
     let circuit =
         QuantumCircuit::from_qasm("qubit q; bit c; c = measure q; if (c) { x q; }").unwrap();
 
     assert!(draw(&circuit, &DrawOptions::default()).is_err());
+    assert!(draw_svg(&circuit, &SvgOptions::default()).is_err());
 }

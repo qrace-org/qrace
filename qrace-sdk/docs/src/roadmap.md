@@ -27,7 +27,7 @@ prototypes grow into is in [the design](./design.md).
   and noise from the `alq` command.
 - The simulator compared with Qiskit Aer on fixtures, which Python writes.
 - A `Statevector` with Qiskit's methods, in place of a list of amplitudes.
-- Circuits and histograms of counts as SVG.
+- Histograms of counts as SVG.
 - Comments kept by the parser and the printer, and `alq fmt --write` and `--check` with them.
 - `alq run --json`, for a program that reads the counts.
 
@@ -79,6 +79,7 @@ prototypes grow into is in [the design](./design.md).
 - A build for the browser, and a page to try circuits on.
 - A language server for OpenQASM 3, for editors.
 - Drawings in notebooks.
+- An SVG drawing with a colour for each kind of gate, and a fold by the width of a page.
 - PHP, MATLAB, Perl, Fortran, Julia and OCaml, each when someone needs it.
 - Simulators on a GPU, and by tensor networks.
 - Jobs on tergite and other remote backends.

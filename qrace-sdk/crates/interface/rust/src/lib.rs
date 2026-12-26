@@ -13,8 +13,8 @@
 //! Quantum circuits as OpenQASM 3 programs: built, drawn and simulated.
 //!
 //! A [`QuantumCircuit`] is built with Qiskit's methods and is an OpenQASM 3 program underneath.
-//! [`draw`] draws it for a terminal, and [`simulate`] runs it with exact gates and counts what it
-//! measures.
+//! [`draw`] draws it for a terminal and [`draw_svg`] for a page, and [`simulate`] runs it with
+//! exact gates and counts what it measures.
 //!
 //! ```
 //! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
@@ -31,7 +31,7 @@
 //! ```
 
 pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2};
-pub use alqontrol_diagram::DrawOptions;
+pub use alqontrol_diagram::{DrawOptions, SvgOptions, Theme};
 pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
 pub use alqontrol_simulator::{
     Complex64, Counts, NoiseModel, Relaxation, SimulationOptions, SimulationResult, Statevector,
@@ -50,6 +50,13 @@ pub mod evaluator {
 pub fn draw(circuit: &QuantumCircuit, options: &DrawOptions) -> Result<String> {
     let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
     Ok(alqontrol_diagram::draw(&evaluation, options))
+}
+
+/// A circuit as the text of an SVG file, for a page: one `<svg>` element that needs no other
+/// file, with in each column what [`draw`] has in it.
+pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String> {
+    let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
+    Ok(alqontrol_diagram::draw_svg(&evaluation, options))
 }
 
 /// Runs a circuit `shots` times with exact gates, and counts what its bits were at the end of

@@ -17,7 +17,11 @@ use alqontrol_evaluator::{Evaluation, Register, get_size};
 pub(crate) struct Wires {
     /// What is written before each wire: `q_0: `, and `c: 2/` for a register of two bits.
     pub(crate) labels: Vec<String>,
+    /// The name of each wire alone: `q_0`, and `c` for a register of bits.
+    pub(crate) names: Vec<String>,
     num_qubits: usize,
+    /// How many bits each register has, the first register first.
+    register_sizes: Vec<usize>,
     /// For each bit, the wire of its register and its place in the register.
     clbits: Vec<Clbit>,
 }
@@ -32,11 +36,22 @@ pub(crate) struct Clbit {
 impl Wires {
     pub(crate) fn new(evaluation: &Evaluation) -> Self {
         let num_qubits = get_size(&evaluation.qregs);
-        let mut labels = get_qubit_labels(&evaluation.qregs);
-        labels.extend(evaluation.cregs.iter().map(get_register_label));
+        let mut names = get_qubit_names(&evaluation.qregs);
+        let mut labels = Vec::new();
+        for name in &names {
+            labels.push(format!("{name}: "));
+        }
+        let mut register_sizes = Vec::new();
+        for register in &evaluation.cregs {
+            names.push(register.name.clone());
+            labels.push(format!("{}: {}/", register.name, register.size));
+            register_sizes.push(register.size);
+        }
         Self {
             labels,
+            names,
             num_qubits,
+            register_sizes,
             clbits: get_clbits(&evaluation.cregs, num_qubits),
         }
     }
@@ -51,6 +66,11 @@ impl Wires {
 
     pub(crate) fn is_qubit(&self, wire: usize) -> bool {
         wire < self.num_qubits
+    }
+
+    /// How many bits the register drawn on a wire has. The wire is not a qubit's.
+    pub(crate) fn get_register_size(&self, wire: usize) -> usize {
+        self.register_sizes[wire - self.num_qubits]
     }
 }
 
@@ -70,22 +90,18 @@ pub(crate) fn get_row_count(wire_count: usize) -> usize {
     2 * wire_count + 1
 }
 
-fn get_qubit_labels(qregs: &[Register]) -> Vec<String> {
-    let mut labels = Vec::new();
+fn get_qubit_names(qregs: &[Register]) -> Vec<String> {
+    let mut names = Vec::new();
     for register in qregs {
         if !register.is_indexed {
-            labels.push(format!("{}: ", register.name));
+            names.push(register.name.clone());
             continue;
         }
         for place in 0..register.size {
-            labels.push(format!("{}_{place}: ", register.name));
+            names.push(format!("{}_{place}", register.name));
         }
     }
-    labels
-}
-
-fn get_register_label(register: &Register) -> String {
-    format!("{}: {}/", register.name, register.size)
+    names
 }
 
 fn get_clbits(cregs: &[Register], first_wire: usize) -> Vec<Clbit> {
