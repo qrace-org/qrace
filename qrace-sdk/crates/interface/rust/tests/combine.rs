@@ -12,7 +12,9 @@
 
 use std::f64::consts::FRAC_1_SQRT_2;
 
-use alqontrol::{Complex64, QuantumCircuit, SimulationOptions, get_statevector, simulate};
+use alqontrol::{
+    Complex64, ErrorKind, QuantumCircuit, SimulationOptions, get_statevector, simulate,
+};
 
 /// A circuit that leaves three qubits in a state with eight different amplitudes.
 const STATE: &str = "qubit[3] q; ry(0.4) q[0]; ry(0.9) q[1]; ry(1.3) q[2]; cx q[0], q[1]; \
@@ -204,5 +206,62 @@ fn what_cannot_be_combined_is_refused() {
     for (result, message) in messages {
         let error = result.unwrap_err();
         assert!(error.message.contains(message), "{error}");
+    }
+}
+
+#[test]
+fn a_circuit_with_calibrations_keeps_them_or_is_refused() {
+    let programs = [
+        "defcalgrammar \"openpulse\"; qubit q; defcal x $0 { } x q;",
+        "defcalgrammar \"openpulse\"; qubit q; box { cal { } } x q;",
+    ];
+    for program in programs {
+        let calibrated = read(program);
+        let plain = read("qubit q; x q;");
+
+        for result in [
+            calibrated.inverse(),
+            calibrated.control(1),
+            calibrated.power(2),
+            plain.compose(&calibrated, &[], &[]),
+        ] {
+            assert_eq!(result.unwrap_err().kind, ErrorKind::Unsupported);
+        }
+        let composed = calibrated.compose(&plain, &[], &[]).unwrap();
+        assert!(composed.has_calibrations());
+    }
+}
+
+#[test]
+fn nothing_is_added_after_an_end() {
+    let flip = read("qubit q; x q;");
+    for program in ["qubit q; end;", "qubit q; if (true) { end; }"] {
+        let mut ended = read(program);
+
+        let composed = ended.compose(&flip, &[], &[]).unwrap_err();
+        let added = ended.x(0).unwrap_err();
+
+        assert_eq!(composed.kind, ErrorKind::InvalidInput);
+        assert_eq!(added.message, composed.message);
+        assert_eq!(ended, read(program));
+    }
+    let ended_early = read("qubit q; h q; end; x q;");
+    let composed = flip.compose(&ended_early, &[], &[]).unwrap();
+    assert!(composed.to_qasm().ends_with("x q;\nh q;\n"));
+}
+
+#[test]
+fn a_circuit_that_would_take_too_much_memory_is_refused() {
+    let empty = read("qubit q;");
+    let wide = read("qubit[2000] q; barrier q;");
+    let long = read("qubit q; for int i in [1:1000] { x q; }");
+
+    assert_eq!(empty.power(i32::MAX).unwrap().size().unwrap(), 0);
+    for result in [
+        wide.power(1_000_000),
+        long.control(60_000),
+        long.power(i32::MIN),
+    ] {
+        assert_eq!(result.unwrap_err().kind, ErrorKind::Unsupported);
     }
 }

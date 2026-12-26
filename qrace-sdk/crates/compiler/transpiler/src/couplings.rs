@@ -16,11 +16,8 @@ use std::collections::{BTreeSet, VecDeque};
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-use crate::target::Target;
+use crate::target::{MAX_TARGET_QUBITS, Target};
 
-/// The highest number a qubit of a target has: a distance is kept for every pair of qubits, which
-/// takes 32 MB.
-const MAX_QUBIT: usize = 2047;
 /// The distance of two qubits that no couplings join.
 pub(crate) const UNREACHABLE: usize = usize::MAX;
 
@@ -52,8 +49,11 @@ impl Couplings {
 
 fn get_neighbors(target: &Target) -> Result<Vec<Vec<usize>>> {
     let highest = target.qubits.iter().copied().max().unwrap_or(0);
-    if highest > MAX_QUBIT {
-        let message = format!("a target has qubits up to {MAX_QUBIT}, and not {highest}");
+    if highest >= MAX_TARGET_QUBITS {
+        let message = format!(
+            "a target has qubits up to {}, and not {highest}",
+            MAX_TARGET_QUBITS - 1
+        );
         return Err(Error::new(ErrorKind::Unsupported, message));
     }
     check_no_qubit_twice(&target.qubits)?;

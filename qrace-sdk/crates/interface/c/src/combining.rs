@@ -21,9 +21,10 @@ use crate::handles::{get, put};
 /// bit `n` is `clbits[n]`. With no qubits given they are the first of `circuit`, and so with the
 /// bits.
 ///
-/// `circuit` keeps its program and its parameters. `other` is written as the instructions it comes
-/// to, so its parameters need values. On success `*composed` is a handle to free with
-/// `alq_quantum_circuit_free`; on failure it is null.
+/// `circuit` keeps its program and its parameters. `other` is written as the instructions it
+/// comes to, so its parameters need values. On success `*composed` is a handle to free with
+/// `alq_quantum_circuit_free`; on failure it is null. A `circuit` that defines a gate of
+/// `stdgates.inc` itself is `ALQ_UNSUPPORTED`, and one with an `end` is `ALQ_INVALID_INPUT`.
 ///
 /// # Safety
 ///

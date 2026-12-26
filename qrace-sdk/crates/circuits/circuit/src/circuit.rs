@@ -25,6 +25,7 @@ use alqontrol_evaluator::{
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{Operand, Program, Statement, TimeUnit};
 
+use crate::blocks::{has_calibration, has_end};
 use crate::reading::{self, parse_with_sources};
 use crate::sources::Sources;
 use crate::syntax::{self, NOWHERE};
@@ -48,6 +49,8 @@ pub struct QuantumCircuit {
     qregs: Vec<Register>,
     cregs: Vec<Register>,
     sources: Sources,
+    /// Whether the program has an `end`. Looked for once, and not each time a gate is added.
+    has_end: bool,
 }
 
 // `impl PartialEq` says what `==` compares, as `__eq__` does in Python: two circuits are equal
@@ -92,6 +95,7 @@ impl QuantumCircuit {
     pub fn from_program(program: Program) -> Result<Self> {
         let registers = get_registers(&program)?;
         Ok(Self {
+            has_end: has_end(&program.statements),
             program,
             qregs: registers.qregs,
             cregs: registers.cregs,
@@ -144,6 +148,7 @@ impl QuantumCircuit {
             qregs: self.qregs.clone(),
             cregs: self.cregs.clone(),
             sources: self.sources.clone(),
+            has_end: self.has_end,
         })
     }
 
@@ -155,6 +160,11 @@ impl QuantumCircuit {
     /// The syntax tree of the circuit's program.
     pub fn get_program(&self) -> &Program {
         &self.program
+    }
+
+    /// Whether the program has a `cal` or a `defcal`, whose gates are the pulses it gives them.
+    pub fn has_calibrations(&self) -> bool {
+        has_calibration(&self.program.statements)
     }
 
     pub fn num_qubits(&self) -> usize {
@@ -179,16 +189,14 @@ impl QuantumCircuit {
     pub fn add_quantum_register(&mut self, size: usize, name: &str) -> Result<()> {
         self.check_is_new_register(size, name)?;
         check_fits(self.num_qubits(), size, name, "qubits")?;
-        self.declare_qubits(get_register(size, name));
-        Ok(())
+        self.declare_qubits(get_register(size, name))
     }
 
     /// Adds `size` bits under a name. They are numbered after the bits there are.
     pub fn add_classical_register(&mut self, size: usize, name: &str) -> Result<()> {
         self.check_is_new_register(size, name)?;
         check_fits(self.num_clbits(), size, name, "bits")?;
-        self.declare_clbits(get_register(size, name));
-        Ok(())
+        self.declare_clbits(get_register(size, name))
     }
 
     /// Applies a gate by its name: `U`, a gate of `stdgates.inc`, or one the program defines.
@@ -199,16 +207,14 @@ impl QuantumCircuit {
         check_are_distinct(name, qubits)?;
         check_counts(name, params.len(), qubits.len())?;
         let operands = get_operands(&self.qregs, qubits)?;
-        self.add(syntax::get_gate(name, params, operands));
-        Ok(())
+        self.add(syntax::get_gate(name, params, operands))
     }
 
     /// Measures a qubit into a bit.
     pub fn measure(&mut self, qubit: usize, clbit: usize) -> Result<()> {
         let qubit = get_operand(&self.qregs, qubit, "qubit")?;
         let clbit = get_operand(&self.cregs, clbit, "bit")?;
-        self.add(syntax::get_measurement(qubit, Some(clbit)));
-        Ok(())
+        self.add(syntax::get_measurement(qubit, Some(clbit)))
     }
 
     /// Measures every qubit into a new register of bits, `meas`, after a barrier.
@@ -229,16 +235,14 @@ impl QuantumCircuit {
     /// Puts a qubit back to 0.
     pub fn reset(&mut self, qubit: usize) -> Result<()> {
         let qubit = get_operand(&self.qregs, qubit, "qubit")?;
-        self.add(syntax::get_reset(qubit));
-        Ok(())
+        self.add(syntax::get_reset(qubit))
     }
 
     /// Keeps what is before it on these qubits apart from what is after it, in a drawing and
     /// when gates are merged. With no qubits, it is on all of them.
     pub fn barrier(&mut self, qubits: &[usize]) -> Result<()> {
         let operands = get_operands(&self.qregs, qubits)?;
-        self.add(syntax::get_barrier(operands));
-        Ok(())
+        self.add(syntax::get_barrier(operands))
     }
 
     /// Makes qubits wait: `delay(100.0, &[0], "ns")`. The unit is `ns`, `us`, `ms` or `s`.
@@ -250,8 +254,7 @@ impl QuantumCircuit {
         }
         let unit = get_time_unit(unit)?;
         let operands = get_operands(&self.qregs, qubits)?;
-        self.add(syntax::get_delay(duration, unit, operands));
-        Ok(())
+        self.add(syntax::get_delay(duration, unit, operands))
     }
 
     fn get_empty() -> Self {
@@ -265,6 +268,7 @@ impl QuantumCircuit {
             qregs: Vec::new(),
             cregs: Vec::new(),
             sources: Sources::default(),
+            has_end: false,
         }
     }
 
@@ -276,19 +280,28 @@ impl QuantumCircuit {
         }
     }
 
-    fn declare_qubits(&mut self, register: Register) {
-        self.add(syntax::get_qubit_declaration(&register));
+    fn declare_qubits(&mut self, register: Register) -> Result<()> {
+        self.add(syntax::get_qubit_declaration(&register))?;
         self.qregs.push(register);
+        Ok(())
     }
 
-    fn declare_clbits(&mut self, register: Register) {
-        self.add(syntax::get_bit_declaration(&register));
+    fn declare_clbits(&mut self, register: Register) -> Result<()> {
+        self.add(syntax::get_bit_declaration(&register))?;
         self.cregs.push(register);
+        Ok(())
     }
 
-    /// Adds a statement at the end of the program.
-    fn add(&mut self, statement: Statement) {
+    /// Adds a statement at the end of the program, which has to be reached.
+    fn add(&mut self, statement: Statement) -> Result<()> {
+        if self.has_end {
+            return Err(get_invalid(
+                "the program of the circuit has an 'end', and what is added after it would not \
+                 be done",
+            ));
+        }
         self.program.statements.push(statement);
+        Ok(())
     }
 
     fn check_is_new_register(&self, size: usize, name: &str) -> Result<()> {

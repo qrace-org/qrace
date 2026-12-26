@@ -18,6 +18,8 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_schedule::QuantumDevice;
 use rfqontrol_schedule::device::{BasicTransmonElement, CompositeSquareEdge, DeviceElement, Edge};
 
+/// The most qubits a target has: a distance is kept for every pair of them, which takes 32 MB.
+pub const MAX_TARGET_QUBITS: usize = 2048;
 /// What rfqontrol plays as one pulse or none on one qubit, and as one pulse between two.
 const DEVICE_GATES: [&str; 4] = ["rx", "ry", "rz", "cz"];
 

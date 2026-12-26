@@ -39,7 +39,7 @@ pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
 pub use alqontrol_simulator::{
     Complex64, Counts, NoiseModel, Relaxation, SimulationOptions, SimulationResult, Statevector,
 };
-pub use alqontrol_transpiler::{FittedCircuit, Target, TranspileOptions};
+pub use alqontrol_transpiler::{FittedCircuit, MAX_TARGET_QUBITS, Target, TranspileOptions};
 pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
 /// What a program comes to: its gates and measurements, on numbered qubits and bits.

@@ -15,10 +15,8 @@
 use alqontrol_circuit::{QuantumCircuit, Register};
 use alqontrol_evaluator::Evaluation;
 use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::Program;
 
 use crate::basis::{choose_basis, write_in_basis};
-use crate::calibrations::has_calibration;
 use crate::couplings::{Couplings, UNREACHABLE};
 use crate::layout::choose_layout;
 use crate::merging::merge_blocks;
@@ -85,7 +83,7 @@ pub fn transpile(
     let level = options.optimization_level;
     check_level(level)?;
     check_fits(circuit.num_qubits(), target)?;
-    check_has_no_calibration(circuit.get_program())?;
+    check_has_no_calibration(circuit)?;
     let basis = choose_basis(&target.basis_gates)?;
     let couplings = Couplings::new(target)?;
 
@@ -147,8 +145,8 @@ fn check_fits(num_qubits: usize, target: &Target) -> Result<()> {
     Err(get_invalid(message))
 }
 
-fn check_has_no_calibration(program: &Program) -> Result<()> {
-    if !has_calibration(&program.statements) {
+fn check_has_no_calibration(circuit: &QuantumCircuit) -> Result<()> {
+    if !circuit.has_calibrations() {
         return Ok(());
     }
     let message = "a circuit with 'cal' or 'defcal' is not fitted to a target: its gates are the \

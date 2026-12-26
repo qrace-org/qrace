@@ -28,6 +28,7 @@
 //! # Ok::<(), rfqontrol_error::Error>(())
 //! ```
 
+mod blocks;
 mod circuit;
 mod conditions;
 mod qasm2;

@@ -14,6 +14,7 @@
 
 /* A circuit is fitted to a device, and what the device measured is counted. */
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -123,6 +124,14 @@ static void a_device_configuration_is_a_target(void) {
     CHECK(target == NULL);
 }
 
+static void a_target_of_too_many_qubits_is_refused(void) {
+    AlqTarget *target = NULL;
+    CHECK(alq_target_new(2048, NULL, 0, NULL, 0, &target) == ALQ_OK);
+    alq_target_free(target);
+    CHECK(alq_target_new(SIZE_MAX, NULL, 0, NULL, 0, &target) == ALQ_UNSUPPORTED);
+    CHECK(target == NULL);
+}
+
 static void what_a_device_measured_is_counted(void) {
     AlqQuantumCircuit *circuit = read_circuit("bit[2] c; c[0] = measure $0; c[1] = measure $1;");
     AlqMeasuredBits *measured = NULL;
@@ -150,6 +159,7 @@ int main(void) {
     a_circuit_is_fitted_to_a_device();
     the_options_say_how();
     a_device_configuration_is_a_target();
+    a_target_of_too_many_qubits_is_refused();
     what_a_device_measured_is_counted();
     return EXIT_SUCCESS;
 }

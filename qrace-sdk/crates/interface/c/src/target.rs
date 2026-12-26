@@ -14,7 +14,7 @@
 
 use std::ffi::c_char;
 
-use alqontrol::Target;
+use alqontrol::{Error, ErrorKind, MAX_TARGET_QUBITS, Target};
 
 use crate::arrays::{get_array, set_array};
 use crate::error::{AlqStatus, get_invalid, run};
@@ -33,10 +33,9 @@ pub struct AlqCoupling {
 }
 
 /// Makes a device of `num_qubits` qubits, counted from 0, with these couplings and gates. A gate
-/// has its name in `stdgates.inc`, or is `U`.
+/// has its name in `stdgates.inc`, or is `U`. More than 2048 qubits are `ALQ_UNSUPPORTED`.
 ///
-/// On success `*target` is a handle to free with `alq_target_free`; on failure it
-/// is null.
+/// On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
 ///
 /// # Safety
 ///
@@ -54,6 +53,12 @@ pub unsafe extern "C" fn alq_target_new(
     // SAFETY: as the caller guarantees.
     unsafe {
         put(target, "target", || {
+            if num_qubits > MAX_TARGET_QUBITS {
+                let message = format!(
+                    "a target has {MAX_TARGET_QUBITS} qubits at most, and not {num_qubits}"
+                );
+                return Err(Error::new(ErrorKind::Unsupported, message));
+            }
             let mut pairs = Vec::new();
             for coupling in get_array(couplings, coupling_count, "couplings")? {
                 pairs.push((coupling.qubit1, coupling.qubit2));

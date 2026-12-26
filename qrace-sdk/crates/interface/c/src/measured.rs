@@ -72,9 +72,10 @@ pub unsafe extern "C" fn alq_measured_bits_set(
 /// Counts what the bits of a circuit were at the end of each shot, under the keys a simulation
 /// counts them under. The circuit is the one that ran: that of a fitted circuit.
 ///
-/// On success `*counts` is a handle to free with `alq_counts_free`; on failure it
-/// is null. A bit that is measured into and has no values, or not as many as the others, is
-/// `ALQ_INVALID_INPUT`.
+/// On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. A bit
+/// that is measured into and has no values, or not as many as the others, is
+/// `ALQ_INVALID_INPUT`. A circuit that measures into a bit, or sets one, in an `if` on what it
+/// measures is `ALQ_UNSUPPORTED`.
 ///
 /// # Safety
 ///

@@ -16,6 +16,7 @@ use alqontrol_evaluator::{Evaluation, Register, get_standard_gate};
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::StatementKind;
 
+use super::size::get_wires;
 use super::{QuantumCircuit, check_fits, get_invalid, get_operand, get_register};
 use crate::rewriting::{add_controls, get_inverse, place};
 use crate::writing::{HARDWARE_QUBIT, get_statements};
@@ -24,16 +25,20 @@ const CONTROLS_NAME: &str = "control";
 const TARGETS_NAME: &str = "q";
 /// How many instructions a circuit has at most after it is repeated.
 const MAX_REPEATED: usize = 1_000_000;
+/// How many qubits the instructions of a circuit are on at most, added up, after it is repeated
+/// or controlled. They take about 1 GB as statements.
+const MAX_OPERANDS: usize = 4_000_000;
 
 impl QuantumCircuit {
     /// This circuit with another after it, whose qubit `n` is the `n`th of `qubits` and whose
     /// bit `n` is the `n`th of `clbits`. With none given, they are the first of this one's.
     ///
     /// This circuit's program stays as it is. The other's is written as the instructions it
-    /// comes to, so its parameters need values, and none of its gates may depend on what it
-    /// measures.
+    /// comes to, so its parameters need values. An `end` in this one's program, after which
+    /// nothing is done, is refused, and so are calibrations in the other's.
     pub fn compose(&self, other: &Self, qubits: &[usize], clbits: &[usize]) -> Result<Self> {
         self.check_defines_no_standard_gate()?;
+        other.check_has_no_calibrations()?;
         let qubits = get_places(qubits, other.num_qubits(), "qubits")?;
         let clbits = get_places(clbits, other.num_clbits(), "bits")?;
         for qubit in &qubits {
@@ -51,7 +56,7 @@ impl QuantumCircuit {
         for instruction in &other.evaluate()?.instructions {
             let placed = place(instruction, &qubits, &clbits);
             for statement in get_statements(&placed, &registers)? {
-                composed.add(statement);
+                composed.add(statement)?;
             }
         }
         Ok(composed)
@@ -60,6 +65,7 @@ impl QuantumCircuit {
     /// The circuit that undoes this one: the inverse of each gate, the last first. One that
     /// measures, resets or sets a bit cannot be undone.
     pub fn inverse(&self) -> Result<Self> {
+        self.check_has_no_calibrations()?;
         let mut evaluation = self.evaluate()?;
         let mut inverses = Vec::with_capacity(evaluation.instructions.len());
         for instruction in evaluation.instructions.iter().rev() {
@@ -76,7 +82,10 @@ impl QuantumCircuit {
             return Err(get_invalid("a controlled circuit needs 1 control or more"));
         }
         check_fits(self.num_qubits(), num_ctrl_qubits, CONTROLS_NAME, "qubits")?;
+        self.check_has_no_calibrations()?;
         let mut evaluation = self.evaluate()?;
+        let num_added = num_ctrl_qubits.saturating_mul(evaluation.instructions.len());
+        check_operands(count_operands(&evaluation).saturating_add(num_added))?;
         let mut controlled = Vec::with_capacity(evaluation.instructions.len());
         for instruction in &evaluation.instructions {
             controlled.push(add_controls(instruction, num_ctrl_qubits)?);
@@ -88,6 +97,7 @@ impl QuantumCircuit {
 
     /// The circuit done `exponent` times, or its [`inverse`](Self::inverse) if that is below 0.
     pub fn power(&self, exponent: i32) -> Result<Self> {
+        self.check_has_no_calibrations()?;
         let once = if exponent < 0 {
             self.inverse()?
         } else {
@@ -102,9 +112,23 @@ impl QuantumCircuit {
             );
             return Err(Error::new(ErrorKind::Unsupported, message));
         }
+        check_operands(count_operands(&evaluation).saturating_mul(times))?;
+        if evaluation.instructions.is_empty() {
+            return Self::from_evaluation(&evaluation);
+        }
         let passes = vec![evaluation.instructions; times];
         evaluation.instructions = passes.into_iter().flatten().collect();
         Self::from_evaluation(&evaluation)
+    }
+
+    /// Refuses a circuit whose gates are the pulses its program gives them, which would be lost.
+    fn check_has_no_calibrations(&self) -> Result<()> {
+        if !self.has_calibrations() {
+            return Ok(());
+        }
+        let message = "a circuit with 'cal' or 'defcal' is not combined: its gates are the pulses \
+                       it gives them";
+        Err(Error::new(ErrorKind::Unsupported, message))
     }
 
     /// Refuses a program with its own meaning for the name of a gate of `stdgates.inc`, which
@@ -124,6 +148,27 @@ impl QuantumCircuit {
         }
         Ok(())
     }
+}
+
+/// How many qubits the instructions of a circuit are on, added up.
+fn count_operands(evaluation: &Evaluation) -> usize {
+    let mut count = 0;
+    for instruction in &evaluation.instructions {
+        let (qubits, _) = get_wires(instruction);
+        count += qubits.len();
+    }
+    count
+}
+
+fn check_operands(count: usize) -> Result<()> {
+    if count <= MAX_OPERANDS {
+        return Ok(());
+    }
+    let message = format!(
+        "the instructions of the circuit would be on {count} qubits, added up, and at most \
+         {MAX_OPERANDS} are written"
+    );
+    Err(Error::new(ErrorKind::Unsupported, message))
 }
 
 /// Where each of `count` qubits or bits goes: the places given, or the first ones if none is.

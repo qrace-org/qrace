@@ -300,9 +300,10 @@ void alq_quantum_circuit_free(struct AlqQuantumCircuit *circuit);
 // bit n is clbits[n]. With no qubits given they are the first of circuit, and so with the
 // bits.
 //
-// circuit keeps its program and its parameters. other is written as the instructions it comes
-// to, so its parameters need values. On success *composed is a handle to free with
-// alq_quantum_circuit_free; on failure it is null.
+// circuit keeps its program and its parameters. other is written as the instructions it
+// comes to, so its parameters need values. On success *composed is a handle to free with
+// alq_quantum_circuit_free; on failure it is null. A circuit that defines a gate of
+// stdgates.inc itself is ALQ_UNSUPPORTED, and one with an end is ALQ_INVALID_INPUT.
 //
 // circuit and other must be handles of circuits, qubits must point to qubit_count numbers
 // and clbits to clbit_count, and composed to memory a pointer can be written to.
@@ -436,9 +437,10 @@ AlqStatus alq_measured_bits_set(struct AlqMeasuredBits *measured,
 // Counts what the bits of a circuit were at the end of each shot, under the keys a simulation
 // counts them under. The circuit is the one that ran: that of a fitted circuit.
 //
-// On success *counts is a handle to free with alq_counts_free; on failure it
-// is null. A bit that is measured into and has no values, or not as many as the others, is
-// ALQ_INVALID_INPUT.
+// On success *counts is a handle to free with alq_counts_free; on failure it is null. A bit
+// that is measured into and has no values, or not as many as the others, is
+// ALQ_INVALID_INPUT. A circuit that measures into a bit, or sets one, in an if on what it
+// measures is ALQ_UNSUPPORTED.
 //
 // circuit must be a handle of a circuit, measured one of measured bits, and counts must
 // point to memory a pointer can be written to.
@@ -904,10 +906,9 @@ AlqStatus alq_draw_histogram_svg(const struct AlqCounts *counts,
 void alq_histogram_options_free(struct AlqHistogramOptions *options);
 
 // Makes a device of num_qubits qubits, counted from 0, with these couplings and gates. A gate
-// has its name in stdgates.inc, or is U.
+// has its name in stdgates.inc, or is U. More than 2048 qubits are ALQ_UNSUPPORTED.
 //
-// On success *target is a handle to free with alq_target_free; on failure it
-// is null.
+// On success *target is a handle to free with alq_target_free; on failure it is null.
 //
 // couplings must point to coupling_count couplings, basis_gates to basis_gate_count
 // pointers to zero-terminated text, and target to memory a pointer can be written to.

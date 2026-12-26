@@ -93,7 +93,7 @@ fn is_step(instruction: &Instruction) -> bool {
 }
 
 /// The qubits an instruction is on, and the bits it reads or writes. One may be in them twice.
-fn get_wires(instruction: &Instruction) -> (Vec<usize>, Vec<usize>) {
+pub(super) fn get_wires(instruction: &Instruction) -> (Vec<usize>, Vec<usize>) {
     match instruction {
         Instruction::Gate(gate) => {
             let qubits = [

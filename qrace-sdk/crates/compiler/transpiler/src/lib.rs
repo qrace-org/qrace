@@ -40,7 +40,6 @@
 //! ```
 
 mod basis;
-mod calibrations;
 mod controls;
 mod couplings;
 mod groups;
@@ -53,5 +52,5 @@ mod step;
 mod target;
 mod transpile;
 
-pub use target::Target;
+pub use target::{MAX_TARGET_QUBITS, Target};
 pub use transpile::{FittedCircuit, TranspileOptions, transpile};

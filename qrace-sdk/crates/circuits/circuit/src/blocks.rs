@@ -10,23 +10,28 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Looks for `cal` and `defcal` in a program.
+//! What a program has anywhere in it, in its loops, branches and definitions too.
 
 use rfqontrol_qasm::ast::{Statement, StatementKind};
 
 /// Whether one of some statements is a `cal` or a `defcal`, or has one in its blocks.
 pub(crate) fn has_calibration(statements: &[Statement]) -> bool {
-    for statement in statements {
+    statements.iter().any(|statement| {
         let is_calibration = matches!(
             statement.kind,
             StatementKind::CalibrationStatement { .. }
                 | StatementKind::CalibrationDefinition { .. }
         );
-        if is_calibration || get_blocks(statement).into_iter().any(has_calibration) {
-            return true;
-        }
-    }
-    false
+        is_calibration || get_blocks(statement).into_iter().any(has_calibration)
+    })
+}
+
+/// Whether one of some statements is an `end`, or has one in its blocks.
+pub(crate) fn has_end(statements: &[Statement]) -> bool {
+    statements.iter().any(|statement| {
+        let is_end = matches!(statement.kind, StatementKind::EndStatement);
+        is_end || get_blocks(statement).into_iter().any(has_end)
+    })
 }
 
 /// The blocks of statements in a statement.

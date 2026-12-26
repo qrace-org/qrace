@@ -142,7 +142,13 @@ let circuit = circuit.compose(&turn.power(4)?.control(1)?, &[], &[])?;  // four 
   repeated.
 - **`compose` refuses a circuit that defines a gate of `stdgates.inc` itself**: the gates added to it would become
   that one.
-- **`power` gives 1,000,000 instructions at most.**
+- **A circuit with `cal` or `defcal`** is refused, since its pulses would be lost. `compose` adds to one, and its
+  gates are then played as its program says.
+- **`power` gives 1,000,000 instructions at most**, and what `power` and `control` give is on 4,000,000 qubits at
+  most, added up over the instructions.
+
+Nothing is added to a circuit whose program has an `end`, by `compose` or by another method: it would not be
+done.
 
 ## Size
 
