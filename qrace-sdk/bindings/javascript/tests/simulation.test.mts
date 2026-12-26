@@ -13,8 +13,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  AlqError,
-  AlqStatus,
+  AlqontrolError,
   QuantumCircuit,
   SparsePauliOp,
   getExpectationValueOfCounts,
@@ -60,7 +59,7 @@ test('what a simulation refuses is thrown by its promise', async () => {
   await assert.rejects(simulate(circuit, { shots: 0 }), /needs 1 shot or more/);
   await assert.rejects(simulate(circuit, { noise: { bitFlip: 2 } }), /from 0 to 1, and not 2/);
   await assert.rejects(simulate(circuit, { maxQubits: 1 }), (error) => {
-    return error instanceof AlqError && error.kind === AlqStatus.UNSUPPORTED;
+    return error instanceof AlqontrolError && error.kind === 'unsupported';
   });
 });
 

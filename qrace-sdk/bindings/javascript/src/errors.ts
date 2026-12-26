@@ -10,16 +10,24 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type * as generated from '../generated/alqontrol/index.js';
-import { native } from './native.js';
+
+/** What went wrong: a value that cannot be used, what is not supported, or a fault of ours. */
+export type ErrorKind = 'invalid input' | 'unsupported' | 'internal error';
 
 /**
- * What is thrown when the library refuses what it is asked, with the `kind` of the failure. A
- * mistake in a program has the `line` and the `column` it is at, from 1; any other has 0.
+ * What is thrown when the library refuses what it is asked. A mistake in a program has the
+ * `line` and the `column` it is at, from 1; any other has 0.
  */
-export const AlqError: typeof generated.AlqError = native.AlqError;
-export type AlqError = generated.AlqError;
+export class AlqontrolError extends Error {
+  readonly kind: ErrorKind;
+  readonly line: number;
+  readonly column: number;
 
-/** The kinds of failure: `error.kind === AlqStatus.INVALID_INPUT`. */
-export const AlqStatus: typeof generated.AlqStatus = native.AlqStatus;
-export type AlqStatus = generated.AlqStatus;
+  constructor(message: string, kind: ErrorKind, line = 0, column = 0) {
+    super(message);
+    this.name = 'AlqontrolError';
+    this.kind = kind;
+    this.line = line;
+    this.column = column;
+  }
+}

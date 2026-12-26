@@ -41,7 +41,11 @@ export interface Relaxation {
   gateSeconds: number;
 }
 
-/** Copies a noise model into the library, for the caller to close. */
+/**
+ * Copies a noise model into the library, for the caller to close.
+ *
+ * @internal
+ */
 export function writeNoise(noise: NoiseModel): AlqNoiseModel {
   const handle = native.noiseModelNew();
   native.noiseModelSetBitFlip(handle, noise.bitFlip ?? 0);

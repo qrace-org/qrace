@@ -109,22 +109,22 @@ state.expectationValue(observable);
 
 ## Errors
 
-What the library refuses is thrown as an `AlqError`:
+What the library refuses is thrown as an `AlqontrolError`:
 
 ```js
-import { AlqError } from '@placeholder/alqontrol';
+import { AlqontrolError } from '@placeholder/alqontrol';
 
 try {
   QuantumCircuit.fromQasm('qubit q;\nh q');
 } catch (error) {
-  if (error instanceof AlqError) {
+  if (error instanceof AlqontrolError) {
     console.log(`${error.line}:${error.column}: ${error.message}`);
   }
 }
 ```
 
-`line` and `column` are where in a program the mistake is, from 1, and 0 if it is in none. `kind` is one of
-`AlqStatus`: `INVALID_INPUT`, `UNSUPPORTED` or `INTERNAL_ERROR`. An argument that is not of its type, as a text for
+`line` and `column` are where in a program the mistake is, from 1, and 0 if it is in none. `kind` is
+`'invalid input'`, `'unsupported'` or `'internal error'`, a fault of alqontrol's own. An argument that is not of its type, as a text for
 a qubit, is an `Error` or a `TypeError`, and TypeScript finds it before the program runs.
 
 ## Memory

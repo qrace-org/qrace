@@ -19,7 +19,11 @@ import { native } from './native.js';
  */
 export type Counts = Map<string, number>;
 
-/** Copies counts out of the library. */
+/**
+ * Copies counts out of the library.
+ *
+ * @internal
+ */
 export function readCounts(handle: AlqCounts): Counts {
   const counts: Counts = new Map();
   const keyCount = native.countsGetCount(handle);
@@ -30,7 +34,11 @@ export function readCounts(handle: AlqCounts): Counts {
   return counts;
 }
 
-/** Copies counts into the library, for the caller to close. */
+/**
+ * Copies counts into the library, for the caller to close.
+ *
+ * @internal
+ */
 export function writeCounts(counts: ReadonlyMap<string, number>): AlqCounts {
   const keys = [...counts.keys()];
   const values = [...counts.values()].map(BigInt);

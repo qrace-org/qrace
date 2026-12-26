@@ -39,7 +39,11 @@ export interface HistogramOptions {
   theme?: Theme;
 }
 
-/** What `QuantumCircuit.draw` gives for `'text'`. */
+/**
+ * What `QuantumCircuit.draw` gives for `'text'`.
+ *
+ * @internal
+ */
 export function drawText(circuit: AlqQuantumCircuit, options: DrawOptions): string {
   using handle = native.drawOptionsNew();
   if (options.fold !== undefined) {
@@ -48,7 +52,11 @@ export function drawText(circuit: AlqQuantumCircuit, options: DrawOptions): stri
   return native.draw(circuit, handle)!;
 }
 
-/** What `QuantumCircuit.draw` gives for `'svg'`. */
+/**
+ * What `QuantumCircuit.draw` gives for `'svg'`.
+ *
+ * @internal
+ */
 export function drawSvg(circuit: AlqQuantumCircuit, options: SvgOptions): string {
   using handle = native.svgOptionsNew();
   if (options.fold !== undefined) {

@@ -322,12 +322,12 @@ fn round(number: f64) -> f64 {
     rounded + 0.0
 }
 
-/// An error as a wrapper gives it: by the C ABI's name of its kind, and 0 for no line.
+/// An error as a wrapper gives it: by its kind in words, and 0 for no line.
 fn describe_error(error: &Error) -> Value {
     let kind = match error.kind {
-        ErrorKind::Unsupported => "UNSUPPORTED",
-        ErrorKind::InvalidInput => "INVALID_INPUT",
-        _ => "INTERNAL_ERROR",
+        ErrorKind::Unsupported => "unsupported",
+        ErrorKind::InvalidInput => "invalid input",
+        _ => "internal error",
     };
     let (line, column) = match error.position {
         Some(position) => (position.line, position.column),

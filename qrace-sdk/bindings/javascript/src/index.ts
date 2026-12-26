@@ -24,5 +24,5 @@ export { SparsePauliOp, getExpectationValueOfCounts } from './observables.js';
 export { drawHistogramSvg } from './drawing.js';
 export type { DrawOptions, HistogramOptions, SvgOptions, Theme } from './drawing.js';
 export { convertQasm2, formatQasm } from './qasm.js';
-export { AlqError, AlqStatus } from './errors.js';
+export { AlqontrolError, type ErrorKind } from './errors.js';
 export { version } from './native.js';

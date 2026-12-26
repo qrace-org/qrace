@@ -15,8 +15,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
-  AlqError,
-  AlqStatus,
+  AlqontrolError,
   type NoiseModel,
   QuantumCircuit,
   type Register,
@@ -227,10 +226,9 @@ function round(number: number): number {
 }
 
 function describeError(error: unknown): Outcome {
-  if (!(error instanceof AlqError)) {
+  if (!(error instanceof AlqontrolError)) {
     throw error;
   }
-  const kinds = Object.entries(AlqStatus);
-  const kind = kinds.find(([, value]) => value === error.kind)?.[0];
-  return { kind, line: error.line, column: error.column, message: error.message };
+  const { kind, line, column, message } = error;
+  return { kind, line, column, message };
 }

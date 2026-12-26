@@ -25,8 +25,7 @@
   },
   "files": [
     "dist",
-    "native",
-    "generated/alqontrol/index.d.ts"
+    "native"
   ],
   "scripts": {
     "build": "scripts/build-addon.sh && npm run build:package",

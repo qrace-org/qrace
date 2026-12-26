@@ -34,7 +34,7 @@
   "a chance above 1": {
     "error": {
       "column": 0,
-      "kind": "INVALID_INPUT",
+      "kind": "invalid input",
       "line": 0,
       "message": "invalid input: the chance of a bit flip is from 0 to 1, and not 1.5"
     }
@@ -42,7 +42,7 @@
   "a circuit of more qubits than are allowed": {
     "error": {
       "column": 0,
-      "kind": "UNSUPPORTED",
+      "kind": "unsupported",
       "line": 0,
       "message": "unsupported: the circuit has 3 qubits, and at most 2 are simulated: a state takes 16 bytes times 2 to the power of its qubits"
     }
@@ -50,7 +50,7 @@
   "a gate on a qubit the circuit lacks": {
     "error": {
       "column": 0,
-      "kind": "INVALID_INPUT",
+      "kind": "invalid input",
       "line": 0,
       "message": "invalid input: there is no qubit 2: the circuit has 2"
     }
@@ -58,7 +58,7 @@
   "a parameter that has no value": {
     "error": {
       "column": 13,
-      "kind": "INVALID_INPUT",
+      "kind": "invalid input",
       "line": 1,
       "message": "invalid input: line 1, column 13: the input 'theta' has no value: it is given one before the program is run"
     }
@@ -160,7 +160,7 @@
   "a program with a mistake in it": {
     "error": {
       "column": 5,
-      "kind": "INVALID_INPUT",
+      "kind": "invalid input",
       "line": 3,
       "message": "invalid input: line 3, column 5: unexpected character '¤'"
     }

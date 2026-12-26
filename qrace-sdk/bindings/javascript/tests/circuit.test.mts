@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { AlqError, AlqStatus, QuantumCircuit } from '@placeholder/alqontrol';
+import { AlqontrolError, QuantumCircuit } from '@placeholder/alqontrol';
 
 import { newBellPair } from './utils/circuits.mts';
 
@@ -50,9 +50,9 @@ test('a mistake in a program is thrown with its line and column', () => {
   assert.throws(
     () => QuantumCircuit.fromQasm('qubit q;\n\n  ¤'),
     (error) => {
-      assert.ok(error instanceof AlqError);
-      assert.equal(error.name, 'AlqError');
-      assert.equal(error.kind, AlqStatus.INVALID_INPUT);
+      assert.ok(error instanceof AlqontrolError);
+      assert.equal(error.name, 'AlqontrolError');
+      assert.equal(error.kind, 'invalid input');
       assert.equal(error.line, 3);
       assert.equal(error.column, 3);
       assert.match(error.message, /unexpected character '¤'/);
