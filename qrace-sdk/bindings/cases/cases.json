@@ -197,7 +197,9 @@
       {"output": "text", "fold": 20},
       {"output": "text", "fold": -1},
       {"output": "svg", "fold": 2},
-      {"output": "svg", "fold": -1, "scale": 2, "theme": "dark"}
+      {"output": "svg", "fold": -1, "scale": 2, "theme": "dark"},
+      {"output": "latex", "fold": 3},
+      {"output": "latex", "fold": -1}
     ]
   },
   {

@@ -195,7 +195,7 @@ pub struct Times {
     pub gate_seconds: f64,
 }
 
-/// A drawing of the circuit, as `text` or `svg`. An option that is left out is the library's.
+/// A drawing of the circuit, as `text`, `svg` or `latex`. An option that is left out is the library's.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Drawing {

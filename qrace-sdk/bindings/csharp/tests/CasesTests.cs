@@ -130,6 +130,7 @@ public class CasesTests
         using var circuit = unassigned.AssignParameters(testCase.Values);
         outcome["text"] = circuit.Draw();
         outcome["svg"] = circuit.DrawSvg();
+        outcome["latex"] = circuit.DrawLatex();
         outcome["drawings"] = testCase.Drawings.Select(drawing => Draw(circuit, drawing)).ToList();
         AddSize(outcome, circuit);
         if (testCase.Run is not null)
@@ -316,16 +317,18 @@ public class CasesTests
 
     private static string Draw(QuantumCircuit circuit, Drawing drawing)
     {
-        if (drawing.Output == "text")
+        return drawing.Output switch
         {
-            return circuit.Draw(new DrawOptions { Fold = drawing.Fold });
-        }
-        return circuit.DrawSvg(new SvgOptions
-        {
-            Fold = drawing.Fold,
-            Scale = drawing.Scale,
-            Theme = GetTheme(drawing.Theme),
-        });
+            "text" => circuit.Draw(new DrawOptions { Fold = drawing.Fold }),
+            "svg" => circuit.DrawSvg(new SvgOptions
+            {
+                Fold = drawing.Fold,
+                Scale = drawing.Scale,
+                Theme = GetTheme(drawing.Theme),
+            }),
+            "latex" => circuit.DrawLatex(new LatexOptions { Fold = drawing.Fold }),
+            _ => throw new ArgumentException($"There is no drawing '{drawing.Output}'.", nameof(drawing)),
+        };
     }
 
     private static Theme? GetTheme(string? name)

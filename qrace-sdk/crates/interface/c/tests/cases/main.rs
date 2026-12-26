@@ -20,12 +20,13 @@ use std::fs;
 use std::iter::zip;
 
 use alqontrol::{
-    Complex64, Counts, DrawOptions, Entanglement, Error, ErrorKind, HistogramOptions, NoiseModel,
-    QuantumCircuit, Register, Relaxation, Result, SimulationOptions, SparsePauliOp, SvgOptions,
-    Target, Theme, TranspileOptions, adder, convert_qasm2, draw, draw_histogram_svg, draw_svg,
-    efficient_su2, format_qasm, get_counts_of_shots, get_expectation_value_of_counts, get_gradient,
-    get_statevector, grover_operator, grover_oracle, multiplier, optimal_num_iterations,
-    phase_estimation, prepare_state, qaoa_ansatz, qft, real_amplitudes, simulate, transpile,
+    Complex64, Counts, DrawOptions, Entanglement, Error, ErrorKind, HistogramOptions, LatexOptions,
+    NoiseModel, QuantumCircuit, Register, Relaxation, Result, SimulationOptions, SparsePauliOp,
+    SvgOptions, Target, Theme, TranspileOptions, adder, convert_qasm2, draw, draw_histogram_svg,
+    draw_latex, draw_svg, efficient_su2, format_qasm, get_counts_of_shots,
+    get_expectation_value_of_counts, get_gradient, get_statevector, grover_operator, grover_oracle,
+    multiplier, optimal_num_iterations, phase_estimation, prepare_state, qaoa_ansatz, qft,
+    real_amplitudes, simulate, transpile,
 };
 use serde_json::{Map, Value, json};
 
@@ -319,6 +320,8 @@ fn draw_circuit(
     let svg = draw_svg(circuit, &SvgOptions::default())?;
     insert(outcome, "text", json!(text));
     insert(outcome, "svg", json!(svg));
+    let latex = draw_latex(circuit, &LatexOptions::default())?;
+    insert(outcome, "latex", json!(latex));
     let mut drawings = Vec::new();
     for drawing in &case.drawings {
         drawings.push(draw_with_options(circuit, drawing)?);
@@ -344,20 +347,32 @@ fn list_entries<T: Into<Value>>(entries: impl IntoIterator<Item = (String, T)>) 
 }
 
 fn draw_with_options(circuit: &QuantumCircuit, drawing: &Drawing) -> Result<String> {
-    if drawing.output == "text" {
-        let mut options = DrawOptions::default();
-        if let Some(fold) = drawing.fold {
-            options.fold = get_fold(fold);
+    match drawing.output.as_str() {
+        "text" => {
+            let mut options = DrawOptions::default();
+            if let Some(fold) = drawing.fold {
+                options.fold = get_fold(fold);
+            }
+            draw(circuit, &options)
         }
-        return draw(circuit, &options);
+        "svg" => {
+            let mut options = SvgOptions::default();
+            if let Some(fold) = drawing.fold {
+                options.fold = get_fold(fold);
+            }
+            options.scale = drawing.scale.unwrap_or(options.scale);
+            options.theme = get_theme(drawing.theme.as_deref());
+            draw_svg(circuit, &options)
+        }
+        "latex" => {
+            let mut options = LatexOptions::default();
+            if let Some(fold) = drawing.fold {
+                options.fold = get_fold(fold);
+            }
+            draw_latex(circuit, &options)
+        }
+        output => panic!("a circuit is not drawn as '{output}'"),
     }
-    let mut options = SvgOptions::default();
-    if let Some(fold) = drawing.fold {
-        options.fold = get_fold(fold);
-    }
-    options.scale = drawing.scale.unwrap_or(options.scale);
-    options.theme = get_theme(drawing.theme.as_deref());
-    draw_svg(circuit, &options)
 }
 
 /// A fold as Rust has it: `None` for -1.

@@ -276,6 +276,7 @@ function drawCircuit(circuit: QuantumCircuit, { drawings = [] }: Case): Outcome 
   return {
     text: circuit.draw(),
     svg: circuit.draw('svg'),
+    latex: circuit.draw('latex'),
     drawings: drawings.map((drawing) => drawWithOptions(circuit, drawing)),
   };
 }
@@ -289,7 +290,7 @@ function measureSize(circuit: QuantumCircuit): Outcome {
 }
 
 function drawWithOptions(circuit: QuantumCircuit, { output, ...options }: Drawing): string {
-  return output === 'text' ? circuit.draw(output, options) : circuit.draw(output, options);
+  return circuit.draw(output, options);
 }
 
 async function runCircuit(circuit: QuantumCircuit, run: Run, testCase: Case): Promise<Outcome> {

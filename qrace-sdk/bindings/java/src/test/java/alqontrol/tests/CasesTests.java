@@ -23,6 +23,7 @@ import alqontrol.DrawOptions;
 import alqontrol.Entanglement;
 import alqontrol.FittedCircuit;
 import alqontrol.HistogramOptions;
+import alqontrol.LatexOptions;
 import alqontrol.NoiseModel;
 import alqontrol.PauliTerm;
 import alqontrol.Qasm;
@@ -151,6 +152,7 @@ class CasesTests {
     private static void addWhatACircuitGives(Map<String, Object> outcome, QuantumCircuit circuit, Case testCase) {
         outcome.put("text", circuit.draw());
         outcome.put("svg", circuit.drawSvg());
+        outcome.put("latex", circuit.drawLatex());
         outcome.put("drawings", testCase.drawings().stream().map(drawing -> draw(circuit, drawing)).toList());
         addSize(outcome, circuit);
         if (testCase.run() != null) {
@@ -312,10 +314,12 @@ class CasesTests {
     }
 
     private static String draw(QuantumCircuit circuit, Drawing drawing) {
-        if (drawing.output().equals("text")) {
-            return circuit.draw(new DrawOptions(drawing.fold()));
-        }
-        return circuit.drawSvg(new SvgOptions(drawing.fold(), drawing.scale(), getTheme(drawing)));
+        return switch (drawing.output()) {
+            case "text" -> circuit.draw(new DrawOptions(drawing.fold()));
+            case "svg" -> circuit.drawSvg(new SvgOptions(drawing.fold(), drawing.scale(), getTheme(drawing)));
+            case "latex" -> circuit.drawLatex(new LatexOptions(drawing.fold()));
+            default -> throw new IllegalArgumentException("there is no drawing " + drawing);
+        };
     }
 
     private static Theme getTheme(Drawing drawing) {

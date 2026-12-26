@@ -111,7 +111,7 @@ export interface Noise {
 
 /** A drawing of the circuit, with options of its own. */
 export interface Drawing extends SvgOptions {
-  output: 'text' | 'svg';
+  output: 'text' | 'svg' | 'latex';
 }
 
 /** What a JSON file of `bindings/cases` has in it. */
