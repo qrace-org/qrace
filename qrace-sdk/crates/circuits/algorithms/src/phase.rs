@@ -16,6 +16,7 @@ use alqontrol_circuit::QuantumCircuit;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
 use crate::fourier::qft;
+use crate::given::get_gates_alone;
 
 /// The names of the registers: of the qubits that are measured, and of those the circuit is on.
 const EVALUATION_NAME: &str = "evaluation";
@@ -37,6 +38,7 @@ pub fn phase_estimation(
     unitary: &QuantumCircuit,
 ) -> Result<QuantumCircuit> {
     check_evaluation_qubits(num_evaluation_qubits)?;
+    let controlled = get_gates_alone(unitary, "the unitary")?.control(1)?;
     let mut circuit = QuantumCircuit::new(0, 0)?;
     circuit.add_quantum_register(num_evaluation_qubits, EVALUATION_NAME)?;
     circuit.add_quantum_register(unitary.num_qubits(), STATE_NAME)?;
@@ -44,7 +46,7 @@ pub fn phase_estimation(
         circuit.h(qubit)?;
     }
     for qubit in 0..num_evaluation_qubits {
-        circuit = add_controlled_power(&circuit, unitary, num_evaluation_qubits, qubit)?;
+        circuit = add_power(&circuit, &controlled, num_evaluation_qubits, qubit)?;
     }
     circuit.compose(&qft(num_evaluation_qubits)?.inverse()?, &[], &[])
 }
@@ -59,16 +61,15 @@ fn check_evaluation_qubits(count: usize) -> Result<()> {
     Err(Error::new(ErrorKind::InvalidInput, message))
 }
 
-/// Adds `unitary`, done as many times as the evaluation qubit stands for in a number, where
-/// that qubit is 1.
-fn add_controlled_power(
+/// Adds the controlled unitary, with an evaluation qubit as its control, as many times as that
+/// qubit stands for in a number.
+fn add_power(
     circuit: &QuantumCircuit,
-    unitary: &QuantumCircuit,
+    controlled: &QuantumCircuit,
     num_evaluation_qubits: usize,
     qubit: usize,
 ) -> Result<QuantumCircuit> {
-    let controlled = unitary.power(1 << qubit)?.control(1)?;
     let mut qubits = vec![qubit];
     qubits.extend(num_evaluation_qubits..circuit.num_qubits());
-    circuit.compose(&controlled, &qubits, &[])
+    circuit.compose(&controlled.power(1 << qubit)?, &qubits, &[])
 }

@@ -16,6 +16,9 @@ gives is a circuit as any other: `compose` puts it into yours, and `inverse`, `c
 
 Numbers are read as everywhere in alqontrol: qubit 0 is the lowest bit.
 
+A circuit that is given to one of these, as an oracle or a `unitary`, is of gates only. One that measures, resets,
+sets a bit or has an `if` on one is `InvalidInput`.
+
 ## The Fourier transform
 
 `qft(n)` turns the amplitudes of a state into their Fourier transform. The amplitude of the number `y` becomes the
@@ -69,8 +72,7 @@ With `n` evaluation qubits the answer is a number of `2ⁿ`ths of a turn. A phas
 often one of the two. Each evaluation qubit more makes the answer twice as fine and the circuit twice as long,
 as `unitary` is done `2ⁿ - 1` times in all.
 
-The circuit has two registers: `evaluation`, whose qubits come first, and `q`, the qubits of `unitary`. A
-`unitary` that measures, resets or branches is `InvalidInput`.
+The circuit has two registers: `evaluation`, whose qubits come first, and `q`, the qubits of `unitary`.
 
 ## Grover's search
 

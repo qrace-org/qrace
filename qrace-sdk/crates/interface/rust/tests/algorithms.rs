@@ -499,3 +499,54 @@ fn numbers_of_no_qubit_or_too_many_are_refused() {
         assert_eq!(refused.unwrap_err().kind, kind);
     }
 }
+
+/// A circuit given as a part is of gates only, and what is said of any other names it and why.
+#[test]
+fn a_part_that_is_not_of_gates_alone_is_refused_with_the_reason() {
+    let cases = [
+        ("gphase(1);", "is on no qubit"),
+        (
+            "qubit q; measure q;",
+            "measures a qubit, and has to be of gates only",
+        ),
+        (
+            "qubit q; bit b; b = measure q;",
+            "measures a qubit, and has to be of gates only",
+        ),
+        (
+            "qubit q; reset q;",
+            "resets a qubit, and has to be of gates only",
+        ),
+        (
+            "qubit q; bit b; if (b) { x q; }",
+            "has an 'if' on a bit, and has to be of gates only",
+        ),
+        (
+            "qubit q; cal { } x q;",
+            "has a 'cal' or a 'defcal', whose pulses would be lost",
+        ),
+    ];
+    let oracle = grover_oracle(&["1"]).unwrap();
+    for (program, reason) in cases {
+        let part = QuantumCircuit::from_qasm(program).unwrap();
+
+        for (refused, role) in [
+            (grover_operator(&part, None), "the oracle"),
+            (
+                grover_operator(&oracle, Some(&part)),
+                "the preparation of the state",
+            ),
+            (phase_estimation(2, &part), "the unitary"),
+        ] {
+            assert_eq!(refused.unwrap_err().message, format!("{role} {reason}"));
+        }
+    }
+}
+
+#[test]
+fn a_part_may_declare_bits_it_does_not_use() {
+    let oracle = QuantumCircuit::from_qasm("qubit q; bit b; z q;").unwrap();
+
+    assert!(grover_operator(&oracle, Some(&oracle)).is_ok());
+    assert!(phase_estimation(1, &oracle).is_ok());
+}

@@ -24,6 +24,7 @@
 mod ansatz;
 mod arithmetic;
 mod fourier;
+mod given;
 mod grover;
 mod phase;
 mod preparation;

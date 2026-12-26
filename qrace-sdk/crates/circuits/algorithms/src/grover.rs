@@ -15,6 +15,8 @@
 use alqontrol_circuit::QuantumCircuit;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
+use crate::given::get_gates_alone;
+
 /// The most qubits a search is counted for: beyond them the count is no whole `f64`.
 const MAX_SEARCH_QUBITS: usize = 52;
 /// Turns the sign of every amplitude.
@@ -50,8 +52,9 @@ pub fn grover_operator(
     oracle: &QuantumCircuit,
     state_preparation: Option<&QuantumCircuit>,
 ) -> Result<QuantumCircuit> {
+    let oracle = get_gates_alone(oracle, "the oracle")?;
     let start = match state_preparation {
-        Some(circuit) => circuit.clone(),
+        Some(circuit) => get_gates_alone(circuit, "the preparation of the state")?,
         None => get_even_start(oracle.num_qubits())?,
     };
     if start.num_qubits() != oracle.num_qubits() {
@@ -62,7 +65,7 @@ pub fn grover_operator(
         )));
     }
     QuantumCircuit::new(oracle.num_qubits(), 0)?
-        .compose(oracle, &[], &[])?
+        .compose(&oracle, &[], &[])?
         .compose(&start.inverse()?, &[], &[])?
         .compose(&get_reflection_about_zero(oracle.num_qubits())?, &[], &[])?
         .compose(&start, &[], &[])
