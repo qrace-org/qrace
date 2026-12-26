@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `AGENTS.md` for coding agents, and the layout rules in `CONTRIBUTING.md`: where each kind of code goes.
-- Readable-code rules in `CONTRIBUTING.md`, and a page of the book on the Rust this code uses, for Python readers.
+- Readable-code rules in `CONTRIBUTING.md`.
 - Snapshots of what the nodes calibrate on each test chip, which the tune and CZ tests check, and a performance
   suite run by hand that fails if a measure is more than a tenth worse than its baseline:
   `cargo test --release -p rfqontrol-tuner --test performance -- --ignored --nocapture`.
