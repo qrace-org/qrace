@@ -123,6 +123,17 @@ AlqStatus alq_quantum_circuit_new(size_t num_qubits,
 // written to.
 AlqStatus alq_quantum_circuit_from_qasm(const char *qasm, struct AlqQuantumCircuit **circuit);
 
+// Reads the circuit of an OpenQASM 3 program in a file. A file the program includes is read
+// from beside it, and its statements are part of the circuit.
+//
+// path is where the file is, as UTF-8 text. On success *circuit is a handle to free with
+// alq_quantum_circuit_free; on failure it is null. A mistake in an included file is at the
+// line and column of the include, and its message names the file and the place in it.
+//
+// path must be zero-terminated text, and circuit must point to memory a pointer can be
+// written to.
+AlqStatus alq_quantum_circuit_from_qasm_file(const char *path, struct AlqQuantumCircuit **circuit);
+
 // Adds size qubits under a name. They are numbered after the qubits there are.
 //
 // circuit must be a handle of a circuit that nothing else is using, and name

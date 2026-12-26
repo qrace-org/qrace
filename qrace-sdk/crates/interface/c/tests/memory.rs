@@ -15,10 +15,14 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
-use std::ffi::c_char;
+use std::ffi::{CString, c_char};
 use std::ptr;
 
 use alqontrol_ffi::*;
+
+/// A program that includes a file beside it, and one that there is no file of.
+const PROGRAM_WITH_INCLUDE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/qasm/pair.qasm");
+const MISSING_PROGRAM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/qasm/none.qasm");
 
 thread_local! {
     /// How many blocks of memory this thread has allocated and not freed. The library works
@@ -64,6 +68,7 @@ fn nothing_is_left_once_every_text_and_handle_is_freed() {
 fn use_the_library() {
     format_a_program();
     use_a_circuit();
+    read_a_circuit_from_a_file();
     draw_a_circuit();
     simulate_a_circuit();
     read_the_state_of_a_circuit();
@@ -116,6 +121,25 @@ fn use_a_circuit() {
         alq_quantum_circuit_free(circuit);
         assert_eq!(
             alq_quantum_circuit_from_qasm(c"qubit".as_ptr(), &mut read),
+            AlqStatus::ALQ_INVALID_INPUT
+        );
+    }
+}
+
+fn read_a_circuit_from_a_file() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let path = CString::new(PROGRAM_WITH_INCLUDE).unwrap();
+    let missing_path = CString::new(MISSING_PROGRAM).unwrap();
+    // SAFETY: each text is zero-terminated, `circuit` can be written to, and the handle is
+    // freed once.
+    unsafe {
+        assert_eq!(
+            alq_quantum_circuit_from_qasm_file(path.as_ptr(), &mut circuit),
+            AlqStatus::ALQ_OK
+        );
+        alq_quantum_circuit_free(circuit);
+        assert_eq!(
+            alq_quantum_circuit_from_qasm_file(missing_path.as_ptr(), &mut circuit),
             AlqStatus::ALQ_INVALID_INPUT
         );
     }

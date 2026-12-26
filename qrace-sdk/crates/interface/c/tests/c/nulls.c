@@ -37,6 +37,7 @@ static bool is_refused_as_not_utf8(AlqStatus status, const char *name) {
 static void a_circuit_is_not_made_into_null(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_new(1, 1, NULL), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_from_qasm("qubit q;", NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_from_qasm_file("bell.qasm", NULL), "circuit"));
 }
 
 static void a_circuit_is_not_read_from_null_or_from_what_is_not_utf8(void) {
@@ -44,6 +45,8 @@ static void a_circuit_is_not_read_from_null_or_from_what_is_not_utf8(void) {
 
     CHECK(is_refused_as_null(alq_quantum_circuit_from_qasm(NULL, &circuit), "qasm"));
     CHECK(is_refused_as_not_utf8(alq_quantum_circuit_from_qasm(NOT_UTF8, &circuit), "qasm"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_from_qasm_file(NULL, &circuit), "path"));
+    CHECK(is_refused_as_not_utf8(alq_quantum_circuit_from_qasm_file(NOT_UTF8, &circuit), "path"));
     CHECK(circuit == NULL);
 }
 

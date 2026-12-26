@@ -24,6 +24,8 @@ const CRATE_DIR: &str = env!("CARGO_MANIFEST_DIR");
 const WORK_DIR: &str = env!("CARGO_TARGET_TMPDIR");
 /// The C compiler, unless the variable `CC` names another.
 const DEFAULT_COMPILER: &str = "cc";
+/// The OpenQASM 3 programs a C program of the tests reads from files.
+const PROGRAMS_DIR: &str = "tests/qasm";
 const REFERENCE_PAGE: &str = "../../../docs/src/reference/c.md";
 /// What the example of the reference page starts and ends with.
 const EXAMPLE_START: &str = "```c\n";
@@ -42,6 +44,13 @@ fn a_failure_leaves_its_message_line_and_column() {
 #[test]
 fn a_circuit_is_made_added_to_read_and_written() {
     run_program("circuit");
+}
+
+#[test]
+fn a_circuit_is_read_from_a_file_and_the_files_it_includes() {
+    let programs_dir = Path::new(CRATE_DIR).join(PROGRAMS_DIR);
+
+    run_program_with("files", &programs_dir);
 }
 
 #[test]
@@ -88,9 +97,22 @@ fn run_program(name: &str) -> Output {
     run(&source)
 }
 
+/// Compiles and runs a program of `tests/c` that is told a folder, as its one argument.
+fn run_program_with(name: &str, folder: &Path) -> Output {
+    let source = Path::new(CRATE_DIR).join(format!("tests/c/{name}.c"));
+    let mut command = Command::new(compile(&source));
+    command.arg(folder);
+    get_output(command, &source)
+}
+
 fn run(source: &Path) -> Output {
-    let program = compile(source);
-    let output = Command::new(&program).output().expect("the program to run");
+    let command = Command::new(compile(source));
+    get_output(command, source)
+}
+
+/// What a program of the tests printed, which must end with success.
+fn get_output(mut command: Command, source: &Path) -> Output {
+    let output = command.output().expect("the program to run");
     assert!(output.status.success(), "{source:?} failed: {output:?}");
     output
 }

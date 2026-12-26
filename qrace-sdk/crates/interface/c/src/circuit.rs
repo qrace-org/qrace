@@ -13,6 +13,7 @@
 //! A circuit across the boundary: made, added to, and written as OpenQASM 3.
 
 use std::ffi::{CString, c_char};
+use std::path::Path;
 
 use alqontrol::{QuantumCircuit, Register, Result};
 
@@ -74,6 +75,31 @@ pub unsafe extern "C" fn alq_quantum_circuit_from_qasm(
         put(circuit, "circuit", || {
             let qasm = get_text(qasm, "qasm")?;
             AlqQuantumCircuit::new(QuantumCircuit::from_qasm(qasm)?)
+        })
+    }
+}
+
+/// Reads the circuit of an OpenQASM 3 program in a file. A file the program includes is read
+/// from beside it, and its statements are part of the circuit.
+///
+/// `path` is where the file is, as UTF-8 text. On success `*circuit` is a handle to free with
+/// `alq_quantum_circuit_free`; on failure it is null. A mistake in an included file is at the
+/// line and column of the `include`, and its message names the file and the place in it.
+///
+/// # Safety
+///
+/// `path` must be zero-terminated text, and `circuit` must point to memory a pointer can be
+/// written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_from_qasm_file(
+    path: *const c_char,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            let path = get_text(path, "path")?;
+            AlqQuantumCircuit::new(QuantumCircuit::from_qasm_file(Path::new(path))?)
         })
     }
 }

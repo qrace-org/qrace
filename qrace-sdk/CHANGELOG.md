@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_quantum_circuit_from_qasm_file` reads the circuit of a program in a file, with the
+  files it includes. A C caller read the file itself before, and an `include` was refused.
 - `alqontrol-ffi`: a C ABI with the generated header `alqontrol.h`, which builds a circuit, reads and writes it
   as OpenQASM 3, draws it, simulates it and formats a program. A function returns a status, and the last
   error's message, line and column are read on the thread that failed.
