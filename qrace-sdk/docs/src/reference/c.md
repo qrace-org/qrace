@@ -109,8 +109,8 @@ reads both libraries.
 - **A `const char **` output is text the library keeps**, as the name of a parameter is the circuit's: do not
   free it. It is valid until its handle is freed, and is left as it was on a failure.
 - **A struct points into its handle.** The name of an `AlqRegister` is the circuit's, the key of an `AlqCount`
-  the counts', and the amplitudes and the probabilities
-  the state's: each is valid until its handle is freed.
+  the counts', the label of an `AlqPauliTerm` the observable's, and the amplitudes and the probabilities the
+  state's: each is valid until its handle is freed.
 - **An enum is given as one of its values.** C takes any number for an `AlqTheme`, and the library does not
   check it: what another number does is undefined.
 - **Null is an error, not a crash**, and so is text that is not UTF-8: both give `ALQ_INVALID_INPUT`. Text ends
@@ -172,6 +172,12 @@ reads both libraries.
 | `alq_statevector_get_probabilities(statevector, &probabilities, &probabilities_count)` | How likely each value of the qubits is to be measured, at the index its amplitude is at. |
 | `alq_statevector_num_qubits(statevector, &num_qubits)` | How many qubits the state is of. |
 | `alq_statevector_free(statevector)` | Frees a state. |
+| `alq_sparse_pauli_op_from_list(labels, label_count, coefficients, coefficient_count, &observable)` | An [observable](./observables.md): the sum of Pauli strings, `labels[i]` times `coefficients[i]`. |
+| `alq_sparse_pauli_op_num_qubits(observable, &num_qubits)` | How many qubits the observable is on. |
+| `alq_sparse_pauli_op_get_term_count(observable, &count)`, `alq_sparse_pauli_op_get_term(observable, index, &term)` | Its Pauli strings, in the order they were given in, as `AlqPauliTerm`s: a `label` and a `coefficient`. |
+| `alq_sparse_pauli_op_free(observable)` | Frees an observable. |
+| `alq_statevector_expectation_value(statevector, observable, &value)` | What a state is expected to measure of an observable. |
+| `alq_get_expectation_value_of_counts(counts, observable, &value)` | The mean of an observable of `I` and `Z` over the shots that were counted. |
 | `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3. Comments are not kept. |
 | `alq_convert_qasm2(qasm, &converted)` | An OpenQASM 2 program [as OpenQASM 3](./circuit.md#openqasm-2), each statement on the line it was on. |
 | `alq_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |

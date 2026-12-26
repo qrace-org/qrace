@@ -150,7 +150,7 @@ static void names_and_values_that_are_not_as_many_are_refused(void) {
 
     CHECK(status == ALQ_INVALID_INPUT);
     const char *expected =
-        "invalid input: each name has a value: 'names' has 2 and 'values' has 1";
+        "invalid input: 'names' and 'values' go together, and have 2 and 1 values";
     CHECK(strcmp(alq_last_error_message(), expected) == 0);
     alq_quantum_circuit_free(circuit);
 }

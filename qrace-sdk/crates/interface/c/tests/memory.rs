@@ -75,6 +75,7 @@ fn use_the_library() {
     draw_a_circuit_and_counts_as_svg();
     simulate_a_circuit();
     read_the_state_of_a_circuit();
+    make_an_observable();
 }
 
 fn format_a_program() {
@@ -316,5 +317,37 @@ fn read_the_state_of_a_circuit() {
         );
         alq_statevector_free(statevector);
         alq_quantum_circuit_free(circuit);
+    }
+}
+
+fn make_an_observable() {
+    let mut observable: *mut AlqSparsePauliOp = ptr::null_mut();
+    let labels = [c"ZZ".as_ptr(), c"XI".as_ptr()];
+    let labels_of_two_lengths = [c"ZZ".as_ptr(), c"X".as_ptr()];
+    let coefficients = [1.0, 0.5];
+    // SAFETY: each text is zero-terminated, each array has the length it is passed with,
+    // `observable` can be written to, and the handle is freed once.
+    unsafe {
+        assert_eq!(
+            alq_sparse_pauli_op_from_list(
+                labels.as_ptr(),
+                2,
+                coefficients.as_ptr(),
+                2,
+                &mut observable
+            ),
+            AlqStatus::ALQ_OK
+        );
+        alq_sparse_pauli_op_free(observable);
+        assert_eq!(
+            alq_sparse_pauli_op_from_list(
+                labels_of_two_lengths.as_ptr(),
+                2,
+                coefficients.as_ptr(),
+                2,
+                &mut observable
+            ),
+            AlqStatus::ALQ_INVALID_INPUT
+        );
     }
 }

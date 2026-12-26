@@ -89,6 +89,11 @@ fn a_circuit_is_simulated_with_noise() {
 }
 
 #[test]
+fn an_observable_is_made_read_and_asked_of_a_state_and_of_counts() {
+    run_program("observables");
+}
+
+#[test]
 fn null_and_text_that_is_not_utf8_are_refused() {
     run_program("nulls");
 }

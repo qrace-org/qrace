@@ -310,6 +310,66 @@ static void a_state_is_not_read_from_null_or_into_null(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void an_observable_is_not_made_of_null_or_read_into_null(void) {
+    AlqSparsePauliOp *observable = NULL;
+    AlqPauliTerm term;
+    const char *labels[] = {"Z"};
+    const char *no_label[] = {NULL};
+    const char *not_utf8[] = {NOT_UTF8};
+    double coefficients[] = {1.0};
+    size_t number = 0;
+
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_from_list(NULL, 1, coefficients, 1, &observable),
+                             "labels"));
+    CHECK(is_refused_as_null(
+        alq_sparse_pauli_op_from_list(no_label, 1, coefficients, 1, &observable), "labels[0]"));
+    CHECK(is_refused_as_not_utf8(
+        alq_sparse_pauli_op_from_list(not_utf8, 1, coefficients, 1, &observable), "labels[0]"));
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_from_list(labels, 1, NULL, 1, &observable),
+                             "coefficients"));
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_from_list(labels, 1, coefficients, 1, NULL),
+                             "observable"));
+    CHECK(observable == NULL);
+    CHECK(alq_sparse_pauli_op_from_list(labels, 1, coefficients, 1, &observable) == ALQ_OK);
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_num_qubits(NULL, &number), "observable"));
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_num_qubits(observable, NULL), "num_qubits"));
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_get_term_count(NULL, &number), "observable"));
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_get_term_count(observable, NULL), "count"));
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_get_term(NULL, 0, &term), "observable"));
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_get_term(observable, 0, NULL), "term"));
+    alq_sparse_pauli_op_free(NULL);
+    alq_sparse_pauli_op_free(observable);
+}
+
+static void an_expectation_value_is_not_of_null_or_written_to_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    AlqStatevector *statevector = NULL;
+    AlqCounts *counts = NULL;
+    AlqSparsePauliOp *observable = NULL;
+    const char *labels[] = {"Z"};
+    double coefficients[] = {1.0};
+    double value = 0;
+    CHECK(alq_quantum_circuit_new(1, 0, &circuit) == ALQ_OK);
+    CHECK(alq_get_statevector(circuit, &statevector) == ALQ_OK);
+    CHECK(alq_quantum_circuit_count_ops(circuit, &counts) == ALQ_OK);
+    CHECK(alq_sparse_pauli_op_from_list(labels, 1, coefficients, 1, &observable) == ALQ_OK);
+
+    CHECK(is_refused_as_null(alq_statevector_expectation_value(NULL, observable, &value),
+                             "statevector"));
+    CHECK(is_refused_as_null(alq_statevector_expectation_value(statevector, NULL, &value),
+                             "observable"));
+    CHECK(is_refused_as_null(alq_statevector_expectation_value(statevector, observable, NULL),
+                             "value"));
+    CHECK(is_refused_as_null(alq_get_expectation_value_of_counts(NULL, observable, &value),
+                             "counts"));
+    CHECK(is_refused_as_null(alq_get_expectation_value_of_counts(counts, NULL, &value),
+                             "observable"));
+    alq_sparse_pauli_op_free(observable);
+    alq_counts_free(counts);
+    alq_statevector_free(statevector);
+    alq_quantum_circuit_free(circuit);
+}
+
 int main(void) {
     a_program_is_not_converted_from_null_or_into_null();
     a_circuit_is_not_made_into_null();
@@ -325,5 +385,7 @@ int main(void) {
     a_result_is_not_read_from_null_or_into_null();
     counts_are_not_read_from_null_or_into_null();
     a_state_is_not_read_from_null_or_into_null();
+    an_observable_is_not_made_of_null_or_read_into_null();
+    an_expectation_value_is_not_of_null_or_written_to_null();
     return 0;
 }

@@ -33,7 +33,7 @@ pub struct AlqComplex {
 
 /// The state of the qubits of a circuit: an amplitude for each value they can have.
 pub struct AlqStatevector {
-    statevector: Statevector,
+    pub(crate) statevector: Statevector,
     /// Worked out on the first call that asks for them, which `OnceLock` keeps, so that the
     /// array a caller is given is valid as long as the state.
     probabilities: OnceLock<Vec<f64>>,

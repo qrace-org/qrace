@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: an `AlqSparsePauliOp` is a sum of Pauli strings, and `alq_statevector_expectation_value` and
+  `alq_get_expectation_value_of_counts` say what it is expected to measure. Nothing in C gave it before.
 - `alqontrol-ffi`: `alq_statevector_get_probabilities` says how likely each value of the qubits is, and
   `alq_statevector_num_qubits` how many they are. A C caller worked both out from the amplitudes before.
 - `alqontrol-ffi`: `alq_simulation_options_set_noise` simulates with the noise of an `AlqNoiseModel`, which has

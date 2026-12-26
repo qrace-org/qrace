@@ -100,6 +100,12 @@ typedef struct AlqSimulationOptions AlqSimulationOptions;
 // What a simulation gives: its counts, and the shots and the seed it ran with.
 typedef struct AlqSimulationResult AlqSimulationResult;
 
+// A sum of Pauli strings, each with a number: ZZ + 0.5 * XI.
+//
+// A string has a letter a qubit, I, X, Y or Z, with qubit 0 last, as the bits of a
+// count's key are and as Qiskit writes one.
+typedef struct AlqSparsePauliOp AlqSparsePauliOp;
+
 // The state of the qubits of a circuit: an amplitude for each value they can have.
 typedef struct AlqStatevector AlqStatevector;
 
@@ -115,6 +121,13 @@ typedef struct AlqCount {
   const char *key;
   uint64_t count;
 } AlqCount;
+
+// One Pauli string of an observable, and the number it is multiplied by.
+typedef struct AlqPauliTerm {
+  // Zero-terminated text the observable owns, valid until the observable is freed.
+  const char *label;
+  double coefficient;
+} AlqPauliTerm;
 
 // Qubits or bits declared under one name.
 typedef struct AlqRegister {
@@ -384,6 +397,69 @@ AlqStatus alq_noise_model_set_relaxation(struct AlqNoiseModel *noise,
 //
 // noise must be null or a handle of a noise model that was not freed before.
 void alq_noise_model_free(struct AlqNoiseModel *noise);
+
+// Makes the sum of some Pauli strings: labels[i] is multiplied by coefficients[i].
+//
+// The strings are as long as one another, of 1 to 64 letters. On success *observable is a
+// handle to free with alq_sparse_pauli_op_free; on failure it is null.
+//
+// labels must point to label_count pointers to zero-terminated text, coefficients to
+// coefficient_count doubles, and observable to memory a pointer can be written to.
+AlqStatus alq_sparse_pauli_op_from_list(const char *const *labels,
+                                        size_t label_count,
+                                        const double *coefficients,
+                                        size_t coefficient_count,
+                                        struct AlqSparsePauliOp **observable);
+
+// Writes to *num_qubits how many qubits the observable is on: how many letters each of its
+// strings has.
+//
+// observable must be a handle of an observable, and num_qubits must point to memory a
+// size_t can be written to.
+AlqStatus alq_sparse_pauli_op_num_qubits(const struct AlqSparsePauliOp *observable,
+                                         size_t *num_qubits);
+
+// Writes to *count how many Pauli strings the observable is the sum of.
+//
+// observable must be a handle of an observable, and count must point to memory a size_t
+// can be written to.
+AlqStatus alq_sparse_pauli_op_get_term_count(const struct AlqSparsePauliOp *observable,
+                                             size_t *count);
+
+// Writes to *term the Pauli string at index, from 0, and its number. They are in the order
+// they were given in.
+//
+// observable must be a handle of an observable, and term must point to memory an
+// AlqPauliTerm can be written to.
+AlqStatus alq_sparse_pauli_op_get_term(const struct AlqSparsePauliOp *observable,
+                                       size_t index,
+                                       struct AlqPauliTerm *term);
+
+// Frees an observable. Passing null does nothing.
+//
+// observable must be null or a handle of an observable that was not freed before.
+void alq_sparse_pauli_op_free(struct AlqSparsePauliOp *observable);
+
+// Writes to *value what a state is expected to measure of an observable: its mean over many
+// shots. An observable that is not on as many qubits as the state is ALQ_INVALID_INPUT.
+//
+// statevector must be a handle of a state, observable a handle of an observable, and
+// value must point to memory a double can be written to.
+AlqStatus alq_statevector_expectation_value(const struct AlqStatevector *statevector,
+                                            const struct AlqSparsePauliOp *observable,
+                                            double *value);
+
+// Writes to *value the mean of an observable over the shots that were counted.
+//
+// The observable is of I and Z only, since a count says what each qubit was and nothing of
+// its phase: one with an X or a Y is ALQ_INVALID_INPUT. The last character of a key is
+// the bit of qubit 0, so qubit i is to be measured into bit i.
+//
+// counts must be a handle of counts, observable a handle of an observable, and value
+// must point to memory a double can be written to.
+AlqStatus alq_get_expectation_value_of_counts(const struct AlqCounts *counts,
+                                              const struct AlqSparsePauliOp *observable,
+                                              double *value);
 
 // Writes to *count how many parameters the circuit has: the inputs of its program that are
 // yet to be given a value, as input float theta;.

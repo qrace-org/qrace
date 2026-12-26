@@ -43,3 +43,24 @@ pub(crate) unsafe fn get_array<'a, T>(
     // they take no more bytes than a slice may.
     Ok(unsafe { std::slice::from_raw_parts(values, count) })
 }
+
+/// Each text with the number at its place, where a caller passes the two as arrays that go
+/// together. `names` are what the caller knows the arrays by.
+pub(crate) fn pair<'a>(
+    texts: &[&'a str],
+    numbers: &[f64],
+    names: [&str; 2],
+) -> Result<Vec<(&'a str, f64)>> {
+    if texts.len() != numbers.len() {
+        let [texts_name, numbers_name] = names;
+        let message = format!(
+            "'{texts_name}' and '{numbers_name}' go together, and have {} and {} values",
+            texts.len(),
+            numbers.len()
+        );
+        return Err(get_invalid(message));
+    }
+    // `zip` walks two lists side by side, as it does in Python, and `copied` gives each value
+    // itself where the lists hold borrowed ones.
+    Ok(texts.iter().copied().zip(numbers.iter().copied()).collect())
+}

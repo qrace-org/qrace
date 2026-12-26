@@ -14,9 +14,7 @@
 
 use std::ffi::c_char;
 
-use alqontrol::Result;
-
-use crate::arrays::get_array;
+use crate::arrays::{get_array, pair};
 use crate::circuit::AlqQuantumCircuit;
 use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{get, put, set};
@@ -99,23 +97,8 @@ pub unsafe extern "C" fn alq_quantum_circuit_assign_parameters(
             let handle = get(circuit, "circuit")?;
             let names = get_texts(names, name_count, "names")?;
             let values = get_array(values, value_count, "values")?;
-            let named_values = pair(&names, values)?;
+            let named_values = pair(&names, values, ["names", "values"])?;
             AlqQuantumCircuit::new(handle.circuit.assign_parameters(&named_values)?)
         })
     }
-}
-
-/// Each name with the value at its place.
-fn pair<'a>(names: &[&'a str], values: &[f64]) -> Result<Vec<(&'a str, f64)>> {
-    if names.len() != values.len() {
-        let message = format!(
-            "each name has a value: 'names' has {} and 'values' has {}",
-            names.len(),
-            values.len()
-        );
-        return Err(get_invalid(message));
-    }
-    // `zip` walks two lists side by side, as it does in Python, and `copied` gives each value
-    // itself where the lists hold borrowed ones.
-    Ok(names.iter().copied().zip(values.iter().copied()).collect())
 }
