@@ -3,10 +3,13 @@ stages: [check, build, package, install]
 variables:
   CARGO_TERM_COLOR: always
   LICENSE_HEADER: "This code is part of alqontrol"
-  # What a macOS job installs, checked against the sum nodejs.org publishes: the version of the
+  # What a macOS job installs, checked against the sum its site publishes: the versions of the
   # toolchain image.
   NODE_VERSION: "26.15.1"
   NODE_SHA256_MACOS_ARM64: 6c0bb15defe2f5ce840456c1fbb47a9e53a5783ae6a6da0014b73bb81f0d2d20
+  DOTNET_VERSION: "8.0.428"
+  DOTNET_SHA512_MACOS_ARM64: c2930ce6363417165142e5610992df1430b1cf93f4b5ac31027da611a6bc089a73e7062eed0200be3e4a32db893a92c86fc27816a53521e5b041aafba0aa1215
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 
 # rfqontrol is a git dependency over SSH, which the runner has no key for: fetched over HTTPS with
 # the job's token. rfqontrol's job token allowlist (Settings > CI/CD > Job token permissions) must
@@ -56,8 +59,8 @@ checks:
     - test "$(uname -m)" = aarch64 || { echo "This runner is $(uname -m), not aarch64"; exit 1; }
     - !reference [.rfqontrol-over-https, before_script]
 
-# A shell runner has no image, so the job installs its tools: Rust in the home folder, where it
-# stays, and Node in the job's own folder.
+# A shell runner has no image, so a job installs its tools: Rust in the home folder, where it stays,
+# and those of the package's language in the job's own folder.
 .macos-arm64:
   tags: [macos]
   rules:
@@ -66,11 +69,26 @@ checks:
     - !reference [.rfqontrol-over-https, before_script]
     - export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
     - command -v cargo || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
+
+.macos-arm64-node:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
     - node_name="node-v${NODE_VERSION}-darwin-arm64"
     - curl --proto '=https' --tlsv1.2 -fsSL -o node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/${node_name}.tar.xz"
     - echo "${NODE_SHA256_MACOS_ARM64}  node.tar.xz" | shasum -a 256 -c -
     - tar -xJf node.tar.xz
     - export PATH="$PWD/${node_name}/bin:$PATH"
+
+.macos-arm64-dotnet:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - curl --proto '=https' --tlsv1.2 -fsSL -o dotnet.tar.gz "https://builds.dotnet.microsoft.com/dotnet/Sdk/${DOTNET_VERSION}/dotnet-sdk-${DOTNET_VERSION}-osx-arm64.tar.gz"
+    - echo "${DOTNET_SHA512_MACOS_ARM64}  dotnet.tar.gz" | shasum -a 512 -c -
+    - mkdir -p dotnet
+    - tar -xzf dotnet.tar.gz -C dotnet
+    - export DOTNET_ROOT="$PWD/dotnet" PATH="$PWD/dotnet:$PATH"
 
 # Builds the addon for the system of the job, and tests the package with it.
 .javascript-addon:
@@ -91,7 +109,7 @@ javascript addon linux arm64:
   extends: [.linux-arm64, .javascript-addon]
 
 javascript addon macos arm64:
-  extends: [.macos-arm64, .javascript-addon]
+  extends: [.macos-arm64-node, .javascript-addon]
 
 # One package with the addon of every system that was built. Nothing is published.
 javascript package:
@@ -128,4 +146,60 @@ javascript install linux arm64:
   extends: [.linux-arm64, .javascript-install]
 
 javascript install macos arm64:
-  extends: [.macos-arm64, .javascript-install]
+  extends: [.macos-arm64-node, .javascript-install]
+
+# Builds the library for the system of the job, and tests the package with it.
+.csharp-library:
+  stage: build
+  needs: []
+  script:
+    - cd bindings/csharp
+    - scripts/build-library.sh
+    - dotnet restore tests --locked-mode
+    - dotnet format src --no-restore --verify-no-changes
+    - dotnet format tests --no-restore --verify-no-changes
+    - dotnet test tests --no-restore
+  artifacts:
+    paths: [bindings/csharp/runtimes/]
+
+csharp library linux x86_64:
+  extends: [.linux-x86_64, .csharp-library]
+
+csharp library linux arm64:
+  extends: [.linux-arm64, .csharp-library]
+
+csharp library macos arm64:
+  extends: [.macos-arm64-dotnet, .csharp-library]
+
+# One package with the library of every system that was built. Nothing is published.
+csharp package:
+  extends: .linux-x86_64
+  stage: package
+  needs:
+    - job: csharp library linux x86_64
+    - job: csharp library linux arm64
+      optional: true
+    - job: csharp library macos arm64
+      optional: true
+  script:
+    - cd bindings/csharp
+    - ls runtimes
+    - dotnet pack src
+  artifacts:
+    paths: [bindings/csharp/packages/]
+
+# Runs the example from the package that all systems share, installed in a new project.
+.csharp-install:
+  stage: install
+  needs: [csharp package]
+  script:
+    - bindings/csharp/scripts/test-package.sh bindings/csharp/packages
+
+csharp install linux x86_64:
+  extends: [.linux-x86_64, .csharp-install]
+
+csharp install linux arm64:
+  extends: [.linux-arm64, .csharp-install]
+
+csharp install macos arm64:
+  extends: [.macos-arm64-dotnet, .csharp-install]
