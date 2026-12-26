@@ -18,6 +18,7 @@
   - [Python](reference/python.md)
   - [Go](reference/go.md)
   - [C ABI](reference/c-abi.md)
+  - [Wrapper generator](reference/bindgen.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 - [Other versions](versions.md)

@@ -135,6 +135,7 @@ listed above it:
 | `twin/emulator` | `rfqontrol-emulator` | Emulated instruments for tests; not part of the library | Schedules, every crate above |
 | `twin/twin` | `rfqontrol-twin` | A chip and its wiring behind the emulated instruments | Schedules, every crate above the emulator |
 | `twin/c` | `rfqontrol-twin-ffi` | The twin's C ABI and its generated header | |
+| `tools/bindgen` | `rfqontrol-bindgen` | Reads the Rust source of a C ABI and writes `abi.json`, which the wrappers of other languages are generated from; not part of the library | Every crate above: it reads source, and links none |
 
 - **`interface/`** is how a caller reaches the library: the Rust API and the C ABI. The wrappers in
   `bindings/` are the same for Python and Go.
@@ -142,6 +143,8 @@ listed above it:
   know no instrument, then one crate for each instrument.
 - **`libs/`** holds what every crate uses and none owns.
 - **`twin/`** is the second thing built here: emulated instruments, a chip behind them, and its own C ABI.
+- **`tools/`** holds what is run while developing and is in no library: the
+  [wrapper generator](reference/bindgen.md).
 
 The emulator and the twin know an instrument by its wire protocol only, as a real one does: they share no
 code with the library they check, so a mistake in one is not repeated in the other. The library's crates use
@@ -194,6 +197,11 @@ void rfq_qblox_close(RfqQbloxCluster *cluster);
 
 - **Python** binds the Rust API directly with PyO3, in `bindings/python`.
 - **Go** binds the C ABI with cgo, in `bindings/go`.
+- **Other languages** are to bind the C ABI through a low layer that is generated, under a layer written
+  by hand in the language's own idiom. The [wrapper generator](reference/bindgen.md) reads the source of a C
+  ABI and writes what it is to `abi.json`, beside the crate's `Cargo.toml`: its functions, handles, structs
+  and enums, and who frees what. It serves any library whose C ABI keeps to the same conventions, so
+  alqontrol and `rfqontrol-tuner` use it too.
 
 A wrapper adds its language's idioms (exceptions or error values, native arrays) and no behaviour.
 

@@ -1,0 +1,33 @@
+# What the wrapper generator cannot read from the source of rfqontrol-ffi.
+# See docs/src/reference/bindgen.md.
+
+# The functions that talk to an instrument, parse or compile: they may take long, so a wrapper
+# for a language with an event loop runs them off it.
+long = [
+  "rfq_qblox_*",
+  "rfq_spi_rack_*",
+  "rfq_qasm_*",
+  "rfq_convert_to_schedule",
+  "rfq_compile",
+  "rfq_compile_to_device",
+  "rfq_compute_outputs",
+]
+
+# The length of each array that is not named `<array>_count` or `<array>_length`.
+[arrays]
+rfq_compute_outputs = { results = "count" }
+rfq_conversion_options_add_bools = { values = "count" }
+rfq_conversion_options_add_floats = { values = "count" }
+rfq_conversion_options_add_integers = { values = "count" }
+rfq_numbers_get = { values = "length" }
+rfq_operation_iq_integration = { weights_a = "weights_count", weights_b = "weights_count" }
+rfq_operation_numerical_pulse = { samples = "count", t_samples = "count" }
+rfq_operation_set_clock_phase_by_readings = { names = "count", factors = "count" }
+rfq_operation_shift_clock_phase_by_readings = { names = "count", factors = "count" }
+rfq_operation_stretch_delay = { names = "count", factors = "count" }
+rfq_qblox_join_bits = { results = "count" }
+RfqAcquisitionResult = { values = "length", imaginary = "length", counts = "distribution_length", occurrences = "distribution_length", trace_ends = "trace_count" }
+RfqOutput = { shape = "dimension_count", bools = "length", integers = "length", floats = "length" }
+RfqScopePath = { data = "length" }
+RfqSpiModules = { modules = "count" }
+RfqWaveform = { data = "length" }

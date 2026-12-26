@@ -85,6 +85,13 @@ cargo bench -p rfqontrol-twin -- 'CZ chevron'
 generated. After changing a C ABI, rewrite its header with
 `RFQONTROL_UPDATE_HEADER=1 cargo test -p rfqontrol-ffi --test header`, or `-p rfqontrol-twin-ffi`.
 
+`abi.json`, beside the `Cargo.toml` of each C ABI, is generated too: it is what the
+[wrapper generator](./docs/src/reference/bindgen.md) read from the source, and what the wrappers of other
+languages are written from. After changing a C ABI, rewrite both with
+`RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated`. If the generator stops at a
+function it cannot classify, name its parameters by the conventions, or state what they are in the crate's
+`bindings.toml`.
+
 The tests that compare a stage with its Python reference need Python; nothing else does. To run the cluster
 tests against the dummy cluster of `qblox-instruments`:
 
@@ -182,12 +189,13 @@ uv run --python 3.12 --with qblox-instruments==1.3.1 --with scipy --with pydanti
 
 The folders show the architecture, so that the path from a program to an instrument can be read off the tree.
 
-1. **Five parts.** `crates/interface` is how a caller reaches the library: the Rust API and the C ABI, with
-   the wrappers for other languages in `bindings/`. `crates/compiler` holds the pipeline's stages that know no
-   instrument: the parser, then the schedule. `crates/instruments` holds a crate per instrument: compilation to
-   it and its transport. `crates/libs` holds what every crate uses and none owns: the error type and the maths
-   of gates. `crates/twin` is the twin, built on the library: emulated instruments, a chip behind them, its C
-   ABI.
+1. **Five parts, and the tools.** `crates/interface` is how a caller reaches the library: the Rust API and the
+   C ABI, with the wrappers for other languages in `bindings/`. `crates/compiler` holds the pipeline's stages
+   that know no instrument: the parser, then the schedule. `crates/instruments` holds a crate per instrument:
+   compilation to it and its transport. `crates/libs` holds what every crate uses and none owns: the error
+   type and the maths of gates. `crates/twin` is the twin, built on the library: emulated instruments, a chip
+   behind them, its C ABI. `crates/tools` holds what is run while developing and is in no library: the wrapper
+   generator.
 2. **Follow the caller.** What a caller names directly is interface. What it reaches through the pipeline is
    compiler, or instruments once it knows an instrument. Plumbing that several crates share is a lib.
 3. **Inward only.** The interface calls the compiler and the instruments; instruments call the compiler;
@@ -206,7 +214,8 @@ The folders show the architecture, so that the path from a program to an instrum
 | A statement of OpenQASM or OpenPulse | `crates/compiler/qasm`, then its conversion in `crates/compiler/schedule/src/convert/` |
 | A gate or a timing rule | `crates/compiler/schedule` |
 | A Qblox instruction or setting | `crates/instruments/qblox/src/compile/`; a command sent to the cluster in `src/run.rs` |
-| A function of the C ABI | `crates/interface/c`, then its header and the Go and Python wrappers |
+| A function of the C ABI | `crates/interface/c`, then its header, its `abi.json` and the Go and Python wrappers |
+| What the wrapper generator infers or writes | `crates/tools/bindgen`, then [its reference](./docs/src/reference/bindgen.md) |
 | A behaviour of an emulated instrument | `crates/twin/emulator` |
 | A behaviour of the chip | `crates/twin/twin` |
 

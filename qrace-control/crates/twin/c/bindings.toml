@@ -1,0 +1,5 @@
+# What the wrapper generator cannot read from the source of rfqontrol-twin-ffi.
+# See docs/src/reference/bindgen.md.
+
+# Starting a twin opens ports and starts threads.
+long = ["rfq_twin_start"]

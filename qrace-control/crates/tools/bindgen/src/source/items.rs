@@ -1,0 +1,440 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Picks what C sees out of the items of a Rust file.
+
+use syn::{Attribute, Expr, Fields, FnArg, Item, ItemConst, ItemEnum, ItemFn, ItemStruct, Lit};
+use syn::{Meta, Pat, ReturnType, UnOp, Visibility};
+
+use super::types::read_type;
+use super::{Member, Source, SourceEnum, SourceFunction, SourceStruct};
+use crate::abi::{Constant, Variant};
+use crate::error::{Error, Result};
+
+/// The representations that make an enum the size of a C `int` on the platforms we build for.
+const INT_SIZED_REPRESENTATIONS: [&str; 3] = ["C", "i32", "u32"];
+/// The heading that ends what a doc comment says to a caller of a wrapper: the rest is what
+/// a caller in C must keep to, which the wrapper does for them.
+const SAFETY_HEADING: &str = "# Safety";
+
+/// Adds the exported functions, the public structs, the C enums and the whole-number
+/// constants among `items`, and those of the modules written inside them.
+pub fn add_items(source: &mut Source, file_name: &str, items: &[Item]) -> Result<()> {
+    for item in items {
+        match item {
+            Item::Fn(function) if is_exported(function) => {
+                source.functions.push(read_function(file_name, function)?);
+            }
+            Item::Struct(item) if is_public(&item.vis) => {
+                source.structs.push(read_struct(file_name, item)?);
+            }
+            Item::Enum(item) if is_public(&item.vis) && is_int_sized(item) => {
+                source.enums.push(read_enum(file_name, item)?);
+            }
+            Item::Const(item) if is_public(&item.vis) => {
+                if let Some(constant) = read_constant(item) {
+                    source.constants.push(constant);
+                }
+            }
+            Item::Mod(module) if !is_for_tests(&module.attrs) => {
+                if let Some((_, inner_items)) = &module.content {
+                    add_items(source, file_name, inner_items)?;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Whether a function is `extern "C"` and keeps its name in the library.
+fn is_exported(function: &ItemFn) -> bool {
+    let Some(abi) = &function.sig.abi else {
+        return false;
+    };
+    let is_c = abi.name.as_ref().is_some_and(|name| name.value() == "C");
+    is_c && function.attrs.iter().any(is_no_mangle)
+}
+
+/// `#[no_mangle]`, or `#[unsafe(no_mangle)]` as the 2024 edition writes it.
+fn is_no_mangle(attribute: &Attribute) -> bool {
+    if attribute.path().is_ident("no_mangle") {
+        return true;
+    }
+    if !attribute.path().is_ident("unsafe") {
+        return false;
+    }
+    match attribute.parse_args::<syn::Path>() {
+        Ok(inner) => inner.is_ident("no_mangle"),
+        Err(_) => false,
+    }
+}
+
+fn is_public(visibility: &Visibility) -> bool {
+    matches!(visibility, Visibility::Public(_))
+}
+
+fn is_int_sized(item: &ItemEnum) -> bool {
+    get_representations(&item.attrs)
+        .iter()
+        .any(|name| INT_SIZED_REPRESENTATIONS.contains(&name.as_str()))
+}
+
+fn is_for_tests(attributes: &[Attribute]) -> bool {
+    attributes.iter().any(|attribute| {
+        attribute.path().is_ident("cfg")
+            && matches!(attribute.parse_args::<syn::Path>(), Ok(path) if path.is_ident("test"))
+    })
+}
+
+fn read_function(file_name: &str, function: &ItemFn) -> Result<SourceFunction> {
+    let name = function.sig.ident.to_string();
+    let mut parameters = Vec::new();
+    for input in &function.sig.inputs {
+        let parameter = read_parameter(input)
+            .map_err(|error| Error::new(format!("{file_name}: {name}: {}", error.message)))?;
+        parameters.push(parameter);
+    }
+    let returns = match &function.sig.output {
+        ReturnType::Default => None,
+        ReturnType::Type(_, returned) => Some(read_type(returned).map_err(|error| {
+            Error::new(format!(
+                "{file_name}: {name}: what it returns: {}",
+                error.message
+            ))
+        })?),
+    };
+    Ok(SourceFunction {
+        docs: read_docs(&function.attrs),
+        file: file_name.to_owned(),
+        name,
+        parameters,
+        returns,
+    })
+}
+
+fn read_parameter(input: &FnArg) -> Result<Member> {
+    let FnArg::Typed(typed) = input else {
+        return Err(Error::new("it takes `self`, which C has none of"));
+    };
+    let Pat::Ident(pattern) = typed.pat.as_ref() else {
+        return Err(Error::new("a parameter is a pattern, not a name"));
+    };
+    let name = pattern.ident.to_string();
+    let ctype = read_type(&typed.ty)
+        .map_err(|error| Error::new(format!("parameter `{name}`: {}", error.message)))?;
+    Ok(Member {
+        name,
+        docs: String::new(),
+        ctype,
+    })
+}
+
+fn read_struct(file_name: &str, item: &ItemStruct) -> Result<SourceStruct> {
+    let name = item.ident.to_string();
+    let is_repr_c = get_representations(&item.attrs).contains(&"C".to_owned());
+    let mut fields = Vec::new();
+    if is_repr_c {
+        let Fields::Named(named) = &item.fields else {
+            return Err(Error::new(format!(
+                "{file_name}: {name}: a `#[repr(C)]` struct needs fields with names"
+            )));
+        };
+        for field in &named.named {
+            let field_name = field.ident.as_ref().map(ToString::to_string);
+            let field_name = field_name.unwrap_or_default();
+            let ctype = read_type(&field.ty).map_err(|error| {
+                Error::new(format!(
+                    "{file_name}: {name}: field `{field_name}`: {}",
+                    error.message
+                ))
+            })?;
+            fields.push(Member {
+                name: field_name,
+                docs: read_docs(&field.attrs),
+                ctype,
+            });
+        }
+    }
+    Ok(SourceStruct {
+        docs: read_docs(&item.attrs),
+        name,
+        is_repr_c,
+        fields,
+    })
+}
+
+/// Reads the variants with their values: one without a value is one more than the one before.
+fn read_enum(file_name: &str, item: &ItemEnum) -> Result<SourceEnum> {
+    let name = item.ident.to_string();
+    let mut variants = Vec::new();
+    let mut next_value = 0;
+    for variant in &item.variants {
+        let value = match &variant.discriminant {
+            Some((_, written)) => read_whole_number(written).ok_or_else(|| {
+                Error::new(format!(
+                    "{file_name}: {name}: the value of `{}` is no whole number",
+                    variant.ident
+                ))
+            })?,
+            None => next_value,
+        };
+        next_value = value + 1;
+        variants.push(Variant {
+            name: variant.ident.to_string(),
+            docs: read_docs(&variant.attrs),
+            value,
+        });
+    }
+    Ok(SourceEnum {
+        docs: read_docs(&item.attrs),
+        name,
+        variants,
+    })
+}
+
+/// A constant that is a whole number not below 0; one of any other kind is not for C.
+fn read_constant(item: &ItemConst) -> Option<Constant> {
+    let value = read_whole_number(&item.expr)?;
+    Some(Constant {
+        name: item.ident.to_string(),
+        docs: read_docs(&item.attrs),
+        value: u64::try_from(value).ok()?,
+    })
+}
+
+fn read_whole_number(written: &Expr) -> Option<i64> {
+    match written {
+        Expr::Lit(literal) => match &literal.lit {
+            Lit::Int(number) => number.base10_parse().ok(),
+            _ => None,
+        },
+        Expr::Unary(unary) if matches!(unary.op, UnOp::Neg(_)) => {
+            read_whole_number(&unary.expr).map(|value| -value)
+        }
+        _ => None,
+    }
+}
+
+/// The names in the `#[repr(...)]` attributes: `C`, `i32` and the like.
+fn get_representations(attributes: &[Attribute]) -> Vec<String> {
+    let mut names = Vec::new();
+    for attribute in attributes {
+        if !attribute.path().is_ident("repr") {
+            continue;
+        }
+        // A `repr` syn cannot read names nothing we look for, so it is left out.
+        let _ = attribute.parse_nested_meta(|meta| {
+            if let Some(name) = meta.path.get_ident() {
+                names.push(name.to_string());
+            }
+            Ok(())
+        });
+    }
+    names
+}
+
+/// The doc comment, up to its `# Safety` section, without the space after each `///`.
+fn read_docs(attributes: &[Attribute]) -> String {
+    let mut lines = Vec::new();
+    for attribute in attributes {
+        let Meta::NameValue(pair) = &attribute.meta else {
+            continue;
+        };
+        if !pair.path.is_ident("doc") {
+            continue;
+        }
+        let Expr::Lit(literal) = &pair.value else {
+            continue;
+        };
+        let Lit::Str(text) = &literal.lit else {
+            continue;
+        };
+        let line = text.value();
+        let line = line
+            .strip_prefix(' ')
+            .unwrap_or(&line)
+            .trim_end()
+            .to_owned();
+        if line == SAFETY_HEADING {
+            break;
+        }
+        lines.push(line);
+    }
+    lines.join("\n").trim().to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::source::{CType, add_source_text};
+
+    fn read_text(text: &str) -> Source {
+        let mut source = Source::default();
+        add_source_text(&mut source, "src/lib.rs", text).unwrap();
+        source
+    }
+
+    #[test]
+    fn only_functions_that_c_can_call_by_name_are_read() {
+        let source = read_text(
+            r#"
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn abc_new() {}
+            #[no_mangle]
+            pub extern "C" fn abc_old() {}
+            pub extern "C" fn abc_mangled() {}
+            #[unsafe(no_mangle)]
+            pub fn abc_rust() {}
+            fn helper() {}
+            "#,
+        );
+
+        let names: Vec<&str> = (source.functions.iter())
+            .map(|function| function.name.as_str())
+            .collect();
+        assert_eq!(names, ["abc_new", "abc_old"]);
+    }
+
+    #[test]
+    fn functions_are_found_in_modules_but_not_in_those_for_tests() {
+        let source = read_text(
+            r#"
+            mod inner {
+                #[unsafe(no_mangle)]
+                pub extern "C" fn abc_inner() {}
+            }
+            #[cfg(test)]
+            mod tests {
+                #[unsafe(no_mangle)]
+                pub extern "C" fn abc_in_a_test() {}
+            }
+            "#,
+        );
+
+        assert_eq!(source.functions.len(), 1);
+        assert_eq!(source.functions[0].name, "abc_inner");
+    }
+
+    #[test]
+    fn the_types_of_a_function_are_read_as_c_sees_them() {
+        let source = read_text(
+            r#"
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn abc_get(
+                name: *const std::ffi::c_char,
+                values: *mut *const u64,
+            ) -> u32 { 0 }
+            "#,
+        );
+
+        let function = &source.functions[0];
+        let char_type = Box::new(CType::Named("c_char".to_owned()));
+        let number_pointer = CType::Pointer {
+            is_const: true,
+            to: Box::new(CType::Named("u64".to_owned())),
+        };
+        assert_eq!(
+            function.parameters[0].ctype,
+            CType::Pointer {
+                is_const: true,
+                to: char_type
+            }
+        );
+        assert_eq!(
+            function.parameters[1].ctype,
+            CType::Pointer {
+                is_const: false,
+                to: Box::new(number_pointer)
+            }
+        );
+        assert_eq!(function.returns, Some(CType::Named("u32".to_owned())));
+    }
+
+    #[test]
+    fn the_docs_stop_at_the_safety_section() {
+        let source = read_text(
+            r#"
+            /// Frees a thing.
+            ///
+            /// Passing null does nothing.
+            ///
+            /// # Safety
+            ///
+            /// `thing` must not be freed before.
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn abc_free(thing: *mut u8) {}
+            "#,
+        );
+
+        assert_eq!(
+            source.functions[0].docs,
+            "Frees a thing.\n\nPassing null does nothing."
+        );
+    }
+
+    #[test]
+    fn a_variant_without_a_value_is_one_more_than_the_one_before() {
+        let source = read_text(
+            r#"
+            #[repr(C)]
+            pub enum AbcKind { ABC_A = 2, ABC_B, ABC_C = -1, ABC_D }
+            #[repr(u8)]
+            pub enum AbcSmall { ABC_S }
+            pub enum AbcRust { One }
+            "#,
+        );
+
+        assert_eq!(source.enums.len(), 1);
+        let values: Vec<i64> = (source.enums[0].variants.iter())
+            .map(|variant| variant.value)
+            .collect();
+        assert_eq!(values, [2, 3, -1, 0]);
+    }
+
+    #[test]
+    fn only_a_repr_c_struct_has_fields_and_only_whole_numbers_are_constants() {
+        let source = read_text(
+            r#"
+            pub const ABC_SIZE: usize = 4;
+            pub const ABC_NAME: &str = "abc";
+            const ABC_PRIVATE: usize = 1;
+            #[repr(C)]
+            pub struct AbcPoint { pub x: f64, pub tags: [u8; ABC_SIZE] }
+            pub struct AbcHandle { inner: Vec<u8> }
+            struct Private;
+            "#,
+        );
+
+        assert_eq!(source.constants.len(), 1);
+        assert_eq!(source.constants[0].value, 4);
+        assert_eq!(source.structs.len(), 2);
+        assert!(source.structs[0].is_repr_c);
+        assert_eq!(source.structs[0].fields.len(), 2);
+        assert_eq!(
+            source.structs[0].fields[1].ctype,
+            CType::Array {
+                of: Box::new(CType::Named("u8".to_owned())),
+                size: "ABC_SIZE".to_owned()
+            }
+        );
+        assert!(!source.structs[1].is_repr_c);
+        assert!(source.structs[1].fields.is_empty());
+    }
+
+    #[test]
+    fn text_that_is_not_rust_is_an_error_that_names_the_file() {
+        let mut source = Source::default();
+        let outcome = add_source_text(&mut source, "src/broken.rs", "fn (");
+        assert!(outcome.unwrap_err().message.starts_with("src/broken.rs: "));
+    }
+}

@@ -1,0 +1,1260 @@
+{
+  "name": "rfqontrol_twin",
+  "library": "rfqontrol_twin_ffi",
+  "package": "rfqontrol-twin-ffi",
+  "version": "2026.12.0",
+  "prefix": "rfq_twin_",
+  "status": "RfqTwinStatus",
+  "errors": {
+    "message": "rfq_twin_last_error_message",
+    "detail": null,
+    "line": null,
+    "column": null
+  },
+  "free_text": "rfq_twin_free_string",
+  "constants": [],
+  "enums": [
+    {
+      "name": "RfqFormat",
+      "docs": "How the text of a chip or a wiring is written. Defined alike in `rfqontrol.h`.",
+      "variants": [
+        {
+          "name": "RFQ_FORMAT_JSON",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_FORMAT_YAML",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_FORMAT_TOML",
+          "docs": "",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinModuleType",
+      "docs": "The type of a module of a twin's cluster.",
+      "variants": [
+        {
+          "name": "RFQ_TWIN_QCM",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_TWIN_QCM_RF",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_TWIN_QRM",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_TWIN_QRM_RF",
+          "docs": "",
+          "value": 3
+        },
+        {
+          "name": "RFQ_TWIN_QTM",
+          "docs": "",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinPhaseDirection",
+      "docs": "Where a drive's carrier goes by a positive phase shift.",
+      "variants": [
+        {
+          "name": "RFQ_TWIN_PHASE_BEHIND",
+          "docs": "Behind, as the `Rz` of `qblox-scheduler` needs. It is the default.",
+          "value": 0
+        },
+        {
+          "name": "RFQ_TWIN_PHASE_AHEAD",
+          "docs": "Ahead, as Qblox documents.",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinStatus",
+      "docs": "What a call came to. Anything but `RFQ_TWIN_OK` is a failure.",
+      "variants": [
+        {
+          "name": "RFQ_TWIN_OK",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_TWIN_INVALID_INPUT",
+          "docs": "The caller passed a value that cannot be used: a chip, a wiring or an option the twin\nrefuses, or a null pointer.",
+          "value": 1
+        },
+        {
+          "name": "RFQ_TWIN_LISTEN_ERROR",
+          "docs": "An instrument of the twin could not listen on a port.",
+          "value": 2
+        },
+        {
+          "name": "RFQ_TWIN_INTERNAL_ERROR",
+          "docs": "A fault in the twin itself.",
+          "value": 3
+        }
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "name": "RfqTwinAddresses",
+      "docs": "Where a twin's instruments listen, which a program connects to as to real instruments.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "cluster",
+          "docs": "The cluster's, as `HOST:PORT`.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "racks",
+          "docs": "`rack_count` racks, in the order of their names.",
+          "type": {
+            "struct": "RfqTwinRack"
+          },
+          "pass": {
+            "array": {
+              "length": "rack_count"
+            }
+          }
+        },
+        {
+          "name": "rack_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "other_clusters",
+          "docs": "`other_cluster_count` further clusters, in the order of their names.",
+          "type": {
+            "struct": "RfqTwinClusterAddress"
+          },
+          "pass": {
+            "array": {
+              "length": "other_cluster_count"
+            }
+          }
+        },
+        {
+          "name": "other_cluster_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinBiasLine",
+      "docs": "A coupler's DC bias: an output of a module of an SPI rack.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "coupler",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "component",
+          "docs": "The name of the rack.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "docs": "The module's address in the rack, from 1 to 15.",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "docs": "The output's index on the module.",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "resistance",
+          "docs": "The resistance, in ohms, that turns the voltage of a D5a into a current; null on an S4g.",
+          "type": "f64",
+          "pass": "optional"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinChipValues",
+      "docs": "A chip: each array holds its count of values, and is null if that is 0. A number that may be\nleft out is null if it is.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "transmons",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinTransmon"
+          },
+          "pass": {
+            "array": {
+              "length": "transmon_count"
+            }
+          }
+        },
+        {
+          "name": "transmon_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "resonators",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinResonator"
+          },
+          "pass": {
+            "array": {
+              "length": "resonator_count"
+            }
+          }
+        },
+        {
+          "name": "resonator_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "couplers",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinCoupler"
+          },
+          "pass": {
+            "array": {
+              "length": "coupler_count"
+            }
+          }
+        },
+        {
+          "name": "coupler_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "static_zz",
+          "docs": "Whether two driven transmons pick up the static ZZ of the parked coupler between them;\ntrue if null.",
+          "type": "bool",
+          "pass": "optional"
+        },
+        {
+          "name": "noise_seed",
+          "docs": "What seeds the noise; fresh for each twin if null.",
+          "type": "u64",
+          "pass": "optional"
+        },
+        {
+          "name": "flux_phase_bins",
+          "docs": "How many bins a turn of a flux pulse's carrier phase is rounded to; exact if null.",
+          "type": "u32",
+          "pass": "optional"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinCluster",
+      "docs": "A further cluster of a twin of several. Zeros and nulls but for `name` are the defaults.",
+      "is_input": true,
+      "is_output": false,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "The name the wiring gives it.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "docs": "Its local port; 0 picks a free one.",
+          "type": "u16",
+          "pass": "value"
+        },
+        {
+          "name": "modules",
+          "docs": "`module_count` modules, as those of `RfqTwinOptions`.",
+          "type": {
+            "struct": "RfqTwinModule"
+          },
+          "pass": {
+            "array": {
+              "length": "module_count"
+            }
+          }
+        },
+        {
+          "name": "module_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinClusterAddress",
+      "docs": "Where a further cluster of a twin of several listens.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "address",
+          "docs": "`HOST:PORT`.",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinConnector",
+      "docs": "An RF output or input of a module of a cluster, and the gain of the cable on it.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "component",
+          "docs": "The name of the cluster.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "docs": "The module's slot, from 1.",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "gain",
+          "docs": "In dB, attenuators and amplifiers together.",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinCoupler",
+      "docs": "A flux-tunable coupler, by its name. A number that may be left out is null if it is.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "transmons",
+          "docs": "The names of the transmons it couples.",
+          "type": "text",
+          "pass": {
+            "fixed_array": {
+              "size": 2,
+              "length": null
+            }
+          }
+        },
+        {
+          "name": "max_frequency",
+          "docs": "Of its transition from |0> to |1> at zero flux, in Hz.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "asymmetry",
+          "docs": "The part of its Josephson energy left at half a flux quantum, from 0 to 1.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "anharmonicity",
+          "docs": "In Hz; below 0.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "couplings",
+          "docs": "Its exchange coupling to each of its transmons, in their order, in Hz.",
+          "type": "f64",
+          "pass": {
+            "fixed_array": {
+              "size": 2,
+              "length": null
+            }
+          }
+        },
+        {
+          "name": "direct_coupling",
+          "docs": "The exchange coupling between its transmons themselves, in Hz.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "t1",
+          "docs": "Its relaxation time, in seconds; null if it does not decay.",
+          "type": "f64",
+          "pass": "optional"
+        },
+        {
+          "name": "t2",
+          "docs": "Its dephasing time, in seconds; given with `t1`.",
+          "type": "f64",
+          "pass": "optional"
+        },
+        {
+          "name": "flux_offset",
+          "docs": "Its flux, in flux quanta, without a current or a pulse.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "flux_per_current",
+          "docs": "The flux, in flux quanta, of an ampere of DC current.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "flux_per_amplitude",
+          "docs": "The flux, in flux quanta, of an amplitude of 1 on its flux line at the chip; not 0.",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinCrosstalk",
+      "docs": "What a transmon's drive line plays that also reaches another transmon.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "line",
+          "docs": "The transmon whose drive line it is.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "transmon",
+          "docs": "The transmon it also reaches.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "gain",
+          "docs": "Its amplitude at that transmon, against the line's at its own.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "phase",
+          "docs": "How far its carrier is ahead there of the line's at its own, in degrees.",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinDrive",
+      "docs": "The drive line of a transmon.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "transmon",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "connector",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinConnector"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinFeedline",
+      "docs": "A readout feedline: the resonators hanging on it, and where it meets the cluster.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "transmons",
+          "docs": "The names of the `transmon_count` transmons whose resonators hang on it.",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "transmon_count"
+            }
+          }
+        },
+        {
+          "name": "transmon_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "source",
+          "docs": "The output that drives it.",
+          "type": {
+            "struct": "RfqTwinConnector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "sink",
+          "docs": "The input it reaches.",
+          "type": {
+            "struct": "RfqTwinConnector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "noise",
+          "docs": "The standard deviation of the I, and of the Q, averaged over a microsecond, in full-scale\nunits.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "delay",
+          "docs": "The time of flight from its output to its input, in ns.",
+          "type": "i64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinFluxLine",
+      "docs": "A coupler's flux line.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "coupler",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinConnector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "mixer_frequency",
+          "docs": "The frequency of the local oscillator that mixes an RF output down, in Hz; null for a\nbaseband output.",
+          "type": "f64",
+          "pass": "optional"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinModule",
+      "docs": "A module of a twin's cluster, in a slot.",
+      "is_input": true,
+      "is_output": false,
+      "fields": [
+        {
+          "name": "slot",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "module_type",
+          "docs": "",
+          "type": {
+            "enum": "RfqTwinModuleType"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinOptions",
+      "docs": "How a twin is started. Zeros and nulls are the defaults.",
+      "is_input": true,
+      "is_output": false,
+      "fields": [
+        {
+          "name": "cluster",
+          "docs": "The name the wiring gives the cluster; `cluster` if null.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "docs": "The cluster's local port; 0 picks a free one.",
+          "type": "u16",
+          "pass": "value"
+        },
+        {
+          "name": "seed",
+          "docs": "What the noise starts from, in place of the chip's `noise_seed`; the chip's if null.",
+          "type": "u64",
+          "pass": "optional"
+        },
+        {
+          "name": "modules",
+          "docs": "`module_count` modules, each in a slot the wiring would give another module. Each other\nslot the wiring names gets the module it needs.",
+          "type": {
+            "struct": "RfqTwinModule"
+          },
+          "pass": {
+            "array": {
+              "length": "module_count"
+            }
+          }
+        },
+        {
+          "name": "module_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "idn",
+          "docs": "The answer to `*IDN?`; that of a cluster if null.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "other_clusters",
+          "docs": "`other_cluster_count` further clusters, besides `cluster`; none if 0.",
+          "type": {
+            "struct": "RfqTwinCluster"
+          },
+          "pass": {
+            "array": {
+              "length": "other_cluster_count"
+            }
+          }
+        },
+        {
+          "name": "other_cluster_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinRack",
+      "docs": "Where an SPI rack of a twin listens.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "address",
+          "docs": "`socket://HOST:PORT`.",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinResonator",
+      "docs": "A transmon's readout resonator, by the name of its transmon.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "frequency",
+          "docs": "Of its dip with its transmon in |0>, at a weak readout, in Hz.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "dispersive_shift",
+          "docs": "The shift of its dip, in Hz, with its transmon in |1>; not 0.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "bare_frequency",
+          "docs": "Of its dip at a readout too strong for the transmon to shift it, in Hz.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "critical_amplitude",
+          "docs": "The amplitude at the chip at which its dip is half way to its bare frequency.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "internal_quality",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "coupling_quality",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinTransmon",
+      "docs": "A fixed-frequency transmon of a chip, by its name.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "frequency",
+          "docs": "Of the transition from |0> to |1>, in Hz.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "anharmonicity",
+          "docs": "The frequency of |1> to |2> less that of |0> to |1>, in Hz; below 0.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "rabi_frequency",
+          "docs": "The Rabi frequency, in Hz, of a resonant drive of amplitude 1 at the chip.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "t1",
+          "docs": "The relaxation time, in seconds.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "t2",
+          "docs": "The dephasing time, in seconds: at most twice `t1`.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "phase_direction",
+          "docs": "",
+          "type": {
+            "enum": "RfqTwinPhaseDirection"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "residual_population",
+          "docs": "The population of |1> that it relaxes to, as its bath excites it, from 0 up to 0.5.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "frequency_drift",
+          "docs": "How far its frequency wanders, in Hz over the square root of a second the chip plays.",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTwinWiringValues",
+      "docs": "A wiring: each array holds its count of values, and is null if that is 0.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "drives",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinDrive"
+          },
+          "pass": {
+            "array": {
+              "length": "drive_count"
+            }
+          }
+        },
+        {
+          "name": "drive_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "feedlines",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinFeedline"
+          },
+          "pass": {
+            "array": {
+              "length": "feedline_count"
+            }
+          }
+        },
+        {
+          "name": "feedline_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "fluxes",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinFluxLine"
+          },
+          "pass": {
+            "array": {
+              "length": "flux_count"
+            }
+          }
+        },
+        {
+          "name": "flux_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "biases",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinBiasLine"
+          },
+          "pass": {
+            "array": {
+              "length": "bias_count"
+            }
+          }
+        },
+        {
+          "name": "bias_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "crosstalk",
+          "docs": "",
+          "type": {
+            "struct": "RfqTwinCrosstalk"
+          },
+          "pass": {
+            "array": {
+              "length": "crosstalk_count"
+            }
+          }
+        },
+        {
+          "name": "crosstalk_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "synq",
+          "docs": "The names of the clusters that SYNQ joins, which share their reference.",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "synq_count"
+            }
+          }
+        },
+        {
+          "name": "synq_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    }
+  ],
+  "handles": [
+    {
+      "name": "RfqTwin",
+      "docs": "A running twin: its cluster and SPI racks, until `rfq_twin_stop`.",
+      "free": "rfq_twin_stop"
+    },
+    {
+      "name": "RfqTwinChip",
+      "docs": "A chip, checked: each value in its range, and its names matching.",
+      "free": "rfq_twin_chip_free"
+    },
+    {
+      "name": "RfqTwinWiring",
+      "docs": "How the instruments are wired to a chip, checked as far as it can be without the chip and the\ncluster, which starting a twin checks.",
+      "free": "rfq_twin_wiring_free"
+    }
+  ],
+  "functions": [
+    {
+      "name": "rfq_twin_chip_free",
+      "docs": "Frees a chip. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "chip",
+          "type": {
+            "handle": "RfqTwinChip"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_chip_get_values",
+      "docs": "Writes the values of a chip to `*values`, every one of them set that it has. Its pointers are\nvalid until the chip is freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "chip",
+          "type": {
+            "handle": "RfqTwinChip"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": {
+            "struct": "RfqTwinChipValues"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_chip_new",
+      "docs": "Makes a chip of values, and checks it as `rfq_twin_chip_read` checks one it reads. A name given\ntwice is refused. The values are copied: they may be freed once it returns.\n\nOn success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "values",
+          "type": {
+            "struct": "RfqTwinChipValues"
+          },
+          "pass": "optional"
+        },
+        {
+          "name": "chip",
+          "type": {
+            "handle": "RfqTwinChip"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_chip_read",
+      "docs": "Reads a chip from text of a format, and checks it: that it has the attributes of a chip and no\nothers, each of its type and in its range, and that its names match.\n\nOn success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "chip",
+          "type": {
+            "handle": "RfqTwinChip"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_chip_to_json",
+      "docs": "Writes a chip to `*json`, every attribute of it set. Free it with `rfq_twin_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "chip",
+          "type": {
+            "handle": "RfqTwinChip"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_free_string",
+      "docs": "Frees a string this library returned. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "owned_text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_get_addresses",
+      "docs": "Writes the twin's addresses to `*addresses`. Its pointers are valid until the twin is stopped.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "twin",
+          "type": {
+            "handle": "RfqTwin"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "addresses",
+          "type": {
+            "struct": "RfqTwinAddresses"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_last_error_message",
+      "docs": "The message of the last failure on the calling thread, or an empty string.\n\nThe library owns the string: do not free it. It is valid until the calling thread next calls a\nfunction of this library. Never null.",
+      "is_long": false,
+      "returns": {
+        "value": "text"
+      },
+      "parameters": []
+    },
+    {
+      "name": "rfq_twin_start",
+      "docs": "Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and\nwrites its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may\nbe freed once it returns.\n\n`options` is null for the defaults. A chip and a wiring that do not fit each other, or a module\nthat does not fit the wiring, are `RFQ_TWIN_INVALID_INPUT`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "chip",
+          "type": {
+            "handle": "RfqTwinChip"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "wiring",
+          "type": {
+            "handle": "RfqTwinWiring"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "struct": "RfqTwinOptions"
+          },
+          "pass": "optional"
+        },
+        {
+          "name": "twin",
+          "type": {
+            "handle": "RfqTwin"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_stop",
+      "docs": "Stops a twin: its instruments stop listening, and the handle is freed. Passing null does\nnothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "twin",
+          "type": {
+            "handle": "RfqTwin"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_wiring_free",
+      "docs": "Frees a wiring. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "wiring",
+          "type": {
+            "handle": "RfqTwinWiring"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_wiring_get_values",
+      "docs": "Writes the values of a wiring to `*values`. Its pointers are valid until the wiring is freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "wiring",
+          "type": {
+            "handle": "RfqTwinWiring"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": {
+            "struct": "RfqTwinWiringValues"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_wiring_new",
+      "docs": "Makes a wiring of values, and checks it as `rfq_twin_wiring_read` checks one it reads, as\n`rfq_twin_chip_new` makes a chip. Free it with `rfq_twin_wiring_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "values",
+          "type": {
+            "struct": "RfqTwinWiringValues"
+          },
+          "pass": "optional"
+        },
+        {
+          "name": "wiring",
+          "type": {
+            "handle": "RfqTwinWiring"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_wiring_read",
+      "docs": "Reads a wiring from text of a format, as `rfq_twin_chip_read` reads a chip. Its values are\nchecked as far as they can be without the chip and the cluster, which starting a twin checks.\nFree it with `rfq_twin_wiring_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "wiring",
+          "type": {
+            "handle": "RfqTwinWiring"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_twin_wiring_to_json",
+      "docs": "Writes a wiring to `*json`. Free it with `rfq_twin_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "wiring",
+          "type": {
+            "handle": "RfqTwinWiring"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    }
+  ]
+}

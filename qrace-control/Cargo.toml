@@ -30,6 +30,8 @@ serial2 = "0.2"
 serde = { version = "1", features = ["derive"] }
 # Numbers are read back exactly as written: waveforms cross the C ABI as JSON.
 serde_json = { version = "1", features = ["float_roundtrip"] }
+# The whole of Rust's grammar: the wrapper generator reads the source of a C ABI.
+syn = { version = "2", features = ["full"] }
 toml = "0.9"
 yaml_serde = "0.10"
 

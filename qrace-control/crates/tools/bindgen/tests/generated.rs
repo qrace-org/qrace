@@ -1,0 +1,53 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Keeps the `abi.json` of this repository's C ABIs in step with their Rust source.
+
+use std::env;
+use std::path::Path;
+
+use rfqontrol_bindgen::files::{find_changed_files, write_files};
+use rfqontrol_bindgen::{get_abi_file, read_abi};
+
+/// Set to any value to rewrite what is generated instead of checking it.
+const UPDATE_VARIABLE: &str = "RFQONTROL_UPDATE_BINDINGS";
+const UPDATE_COMMAND: &str =
+    "RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated";
+
+#[test]
+fn the_abi_of_rfqontrol_matches_the_source() {
+    check_abi("../../interface/c", "rfq_");
+}
+
+#[test]
+fn the_abi_of_the_twin_matches_the_source() {
+    check_abi("../../twin/c", "rfq_twin_");
+}
+
+fn check_abi(crate_dir: &str, prefix: &str) {
+    let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(crate_dir);
+    let abi = read_abi(&crate_dir, prefix).unwrap_or_else(|error| panic!("{error}"));
+    let files = [get_abi_file(&abi).unwrap()];
+
+    if env::var_os(UPDATE_VARIABLE).is_some() {
+        write_files(&crate_dir, &files).unwrap();
+        return;
+    }
+
+    let changed = find_changed_files(&crate_dir, &files);
+    assert!(
+        changed.is_empty(),
+        "{} is out of date in {}; run `{UPDATE_COMMAND}`",
+        changed.join(", "),
+        crate_dir.display()
+    );
+}

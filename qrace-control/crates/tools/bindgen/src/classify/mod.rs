@@ -1,0 +1,123 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Turns what a crate's source declares into the ABI wrappers are written from, and refuses
+//! a function or a struct it cannot say how to wrap.
+
+mod functions;
+mod members;
+mod plumbing;
+mod settings;
+mod structs;
+mod types;
+
+pub use settings::{Settings, matches_pattern, read_settings};
+
+use crate::abi::{Abi, Enum};
+use crate::error::{Error, Result};
+use crate::source::{Manifest, Source};
+
+/// What the name of a library ends with, which a wrapper's name leaves out.
+const LIBRARY_ENDING: &str = "_ffi";
+
+/// Classifies every function, struct, enum and handle of a crate's source.
+///
+/// `prefix` is what the name of each of its functions starts with, such as `rfq_`.
+pub fn classify(
+    source: &Source,
+    manifest: &Manifest,
+    prefix: &str,
+    settings: &Settings,
+) -> Result<Abi> {
+    check_functions_start_with_prefix(source, prefix)?;
+    check_settings_name_what_exists(source, settings)?;
+    let types = types::get_types(source);
+
+    let status = functions::find_status(source, &types)?;
+    let functions = functions::classify_functions(source, &types, settings)?;
+    let structs = structs::classify_structs(source, &functions, &types, settings)?;
+    let handles = plumbing::find_handles(source, &functions)?;
+    let errors = plumbing::find_error_functions(&functions, prefix)?;
+    let free_text = plumbing::find_free_text(&functions, prefix)?;
+
+    let library_stem = manifest.library.strip_suffix(LIBRARY_ENDING);
+    let default_name = library_stem.unwrap_or(&manifest.library);
+    let mut constants = source.constants.clone();
+    constants.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(Abi {
+        name: settings.name.clone().unwrap_or(default_name.to_owned()),
+        library: manifest.library.clone(),
+        package: manifest.package.clone(),
+        version: manifest.version.clone(),
+        prefix: prefix.to_owned(),
+        status,
+        errors,
+        free_text,
+        constants,
+        enums: get_enums(source),
+        structs,
+        handles,
+        functions,
+    })
+}
+
+fn check_functions_start_with_prefix(source: &Source, prefix: &str) -> Result<()> {
+    for function in &source.functions {
+        if !function.name.starts_with(prefix) {
+            return Err(Error::new(format!(
+                "{}: {}: its name does not start with `{prefix}`",
+                function.file, function.name
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// A setting that names nothing is one the source has moved away from: it is refused, so
+/// that `bindings.toml` cannot keep saying what no longer holds.
+fn check_settings_name_what_exists(source: &Source, settings: &Settings) -> Result<()> {
+    for pattern in &settings.long {
+        let names_one =
+            (source.functions.iter()).any(|function| matches_pattern(pattern, &function.name));
+        if !names_one {
+            return Err(Error::new(format!(
+                "bindings.toml: `{pattern}` under `long` names no function"
+            )));
+        }
+    }
+    for name in settings.arrays.keys() {
+        let is_function = source.functions.iter().any(|item| item.name == *name);
+        let is_struct = source.structs.iter().any(|item| item.name == *name);
+        if !is_function && !is_struct {
+            return Err(Error::new(format!(
+                "bindings.toml: [arrays.{name}] names no function or struct"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn get_enums(source: &Source) -> Vec<Enum> {
+    let mut enums = Vec::new();
+    for item in &source.enums {
+        enums.push(Enum {
+            name: item.name.clone(),
+            docs: item.docs.clone(),
+            variants: item.variants.clone(),
+        });
+    }
+    enums.sort_by(|a, b| a.name.cmp(&b.name));
+    enums
+}
+
+#[cfg(test)]
+mod tests;
