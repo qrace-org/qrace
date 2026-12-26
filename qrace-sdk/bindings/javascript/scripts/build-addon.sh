@@ -36,8 +36,13 @@ esac
 # without the folders of whoever builds the package.
 cargo_dir=${CARGO_HOME:-$HOME/.cargo}
 rust_dir=$(rustc --print sysroot)
-export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$repository_dir=alqontrol \
---remap-path-prefix=$cargo_dir=cargo --remap-path-prefix=$rust_dir=rust"
+# Cargo takes its flags with this between them, so that a path may have a space in it.
+separator=$(printf '\037')
+given_flags=$(printf '%s' "${RUSTFLAGS:-}" | tr -s ' ' "$separator")
+export CARGO_ENCODED_RUSTFLAGS="${given_flags:+$given_flags$separator}\
+--remap-path-prefix=$repository_dir=alqontrol$separator\
+--remap-path-prefix=$cargo_dir=cargo$separator\
+--remap-path-prefix=$rust_dir=rust"
 
 cargo rustc --release --locked --package alqontrol-node \
     --manifest-path "$repository_dir/Cargo.toml" -- "$@"
