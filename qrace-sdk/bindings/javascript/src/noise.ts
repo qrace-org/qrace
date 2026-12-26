@@ -11,7 +11,21 @@
 // that they have been altered from the originals.
 
 import type { AlqNoiseModel } from '../generated/alqontrol/index.js';
+import { checkNumber, checkOptions } from './arguments.js';
 import { native } from './native.js';
+
+/** The names `NoiseModel` has. */
+const NOISE_NAMES = [
+  'bitFlip',
+  'phaseFlip',
+  'depolarizing',
+  'depolarizingTwoQubit',
+  'readout0As1',
+  'readout1As0',
+  'relaxation',
+];
+/** The names `Relaxation` has. */
+const RELAXATION_NAMES = ['t1', 't2', 'gateSeconds'];
 
 /** What goes wrong with the qubits, and how often. A chance is from 0 to 1, and 0 if left out. */
 export interface NoiseModel {
@@ -47,16 +61,29 @@ export interface Relaxation {
  * @internal
  */
 export function writeNoise(noise: NoiseModel): AlqNoiseModel {
+  checkOptions(noise, 'noise', NOISE_NAMES);
   const handle = native.noiseModelNew();
-  native.noiseModelSetBitFlip(handle, noise.bitFlip ?? 0);
-  native.noiseModelSetPhaseFlip(handle, noise.phaseFlip ?? 0);
-  native.noiseModelSetDepolarizing(handle, noise.depolarizing ?? 0);
-  native.noiseModelSetDepolarizingTwoQubit(handle, noise.depolarizingTwoQubit ?? 0);
-  native.noiseModelSetReadout0As1(handle, noise.readout0As1 ?? 0);
-  native.noiseModelSetReadout1As0(handle, noise.readout1As0 ?? 0);
+  native.noiseModelSetBitFlip(handle, getChance(noise, 'bitFlip'));
+  native.noiseModelSetPhaseFlip(handle, getChance(noise, 'phaseFlip'));
+  native.noiseModelSetDepolarizing(handle, getChance(noise, 'depolarizing'));
+  native.noiseModelSetDepolarizingTwoQubit(handle, getChance(noise, 'depolarizingTwoQubit'));
+  native.noiseModelSetReadout0As1(handle, getChance(noise, 'readout0As1'));
+  native.noiseModelSetReadout1As0(handle, getChance(noise, 'readout1As0'));
   if (noise.relaxation !== undefined) {
-    const { t1, t2, gateSeconds } = noise.relaxation;
-    native.noiseModelSetRelaxation(handle, t1, t2, gateSeconds);
+    const { relaxation } = noise;
+    checkOptions(relaxation, 'noise.relaxation', RELAXATION_NAMES);
+    native.noiseModelSetRelaxation(
+      handle,
+      checkNumber(relaxation.t1, 'noise.relaxation.t1'),
+      checkNumber(relaxation.t2, 'noise.relaxation.t2'),
+      checkNumber(relaxation.gateSeconds, 'noise.relaxation.gateSeconds'),
+    );
   }
   return handle;
+}
+
+/** A chance of the model, or 0 if it is left out. */
+function getChance(noise: NoiseModel, name: Exclude<keyof NoiseModel, 'relaxation'>): number {
+  const chance = noise[name];
+  return chance === undefined ? 0 : checkNumber(chance, `noise.${name}`);
 }

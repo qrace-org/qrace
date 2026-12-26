@@ -11,16 +11,21 @@
 // that they have been altered from the originals.
 
 import type { AlqSparsePauliOp } from '../generated/alqontrol/index.js';
+import { checkInstance, checkList, checkNumber, checkOpen, checkText } from './arguments.js';
 import { writeCounts } from './counts.js';
 import { native } from './native.js';
 
 /** A sum of Pauli strings, each times a number: what is asked of a state or of counts. */
 export class SparsePauliOp {
-  /** @internal */
-  readonly handle: AlqSparsePauliOp;
+  readonly #handle: AlqSparsePauliOp;
 
   private constructor(handle: AlqSparsePauliOp) {
-    this.handle = handle;
+    this.#handle = handle;
+  }
+
+  /** @internal */
+  get handle(): AlqSparsePauliOp {
+    return checkOpen(this.#handle, 'observable');
   }
 
   /**
@@ -30,8 +35,13 @@ export class SparsePauliOp {
    * A string has a letter a qubit, `I`, `X`, `Y` or `Z`, and qubit 0 is the last.
    */
   static fromList(list: readonly (readonly [label: string, coefficient: number])[]): SparsePauliOp {
-    const labels = list.map(([label]) => label);
-    const coefficients = list.map(([, coefficient]) => coefficient);
+    const labels: string[] = [];
+    const coefficients: number[] = [];
+    for (const term of checkList(list, 'list')) {
+      const [label, coefficient] = checkList(term, 'a term of list');
+      labels.push(checkText(label, 'the Pauli string of a term'));
+      coefficients.push(checkNumber(coefficient, `the coefficient of '${label}'`));
+    }
     return new SparsePauliOp(native.sparsePauliOpFromList(labels, coefficients));
   }
 
@@ -53,7 +63,7 @@ export class SparsePauliOp {
 
   /** Gives the memory of the observable back now. */
   close(): void {
-    this.handle.close();
+    this.#handle.close();
   }
 
   [Symbol.dispose](): void {
@@ -66,9 +76,10 @@ export class SparsePauliOp {
  * only: a count says nothing of an X or a Y.
  */
 export function getExpectationValueOfCounts(
-  counts: ReadonlyMap<string, number>,
+  counts: ReadonlyMap<string, number | bigint>,
   observable: SparsePauliOp,
 ): number {
+  const terms = checkInstance(observable, SparsePauliOp, 'observable').handle;
   using handle = writeCounts(counts);
-  return native.getExpectationValueOfCounts(handle, observable.handle);
+  return native.getExpectationValueOfCounts(handle, terms);
 }

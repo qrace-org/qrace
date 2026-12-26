@@ -50,9 +50,8 @@ prototypes grow into is in [the design](./design.md).
 - The packages built in CI on all three systems: the jobs are there, and need the toolchain image in a registry,
   and runners for Linux on arm64 and for macOS.
 - The JavaScript package on Linux with musl, as Alpine has. It runs on glibc 2.34 or later.
-- An argument of the wrong type refused in JavaScript with the name of the argument: `circuit.h()` now says only
-  that `undefined` is no number. And the memory of a state told to the garbage collector, which frees one that
-  nobody closed later than it would.
+- The memory of a state told to JavaScript's garbage collector, which frees one that nobody closed later than it
+  would.
 
 ## Prototype 4: from a circuit to hardware
 

@@ -10,6 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+import { checkText } from './arguments.js';
 import { native } from './native.js';
 
 /**
@@ -17,10 +18,10 @@ import { native } from './native.js';
  * indented by four spaces. Comments are not kept.
  */
 export function formatQasm(qasm: string): string {
-  return native.formatQasm(qasm)!;
+  return native.formatQasm(checkText(qasm, 'qasm'))!;
 }
 
 /** An OpenQASM 2 program as OpenQASM 3, each statement on the line it was on. */
 export function convertQasm2(qasm: string): string {
-  return native.convertQasm2(qasm)!;
+  return native.convertQasm2(checkText(qasm, 'qasm'))!;
 }

@@ -11,6 +11,16 @@
 // that they have been altered from the originals.
 
 import type { AlqQuantumCircuit } from '../generated/alqontrol/index.js';
+import {
+  checkCount,
+  checkCounts,
+  checkNumber,
+  checkNumbers,
+  checkOpen,
+  checkPlainObject,
+  checkText,
+  refuse,
+} from './arguments.js';
 import { readCounts } from './counts.js';
 import { type DrawOptions, drawSvg, drawText, type SvgOptions } from './drawing.js';
 import { native } from './native.js';
@@ -29,29 +39,37 @@ export interface Register {
  * nothing uses it any more.
  */
 export class QuantumCircuit {
-  /** @internal */
-  handle: AlqQuantumCircuit;
+  #handle: AlqQuantumCircuit;
 
   /** A circuit of qubits in a register `q` and bits in a register `c`. */
   constructor(numQubits = 0, numClbits = 0) {
-    this.handle = native.quantumCircuitNew(numQubits, numClbits);
+    this.#handle = native.quantumCircuitNew(
+      checkCount(numQubits, 'numQubits'),
+      checkCount(numClbits, 'numClbits'),
+    );
   }
 
   /** The circuit an OpenQASM 3 program is, or an OpenQASM 2 one. All of it is kept. */
   static fromQasm(qasm: string): QuantumCircuit {
-    return QuantumCircuit.#fromHandle(native.quantumCircuitFromQasm(qasm));
+    return QuantumCircuit.#fromHandle(native.quantumCircuitFromQasm(checkText(qasm, 'qasm')));
   }
 
   /** The circuit of a program in a file, with the files it includes, read from beside it. */
   static fromQasmFile(path: string): QuantumCircuit {
-    return QuantumCircuit.#fromHandle(native.quantumCircuitFromQasmFile(path));
+    const handle = native.quantumCircuitFromQasmFile(checkText(path, 'path'));
+    return QuantumCircuit.#fromHandle(handle);
   }
 
   static #fromHandle(handle: AlqQuantumCircuit): QuantumCircuit {
     const circuit = new QuantumCircuit();
-    circuit.handle.close();
-    circuit.handle = handle;
+    circuit.#handle.close();
+    circuit.#handle = handle;
     return circuit;
+  }
+
+  /** @internal */
+  get handle(): AlqQuantumCircuit {
+    return checkOpen(this.#handle, 'circuit');
   }
 
   /** A circuit of its own that is the same: a change to one is no change to the other. */
@@ -103,12 +121,14 @@ export class QuantumCircuit {
 
   /** Adds qubits under a name, numbered after the ones there are. */
   addQuantumRegister(size: number, name: string): void {
-    native.quantumCircuitAddQuantumRegister(this.handle, size, name);
+    const count = checkCount(size, 'size');
+    native.quantumCircuitAddQuantumRegister(this.handle, count, checkText(name, 'name'));
   }
 
   /** Adds bits under a name, numbered after the ones there are. */
   addClassicalRegister(size: number, name: string): void {
-    native.quantumCircuitAddClassicalRegister(this.handle, size, name);
+    const count = checkCount(size, 'size');
+    native.quantumCircuitAddClassicalRegister(this.handle, count, checkText(name, 'name'));
   }
 
   /** The Hadamard gate. */
@@ -258,7 +278,10 @@ export class QuantumCircuit {
    * defines.
    */
   append(name: string, params: number[], qubits: number[]): void {
-    native.quantumCircuitAppend(this.handle, name, params, qubits);
+    const gate = checkText(name, 'name');
+    const angles = checkNumbers(params, 'params', `an angle of '${gate}'`);
+    const places = checkCounts(qubits, 'qubits', `a qubit of '${gate}'`);
+    native.quantumCircuitAppend(this.handle, gate, angles, places);
   }
 
   /**
@@ -266,15 +289,15 @@ export class QuantumCircuit {
    * other: `measure([0, 1], [0, 1])`. If one of a list cannot be measured, those before it are.
    */
   measure(qubits: number | number[], clbits: number | number[]): void {
-    const qubitList = toList(qubits);
-    const clbitList = toList(clbits);
+    const circuit = this.handle;
+    const qubitList = checkCounts(toList(qubits), 'qubits', 'a qubit to measure');
+    const clbitList = checkCounts(toList(clbits), 'clbits', 'a bit to measure into');
     if (qubitList.length !== clbitList.length) {
-      throw new RangeError(
-        `${qubitList.length} qubits cannot be measured into ${clbitList.length} bits`,
-      );
+      const counts = `${qubitList.length} qubits cannot be measured into ${clbitList.length} bits`;
+      throw refuse(counts);
     }
     for (const [place, qubit] of qubitList.entries()) {
-      native.quantumCircuitMeasure(this.handle, qubit, clbitList[place]!);
+      native.quantumCircuitMeasure(circuit, qubit, clbitList[place]!);
     }
   }
 
@@ -285,17 +308,20 @@ export class QuantumCircuit {
 
   /** Puts a qubit back to 0. */
   reset(qubit: number): void {
-    native.quantumCircuitReset(this.handle, qubit);
+    native.quantumCircuitReset(this.handle, checkCount(qubit, 'qubit'));
   }
 
   /** A barrier on these qubits, or on all of them if none is given. */
   barrier(...qubits: number[]): void {
-    native.quantumCircuitBarrier(this.handle, qubits);
+    const places = checkCounts(qubits, 'qubits', 'a qubit of a barrier');
+    native.quantumCircuitBarrier(this.handle, places);
   }
 
   /** Makes a qubit wait, or each qubit of a list, or all of them for an empty list. */
   delay(duration: number, qubits: number | number[], unit: 'ns' | 'us' | 'ms' | 's'): void {
-    native.quantumCircuitDelay(this.handle, duration, toList(qubits), unit);
+    const time = checkNumber(duration, 'duration');
+    const places = checkCounts(toList(qubits), 'qubits', 'a qubit of a delay');
+    native.quantumCircuitDelay(this.handle, time, places, checkText(unit, 'unit'));
   }
 
   /**
@@ -303,8 +329,12 @@ export class QuantumCircuit {
    * others stay parameters, and this circuit is not changed.
    */
   assignParameters(values: Record<string, number>): QuantumCircuit {
-    const names = Object.keys(values);
-    const numbers = Object.values(values);
+    const names: string[] = [];
+    const numbers: number[] = [];
+    for (const [name, value] of Object.entries(checkPlainObject(values, 'values'))) {
+      names.push(name);
+      numbers.push(checkNumber(value, `the value of '${name}'`));
+    }
     const assigned = native.quantumCircuitAssignParameters(this.handle, names, numbers);
     return QuantumCircuit.#fromHandle(assigned);
   }
@@ -340,13 +370,13 @@ export class QuantumCircuit {
       case 'svg':
         return drawSvg(this.handle, options);
       default:
-        throw new TypeError(`a circuit is drawn as 'text' or 'svg', not as '${output}'`);
+        throw refuse(`a circuit is drawn as 'text' or 'svg', not as '${output}'`);
     }
   }
 
   /** Gives the memory of the circuit back now. */
   close(): void {
-    this.handle.close();
+    this.#handle.close();
   }
 
   [Symbol.dispose](): void {
@@ -354,6 +384,7 @@ export class QuantumCircuit {
   }
 }
 
-function toList(numbers: number | number[]): number[] {
+/** What a method takes for one number or for a list of them, as a list. */
+function toList(numbers: unknown): unknown {
   return Array.isArray(numbers) ? numbers : [numbers];
 }

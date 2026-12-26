@@ -80,7 +80,7 @@ counts.get('00');
 | Option | |
 |---|---|
 | `shots` | How many times the circuit is run: 1024 if left out |
-| `seed` | What the random numbers start from. `result.seed` is the one a run had, as a `bigint` |
+| `seed` | What the random numbers start from: a whole number, and a `bigint` past 2⁵³. `result.seed` is the one a run had, as a `bigint` |
 | `maxQubits` | The most qubits a circuit may have: 28 if left out |
 | `noise` | A [noise model](simulator.md#noise): `bitFlip`, `phaseFlip`, `depolarizing`, `depolarizingTwoQubit`, `readout0As1`, `readout1As0`, `relaxation` |
 
@@ -124,8 +124,11 @@ try {
 ```
 
 `line` and `column` are where in a program the mistake is, from 1, and 0 if it is in none. `kind` is
-`'invalid input'`, `'unsupported'` or `'internal error'`, a fault of alqontrol's own. An argument that is not of its type, as a text for
-a qubit, is an `Error` or a `TypeError`, and TypeScript finds it before the program runs.
+`'invalid input'`, `'unsupported'` or `'internal error'`, a fault of alqontrol's own.
+
+An argument of another type is refused too, by its name, and nothing is made into a number: `{ shots: '10' }` is an
+error, and not 10 shots. Options, noise and the values of parameters are plain objects, and a name they do not have is
+refused.
 
 ## Memory
 

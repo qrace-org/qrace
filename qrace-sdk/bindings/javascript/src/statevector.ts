@@ -11,9 +11,10 @@
 // that they have been altered from the originals.
 
 import type { AlqStatevector } from '../generated/alqontrol/index.js';
-import type { QuantumCircuit } from './circuit.js';
+import { checkInstance, checkOpen } from './arguments.js';
+import { QuantumCircuit } from './circuit.js';
 import { native } from './native.js';
-import type { SparsePauliOp } from './observables.js';
+import { SparsePauliOp } from './observables.js';
 
 /** A complex number: its real and its imaginary part. */
 export interface Complex {
@@ -26,7 +27,7 @@ export interface Complex {
  * most.
  */
 export async function getStatevector(circuit: QuantumCircuit): Promise<Statevector> {
-  using copy = circuit.copy();
+  using copy = checkInstance(circuit, QuantumCircuit, 'circuit').copy();
   return Statevector.fromHandle(await native.getStatevector(copy.handle));
 }
 
@@ -35,11 +36,15 @@ export async function getStatevector(circuit: QuantumCircuit): Promise<Statevect
  * nothing uses it any more.
  */
 export class Statevector {
-  /** @internal */
-  readonly handle: AlqStatevector;
+  readonly #handle: AlqStatevector;
 
   private constructor(handle: AlqStatevector) {
-    this.handle = handle;
+    this.#handle = handle;
+  }
+
+  /** @internal */
+  get handle(): AlqStatevector {
+    return checkOpen(this.#handle, 'state');
   }
 
   /** @internal */
@@ -82,12 +87,13 @@ export class Statevector {
 
   /** What the state is expected to measure of an observable: its mean over many shots. */
   expectationValue(observable: SparsePauliOp): number {
-    return native.statevectorExpectationValue(this.handle, observable.handle);
+    const terms = checkInstance(observable, SparsePauliOp, 'observable').handle;
+    return native.statevectorExpectationValue(this.handle, terms);
   }
 
   /** Gives the memory of the state back now. */
   close(): void {
-    this.handle.close();
+    this.#handle.close();
   }
 
   [Symbol.dispose](): void {

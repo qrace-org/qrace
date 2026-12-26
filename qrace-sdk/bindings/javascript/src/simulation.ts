@@ -11,16 +11,23 @@
 // that they have been altered from the originals.
 
 import type { AlqSimulationOptions } from '../generated/alqontrol/index.js';
-import type { QuantumCircuit } from './circuit.js';
+import { checkBigCount, checkCount, checkInstance, checkOptions } from './arguments.js';
+import { QuantumCircuit } from './circuit.js';
 import { type Counts, readCounts } from './counts.js';
 import { native } from './native.js';
 import { type NoiseModel, writeNoise } from './noise.js';
 
+/** The names `SimulationOptions` has. */
+const OPTION_NAMES = ['shots', 'seed', 'maxQubits', 'noise'];
+
 /** How a circuit is simulated. */
 export interface SimulationOptions {
   /** How many times the circuit is run: 1024 if left out. */
-  shots?: number;
-  /** What the random numbers start from: the same seed gives the same counts. */
+  shots?: number | bigint;
+  /**
+   * What the random numbers start from: the same seed gives the same counts. A seed
+   * past 2^53 is a `bigint`.
+   */
   seed?: number | bigint;
   /** The most qubits a circuit may have: 28 if left out, whose state takes 4 GiB. */
   maxQubits?: number;
@@ -56,7 +63,7 @@ export async function simulate(
   circuit: QuantumCircuit,
   options: SimulationOptions = {},
 ): Promise<SimulationResult> {
-  using copy = circuit.copy();
+  using copy = checkInstance(circuit, QuantumCircuit, 'circuit').copy();
   using handle = writeOptions(options);
   using result = await native.simulate(copy.handle, handle);
   using counts = native.simulationResultGetCounts(result);
@@ -67,15 +74,16 @@ export async function simulate(
 
 /** Copies options into the library, for the caller to close. */
 function writeOptions(options: SimulationOptions): AlqSimulationOptions {
+  checkOptions(options, 'options', OPTION_NAMES);
   const handle = native.simulationOptionsNew();
   if (options.shots !== undefined) {
-    native.simulationOptionsSetShots(handle, BigInt(options.shots));
+    native.simulationOptionsSetShots(handle, checkBigCount(options.shots, 'shots'));
   }
   if (options.seed !== undefined) {
-    native.simulationOptionsSetSeed(handle, BigInt(options.seed));
+    native.simulationOptionsSetSeed(handle, checkBigCount(options.seed, 'seed'));
   }
   if (options.maxQubits !== undefined) {
-    native.simulationOptionsSetMaxQubits(handle, options.maxQubits);
+    native.simulationOptionsSetMaxQubits(handle, checkCount(options.maxQubits, 'maxQubits'));
   }
   if (options.noise !== undefined) {
     using noise = writeNoise(options.noise);

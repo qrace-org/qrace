@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 import type { AlqCounts } from '../generated/alqontrol/index.js';
+import { checkBigCount, checkText, describe, refuse } from './arguments.js';
 import { native } from './native.js';
 
 /**
@@ -39,8 +40,15 @@ export function readCounts(handle: AlqCounts): Counts {
  *
  * @internal
  */
-export function writeCounts(counts: ReadonlyMap<string, number>): AlqCounts {
-  const keys = [...counts.keys()];
-  const values = [...counts.values()].map(BigInt);
+export function writeCounts(counts: ReadonlyMap<string, number | bigint>): AlqCounts {
+  if (!(counts instanceof Map)) {
+    throw refuse(`counts must be a Map of keys to numbers, not ${describe(counts)}`);
+  }
+  const keys: string[] = [];
+  const values: bigint[] = [];
+  for (const [key, value] of counts) {
+    keys.push(checkText(key, 'a key of counts'));
+    values.push(checkBigCount(value, `the count of '${key}'`));
+  }
   return native.countsFromList(keys, values);
 }

@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 import type { AlqQuantumCircuit, AlqTheme } from '../generated/alqontrol/index.js';
+import { checkFold, checkNumber, checkOptions, describe, refuse } from './arguments.js';
 import { writeCounts } from './counts.js';
 import { native } from './native.js';
 
@@ -45,9 +46,10 @@ export interface HistogramOptions {
  * @internal
  */
 export function drawText(circuit: AlqQuantumCircuit, options: DrawOptions): string {
+  checkOptions(options, 'options', ['fold']);
   using handle = native.drawOptionsNew();
   if (options.fold !== undefined) {
-    native.drawOptionsSetFold(handle, options.fold);
+    native.drawOptionsSetFold(handle, checkFold(options.fold, 'fold'));
   }
   return native.draw(circuit, handle)!;
 }
@@ -58,12 +60,13 @@ export function drawText(circuit: AlqQuantumCircuit, options: DrawOptions): stri
  * @internal
  */
 export function drawSvg(circuit: AlqQuantumCircuit, options: SvgOptions): string {
+  checkOptions(options, 'options', ['fold', 'scale', 'theme']);
   using handle = native.svgOptionsNew();
   if (options.fold !== undefined) {
-    native.svgOptionsSetFold(handle, options.fold);
+    native.svgOptionsSetFold(handle, checkFold(options.fold, 'fold'));
   }
   if (options.scale !== undefined) {
-    native.svgOptionsSetScale(handle, options.scale);
+    native.svgOptionsSetScale(handle, checkNumber(options.scale, 'scale'));
   }
   if (options.theme !== undefined) {
     native.svgOptionsSetTheme(handle, getTheme(options.theme));
@@ -73,13 +76,14 @@ export function drawSvg(circuit: AlqQuantumCircuit, options: SvgOptions): string
 
 /** Counts as the text of an SVG chart: a bar for each key, as high as its count. */
 export function drawHistogramSvg(
-  counts: ReadonlyMap<string, number>,
+  counts: ReadonlyMap<string, number | bigint>,
   options: HistogramOptions = {},
 ): string {
+  checkOptions(options, 'options', ['scale', 'theme']);
   using countsHandle = writeCounts(counts);
   using handle = native.histogramOptionsNew();
   if (options.scale !== undefined) {
-    native.histogramOptionsSetScale(handle, options.scale);
+    native.histogramOptionsSetScale(handle, checkNumber(options.scale, 'scale'));
   }
   if (options.theme !== undefined) {
     native.histogramOptionsSetTheme(handle, getTheme(options.theme));
@@ -94,6 +98,6 @@ function getTheme(theme: Theme): AlqTheme {
     case 'dark':
       return native.AlqTheme.DARK;
     default:
-      throw new TypeError(`a theme is 'light' or 'dark', not '${theme}'`);
+      throw refuse(`theme must be 'light' or 'dark', not ${describe(theme)}`);
   }
 }

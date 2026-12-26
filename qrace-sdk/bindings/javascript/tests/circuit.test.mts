@@ -74,7 +74,7 @@ test('a list of qubits is measured into a list of as many bits', () => {
   circuit.measure([0, 1], [1, 0]);
 
   assert.match(circuit.toQasm(), /c\[1\] = measure q\[0\];\nc\[0\] = measure q\[1\];/);
-  assert.throws(() => circuit.measure([0, 1], [0]), RangeError);
+  assert.throws(() => circuit.measure([0, 1], [0]), /2 qubits cannot be measured into 1 bits/);
 });
 
 test('a parameter is given a value in a new circuit', () => {
@@ -104,5 +104,7 @@ test('a circuit is closed at the end of its block, and refused after', () => {
   }
 
   closed.close();
-  assert.throws(() => closed.h(0), /is closed/);
+  const refusal = { name: 'AlqontrolError', message: 'invalid input: the circuit is closed' };
+  assert.throws(() => closed.h(0), refusal);
+  assert.throws(() => closed.measure([], []), refusal);
 });
