@@ -28,6 +28,6 @@
 mod expectation;
 mod pauli;
 
-pub use expectation::{get_expectation_value, get_expectation_value_of_counts};
+pub use expectation::{apply_operator, get_expectation_value, get_expectation_value_of_counts};
 pub use num_complex::Complex64;
 pub use pauli::SparsePauliOp;

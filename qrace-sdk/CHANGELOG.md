@@ -13,8 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   for a paper was an SVG, or written by hand.
 - `alqontrol`: `simulate` runs a circuit of Clifford gates on up to 10,000 qubits, by its stabilizers. One that used
   more than `max_qubits` was `Unsupported`.
-- `alqontrol`: `get_gradient` gives how fast an expectation value grows with each parameter of a circuit, by the
-  parameter shift rule. A program had to work out a rough slope from values close together.
+- `alqontrol`: `get_gradient` gives how fast an expectation value grows with each parameter of a circuit, from one pass
+  forward and one back. A program had to work out a rough slope from values close together.
 - `alqontrol`: `adder` and `multiplier` give the circuits that add and multiply the numbers in registers of qubits. Each
   was written gate by gate before.
 - `alqontrol`: `prepare_state` gives the circuit that makes a state of given amplitudes. A program had to work out its

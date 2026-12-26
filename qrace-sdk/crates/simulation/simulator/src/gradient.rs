@@ -10,26 +10,25 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! How what a circuit is expected to measure changes with its parameters, by the parameter shift
-//! rule.
+//! How what a circuit is expected to measure changes with its parameters.
 //!
-//! A gate whose angle grows a little does what it did and then a small turn. What is expected
-//! rises and falls as a sine with the angle of that turn, so its slope is worked out exactly
-//! from a few turns that are far from small.
-
-use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_4};
+//! A gate whose angle grows a little does what it did and then a small turn. How fast the
+//! expected value grows with that turn follows from two states at the gate: that of the circuit,
+//! and what the operator makes of the end of the circuit, taken back to the gate. Both are taken
+//! back one gate at a time, so the circuit is gone through once each way for all its parameters.
 
 use alqontrol_evaluator::{
-    Evaluation, Gate, Instruction, Operation, bind_inputs, evaluate, get_input_names, get_size,
+    Gate, Instruction, Operation, bind_inputs, evaluate, get_input_names, get_size,
 };
-use alqontrol_observables::{SparsePauliOp, get_expectation_value};
+use alqontrol_observables::{SparsePauliOp, apply_operator};
 use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_gates::one_qubit::get_inverse;
 use rfqontrol_qasm::ast::Program;
 
 use crate::shots;
 use crate::simulate::check_has_state;
 use crate::state::State;
-use crate::turns::{Axis, ParameterChange, get_turn, has_controls, list_changes};
+use crate::turns::{Axis, ParameterChange, get_axis_matrix, list_changes};
 
 /// How fast the value of an operator that a program is expected to measure grows with each
 /// input, where the inputs have `values`: a number an input, in the order they are declared.
@@ -47,11 +46,15 @@ pub fn get_gradient(
     let changes = list_changes(program, values, &evaluation)?;
 
     let mut gradient = vec![0.0; get_input_names(program).len()];
-    let mut shifts = Shifts::new(&evaluation, operator)?;
-    for (place, instruction) in evaluation.instructions.iter().enumerate() {
-        shots::play(&mut shifts.before, instruction);
+    let mut state = shots::play_gates(&evaluation)?;
+    let mut measured = State::from(apply_operator(state.amplitudes(), operator)?);
+    // From the last gate back to the first.
+    for (instruction, changes) in evaluation.instructions.iter().zip(&changes).rev() {
         if let Instruction::Gate(gate) = instruction {
-            add_slopes(&mut gradient, &changes[place], &mut shifts, gate, place)?;
+            add_slopes(&mut gradient, changes, &state, &measured, gate);
+            let inverse = get_inverse_gate(gate);
+            state.apply(&inverse);
+            measured.apply(&inverse);
         }
     }
     Ok(gradient)
@@ -68,90 +71,44 @@ fn check_is_on_qubits(operator: &SparsePauliOp, num_qubits: usize) -> Result<()>
     Err(Error::new(ErrorKind::InvalidInput, message))
 }
 
-/// Adds to the gradient what comes from the gate at one place of the circuit.
+/// Adds to the gradient what comes from one gate. `state` and `measured` are as they are right
+/// after it.
 fn add_slopes(
     gradient: &mut [f64],
     changes: &[ParameterChange],
-    shifts: &mut Shifts,
+    state: &State,
+    measured: &State,
     gate: &Gate,
-    place: usize,
-) -> Result<()> {
+) {
     for axis in Axis::ALL {
         if changes.iter().all(|change| change.get_speed(axis) == 0.0) {
             continue;
         }
-        let slope = shifts.get_slope(gate, place, axis)?;
+        let slope = get_slope(state, measured, gate, axis);
         for change in changes {
             gradient[change.parameter] += change.get_speed(axis) * slope;
         }
     }
-    Ok(())
 }
 
-/// A circuit played up to a gate, and what plays the rest of it with a turn put in after that
-/// gate. The circuit and the operator are only borrowed: `'a` says that they outlive this.
-struct Shifts<'a> {
-    evaluation: &'a Evaluation,
-    operator: &'a SparsePauliOp,
-    /// The state right after the gate.
-    before: State,
-    /// The memory that the rest is played in.
-    after: State,
+/// How fast the expected value grows with a turn about an axis after a gate, where there is none
+/// yet.
+///
+/// A small turn by `s` adds `-i·s·P` times the state to it, with `P` the matrix of the axis, and
+/// the expected value grows by twice the real part of how much of that is in `measured`.
+fn get_slope(state: &State, measured: &State, gate: &Gate, axis: Axis) -> f64 {
+    let turned = Gate {
+        operation: Operation::Unitary(get_axis_matrix(axis)),
+        ..gate.clone()
+    };
+    2.0 * measured.get_overlap_with_applied(state, &turned).im
 }
 
-impl<'a> Shifts<'a> {
-    fn new(evaluation: &'a Evaluation, operator: &'a SparsePauliOp) -> Result<Self> {
-        let num_qubits = get_size(&evaluation.qregs);
-        Ok(Self {
-            evaluation,
-            operator,
-            before: State::new(num_qubits)?,
-            after: State::new(num_qubits)?,
-        })
+/// The gate that undoes a gate. A swap undoes itself.
+fn get_inverse_gate(gate: &Gate) -> Gate {
+    let mut inverse = gate.clone();
+    if let Operation::Unitary(matrix) = gate.operation {
+        inverse.operation = Operation::Unitary(get_inverse(&matrix));
     }
-
-    /// How fast the expected value grows with a turn about `axis` after the gate, where there is
-    /// none yet.
-    ///
-    /// With a turn by `s` more, the value less that with a turn by `-s` is `a·sin(s) +
-    /// b·sin(2s)`, whatever the circuit, and its slope at no turn is half of `a + 2b`. Without
-    /// controls `a` is 0, and a turn by 45 degrees gives `b`, which is that slope. With controls
-    /// a turn by 135 degrees is needed too: the two give `a/√2 + b` and `a/√2 - b`.
-    fn get_slope(&mut self, gate: &Gate, place: usize, axis: Axis) -> Result<f64> {
-        let near = self.get_difference(gate, place, axis, FRAC_PI_4)?;
-        if !has_controls(gate) {
-            return Ok(near);
-        }
-        let far = self.get_difference(gate, place, axis, 3.0 * FRAC_PI_4)?;
-        let a = (near + far) * FRAC_1_SQRT_2;
-        let b = (near - far) / 2.0;
-        Ok(a / 2.0 + b)
-    }
-
-    /// The expected value with a turn put in, less that with the turn the other way.
-    fn get_difference(&mut self, gate: &Gate, place: usize, axis: Axis, angle: f64) -> Result<f64> {
-        let forward = self.get_expected_value(gate, place, axis, angle)?;
-        let backward = self.get_expected_value(gate, place, axis, -angle)?;
-        Ok(forward - backward)
-    }
-
-    /// The expected value of the circuit with a turn put in after the gate at `place`.
-    fn get_expected_value(
-        &mut self,
-        gate: &Gate,
-        place: usize,
-        axis: Axis,
-        angle: f64,
-    ) -> Result<f64> {
-        let turn = Gate {
-            operation: Operation::Unitary(get_turn(axis, angle)),
-            ..gate.clone()
-        };
-        self.after.copy_from(&self.before);
-        self.after.apply(&turn);
-        for instruction in &self.evaluation.instructions[place + 1..] {
-            shots::play(&mut self.after, instruction);
-        }
-        get_expectation_value(self.after.amplitudes(), self.operator)
-    }
+    inverse
 }

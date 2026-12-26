@@ -17,7 +17,7 @@ use alqontrol_evaluator::{
 };
 use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_gates::one_qubit::{get_inverse, multiply, scale};
+use rfqontrol_gates::one_qubit::{X, Z, get_inverse, multiply, scale};
 use rfqontrol_qasm::ast::Program;
 
 /// The largest size of an input. Next to a larger one a step that is not lost in rounding is so
@@ -71,22 +71,19 @@ impl ParameterChange {
     }
 }
 
-pub(crate) fn has_controls(gate: &Gate) -> bool {
+fn has_controls(gate: &Gate) -> bool {
     !gate.controls.is_empty() || !gate.open_controls.is_empty()
 }
 
-/// The matrix that turns a qubit by `angle` about an axis: `cos(angle)·1 - i·sin(angle)·P`, with
-/// `P` the matrix of the gate `x`, `y` or `z`. For the phase `P` is 1.
-pub(crate) fn get_turn(axis: Axis, angle: f64) -> Matrix {
-    let zero = Complex64::ZERO;
-    let cos = Complex64::from(angle.cos());
-    let sin = Complex64::from(angle.sin());
-    let i_sin = Complex64::I * angle.sin();
+/// The matrix `P` of an axis: that of the gate `x`, `y` or `z`, and 1 for the phase. A turn by
+/// `angle` about the axis is `cos(angle)·1 - i·sin(angle)·P`.
+pub(crate) fn get_axis_matrix(axis: Axis) -> Matrix {
+    let (zero, one, i) = (Complex64::ZERO, Complex64::ONE, Complex64::I);
     match axis {
-        Axis::Phase => [[cos - i_sin, zero], [zero, cos - i_sin]],
-        Axis::X => [[cos, -i_sin], [-i_sin, cos]],
-        Axis::Y => [[cos, -sin], [sin, cos]],
-        Axis::Z => [[cos - i_sin, zero], [zero, cos + i_sin]],
+        Axis::Phase => [[one, zero], [zero, one]],
+        Axis::X => X,
+        Axis::Y => [[zero, -i], [i, zero]],
+        Axis::Z => Z,
     }
 }
 
@@ -254,7 +251,7 @@ fn get_speeds(angles: [f64; 4], distance: f64) -> Speeds {
     })
 }
 
-/// The angles about [`Axis::ALL`] that a matrix turns a qubit by, as [`get_turn`] takes them.
+/// The angles about [`Axis::ALL`] that a matrix turns a qubit by, as [`get_axis_matrix`] has them.
 fn get_turn_angles(matrix: &Matrix) -> [f64; 4] {
     // A phase multiplies the determinant by its square, and a turn leaves it at 1.
     let determinant = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0];

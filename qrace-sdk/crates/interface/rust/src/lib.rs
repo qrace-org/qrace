@@ -123,9 +123,8 @@ pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
 /// parameters, where they have `values`: a number a parameter, in the order of
 /// `circuit.parameters()`.
 ///
-/// The parameter shift rule gives it, to about six digits or better: for each gate that a parameter
-/// turns, the rest of the circuit is run two times or more. The circuit is one that
-/// [`get_statevector`] takes, whose gates change smoothly with its parameters.
+/// The circuit is run once forward and once back, whatever the number of its parameters. It is
+/// one that [`get_statevector`] takes, whose gates change smoothly with its parameters.
 pub fn get_gradient(
     circuit: &QuantumCircuit,
     values: &[(&str, f64)],

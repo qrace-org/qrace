@@ -61,8 +61,6 @@ prototypes grow into is in [the design](./design.md).
 
 - The ready-made circuits in the C ABI and in the languages with a package. They are in Rust only.
 - Gradients in the C ABI and in the languages with a package.
-- Gradients in one pass forth and one back, for a circuit with many parameters: the parameter shift rule runs a circuit
-  twice or more for each gate a parameter turns.
 - What an operator is expected to measure of a Clifford circuit on many qubits.
 - Circuits as LaTeX in the C ABI and in the languages with a package.
 

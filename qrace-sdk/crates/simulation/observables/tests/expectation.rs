@@ -16,7 +16,8 @@ use std::collections::BTreeMap;
 use std::f64::consts::FRAC_1_SQRT_2;
 
 use alqontrol_observables::{
-    Complex64, SparsePauliOp, get_expectation_value, get_expectation_value_of_counts,
+    Complex64, SparsePauliOp, apply_operator, get_expectation_value,
+    get_expectation_value_of_counts,
 };
 use rfqontrol_error::ErrorKind;
 
@@ -79,6 +80,27 @@ fn a_bell_pair_agrees_in_x_and_z_and_disagrees_in_y() {
     assert!(get_mean(&bell, "ZI").abs() < CLOSE);
     let value = get_expectation_value(&bell, &energy).unwrap();
     assert!((value - 2.25).abs() < CLOSE, "{value}");
+}
+
+#[test]
+fn an_operator_flips_and_signs_the_values_of_a_state() {
+    let (one, i) = (Complex64::ONE, Complex64::I);
+    // Qubit 0 at 1 and qubit 1 at 0, and both at 1 with a phase.
+    let state = [0.0 * one, 0.6 * one, 0.0 * one, 0.8 * i];
+    let operator = SparsePauliOp::from_list(&[("IY", 1.0), ("ZX", 2.0)]).unwrap();
+
+    let applied = apply_operator(&state, &operator).unwrap();
+
+    // Y takes 1 to -i times 0, and X takes 1 to 0. Z signs qubit 1 at 1.
+    let expected = [
+        0.6 * -i + 1.2 * one,
+        0.0 * one,
+        0.8 * one - 1.6 * i,
+        0.0 * one,
+    ];
+    for (amplitude, wanted) in applied.iter().zip(expected) {
+        assert!((amplitude - wanted).norm() < 1e-12, "{applied:?}");
+    }
 }
 
 #[test]

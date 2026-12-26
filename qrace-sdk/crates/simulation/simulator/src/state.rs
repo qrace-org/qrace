@@ -51,17 +51,8 @@ impl State {
         self.amplitudes[0] = Complex64::ONE;
     }
 
-    /// Becomes the state of `other`, which is of as many qubits.
-    pub(crate) fn copy_from(&mut self, other: &Self) {
-        self.amplitudes.copy_from_slice(&other.amplitudes);
-    }
-
     pub(crate) fn apply(&mut self, gate: &Gate) {
-        let ones = get_mask(&gate.controls);
-        let controls = Controls {
-            mask: ones | get_mask(&gate.open_controls),
-            ones,
-        };
+        let controls = get_controls(gate);
         match (gate.operation, gate.targets.as_slice()) {
             (Operation::Unitary(matrix), &[target]) => {
                 kernels::apply_matrix(&mut self.amplitudes, &matrix, target, controls);
@@ -77,6 +68,17 @@ impl State {
     /// A matrix on one qubit, as a gate without controls.
     pub(crate) fn apply_matrix(&mut self, matrix: &Matrix, qubit: usize) {
         kernels::apply_matrix(&mut self.amplitudes, matrix, qubit, Controls::NONE);
+    }
+
+    /// How much of `other`, once a gate with one target is applied to it, is in this state: the
+    /// sum of the products of their amplitudes, where the controls allow the gate.
+    pub(crate) fn get_overlap_with_applied(&self, other: &Self, gate: &Gate) -> Complex64 {
+        let (Operation::Unitary(matrix), &[target]) = (gate.operation, gate.targets.as_slice())
+        else {
+            return ZERO;
+        };
+        let (amplitudes, others) = (&self.amplitudes, &other.amplitudes);
+        kernels::get_overlap_with_applied(amplitudes, others, &matrix, target, get_controls(gate))
     }
 
     /// `gphase(angle)`
@@ -128,6 +130,20 @@ impl State {
 
     pub(crate) fn into_amplitudes(self) -> Vec<Complex64> {
         self.amplitudes
+    }
+}
+
+impl From<Vec<Complex64>> for State {
+    fn from(amplitudes: Vec<Complex64>) -> Self {
+        Self { amplitudes }
+    }
+}
+
+fn get_controls(gate: &Gate) -> Controls {
+    let ones = get_mask(&gate.controls);
+    Controls {
+        mask: ones | get_mask(&gate.open_controls),
+        ones,
     }
 }
 

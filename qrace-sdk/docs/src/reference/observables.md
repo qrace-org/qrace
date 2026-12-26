@@ -91,13 +91,13 @@ assert!((state.expectation_value(&energy)? + 2.0_f64.sqrt()).abs() < 1e-3); // t
 ```
 
 - **A number a parameter**, in the order of `circuit.parameters()`. Every parameter is given a value.
-- **It is not a rough slope between two values.** The parameter shift rule puts large turns into the circuit, and the
-  slope follows from them, to about nine digits where an angle grows evenly with its parameter, as `2 * a` does, and to
-  about six where it bends, as `sin(100 * a)` does.
+- **It is not a rough slope between two expected values.** It follows from the state at each gate, to about nine digits
+  where an angle grows evenly with its parameter, as `2 * a` does, and to about five where it bends, as `sin(100 * a)`
+  does.
 - **An angle may be any expression of parameters**: `rx(2 * a)`, `ctrl @ U(a, a, 0)`, `rz(sin(a * b))`, and one
   parameter in many gates.
-- **The rest of the circuit is run at least twice for each gate a parameter turns**: up to 6 times for a gate without
-  controls and 16 for one with, as a turn about each axis is tried.
+- **The circuit is run once forward and once back**, on two states, however many parameters it has. 40 parameters on 20
+  qubits take a quarter of a second.
 - **The program is worked out four times more for each parameter**, so a thousand parameters in a thousand gates take
   seconds even on one qubit.
 

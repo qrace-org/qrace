@@ -122,6 +122,32 @@ pub(super) fn get_probability_of_one(amplitudes: &[Complex64], qubit: usize) -> 
     probabilities.iter().sum()
 }
 
+/// The sum of the products of some amplitudes, conjugated, and of `others` with a matrix applied
+/// to one qubit, over the basis states where the controls allow it.
+pub(super) fn get_overlap_with_applied(
+    amplitudes: &[Complex64],
+    others: &[Complex64],
+    matrix: &Matrix,
+    target: usize,
+    controls: Controls,
+) -> Complex64 {
+    let target_bit = 1 << target;
+    let num_pieces = amplitudes.len().div_ceil(PIECE_SIZE);
+    let mut overlaps = vec![Complex64::ZERO; num_pieces];
+    let pieces = amplitudes.chunks(PIECE_SIZE).zip(&mut overlaps);
+    share_out(pieces.enumerate(), |(place, (piece, overlap))| {
+        for (offset, amplitude) in piece.iter().enumerate() {
+            let index = place * PIECE_SIZE + offset;
+            if controls.is_applied_at(index) {
+                let row = matrix[index >> target & 1];
+                let (at_zero, at_one) = (others[index & !target_bit], others[index | target_bit]);
+                *overlap += amplitude.conj() * (row[0] * at_zero + row[1] * at_one);
+            }
+        }
+    });
+    overlaps.iter().sum()
+}
+
 /// Leaves only the amplitudes where a qubit has the value it was measured as, scaled so that
 /// the state has length 1 again. `probability` is how likely that value was.
 pub(super) fn collapse(amplitudes: &mut [Complex64], qubit: usize, is_one: bool, probability: f64) {

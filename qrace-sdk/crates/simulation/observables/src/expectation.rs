@@ -32,6 +32,24 @@ pub fn get_expectation_value(amplitudes: &[Complex64], operator: &SparsePauliOp)
     Ok(value)
 }
 
+/// What an operator makes of a state: the sum of what its strings do. It is no state itself, as
+/// its length is not 1.
+pub fn apply_operator(
+    amplitudes: &[Complex64],
+    operator: &SparsePauliOp,
+) -> Result<Vec<Complex64>> {
+    check_is_state_of(amplitudes.len(), operator.num_qubits())?;
+    let mut applied = vec![Complex64::ZERO; amplitudes.len()];
+    for term in operator.get_terms() {
+        let factor = term.coefficient * Complex64::I.powu(term.y_count);
+        for (index, amplitude) in amplitudes.iter().enumerate() {
+            let sign = get_sign(index as u64, term.signs);
+            applied[index ^ term.flips as usize] += factor * sign * amplitude;
+        }
+    }
+    Ok(applied)
+}
+
 /// What the counts of a circuit give as the expected measurement of an operator: its mean
 /// over the shots that were counted.
 ///
