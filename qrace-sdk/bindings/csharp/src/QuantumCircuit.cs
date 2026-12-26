@@ -482,6 +482,19 @@ public sealed class QuantumCircuit : IDisposable
         return AlqApi.DrawSvg(Handle, handleOfOptions)!;
     }
 
+    /// <summary>
+    /// Draws the circuit as the text of a LaTeX file, for a paper. It uses the package quantikz.
+    /// </summary>
+    public string DrawLatex(LatexOptions? options = null)
+    {
+        using var handleOfOptions = AlqApi.LatexOptionsNew();
+        if (options?.Fold is int fold)
+        {
+            AlqApi.LatexOptionsSetFold(handleOfOptions, fold);
+        }
+        return AlqApi.DrawLatex(Handle, handleOfOptions)!;
+    }
+
     /// <summary>Gives the memory of the circuit back now.</summary>
     public void Dispose()
     {

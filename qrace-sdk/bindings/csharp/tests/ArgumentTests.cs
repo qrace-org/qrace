@@ -76,6 +76,7 @@ public class ArgumentTests
         AssertOutOfRange("InitialLayout", () => Transpiler.Transpile(circuit, target, layout));
         AssertOutOfRange("theme", () => circuit.DrawSvg(new SvgOptions { Theme = (Theme)5 }));
         Assert.Throws<AlqontrolException>(() => circuit.Draw(new DrawOptions { Fold = -2 }));
+        Assert.Throws<AlqontrolException>(() => circuit.DrawLatex(new LatexOptions { Fold = -2 }));
     }
 
     [Fact]

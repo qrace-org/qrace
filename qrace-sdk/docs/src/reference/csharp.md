@@ -67,6 +67,7 @@ The program above is `bindings/csharp/examples/Bell.cs`.
 | `CountOps()` | A dictionary of names and numbers |
 | `Draw()`, `Draw(new DrawOptions { Fold = 100 })` | The circuit as [text](drawing.md). A `Fold` of -1 is none |
 | `DrawSvg()`, `DrawSvg(new SvgOptions { Fold = 20, Scale = 2, Theme = Theme.Dark })` | The circuit as SVG |
+| `DrawLatex()`, `DrawLatex(new LatexOptions { Fold = 20 })` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |
 
 A list of qubits is any `IEnumerable<int>`: `[0, 1]`, an array or `Enumerable.Range(0, 5)`.
 
