@@ -64,6 +64,7 @@ fn nothing_is_left_once_every_text_and_handle_is_freed() {
 fn use_the_library() {
     format_a_program();
     use_a_circuit();
+    draw_a_circuit();
 }
 
 fn format_a_program() {
@@ -115,5 +116,21 @@ fn use_a_circuit() {
             alq_quantum_circuit_from_qasm(c"qubit".as_ptr(), &mut read),
             AlqStatus::ALQ_INVALID_INPUT
         );
+    }
+}
+
+fn draw_a_circuit() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut options: *mut AlqDrawOptions = ptr::null_mut();
+    let mut drawing: *mut c_char = ptr::null_mut();
+    // SAFETY: each output can be written to, and each handle and text is freed once.
+    unsafe {
+        alq_quantum_circuit_new(2, 2, &mut circuit);
+        alq_draw_options_new(&mut options);
+        alq_draw_options_set_fold(options, 40);
+        assert_eq!(alq_draw(circuit, options, &mut drawing), AlqStatus::ALQ_OK);
+        alq_free_string(drawing);
+        alq_draw_options_free(options);
+        alq_quantum_circuit_free(circuit);
     }
 }

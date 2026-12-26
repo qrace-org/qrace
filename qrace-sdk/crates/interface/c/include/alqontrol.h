@@ -49,6 +49,12 @@ typedef int32_t AlqStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
+// How a circuit is drawn.
+//
+// Each option is set by a function of its own, so that an option added later is one more
+// function, and a caller of the ones there are is not changed.
+typedef struct AlqDrawOptions AlqDrawOptions;
+
 // A quantum circuit: an OpenQASM 3 program, and what is added to it.
 //
 // A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
@@ -199,6 +205,45 @@ AlqStatus alq_quantum_circuit_to_qasm(const struct AlqQuantumCircuit *circuit, c
 //
 // `circuit` must be null or a handle of a circuit that was not freed before.
 void alq_quantum_circuit_free(struct AlqQuantumCircuit *circuit);
+
+// Makes the options a drawing has unless told otherwise: lines of at most 80 characters.
+//
+// On success `*options` is a handle to free with `alq_draw_options_free`; on failure it is
+// null.
+//
+// # Safety
+//
+// `options` must point to memory a pointer can be written to.
+AlqStatus alq_draw_options_new(struct AlqDrawOptions **options);
+
+// Sets the most characters a line has: a longer drawing goes on below, marked with `»` and
+// `«`. A `fold` of -1 is for lines as long as the circuit.
+//
+// # Safety
+//
+// `options` must be a handle of draw options that nothing else is using.
+AlqStatus alq_draw_options_set_fold(struct AlqDrawOptions *options, int32_t fold);
+
+// Draws a circuit as text for a terminal, as Qiskit draws one: a line a qubit, a double line
+// a register of bits. Each line ends with a line break.
+//
+// `options` is null, or how to draw it. On success `*drawing` is text to free with
+// `alq_free_string`; on failure it is null.
+//
+// # Safety
+//
+// `circuit` must be a handle of a circuit, `options` null or a handle of draw options, and
+// `drawing` must point to memory a pointer can be written to.
+AlqStatus alq_draw(const struct AlqQuantumCircuit *circuit,
+                   const struct AlqDrawOptions *options,
+                   char **drawing);
+
+// Frees draw options. Passing null does nothing.
+//
+// # Safety
+//
+// `options` must be null or a handle of draw options that was not freed before.
+void alq_draw_options_free(struct AlqDrawOptions *options);
 
 // The message of the last failure on the calling thread, or an empty string if it has had
 // none: the kind of the failure, its line and column if it is in a program, and what is wrong.

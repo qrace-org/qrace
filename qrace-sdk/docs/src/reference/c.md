@@ -45,6 +45,10 @@ reads both libraries.
 - **The result is the last argument**: a pointer to where it is written.
 - **A circuit is a handle**: a pointer to a value the library keeps. `alq_quantum_circuit_new` and
   `alq_quantum_circuit_from_qasm` give one, and `alq_quantum_circuit_free` frees it.
+- **Options are a handle too, with a function an option.** `alq_draw_options_new` gives the options a drawing
+  has unless told otherwise, and `alq_draw_options_set_fold` changes one of them. A function that takes options
+  takes null for the ones it has unless told otherwise. An option added later is one more function, so a
+  program written before it goes on working.
 - **Free what the library gives.** A handle is yours to free with the `_free` of its type, and a `char **`
   output with `alq_free_string`. Both accept null. On a failure, the output is set to null, so there is
   nothing to free.
@@ -73,6 +77,9 @@ reads both libraries.
 | `alq_quantum_circuit_get_creg_count(circuit, &count)`, `alq_quantum_circuit_get_creg(circuit, index, &creg)` | The classical registers, in the order of their bits. |
 | `alq_quantum_circuit_to_qasm(circuit, &qasm)` | The circuit as the text of an OpenQASM 3 program. |
 | `alq_quantum_circuit_free(circuit)` | Frees a circuit. |
+| `alq_draw(circuit, options, &drawing)` | The circuit [drawn](./drawing.md) as text for a terminal. `options` may be null. |
+| `alq_draw_options_new(&options)`, `alq_draw_options_free(options)` | The options of a drawing: lines of at most 80 characters. |
+| `alq_draw_options_set_fold(options, fold)` | The most characters a line has, or -1 for lines as long as the circuit, as in Qiskit. |
 | `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3. Comments are not kept. |
 | `alq_version()` | The version of the library, as `2026.12.0`. The library owns the text. |
 | `alq_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |

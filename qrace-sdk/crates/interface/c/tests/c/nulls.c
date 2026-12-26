@@ -102,11 +102,25 @@ static void what_is_read_of_a_circuit_is_not_written_to_null(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void a_drawing_is_not_made_of_null_or_into_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    CHECK(alq_quantum_circuit_new(1, 0, &circuit) == ALQ_OK);
+    char *drawing = NULL;
+
+    CHECK(is_refused_as_null(alq_draw(NULL, NULL, &drawing), "circuit"));
+    CHECK(is_refused_as_null(alq_draw(circuit, NULL, NULL), "drawing"));
+    CHECK(is_refused_as_null(alq_draw_options_new(NULL), "options"));
+    CHECK(is_refused_as_null(alq_draw_options_set_fold(NULL, 80), "options"));
+    alq_draw_options_free(NULL);
+    alq_quantum_circuit_free(circuit);
+}
+
 int main(void) {
     a_circuit_is_not_made_into_null();
     a_circuit_is_not_read_from_null_or_from_what_is_not_utf8();
     a_null_circuit_is_refused_by_every_function();
     what_is_added_to_a_circuit_is_not_null_or_what_is_not_utf8();
     what_is_read_of_a_circuit_is_not_written_to_null();
+    a_drawing_is_not_made_of_null_or_into_null();
     return 0;
 }

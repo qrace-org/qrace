@@ -52,6 +52,11 @@ fn a_circuit_is_made_added_to_read_and_written() {
 }
 
 #[test]
+fn a_circuit_is_drawn_folded_or_not() {
+    run_program("draw");
+}
+
+#[test]
 fn null_and_text_that_is_not_utf8_are_refused() {
     run_program("nulls");
 }
