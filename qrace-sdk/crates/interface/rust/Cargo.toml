@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 alqontrol-circuit.workspace = true
+alqontrol-diagram.workspace = true
 alqontrol-evaluator.workspace = true
 alqontrol-simulator.workspace = true
 rfqontrol-error.workspace = true

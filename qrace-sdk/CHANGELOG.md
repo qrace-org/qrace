@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol::draw` draws a circuit as text for a terminal, as Qiskit draws one, and folds a circuit wider than
+  80 characters onto further lines.
 - `alqontrol::simulate` runs a circuit shot by shot on a state vector with exact gates and gives its counts,
   keyed as Qiskit keys them, the same for the same seed. `get_statevector` gives the state a circuit leaves.
 - `alqontrol-circuit`: a `QuantumCircuit` is built with Qiskit's methods (`h`, `cx`, `rz`, `measure`,

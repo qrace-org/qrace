@@ -13,7 +13,8 @@
 //! Quantum circuits as OpenQASM 3 programs: built, drawn and simulated.
 //!
 //! A [`QuantumCircuit`] is built with Qiskit's methods and is an OpenQASM 3 program underneath.
-//! [`simulate`] runs it with exact gates and counts what it measures.
+//! [`draw`] draws it for a terminal, and [`simulate`] runs it with exact gates and counts what it
+//! measures.
 //!
 //! ```
 //! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
@@ -30,12 +31,22 @@
 //! ```
 
 pub use alqontrol_circuit::{QuantumCircuit, Register};
+pub use alqontrol_diagram::DrawOptions;
 pub use alqontrol_simulator::{Complex64, Counts, SimulationOptions, SimulationResult};
 pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
 /// What a program comes to: its gates and measurements, on numbered qubits and bits.
 pub mod evaluator {
     pub use alqontrol_evaluator::*;
+}
+
+/// A circuit as text for a terminal, drawn as Qiskit draws one: a line a qubit, a double line a
+/// register of bits.
+///
+/// What a loop or a gate definition of the program does is drawn gate by gate.
+pub fn draw(circuit: &QuantumCircuit, options: &DrawOptions) -> Result<String> {
+    let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
+    Ok(alqontrol_diagram::draw(&evaluation, options))
 }
 
 /// Runs a circuit `shots` times with exact gates, and counts what its bits measured.

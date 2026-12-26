@@ -8,7 +8,6 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 1: a Bell pair in Rust and the terminal
 
-- A circuit drawn as text.
 - The `alq` command: `alq draw`, `alq run` and `alq fmt` on a file.
 
 ## Prototype 2: the whole language
