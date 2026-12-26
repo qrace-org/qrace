@@ -178,3 +178,47 @@ fn bits_are_not_given_what_does_not_fit_them() {
         assert_eq!(refusal.message, message, "{program}");
     }
 }
+
+#[test]
+fn a_bit_of_a_block_has_what_is_measured_into_it() {
+    let program = "
+        qubit[2] q; bit c;
+        for int i in [0:1] {
+            bit seen = measure q[i];
+            if (seen) { x q[i]; }
+            bit[2] both;
+            both = measure q;
+            if (both == 1) { c = 1; }
+        }
+    ";
+
+    let measurements = [true, false, false, false, true, false];
+    let (done, bits) = run_on_device(program, &measurements);
+
+    let expected = [
+        "measure 0",
+        "x [0]",
+        "measure 0",
+        "measure 1",
+        "measure 1",
+        "measure 0",
+        "measure 1",
+    ];
+    assert_eq!(done, expected);
+    assert_eq!(bits, [true]);
+}
+
+#[test]
+fn measuring_into_a_bit_of_a_block_needs_a_run() {
+    let program = "qubit q; if (true) { bit seen = measure q; }";
+
+    let refusal = get_refusal(program);
+    let parsed = rfqontrol_qasm::parse(program).expect("a program that parses");
+
+    assert_eq!(refusal.kind, ErrorKind::Unsupported);
+    assert_eq!(
+        refusal.message,
+        "this measures into a bit that a block declares, which is known only in a run"
+    );
+    assert_eq!(evaluate_static(&parsed), Ok(None));
+}

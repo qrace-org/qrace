@@ -12,12 +12,13 @@
 
 //! The classical values a program computes with, and what its operators make of them.
 //!
-//! The size of a type is not applied: an `int[8]` holds what an `int` does.
+//! Values are kept in 64 bits. An `int[8]` or a `uint[8]` wraps around as 8 bits do, and a
+//! float or an angle of any size is a 64-bit float.
 
 use std::cmp::Ordering;
 use std::f64::consts::{E, PI, TAU};
 
-use rfqontrol_qasm::ast::{BinaryOperator, ClassicalTypeKind, UnaryOperator};
+use rfqontrol_qasm::ast::{BinaryOperator, UnaryOperator};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Value {
@@ -29,29 +30,30 @@ pub(crate) enum Value {
 /// The types a value can be declared as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ValueType {
-    Integer,
-    UnsignedInteger,
+    /// `int`, or `int[bits]`, which wraps around as a number of that many bits does.
+    Integer {
+        bits: Option<u32>,
+    },
+    /// `uint`, or `uint[bits]`, which wraps around too.
+    UnsignedInteger {
+        bits: Option<u32>,
+    },
     Float,
     Boolean,
+    /// `bit` or `bit[count]` declared in a block: bits kept as one number, the first of them
+    /// its lowest bit. They are no part of what the program measures out.
+    Bits {
+        count: u32,
+    },
 }
+
+/// The most bits a sized integer or the bits of a block have: one less than a value is
+/// kept in, so that every such number is above zero.
+pub(crate) const MAX_BITS: u32 = 63;
 
 /// Why a value could not be computed. The caller knows where in the program it is, and makes
 /// the error.
 pub(crate) type Fault = String;
-
-/// The type of value a declaration is of. None for a type that holds no single value, as an
-/// array or a duration.
-pub(crate) fn get_value_type(kind: &ClassicalTypeKind) -> Option<ValueType> {
-    match kind {
-        ClassicalTypeKind::IntType { .. } => Some(ValueType::Integer),
-        ClassicalTypeKind::UintType { .. } => Some(ValueType::UnsignedInteger),
-        ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. } => {
-            Some(ValueType::Float)
-        }
-        ClassicalTypeKind::BoolType => Some(ValueType::Boolean),
-        _ => None,
-    }
-}
 
 /// `pi`, `tau` and `euler`, which every program has, under either spelling.
 pub(crate) fn get_constant(name: &str) -> Option<f64> {
@@ -67,8 +69,15 @@ pub(crate) fn get_constant(name: &str) -> Option<f64> {
 /// is not given to an integer.
 pub(crate) fn fit(value: Value, value_type: ValueType) -> Result<Value, Fault> {
     match (value_type, value) {
-        (ValueType::Integer, Value::Integer(_)) => Ok(value),
-        (ValueType::UnsignedInteger, Value::Integer(number)) => get_unsigned(number),
+        (ValueType::Integer { bits: None }, Value::Integer(_)) => Ok(value),
+        (ValueType::Integer { bits: Some(bits) }, Value::Integer(number)) => {
+            Ok(Value::Integer(wrap_signed(number, bits)))
+        }
+        (ValueType::UnsignedInteger { bits: None }, Value::Integer(number)) => get_unsigned(number),
+        (ValueType::UnsignedInteger { bits: Some(bits) }, Value::Integer(number)) => {
+            Ok(Value::Integer(wrap_unsigned(number, bits)))
+        }
+        (ValueType::Bits { count }, Value::Integer(number)) => get_bits(number, count),
         (ValueType::Float, Value::Integer(number)) => Ok(Value::Float(number as f64)),
         (ValueType::Float, Value::Float(_)) => Ok(value),
         (ValueType::Boolean, Value::Boolean(_)) => Ok(value),
@@ -83,14 +92,13 @@ pub(crate) fn fit(value: Value, value_type: ValueType) -> Result<Value, Fault> {
 /// A value turned into one of a type, as a program asks for with `int(x)`.
 pub(crate) fn cast(value: Value, value_type: ValueType) -> Result<Value, Fault> {
     match (value_type, value) {
-        (ValueType::Integer, Value::Float(number)) => truncate(number),
-        (ValueType::UnsignedInteger, Value::Float(number)) => match truncate(number)? {
-            Value::Integer(whole) => get_unsigned(whole),
-            other => Ok(other),
-        },
-        (ValueType::Integer | ValueType::UnsignedInteger, Value::Boolean(flag)) => {
-            Ok(Value::Integer(i64::from(flag)))
+        (ValueType::Integer { .. } | ValueType::UnsignedInteger { .. }, Value::Float(number)) => {
+            fit(truncate(number)?, value_type)
         }
+        (
+            ValueType::Integer { .. } | ValueType::UnsignedInteger { .. } | ValueType::Bits { .. },
+            Value::Boolean(flag),
+        ) => Ok(Value::Integer(i64::from(flag))),
         (ValueType::Float, Value::Boolean(flag)) => Ok(Value::Float(f64::from(u8::from(flag)))),
         (ValueType::Boolean, Value::Integer(number)) => Ok(Value::Boolean(number != 0)),
         (ValueType::Boolean, Value::Float(number)) => Ok(Value::Boolean(number != 0.0)),
@@ -169,6 +177,28 @@ pub(crate) fn get_number(value: Value) -> Result<f64, Fault> {
         Value::Float(number) => Ok(number),
         Value::Boolean(_) => Err("a boolean is not a number".to_owned()),
     }
+}
+
+/// A number as bits, if it is one that `count` bits can be.
+fn get_bits(number: i64, count: u32) -> Result<Value, Fault> {
+    if number < 0 || number >> count != 0 {
+        return Err(format!("{number} does not fit in {count} bits"));
+    }
+    Ok(Value::Integer(number))
+}
+
+/// What is left of a number in `bits` bits, the highest of them its sign.
+fn wrap_signed(number: i64, bits: u32) -> i64 {
+    // Moving the bits up drops those above, and moving them back down fills in the sign.
+    let unused = i64::BITS - bits;
+    (number << unused) >> unused
+}
+
+/// What is left of a number in `bits` bits, none of them a sign.
+fn wrap_unsigned(number: i64, bits: u32) -> i64 {
+    // The largest number there is, moved down until only `bits` ones are left.
+    let kept = i64::MAX >> (MAX_BITS - bits);
+    number & kept
 }
 
 fn get_unsigned(number: i64) -> Result<Value, Fault> {
@@ -325,10 +355,11 @@ fn describe(value: Value) -> &'static str {
 
 fn get_type_name(value_type: ValueType) -> &'static str {
     match value_type {
-        ValueType::Integer => "an int",
-        ValueType::UnsignedInteger => "a uint",
+        ValueType::Integer { .. } => "an int",
+        ValueType::UnsignedInteger { .. } => "a uint",
         ValueType::Float => "a float",
         ValueType::Boolean => "a bool",
+        ValueType::Bits { .. } => "bits",
     }
 }
 
@@ -347,6 +378,9 @@ fn get_unknown_function(name: &str, argument_count: usize) -> Fault {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const INT: ValueType = ValueType::Integer { bits: None };
+    const UINT: ValueType = ValueType::UnsignedInteger { bits: None };
 
     #[test]
     fn integers_stay_integers_until_a_float_joins_them() {
@@ -396,17 +430,11 @@ mod tests {
             fit(Value::Integer(1), ValueType::Float),
             Ok(Value::Float(1.0))
         );
-        assert!(fit(Value::Float(2.7), ValueType::Integer).is_err());
-        assert_eq!(
-            cast(Value::Float(2.7), ValueType::Integer),
-            Ok(Value::Integer(2))
-        );
-        assert_eq!(
-            cast(Value::Float(-2.7), ValueType::Integer),
-            Ok(Value::Integer(-2))
-        );
-        assert!(cast(Value::Float(-2.7), ValueType::UnsignedInteger).is_err());
-        assert!(cast(Value::Float(1e300), ValueType::Integer).is_err());
+        assert!(fit(Value::Float(2.7), INT).is_err());
+        assert_eq!(cast(Value::Float(2.7), INT), Ok(Value::Integer(2)));
+        assert_eq!(cast(Value::Float(-2.7), INT), Ok(Value::Integer(-2)));
+        assert!(cast(Value::Float(-2.7), UINT).is_err());
+        assert!(cast(Value::Float(1e300), INT).is_err());
         assert_eq!(
             cast(Value::Integer(3), ValueType::Boolean),
             Ok(Value::Boolean(true))
@@ -447,5 +475,41 @@ mod tests {
         );
         assert_eq!(get_constant("tau"), get_constant("τ"));
         assert!(call_function("cosine", &[half_turn]).is_err());
+    }
+
+    #[test]
+    fn a_sized_integer_wraps_around() {
+        let int8 = ValueType::Integer { bits: Some(8) };
+        let uint8 = ValueType::UnsignedInteger { bits: Some(8) };
+        let cases = [
+            (int8, 127, 127),
+            (int8, 128, -128),
+            (int8, -129, 127),
+            (int8, 256, 0),
+            (uint8, 255, 255),
+            (uint8, 256, 0),
+            (uint8, -1, 255),
+            (ValueType::UnsignedInteger { bits: Some(63) }, -1, i64::MAX),
+        ];
+
+        for (value_type, given, kept) in cases {
+            assert_eq!(
+                fit(Value::Integer(given), value_type),
+                Ok(Value::Integer(kept)),
+                "{given}"
+            );
+        }
+        assert_eq!(cast(Value::Float(300.9), uint8), Ok(Value::Integer(44)));
+    }
+
+    #[test]
+    fn bits_hold_what_fits_in_them_and_nothing_else() {
+        let two_bits = ValueType::Bits { count: 2 };
+
+        assert_eq!(fit(Value::Integer(3), two_bits), Ok(Value::Integer(3)));
+        assert!(fit(Value::Integer(4), two_bits).is_err());
+        assert!(fit(Value::Integer(-1), two_bits).is_err());
+        assert!(fit(Value::Boolean(true), two_bits).is_err());
+        assert_eq!(cast(Value::Boolean(true), two_bits), Ok(Value::Integer(1)));
     }
 }

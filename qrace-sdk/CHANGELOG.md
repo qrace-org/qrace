@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: an `int[n]` and a `uint[n]` wrap around as `n` bits do, where they held any 64-bit number
+  before. Bits declared in a block are evaluated, and measured into in a run; they were refused.
 - `alqontrol`: gates under `inv`, `pow`, `ctrl` and `negctrl` are evaluated, simulated and drawn, an open
   control as `o`. A gate with a modifier was refused before.
 - `alqontrol::simulate` runs programs whose gates depend on what they measure: an `if`, a `while` or a `switch`

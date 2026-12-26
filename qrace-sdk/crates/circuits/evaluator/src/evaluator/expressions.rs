@@ -14,13 +14,14 @@
 
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
-    ClassicalType, Expression, ExpressionKind, Identifier, IndexElement, RangeDefinition, Span,
+    ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, IndexElement,
+    RangeDefinition, Span,
 };
 
-use crate::errors::get_invalid;
+use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
-use crate::values::{self, Value};
+use crate::values::{self, MAX_BITS, Value, ValueType};
 
 /// The whole numbers of `start:step:end`, its end among them: `[0:2]` is 0, 1 and 2. They are
 /// counted and not listed, so that a range of a billion numbers takes no memory.
@@ -145,9 +146,49 @@ impl Evaluator<'_> {
         Err(get_invalid(span, message))
     }
 
+    /// The type of value a declaration is of. None for a type that holds no single value, as
+    /// an array or a duration.
+    pub(super) fn get_value_type(
+        &mut self,
+        classical_type: &ClassicalType,
+    ) -> Result<Option<ValueType>> {
+        let value_type = match &classical_type.kind {
+            ClassicalTypeKind::IntType { size } => ValueType::Integer {
+                bits: self.get_bit_count(size.as_deref())?,
+            },
+            ClassicalTypeKind::UintType { size } => ValueType::UnsignedInteger {
+                bits: self.get_bit_count(size.as_deref())?,
+            },
+            ClassicalTypeKind::BitType { size } => ValueType::Bits {
+                count: self.get_bit_count(size.as_deref())?.unwrap_or(1),
+            },
+            ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. } => {
+                ValueType::Float
+            }
+            ClassicalTypeKind::BoolType => ValueType::Boolean,
+            _ => return Ok(None),
+        };
+        Ok(Some(value_type))
+    }
+
+    /// The size written in `int[size]`, `uint[size]` or `bit[size]`.
+    fn get_bit_count(&mut self, size: Option<&Expression>) -> Result<Option<u32>> {
+        let Some(size) = size else {
+            return Ok(None);
+        };
+        let number = self.get_integer(size)?;
+        match u32::try_from(number) {
+            Ok(count) if (1..=MAX_BITS).contains(&count) => Ok(Some(count)),
+            _ => {
+                let message = format!("a size here is 1 to {MAX_BITS}, and this is {number}");
+                Err(get_unsupported(size.span, message))
+            }
+        }
+    }
+
     /// `int(argument)`, and the like.
     fn cast(&mut self, classical_type: &ClassicalType, argument: &Expression) -> Result<Value> {
-        let Some(value_type) = values::get_value_type(&classical_type.kind) else {
+        let Some(value_type) = self.get_value_type(classical_type)? else {
             return refuse(classical_type.span, "a cast to this type");
         };
         let value = self.get_value(argument)?;

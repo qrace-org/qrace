@@ -134,7 +134,7 @@ mod tests {
 
     fn get_variable() -> Binding {
         Binding::Variable {
-            value_type: ValueType::Integer,
+            value_type: ValueType::Integer { bits: None },
             value: None,
         }
     }

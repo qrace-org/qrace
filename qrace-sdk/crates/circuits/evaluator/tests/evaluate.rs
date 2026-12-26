@@ -19,7 +19,7 @@ use std::f64::consts::PI;
 use alqontrol_evaluator::{Instruction, Operation, Register, get_names, get_registers, get_size};
 use rfqontrol_error::ErrorKind;
 use rfqontrol_gates::one_qubit;
-use utils::{evaluate_text, get_refusal, run};
+use utils::{evaluate_text, get_refusal, list, run};
 
 fn get_register(name: &str, size: usize, is_indexed: bool) -> Register {
     Register {
@@ -467,4 +467,40 @@ fn a_gate_under_modifiers_is_named_for_what_it_became() {
 
         assert_eq!(run(&program), instructions, "{statement}");
     }
+}
+
+#[test]
+fn a_sized_integer_wraps_around_and_a_plain_one_does_not() {
+    let program = "
+        qubit q;
+        uint[4] count = 14;
+        for int i in [0:3] { count += 1; }
+        if (count == 2) { x q; }
+        int[8] signed = 127;
+        signed += 1;
+        if (signed == -128) { y q; }
+        int[3] narrowed = int[3](11.7);
+        if (narrowed == 3) { z q; }
+    ";
+
+    assert_eq!(run(program), ["x 0", "y 0", "z 0"]);
+}
+
+#[test]
+fn bits_of_a_block_are_a_value_and_no_part_of_what_is_measured_out() {
+    let program = "
+        qubit q; bit[2] c;
+        if (true) {
+            bit[2] pair = \"10\";
+            bit one;
+            if (pair == 2 && !one) { x q; }
+            pair = 1;
+            c = pair;
+        }
+    ";
+
+    let evaluation = evaluate_text(program);
+
+    assert_eq!(list(&evaluation), ["x 0", "set 0 = 1", "set 1 = 0"]);
+    assert_eq!(evaluation.cregs, [get_register("c", 2, true)]);
 }

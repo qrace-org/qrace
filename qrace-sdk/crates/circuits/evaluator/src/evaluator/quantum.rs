@@ -27,7 +27,7 @@ use crate::evaluator::{Definition, Evaluator, Flow, MAX_GATE_DEPTH, refuse};
 use crate::modifiers::{Modifier, count_controls, modify};
 use crate::scopes::{Binding, Members};
 use crate::standard_gates::{StandardGate, get_operation, get_standard_gate};
-use crate::values::Value;
+use crate::values::{Value, ValueType};
 
 const PHASE_NAME: &str = "gphase";
 /// The most bits that are read as one number: an integer has 64, and one is its sign.
@@ -114,16 +114,45 @@ impl Evaluator<'_> {
         measurement: &Measurement,
         target: Option<&Operand>,
     ) -> Result<()> {
-        let Measurement::QuantumMeasurement(measurement) = measurement else {
-            return refuse(span, "a measurement that a calibration defines");
-        };
-        self.check_is_outside_gates(span, "a qubit is measured")?;
-        let qubits = self.select(&measurement.qubit, Kind::Qubit)?.indices;
+        if let Some((variable, bit_count)) = self.find_block_bits(target) {
+            let value = self.measure_to_value(span, measurement, bit_count)?;
+            self.set_variable(&variable, value);
+            return Ok(());
+        }
+        let qubits = self.select_measured(span, measurement)?;
         let clbits = self.select_targets(span, target, qubits.len())?;
         for (qubit, clbit) in qubits.into_iter().zip(clbits) {
             self.measure_qubit(span, qubit, clbit)?;
         }
         Ok(())
+    }
+
+    /// Measures qubits into as many bits of a block, and gives those bits as a number.
+    ///
+    /// Bits of a block are in no register, so there is nowhere to write down that they were
+    /// measured into: this is done only where there is a device.
+    pub(super) fn measure_to_value(
+        &mut self,
+        span: Span,
+        measurement: &Measurement,
+        bit_count: u32,
+    ) -> Result<Value> {
+        let qubits = self.select_measured(span, measurement)?;
+        if qubits.len() != bit_count as usize {
+            let message = format!("{} qubits are measured into {bit_count} bits", qubits.len());
+            return Err(get_invalid(span, message));
+        }
+        let Some(device) = self.device.as_mut() else {
+            self.reads_measured_bits = true;
+            let message = "this measures into a bit that a block declares, which is known \
+                           only in a run";
+            return Err(get_unsupported(span, message));
+        };
+        let mut number = 0;
+        for (place, qubit) in qubits.iter().enumerate() {
+            number |= i64::from(device.measure(*qubit)) << place;
+        }
+        Ok(Value::Integer(number))
     }
 
     /// The bits an operand names: `c`, `c[0]` or `c[0:1]`.
@@ -191,6 +220,30 @@ impl Evaluator<'_> {
             self.clbits[clbit] = measured;
         }
         Ok(())
+    }
+
+    /// The qubits a measurement is of.
+    fn select_measured(&mut self, span: Span, measurement: &Measurement) -> Result<Vec<usize>> {
+        let Measurement::QuantumMeasurement(measurement) = measurement else {
+            return refuse(span, "a measurement that a calibration defines");
+        };
+        self.check_is_outside_gates(span, "a qubit is measured")?;
+        Ok(self.select(&measurement.qubit, Kind::Qubit)?.indices)
+    }
+
+    /// The bits of a block that the target of a measurement names, if it names some: their
+    /// name, and how many they are.
+    fn find_block_bits(&self, target: Option<&Operand>) -> Option<(Identifier, u32)> {
+        let Some(Operand::Identifier(name)) = target else {
+            return None;
+        };
+        match self.scopes.get(&name.name) {
+            Some(Binding::Variable {
+                value_type: ValueType::Bits { count },
+                ..
+            }) => Some((name.clone(), *count)),
+            _ => None,
+        }
     }
 
     /// The error for reading a bit that only a run of the program gives a value.

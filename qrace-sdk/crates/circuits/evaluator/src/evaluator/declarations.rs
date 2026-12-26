@@ -58,8 +58,10 @@ impl Evaluator<'_> {
         self.declare(name, Binding::Qubits(members))
     }
 
-    /// `int name = value;`, or a variable of another type. Bits are measured into, and are
-    /// kept apart from the variables whose values are worked out.
+    /// `int name = value;`, or a variable of another type.
+    ///
+    /// Bits declared outside every block are what the program measures out, and are kept
+    /// apart. Bits a block declares are a variable like any other.
     pub(super) fn declare_variable(
         &mut self,
         classical_type: &ClassicalType,
@@ -67,14 +69,16 @@ impl Evaluator<'_> {
         initial: Option<&ast::Value>,
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a variable is declared")?;
-        if let ClassicalTypeKind::BitType { size } = &classical_type.kind {
+        if let ClassicalTypeKind::BitType { size } = &classical_type.kind
+            && self.scopes.is_outermost()
+        {
             self.declare_clbits(name, size.as_deref())?;
             return self.give_new_clbits(name, initial);
         }
-        let value_type = get_declared_type(classical_type)?;
+        let value_type = self.get_declared_type(classical_type)?;
         let value = match initial {
             Some(initial) => Some(self.get_initial_value(initial, value_type)?),
-            None => None,
+            None => get_starting_value(value_type),
         };
         self.declare(name, Binding::Variable { value_type, value })
     }
@@ -99,7 +103,7 @@ impl Evaluator<'_> {
         initial: &ast::Value,
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a constant is declared")?;
-        let value_type = get_declared_type(classical_type)?;
+        let value_type = self.get_declared_type(classical_type)?;
         let value = self.get_initial_value(initial, value_type)?;
         self.declare(name, Binding::Constant(value))
     }
@@ -170,9 +174,6 @@ impl Evaluator<'_> {
 
     /// Bits start at 0.
     fn declare_clbits(&mut self, name: &Identifier, size: Option<&Expression>) -> Result<()> {
-        if !self.scopes.is_outermost() {
-            return refuse(name.span, "a bit declared in a block");
-        }
         let size = self.get_register_size(size)?;
         let members = add_register(&mut self.cregs, name.span, &name.name, size)?;
         self.clbits.resize(get_size(&self.cregs), Some(false));
@@ -244,7 +245,10 @@ impl Evaluator<'_> {
             }
             ast::Value::Measurement(measurement) => {
                 let span = get_measurement_span(measurement);
-                refuse(span, "a measurement given to what is no bit")
+                let ValueType::Bits { count } = value_type else {
+                    return refuse(span, "a measurement given to what is no bit");
+                };
+                self.measure_to_value(span, measurement, count)
             }
         }
     }
@@ -262,9 +266,16 @@ impl Evaluator<'_> {
         Err(get_invalid(name.span, message))
     }
 
-    fn set_variable(&mut self, name: &Identifier, new: Value) {
+    pub(super) fn set_variable(&mut self, name: &Identifier, new: Value) {
         if let Some(Binding::Variable { value, .. }) = self.scopes.get_mut(&name.name) {
             *value = Some(new);
+        }
+    }
+
+    fn get_declared_type(&mut self, classical_type: &ClassicalType) -> Result<ValueType> {
+        match self.get_value_type(classical_type)? {
+            Some(value_type) => Ok(value_type),
+            None => refuse(classical_type.span, "a variable of this type"),
         }
     }
 
@@ -281,6 +292,14 @@ impl Evaluator<'_> {
             return Ok(());
         };
         Err(get_invalid(name.span, message))
+    }
+}
+
+/// What a variable is before the program gives it a value: bits are 0, and any other has none.
+fn get_starting_value(value_type: ValueType) -> Option<Value> {
+    match value_type {
+        ValueType::Bits { .. } => Some(Value::Integer(0)),
+        _ => None,
     }
 }
 
@@ -313,13 +332,6 @@ fn check_fits(span: Span, member_count: usize) -> Result<()> {
     }
     let message = format!("a program has {MAX_REGISTER_MEMBERS} qubits at most, and as many bits");
     Err(get_unsupported(span, message))
-}
-
-fn get_declared_type(classical_type: &ClassicalType) -> Result<ValueType> {
-    match values::get_value_type(&classical_type.kind) {
-        Some(value_type) => Ok(value_type),
-        None => refuse(classical_type.span, "a variable of this type"),
-    }
 }
 
 /// The value a variable has after an assignment: what it is given, or, for `+=` and the like,

@@ -111,7 +111,9 @@ impl Evaluator<'_> {
         values: &SetDeclaration,
         block: &[Statement],
     ) -> Result<Flow> {
-        let value_type = get_loop_type(classical_type)?;
+        let Some(value_type) = self.get_value_type(classical_type)? else {
+            return refuse(classical_type.span, "a loop over values of this type");
+        };
         let values = self.get_loop_values(values)?;
         for place in 0..values.count() {
             let flow = self.run_for_pass(name, value_type, values.get(place), block)?;
@@ -190,13 +192,6 @@ impl Evaluator<'_> {
             }
             SetDeclaration::Expression(array) => refuse(array.span, "a loop over an array"),
         }
-    }
-}
-
-fn get_loop_type(classical_type: &ClassicalType) -> Result<ValueType> {
-    match values::get_value_type(&classical_type.kind) {
-        Some(value_type) => Ok(value_type),
-        None => refuse(classical_type.span, "a loop over values of this type"),
     }
 }
 

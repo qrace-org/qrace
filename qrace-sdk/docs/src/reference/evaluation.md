@@ -16,6 +16,8 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
 - A bit is numbered the same way among the `bit` declarations outside every block.
 - A bit starts at 0, and has what was last measured into it or given to it: `c[0] = 1;`, `bit[2] c = "10";`.
   A register is read as a number whose lowest bit is its first: `c == 2` is true when `c[1]` alone is 1.
+- Bits a block declares are a value of that block, as an `int` is, and no part of what the program measures
+  out. A qubit is measured into them only in a run: see [below](#what-depends-on-a-measurement).
 - `get_registers` reads the declarations alone, and so works on a program that `evaluate` refuses.
 
 ## What is done to get there
@@ -27,6 +29,9 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
 - **Values are worked out**: `int`, `uint`, `float`, `angle` and `bool`, their operators, casts, `pi`, `tau`,
   `euler`, and the functions `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`,
   `ceiling`, `mod` and `pow`. Two integers divide to an integer: `1 / 2` is 0.
+- **A sized integer wraps around**: a `uint[4]` at 15 is 0 after `+= 1`, and an `int[8]` at 127 is -128. An
+  `int` or a `uint` without a size is kept in 64 bits, and going past them is an error. A `float` or an `angle`
+  of any size is a 64-bit float, and an angle is not kept within a turn.
 - **Gate definitions are opened**, down to `U` and the gates of `stdgates.inc`.
 - **A gate on registers is applied to each member**: `cx q, r;` is a `cx` for each pair.
 
@@ -59,7 +64,7 @@ A gate is named for what it became, as Qiskit names it: `sdg` for the inverse of
 ## What depends on a measurement
 
 A program that reads a bit it has measured, as `if (c) { x q; }` does, comes to no one list: what it does is
-known only as it runs. `evaluate` refuses it as `Unsupported`, and `evaluate_static` gives `None` for it.
+known only as it runs. So does one that measures into a bit a block declares. `evaluate` refuses it as `Unsupported`, and `evaluate_static` gives `None` for it.
 
 Such a program is run with a `Runner`, on a `Device`: the runner does each gate, measurement and reset on the
 device as the program reaches it, and puts what the device measured in the bit. The simulator is such a device.
@@ -76,7 +81,7 @@ A program is `InvalidInput` for what the language does not allow, such as a gate
 `Unsupported` for what is not evaluated yet. Both say the line and the column.
 
 Not evaluated yet, and listed in [the roadmap](../roadmap.md): `delay`, aliases, arrays,
-durations, subroutines, externs, `input` and `output`, bits declared in a block, and files other than
+durations, subroutines, externs, `input` and `output`, a member of bits a block declares, and files other than
 `stdgates.inc`.
 
 `cal` and `defcal` blocks, `pragma`, `nop` and `defcalgrammar` are passed over: they say how a gate is played,
@@ -85,6 +90,7 @@ and nothing of what it does.
 ## Limits
 
 - 65,536 qubits, and as many bits.
+- A size of 1 to 63 for an `int`, a `uint`, and the bits a block declares.
 - 1,000,000 instructions, which take about 300 MB.
 - 100,000,000 passes of loops in all, so that a loop that never ends is stopped.
 - 1,000,000 applications of the gates a program defines, and gates applying gates 64 deep, so that a gate
