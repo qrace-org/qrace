@@ -32,6 +32,7 @@ import {
 import {
   type Call,
   type Case,
+  type Combination,
   type Drawing,
   getCasesPath,
   type Noise,
@@ -94,8 +95,10 @@ async function getOutcome(testCase: Case): Promise<Outcome> {
   return {
     ...writePrograms(testCase),
     ...(testCase.calls_on_copy && changeCopy(unassigned, testCase.calls_on_copy)),
+    ...(testCase.combinations && combineCircuit(unassigned, testCase.combinations)),
     ...describeCircuit(unassigned),
     ...((testCase.is_drawn ?? true) && drawCircuit(circuit, testCase)),
+    ...measureSize(circuit),
     ...(testCase.run && (await runCircuit(circuit, testCase.run, testCase))),
     ...(testCase.has_state && (await describeState(circuit, testCase))),
   };
@@ -162,6 +165,26 @@ function changeCopy(circuit: QuantumCircuit, calls: Call[]): Outcome {
   return { qasm_of_copy: copy.toQasm() };
 }
 
+function combineCircuit(circuit: QuantumCircuit, combinations: Combination[]): Outcome {
+  const programs = combinations.map((combination) => combine(circuit, combination).toQasm());
+  return { combinations: programs };
+}
+
+function combine(circuit: QuantumCircuit, combination: Combination): QuantumCircuit {
+  switch (combination.method) {
+    case 'compose': {
+      const other = QuantumCircuit.fromQasm(combination.qasm!);
+      return circuit.compose(other, combination.qubits, combination.clbits);
+    }
+    case 'inverse':
+      return circuit.inverse();
+    case 'control':
+      return circuit.control(combination.num_ctrl_qubits);
+    case 'power':
+      return circuit.power(combination.exponent!);
+  }
+}
+
 function describeCircuit(circuit: QuantumCircuit): Outcome {
   return {
     qasm: circuit.toQasm(),
@@ -181,10 +204,15 @@ function drawCircuit(circuit: QuantumCircuit, { drawings = [] }: Case): Outcome 
   return {
     text: circuit.draw(),
     svg: circuit.draw('svg'),
+    drawings: drawings.map((drawing) => drawWithOptions(circuit, drawing)),
+  };
+}
+
+function measureSize(circuit: QuantumCircuit): Outcome {
+  return {
     depth: circuit.depth(),
     size: circuit.size(),
     count_ops: [...circuit.countOps()],
-    drawings: drawings.map((drawing) => drawWithOptions(circuit, drawing)),
   };
 }
 

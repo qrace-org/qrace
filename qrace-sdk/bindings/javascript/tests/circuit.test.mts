@@ -107,6 +107,19 @@ test('a copy is apart from its circuit', () => {
   assert.deepEqual(copy.toQasm(), newBellPair().toQasm());
 });
 
+test('a circuit made of others leaves them as they are', () => {
+  const circuit = new QuantumCircuit(3);
+  circuit.h(0);
+  const flip = new QuantumCircuit(1);
+  flip.x(0);
+
+  const composed = circuit.compose(flip.control(), [2, 0]).compose(flip, 1);
+
+  assert.match(composed.toQasm(), /h q\[0\];\ncx q\[2\], q\[0\];\nx q\[1\];/);
+  assert.equal(circuit.size(), 1);
+  assert.equal(flip.numQubits, 1);
+});
+
 test('a circuit is closed at the end of its block, and refused after', () => {
   let closed;
   {

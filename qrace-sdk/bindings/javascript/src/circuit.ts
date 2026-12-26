@@ -14,6 +14,8 @@ import type { AlqQuantumCircuit } from '../generated/alqontrol/index.js';
 import {
   checkCount,
   checkCounts,
+  checkExponent,
+  checkInstance,
   checkNumber,
   checkNumbers,
   checkOpen,
@@ -341,6 +343,43 @@ export class QuantumCircuit {
     }
     const assigned = native.quantumCircuitAssignParameters(this.handle, names, numbers);
     return new QuantumCircuit(assigned);
+  }
+
+  /**
+   * A new circuit: this one with another after it. Qubit `n` of the other is the `n`th of
+   * `qubits`, and its bit `n` the `n`th of `clbits`: `compose(other, [2, 0])`. With none given,
+   * they are the first of this circuit's.
+   */
+  compose(
+    other: QuantumCircuit,
+    qubits: number | readonly number[] = [],
+    clbits: number | readonly number[] = [],
+  ): QuantumCircuit {
+    const added = checkInstance(other, QuantumCircuit, 'other').handle;
+    const places = checkCounts(toList(qubits), 'qubits', 'a qubit to compose on');
+    const bits = checkCounts(toList(clbits), 'clbits', 'a bit to compose on');
+    const composed = native.quantumCircuitCompose(this.handle, added, places, bits);
+    return new QuantumCircuit(composed);
+  }
+
+  /** A new circuit that undoes this one: the inverse of each gate, the last first. */
+  inverse(): QuantumCircuit {
+    return new QuantumCircuit(native.quantumCircuitInverse(this.handle));
+  }
+
+  /**
+   * A new circuit that does what this one does where `numCtrlQubits` more qubits are all 1. They
+   * are its first qubits, in a register `control`.
+   */
+  control(numCtrlQubits = 1): QuantumCircuit {
+    const count = checkCount(numCtrlQubits, 'numCtrlQubits');
+    return new QuantumCircuit(native.quantumCircuitControl(this.handle, count));
+  }
+
+  /** A new circuit that does this one `exponent` times, or its inverse if that is below 0. */
+  power(exponent: number): QuantumCircuit {
+    const times = checkExponent(exponent, 'exponent');
+    return new QuantumCircuit(native.quantumCircuitPower(this.handle, times));
   }
 
   /** How many steps the circuit takes if operations on different qubits are done at once. */

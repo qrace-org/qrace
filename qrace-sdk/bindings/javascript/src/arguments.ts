@@ -19,7 +19,7 @@
 
 import { AlqontrolError } from './errors.js';
 
-/** The most a signed 32-bit number can be, which is what a fold is in the C ABI. */
+/** The most a signed 32-bit number can be: a fold and an exponent are one in the C ABI. */
 const MAX_I32 = 2 ** 31 - 1;
 /** The most a 64-bit number without a sign can be. */
 const MAX_U64 = 2n ** 64n - 1n;
@@ -62,6 +62,15 @@ export function checkBigCount(value: unknown, name: string): bigint {
 export function checkFold(value: unknown, name: string): number {
   if (!isSafeInteger(value) || value < -1 || value > MAX_I32) {
     const wanted = 'a whole number from 0 to 2^31 - 1, or -1';
+    throw refuse(`${name} must be ${wanted}, not ${describe(value)}`);
+  }
+  return value;
+}
+
+/** How many times a circuit is done, which is below 0 for its inverse. */
+export function checkExponent(value: unknown, name: string): number {
+  if (!isSafeInteger(value) || value < -MAX_I32 || value > MAX_I32) {
+    const wanted = 'a whole number from -(2^31 - 1) to 2^31 - 1';
     throw refuse(`${name} must be ${wanted}, not ${describe(value)}`);
   }
   return value;

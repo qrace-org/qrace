@@ -31,6 +31,7 @@ export interface Case {
   is_converted?: boolean;
   calls?: Call[];
   calls_on_copy?: Call[];
+  combinations?: Combination[];
   values?: Record<string, number>;
   is_drawn?: boolean;
   drawings?: Drawing[];
@@ -50,6 +51,16 @@ export interface Call {
   unit?: 'ns' | 'us' | 'ms' | 's';
   size?: number;
   name?: string;
+}
+
+/** A circuit made of the circuit by a method. What `compose` adds is the program `qasm`. */
+export interface Combination {
+  method: 'compose' | 'inverse' | 'control' | 'power';
+  qasm?: string;
+  qubits?: number[];
+  clbits?: number[];
+  num_ctrl_qubits?: number;
+  exponent?: number;
 }
 
 export interface Run {

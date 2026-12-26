@@ -27,7 +27,7 @@ use alqontrol::{
 };
 use serde_json::{Map, Value, json};
 
-use case::{Call, Case, Chart, Drawing, Noise, Run, get_cases_dir, read_cases};
+use case::{Call, Case, Chart, Combination, Drawing, Noise, Run, get_cases_dir, read_cases};
 
 /// Set to any value to write what is expected instead of checking it.
 const UPDATE_VARIABLE: &str = "ALQONTROL_UPDATE_CASES";
@@ -92,12 +92,14 @@ fn get_outcome(case: &Case) -> Result<Map<String, Value>> {
 
     let circuit = get_circuit(case)?;
     change_copy(&circuit, case, &mut outcome)?;
+    combine_circuit(&circuit, case, &mut outcome)?;
     describe_circuit(&circuit, &mut outcome);
 
     let circuit = assign_values(&circuit, case)?;
     if case.is_drawn {
         draw_circuit(&circuit, case, &mut outcome)?;
     }
+    measure_size(&circuit, &mut outcome)?;
     if let Some(run) = &case.run {
         run_circuit(&circuit, run, case, &mut outcome)?;
     }
@@ -177,6 +179,35 @@ fn change_copy(
     Ok(())
 }
 
+fn combine_circuit(
+    circuit: &QuantumCircuit,
+    case: &Case,
+    outcome: &mut Map<String, Value>,
+) -> Result<()> {
+    if case.combinations.is_empty() {
+        return Ok(());
+    }
+    let mut programs = Vec::new();
+    for combination in &case.combinations {
+        programs.push(combine(circuit, combination)?.to_qasm());
+    }
+    insert(outcome, "combinations", json!(programs));
+    Ok(())
+}
+
+fn combine(circuit: &QuantumCircuit, combination: &Combination) -> Result<QuantumCircuit> {
+    match combination.method.as_str() {
+        "compose" => {
+            let other = QuantumCircuit::from_qasm(&combination.qasm)?;
+            circuit.compose(&other, &combination.qubits, &combination.clbits)
+        }
+        "inverse" => circuit.inverse(),
+        "control" => circuit.control(combination.num_ctrl_qubits),
+        "power" => circuit.power(combination.exponent),
+        method => panic!("no method '{method}' makes a circuit of another"),
+    }
+}
+
 fn describe_circuit(circuit: &QuantumCircuit, outcome: &mut Map<String, Value>) {
     insert(outcome, "qasm", json!(circuit.to_qasm()));
     insert(outcome, "num_qubits", json!(circuit.num_qubits()));
@@ -216,14 +247,18 @@ fn draw_circuit(
     let svg = draw_svg(circuit, &SvgOptions::default())?;
     insert(outcome, "text", json!(text));
     insert(outcome, "svg", json!(svg));
-    insert(outcome, "depth", json!(circuit.depth()?));
-    insert(outcome, "size", json!(circuit.size()?));
-    insert(outcome, "count_ops", list_entries(circuit.count_ops()?));
     let mut drawings = Vec::new();
     for drawing in &case.drawings {
         drawings.push(draw_with_options(circuit, drawing)?);
     }
     insert(outcome, "drawings", json!(drawings));
+    Ok(())
+}
+
+fn measure_size(circuit: &QuantumCircuit, outcome: &mut Map<String, Value>) -> Result<()> {
+    insert(outcome, "depth", json!(circuit.depth()?));
+    insert(outcome, "size", json!(circuit.size()?));
+    insert(outcome, "count_ops", list_entries(circuit.count_ops()?));
     Ok(())
 }
 

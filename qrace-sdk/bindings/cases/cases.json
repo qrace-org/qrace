@@ -220,5 +220,51 @@
     "calls": [
       {"method": "measure", "qubits": [0, 1], "clbits": [0]}
     ]
+  },
+  {
+    "name": "circuits made of another",
+    "circuit": {"qubits": 3, "clbits": 2},
+    "calls": [
+      {"method": "x", "qubits": [0]},
+      {"method": "cp", "params": [0.5], "qubits": [0, 1]},
+      {"method": "t", "qubits": [2]}
+    ],
+    "combinations": [
+      {"method": "compose", "qasm": "qubit[2] a; bit b; cx a[0], a[1]; b = measure a[1];"},
+      {"method": "compose", "qasm": "qubit[2] a; bit b; cx a[0], a[1]; b = measure a[1];", "qubits": [2, 0], "clbits": [1]},
+      {"method": "inverse"},
+      {"method": "control", "num_ctrl_qubits": 1},
+      {"method": "control", "num_ctrl_qubits": 2},
+      {"method": "power", "exponent": 2},
+      {"method": "power", "exponent": 0},
+      {"method": "power", "exponent": -2}
+    ]
+  },
+  {
+    "name": "a circuit with an if on a measurement, before and after another",
+    "qasm": "qubit[2] q; bit[2] c; h q[0]; c[0] = measure q[0]; if (c[0]) { x q[1]; } else { z q[1]; }",
+    "combinations": [
+      {"method": "compose", "qasm": "qubit q; bit c; if (c) { x q; } c = measure q;", "qubits": [1], "clbits": [0]},
+      {"method": "power", "exponent": 2}
+    ],
+    "is_drawn": false,
+    "run": {"shots": 300, "seed": 4}
+  },
+  {
+    "name": "a circuit that measures has no inverse",
+    "circuit": {"qubits": 1, "clbits": 1},
+    "calls": [
+      {"method": "measure", "qubits": [0], "clbits": [0]}
+    ],
+    "combinations": [
+      {"method": "inverse"}
+    ]
+  },
+  {
+    "name": "a circuit put on a qubit twice",
+    "circuit": {"qubits": 2, "clbits": 0},
+    "combinations": [
+      {"method": "compose", "qasm": "qubit[2] q; cx q[0], q[1];", "qubits": [1, 1]}
+    ]
   }
 ]

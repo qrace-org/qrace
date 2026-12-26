@@ -122,6 +122,11 @@ test('a number of a circuit that is of another type is refused by the gate it is
   assertRefused(() => circuit.barrier([0, 1] as never), /a qubit of a barrier .* an array/);
   assertRefused(() => circuit.delay(1, 0, missing), /unit must be a text, not undefined/);
   assertRefused(() => circuit.addQuantumRegister(1, missing), /name must be a text/);
+  assertRefused(() => circuit.compose(missing), /other must be a QuantumCircuit, not undefined/);
+  assertRefused(() => circuit.compose(circuit, [0, -1]), /a qubit to compose on .*, not -1/);
+  assertRefused(() => circuit.control(1.5), /numCtrlQubits must be .*, not 1.5/);
+  assertRefused(() => circuit.power(missing), /exponent must be .*, not undefined/);
+  assertRefused(() => circuit.power(2 ** 31), /exponent must be .*, not 2147483648/);
   assertRefused(() => circuit.draw('text', { fold: 1.5 }), /fold must be .*, not 1.5/);
   assertRefused(() => circuit.draw('svg', { scale: '2' as never }), /scale must be a number/);
   assertRefused(() => circuit.draw('text', { width: 5 } as never), /options has no 'width'/);

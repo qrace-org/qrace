@@ -40,10 +40,13 @@ pub struct Case {
     /// What is done to a copy of the circuit, which leaves the circuit as it is.
     #[serde(default)]
     pub calls_on_copy: Vec<Call>,
+    /// Circuits that are made of the circuit, each by itself.
+    #[serde(default)]
+    pub combinations: Vec<Combination>,
     /// Values for the parameters of the circuit.
     #[serde(default)]
     pub values: BTreeMap<String, f64>,
-    /// False for a circuit whose gates depend on what it measures: it has no drawing or size.
+    /// False for a circuit whose gates depend on what it measures, which has no drawing.
     #[serde(default = "get_true")]
     pub is_drawn: bool,
     /// Drawings with options of their own.
@@ -86,6 +89,24 @@ pub struct Call {
     pub size: usize,
     #[serde(default)]
     pub name: String,
+}
+
+/// A circuit made of the circuit by a method, `compose`, `inverse`, `control` or `power`, and its
+/// arguments. What `compose` adds is the program `qasm`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Combination {
+    pub method: String,
+    #[serde(default)]
+    pub qasm: String,
+    #[serde(default)]
+    pub qubits: Vec<usize>,
+    #[serde(default)]
+    pub clbits: Vec<usize>,
+    #[serde(default)]
+    pub num_ctrl_qubits: usize,
+    #[serde(default)]
+    pub exponent: i32,
 }
 
 #[derive(Deserialize)]
