@@ -36,7 +36,7 @@ pub async fn fail_overdue(device: &DeviceResources) -> Result<(), JobError> {
     let now = Utc::now();
     let mut cutoffs = Vec::new();
     for (stage, timeout) in timeouts {
-        if let Some(cutoff) = cutoff_of(now, timeout) {
+        if let Some(cutoff) = get_cutoff(now, timeout) {
             cutoffs.push((stage, cutoff));
         }
     }
@@ -46,19 +46,11 @@ pub async fn fail_overdue(device: &DeviceResources) -> Result<(), JobError> {
     Ok(())
 }
 
-/// The time `limit` seconds before `now`; none for a limit of 0, which is no limit
-fn cutoff_of(now: DateTime<Utc>, limit: i64) -> Option<DateTime<Utc>> {
-    if limit <= 0 {
-        return None;
-    }
-    now.checked_sub_signed(TimeDelta::try_seconds(limit)?)
-}
-
 /// Fails the device's preprocessed jobs that have waited past BCC_MAX_EXECUTION_QUEUE_TIME
 /// to execute
 pub async fn fail_queued_too_long(device: &DeviceResources) -> Result<(), JobError> {
     let seconds = device.settings.max_execution_queue_time;
-    let Some(cutoff) = cutoff_of(Utc::now(), seconds) else {
+    let Some(cutoff) = get_cutoff(Utc::now(), seconds) else {
         return Ok(());
     };
     for job_id in queue::queued_since_before(&device.db, device.name(), cutoff).await? {
@@ -66,19 +58,6 @@ pub async fn fail_queued_too_long(device: &DeviceResources) -> Result<(), JobErr
         fail_if_there(device, &job_id, &reason).await?;
     }
     Ok(())
-}
-
-async fn fail_if_there(
-    device: &DeviceResources,
-    job_id: &str,
-    reason: &str,
-) -> Result<(), JobError> {
-    ignore_deletion(
-        job_id,
-        fail_job(device, job_id, reason)
-            .await
-            .map_err(TaskError::from),
-    )
 }
 
 /// Deletes the device's jobs that ended over BCC_JOBS_STORE_TTL ago, and their files
@@ -93,7 +72,8 @@ pub async fn delete_expired(device: &DeviceResources) -> Result<(), JobError> {
     Ok(())
 }
 
-pub(crate) fn max_idle_time(device: &DeviceResources) -> TimeDelta {
+/// How long a booker may leave their booking unused before others' jobs run in it
+pub(crate) fn get_max_idle_time(device: &DeviceResources) -> TimeDelta {
     TimeDelta::try_seconds(device.settings.max_idle_time).unwrap_or(TimeDelta::MAX)
 }
 
@@ -109,7 +89,7 @@ pub async fn next_change_at(device: &DeviceResources) -> Result<Option<DateTime<
     if let Some(booking) = bcc_bookings::active(db, name, now).await? {
         times.push(booking.end_utc);
         let active_at = bcc_bookings::booker_active_at(db, name, &booking, now).await?;
-        times.extend(active_at.checked_add_signed(max_idle_time(device)));
+        times.extend(active_at.checked_add_signed(get_max_idle_time(device)));
     }
     if let Some(booking) = bcc_bookings::next(db, name, now).await? {
         times.push(booking.start_utc);
@@ -139,4 +119,26 @@ pub async fn requeue_without_metadata(device: &DeviceResources) -> Result<(), Db
         }
     }
     Ok(())
+}
+
+/// The time `limit` seconds before `now`; none for a limit of 0, which is no limit
+fn get_cutoff(now: DateTime<Utc>, limit: i64) -> Option<DateTime<Utc>> {
+    if limit <= 0 {
+        return None;
+    }
+    now.checked_sub_signed(TimeDelta::try_seconds(limit)?)
+}
+
+/// Fails the job for the reason, unless it has been deleted
+async fn fail_if_there(
+    device: &DeviceResources,
+    job_id: &str,
+    reason: &str,
+) -> Result<(), JobError> {
+    ignore_deletion(
+        job_id,
+        fail_job(device, job_id, reason)
+            .await
+            .map_err(TaskError::from),
+    )
 }

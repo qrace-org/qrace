@@ -52,25 +52,12 @@ pub async fn enqueue(
     tokio::fs::create_dir_all(&pool).await?;
     tokio::fs::write(pool.join(&upload.job_id), upload.content).await?;
     let now = utc_now_str();
-    let job = Job {
-        job_id: upload.job_id,
-        device: backend_name.to_owned(),
-        calibration_date: parameters::calibration(db, backend_name)
-            .await?
-            .last_calibrated,
-        user_id: Some(upload.user_id),
-        estimated_duration: None,
-        timestamps: None,
-        stage: Stage::PreProcQ,
-        status: JobStatus::Pending,
-        failure_reason: None,
-        cancellation_reason: None,
-        download_url: None,
-        result: None,
-        created_at: Some(now.clone()),
-        updated_at: Some(now),
-    };
-    jobs.insert(&job, upload.is_booking_excluded).await?;
+    let calibration_date = parameters::calibration(db, backend_name)
+        .await?
+        .last_calibrated;
+    let is_booking_excluded = upload.is_booking_excluded;
+    let job = get_queued_job(upload, backend_name, calibration_date, now);
+    jobs.insert(&job, is_booking_excluded).await?;
     wake_workers(settings, "heavy");
     Ok(job)
 }
@@ -85,11 +72,7 @@ pub async fn cancel(
     reason: String,
 ) -> Result<(), JobError> {
     let job = jobs
-        .mark_ended(job_id, |job| {
-            job.status = JobStatus::Cancelled;
-            job.cancellation_reason = Some(reason);
-            job.updated_at = Some(utc_now_str());
-        })
+        .mark_ended(job_id, |job| mark_cancelled(job, reason))
         .await?;
     updates::send(db, mss, &job).await?;
     Ok(())
@@ -101,12 +84,9 @@ pub async fn forget_user(jobs: &JobsStore, user_id: &str) -> Result<(), JobError
         if job.status.is_terminal() {
             continue;
         }
+        let reason = "Cancelled on user deletion".to_owned();
         let cancelled = jobs
-            .mark_ended(&job.job_id, |job| {
-                job.status = JobStatus::Cancelled;
-                job.cancellation_reason = Some("Cancelled on user deletion".to_owned());
-                job.updated_at = Some(utc_now_str());
-            })
+            .mark_ended(&job.job_id, |job| mark_cancelled(job, reason))
             .await;
         match cancelled {
             // it may end after it was found
@@ -137,4 +117,36 @@ pub async fn delete(
     let experiment_folder = jobs.delete(job_id).await?;
     delete_job_files(settings, job_id, experiment_folder.as_deref())?;
     Ok(())
+}
+
+/// The job of an upload, waiting to be preprocessed
+fn get_queued_job(
+    upload: Upload<'_>,
+    backend_name: &str,
+    calibration_date: String,
+    created_at: String,
+) -> Job {
+    Job {
+        job_id: upload.job_id,
+        device: backend_name.to_owned(),
+        calibration_date,
+        user_id: Some(upload.user_id),
+        estimated_duration: None,
+        timestamps: None,
+        stage: Stage::PreProcQ,
+        status: JobStatus::Pending,
+        failure_reason: None,
+        cancellation_reason: None,
+        download_url: None,
+        result: None,
+        created_at: Some(created_at.clone()),
+        updated_at: Some(created_at),
+    }
+}
+
+/// Ends the job as cancelled for the reason
+fn mark_cancelled(job: &mut Job, reason: String) {
+    job.status = JobStatus::Cancelled;
+    job.cancellation_reason = Some(reason);
+    job.updated_at = Some(utc_now_str());
 }

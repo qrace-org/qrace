@@ -36,44 +36,6 @@ pub fn verbose_name(stage: Stage) -> &'static str {
     }
 }
 
-fn status_of(stage: Stage) -> JobStatus {
-    match stage {
-        Stage::RegQ | Stage::RegW | Stage::PreProcQ | Stage::ExecQ => JobStatus::Pending,
-        Stage::FinalW => JobStatus::Successful,
-        _ => JobStatus::Executing,
-    }
-}
-
-/// The timestamps after the job enters the stage at the time
-fn timestamps_at(job: &Job, stage: Stage, now: &str) -> Timestamps {
-    let mut timestamps = job.timestamps.clone().unwrap_or_default();
-    let set = |pair: &mut Option<TimestampPair>, is_start: bool| {
-        let pair = pair.get_or_insert_default();
-        let value = Some(now.to_owned());
-        if is_start {
-            pair.started = value;
-        } else {
-            pair.finished = value;
-        }
-    };
-    match stage {
-        Stage::RegQ => {}
-        Stage::RegW => set(&mut timestamps.registration, true),
-        Stage::PreProcQ => set(&mut timestamps.registration, false),
-        Stage::PreProcW => set(&mut timestamps.pre_processing, true),
-        Stage::ExecQ => set(&mut timestamps.pre_processing, false),
-        Stage::ExecW => set(&mut timestamps.execution, true),
-        Stage::PstProcQ => set(&mut timestamps.execution, false),
-        Stage::PstProcW => set(&mut timestamps.post_processing, true),
-        Stage::FinalQ => {
-            set(&mut timestamps.post_processing, false);
-            set(&mut timestamps.final_, true);
-        }
-        Stage::FinalW => set(&mut timestamps.final_, false),
-    }
-    timestamps
-}
-
 /// Moves the job to the stage, with its timestamps and, unless it has ended, its status
 pub async fn update_job_stage(
     jobs: &JobsStore,
@@ -82,9 +44,9 @@ pub async fn update_job_stage(
 ) -> Result<Job, JobError> {
     let job = jobs.get_one(job_id).await?;
     let now = utc_now_str();
-    let timestamps = timestamps_at(&job, stage, &now);
+    let timestamps = get_timestamps(&job, stage, &now);
     jobs.update(job_id, |job| {
-        job.status = status_of(stage);
+        job.status = get_status_of(stage);
         job.stage = stage;
         job.timestamps = Some(timestamps);
         job.updated_at = Some(now);
@@ -131,4 +93,43 @@ pub async fn mark_job_failed(
         ),
     );
     Ok(Some(job))
+}
+
+/// The status of a job at the stage
+fn get_status_of(stage: Stage) -> JobStatus {
+    match stage {
+        Stage::RegQ | Stage::RegW | Stage::PreProcQ | Stage::ExecQ => JobStatus::Pending,
+        Stage::FinalW => JobStatus::Successful,
+        _ => JobStatus::Executing,
+    }
+}
+
+/// The timestamps after the job enters the stage at the time
+fn get_timestamps(job: &Job, stage: Stage, now: &str) -> Timestamps {
+    let mut timestamps = job.timestamps.clone().unwrap_or_default();
+    let set = |pair: &mut Option<TimestampPair>, is_start: bool| {
+        let pair = pair.get_or_insert_default();
+        let value = Some(now.to_owned());
+        if is_start {
+            pair.started = value;
+        } else {
+            pair.finished = value;
+        }
+    };
+    match stage {
+        Stage::RegQ => {}
+        Stage::RegW => set(&mut timestamps.registration, true),
+        Stage::PreProcQ => set(&mut timestamps.registration, false),
+        Stage::PreProcW => set(&mut timestamps.pre_processing, true),
+        Stage::ExecQ => set(&mut timestamps.pre_processing, false),
+        Stage::ExecW => set(&mut timestamps.execution, true),
+        Stage::PstProcQ => set(&mut timestamps.execution, false),
+        Stage::PstProcW => set(&mut timestamps.post_processing, true),
+        Stage::FinalQ => {
+            set(&mut timestamps.post_processing, false);
+            set(&mut timestamps.final_, true);
+        }
+        Stage::FinalW => set(&mut timestamps.final_, false),
+    }
+    timestamps
 }

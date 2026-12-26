@@ -18,7 +18,7 @@ use std::sync::PoisonError;
 use bcc_circuits::{CircuitPool, PoolError};
 use bcc_config::device_parameters::DeviceCalibration;
 use bcc_config::pyrepr::repr_of;
-use bcc_db::DbError;
+use bcc_db::{DbError, FileLock};
 use bcc_devices::{DeviceResources, DevicesError, parameters};
 use bcc_executor::{Executor, ExecutorError, SharedExecutor, UNEXPECTED_ERROR};
 use bcc_results::{MeasLevel, ResultsError, get_job_result};
@@ -87,7 +87,7 @@ impl TaskError {
     }
 
     /// The reason a job that failed of this gives
-    fn failure_reason(&self) -> String {
+    fn get_failure_reason(&self) -> String {
         match self {
             Self::Invalid(message) => message.clone(),
             Self::Executor(error) => error.failure_reason(),
@@ -96,19 +96,39 @@ impl TaskError {
     }
 }
 
-/// Runs `work` with the executor to itself
-// the executor is behind a `Mutex`, shared with recalibration, and is a `Box<dyn Executor>`:
-// an rfqontrol or a simulated one. A lock that a panicking thread held is taken all the same
-// (`into_inner`)
-fn locked<T>(executor: &SharedExecutor, work: impl FnOnce(&mut Box<dyn Executor>) -> T) -> T {
-    work(&mut executor.lock().unwrap_or_else(PoisonError::into_inner))
+/// Prepares the job for execution, setting its estimated duration
+pub async fn preprocess(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    job: &Job,
+    job_file: &Path,
+) -> Result<Job, TaskError> {
+    let outcome = preprocess_job(device, pool, job, job_file).await;
+    fail_on_error(device, &job.job_id, outcome).await
 }
 
-fn executor_of(device: &DeviceResources) -> Result<SharedExecutor, TaskError> {
-    device
-        .executor
-        .clone()
-        .ok_or_else(|| TaskError::Other("the device has no executor".to_owned()))
+/// Runs the preprocessed job, and gets the path of its results file
+pub async fn execute(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    job: &Job,
+) -> Result<PathBuf, TaskError> {
+    let outcome = execute_job(device, pool, job).await;
+    fail_on_error(device, &job.job_id, outcome).await
+}
+
+/// Makes the job's result from its results file, and tells MSS
+pub async fn postprocess(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    job: &Job,
+    results_file: &Path,
+) -> Result<(), TaskError> {
+    tracing::info!("Postprocessing logfile {}", results_file.display());
+    let new_file = move_to_log_files(device, results_file)?;
+    update_job_stage(&store_of(device), &job.job_id, Stage::PstProcW).await?;
+    let result = read_result(device, pool, new_file).await?;
+    end_successfully(device, &job.job_id, result).await
 }
 
 /// Fails the job, and tells MSS, on an error but its cancellation; either way it is given back
@@ -129,31 +149,20 @@ async fn fail_on_error<T>(
         TaskError::Invalid(_) | TaskError::Executor(ExecutorError::Circuit(_)) => {}
         _ => tracing::error!("Job failed\nJob execution failed. exp: {error}"),
     }
-    if let Some(job) = mark_job_failed(device, job_id, &error.failure_reason()).await? {
+    if let Some(job) = mark_job_failed(device, job_id, &error.get_failure_reason()).await? {
         updates::send(&device.db, &device.mss, &job).await?;
     }
     Err(error)
 }
 
-/// Prepares the job for execution, setting its estimated duration
-pub async fn preprocess(
-    device: &DeviceResources,
-    pool: &CircuitPool,
-    job: &Job,
-    job_file: &Path,
-) -> Result<Job, TaskError> {
-    let outcome = preprocess_job(device, pool, job, job_file).await;
-    fail_on_error(device, &job.job_id, outcome).await
-}
-
+/// Reads the job's file and estimates how long the job takes
 async fn preprocess_job(
     device: &DeviceResources,
     pool: &CircuitPool,
     job: &Job,
     job_file: &Path,
 ) -> Result<Job, TaskError> {
-    let bytes = std::fs::read(job_file)
-        .map_err(|error| TaskError::Other(format!("{}: {error}", job_file.display())))?;
+    let bytes = std::fs::read(job_file).map_err(|error| to_file_error(job_file, error))?;
     let file = JobFile::from_json(&bytes).map_err(TaskError::Invalid)?;
     update_job_stage(&store_of(device), &job.job_id, Stage::PreProcW).await?;
     let duration = estimate_duration(device, pool, file).await?;
@@ -163,6 +172,11 @@ async fn preprocess_job(
     Ok(job)
 }
 
+/// The error of a file that could not be worked with
+fn to_file_error(path: &Path, error: std::io::Error) -> TaskError {
+    TaskError::Other(format!("{}: {error}", path.display()))
+}
+
 /// Compiles the job's circuits, in a folder of the executor's data it records for the job,
 /// and gets the seconds they would take
 async fn estimate_duration(
@@ -170,14 +184,11 @@ async fn estimate_duration(
     pool: &CircuitPool,
     file: JobFile,
 ) -> Result<f64, TaskError> {
-    let executor = executor_of(device)?;
-    let _lock = device
-        .lock_executor()
-        .await
-        .map_err(|error| TaskError::Other(error.to_string()))?;
+    let executor = get_executor(device)?;
+    let _lock = lock_executor(device).await?;
     let shared = executor.clone();
     let (tuid, folder) = pool
-        .run(move || locked(&shared, |executor| executor.create_experiment_folder()))
+        .run(move || run_with_executor(&shared, |executor| executor.create_experiment_folder()))
         .await??;
     // before compiling, which may fail, so that the folder goes with the job anyway
     store_of(device)
@@ -186,7 +197,7 @@ async fn estimate_duration(
     let results_folder = device.settings.preprocessed_job_pool();
     let duration = pool
         .run(move || {
-            locked(&executor, |executor| {
+            run_with_executor(&executor, |executor| {
                 executor.preprocess(&file.params, &file.job_id, &results_folder, tuid)
             })
         })
@@ -194,16 +205,34 @@ async fn estimate_duration(
     Ok(duration)
 }
 
-/// Runs the preprocessed job, and gets the path of its results file
-pub async fn execute(
-    device: &DeviceResources,
-    pool: &CircuitPool,
-    job: &Job,
-) -> Result<PathBuf, TaskError> {
-    let outcome = execute_job(device, pool, job).await;
-    fail_on_error(device, &job.job_id, outcome).await
+/// The device's executor, which a worker has and an API process does not
+fn get_executor(device: &DeviceResources) -> Result<SharedExecutor, TaskError> {
+    device
+        .executor
+        .clone()
+        .ok_or_else(|| TaskError::Other("the device has no executor".to_owned()))
 }
 
+/// Takes the lock that lets one process at a time use the device's instruments
+async fn lock_executor(device: &DeviceResources) -> Result<FileLock, TaskError> {
+    device
+        .lock_executor()
+        .await
+        .map_err(|error| TaskError::Other(error.to_string()))
+}
+
+/// Runs `work` with the executor to itself
+// the executor is behind a `Mutex`, shared with recalibration, and is a `Box<dyn Executor>`:
+// an rfqontrol or a simulated one. A lock that a panicking thread held is taken all the same
+// (`into_inner`)
+fn run_with_executor<T>(
+    executor: &SharedExecutor,
+    work: impl FnOnce(&mut Box<dyn Executor>) -> T,
+) -> T {
+    work(&mut executor.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+/// Runs the preprocessed job, unless it is cancelled meanwhile
 async fn execute_job(
     device: &DeviceResources,
     pool: &CircuitPool,
@@ -213,14 +242,11 @@ async fn execute_job(
     update_job_stage(&store_of(device), &job_id, Stage::ExecW).await?;
     let results_file = {
         // so that nothing else runs on the device meanwhile
-        let executor = executor_of(device)?;
-        let _lock = device
-            .lock_executor()
-            .await
-            .map_err(|error| TaskError::Other(error.to_string()))?;
+        let executor = get_executor(device)?;
+        let _lock = lock_executor(device).await?;
         let inputs = device.settings.preprocessed_job_pool();
         let id = job_id.clone();
-        pool.run(move || locked(&executor, |executor| executor.run(&id, &inputs)))
+        pool.run(move || run_with_executor(&executor, |executor| executor.run(&id, &inputs)))
             .await??
     };
     if store_of(device).get_one(&job_id).await?.status == JobStatus::Cancelled {
@@ -230,31 +256,15 @@ async fn execute_job(
     Ok(results_file)
 }
 
-/// Makes the job's result from its results file, and tells MSS
-pub async fn postprocess(
-    device: &DeviceResources,
-    pool: &CircuitPool,
-    job: &Job,
-    results_file: &Path,
-) -> Result<(), TaskError> {
-    tracing::info!("Postprocessing logfile {}", results_file.display());
-    let new_file = move_to_log_files(device, results_file)?;
-    update_job_stage(&store_of(device), &job.job_id, Stage::PstProcW).await?;
-    let result = read_result(device, pool, new_file).await?;
-    end_successfully(device, &job.job_id, result).await
-}
-
 /// Moves the results file among the log files that users can download
 fn move_to_log_files(device: &DeviceResources, results_file: &Path) -> Result<PathBuf, TaskError> {
     let folder = device.settings.log_file_pool();
     let stem = results_file
         .file_stem()
         .ok_or_else(|| TaskError::Other("the results file has no name".to_owned()))?;
-    std::fs::create_dir_all(&folder)
-        .map_err(|error| TaskError::Other(format!("{}: {error}", folder.display())))?;
+    std::fs::create_dir_all(&folder).map_err(|error| to_file_error(&folder, error))?;
     let new_file = folder.join(stem).with_extension("hdf5");
-    std::fs::rename(results_file, &new_file)
-        .map_err(|error| TaskError::Other(format!("{}: {error}", results_file.display())))?;
+    std::fs::rename(results_file, &new_file).map_err(|error| to_file_error(results_file, error))?;
     tracing::info!("Moved the logfile to {}", new_file.display());
     Ok(new_file)
 }
@@ -269,14 +279,14 @@ async fn read_result(
     let read = device.read_results.clone();
     let quantum_job = pool.run(move || read(&file)).await??;
     let calibration = if quantum_job.meas_level == MeasLevel::Discriminated {
-        Some(calibration_of(device).await?)
+        Some(fetch_calibration(device).await?)
     } else {
         None
     };
     let result = pool
         .run(move || get_job_result(&quantum_job, calibration.as_ref()))
         .await??;
-    Ok(to_db_result(result))
+    Ok(convert_result(result))
 }
 
 /// Marks the job successful with its result, and tells MSS, unless it has already ended
@@ -303,12 +313,14 @@ async fn end_successfully(
     Ok(())
 }
 
-async fn calibration_of(device: &DeviceResources) -> Result<DeviceCalibration, TaskError> {
+/// The device's calibration, as the database has it
+async fn fetch_calibration(device: &DeviceResources) -> Result<DeviceCalibration, TaskError> {
     let name = &device.backend_config.general_config.name;
     Ok(parameters::calibration(&device.db, name).await?)
 }
 
-fn to_db_result(result: bcc_results::JobResult) -> JobResult {
+/// The result as the job keeps it
+fn convert_result(result: bcc_results::JobResult) -> JobResult {
     let memory = match result.memory {
         bcc_results::Memory::Hex(shots) => Memory::Hex(shots),
         bcc_results::Memory::Iq(experiments) => {

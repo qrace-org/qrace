@@ -48,45 +48,14 @@ pub struct JobsStore {
     device_name: String,
 }
 
+/// The row of a device's job
 const SELECT_DATA: &str = "SELECT data FROM job WHERE device_name = $1 AND job_id = $2";
 
 const UPDATE: &str = "UPDATE job SET user_id = $1, status = $2, updated_at = $3, data = $4, \
      stage = $5, estimated_duration = $6, created_at = $7 WHERE device_name = $8 AND job_id = $9";
 
-/// The values of the columns that hold the job, `$1` to `$7`
-fn columns(job: &Job, now: DateTime<Utc>) -> Result<Vec<Value>, JobError> {
-    let created_at = match job.created_at.as_deref() {
-        Some(text) if !text.is_empty() => read_time(text)?,
-        _ => now,
-    };
-    Ok(vec![
-        Value::Text(job.user_id.clone()),
-        job.status.as_str().into(),
-        now.into(),
-        (&to_model_json(job)?).into(),
-        job.stage.name().into(),
-        job.estimated_duration.into(),
-        created_at.into(),
-    ])
-}
-
-/// A time written with an offset, or without one, which is then UTC
-fn read_time(text: &str) -> Result<DateTime<Utc>, JobError> {
-    if let Ok(time) = DateTime::parse_from_rfc3339(text) {
-        return Ok(time.to_utc());
-    }
-    match chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f") {
-        Ok(naive) => Ok(naive.and_utc()),
-        Err(_) => {
-            let error = <serde_json::Error as serde::de::Error>::custom(format!(
-                "Invalid isoformat string: '{text}'"
-            ));
-            Err(error.into())
-        }
-    }
-}
-
 impl JobsStore {
+    /// The jobs of the named device in the database
     pub fn new(db: Db, device_name: impl Into<String>) -> Self {
         Self {
             db,
@@ -94,13 +63,9 @@ impl JobsStore {
         }
     }
 
-    fn key(&self, job_id: &str) -> [Value; 2] {
-        [(&self.device_name).into(), job_id.into()]
-    }
-
     /// Whether the device has the job
     pub async fn is_stored(&self, job_id: &str) -> Result<bool, DbError> {
-        let rows = self.db.fetch(SELECT_DATA, &self.key(job_id)).await?;
+        let rows = self.db.fetch(SELECT_DATA, &self.get_key(job_id)).await?;
         Ok(!rows.is_empty())
     }
 
@@ -109,13 +74,13 @@ impl JobsStore {
     pub async fn insert(&self, job: &Job, is_booking_excluded: bool) -> Result<(), JobError> {
         let mut transaction = self.db.begin_immediate().await?;
         let found = transaction
-            .fetch(SELECT_DATA, &self.key(&job.job_id))
+            .fetch(SELECT_DATA, &self.get_key(&job.job_id))
             .await?;
         if !found.is_empty() {
             return Err(JobError::Exists(job.job_id.clone()));
         }
-        let mut values = columns(job, Utc::now())?;
-        values.extend(self.key(&job.job_id));
+        let mut values = list_column_values(job, Utc::now())?;
+        values.extend(self.get_key(&job.job_id));
         values.push(is_booking_excluded.into());
         transaction
             .execute(
@@ -129,8 +94,9 @@ impl JobsStore {
         Ok(())
     }
 
+    /// The job of the id
     pub async fn get_one(&self, job_id: &str) -> Result<Job, JobError> {
-        let rows = self.db.fetch(SELECT_DATA, &self.key(job_id)).await?;
+        let rows = self.db.fetch(SELECT_DATA, &self.get_key(job_id)).await?;
         let row = rows
             .first()
             .ok_or_else(|| JobError::NotFound(job_id.to_owned()))?;
@@ -145,7 +111,7 @@ impl JobsStore {
         job_id: &str,
         change: impl FnOnce(&mut Job),
     ) -> Result<Job, JobError> {
-        self.change(job_id, false, change).await
+        self.apply_change(job_id, false, change).await
     }
 
     /// Changes the job, its ending status among the changes, unless it has already ended
@@ -154,41 +120,13 @@ impl JobsStore {
         job_id: &str,
         change: impl FnOnce(&mut Job),
     ) -> Result<Job, JobError> {
-        self.change(job_id, true, change).await
-    }
-
-    async fn change(
-        &self,
-        job_id: &str,
-        should_refuse_ended: bool,
-        change: impl FnOnce(&mut Job),
-    ) -> Result<Job, JobError> {
-        // immediate, so that no other process writes the job between the read and the write
-        let mut transaction = self.db.begin_immediate().await?;
-        let rows = transaction.fetch(SELECT_DATA, &self.key(job_id)).await?;
-        let row = rows
-            .first()
-            .ok_or_else(|| JobError::NotFound(job_id.to_owned()))?;
-        let mut job: Job = serde_json::from_str(&row.text(0)?)?;
-        let status = job.status;
-        if should_refuse_ended && status.is_terminal() {
-            return Err(JobError::AlreadyEnded(job_id.to_owned(), status));
-        }
-        change(&mut job);
-        if status.is_terminal() {
-            job.status = status;
-        }
-        let mut values = columns(&job, Utc::now())?;
-        values.extend(self.key(job_id));
-        transaction.execute(UPDATE, &values).await?;
-        transaction.commit().await?;
-        Ok(job)
+        self.apply_change(job_id, true, change).await
     }
 
     /// Records the folder of the job's experiments in the executor's data
     pub async fn set_experiment_folder(&self, job_id: &str, folder: &str) -> Result<(), JobError> {
         let mut values = vec![Value::from(folder)];
-        values.extend(self.key(job_id));
+        values.extend(self.get_key(job_id));
         let changed = self
             .db
             .execute(
@@ -208,7 +146,7 @@ impl JobsStore {
         let rows = transaction
             .fetch(
                 "SELECT experiment_folder FROM job WHERE device_name = $1 AND job_id = $2",
-                &self.key(job_id),
+                &self.get_key(job_id),
             )
             .await?;
         let Some(row) = rows.first() else {
@@ -218,7 +156,7 @@ impl JobsStore {
         transaction
             .execute(
                 "DELETE FROM job WHERE device_name = $1 AND job_id = $2",
-                &self.key(job_id),
+                &self.get_key(job_id),
             )
             .await?;
         transaction.commit().await?;
@@ -266,7 +204,7 @@ impl JobsStore {
             let mut job: Job = serde_json::from_str(&row.text(1)?)?;
             job.user_id = None;
             let mut values = vec![Value::from(&to_model_json(&job)?)];
-            values.extend(self.key(&row.text(0)?));
+            values.extend(self.get_key(&row.text(0)?));
             transaction
                 .execute(
                     "UPDATE job SET data = $1, user_id = NULL \
@@ -303,5 +241,74 @@ impl JobsStore {
         rows.iter()
             .map(|row| Ok(serde_json::from_str(&row.text(0)?)?))
             .collect()
+    }
+
+    /// Reads the job, changes it and writes it, in one transaction
+    async fn apply_change(
+        &self,
+        job_id: &str,
+        should_refuse_ended: bool,
+        change: impl FnOnce(&mut Job),
+    ) -> Result<Job, JobError> {
+        // immediate, so that no other process writes the job between the read and the write
+        let mut transaction = self.db.begin_immediate().await?;
+        let rows = transaction
+            .fetch(SELECT_DATA, &self.get_key(job_id))
+            .await?;
+        let row = rows
+            .first()
+            .ok_or_else(|| JobError::NotFound(job_id.to_owned()))?;
+        let mut job: Job = serde_json::from_str(&row.text(0)?)?;
+        let status = job.status;
+        if should_refuse_ended && status.is_terminal() {
+            return Err(JobError::AlreadyEnded(job_id.to_owned(), status));
+        }
+        change(&mut job);
+        if status.is_terminal() {
+            job.status = status;
+        }
+        let mut values = list_column_values(&job, Utc::now())?;
+        values.extend(self.get_key(job_id));
+        transaction.execute(UPDATE, &values).await?;
+        transaction.commit().await?;
+        Ok(job)
+    }
+
+    /// The values that pick the job's row: its device and id
+    fn get_key(&self, job_id: &str) -> [Value; 2] {
+        [(&self.device_name).into(), job_id.into()]
+    }
+}
+
+/// The values of the columns that hold the job, `$1` to `$7`
+fn list_column_values(job: &Job, now: DateTime<Utc>) -> Result<Vec<Value>, JobError> {
+    let created_at = match job.created_at.as_deref() {
+        Some(text) if !text.is_empty() => parse_time(text)?,
+        _ => now,
+    };
+    Ok(vec![
+        Value::Text(job.user_id.clone()),
+        job.status.as_str().into(),
+        now.into(),
+        (&to_model_json(job)?).into(),
+        job.stage.name().into(),
+        job.estimated_duration.into(),
+        created_at.into(),
+    ])
+}
+
+/// A time written with an offset, or without one, which is then UTC
+fn parse_time(text: &str) -> Result<DateTime<Utc>, JobError> {
+    if let Ok(time) = DateTime::parse_from_rfc3339(text) {
+        return Ok(time.to_utc());
+    }
+    match chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%dT%H:%M:%S%.f") {
+        Ok(naive) => Ok(naive.and_utc()),
+        Err(_) => {
+            let error = <serde_json::Error as serde::de::Error>::custom(format!(
+                "Invalid isoformat string: '{text}'"
+            ));
+            Err(error.into())
+        }
     }
 }

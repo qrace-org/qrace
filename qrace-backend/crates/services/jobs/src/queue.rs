@@ -23,6 +23,8 @@ use crate::job::{Job, Stage};
 /// The statuses of a job that has ended
 const ENDED: &str = "('failed', 'successful', 'cancelled')";
 
+const CLAIM_COLUMNS: &str = "SELECT job_id, data, results_file FROM job";
+
 /// A job a worker has claimed
 #[derive(Debug, Clone)]
 pub struct ClaimedJob {
@@ -39,25 +41,6 @@ pub struct ExecutionClaim {
     pub max_idle: TimeDelta,
 }
 
-/// The stage a worker moves a job of the queue's stage to
-fn claimed_stage(queue: Stage) -> Option<Stage> {
-    match queue {
-        Stage::PreProcQ => Some(Stage::PreProcW),
-        Stage::ExecQ => Some(Stage::ExecW),
-        Stage::PstProcQ => Some(Stage::PstProcW),
-        _ => None,
-    }
-}
-
-const CLAIM_COLUMNS: &str = "SELECT job_id, data, results_file FROM job";
-
-/// The waiting jobs of a device at a stage, oldest first, with more conditions
-fn waiting_query(more: &str) -> String {
-    format!(
-        "{CLAIM_COLUMNS} WHERE device_name = $1 AND stage = $2 AND status NOT IN {ENDED}{more} \
-         ORDER BY created_at LIMIT 1"
-    )
-}
 /// Claims the device's oldest job waiting at the queue's stage, moving it on to the
 /// stage's worker, in one transaction no other claim can interleave
 pub async fn claim_oldest(
@@ -67,7 +50,7 @@ pub async fn claim_oldest(
     now: DateTime<Utc>,
 ) -> Result<Option<ClaimedJob>, DbError> {
     let mut transaction = db.begin_immediate().await?;
-    let sql = waiting_query("") + db.for_update();
+    let sql = get_waiting_query("") + db.for_update();
     let values = [device_name.into(), queue.name().into()];
     let rows = transaction.fetch(&sql, &values).await?;
     claim_first(transaction, device_name, queue, now, rows).await
@@ -86,13 +69,10 @@ pub async fn claim_next_execution(
     let next = bcc_bookings::next(db, device_name, now).await?;
     let active = bcc_bookings::active(db, device_name, now).await?;
     // before the transaction, as it reads through a connection of its own
-    let booker_active_at = match &active {
-        Some(booking) => Some(bcc_bookings::booker_active_at(db, device_name, booking, now).await?),
-        None => None,
-    };
+    let booker_active_at = find_booker_active_at(db, device_name, active.as_ref(), now).await?;
     let mut transaction = db.begin_immediate().await?;
     if let (Some(booking), Some(active_at)) = (&active, booker_active_at) {
-        let rows = bookers_rows(db, &mut transaction, device_name, booking, now).await?;
+        let rows = fetch_booker_rows(db, &mut transaction, device_name, booking, now).await?;
         if !rows.is_empty() {
             return claim_first(transaction, device_name, queue, now, rows).await;
         }
@@ -101,89 +81,15 @@ pub async fn claim_next_execution(
             return Ok(None);
         }
     }
-    let rows = anyones_rows(db, &mut transaction, device_name, next.as_ref(), now).await?;
+    let rows = fetch_anyone_rows(db, &mut transaction, device_name, next.as_ref(), now).await?;
     claim_first(transaction, device_name, queue, now, rows).await
 }
 
-/// The booker's oldest job waiting to execute that fits what is left of their booking
-async fn bookers_rows(
-    db: &Db,
-    transaction: &mut ImmediateTransaction,
-    device_name: &str,
-    booking: &Booking,
-    now: DateTime<Utc>,
-) -> Result<Vec<Row>, DbError> {
-    let sql = waiting_query(
-        " AND user_id = $3 AND is_booking_excluded = $4 AND estimated_duration <= $5",
-    ) + db.for_update();
-    let values = [
-        device_name.into(),
-        Stage::ExecQ.name().into(),
-        booking.user_id.as_deref().into(),
-        false.into(),
-        seconds_between(now, booking.end_utc).into(),
-    ];
-    transaction.fetch(&sql, &values).await
-}
-
-/// Anyone's oldest job waiting to execute that ends before the next booking, if there is one
-async fn anyones_rows(
-    db: &Db,
-    transaction: &mut ImmediateTransaction,
-    device_name: &str,
-    next_booking: Option<&Booking>,
-    now: DateTime<Utc>,
-) -> Result<Vec<Row>, DbError> {
-    let mut values: Vec<Value> = vec![device_name.into(), Stage::ExecQ.name().into()];
-    let more = match next_booking {
-        Some(booking) => {
-            values.push(seconds_between(now, booking.start_utc).into());
-            " AND estimated_duration <= $3"
-        }
-        None => "",
-    };
-    let sql = waiting_query(more) + db.for_update();
-    transaction.fetch(&sql, &values).await
-}
-
-fn seconds_between(from: DateTime<Utc>, to: DateTime<Utc>) -> f64 {
-    (to - from).num_microseconds().unwrap_or(i64::MAX) as f64 / 1e6
-}
-
-/// Claims the job of the first row, if there is one, and ends the transaction
-async fn claim_first(
-    mut transaction: ImmediateTransaction,
-    device_name: &str,
-    queue: Stage,
-    now: DateTime<Utc>,
-    rows: Vec<Row>,
-) -> Result<Option<ClaimedJob>, DbError> {
-    let (Some(row), Some(stage)) = (rows.first(), claimed_stage(queue)) else {
-        return Ok(None);
-    };
-    let job_id = row.text(0)?;
-    let job = read_job(&row.text(1)?)?;
-    let results_file = row.opt_text(2)?;
-    transaction
-        .execute(
-            "UPDATE job SET stage = $1, claimed_at = $2 \
-             WHERE device_name = $3 AND job_id = $4",
-            &[
-                stage.name().into(),
-                now.into(),
-                device_name.into(),
-                (&job_id).into(),
-            ],
-        )
-        .await?;
-    transaction.commit().await?;
-    Ok(Some(ClaimedJob { job, results_file }))
-}
-
+/// Whether a job of the device waits at the queue's stage
 pub async fn has_waiting(db: &Db, device_name: &str, queue: Stage) -> Result<bool, DbError> {
     let rows = db
         .fetch(
-            &waiting_query(""),
+            &get_waiting_query(""),
             &[device_name.into(), queue.name().into()],
         )
         .await?;
@@ -222,7 +128,7 @@ pub async fn move_waiting(
     let Some(row) = rows.first() else {
         return Ok(false);
     };
-    let mut job = read_job(&row.text(1)?)?;
+    let mut job = decode_job(&row.text(1)?)?;
     job.stage = to;
     let data = bcc_config::pyjson::to_model_json(&job)
         .map_err(|error| DbError::Sql(SqlError::Encode(Box::new(error))))?;
@@ -325,6 +231,115 @@ pub async fn queued_since_before(
     rows.iter().map(|row| row.text(0)).collect()
 }
 
-fn read_job(data: &str) -> Result<Job, DbError> {
+/// The waiting jobs of a device at a stage, oldest first, with more conditions
+fn get_waiting_query(more: &str) -> String {
+    format!(
+        "{CLAIM_COLUMNS} WHERE device_name = $1 AND stage = $2 AND status NOT IN {ENDED}{more} \
+         ORDER BY created_at LIMIT 1"
+    )
+}
+
+/// When the booker of the booking under way was last active; none outside a booking
+async fn find_booker_active_at(
+    db: &Db,
+    device_name: &str,
+    active: Option<&Booking>,
+    now: DateTime<Utc>,
+) -> Result<Option<DateTime<Utc>>, DbError> {
+    let Some(booking) = active else {
+        return Ok(None);
+    };
+    let active_at = bcc_bookings::booker_active_at(db, device_name, booking, now).await?;
+    Ok(Some(active_at))
+}
+
+/// The booker's oldest job waiting to execute that fits what is left of their booking
+async fn fetch_booker_rows(
+    db: &Db,
+    transaction: &mut ImmediateTransaction,
+    device_name: &str,
+    booking: &Booking,
+    now: DateTime<Utc>,
+) -> Result<Vec<Row>, DbError> {
+    let sql = get_waiting_query(
+        " AND user_id = $3 AND is_booking_excluded = $4 AND estimated_duration <= $5",
+    ) + db.for_update();
+    let values = [
+        device_name.into(),
+        Stage::ExecQ.name().into(),
+        booking.user_id.as_deref().into(),
+        false.into(),
+        get_seconds_between(now, booking.end_utc).into(),
+    ];
+    transaction.fetch(&sql, &values).await
+}
+
+/// The seconds from the one time to the other
+pub(crate) fn get_seconds_between(from: DateTime<Utc>, to: DateTime<Utc>) -> f64 {
+    (to - from).num_microseconds().unwrap_or(i64::MAX) as f64 / 1e6
+}
+
+/// Anyone's oldest job waiting to execute that ends before the next booking, if there is one
+async fn fetch_anyone_rows(
+    db: &Db,
+    transaction: &mut ImmediateTransaction,
+    device_name: &str,
+    next_booking: Option<&Booking>,
+    now: DateTime<Utc>,
+) -> Result<Vec<Row>, DbError> {
+    let mut values: Vec<Value> = vec![device_name.into(), Stage::ExecQ.name().into()];
+    let more = match next_booking {
+        Some(booking) => {
+            values.push(get_seconds_between(now, booking.start_utc).into());
+            " AND estimated_duration <= $3"
+        }
+        None => "",
+    };
+    let sql = get_waiting_query(more) + db.for_update();
+    transaction.fetch(&sql, &values).await
+}
+
+/// Claims the job of the first row, if there is one, and ends the transaction
+async fn claim_first(
+    mut transaction: ImmediateTransaction,
+    device_name: &str,
+    queue: Stage,
+    now: DateTime<Utc>,
+    rows: Vec<Row>,
+) -> Result<Option<ClaimedJob>, DbError> {
+    let (Some(row), Some(stage)) = (rows.first(), get_claimed_stage(queue)) else {
+        return Ok(None);
+    };
+    let job_id = row.text(0)?;
+    let job = decode_job(&row.text(1)?)?;
+    let results_file = row.opt_text(2)?;
+    transaction
+        .execute(
+            "UPDATE job SET stage = $1, claimed_at = $2 \
+             WHERE device_name = $3 AND job_id = $4",
+            &[
+                stage.name().into(),
+                now.into(),
+                device_name.into(),
+                (&job_id).into(),
+            ],
+        )
+        .await?;
+    transaction.commit().await?;
+    Ok(Some(ClaimedJob { job, results_file }))
+}
+
+/// The stage a worker moves a job of the queue's stage to
+fn get_claimed_stage(queue: Stage) -> Option<Stage> {
+    match queue {
+        Stage::PreProcQ => Some(Stage::PreProcW),
+        Stage::ExecQ => Some(Stage::ExecW),
+        Stage::PstProcQ => Some(Stage::PstProcW),
+        _ => None,
+    }
+}
+
+/// The job of a row's JSON
+fn decode_job(data: &str) -> Result<Job, DbError> {
     serde_json::from_str(data).map_err(|error| DbError::Sql(SqlError::Decode(Box::new(error))))
 }
