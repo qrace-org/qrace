@@ -18,12 +18,3 @@ console.log(result.getCounts());
 ```
 
 It needs Node 22 or later, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS (arm64).
-
-## In the repository
-
-- `src/` is the package, written by hand in TypeScript.
-- `generated/` is the layer below it, written by rfqontrol's generator from the C ABI. Do not edit it.
-- `tests/` are the tests, `examples/` the examples.
-
-`npm ci`, `npm run build` and `npm test` build and test it, with Rust and Node 24. `npm pack` makes a package for the
-system it runs on, and `npm run test:package` installs one apart from the checkout and runs the example there.
