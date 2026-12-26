@@ -65,23 +65,20 @@ impl Target {
     }
 }
 
-/// The element that each qubit is, by the qubit's number.
+/// The element that each qubit is, by the qubit's number. An element that is no qubit, such as a
+/// coupler, is passed over.
 fn get_qubit_names(device: &QuantumDevice) -> Result<Vec<String>> {
     if let Some(rules) = &device.program_rules
         && !rules.qubits.is_empty()
     {
         return Ok(rules.qubits.clone());
     }
-    let mut num_qubits = 0;
-    for name in device.elements.keys() {
-        let Some(number) = get_number(name) else {
-            let message = format!(
-                "the element '{name}' of the device configuration is not named as a qubit, \
-                 'q0' or 'q1', and 'program_rules.qubits' does not say which qubit it is"
-            );
-            return Err(Error::new(ErrorKind::InvalidInput, message));
-        };
-        num_qubits = num_qubits.max(number + 1);
+    let numbers = device.elements.keys().filter_map(|name| get_number(name));
+    let num_qubits = numbers.max().map_or(0, |highest| highest + 1);
+    if num_qubits == 0 && !device.elements.is_empty() {
+        let message = "no element of the device configuration is named as a qubit, 'q0' or 'q1', \
+                       and 'program_rules.qubits' does not say which are";
+        return Err(Error::new(ErrorKind::InvalidInput, message));
     }
     Ok((0..num_qubits).map(|number| format!("q{number}")).collect())
 }
@@ -104,10 +101,11 @@ fn is_qubit_calibrated(device: &QuantumDevice, name: &str) -> bool {
 /// Whether an element has what a rotation about x or y is played with.
 fn has_drive_pulse(element: &BasicTransmonElement) -> bool {
     let rxy = &element.rxy;
-    !rxy.samples.is_empty() || (rxy.amp180.is_some() && rxy.duration.is_some())
+    let has_shape = rxy.amp180.is_some() && rxy.beta.is_some() && rxy.duration.is_some();
+    element.clock_freqs.f01.is_some() && (has_shape || !rxy.samples.is_empty())
 }
 
-/// The pairs of calibrated qubits with a calibrated `cz`, each once.
+/// The pairs of calibrated qubits that have a calibrated `cz` both ways round, each once.
 fn get_coupling_map(
     device: &QuantumDevice,
     names: &[String],
@@ -120,15 +118,50 @@ fn get_coupling_map(
     let mut pairs = BTreeSet::new();
     for edge in device.edges.values() {
         let Edge::CompositeSquareEdge(edge) = edge;
-        let parent = get_qubit(&edge.parent_element_name);
-        let child = get_qubit(&edge.child_element_name);
-        if let (Some(parent), Some(child)) = (parent, child)
-            && has_flux_pulse(edge)
+        let (parent, child) = (&edge.parent_element_name, &edge.child_element_name);
+        if let (Some(qubit1), Some(qubit2)) = (get_qubit(parent), get_qubit(child))
+            && has_controlled_z(device, parent, child)
+            && has_controlled_z(device, child, parent)
         {
-            pairs.insert((parent.min(child), parent.max(child)));
+            pairs.insert((qubit1.min(qubit2), qubit1.max(qubit2)));
         }
     }
     pairs.into_iter().collect()
+}
+
+/// Whether rfqontrol plays a `cz` on two elements. The edge from the control to the target is
+/// the one it plays, and without one the edge from the target to the control.
+fn has_controlled_z(device: &QuantumDevice, control: &str, target: &str) -> bool {
+    for (parent, child) in [(control, target), (target, control)] {
+        let edges = get_edges(device, parent, child);
+        if edges.is_empty() {
+            continue;
+        }
+        // Of several edges, rfqontrol takes the one named after the two elements.
+        let usual = format!("{parent}_{child}");
+        let edge = match edges.as_slice() {
+            [(_, only)] => Some(only),
+            several => (several.iter().find(|(name, _)| **name == usual)).map(|(_, edge)| edge),
+        };
+        return edge.is_some_and(|edge| has_flux_pulse(edge));
+    }
+    false
+}
+
+/// The edges from a parent to a child, with their names.
+fn get_edges<'a>(
+    device: &'a QuantumDevice,
+    parent: &str,
+    child: &str,
+) -> Vec<(&'a String, &'a CompositeSquareEdge)> {
+    let mut edges = Vec::new();
+    for (name, edge) in &device.edges {
+        let Edge::CompositeSquareEdge(edge) = edge;
+        if edge.parent_element_name == parent && edge.child_element_name == child {
+            edges.push((name, edge));
+        }
+    }
+    edges
 }
 
 /// Whether an edge has what a `cz` is played with.

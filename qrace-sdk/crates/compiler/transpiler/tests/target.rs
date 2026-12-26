@@ -12,7 +12,8 @@
 
 use alqontrol_transpiler::Target;
 
-const DRIVE: &str = r#""rxy": {"amp180": 0.1, "beta": 0.0, "duration": 2e-8}"#;
+const DRIVE: &str = r#""rxy": {"amp180": 0.1, "beta": 0.0, "duration": 2e-8},
+    "clock_freqs": {"f01": 5e9}"#;
 const FLUX: &str = r#""cz": {"square_amp": 0.1, "square_duration": 4e-8}"#;
 
 /// An element with a name, and what is calibrated of it.
@@ -88,13 +89,71 @@ fn program_rules_say_which_qubit_an_element_is() {
 }
 
 #[test]
-fn an_element_that_is_no_known_qubit_is_refused() {
+fn a_qubit_needs_all_that_a_rotation_is_played_with() {
+    let clock = r#""clock_freqs": {"f01": 5e9}"#;
+    let elements = [
+        get_element(
+            "q0",
+            &format!(r#""rxy": {{"amp180": 0.1, "duration": 2e-8}}, {clock}"#),
+        ),
+        get_element(
+            "q1",
+            r#""rxy": {"amp180": 0.1, "beta": 0.0, "duration": 2e-8}"#,
+        ),
+        get_element(
+            "q2",
+            &format!(r#""rxy": {{"samples": [[0.1, 0.0]]}}, {clock}"#),
+        ),
+    ];
+
+    let target = Target::from_device_config(&get_config(&elements, &[], "")).unwrap();
+
+    assert_eq!(target.qubits, [2]);
+}
+
+#[test]
+fn a_coupling_is_one_whose_edge_rfqontrol_plays_both_ways_round() {
+    let elements = ["q0", "q1", "q2", "q3"].map(|name| get_element(name, DRIVE));
+    let rename = |edge: String, name: &str| edge.replacen("q2_q3", name, 1);
+    let edges = [
+        get_edge("q0", "q1", FLUX),
+        get_edge("q1", "q0", r#""cz": {}"#),
+        get_edge("q1", "q2", r#""cz": {}"#),
+        get_edge("q2", "q1", r#""cz": {}"#),
+        rename(get_edge("q2", "q3", FLUX), "a"),
+        rename(get_edge("q2", "q3", FLUX), "b"),
+    ];
+    let named = [&edges[..], &[get_edge("q2", "q3", FLUX)]].concat();
+
+    let target = Target::from_device_config(&get_config(&elements, &edges, "")).unwrap();
+    let with_named = Target::from_device_config(&get_config(&elements, &named, "")).unwrap();
+
+    assert!(target.coupling_map.is_empty(), "{target:?}");
+    assert_eq!(with_named.coupling_map, [(2, 3)]);
+}
+
+#[test]
+fn an_element_that_is_no_qubit_is_passed_over() {
+    let elements = ["c0", "q0"].map(|name| get_element(name, DRIVE));
+
+    let target = Target::from_device_config(&get_config(&elements, &[], "")).unwrap();
+
+    assert_eq!(target.qubits, [0]);
+}
+
+#[test]
+fn a_configuration_with_no_known_qubit_is_refused() {
     for name in ["left", "q03", "q"] {
         let config = get_config(&[get_element(name, DRIVE)], &[], "");
 
         let error = Target::from_device_config(&config).unwrap_err();
 
-        assert!(error.message.contains("is not named as a qubit"), "{error}");
+        assert!(
+            error
+                .message
+                .contains("no element of the device configuration is named as a qubit"),
+            "{error}"
+        );
     }
     assert!(Target::from_device_config("{").is_err());
 }
