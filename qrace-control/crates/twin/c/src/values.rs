@@ -361,6 +361,7 @@ impl Names {
         Ok(pointer)
     }
 
+    /// Copies of names, and a pointer to each in their order.
     fn add_all(&mut self, names: &[String]) -> Result<Vec<*const c_char>, Failure> {
         names.iter().map(|name| self.add(name)).collect()
     }
@@ -458,6 +459,7 @@ fn get_transmon_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinTran
     Ok(transmons)
 }
 
+/// The C structs of a chip's resonators, their names kept in `names`.
 fn get_resonator_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinResonator>, Failure> {
     let mut resonators = Vec::new();
     for (name, resonator) in &chip.resonators {
@@ -482,6 +484,7 @@ fn get_resonator_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinRes
     Ok(resonators)
 }
 
+/// The C structs of a chip's couplers, their names kept in `names`.
 fn get_coupler_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinCoupler>, Failure> {
     let mut couplers = Vec::new();
     for (name, coupler) in &chip.couplers {
@@ -516,6 +519,7 @@ fn get_coupler_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinCoupl
     Ok(couplers)
 }
 
+/// The C structs of a wiring's drive lines, their names kept in `names`.
 fn get_drive_values(wiring: &Wiring, names: &mut Names) -> Result<Vec<RfqTwinDrive>, Failure> {
     let mut drives = Vec::new();
     for (transmon, connector) in &wiring.drives {
@@ -530,6 +534,8 @@ fn get_drive_values(wiring: &Wiring, names: &mut Names) -> Result<Vec<RfqTwinDri
 /// The names of the transmons of each feedline, and the feedlines that point to them.
 type FeedlineValues = (Vec<Vec<*const c_char>>, Vec<RfqTwinFeedline>);
 
+/// The C structs of a wiring's feedlines, their names kept in `names`, and the arrays of
+/// transmon names they point into.
 fn get_feedline_values(wiring: &Wiring, names: &mut Names) -> Result<FeedlineValues, Failure> {
     let (mut hung, mut feedlines) = (Vec::new(), Vec::new());
     for line in &wiring.feedlines {
@@ -555,6 +561,7 @@ fn get_feedline_values(wiring: &Wiring, names: &mut Names) -> Result<FeedlineVal
     Ok((hung, feedlines))
 }
 
+/// The C structs of a wiring's flux lines, their names kept in `names`.
 fn get_flux_line_values(
     wiring: &Wiring,
     names: &mut Names,
@@ -574,6 +581,7 @@ fn get_flux_line_values(
     Ok(fluxes)
 }
 
+/// The C structs of a wiring's bias lines, their names kept in `names`.
 fn get_bias_line_values(
     wiring: &Wiring,
     names: &mut Names,
@@ -597,6 +605,7 @@ fn get_bias_line_values(
     Ok(biases)
 }
 
+/// The C structs of a wiring's crosstalks, their names kept in `names`.
 fn get_crosstalk_values(
     wiring: &Wiring,
     names: &mut Names,
