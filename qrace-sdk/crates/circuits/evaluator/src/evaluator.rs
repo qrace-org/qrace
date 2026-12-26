@@ -20,7 +20,7 @@ mod quantum;
 mod subroutines;
 mod timing;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use rfqontrol_error::Result;
@@ -141,6 +141,8 @@ struct Evaluator<'device> {
     definitions: BTreeMap<String, Rc<Definition>>,
     /// The subroutines the program defines, by name.
     subroutines: BTreeMap<String, Rc<Subroutine>>,
+    /// The names a `defcal` gives pulses to.
+    calibrated: BTreeSet<String>,
     instructions: Vec<Instruction>,
     /// What gates under modifiers come to before their modifiers change it: one list for
     /// each such gate being worked out, the innermost last.
@@ -216,6 +218,7 @@ impl<'device> Evaluator<'device> {
             reads_measured_bits: false,
             definitions: BTreeMap::new(),
             subroutines: BTreeMap::new(),
+            calibrated: BTreeSet::new(),
             instructions: Vec::new(),
             recordings: Vec::new(),
             has_standard_library: false,
@@ -336,8 +339,10 @@ impl<'device> Evaluator<'device> {
             StatementKind::Pragma { .. }
             | StatementKind::QuantumNop { .. }
             | StatementKind::CalibrationGrammarDeclaration { .. }
-            | StatementKind::CalibrationStatement { .. }
-            | StatementKind::CalibrationDefinition { .. } => {}
+            | StatementKind::CalibrationStatement { .. } => {}
+            StatementKind::CalibrationDefinition { name, .. } => {
+                self.calibrated.insert(name.name.clone());
+            }
             StatementKind::ExternDeclaration { .. } => return refuse(span, "an extern"),
             StatementKind::IODeclaration {
                 io_identifier,

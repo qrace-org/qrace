@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: a gate that only a `defcal` defines is refused in words that say so. It was refused as a gate
+  with no name before.
 - `alqontrol`: `QuantumCircuit::from_qasm_file` reads a program with the files it includes, and `alq` reads
   its file so. An `include` of a file other than `stdgates.inc` was refused before.
 - `alqontrol`: the `input`s of a program are the parameters of its circuit: `QuantumCircuit::parameters` and

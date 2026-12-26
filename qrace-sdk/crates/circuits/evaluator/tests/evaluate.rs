@@ -16,7 +16,9 @@ mod utils;
 
 use std::f64::consts::PI;
 
-use alqontrol_evaluator::{Instruction, Operation, Register, get_names, get_registers, get_size};
+use alqontrol_evaluator::{
+    Instruction, Operation, Register, evaluate, get_names, get_registers, get_size,
+};
 use rfqontrol_error::ErrorKind;
 use rfqontrol_gates::one_qubit;
 use utils::{evaluate_text, get_refusal, list, run};
@@ -735,4 +737,27 @@ fn an_output_is_a_variable_or_bits_of_the_program() {
     assert_eq!(list(&evaluation), ["measure 0 -> 1"]);
     let parsed = rfqontrol_qasm::parse(program).expect("a program that parses");
     assert_eq!(get_registers(&parsed).unwrap().cregs, evaluation.cregs);
+}
+
+#[test]
+fn a_defcal_says_how_a_gate_is_played_and_not_what_it_does() {
+    let calibrated = "
+        defcalgrammar \"openpulse\";
+        cal { port d0; frame drive = newframe(d0, 5.1e9, 0.0); }
+        defcal x $0 { play(drive, gaussian(0.5, 20ns, 5ns)); }
+        defcal flip $0 { play(drive, gaussian(0.5, 20ns, 5ns)); }
+        x $0;
+    ";
+    let defined = format!("{calibrated} gate flip a {{ x a; }} flip $0;");
+    let undefined = format!("{calibrated} flip $0;");
+
+    let refusal = evaluate(&rfqontrol_qasm::parse(&undefined).unwrap()).unwrap_err();
+
+    assert_eq!(run(calibrated), ["x 0"]);
+    assert_eq!(run(&defined), ["x 0", "x 0"]);
+    assert_eq!(refusal.kind, ErrorKind::Unsupported);
+    assert_eq!(
+        refusal.message,
+        "the gate 'flip' has only a defcal, which says how it is played and not what it does: a gate definition says that"
+    );
 }

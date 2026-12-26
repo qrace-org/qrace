@@ -112,6 +112,9 @@ an array, an array given to a subroutine, a duration in `dt`, a `stretch`,
 An `include` of a file other than `stdgates.inc` is refused here, since a syntax tree does not say where its
 file is: [a circuit read from its file](circuit.md) has the included files in it.
 
+A gate that only a `defcal` defines is refused as `Unsupported`: a `defcal` says how the gate is played, and
+a gate definition of the same name says what it does.
+
 `cal` and `defcal` blocks, `pragma`, `nop` and `defcalgrammar` are passed over: they say how a gate is played,
 and nothing of what it does.
 

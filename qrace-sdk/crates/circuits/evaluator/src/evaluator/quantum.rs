@@ -433,6 +433,14 @@ impl Evaluator<'_> {
         if let Some(gate) = get_standard_gate(&name.name) {
             return Ok(Callee::Standard(gate));
         }
+        if self.calibrated.contains(&name.name) {
+            let message = format!(
+                "the gate '{}' has only a defcal, which says how it is played and not what it \
+                 does: a gate definition says that",
+                name.name
+            );
+            return Err(get_unsupported(name.span, message));
+        }
         let message = format!("there is no gate named '{}'", name.name);
         Err(get_invalid(name.span, message))
     }

@@ -22,8 +22,6 @@ prototypes grow into is in [the design](./design.md).
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.
 - A range that ends below its start, as `q[0:-1]`, checked against the language: it now names nothing.
-- `cal` and `defcal` carried through, and a gate that only a `defcal` defines refused by the simulator in words
-  that say so.
 - More of a circuit: `Parameter`, `compose`, `inverse`, `control`, `power`, `depth` and `count_ops`, and `delay`.
 - Pauli operators, and what a state is expected to measure of one.
 - Noise: bit flips, depolarising, relaxation and readout errors.
