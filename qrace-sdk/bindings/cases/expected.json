@@ -310,7 +310,7 @@
       "column": 0,
       "kind": "unsupported",
       "line": 0,
-      "message": "unsupported: the circuit has 3 qubits, and at most 2 are simulated: a state takes 16 bytes times 2 to the power of its qubits"
+      "message": "unsupported: the circuit needs a state of 3 qubits, and at most 2 are simulated: a state takes 16 bytes times 2 to the power of its qubits"
     }
   },
   "a circuit put on a qubit twice": {

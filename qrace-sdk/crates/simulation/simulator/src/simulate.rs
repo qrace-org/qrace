@@ -13,13 +13,15 @@
 //! Running a circuit, and what is asked of a run and what it gives.
 
 use alqontrol_evaluator::{
-    Evaluation, Instruction, Register, evaluate, evaluate_static, get_registers, get_size,
+    Evaluation, Instruction, Register, evaluate, evaluate_static, evaluate_within, get_registers,
+    get_size,
 };
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::Program;
 
 use crate::counts::Counts;
 use crate::device::SimulatedDevice;
+use crate::idle::drop_idle_qubits;
 use crate::noise::{NoiseModel, check_noise, is_quiet};
 use crate::random::{Random, get_fresh_seed};
 use crate::shots;
@@ -30,6 +32,15 @@ const DEFAULT_SHOTS: u64 = 1024;
 const DEFAULT_MAX_QUBITS: usize = 28;
 /// More qubits than this have more amplitudes than memory has addresses.
 const MAX_ADDRESSABLE_QUBITS: usize = 58;
+/// How long a circuit with an `if` on what it measures may be for each of its shots, to be
+/// worked out once and not run anew for each.
+const INSTRUCTIONS_PER_SHOT: usize = 10;
+/// How long such a circuit may be for any number of shots, so that it takes little memory.
+const MAX_INSTRUCTIONS: usize = 100_000;
+/// On more qubits than this, a gate takes longer to run once than to be worked out.
+const MAX_FEW_QUBITS: usize = 12;
+/// How long such a circuit may be on more qubits, whose state takes more memory too.
+const MAX_INSTRUCTIONS_ON_MANY_QUBITS: usize = 1_000_000;
 
 /// What is asked of a simulation.
 ///
@@ -45,7 +56,7 @@ pub struct SimulationOptions {
     /// What the random numbers start from: the same seed gives the same counts. With `None`,
     /// each run has a seed of its own, which its result names.
     pub seed: Option<u64>,
-    /// The most qubits a circuit may have. A state takes 16 bytes times 2 to the power of its
+    /// The most qubits a circuit may use. A state takes 16 bytes times 2 to the power of its
     /// qubits, so each qubit more doubles it. 28 unless set, which is 4 GiB.
     pub max_qubits: usize,
     /// What goes wrong with the qubits. Nothing unless set: gates are exact.
@@ -78,14 +89,15 @@ impl Default for SimulationOptions {
 ///
 /// A program without noise that only measures at its end is played once, and its shots are
 /// drawn from the state it leaves. Any other is run anew for every shot. A bit that is given
-/// nothing is 0.
+/// nothing is 0. Qubits that the program declares and does not use take no memory, unless a
+/// loop, an angle or a variable of it depends on what it measured.
 pub fn simulate(program: &Program, options: &SimulationOptions) -> Result<SimulationResult> {
     check_has_shots(options.shots)?;
     check_noise(&options.noise)?;
     let seed = options.seed.unwrap_or_else(get_fresh_seed);
     let random = Random::new(seed);
-    let counts = match evaluate_static(program)? {
-        Some(evaluation) => count_circuit(&evaluation, options, random)?,
+    let counts = match get_circuit(program, options)? {
+        Some(circuit) => count_circuit(&drop_idle_qubits(circuit), options, random)?,
         None => count_program(program, options, random)?,
     };
     Ok(SimulationResult {
@@ -104,6 +116,34 @@ pub fn get_statevector(program: &Program) -> Result<Statevector> {
     check_has_state(&evaluation)?;
     let state = shots::play_gates(&evaluation)?;
     Ok(Statevector::new(state.into_amplitudes()))
+}
+
+/// What a program comes to, with an `if` on what it measures among it. None if it is run anew for
+/// every shot: where what it does next depends on what it measured in any other way, as in a
+/// `while`, and where that is faster.
+fn get_circuit(program: &Program, options: &SimulationOptions) -> Result<Option<Evaluation>> {
+    if let Some(evaluation) = evaluate_static(program)? {
+        return Ok(Some(evaluation));
+    }
+    let num_declared = get_size(&get_registers(program)?.qregs);
+    if num_declared > options.max_qubits.min(MAX_ADDRESSABLE_QUBITS) {
+        // It may fit without its idle qubits, which only a circuit shows.
+        return Ok(evaluate(program).ok());
+    }
+    let max_instructions = get_max_instructions(num_declared, options.shots);
+    Ok(evaluate_within(program, max_instructions).ok())
+}
+
+/// How long a circuit with an `if` on what it measures may be, to be worked out once.
+fn get_max_instructions(num_qubits: usize, shots: u64) -> usize {
+    if num_qubits > MAX_FEW_QUBITS {
+        return MAX_INSTRUCTIONS_ON_MANY_QUBITS;
+    }
+    // Working out both sides of each `if` takes longer than running the program a few times.
+    let shots = usize::try_from(shots).unwrap_or(usize::MAX);
+    shots
+        .saturating_mul(INSTRUCTIONS_PER_SHOT)
+        .min(MAX_INSTRUCTIONS)
 }
 
 /// Refuses a circuit that does not leave one state, or one too large to simulate.
@@ -165,8 +205,8 @@ fn check_fits(qregs: &[Register], max_qubits: usize) -> Result<()> {
         return Ok(());
     }
     let message = format!(
-        "the circuit has {num_qubits} qubits, and at most {allowed} are simulated: a state takes \
-         16 bytes times 2 to the power of its qubits"
+        "the circuit needs a state of {num_qubits} qubits, and at most {allowed} are simulated: a \
+         state takes 16 bytes times 2 to the power of its qubits"
     );
     Err(Error::new(ErrorKind::Unsupported, message))
 }

@@ -113,3 +113,30 @@ fn a_subroutine_that_measures_is_run_anew_for_each_shot() {
 
     assert_eq!(list(&count(program, 200, 3)), [("1 1", 200)]);
 }
+
+/// It is run anew for each of a few shots, and worked out once for many.
+#[test]
+fn a_long_program_with_an_if_counts_the_same_for_few_shots_as_for_many() {
+    let program = "
+        qubit q; bit c;
+        for int i in [0:500] {
+            if (c) { x q; c = measure q; } else { x q; c = measure q; }
+        }
+    ";
+
+    for shots in [3, 1000] {
+        assert_eq!(list(&count(program, shots, 1)), [("1", shots)]);
+    }
+}
+
+#[test]
+fn a_program_run_once_takes_no_memory_for_the_qubits_it_does_not_use() {
+    let flips = "x q[1];".repeat(13);
+    let program = format!(
+        "qubit[28] q; bit c; x q[0]; c = measure q[0]; if (c) {{ {flips} }} c = measure q[1];"
+    );
+
+    let counts = count(&program, 1, 5);
+
+    assert_eq!(list(&counts), [("1", 1)]);
+}

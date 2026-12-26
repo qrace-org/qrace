@@ -113,7 +113,7 @@ each gate, measurement and reset is done on the state as the program reaches it.
 - **It runs the whole language**, a loop on what is measured among it, which a controller cannot: a controller
   plays what its sequencers can, and a simulator has no such limit.
 - **A state is a vector of 2ⁿ complex numbers**, 16 bytes each: 28 qubits take 4 GiB. A circuit that would not
-  fit in memory is refused before it is run.
+  fit in memory is refused before it is run. Qubits that `simulate` finds unused are left out.
 - **Random numbers come from a seed** the caller gives, so a test counts the same each time.
 - **A circuit that measures only at its end is played once**, and every shot is drawn from the state it leaves.
 

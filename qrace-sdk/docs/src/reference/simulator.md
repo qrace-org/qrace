@@ -23,7 +23,7 @@ let result = simulate(&circuit, &options)?;
 |---|---|---|
 | `shots` | 1024 | How many times the circuit is run |
 | `seed` | none | What the random numbers start from. The same seed gives the same counts |
-| `max_qubits` | 28 | The most qubits a circuit may have. More than 58 are never simulated |
+| `max_qubits` | 28 | The most qubits a circuit may use. More than 58 are never simulated |
 | `noise` | none | What goes wrong with the qubits: a [`NoiseModel`](#noise) |
 
 Without a seed, each run has a seed of its own. The result names it in `seed`, so a run can be had again.
@@ -106,8 +106,9 @@ With noise, every shot is played from its start. Without it:
 - **Any other circuit is played from its start for each shot**: one with a gate on a qubit after it was
   measured, or a reset of a qubit after it was used. A measurement picks 0 or 1 as likely as the state makes
   each, and leaves the state that agrees.
-- **A program whose gates depend on what it measures is run anew for each shot**, its loops and conditions
-  with it, so that an `if` or a `while` on a measured bit does what the shot measured:
+- **An `if` on what is measured is one of the gates of a shot**: the side is done that the shot's bits say.
+- **A program with a loop, an angle or a variable that depends on what it measures is run anew for each shot**, all it
+  works out with it, so that a `while` on a measured bit does what the shot measured:
 
   ```qasm
   qubit q; bit c;
@@ -116,6 +117,9 @@ With noise, every shot is played from its start. Without it:
       c = measure q;
   }
   ```
+
+- **So is a long program with an `if`**: on up to 12 qubits, one of more than 10 gates a shot or 100,000 in all, as that
+  is faster; on more qubits, one of more than 1,000,000 gates, as that takes less memory.
 
 ## Memory
 
@@ -128,8 +132,12 @@ A state has 2ⁿ amplitudes of 16 bytes for n qubits, so each qubit more doubles
 | 28 | 4 GiB |
 | 30 | 16 GiB |
 
-A circuit with more qubits than `max_qubits` is refused as `Unsupported` before anything is allocated. Every
-qubit a program declares is counted, whether it is used or not.
+A circuit that uses more qubits than `max_qubits` is refused as `Unsupported` before anything is allocated.
+
+- **`simulate` counts the qubits in use**: those that a gate, a measurement or a reset is on. So a circuit on five
+  qubits of a device of a hundred, as `transpile` gives, takes the memory of five.
+- **Every qubit is counted where the state itself is given**, by `get_statevector`, and in a program that is
+  [run anew for each shot](#how-shots-are-run), whose qubits are not known before.
 
 ## Random numbers
 

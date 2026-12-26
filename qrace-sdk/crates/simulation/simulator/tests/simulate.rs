@@ -15,7 +15,9 @@
 mod utils;
 
 use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
-use alqontrol_simulator::{Complex64, SimulationOptions, get_statevector, simulate};
+use alqontrol_simulator::{
+    Complex64, NoiseModel, Relaxation, SimulationOptions, get_statevector, simulate,
+};
 use rfqontrol_error::ErrorKind;
 use utils::{CLOSE, count, list, parse};
 
@@ -110,7 +112,7 @@ fn what_cannot_be_simulated_is_refused() {
         shots: 0,
         ..SimulationOptions::default()
     };
-    let too_large = parse("qubit[29] q; bit c; c = measure q[0];");
+    let too_large = parse("qubit[29] q; bit c; h q; c = measure q[0];");
 
     let refusal = no_bits.unwrap_err();
     assert_eq!(refusal.kind, ErrorKind::InvalidInput);
@@ -124,7 +126,7 @@ fn what_cannot_be_simulated_is_refused() {
     assert!(
         refusal
             .message
-            .starts_with("the circuit has 29 qubits, and at most 28 are simulated"),
+            .starts_with("the circuit needs a state of 29 qubits, and at most 28 are simulated"),
         "{refusal}"
     );
 }
@@ -137,8 +139,60 @@ fn more_qubits_are_simulated_only_if_allowed() {
         ..SimulationOptions::default()
     };
 
-    assert!(simulate(&parse("qubit[3] q; bit c; c = measure q[0];"), &options).is_ok());
-    assert!(simulate(&parse("qubit[4] q; bit c; c = measure q[0];"), &options).is_err());
+    assert!(
+        simulate(
+            &parse("qubit[3] q; bit c; h q; c = measure q[0];"),
+            &options
+        )
+        .is_ok()
+    );
+    assert!(
+        simulate(
+            &parse("qubit[4] q; bit c; h q; c = measure q[0];"),
+            &options
+        )
+        .is_err()
+    );
+}
+
+/// The same program on three qubits and on three of a thousand, with everything a program does
+/// to qubits.
+#[test]
+fn qubits_that_are_not_used_change_nothing_and_take_no_memory() {
+    let body = "
+        ry(1) a; ry(2) b; ctrl @ rx(1.7) b, c; negctrl @ x c, a; barrier a, b; delay[1us] a, c;
+        x_bits[0] = measure a;
+        if (x_bits[0]) { h b; } else { cx b, c; }
+        reset a; h a;
+        x_bits[1] = measure b; x_bits[2] = measure c; x_bits[3] = measure a;
+    ";
+    let few = format!("bit[4] x_bits; qubit a; qubit b; qubit c; {body}");
+    let many = format!(
+        "bit[4] x_bits; qubit[1000] q; let a = q[5]; let b = q[70]; let c = q[999];
+         barrier q; delay[1us] q[100:200]; {body}"
+    );
+    let noise = NoiseModel {
+        depolarizing: 0.05,
+        relaxation: Some(Relaxation {
+            t1: 5e-6,
+            t2: 5e-6,
+            gate_seconds: 1e-7,
+        }),
+        ..NoiseModel::default()
+    };
+    for noise in [NoiseModel::default(), noise] {
+        let options = SimulationOptions {
+            seed: Some(5),
+            noise,
+            ..SimulationOptions::default()
+        };
+
+        let expected = simulate(&parse(&few), &options).unwrap().counts;
+        let counts = simulate(&parse(&many), &options).unwrap().counts;
+
+        assert_eq!(counts, expected);
+        assert!(counts.len() > 8, "{counts:?}");
+    }
 }
 
 #[test]

@@ -34,6 +34,7 @@
 mod counts;
 mod device;
 mod gradient;
+mod idle;
 mod measured;
 mod noise;
 mod random;

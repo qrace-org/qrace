@@ -179,7 +179,7 @@ fn is_on_any(gate: &Gate, qubits: &BTreeSet<usize>) -> bool {
 
 /// The qubits of a gate, its controls first. `impl Iterator` is any type that gives the
 /// qubits one by one: the caller loops over it without a list being made.
-fn get_qubits(gate: &Gate) -> impl Iterator<Item = usize> {
+pub(crate) fn get_qubits(gate: &Gate) -> impl Iterator<Item = usize> {
     let controls = gate.controls.iter().chain(&gate.open_controls);
     controls.chain(&gate.targets).copied()
 }

@@ -50,7 +50,23 @@ const STANDARD_LIBRARY: &str = "stdgates.inc";
 /// a [`Branch`](crate::Branch). What else depends on a measurement, as a `while` or an angle, is
 /// `Unsupported`: such a program is run with a [`Runner`].
 pub fn evaluate(program: &Program) -> Result<Evaluation> {
+    evaluate_with_limits(program, Limits::default())
+}
+
+/// Does as [`evaluate`] for a program of at most `max_instructions`, with as many places at most
+/// where it goes one of two ways. It stops at the first one more.
+pub fn evaluate_within(program: &Program, max_instructions: usize) -> Result<Evaluation> {
+    let limits = Limits {
+        instructions: max_instructions,
+        forks: max_instructions,
+        ..Limits::default()
+    };
+    evaluate_with_limits(program, limits)
+}
+
+fn evaluate_with_limits(program: &Program, limits: Limits) -> Result<Evaluation> {
     let mut evaluator = Evaluator::new(None);
+    evaluator.limits = limits;
     evaluator.is_branching = true;
     evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
     evaluator.run_statements(&program.statements)?;
@@ -107,6 +123,8 @@ struct Limits {
     gate_applications: u64,
     /// The most times subroutines are called in all.
     calls: u64,
+    /// The most times the program goes one of two ways by what is measured.
+    forks: usize,
 }
 
 /// A program made ready to be run many times, each run on a device.
@@ -159,6 +177,8 @@ struct Evaluator<'device> {
     unknown_clbit: Option<usize>,
     /// How many forks are open, one inside a side of the other.
     fork_depth: usize,
+    /// How many forks there were in all.
+    forks: usize,
     /// The gates the program defines, by name. `Rc` is a shared pointer: a copy of it is a
     /// second pointer to the same definition, and not a copy of the gate's body.
     definitions: BTreeMap<String, Rc<Definition>>,
@@ -230,6 +250,7 @@ impl Default for Limits {
             loop_passes: 100_000_000,
             gate_applications: 1_000_000,
             calls: 1_000_000,
+            forks: 100_000_000,
         }
     }
 }
@@ -248,6 +269,7 @@ impl<'device> Evaluator<'device> {
             is_branching: false,
             unknown_clbit: None,
             fork_depth: 0,
+            forks: 0,
             definitions: BTreeMap::new(),
             subroutines: BTreeMap::new(),
             calibrated: BTreeSet::new(),
@@ -532,13 +554,9 @@ mod tests {
     use super::*;
 
     /// How many instructions a program comes to within some limits, or why it is stopped.
-    fn evaluate_within(limits: Limits, text: &str) -> Result<usize> {
+    fn count_within(limits: Limits, text: &str) -> Result<usize> {
         let program = rfqontrol_qasm::parse(text).expect("a program that parses");
-        let mut evaluator = Evaluator::new(None);
-        evaluator.limits = limits;
-        evaluator.declare_hardware_qubits(count_hardware_qubits(&program)?)?;
-        evaluator.run_statements(&program.statements)?;
-        Ok(evaluator.instructions.len())
+        Ok(evaluate_with_limits(&program, limits)?.instructions.len())
     }
 
     fn get_small_limits() -> Limits {
@@ -547,12 +565,12 @@ mod tests {
             loop_passes: 20,
             gate_applications: 10,
             calls: 10,
+            forks: 3,
         }
     }
 
     fn get_stop(text: &str) -> String {
-        let stop =
-            evaluate_within(get_small_limits(), text).expect_err("a program that is stopped");
+        let stop = count_within(get_small_limits(), text).expect_err("a program that is stopped");
         assert_eq!(stop.kind, ErrorKind::Unsupported, "{text}");
         stop.message
     }
@@ -561,7 +579,7 @@ mod tests {
     fn a_program_within_its_limits_is_evaluated() {
         let program = "qubit q; gate g a { x a; } for int i in [0:4] { g q; }";
 
-        assert_eq!(evaluate_within(get_small_limits(), program).unwrap(), 5);
+        assert_eq!(count_within(get_small_limits(), program).unwrap(), 5);
     }
 
     #[test]
@@ -597,6 +615,16 @@ mod tests {
         assert_eq!(
             get_stop(program),
             "the program applies the gates it defines more than 10 times"
+        );
+    }
+
+    #[test]
+    fn a_program_that_goes_one_of_two_ways_too_often_is_stopped() {
+        let program = "qubit q; bit c; c = measure q; for int i in [0:3] { if (c) { } }";
+
+        assert_eq!(
+            get_stop(program),
+            "the program goes one of two ways more than 3 times"
         );
     }
 }

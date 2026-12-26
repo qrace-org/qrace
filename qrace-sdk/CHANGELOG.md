@@ -105,6 +105,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol`: `simulate` leaves out the qubits a circuit does not use, so one fitted to a large device runs. Every
+  qubit counted towards `max_qubits` before.
+- `alqontrol`: `simulate` reads a program with an `if` on what it measures once, not for every shot, unless it is long
+  for its shots. A seed may count such a program, or one with a `delay` on an unused qubit, in another way than before.
 - `alqontrol`: `assign_parameters` takes a time that grows with the parameters and not with their square: 66,666 of
   them took 10 s.
 - `alqontrol`: `get_statevector` gives a `Statevector`, whose `amplitudes` are what it gave before.

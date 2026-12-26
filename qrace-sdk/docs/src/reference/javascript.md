@@ -92,7 +92,7 @@ console.log(result.getCounts().get('00'));
 |---|---|
 | `shots` | How many times the circuit is run: 1024 if left out |
 | `seed` | What the random numbers start from: a whole number, and a `bigint` past 2⁵³. `result.seed` is the one a run had, as a `bigint` |
-| `maxQubits` | The most qubits a circuit may have: 28 if left out |
+| `maxQubits` | The most qubits a circuit may use: 28 if left out |
 | `noise` | A [noise model](simulator.md#noise): `bitFlip`, `phaseFlip`, `depolarizing`, `depolarizingTwoQubit`, `readout0As1`, `readout1As0`, `relaxation` |
 
 Counts are a `Map`, in the order of their keys. An object would not keep it: JavaScript puts a key such as `11`

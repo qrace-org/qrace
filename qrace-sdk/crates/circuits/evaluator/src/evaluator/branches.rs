@@ -108,6 +108,14 @@ impl Evaluator<'_> {
             );
             return Err(get_unsupported(span, message));
         }
+        if self.forks == self.limits.forks {
+            let message = format!(
+                "the program goes one of two ways more than {} times",
+                self.limits.forks
+            );
+            return Err(get_unsupported(span, message));
+        }
+        self.forks += 1;
         self.fork_depth += 1;
         Ok(Fork {
             span,

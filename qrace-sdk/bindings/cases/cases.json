@@ -135,6 +135,7 @@
     "name": "a circuit of more qubits than are allowed",
     "circuit": {"qubits": 3, "clbits": 1},
     "calls": [
+      {"method": "ccx", "qubits": [0, 1, 2]},
       {"method": "measure", "qubits": [0], "clbits": [0]}
     ],
     "run": {"shots": 1, "seed": 1, "max_qubits": 2}
