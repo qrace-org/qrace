@@ -29,6 +29,10 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
+`crates/interface/c/include/alqontrol.h` is generated. After changing the C ABI, rewrite it with
+`ALQONTROL_UPDATE_HEADER=1 cargo test -p alqontrol-c --test header`. The tests of the C ABI compile C programs
+with `cc`, or with the compiler the variable `CC` names.
+
 ### Layout
 
 The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off
@@ -58,6 +62,7 @@ the tree. A crate is added by the prototype that needs it, not before.
 | A pass that rewrites a circuit for a device | `crates/compiler/transpiler` |
 | How something is drawn | `crates/drawing/diagram` |
 | A command of `alq` | `crates/interface/cli` |
+| A function of the C ABI | `crates/interface/c`, then its header |
 
 ### Code structure
 

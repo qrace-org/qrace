@@ -116,7 +116,7 @@ that needs it:
 | Folder | Crate | Does |
 |---|---|---|
 | `interface/rust` | `alqontrol` | The public Rust API |
-| `interface/c` | `alqontrol-ffi` | The C ABI and its generated header |
+| `interface/c` | `alqontrol-c` | The C ABI and its generated header |
 | `interface/cli` | `alqontrol-cli` | The `alq` command: draw, run and format a program |
 | `circuits/circuit` | `alqontrol-circuit` | A circuit, its registers and parameters, and the methods that build it |
 | `circuits/evaluator` | `alqontrol-evaluator` | What a program comes to: its instructions on numbered qubits |

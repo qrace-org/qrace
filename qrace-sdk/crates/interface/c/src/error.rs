@@ -1,0 +1,149 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Status codes, and the last failure of each thread.
+
+use std::cell::RefCell;
+use std::ffi::{CString, c_char};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use alqontrol::{Error, ErrorKind, Result};
+
+const PANIC_MESSAGE: &str = "internal error: alqontrol panicked; please report this";
+
+thread_local! {
+    /// Each thread has one of its own, so that a failure is read by the thread that made the
+    /// call, whatever other threads do meanwhile.
+    static LAST_ERROR: RefCell<LastError> = RefCell::new(LastError::new());
+}
+
+/// What a call came to. Anything but `ALQ_OK` is a failure.
+///
+/// The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
+/// instrument to fail.
+#[repr(i32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+pub enum AlqStatus {
+    ALQ_OK = 0,
+    /// What is asked is not supported: a statement that is not simulated yet, or a circuit of
+    /// more qubits than fit in memory.
+    ALQ_UNSUPPORTED = 5,
+    /// The caller passed a value that cannot be used.
+    ALQ_INVALID_INPUT = 6,
+    /// A fault in alqontrol itself.
+    ALQ_INTERNAL_ERROR = 7,
+}
+
+/// The message of the last failure on the calling thread, or an empty string if it has had
+/// none: the kind of the failure, its line and column if it is in a program, and what is wrong.
+///
+/// The library owns the string: do not free it. It is valid until the next call of the calling
+/// thread that fails. Never null.
+#[unsafe(no_mangle)]
+pub extern "C" fn alq_last_error_message() -> *const c_char {
+    LAST_ERROR.with_borrow(|last| last.message.as_ptr())
+}
+
+/// The kind of the last failure on the calling thread: the status its call returned, or
+/// `ALQ_OK` if the thread has had no failure.
+#[unsafe(no_mangle)]
+pub extern "C" fn alq_last_error_kind() -> AlqStatus {
+    LAST_ERROR.with_borrow(|last| last.status)
+}
+
+/// The line of the program that the last failure on the calling thread is in, from 1, or 0 if
+/// the failure is not at a place in a program.
+#[unsafe(no_mangle)]
+pub extern "C" fn alq_last_error_line() -> u32 {
+    LAST_ERROR.with_borrow(|last| last.line)
+}
+
+/// The column of the program that the last failure on the calling thread is at, from 1 and in
+/// characters, or 0 as `alq_last_error_line` is.
+#[unsafe(no_mangle)]
+pub extern "C" fn alq_last_error_column() -> u32 {
+    LAST_ERROR.with_borrow(|last| last.column)
+}
+
+/// Runs what a function of the ABI does, and gives its status. A failure becomes the last
+/// error of the thread.
+pub(crate) fn run(action: impl FnOnce() -> Result<()>) -> AlqStatus {
+    // A panic that went on into C would be undefined behaviour, so it is caught here.
+    // `AssertUnwindSafe` accepts that a handle the action was changing may be left half
+    // changed: the caller is told so by `ALQ_INTERNAL_ERROR`.
+    let failure = match catch_unwind(AssertUnwindSafe(action)) {
+        Ok(Ok(())) => return AlqStatus::ALQ_OK,
+        Ok(Err(error)) => LastError::from_error(&error),
+        Err(_) => LastError::from_panic(),
+    };
+    let status = failure.status;
+    LAST_ERROR.set(failure);
+    status
+}
+
+/// The last failure of a thread, as C reads it.
+struct LastError {
+    status: AlqStatus,
+    message: CString,
+    /// The line and the column of a program the failure is at, or zeros if it is at none.
+    line: u32,
+    column: u32,
+}
+
+impl LastError {
+    /// What a thread reads before a call of its own has failed.
+    fn new() -> Self {
+        Self {
+            status: AlqStatus::ALQ_OK,
+            message: CString::default(),
+            line: 0,
+            column: 0,
+        }
+    }
+
+    fn from_error(error: &Error) -> Self {
+        let (line, column) = match error.position {
+            Some(position) => (position.line, position.column),
+            None => (0, 0),
+        };
+        Self {
+            status: get_status(error.kind),
+            message: get_message(&error.to_string()),
+            line,
+            column,
+        }
+    }
+
+    fn from_panic() -> Self {
+        Self {
+            status: AlqStatus::ALQ_INTERNAL_ERROR,
+            message: get_message(PANIC_MESSAGE),
+            line: 0,
+            column: 0,
+        }
+    }
+}
+
+fn get_status(kind: ErrorKind) -> AlqStatus {
+    match kind {
+        ErrorKind::Unsupported => AlqStatus::ALQ_UNSUPPORTED,
+        ErrorKind::InvalidInput => AlqStatus::ALQ_INVALID_INPUT,
+        // The other kinds are failures of instruments, which alqontrol has none of.
+        _ => AlqStatus::ALQ_INTERNAL_ERROR,
+    }
+}
+
+/// C reads text up to its first zero byte, so a message is written without any.
+fn get_message(message: &str) -> CString {
+    CString::new(message.replace('\0', " ")).unwrap_or_default()
+}

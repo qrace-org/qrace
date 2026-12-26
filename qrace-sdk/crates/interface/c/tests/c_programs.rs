@@ -1,0 +1,138 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The C ABI used as a user uses it: each program of `tests/c` is compiled against the header,
+//! linked with the shared library, and run.
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use std::sync::OnceLock;
+
+const CRATE_DIR: &str = env!("CARGO_MANIFEST_DIR");
+/// A folder of the tests' own, where cargo lets them write.
+const WORK_DIR: &str = env!("CARGO_TARGET_TMPDIR");
+/// The C compiler, unless the variable `CC` names another.
+const DEFAULT_COMPILER: &str = "cc";
+const REFERENCE_PAGE: &str = "../../../docs/src/reference/c.md";
+/// What the example of the reference page starts and ends with.
+const EXAMPLE_START: &str = "```c\n";
+const EXAMPLE_END: &str = "```\n";
+
+#[test]
+fn the_version_is_the_crate_s() {
+    let output = run_program("version");
+
+    assert_eq!(get_stdout(&output), env!("CARGO_PKG_VERSION"));
+}
+
+#[test]
+fn a_program_is_formatted() {
+    run_program("format");
+}
+
+#[test]
+fn a_failure_leaves_its_message_kind_line_and_column() {
+    run_program("errors");
+}
+
+#[test]
+fn the_example_of_the_reference_page_runs() {
+    let page = fs::read_to_string(Path::new(CRATE_DIR).join(REFERENCE_PAGE)).unwrap();
+    let source = Path::new(WORK_DIR).join("example.c");
+    fs::write(&source, get_example(&page)).unwrap();
+
+    let output = run(&source);
+
+    assert_eq!(
+        get_stdout(&output),
+        "qubit[2] q;\nh q[0];\ncx q[0], q[1];\n"
+    );
+}
+
+/// Compiles and runs a program of `tests/c`, which must end with success.
+fn run_program(name: &str) -> Output {
+    let source = Path::new(CRATE_DIR).join(format!("tests/c/{name}.c"));
+    run(&source)
+}
+
+fn run(source: &Path) -> Output {
+    let program = compile(source);
+    let output = Command::new(&program).output().expect("the program to run");
+    assert!(output.status.success(), "{source:?} failed: {output:?}");
+    output
+}
+
+fn get_stdout(output: &Output) -> String {
+    String::from_utf8(output.stdout.clone()).expect("text")
+}
+
+/// The first C program a page of the documentation shows.
+fn get_example(page: &str) -> &str {
+    let start = page.find(EXAMPLE_START).expect("an example") + EXAMPLE_START.len();
+    let length = page[start..].find(EXAMPLE_END).expect("its end");
+    &page[start..start + length]
+}
+
+/// Compiles a C program and links it with the shared library. The program is told where the
+/// library is, with `-rpath`, so that it runs from any folder.
+fn compile(source: &Path) -> PathBuf {
+    let crate_dir = Path::new(CRATE_DIR);
+    let library_dir = get_library_dir();
+    let program = Path::new(WORK_DIR).join(source.file_stem().expect("a file"));
+    let compiler = env::var("CC").unwrap_or(DEFAULT_COMPILER.to_owned());
+    let output = Command::new(compiler)
+        .args(["-std=c99", "-pthread", "-Wall", "-Wextra", "-Werror"])
+        .arg("-I")
+        .arg(crate_dir.join("include"))
+        .arg(source)
+        .arg("-L")
+        .arg(library_dir)
+        .arg("-lalqontrol_c")
+        .arg(format!("-Wl,-rpath,{}", library_dir.display()))
+        .arg("-o")
+        .arg(&program)
+        .output()
+        .expect("a C compiler to run");
+    assert!(
+        output.status.success(),
+        "{source:?} is not compiled: {output:?}"
+    );
+    program
+}
+
+/// The folder the library is in, built on the first call. The tests run at the same time, and
+/// `OnceLock` has the others wait for the one that builds.
+fn get_library_dir() -> &'static Path {
+    static LIBRARY_DIR: OnceLock<PathBuf> = OnceLock::new();
+    LIBRARY_DIR.get_or_init(build_library)
+}
+
+/// Builds the library as a user does, with `cargo build`, and gives the folder it is in.
+///
+/// Cargo does not tell a test where it keeps the library the test was built with, so the
+/// library is built once more, into a folder of the tests' own.
+fn build_library() -> PathBuf {
+    let target_dir = Path::new(WORK_DIR).join("library");
+    let output = Command::new(env!("CARGO"))
+        .args(["build", "--locked", "--package", "alqontrol-c"])
+        .arg("--target-dir")
+        .arg(&target_dir)
+        .output()
+        .expect("cargo to run");
+    assert!(
+        output.status.success(),
+        "the library is not built: {output:?}"
+    );
+    target_dir.join("debug")
+}

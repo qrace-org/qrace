@@ -12,5 +12,6 @@
   - [Observables](reference/observables.md)
   - [Drawing](reference/drawing.md)
   - [The alq command](reference/cli.md)
+  - [C ABI](reference/c.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
