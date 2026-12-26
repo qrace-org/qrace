@@ -12,8 +12,9 @@
 
 //! Picks what C sees out of the items of a Rust file.
 
+use syn::punctuated::Punctuated;
 use syn::{Attribute, Expr, Fields, FnArg, Item, ItemConst, ItemEnum, ItemFn, ItemStruct, Lit};
-use syn::{Meta, Pat, ReturnType, UnOp, Visibility};
+use syn::{Meta, Pat, ReturnType, Token, UnOp, Visibility};
 
 use super::types::read_type;
 use super::{Member, Source, SourceEnum, SourceFunction, SourceStruct};
@@ -40,7 +41,7 @@ pub fn add_items(source: &mut Source, file_name: &str, items: &[Item]) -> Result
                 check_type_is_new(source, file_name, &item.ident.to_string())?;
                 source.structs.push(read_struct(file_name, item)?);
             }
-            Item::Enum(item) if is_public(&item.vis) && is_int_sized(item) => {
+            Item::Enum(item) if is_public(&item.vis) && is_int_sized(file_name, item)? => {
                 check_type_is_new(source, file_name, &item.ident.to_string())?;
                 source.enums.push(read_enum(file_name, item)?);
             }
@@ -127,10 +128,9 @@ fn is_public(visibility: &Visibility) -> bool {
     matches!(visibility, Visibility::Public(_))
 }
 
-fn is_int_sized(item: &ItemEnum) -> bool {
-    get_representations(&item.attrs)
-        .iter()
-        .any(|name| INT_SIZED_REPRESENTATIONS.contains(&name.as_str()))
+fn is_int_sized(file_name: &str, item: &ItemEnum) -> Result<bool> {
+    let representations = get_representations(file_name, &item.attrs)?;
+    Ok((representations.iter()).any(|name| INT_SIZED_REPRESENTATIONS.contains(&name.as_str())))
 }
 
 /// `#[repr(C, packed)]` and `#[repr(align(8))]` change where C finds the fields, and the
@@ -198,7 +198,7 @@ fn read_parameter(input: &FnArg) -> Result<Member> {
 
 fn read_struct(file_name: &str, item: &ItemStruct) -> Result<SourceStruct> {
     let name = item.ident.to_string();
-    let representations = get_representations(&item.attrs);
+    let representations = get_representations(file_name, &item.attrs)?;
     let is_repr_c = representations.contains(&C_REPRESENTATION.to_owned());
     let mut fields = Vec::new();
     if is_repr_c {
@@ -241,7 +241,8 @@ fn read_struct(file_name: &str, item: &ItemStruct) -> Result<SourceStruct> {
 /// Reads the variants with their values: one without a value is one more than the one before.
 fn read_enum(file_name: &str, item: &ItemEnum) -> Result<SourceEnum> {
     let name = item.ident.to_string();
-    check_layout_is_plain(file_name, &name, &get_representations(&item.attrs))?;
+    let representations = get_representations(file_name, &item.attrs)?;
+    check_layout_is_plain(file_name, &name, &representations)?;
     let mut variants = Vec::new();
     let mut next_value = 0;
     for variant in &item.variants {
@@ -305,23 +306,24 @@ fn read_whole_number(written: &Expr) -> Option<i64> {
     }
 }
 
-/// The names in the `#[repr(...)]` attributes: `C`, `i32`, `packed`, `align` and the like.
-fn get_representations(attributes: &[Attribute]) -> Vec<String> {
+/// The names in the `#[repr(...)]` attributes: `C`, `i32`, `packed`, `align` and the like,
+/// without what some have in brackets, as `align(8)` does.
+fn get_representations(file_name: &str, attributes: &[Attribute]) -> Result<Vec<String>> {
     let mut names = Vec::new();
     for attribute in attributes {
         if !attribute.path().is_ident("repr") {
             continue;
         }
-        // Reading stops with an error at what follows a name, as the `(8)` of `align(8)`:
-        // the name is kept by then, and what follows it changes nothing here.
-        let _ = attribute.parse_nested_meta(|meta| {
-            if let Some(name) = meta.path.get_ident() {
+        let representations = attribute
+            .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
+            .map_err(|error| Error::new(format!("{file_name}: a `repr` is not read: {error}")))?;
+        for representation in representations {
+            if let Some(name) = representation.path().get_ident() {
                 names.push(name.to_string());
             }
-            Ok(())
-        });
+        }
     }
-    names
+    Ok(names)
 }
 
 /// The doc comment, up to its `# Safety` section, without the space after each `///`.
@@ -419,6 +421,8 @@ mod tests {
             get_message("#[repr(C, packed)] pub struct AbcPacked { pub a: u8, pub b: u64 }");
         let aligned =
             get_message("#[repr(C)] #[repr(align(16))] pub struct AbcAligned { pub a: u8 }");
+        let aligned_first =
+            get_message("#[repr(align(16), C)] pub struct AbcAligned { pub a: u8 }");
         let gated = get_message(
             r#"#[repr(C)] pub struct AbcGated { pub a: u8, #[cfg(feature = "x")] pub b: u64 }"#,
         );
@@ -431,6 +435,10 @@ mod tests {
         assert!(
             aligned.starts_with("src/lib.rs: AbcAligned: it is `#[repr(C, align)]`"),
             "{aligned}"
+        );
+        assert!(
+            aligned_first.starts_with("src/lib.rs: AbcAligned: it is `#[repr(align, C)]`"),
+            "{aligned_first}"
         );
         assert!(
             gated.starts_with("src/lib.rs: AbcGated: field `b`: it is there only under a `cfg`"),
