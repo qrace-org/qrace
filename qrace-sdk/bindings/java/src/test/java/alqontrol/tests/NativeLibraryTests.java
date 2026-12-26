@@ -26,12 +26,14 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -60,10 +62,12 @@ class NativeLibraryTests {
     @Test
     void two_class_loaders_can_open_the_library_at_once() throws Exception {
         try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
-            for (int round = 0; round < 10; round++) {
+            for (int round = 0; round < 50; round++) {
                 CyclicBarrier start = new CyclicBarrier(2);
-                Future<Object> first = threads.submit(() -> formatInNewClassLoader(start));
-                Future<Object> second = threads.submit(() -> formatInNewClassLoader(start));
+                // Without the lock on opening it, this fails on Linux only, and rarely if both begin together.
+                Duration delay = Duration.ofNanos(ThreadLocalRandom.current().nextLong(2_000_000));
+                Future<Object> first = threads.submit(() -> formatInNewClassLoader(start, Duration.ZERO));
+                Future<Object> second = threads.submit(() -> formatInNewClassLoader(start, delay));
 
                 assertEquals(Qasm.format("qubit q;"), first.get());
                 assertEquals(Qasm.format("qubit q;"), second.get());
@@ -86,8 +90,11 @@ class NativeLibraryTests {
         }
     }
 
-    /** Formats a program with a package that a class loader of its own loads, once both threads are here. */
-    private static Object formatInNewClassLoader(CyclicBarrier start) throws Exception {
+    /**
+     * Formats a program with a package that a class loader of its own loads, a delay after both threads are
+     * here.
+     */
+    private static Object formatInNewClassLoader(CyclicBarrier start, Duration delay) throws Exception {
         List<URL> places = new ArrayList<>();
         for (String place : System.getProperty("java.class.path").split(File.pathSeparator)) {
             places.add(Path.of(place).toUri().toURL());
@@ -96,6 +103,7 @@ class NativeLibraryTests {
         try (URLClassLoader loader = new URLClassLoader(places.toArray(new URL[0]), platform)) {
             Method format = loader.loadClass("alqontrol.Qasm").getMethod("format", String.class);
             start.await();
+            Thread.sleep(delay);
             return format.invoke(null, "qubit q;");
         }
     }
