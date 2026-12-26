@@ -233,6 +233,16 @@ fn an_opaque_gate_and_a_program_of_another_version_are_refused() {
     );
 }
 
+#[test]
+fn a_mistake_after_a_version_that_is_written_shorter_is_placed_where_it_was() {
+    let circuit = QuantumCircuit::from_qasm("OPENQASM 2.00; qreg q[1]; foo q[0];")
+        .expect("a program that is read");
+
+    let error = circuit.evaluate().expect_err("a gate that is not defined");
+
+    assert_eq!(get_place(&error), (1, 27));
+}
+
 /// The line and column of a mistake, each counted from 1.
 fn get_place(error: &Error) -> (u32, u32) {
     let position = error.position.expect("a mistake with a place");

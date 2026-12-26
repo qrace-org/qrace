@@ -104,22 +104,24 @@ impl Sources {
     /// The column a place had before the words of its line were rewritten. A place inside a
     /// rewritten word is that of the word.
     fn get_column_before_rewrites(&self, position: Position) -> u32 {
-        // How far right of where it was the text is by now, going along the line.
-        let mut shift = 0;
+        let column = i64::from(position.column);
+        // How far right of where it was the text is by now, going along the line. A word that
+        // was rewritten shorter moves the text left, so this may be below zero.
+        let mut shift: i64 = 0;
         for rewrite in &self.rewrites {
             if rewrite.line != position.line {
                 continue;
             }
-            let start = rewrite.column + shift;
-            if position.column < start {
+            let start = i64::from(rewrite.column) + shift;
+            if column < start {
                 break;
             }
-            if position.column < start + rewrite.new_width {
+            if column < start + i64::from(rewrite.new_width) {
                 return rewrite.column;
             }
-            shift += rewrite.new_width - rewrite.old_width;
+            shift += i64::from(rewrite.new_width) - i64::from(rewrite.old_width);
         }
-        position.column - shift
+        u32::try_from(column - shift).unwrap_or(position.column)
     }
 }
 
