@@ -183,6 +183,22 @@ fn a_circuit_added_to_another_reads_the_bits_as_the_other_left_them() {
     assert_eq!(count(&repeated).get("1"), Some(&500));
 }
 
+#[test]
+fn an_if_on_a_bit_the_circuit_does_not_measure_is_not_left_out() {
+    let flip = read("qubit q; bit c; x q; c = measure q;");
+    let correct = read("qubit q; bit c; if (c) { x q; }");
+    let measure = read("qubit q; bit c; c = measure q;");
+
+    let once = correct.power(1).unwrap();
+    let corrected = flip.compose(&once, &[], &[]).unwrap();
+    let measured = corrected.compose(&measure, &[], &[]).unwrap();
+
+    assert_eq!(count(&measured).get("0"), Some(&500));
+    for refused in [correct.inverse(), correct.control(1), correct.power(-1)] {
+        assert_eq!(refused.unwrap_err().kind, ErrorKind::InvalidInput);
+    }
+}
+
 /// A circuit of 10 qubits, all measured, and then some instructions.
 fn measure_then(block: Vec<Instruction>) -> Evaluation {
     let register = |name: &str| Register {

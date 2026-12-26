@@ -66,7 +66,7 @@ impl QuantumCircuit {
     /// measures, resets, sets a bit or has an `if` on what it measures cannot be undone.
     pub fn inverse(&self) -> Result<Self> {
         self.check_has_no_calibrations()?;
-        let mut evaluation = self.evaluate()?;
+        let mut evaluation = self.evaluate_after_another()?;
         let mut inverses = Vec::with_capacity(evaluation.instructions.len());
         for instruction in evaluation.instructions.iter().rev() {
             inverses.push(get_inverse(instruction)?);
@@ -83,7 +83,7 @@ impl QuantumCircuit {
         }
         check_fits(self.num_qubits(), num_ctrl_qubits, CONTROLS_NAME, "qubits")?;
         self.check_has_no_calibrations()?;
-        let mut evaluation = self.evaluate()?;
+        let mut evaluation = self.evaluate_after_another()?;
         let num_added = num_ctrl_qubits.saturating_mul(evaluation.instructions.len());
         check_operands(count_operands(&evaluation).saturating_add(num_added))?;
         let mut controlled = Vec::with_capacity(evaluation.instructions.len());
@@ -104,11 +104,7 @@ impl QuantumCircuit {
             self.clone()
         };
         let times = exponent.unsigned_abs() as usize;
-        let mut evaluation = if times > 1 {
-            once.evaluate_after_another()?
-        } else {
-            once.evaluate()?
-        };
+        let mut evaluation = once.evaluate_after_another()?;
         if evaluation.instructions.len().saturating_mul(times) > MAX_REPEATED {
             let message = format!(
                 "a circuit of {} instructions done {times} times has more than {MAX_REPEATED}",
@@ -125,8 +121,8 @@ impl QuantumCircuit {
         Self::from_evaluation(&evaluation)
     }
 
-    /// What the circuit comes to where its bits may be anything at its start, as after another
-    /// circuit, or after itself.
+    /// What the circuit comes to where its bits may be anything at its start: what is made of it
+    /// may be done after another circuit, or after itself.
     fn evaluate_after_another(&self) -> Result<Evaluation> {
         evaluate_after_another(&self.program).map_err(|error| self.place_error(error))
     }
