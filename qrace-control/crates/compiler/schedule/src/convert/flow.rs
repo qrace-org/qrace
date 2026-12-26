@@ -24,7 +24,7 @@ use super::values::Value;
 use super::{Converter, Place, get_error};
 use crate::gate::GateOperation;
 use crate::pulse::PulseOperation;
-use crate::schedule::{LoopStrategy, Operation};
+use crate::schedule::{LoopStrategy, Operation, Schedule};
 
 /// The most times the bodies of the loops of a program are run, all loops together.
 const MAX_RUNS: u64 = 1_000_000;
@@ -48,15 +48,7 @@ impl Converter<'_> {
         set: &SetDeclaration,
         block: &[Statement],
     ) -> Result<()> {
-        match set {
-            SetDeclaration::RangeDefinition(range) => self.prepare_range(range)?,
-            SetDeclaration::DiscreteSet(set) => {
-                for value in &set.values {
-                    self.prepare(value)?;
-                }
-            }
-            SetDeclaration::Expression(expression) => self.prepare(expression)?,
-        }
+        self.prepare_set(set)?;
         if self.has_ended {
             return Ok(());
         }
@@ -64,17 +56,20 @@ impl Converter<'_> {
         // The list of them takes its time, also where the loop leaves off before its end.
         self.work.spend(values.len() as u64, span)?;
         // Where each pass is in the schedule, of a loop that the instrument may run.
-        let mut passes = self.can_loop(set).then(Vec::new);
+        let mut passes = if self.can_loop(set) {
+            Some(Vec::new())
+        } else {
+            None
+        };
         for value in values {
             let start = self.schedule.operations.len();
             self.count_run(span)?;
             self.open_block();
-            let variable = self.check_is_new(identifier);
-            let variable = variable.and_then(|()| {
-                self.variables
-                    .add_loop_value(classical_type, identifier, value)
-            });
-            let goes_on = variable.and_then(|()| self.run_body(block));
+            // An error leaves the block closed all the same.
+            let goes_on = match self.declare_loop_variable(classical_type, identifier, value) {
+                Ok(()) => self.run_body(block),
+                Err(error) => Err(error),
+            };
             self.close_block();
             if !goes_on? {
                 passes = None;
@@ -92,18 +87,6 @@ impl Converter<'_> {
         Ok(())
     }
 
-    /// Whether the passes of a `for` over a set, where the statements are converted, may be
-    /// a loop that the instrument runs: one over a range, outside everything that is a
-    /// schedule of its own or keeps the times of its operations.
-    fn can_loop(&self, set: &SetDeclaration) -> bool {
-        matches!(set, SetDeclaration::RangeDefinition(_))
-            && self.options.loop_strategy != Some(LoopStrategy::Unrolled)
-            && self.conditional_frames.is_none()
-            && self.timed_depth == 0
-            && self.pulses.bodies.is_empty()
-            && !self.tracks.is_in_unit()
-    }
-
     /// Runs the body of a `while` for as long as its condition holds.
     pub(super) fn add_while(
         &mut self,
@@ -113,14 +96,7 @@ impl Converter<'_> {
     ) -> Result<()> {
         loop {
             self.prepare(condition)?;
-            if let Some((span, name)) = self.get_measured(condition) {
-                let message = format!(
-                    "a 'while' on '{name}' is not converted: what is measured is not known \
-                     before the program is run, and a cluster does not loop on a result. Write \
-                     each pass out, in an 'if' on what the pass before it measured"
-                );
-                return Err(get_error(ErrorKind::Unsupported, span, &message));
-            }
+            self.check_loop_condition_is_known(condition)?;
             if self.has_ended || !self.variables.get_condition(condition)? {
                 return Ok(());
             }
@@ -182,24 +158,6 @@ impl Converter<'_> {
             self.late_labels.push((place, label.to_owned()));
             return;
         };
-        let mut schedule = &mut self.schedule;
-        for step in path.iter().skip(1).rev() {
-            let inner = schedule.operations.get_mut(step.position);
-            let Some(Operation::Schedule(inner)) = inner.map(|inner| &mut inner.operation) else {
-                return;
-            };
-            schedule = &mut **inner;
-        }
-        let Some(schedulable) = schedule.operations.get_mut(place.position) else {
-            return;
-        };
-        let operation = match (&mut schedulable.operation, place.inner) {
-            (Operation::Schedule(together), Some(inner)) => together
-                .operations
-                .get_mut(inner)
-                .map(|schedulable| &mut schedulable.operation),
-            (operation, _) => Some(operation),
-        };
         if let Some(
             Operation::Gate(GateOperation::Measure {
                 feedback_trigger_label,
@@ -209,7 +167,7 @@ impl Converter<'_> {
                 feedback_trigger_label,
                 ..
             }),
-        ) = operation
+        ) = get_operation_at(&mut self.schedule, &path)
         {
             *feedback_trigger_label = Some(label.to_owned());
         }
@@ -249,9 +207,10 @@ impl Converter<'_> {
         default: Option<&CompoundStatement>,
     ) -> Result<()> {
         self.prepare(target)?;
-        let values = cases.iter().flat_map(|(values, _)| values);
-        for expression in values {
-            self.prepare(expression)?;
+        for (values, _) in cases {
+            for expression in values {
+                self.prepare(expression)?;
+            }
         }
         if self.has_ended {
             return Ok(());
@@ -259,26 +218,7 @@ impl Converter<'_> {
         if self.get_measured(target).is_some() {
             return self.add_conditional_switch(target, cases, default);
         }
-        let value = self.variables.get_integer(target)?;
-        let mut seen = Vec::new();
-        let mut chosen = None;
-        for (values, block) in cases {
-            for expression in values {
-                let case = self.variables.get_integer(expression)?;
-                if seen.contains(&case) {
-                    let message = format!("the case {case} is in the 'switch' twice");
-                    return Err(get_error(
-                        ErrorKind::InvalidInput,
-                        expression.span,
-                        &message,
-                    ));
-                }
-                seen.push(case);
-                if case == value {
-                    chosen = Some(block);
-                }
-            }
-        }
+        let chosen = self.get_chosen_case(target, cases)?;
         match chosen.or(default) {
             Some(block) => self.add_block(&block.statements),
             None => Ok(()),
@@ -309,6 +249,80 @@ impl Converter<'_> {
         let result = self.add_body(block);
         self.close_block();
         result
+    }
+
+    /// Does the subroutines that what a `for` runs over calls.
+    fn prepare_set(&mut self, set: &SetDeclaration) -> Result<()> {
+        match set {
+            SetDeclaration::RangeDefinition(range) => self.prepare_range(range),
+            SetDeclaration::DiscreteSet(set) => {
+                for value in &set.values {
+                    self.prepare(value)?;
+                }
+                Ok(())
+            }
+            SetDeclaration::Expression(expression) => self.prepare(expression),
+        }
+    }
+
+    /// Whether the passes of a `for` over a set, where the statements are converted, may be
+    /// a loop that the instrument runs: one over a range, outside everything that is a
+    /// schedule of its own or keeps the times of its operations.
+    fn can_loop(&self, set: &SetDeclaration) -> bool {
+        matches!(set, SetDeclaration::RangeDefinition(_))
+            && self.options.loop_strategy != Some(LoopStrategy::Unrolled)
+            && self.conditional_frames.is_none()
+            && self.timed_depth == 0
+            && self.pulses.bodies.is_empty()
+            && !self.tracks.is_in_unit()
+    }
+
+    /// Declares the variable of a `for` with its value of one pass.
+    fn declare_loop_variable(
+        &mut self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        value: Value,
+    ) -> Result<()> {
+        self.check_is_new(identifier)?;
+        self.variables
+            .add_loop_value(classical_type, identifier, value)
+    }
+
+    /// Refuses a `while` on what is measured.
+    fn check_loop_condition_is_known(&self, condition: &Expression) -> Result<()> {
+        let Some((span, name)) = self.get_measured(condition) else {
+            return Ok(());
+        };
+        let message = format!(
+            "a 'while' on '{name}' is not converted: what is measured is not known before the \
+             program is run, and a cluster does not loop on a result. Write each pass out, in \
+             an 'if' on what the pass before it measured"
+        );
+        Err(get_error(ErrorKind::Unsupported, span, &message))
+    }
+
+    /// The case of a `switch` that has the value of its target, if one has.
+    // `'a`: what is returned is borrowed from the cases rather than copied.
+    fn get_chosen_case<'a>(
+        &self,
+        target: &Expression,
+        cases: &'a [(Vec<Expression>, CompoundStatement)],
+    ) -> Result<Option<&'a CompoundStatement>> {
+        let value = self.variables.get_integer(target)?;
+        let mut seen = Vec::new();
+        let mut chosen = None;
+        for (values, block) in cases {
+            for expression in values {
+                let case = self.variables.get_integer(expression)?;
+                check_case_is_new(&seen, case, expression.span)?;
+                seen.push(case);
+                if case == value {
+                    chosen = Some(block);
+                }
+            }
+        }
+        Ok(chosen)
     }
 
     /// Runs the body of a loop once, and says whether the loop goes on.
@@ -362,70 +376,128 @@ impl Converter<'_> {
         let start = i128::from(self.variables.get_integer(start)?);
         let end = i128::from(self.variables.get_integer(end)?);
         let step = match &range.step {
-            Some(step) => i128::from(self.variables.get_integer(step)?),
+            Some(step) => i128::from(self.get_loop_step(step)?),
             None => 1,
         };
-        if step == 0 {
-            let span = range.step.as_ref().map_or(range.span, |step| step.span);
-            let message = "the step of a range is not 0";
-            return Err(get_error(ErrorKind::InvalidInput, span, message));
-        }
         let count = ((end - start) / step + 1).max(0);
         if count > i128::from(MAX_RUNS) {
             let message = format!("a 'for' runs its body at most {MAX_RUNS} times, not {count}");
             return Err(get_error(ErrorKind::InvalidInput, span, &message));
         }
-        let values = (0..count).map(|index| start + index * step);
-        // Each is between the start and the end, which are whole numbers of 64 bits.
-        Ok(values
-            .filter_map(|value| i64::try_from(value).ok())
-            .map(Value::Integer)
-            .collect())
+        let mut values = Vec::new();
+        for index in 0..count {
+            // Each is between the start and the end, which are whole numbers of 64 bits.
+            if let Ok(value) = i64::try_from(start + index * step) {
+                values.push(Value::Integer(value));
+            }
+        }
+        Ok(values)
+    }
+
+    /// The step of the range of a `for`, which is not 0.
+    fn get_loop_step(&self, step: &Expression) -> Result<i64> {
+        let value = self.variables.get_integer(step)?;
+        if value == 0 {
+            let message = "the step of a range is not 0";
+            return Err(get_error(ErrorKind::InvalidInput, step.span, message));
+        }
+        Ok(value)
     }
 
     /// The first name in an expression that is a bit, with where it is.
     pub(super) fn get_measured<'a>(&self, expression: &'a Expression) -> Option<(Span, &'a str)> {
-        let both = |lhs: &'a Expression, rhs: &'a Expression| {
-            self.get_measured(lhs).or_else(|| self.get_measured(rhs))
-        };
         // Bits that were given a value are known; what indexes them may not be.
-        let is_known = self.get_bits_operand(expression).is_some_and(|operand| {
-            let known = self.get_known_bits(&operand);
-            known.is_ok_and(|known| known.is_some())
-        });
+        let is_known = match self.get_bits_operand(expression) {
+            Some(operand) => matches!(self.get_known_bits(&operand), Ok(Some(_))),
+            None => false,
+        };
         match &expression.kind {
             ExpressionKind::Identifier { .. } if is_known => None,
-            ExpressionKind::Identifier { name } => (self.registers.has_bits(name)
-                || self.variables.get_computed(name).is_some())
-            .then_some((expression.span, name.as_str())),
+            ExpressionKind::Identifier { name } => {
+                let is_measured =
+                    self.registers.has_bits(name) || self.variables.get_computed(name).is_some();
+                is_measured.then_some((expression.span, name.as_str()))
+            }
             ExpressionKind::UnaryExpression { expression, .. } => self.get_measured(expression),
             ExpressionKind::BinaryExpression { lhs, rhs, .. }
-            | ExpressionKind::Concatenation { lhs, rhs } => both(lhs, rhs),
+            | ExpressionKind::Concatenation { lhs, rhs } => {
+                if let Some(found) = self.get_measured(lhs) {
+                    return Some(found);
+                }
+                self.get_measured(rhs)
+            }
             ExpressionKind::IndexExpression { collection, index } => {
-                let in_index = || match index {
-                    IndexElement::DiscreteSet(set) => {
-                        set.values.iter().find_map(|value| self.get_measured(value))
-                    }
-                    IndexElement::Items(items) => items.iter().find_map(|item| match item {
-                        IndexItem::Expression(value) => self.get_measured(value),
-                        IndexItem::RangeDefinition(_) => None,
-                    }),
-                };
                 if self.variables.get_computed_element(expression).is_some()
                     && let ExpressionKind::Identifier { name } = &collection.kind
                 {
                     return Some((expression.span, name.as_str()));
                 }
-                match is_known {
-                    true => in_index(),
-                    false => self.get_measured(collection).or_else(in_index),
+                if !is_known && let Some(found) = self.get_measured(collection) {
+                    return Some(found);
                 }
+                self.get_measured_in_index(index)
             }
             ExpressionKind::Cast { argument, .. } => self.get_measured(argument),
-            ExpressionKind::FunctionCall { arguments, .. } => arguments
-                .iter()
-                .find_map(|argument| self.get_measured(argument)),
+            ExpressionKind::FunctionCall { arguments, .. } => self.get_first_measured(arguments),
             _ => None,
         }
+    }
+
+    /// The first name that is a bit in what indexes, with where it is.
+    fn get_measured_in_index<'a>(&self, index: &'a IndexElement) -> Option<(Span, &'a str)> {
+        match index {
+            IndexElement::DiscreteSet(set) => self.get_first_measured(&set.values),
+            IndexElement::Items(items) => {
+                for item in items {
+                    if let IndexItem::Expression(value) = item
+                        && let Some(found) = self.get_measured(value)
+                    {
+                        return Some(found);
+                    }
+                }
+                None
+            }
+        }
+    }
+
+    /// The first name that is a bit in the first expression that has one, with where it is.
+    fn get_first_measured<'a>(&self, expressions: &'a [Expression]) -> Option<(Span, &'a str)> {
+        for expression in expressions {
+            if let Some(found) = self.get_measured(expression) {
+                return Some(found);
+            }
+        }
+        None
+    }
+}
+
+/// Refuses a case that a `switch` has already among those `seen`.
+pub(super) fn check_case_is_new(seen: &[i64], case: i64, span: Span) -> Result<()> {
+    if !seen.contains(&case) {
+        return Ok(());
+    }
+    let message = format!("the case {case} is in the 'switch' twice");
+    Err(get_error(ErrorKind::InvalidInput, span, &message))
+}
+
+/// The operation at the first place of a path, which the others lead to from `schedule`.
+// `'a`: what is returned is a part of `schedule`, borrowed so that it can be changed.
+fn get_operation_at<'a>(schedule: &'a mut Schedule, path: &[Place]) -> Option<&'a mut Operation> {
+    let (place, parents) = path.split_first()?;
+    let mut schedule = schedule;
+    for step in parents.iter().rev() {
+        let inner = schedule.operations.get_mut(step.position)?;
+        let Operation::Schedule(inner) = &mut inner.operation else {
+            return None;
+        };
+        schedule = &mut **inner;
+    }
+    let schedulable = schedule.operations.get_mut(place.position)?;
+    match (&mut schedulable.operation, place.inner) {
+        (Operation::Schedule(together), Some(inner)) => {
+            let schedulable = together.operations.get_mut(inner)?;
+            Some(&mut schedulable.operation)
+        }
+        (operation, _) => Some(operation),
     }
 }

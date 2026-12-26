@@ -36,18 +36,10 @@ pub(super) fn get_clocks(
     Ok(clocks)
 }
 
+/// Adds the clocks of a schedule and of those inside it, which its own must agree with.
 fn add_schedule_clocks(schedule: &Schedule, clocks: &mut BTreeMap<String, f64>) -> Result<()> {
     for schedulable in &schedule.operations {
-        // The schedule an operation is, or the one a loop is of, however many loops deep.
-        let mut operation = &schedulable.operation;
-        loop {
-            operation = match operation {
-                Operation::Loop(inner) => &inner.body,
-                Operation::Conditional(inner) => &inner.body,
-                _ => break,
-            };
-        }
-        if let Operation::Schedule(inner) = operation {
+        if let Some(inner) = get_nested_schedule(&schedulable.operation) {
             add_schedule_clocks(inner, clocks)?;
         }
     }
@@ -68,14 +60,33 @@ fn add_schedule_clocks(schedule: &Schedule, clocks: &mut BTreeMap<String, f64>) 
     Ok(())
 }
 
-/// The frequency of each clock of the device; none when it is not set.
+/// The schedule an operation is, or the one a loop or a conditional is of, however deep.
+fn get_nested_schedule(operation: &Operation) -> Option<&Schedule> {
+    match operation {
+        Operation::Schedule(inner) => Some(inner),
+        Operation::Loop(inner) => get_nested_schedule(&inner.body),
+        Operation::Conditional(inner) => get_nested_schedule(&inner.body),
+        _ => None,
+    }
+}
+
+/// A clock of the device: its frequency, none when it is not set, and where that is set.
+struct DeviceClock {
+    frequency: Option<f64>,
+    path: String,
+}
+
+/// Every clock the device has, by name.
 fn get_device_clocks(device: &QuantumDevice) -> BTreeMap<String, DeviceClock> {
     let mut clocks = BTreeMap::new();
-    // The clock of a published frame that no element has, such as a coupler's.
-    for (name, frame) in device.program_rules.iter().flat_map(|rules| &rules.frames) {
-        let path = format!("'program_rules.frames.{name}.frequency'");
-        let frequency = Some(frame.frequency);
-        clocks.insert(frame.clock.clone(), DeviceClock { frequency, path });
+    // The clock of a published frame that no element has, such as a coupler's. Added first,
+    // so that an element's clock of the same name replaces it.
+    if let Some(rules) = &device.program_rules {
+        for (name, frame) in &rules.frames {
+            let path = format!("'program_rules.frames.{name}.frequency'");
+            let frequency = Some(frame.frequency);
+            clocks.insert(frame.clock.clone(), DeviceClock { frequency, path });
+        }
     }
     for (name, element) in &device.elements {
         let DeviceElement::BasicTransmonElement(element) = element;
@@ -92,42 +103,30 @@ fn get_device_clocks(device: &QuantumDevice) -> BTreeMap<String, DeviceClock> {
     clocks
 }
 
-/// A clock of the device: its frequency, none when it is not set, and where that is set.
-struct DeviceClock {
-    frequency: Option<f64>,
-    path: String,
-}
-
 fn add_device_clocks(
     block: &Block,
     device_clocks: &BTreeMap<String, DeviceClock>,
     clocks: &mut BTreeMap<String, f64>,
 ) -> Result<()> {
     for item in &block.items {
-        // What a conditional is of, however it is wrapped.
-        let mut node = &item.node;
-        while let Node::Conditional { body, .. } = node {
-            node = body;
-        }
-        match node {
-            Node::Block(inner) => {
-                add_device_clocks(inner, device_clocks, clocks)?;
-                continue;
-            }
-            Node::Operation(operation) => {
-                if let Some(clock) = get_clock(operation) {
-                    add_clock(clock, device_clocks, clocks)?;
-                }
-                continue;
-            }
-            Node::Deferred(operation) => {
-                if let Some(clock) = operation.get_clock() {
-                    add_clock(clock, device_clocks, clocks)?;
-                }
-                continue;
-            }
-            Node::Conditional { .. } => unreachable!("unwrapped above"),
-        }
+        add_node_clocks(&item.node, device_clocks, clocks)?;
+    }
+    Ok(())
+}
+
+fn add_node_clocks(
+    node: &Node,
+    device_clocks: &BTreeMap<String, DeviceClock>,
+    clocks: &mut BTreeMap<String, f64>,
+) -> Result<()> {
+    let clock = match node {
+        Node::Block(inner) => return add_device_clocks(inner, device_clocks, clocks),
+        Node::Conditional { body, .. } => return add_node_clocks(body, device_clocks, clocks),
+        Node::Operation(operation) => get_clock(operation),
+        Node::Deferred(operation) => operation.get_clock(),
+    };
+    if let Some(clock) = clock {
+        add_clock(clock, device_clocks, clocks)?;
     }
     Ok(())
 }
@@ -141,35 +140,26 @@ fn add_clock(
     if clock == BASEBAND_CLOCK || clock == DIGITAL_CLOCK || clocks.contains_key(clock) {
         return Ok(());
     }
-    match device_clocks.get(clock) {
-        Some(DeviceClock {
-            frequency: Some(frequency),
-            ..
-        }) => {
-            clocks.insert(clock.to_owned(), *frequency);
-        }
-        Some(DeviceClock {
-            frequency: None,
-            path,
-        }) => {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "an operation is on the clock '{clock}', whose frequency is not set: \
-                         set {path} in the device configuration, or '{clock}' in the \
-                         schedule's 'clocks'"
-                ),
-            ));
-        }
-        None => {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "an operation is on the clock '{clock}', which neither the schedule's \
-                         'clocks' nor the device configuration has"
-                ),
-            ));
-        }
-    }
+    let Some(device_clock) = device_clocks.get(clock) else {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "an operation is on the clock '{clock}', which neither the schedule's \
+                 'clocks' nor the device configuration has"
+            ),
+        ));
+    };
+    let Some(frequency) = device_clock.frequency else {
+        let path = &device_clock.path;
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "an operation is on the clock '{clock}', whose frequency is not set: \
+                 set {path} in the device configuration, or '{clock}' in the \
+                 schedule's 'clocks'"
+            ),
+        ));
+    };
+    clocks.insert(clock.to_owned(), frequency);
     Ok(())
 }

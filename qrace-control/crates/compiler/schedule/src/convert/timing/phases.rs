@@ -10,11 +10,12 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The phases of frames: noted, read at run time, and summed into the phases that depend on\nreadings.
+//! The phases of frames: noted, read at run time, and summed into the phases that depend on
+//! readings.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rfqontrol_error::{ErrorKind, Result};
+use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     BinaryOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, Span,
     UnaryOperator,
@@ -31,12 +32,8 @@ impl Converter<'_> {
     /// `get_phase(frame)`, in radians, from 0 to a turn.
     pub(crate) fn get_phase(&mut self, span: Span, frame: &Frame) -> Result<f64> {
         self.phase_reads.entry(frame.clock.clone()).or_insert(span);
-        let degrees = self.pulses.current_phases.get(&frame.clock);
-        Ok(degrees
-            .copied()
-            .unwrap_or(0.0)
-            .rem_euclid(360.0)
-            .to_radians())
+        let degrees = self.pulses.current_phases.get(&frame.clock).copied();
+        Ok(degrees.unwrap_or(0.0).rem_euclid(360.0).to_radians())
     }
 
     /// Notes a change of the phase of the clock of a frame.
@@ -77,70 +74,86 @@ impl Converter<'_> {
             return Ok(None);
         }
         let span = expression.span;
-        let unsupported = || {
-            let message = "a 'get_phase' that is read when the schedule is compiled is added \
-                           to, taken from, and multiplied and divided by known numbers";
-            get_error(ErrorKind::Unsupported, span, message)
-        };
-        let get_sum = |expression: &Expression| -> Result<PhaseSum> {
-            if let Some(sum) = self.get_phase_sum(expression)? {
-                return Ok(sum);
-            }
-            Ok(PhaseSum {
-                radians: self.variables.get_angle(expression)?,
-                readings: BTreeMap::new(),
-            })
-        };
-        let get_factor = |expression: &Expression| -> Result<f64> {
-            if self.variables.mentions_phase(expression) {
-                return Err(unsupported());
-            }
-            match self.variables.get_value(expression)? {
-                Value::Integer(number) => Ok(number as f64),
-                Value::Float(number) if number.is_finite() => Ok(number),
-                _ => Err(unsupported()),
-            }
-        };
         let sum = match &expression.kind {
             ExpressionKind::Identifier { name } => self
                 .variables
                 .get_phase_variable(name)
                 .cloned()
-                .ok_or_else(unsupported)?,
-            ExpressionKind::FunctionCall { .. } => PhaseSum {
-                radians: 0.0,
-                readings: BTreeMap::from([(
-                    self.variables
-                        .get_reading(span)
-                        .ok_or_else(unsupported)?
-                        .to_owned(),
-                    1.0,
-                )]),
-            },
+                .ok_or_else(|| get_not_a_phase_sum(span))?,
+            ExpressionKind::FunctionCall { .. } => {
+                let reading = self.variables.get_reading(span);
+                let reading = reading.ok_or_else(|| get_not_a_phase_sum(span))?;
+                PhaseSum {
+                    radians: 0.0,
+                    readings: BTreeMap::from([(reading.to_owned(), 1.0)]),
+                }
+            }
             ExpressionKind::UnaryExpression {
                 op: UnaryOperator::Negate,
                 expression,
-            } => get_sum(expression)?.get_scaled(-1.0),
-            ExpressionKind::BinaryExpression { op, lhs, rhs } => match op {
-                BinaryOperator::Add => get_sum(lhs)?.add(&get_sum(rhs)?, 1.0),
-                BinaryOperator::Subtract => get_sum(lhs)?.add(&get_sum(rhs)?, -1.0),
-                BinaryOperator::Multiply if self.variables.mentions_phase(lhs) => {
-                    get_sum(lhs)?.get_scaled(get_factor(rhs)?)
-                }
-                BinaryOperator::Multiply => get_sum(rhs)?.get_scaled(get_factor(lhs)?),
-                BinaryOperator::Divide => {
-                    let divisor = get_factor(rhs)?;
-                    if divisor == 0.0 {
-                        let message = "a phase is not divided by zero";
-                        return Err(get_error(ErrorKind::InvalidInput, span, message));
-                    }
-                    get_sum(lhs)?.get_scaled(1.0 / divisor)
-                }
-                _ => return Err(unsupported()),
-            },
-            _ => return Err(unsupported()),
+            } => self.get_phase_term(expression)?.get_scaled(-1.0),
+            ExpressionKind::BinaryExpression { op, lhs, rhs } => {
+                self.get_phase_sum_of_two(span, *op, lhs, rhs)?
+            }
+            _ => return Err(get_not_a_phase_sum(span)),
         };
         Ok(Some(sum))
+    }
+
+    /// What `lhs op rhs` comes to, one of which has a phase that is read later in it.
+    fn get_phase_sum_of_two(
+        &self,
+        span: Span,
+        op: BinaryOperator,
+        lhs: &Expression,
+        rhs: &Expression,
+    ) -> Result<PhaseSum> {
+        Ok(match op {
+            BinaryOperator::Add => self
+                .get_phase_term(lhs)?
+                .add(&self.get_phase_term(rhs)?, 1.0),
+            BinaryOperator::Subtract => self
+                .get_phase_term(lhs)?
+                .add(&self.get_phase_term(rhs)?, -1.0),
+            BinaryOperator::Multiply if self.variables.mentions_phase(lhs) => self
+                .get_phase_term(lhs)?
+                .get_scaled(self.get_phase_factor(span, rhs)?),
+            BinaryOperator::Multiply => self
+                .get_phase_term(rhs)?
+                .get_scaled(self.get_phase_factor(span, lhs)?),
+            BinaryOperator::Divide => {
+                let divisor = self.get_phase_factor(span, rhs)?;
+                if divisor == 0.0 {
+                    let message = "a phase is not divided by zero";
+                    return Err(get_error(ErrorKind::InvalidInput, span, message));
+                }
+                self.get_phase_term(lhs)?.get_scaled(1.0 / divisor)
+            }
+            _ => return Err(get_not_a_phase_sum(span)),
+        })
+    }
+
+    /// An angle in a sum of phases and angles.
+    fn get_phase_term(&self, expression: &Expression) -> Result<PhaseSum> {
+        if let Some(sum) = self.get_phase_sum(expression)? {
+            return Ok(sum);
+        }
+        Ok(PhaseSum {
+            radians: self.variables.get_angle(expression)?,
+            readings: BTreeMap::new(),
+        })
+    }
+
+    /// A number that a phase that is read later is multiplied or divided by.
+    fn get_phase_factor(&self, span: Span, expression: &Expression) -> Result<f64> {
+        if self.variables.mentions_phase(expression) {
+            return Err(get_not_a_phase_sum(span));
+        }
+        match self.variables.get_value(expression)? {
+            Value::Integer(number) => Ok(number as f64),
+            Value::Float(number) if number.is_finite() => Ok(number),
+            _ => Err(get_not_a_phase_sum(span)),
+        }
     }
 
     /// Declares a `float` or an `angle` of a phase that is read later, and says whether the
@@ -226,6 +239,14 @@ impl Converter<'_> {
         }
         Ok(deferred)
     }
+}
+
+/// The error of a sum with a phase that is read later in it that is not one of phases times
+/// numbers.
+fn get_not_a_phase_sum(span: Span) -> Error {
+    let message = "a 'get_phase' that is read when the schedule is compiled is added to, taken \
+                   from, and multiplied and divided by known numbers";
+    get_error(ErrorKind::Unsupported, span, message)
 }
 
 /// The clocks that the gates of a schedule that are left to the device may shift or reset.

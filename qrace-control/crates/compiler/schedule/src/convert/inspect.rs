@@ -16,8 +16,8 @@ use std::collections::BTreeMap;
 
 use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    self, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Operand, Program, Span,
-    Statement, StatementKind,
+    self, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, Operand,
+    Program, Span, Statement, StatementKind,
 };
 use rfqontrol_qasm::{get_highest_hardware_qubit, parse};
 use serde::Serialize;
@@ -77,6 +77,8 @@ pub struct ExternSummary {
     pub argument_count: u64,
 }
 
+/// What has been read so far of a program and its files.
+// `'a`: the files are borrowed from the caller rather than copied.
 struct Inspection<'a> {
     includes: &'a BTreeMap<String, String>,
     /// The files that are included, parsed.
@@ -122,7 +124,7 @@ pub fn inspect_program(
     Ok(inspection.summary)
 }
 
-impl Inspection<'_> {
+impl<'a> Inspection<'a> {
     /// Reads the text of a program or of a file, and the tree it was parsed into.
     fn add_tree(&mut self, text: &str, tree: &Program) -> Result<()> {
         let highest = get_highest_hardware_qubit(text)?;
@@ -133,6 +135,7 @@ impl Inspection<'_> {
         result
     }
 
+    /// Reads the statements of a block, which is a level further in.
     fn add_block(&mut self, statements: &[Statement]) -> Result<()> {
         let Some(first) = statements.first() else {
             return Ok(());
@@ -150,6 +153,7 @@ impl Inspection<'_> {
         result
     }
 
+    /// Reads statements one after the other.
     fn add_statements(&mut self, statements: &[Statement]) -> Result<()> {
         for statement in statements {
             self.add_statement(statement)?;
@@ -157,6 +161,7 @@ impl Inspection<'_> {
         Ok(())
     }
 
+    /// Reads the body of a `cal` or of a `defcal` on those qubits.
     fn add_calibration(&mut self, qubits: Vec<String>, body: &[Statement]) -> Result<()> {
         let outer = self.calibration.replace(qubits);
         let result = self.add_block(body);
@@ -164,6 +169,7 @@ impl Inspection<'_> {
         result
     }
 
+    /// Notes a frame, unless it was named before.
     fn add_frame(&mut self, name: &str) {
         if !self.summary.frames.iter().any(|frame| frame == name) {
             self.summary.frames.push(name.to_owned());
@@ -216,28 +222,33 @@ impl Inspection<'_> {
                 qubits: operands, ..
             }
             | StatementKind::QuantumBarrier { qubits: operands } => {
-                for operand in operands {
-                    let Operand::Identifier(identifier) = operand else {
-                        continue;
-                    };
-                    let name = &identifier.name;
-                    let is_qubit = name.starts_with('$')
-                        || qubits.contains(name)
-                        || (self.summary.qubit_registers.iter())
-                            .any(|register| register.name == *name);
-                    if !is_qubit {
-                        self.add_frame(name);
-                    }
-                }
+                self.add_frame_operands(operands, &qubits);
             }
             _ => {}
         }
     }
 
+    /// The operands of a `delay` or a `barrier` of a calibration that are no qubits.
+    fn add_frame_operands(&mut self, operands: &[Operand], qubits: &[String]) {
+        for operand in operands {
+            let Operand::Identifier(identifier) = operand else {
+                continue;
+            };
+            let name = &identifier.name;
+            let is_qubit = name.starts_with('$')
+                || qubits.contains(name)
+                || (self.summary.qubit_registers.iter()).any(|register| register.name == *name);
+            if !is_qubit {
+                self.add_frame(name);
+            }
+        }
+    }
+
+    /// Notes what a statement declares, and reads what is inside it.
     fn add_statement(&mut self, statement: &Statement) -> Result<()> {
         self.add_frames(&statement.kind);
         match &statement.kind {
-            StatementKind::Include { filename } => self.add_include(statement, filename)?,
+            StatementKind::Include { filename } => self.add_include(statement.span, filename)?,
             StatementKind::QubitDeclaration { qubit, size } => {
                 let register = self.get_register(&qubit.name, size.as_ref())?;
                 self.summary.qubit_registers.push(register);
@@ -256,14 +267,7 @@ impl Inspection<'_> {
                 classical_type,
                 identifier,
                 init_expression: ast::Value::Expression(value),
-            } => {
-                // One that cannot be worked out matters only if a size is written with it,
-                // which then fails.
-                let added = (self.constants).add_constant(classical_type, identifier, value);
-                if let Err(error) = added {
-                    self.failed.insert(identifier.name.clone(), error);
-                }
-            }
+            } => self.add_constant(classical_type, identifier, value),
             StatementKind::ExternDeclaration {
                 name, arguments, ..
             } => self.summary.externs.push(ExternSummary {
@@ -277,14 +281,8 @@ impl Inspection<'_> {
                 return_type,
                 body,
             } => {
-                self.summary.calibrations.push(CalibrationSummary {
-                    name: name.name.clone(),
-                    qubits: qubits.iter().map(|qubit| qubit.name.clone()).collect(),
-                    argument_count: arguments.len() as u64,
-                    has_result: return_type.is_some(),
-                });
-                let qubits = qubits.iter().map(|qubit| qubit.name.clone()).collect();
-                self.add_calibration(qubits, body)?;
+                self.add_defcal_summary(name, qubits, arguments.len(), return_type.is_some());
+                self.add_calibration(get_names(qubits), body)?;
             }
             StatementKind::CalibrationStatement { body } => {
                 self.add_calibration(Vec::new(), body)?;
@@ -315,38 +313,84 @@ impl Inspection<'_> {
         Ok(())
     }
 
-    fn add_include(&mut self, statement: &Statement, filename: &str) -> Result<()> {
+    /// Notes a `const`, for the sizes that are written with it.
+    fn add_constant(
+        &mut self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        value: &Expression,
+    ) {
+        // One that cannot be worked out matters only if a size is written with it, which
+        // then fails.
+        let added = (self.constants).add_constant(classical_type, identifier, value);
+        if let Err(error) = added {
+            self.failed.insert(identifier.name.clone(), error);
+        }
+    }
+
+    /// Notes what a `defcal` is defined as.
+    fn add_defcal_summary(
+        &mut self,
+        name: &Identifier,
+        qubits: &[Identifier],
+        argument_count: usize,
+        has_result: bool,
+    ) {
+        self.summary.calibrations.push(CalibrationSummary {
+            name: name.name.clone(),
+            qubits: get_names(qubits),
+            argument_count: argument_count as u64,
+            has_result,
+        });
+    }
+
+    /// Reads a file that is included at `span`.
+    fn add_include(&mut self, span: Span, filename: &str) -> Result<()> {
         if GATE_LIBRARIES.contains(&filename) {
             return Ok(());
         }
-        let span = statement.span;
-        let invalid = |message: String| get_error(ErrorKind::InvalidInput, span, &message);
-        let Some(text) = self.includes.get(filename) else {
-            let detail = Detail::MissingInclude {
-                file: filename.to_owned(),
-            };
-            return Err(invalid(format!(
-                "the file '{filename}' is included and was not given: the files of a program \
-                 are given with it, by name"
-            ))
-            .with_detail(detail));
-        };
-        if self.included.iter().any(|open| open == filename) || self.included.len() >= MAX_DEPTH {
-            return Err(invalid(format!(
-                "the file '{filename}' is included from inside itself, or too deep"
-            )));
-        }
-        if self.levels >= MAX_LEVELS {
-            return Err(get_too_deep(span));
-        }
+        let text = self.get_included_text(span, filename)?;
+        self.check_can_include(span, filename)?;
         self.levels += 1;
         self.included.push(filename.to_owned());
-        let result = get_tree(&self.trees, filename).and_then(|tree| self.add_tree(text, &tree));
+        let result = match get_tree(&self.trees, filename) {
+            Ok(tree) => self.add_tree(text, &tree),
+            Err(error) => Err(error),
+        };
         self.levels -= 1;
         self.included.pop();
         result.map_err(|error: Error| get_error_in_file(error, Some(filename), span))
     }
 
+    /// The text of a file that is included, which the caller has to have given.
+    fn get_included_text(&self, span: Span, filename: &str) -> Result<&'a String> {
+        if let Some(text) = self.includes.get(filename) {
+            return Ok(text);
+        }
+        let message = format!(
+            "the file '{filename}' is included and was not given: the files of a program are \
+             given with it, by name"
+        );
+        let detail = Detail::MissingInclude {
+            file: filename.to_owned(),
+        };
+        Err(get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail))
+    }
+
+    /// Refuses a file that is included from inside itself, or too deep.
+    fn check_can_include(&self, span: Span, filename: &str) -> Result<()> {
+        if self.included.iter().any(|open| open == filename) || self.included.len() >= MAX_DEPTH {
+            let message =
+                format!("the file '{filename}' is included from inside itself, or too deep");
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        if self.levels >= MAX_LEVELS {
+            return Err(get_too_deep(span));
+        }
+        Ok(())
+    }
+
+    /// Notes a declaration of bits; one of another type declares no register.
     fn add_bits(&mut self, classical_type: &ClassicalType, name: &str) -> Result<()> {
         if let ClassicalTypeKind::BitType { size } = &classical_type.kind {
             let register = self.get_register(name, size.as_deref())?;
@@ -358,34 +402,25 @@ impl Inspection<'_> {
     /// What a size comes to: one written with a constant that could not be worked out
     /// fails as the constant did.
     fn get_size_value(&self, expression: &Expression) -> Result<Value> {
-        let value = self.constants.get_value(expression);
-        value.map_err(|error| match error.detail.as_deref() {
-            Some(Detail::UnknownValue { name, .. }) => {
-                self.failed.get(name).cloned().unwrap_or(error)
-            }
-            _ => error,
-        })
+        let error = match self.constants.get_value(expression) {
+            Ok(value) => return Ok(value),
+            Err(error) => error,
+        };
+        if let Some(Detail::UnknownValue { name, .. }) = error.detail.as_deref()
+            && let Some(failed) = self.failed.get(name)
+        {
+            return Err(failed.clone());
+        }
+        Err(error)
     }
 
+    /// A register of the name and of the size written, if one is.
     fn get_register(&self, name: &str, size: Option<&Expression>) -> Result<RegisterSummary> {
         let size = match size {
             None => 1,
             Some(expression) => match self.get_size_value(expression)? {
                 Value::Integer(size) if size >= 0 => size.unsigned_abs(),
-                _ => {
-                    let message = format!("the size of '{name}' is a whole number, 0 or more");
-                    let detail = Detail::RegisterSize {
-                        name: name.to_owned(),
-                        // The span of a size is from its bracket.
-                        written: get_written(&self.text, expression.span)
-                            .trim_start_matches('[')
-                            .trim_end_matches(']')
-                            .trim()
-                            .to_owned(),
-                    };
-                    let error = get_error(ErrorKind::InvalidInput, expression.span, &message);
-                    return Err(error.with_detail(detail));
-                }
+                _ => return Err(self.get_size_error(name, expression.span)),
             },
         };
         Ok(RegisterSummary {
@@ -394,17 +429,39 @@ impl Inspection<'_> {
             is_global: self.depth == 0,
         })
     }
+
+    /// The error of a register whose size, written at `span`, is no whole number.
+    fn get_size_error(&self, name: &str, span: Span) -> Error {
+        let message = format!("the size of '{name}' is a whole number, 0 or more");
+        // The span of a size is from its bracket.
+        let written = get_written(&self.text, span);
+        let written = written
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .trim()
+            .to_owned();
+        let detail = Detail::RegisterSize {
+            name: name.to_owned(),
+            written,
+        };
+        get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail)
+    }
+}
+
+/// The names that are written, one for each identifier.
+fn get_names(identifiers: &[Identifier]) -> Vec<String> {
+    let names = identifiers.iter().map(|identifier| identifier.name.clone());
+    names.collect()
 }
 
 /// The text of a program that a span is of, from its first character to its last.
 fn get_written(text: &str, span: Span) -> String {
-    let lines = text.split('\n').enumerate();
-    let lines = lines.filter(|(line, _)| {
-        (span.start_line..=span.end_line).contains(&(u32::try_from(*line).unwrap_or(u32::MAX) + 1))
-    });
     let mut written = String::new();
-    for (line, content) in lines {
-        let line = u32::try_from(line).unwrap_or(u32::MAX) + 1;
+    for (index, content) in text.split('\n').enumerate() {
+        let line = u32::try_from(index).unwrap_or(u32::MAX) + 1;
+        if !(span.start_line..=span.end_line).contains(&line) {
+            continue;
+        }
         let from = if line == span.start_line {
             span.start_column as usize
         } else {

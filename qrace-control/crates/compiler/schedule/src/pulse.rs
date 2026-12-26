@@ -422,14 +422,209 @@ impl fmt::Display for Interpolation {
 
 /// The name of a number of an operation that is infinite or not a number, if it has one.
 pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'static str> {
+    if let PulseOperation::SteppedOperation { step, operation } = operation {
+        if let Some(field) = get_number_not_finite(operation) {
+            return Some(field);
+        }
+        return (!step.is_finite()).then_some("step");
+    }
+    for (name, is_finite) in get_finite_numbers(operation) {
+        if !is_finite {
+            return Some(name);
+        }
+    }
+    None
+}
+
+/// The pulse of a waveform that has a sample for each nanosecond.
+pub(crate) fn get_numerical_pulse(
+    mut samples: Vec<Complex64>,
+    port: String,
+    clock: String,
+) -> PulseOperation {
+    // A numerical pulse is a line through its points: one more point, with the last value
+    // again, keeps the last sample for its whole nanosecond.
+    samples.extend(samples.last().copied());
+    // Divided, not multiplied by 1e-9: 3 ns is then the number written 3e-9.
+    let times = (0..samples.len()).map(|index| index as f64 / 1e9);
+    PulseOperation::NumericalPulse {
+        t_samples: times.collect(),
+        samples,
+        port,
+        clock,
+        amplitude: Complex64::new(1.0, 0.0),
+        interpolation: Interpolation::Linear,
+        phase: 0.0,
+    }
+}
+
+/// What is wrong with the window of an operation that counts triggers, records their times or
+/// holds a marker high, if anything is.
+pub(crate) fn get_window_fault(operation: &PulseOperation) -> Option<String> {
+    // `?` gives back `None` here for an operation that has no window.
+    let (start, end) = get_fine_delays(operation)?;
+    for (name, delay) in [("fine_start_delay", start), ("fine_end_delay", end)] {
+        if delay < 0.0 {
+            return Some(format!("has a '{name}' of {delay} s; it is zero or more"));
+        }
+    }
+    get_time_ref_fault(operation)
+}
+
+/// Seconds an operation lasts. Zero for those that happen at an instant.
+pub fn get_duration(operation: &PulseOperation) -> f64 {
+    match operation {
+        PulseOperation::IdlePulse { duration }
+        | PulseOperation::SquarePulse { duration, .. }
+        | PulseOperation::DragPulse { duration, .. }
+        | PulseOperation::GaussPulse { duration, .. }
+        | PulseOperation::RampPulse { duration, .. }
+        | PulseOperation::SoftSquarePulse { duration, .. }
+        | PulseOperation::ThresholdedIqIntegration { duration, .. }
+        | PulseOperation::Trace { duration, .. }
+        | PulseOperation::TriggerCount { duration, .. }
+        | PulseOperation::TriggerCountDistribution { duration, .. }
+        | PulseOperation::ThresholdedTriggerCount { duration, .. }
+        | PulseOperation::Timetag { duration, .. }
+        | PulseOperation::TimetagTrace { duration, .. }
+        | PulseOperation::MarkerPulse { duration, .. }
+        | PulseOperation::ConditionalOperation { duration, .. } => *duration,
+        PulseOperation::LoopOperation {
+            repetitions,
+            pass_duration,
+            operations,
+        } => get_loop_duration(*pass_duration, get_stretch(operations), *repetitions),
+        PulseOperation::SteppedOperation { operation, .. } => get_duration(operation),
+        PulseOperation::NumericalPulse { t_samples, .. } => {
+            match (t_samples.first(), t_samples.last()) {
+                (Some(first), Some(last)) => last - first,
+                _ => 0.0,
+            }
+        }
+        PulseOperation::IqIntegration {
+            duration,
+            weights_a,
+            ..
+        } => match (duration, weights_a) {
+            (Some(duration), _) => *duration,
+            // A weight for each nanosecond.
+            (None, Some(weights)) => weights.len() as f64 * 1e-9,
+            (None, None) => 0.0,
+        },
+        PulseOperation::VoltageOffset { .. }
+        | PulseOperation::ShiftClockPhase { .. }
+        | PulseOperation::SetClockPhase { .. }
+        | PulseOperation::ResetClockPhase { .. }
+        | PulseOperation::Timestamp { .. }
+        | PulseOperation::SetClockFrequency { .. } => 0.0,
+    }
+}
+
+/// The port an operation plays on or acquires from, if it has one.
+pub fn get_port(operation: &PulseOperation) -> Option<&str> {
+    match operation {
+        PulseOperation::SteppedOperation { operation, .. } => get_port(operation),
+        PulseOperation::SquarePulse { port, .. }
+        | PulseOperation::DragPulse { port, .. }
+        | PulseOperation::GaussPulse { port, .. }
+        | PulseOperation::RampPulse { port, .. }
+        | PulseOperation::SoftSquarePulse { port, .. }
+        | PulseOperation::NumericalPulse { port, .. }
+        | PulseOperation::VoltageOffset { port, .. }
+        | PulseOperation::IqIntegration { port, .. }
+        | PulseOperation::ThresholdedIqIntegration { port, .. }
+        | PulseOperation::Trace { port, .. }
+        | PulseOperation::TriggerCount { port, .. }
+        | PulseOperation::TriggerCountDistribution { port, .. }
+        | PulseOperation::ThresholdedTriggerCount { port, .. }
+        | PulseOperation::Timetag { port, .. }
+        | PulseOperation::TimetagTrace { port, .. }
+        | PulseOperation::Timestamp { port, .. }
+        | PulseOperation::MarkerPulse { port, .. } => Some(port),
+        PulseOperation::IdlePulse { .. }
+        | PulseOperation::ShiftClockPhase { .. }
+        | PulseOperation::SetClockPhase { .. }
+        | PulseOperation::ResetClockPhase { .. }
+        | PulseOperation::SetClockFrequency { .. }
+        | PulseOperation::ConditionalOperation { .. }
+        | PulseOperation::LoopOperation { .. } => None,
+    }
+}
+
+/// The clock an operation is on, if it has one.
+pub fn get_clock(operation: &PulseOperation) -> Option<&str> {
+    match operation {
+        PulseOperation::SteppedOperation { operation, .. } => get_clock(operation),
+        PulseOperation::SquarePulse { clock, .. }
+        | PulseOperation::DragPulse { clock, .. }
+        | PulseOperation::GaussPulse { clock, .. }
+        | PulseOperation::RampPulse { clock, .. }
+        | PulseOperation::SoftSquarePulse { clock, .. }
+        | PulseOperation::NumericalPulse { clock, .. }
+        | PulseOperation::VoltageOffset { clock, .. }
+        | PulseOperation::ShiftClockPhase { clock, .. }
+        | PulseOperation::SetClockPhase { clock, .. }
+        | PulseOperation::ResetClockPhase { clock }
+        | PulseOperation::SetClockFrequency { clock, .. }
+        | PulseOperation::IqIntegration { clock, .. }
+        | PulseOperation::ThresholdedIqIntegration { clock, .. }
+        | PulseOperation::Trace { clock, .. }
+        | PulseOperation::TriggerCount { clock, .. }
+        | PulseOperation::TriggerCountDistribution { clock, .. }
+        | PulseOperation::ThresholdedTriggerCount { clock, .. }
+        | PulseOperation::Timetag { clock, .. }
+        | PulseOperation::TimetagTrace { clock, .. }
+        | PulseOperation::Timestamp { clock, .. }
+        | PulseOperation::MarkerPulse { clock, .. } => Some(clock),
+        PulseOperation::IdlePulse { .. }
+        | PulseOperation::ConditionalOperation { .. }
+        | PulseOperation::LoopOperation { .. } => None,
+    }
+}
+
+/// The label results of an acquisition are returned under, if the operation is one.
+pub fn get_acq_label(operation: &PulseOperation) -> Option<&str> {
+    match operation {
+        PulseOperation::IqIntegration { acq_label, .. }
+        | PulseOperation::ThresholdedIqIntegration { acq_label, .. }
+        | PulseOperation::Trace { acq_label, .. }
+        | PulseOperation::TriggerCount { acq_label, .. }
+        | PulseOperation::TriggerCountDistribution { acq_label, .. }
+        | PulseOperation::ThresholdedTriggerCount { acq_label, .. }
+        | PulseOperation::Timetag { acq_label, .. }
+        | PulseOperation::TimetagTrace { acq_label, .. } => Some(acq_label),
+        _ => None,
+    }
+}
+
+pub fn is_acquisition(operation: &PulseOperation) -> bool {
+    get_acq_label(operation).is_some()
+}
+
+/// The name an acquisition sends its result under to a `ConditionalOperation`, if it does.
+pub fn get_feedback_trigger_label(operation: &PulseOperation) -> Option<&str> {
+    match operation {
+        PulseOperation::ThresholdedIqIntegration {
+            feedback_trigger_label,
+            ..
+        }
+        | PulseOperation::ThresholdedTriggerCount {
+            feedback_trigger_label,
+            ..
+        } => feedback_trigger_label.as_deref(),
+        _ => None,
+    }
+}
+
+/// Each number of an operation, by name, and whether it is finite. Those of a
+/// `SteppedOperation` are not among them.
+fn get_finite_numbers(operation: &PulseOperation) -> Vec<(&'static str, bool)> {
     let is_complex = |value: &Complex64| value.re.is_finite() && value.im.is_finite();
     let is_real = |value: &f64| value.is_finite();
     let is_optional = |value: &Option<f64>| value.is_none_or(f64::is_finite);
+    // `flatten` goes through the values that are there, none if there is no list.
     let are_real = |values: &Option<Vec<f64>>| values.iter().flatten().all(is_real);
-    let numbers: Vec<(&'static str, bool)> = match operation {
-        PulseOperation::SteppedOperation { step, operation } => {
-            return get_number_not_finite(operation).or((!step.is_finite()).then_some("step"));
-        }
+    match operation {
         PulseOperation::IdlePulse { duration }
         | PulseOperation::Trace { duration, .. }
         | PulseOperation::ThresholdedTriggerCount { duration, .. }
@@ -549,7 +744,9 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
             vec![("phase_shift", is_real(phase_shift))]
         }
         PulseOperation::SetClockPhase { phase, .. } => vec![("phase", is_real(phase))],
-        PulseOperation::ResetClockPhase { .. } | PulseOperation::Timestamp { .. } => Vec::new(),
+        PulseOperation::ResetClockPhase { .. }
+        | PulseOperation::Timestamp { .. }
+        | PulseOperation::SteppedOperation { .. } => Vec::new(),
         PulseOperation::SetClockFrequency { frequency, .. } => {
             vec![("frequency", is_optional(frequency))]
         }
@@ -573,176 +770,64 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
             ("acq_rotation", is_real(acq_rotation)),
             ("acq_threshold", is_real(acq_threshold)),
         ],
+    }
+}
+
+/// The delays by which the window of an operation opens and closes late, if it has a window.
+fn get_fine_delays(operation: &PulseOperation) -> Option<(f64, f64)> {
+    match operation {
+        PulseOperation::TriggerCount {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::TriggerCountDistribution {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::Timetag {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::TimetagTrace {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        }
+        | PulseOperation::MarkerPulse {
+            fine_start_delay,
+            fine_end_delay,
+            ..
+        } => Some((*fine_start_delay, *fine_end_delay)),
+        _ => None,
+    }
+}
+
+/// What is wrong with what a time tag is counted from, if the operation records one.
+fn get_time_ref_fault(operation: &PulseOperation) -> Option<String> {
+    let (time_ref, time_ref_port) = match operation {
+        PulseOperation::Timetag {
+            time_ref,
+            time_ref_port,
+            ..
+        }
+        | PulseOperation::TimetagTrace {
+            time_ref,
+            time_ref_port,
+            ..
+        } => (*time_ref, time_ref_port),
+        _ => return None,
     };
-    let not_finite = numbers.iter().find(|(_, is_finite)| !is_finite)?;
-    Some(not_finite.0)
-}
-
-/// The pulse of a waveform that has a sample for each nanosecond.
-pub(crate) fn get_numerical_pulse(
-    mut samples: Vec<Complex64>,
-    port: String,
-    clock: String,
-) -> PulseOperation {
-    // A numerical pulse is a line through its points: one more point, with the last value
-    // again, keeps the last sample for its whole nanosecond.
-    samples.extend(samples.last().copied());
-    // Divided, not multiplied by 1e-9: 3 ns is then the number written 3e-9.
-    let times = (0..samples.len()).map(|index| index as f64 / 1e9);
-    PulseOperation::NumericalPulse {
-        t_samples: times.collect(),
-        samples,
-        port,
-        clock,
-        amplitude: Complex64::new(1.0, 0.0),
-        interpolation: Interpolation::Linear,
-        phase: 0.0,
-    }
-}
-
-/// Seconds an operation lasts. Zero for those that happen at an instant.
-pub fn get_duration(operation: &PulseOperation) -> f64 {
-    match operation {
-        PulseOperation::IdlePulse { duration }
-        | PulseOperation::SquarePulse { duration, .. }
-        | PulseOperation::DragPulse { duration, .. }
-        | PulseOperation::GaussPulse { duration, .. }
-        | PulseOperation::RampPulse { duration, .. }
-        | PulseOperation::SoftSquarePulse { duration, .. }
-        | PulseOperation::ThresholdedIqIntegration { duration, .. }
-        | PulseOperation::Trace { duration, .. }
-        | PulseOperation::TriggerCount { duration, .. }
-        | PulseOperation::TriggerCountDistribution { duration, .. }
-        | PulseOperation::ThresholdedTriggerCount { duration, .. }
-        | PulseOperation::Timetag { duration, .. }
-        | PulseOperation::TimetagTrace { duration, .. }
-        | PulseOperation::MarkerPulse { duration, .. }
-        | PulseOperation::ConditionalOperation { duration, .. } => *duration,
-        PulseOperation::LoopOperation {
-            repetitions,
-            pass_duration,
-            operations,
-        } => get_loop_duration(*pass_duration, get_stretch(operations), *repetitions),
-        PulseOperation::SteppedOperation { operation, .. } => get_duration(operation),
-        PulseOperation::NumericalPulse { t_samples, .. } => {
-            match (t_samples.first(), t_samples.last()) {
-                (Some(first), Some(last)) => last - first,
-                _ => 0.0,
-            }
-        }
-        PulseOperation::IqIntegration {
-            duration,
-            weights_a,
-            ..
-        } => duration
-            .or_else(|| {
-                weights_a
-                    .as_ref()
-                    .map(|weights| weights.len() as f64 * 1e-9)
-            })
-            .unwrap_or(0.0),
-        PulseOperation::VoltageOffset { .. }
-        | PulseOperation::ShiftClockPhase { .. }
-        | PulseOperation::SetClockPhase { .. }
-        | PulseOperation::ResetClockPhase { .. }
-        | PulseOperation::Timestamp { .. }
-        | PulseOperation::SetClockFrequency { .. } => 0.0,
-    }
-}
-
-/// The port an operation plays on or acquires from, if it has one.
-pub fn get_port(operation: &PulseOperation) -> Option<&str> {
-    match operation {
-        PulseOperation::SteppedOperation { operation, .. } => get_port(operation),
-        PulseOperation::SquarePulse { port, .. }
-        | PulseOperation::DragPulse { port, .. }
-        | PulseOperation::GaussPulse { port, .. }
-        | PulseOperation::RampPulse { port, .. }
-        | PulseOperation::SoftSquarePulse { port, .. }
-        | PulseOperation::NumericalPulse { port, .. }
-        | PulseOperation::VoltageOffset { port, .. }
-        | PulseOperation::IqIntegration { port, .. }
-        | PulseOperation::ThresholdedIqIntegration { port, .. }
-        | PulseOperation::Trace { port, .. }
-        | PulseOperation::TriggerCount { port, .. }
-        | PulseOperation::TriggerCountDistribution { port, .. }
-        | PulseOperation::ThresholdedTriggerCount { port, .. }
-        | PulseOperation::Timetag { port, .. }
-        | PulseOperation::TimetagTrace { port, .. }
-        | PulseOperation::Timestamp { port, .. }
-        | PulseOperation::MarkerPulse { port, .. } => Some(port),
-        PulseOperation::IdlePulse { .. }
-        | PulseOperation::ShiftClockPhase { .. }
-        | PulseOperation::SetClockPhase { .. }
-        | PulseOperation::ResetClockPhase { .. }
-        | PulseOperation::SetClockFrequency { .. }
-        | PulseOperation::ConditionalOperation { .. }
-        | PulseOperation::LoopOperation { .. } => None,
-    }
-}
-
-/// The clock an operation is on, if it has one.
-pub fn get_clock(operation: &PulseOperation) -> Option<&str> {
-    match operation {
-        PulseOperation::SteppedOperation { operation, .. } => get_clock(operation),
-        PulseOperation::SquarePulse { clock, .. }
-        | PulseOperation::DragPulse { clock, .. }
-        | PulseOperation::GaussPulse { clock, .. }
-        | PulseOperation::RampPulse { clock, .. }
-        | PulseOperation::SoftSquarePulse { clock, .. }
-        | PulseOperation::NumericalPulse { clock, .. }
-        | PulseOperation::VoltageOffset { clock, .. }
-        | PulseOperation::ShiftClockPhase { clock, .. }
-        | PulseOperation::SetClockPhase { clock, .. }
-        | PulseOperation::ResetClockPhase { clock }
-        | PulseOperation::SetClockFrequency { clock, .. }
-        | PulseOperation::IqIntegration { clock, .. }
-        | PulseOperation::ThresholdedIqIntegration { clock, .. }
-        | PulseOperation::Trace { clock, .. }
-        | PulseOperation::TriggerCount { clock, .. }
-        | PulseOperation::TriggerCountDistribution { clock, .. }
-        | PulseOperation::ThresholdedTriggerCount { clock, .. }
-        | PulseOperation::Timetag { clock, .. }
-        | PulseOperation::TimetagTrace { clock, .. }
-        | PulseOperation::Timestamp { clock, .. }
-        | PulseOperation::MarkerPulse { clock, .. } => Some(clock),
-        PulseOperation::IdlePulse { .. }
-        | PulseOperation::ConditionalOperation { .. }
-        | PulseOperation::LoopOperation { .. } => None,
-    }
-}
-
-/// The label results of an acquisition are returned under, if the operation is one.
-pub fn get_acq_label(operation: &PulseOperation) -> Option<&str> {
-    match operation {
-        PulseOperation::IqIntegration { acq_label, .. }
-        | PulseOperation::ThresholdedIqIntegration { acq_label, .. }
-        | PulseOperation::Trace { acq_label, .. }
-        | PulseOperation::TriggerCount { acq_label, .. }
-        | PulseOperation::TriggerCountDistribution { acq_label, .. }
-        | PulseOperation::ThresholdedTriggerCount { acq_label, .. }
-        | PulseOperation::Timetag { acq_label, .. }
-        | PulseOperation::TimetagTrace { acq_label, .. } => Some(acq_label),
-        _ => None,
-    }
-}
-
-pub fn is_acquisition(operation: &PulseOperation) -> bool {
-    get_acq_label(operation).is_some()
-}
-
-/// The name an acquisition sends its result under to a `ConditionalOperation`, if it does.
-pub fn get_feedback_trigger_label(operation: &PulseOperation) -> Option<&str> {
-    match operation {
-        PulseOperation::ThresholdedIqIntegration {
-            feedback_trigger_label,
-            ..
-        }
-        | PulseOperation::ThresholdedTriggerCount {
-            feedback_trigger_label,
-            ..
-        } => feedback_trigger_label.as_deref(),
-        _ => None,
+    match (time_ref, time_ref_port) {
+        (TimeRef::Port, None) => Some(
+            "has the 'time_ref' port and no 'time_ref_port' to count its times from".to_owned(),
+        ),
+        (TimeRef::Port, Some(_)) | (_, None) => None,
+        (_, Some(port)) => Some(format!(
+            "has the 'time_ref_port' '{port}', which is read only with the 'time_ref' port"
+        )),
     }
 }
 
@@ -768,66 +853,6 @@ fn get_digital_clock() -> String {
 )]
 fn is_zero(value: &f64) -> bool {
     *value == 0.0
-}
-
-/// What is wrong with the window of an operation that counts triggers, records their times or
-/// holds a marker high, if anything is.
-pub(crate) fn get_window_fault(operation: &PulseOperation) -> Option<String> {
-    let (start, end) = match operation {
-        PulseOperation::TriggerCount {
-            fine_start_delay,
-            fine_end_delay,
-            ..
-        }
-        | PulseOperation::TriggerCountDistribution {
-            fine_start_delay,
-            fine_end_delay,
-            ..
-        }
-        | PulseOperation::Timetag {
-            fine_start_delay,
-            fine_end_delay,
-            ..
-        }
-        | PulseOperation::TimetagTrace {
-            fine_start_delay,
-            fine_end_delay,
-            ..
-        }
-        | PulseOperation::MarkerPulse {
-            fine_start_delay,
-            fine_end_delay,
-            ..
-        } => (*fine_start_delay, *fine_end_delay),
-        _ => return None,
-    };
-    for (name, delay) in [("fine_start_delay", start), ("fine_end_delay", end)] {
-        if delay < 0.0 {
-            return Some(format!("has a '{name}' of {delay} s; it is zero or more"));
-        }
-    }
-    let (time_ref, time_ref_port) = match operation {
-        PulseOperation::Timetag {
-            time_ref,
-            time_ref_port,
-            ..
-        }
-        | PulseOperation::TimetagTrace {
-            time_ref,
-            time_ref_port,
-            ..
-        } => (*time_ref, time_ref_port),
-        _ => return None,
-    };
-    match (time_ref, time_ref_port) {
-        (TimeRef::Port, None) => Some(
-            "has the 'time_ref' port and no 'time_ref_port' to count its times from".to_owned(),
-        ),
-        (TimeRef::Port, Some(_)) | (_, None) => None,
-        (_, Some(port)) => Some(format!(
-            "has the 'time_ref_port' '{port}', which is read only with the 'time_ref' port"
-        )),
-    }
 }
 
 /// The name of an operation that counts triggers or records their times, if it is one: an

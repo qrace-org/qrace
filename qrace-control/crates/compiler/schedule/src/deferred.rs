@@ -82,19 +82,6 @@ impl DeferredOperation {
 
     /// What is wrong with the operation, as the end of a sentence that starts with what it is.
     pub(crate) fn check(&self) -> Result<(), String> {
-        let check_name = |what: &str, name: &str| {
-            if name.is_empty() {
-                Err(format!("has an empty {what}"))
-            } else {
-                Ok(())
-            }
-        };
-        let check_terms = |value: f64, terms: &BTreeMap<String, f64>| {
-            if !value.is_finite() || terms.values().any(|factor| !factor.is_finite()) {
-                return Err("has a value or a factor that is not a number".to_owned());
-            }
-            terms.keys().try_for_each(|name| check_name("name", name))
-        };
         match self {
             Self::StretchDelay {
                 duration,
@@ -110,8 +97,8 @@ impl DeferredOperation {
             }
             Self::Synchronize {} => Ok(()),
             Self::ReadClockPhase { clock, reading } => {
-                check_name("clock", clock)?;
-                check_name("reading", reading)
+                check_is_named("clock", clock)?;
+                check_is_named("reading", reading)
             }
             Self::ShiftClockPhaseByReadings {
                 clock,
@@ -123,9 +110,28 @@ impl DeferredOperation {
                 phase,
                 readings,
             } => {
-                check_name("clock", clock)?;
+                check_is_named("clock", clock)?;
                 check_terms(*phase, readings)
             }
         }
     }
+}
+
+/// Checks that the name of a `what` is not empty.
+fn check_is_named(what: &str, name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        return Err(format!("has an empty {what}"));
+    }
+    Ok(())
+}
+
+/// Checks a value and the factors added to it, and the names they are factors of.
+fn check_terms(value: f64, terms: &BTreeMap<String, f64>) -> Result<(), String> {
+    if !value.is_finite() || terms.values().any(|factor| !factor.is_finite()) {
+        return Err("has a value or a factor that is not a number".to_owned());
+    }
+    for name in terms.keys() {
+        check_is_named("name", name)?;
+    }
+    Ok(())
 }

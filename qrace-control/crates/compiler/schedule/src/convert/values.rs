@@ -13,6 +13,10 @@
 //! The values of a program: what its constants and variables are, and what an expression of
 //! them comes to.
 
+mod arrays;
+mod evaluate;
+mod operators;
+
 use std::collections::BTreeMap;
 
 use rfqontrol_error::{Detail, Error, ErrorKind, Result};
@@ -21,17 +25,10 @@ use rfqontrol_qasm::ast::{
     IndexElement, IndexItem, IndexedIdentifier, Span,
 };
 
+use self::evaluate::{get_built_in, get_input_value};
 use super::get_error;
 use super::options::Input;
 use super::timing::Linear;
-
-/// The most bits a whole number has.
-const MAX_WIDTH: u32 = 64;
-mod arrays;
-mod evaluate;
-mod operators;
-
-use self::evaluate::{get_built_in, get_input_value};
 pub(crate) use arrays::Array;
 pub(super) use operators::{
     get_binary, get_function, get_kind_name, get_operator, get_typed, get_unary,
@@ -39,12 +36,18 @@ pub(super) use operators::{
 pub(crate) use operators::{get_bit, is_function};
 use operators::{get_real, get_type_name};
 
+/// The most bits a whole number has.
+const MAX_WIDTH: u32 = 64;
 /// The functions of OpenPulse that read what a frame is at.
 pub(crate) const FRAME_READS: &[&str] = &["get_phase", "get_frequency", "get_scale"];
 /// 2^63: a float below it, and not below its negative, is in the range of an i64.
 const WHOLE_LIMIT: f64 = 9_223_372_036_854_775_808.0;
 /// The types a constant or a variable has.
 const TYPES: &str = "a float, an angle, an int, a uint, a bool or a duration";
+/// What a phase that is read as the schedule is compiled can be used in.
+const PHASE_USES: &str = "it is what 'shift_phase' and 'set_phase' take, added to and \
+                          multiplied by known numbers, and a 'float' or an 'angle' declared \
+                          from it for them";
 
 /// What an expression comes to.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -58,11 +61,6 @@ pub(crate) enum Value {
     Bit(bool),
 }
 
-/// What a phase that is read as the schedule is compiled can be used in.
-const PHASE_USES: &str = "it is what 'shift_phase' and 'set_phase' take, added to and \
-                          multiplied by known numbers, and a 'float' or an 'angle' declared \
-                          from it for them";
-
 /// A phase that has in it what is read as the schedule is compiled: `radians`, and each
 /// reading times its factor.
 #[derive(Debug, Clone, Default)]
@@ -72,6 +70,7 @@ pub(crate) struct PhaseSum {
 }
 
 impl PhaseSum {
+    /// This phase with `factor` times another added to it.
     pub(crate) fn add(mut self, other: &Self, factor: f64) -> Self {
         self.radians += factor * other.radians;
         for (reading, times) in &other.readings {
@@ -80,6 +79,7 @@ impl PhaseSum {
         self
     }
 
+    /// This phase times `factor`.
     pub(crate) fn get_scaled(&self, factor: f64) -> Self {
         Self::default().add(self, factor)
     }
@@ -106,6 +106,7 @@ pub(super) enum Type {
     Bool,
 }
 
+/// What is known of a constant or a variable.
 #[derive(Debug, Clone, Copy)]
 struct Variable {
     kind: Type,
@@ -170,24 +171,31 @@ impl Default for Variables {
 impl Variables {
     /// Whether the block that is open, or the program if none is, declared the name.
     pub(crate) fn has(&self, name: &str) -> bool {
-        let is_array = self.arrays.last();
-        let is_variable = self.scopes.last();
-        is_variable.is_some_and(|scope| scope.contains_key(name))
-            || self
-                .stretchy
-                .last()
-                .is_some_and(|scope| scope.contains_key(name))
-            || self
-                .phases
-                .last()
-                .is_some_and(|scope| scope.contains_key(name))
-            || is_array.is_some_and(|arrays| arrays.contains_key(name))
+        let is_variable = self
+            .scopes
+            .last()
+            .is_some_and(|scope| scope.contains_key(name));
+        let is_stretchy = self
+            .stretchy
+            .last()
+            .is_some_and(|scope| scope.contains_key(name));
+        let is_phase = self
+            .phases
+            .last()
+            .is_some_and(|scope| scope.contains_key(name));
+        let is_array = self
+            .arrays
+            .last()
+            .is_some_and(|scope| scope.contains_key(name));
+        is_variable || is_stretchy || is_phase || is_array
     }
 
+    /// Whether a block is open.
     pub(crate) fn is_in_block(&self) -> bool {
         self.scopes.len() > 1
     }
 
+    /// Begins a block, whose names end with it.
     pub(crate) fn open_block(&mut self) {
         self.scopes.push(BTreeMap::new());
         self.arrays.push(BTreeMap::new());
@@ -195,6 +203,7 @@ impl Variables {
         self.phases.push(BTreeMap::new());
     }
 
+    /// Ends the block that is open, if one is.
     pub(crate) fn close_block(&mut self) {
         if self.is_in_block() {
             self.scopes.pop();
@@ -224,6 +233,7 @@ impl Variables {
         None
     }
 
+    /// Whether a name is of a duration with a stretch in it.
     pub(crate) fn has_stretchy(&self, name: &str) -> bool {
         self.get_stretchy(name).is_some()
     }
@@ -249,6 +259,7 @@ impl Variables {
         None
     }
 
+    /// Whether a name is of a phase that is read later.
     pub(crate) fn has_phase(&self, name: &str) -> bool {
         self.get_phase_variable(name).is_some()
     }
@@ -259,6 +270,7 @@ impl Variables {
         self.readings.push((span, reading));
     }
 
+    /// The reading that the `get_phase` at `span` is read under, if it is read later.
     pub(crate) fn get_reading(&self, span: Span) -> Option<&str> {
         let reading = self.readings.iter().find(|(read, _)| *read == span);
         reading.map(|(_, name)| name.as_str())
@@ -449,6 +461,7 @@ impl Variables {
         })
     }
 
+    /// Adds a constant or a variable to the innermost scope.
     fn add(
         &mut self,
         kind: Type,
@@ -460,10 +473,7 @@ impl Variables {
         let name = &identifier.name;
         Self::check_name(identifier)?;
         let value = match value {
-            Some(value) => Some(get_typed(kind, value, false).map_err(|fault| {
-                let message = format!("the value of the {what} '{name}' {fault}");
-                get_error(ErrorKind::InvalidInput, identifier.span, &message)
-            })?),
+            Some(value) => Some(get_declared_value(kind, identifier, value, what)?),
             None => None,
         };
         let variable = Variable {
@@ -518,9 +528,7 @@ impl Variables {
             let message = format!("the value that '{name}' is given {fault}");
             invalid(&message)
         })?;
-        // The innermost one of the name is the one that is seen.
-        let scopes = self.scopes.iter_mut().rev();
-        if let Some(variable) = scopes.filter_map(|scope| scope.get_mut(name)).next() {
+        if let Some(variable) = self.get_innermost_mut(name) {
             variable.value = Some(value);
             variable.computed = None;
         }
@@ -541,8 +549,7 @@ impl Variables {
 
     /// Gives a variable a value that is worked out from what is measured, at `node`.
     pub(super) fn set_computed(&mut self, name: &str, node: usize) {
-        let scopes = self.scopes.iter_mut().rev();
-        if let Some(variable) = scopes.filter_map(|scope| scope.get_mut(name)).next() {
+        if let Some(variable) = self.get_innermost_mut(name) {
             variable.value = None;
             variable.computed = Some(node);
         }
@@ -585,7 +592,8 @@ impl Variables {
 
     /// Whether a condition holds.
     pub(crate) fn get_condition(&self, expression: &Expression) -> Result<bool> {
-        self.get_value(expression)?.get_flag().ok_or_else(|| {
+        let value = self.get_value(expression)?;
+        value.get_flag().ok_or_else(|| {
             let message = "a condition is true or false; a number is compared, as in 'n != 0'";
             get_error(ErrorKind::InvalidInput, expression.span, message)
         })
@@ -623,20 +631,7 @@ impl Variables {
     fn get_as_bits(&self, span: Span, size: Option<&Expression>, value: Value) -> Result<Value> {
         let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let Some(size) = size else {
-            return match value {
-                Value::Bool(flag) | Value::Bit(flag) => Ok(Value::Bit(flag)),
-                Value::Integer(number @ 0..=1) => Ok(Value::Bit(number == 1)),
-                Value::Integer(number) => {
-                    Err(invalid(&format!("a bit is 0 or 1, and never {number}")))
-                }
-                _ => {
-                    let message = format!(
-                        "the value that is cast is {}, not a bit",
-                        get_kind_name(value)
-                    );
-                    Err(invalid(&message))
-                }
-            };
+            return get_cast_bit(span, value);
         };
         let width = self.get_width(Some(size))?;
         get_typed(Type::Uint(width), value, true).map_err(|fault| {
@@ -660,18 +655,7 @@ impl Variables {
             Type::Int(width) | Type::Uint(width) => width.unwrap_or(MAX_WIDTH),
             _ => return Ok(None),
         };
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let [IndexElement::Items(items)] = indexes else {
-            let message = format!("a bit of '{name}' has one index, as '{name}[0]' has");
-            return Err(invalid(&message));
-        };
-        let [IndexItem::Expression(index)] = items.as_slice() else {
-            let message = format!(
-                "several bits of '{name}' at once are not converted yet: a bit of it is \
-                 '{name}[0]'"
-            );
-            return Err(get_error(ErrorKind::Unsupported, span, &message));
-        };
+        let index = get_single_index(name, span, indexes)?;
         let number = self.get_integer(index)?;
         // A negative index counts from the end.
         let place = if number < 0 {
@@ -744,22 +728,12 @@ impl Variables {
             let message = format!("the value that a bit of '{name}' is given {fault}");
             invalid(&message)
         })?;
-        let mut bits = number.cast_unsigned() & !(1u64 << place);
-        bits |= u64::from(flag) << place;
-        // The highest bit of an int is its sign.
-        if let Type::Int(Some(width)) = variable.kind
-            && width < MAX_WIDTH
-            && bits >> (width - 1) & 1 == 1
-        {
-            bits |= u64::MAX << width;
-        }
-        let number = Value::Integer(bits.cast_signed());
+        let number = Value::Integer(with_bit(number, place, flag, variable.kind));
         let number = get_typed(variable.kind, number, false).map_err(|fault| {
             let message = format!("the value that '{name}' is given {fault}");
             invalid(&message)
         })?;
-        let scopes = self.scopes.iter_mut().rev();
-        if let Some(variable) = scopes.filter_map(|scope| scope.get_mut(name)).next() {
+        if let Some(variable) = self.get_innermost_mut(name) {
             variable.value = Some(number);
         }
         Ok(())
@@ -780,17 +754,29 @@ impl Variables {
         None
     }
 
-    /// The error for a name that is no constant or variable here.
+    /// The innermost constant or variable of a name, to be changed.
+    fn get_innermost_mut(&mut self, name: &str) -> Option<&mut Variable> {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(variable) = scope.get_mut(name) {
+                return Some(variable);
+            }
+        }
+        None
+    }
+
     /// The constant or the variable of a name, if it is seen here: a `cal` sees constants
     /// and what a `cal` declared.
     fn get_seen(&self, name: &str) -> Option<Variable> {
-        self.get(name)
-            .filter(|seen| match self.sees_only_constants {
-                true => seen.is_constant || seen.is_of_calibration,
-                false => !seen.is_of_calibration,
-            })
+        let variable = self.get(name)?;
+        let is_seen = if self.sees_only_constants {
+            variable.is_constant || variable.is_of_calibration
+        } else {
+            !variable.is_of_calibration
+        };
+        is_seen.then_some(variable)
     }
 
+    /// The error for a name that is no constant or variable here.
     fn get_unknown(&self, name: &str, span: Span) -> Error {
         if self.has_phase(name) {
             let message = format!(
@@ -808,20 +794,18 @@ impl Variables {
         let is_hidden =
             self.hidden.iter().any(|hidden| hidden == name) || self.is_array_hidden(name);
         if !is_hidden && self.get(name).is_none() && self.bits.iter().any(|bits| bits == name) {
-            let message = format!(
-                "a value from '{name}' is not converted yet: what is measured is not known \
-                 before the program is run"
-            );
-            let detail = Detail::MeasuredValue {
-                name: name.to_owned(),
-                gate: None,
-            };
-            return get_error(ErrorKind::Unsupported, span, &message).with_detail(detail);
+            return get_not_known(name, span);
         }
         if !is_hidden && self.has_array(name) {
             let message = format!("'{name}' is an array; an element of it is '{name}[0]'");
             return get_error(ErrorKind::InvalidInput, span, &message);
         }
+        self.get_undeclared(name, span, is_hidden)
+    }
+
+    /// The error for a name that nothing here is declared under: one that is declared
+    /// somewhere this cannot see, or one that is not declared.
+    fn get_undeclared(&self, name: &str, span: Span, is_hidden: bool) -> Error {
         let of_calibration = self.get(name).filter(|seen| seen.is_of_calibration);
         let is_of_calibration = (of_calibration.is_some() && !self.sees_only_constants)
             || self.is_array_of_calibration(name);
@@ -854,6 +838,7 @@ pub(crate) enum Number {
 }
 
 impl Number {
+    /// The number as a float.
     pub(crate) fn get_real(self) -> f64 {
         match self {
             Self::Integer(number) => number as f64,
@@ -862,6 +847,8 @@ impl Number {
     }
 }
 
+/// Why a value could not be worked out: the kind of the error and its message, for the caller
+/// to say where.
 pub(super) type Refusal = (ErrorKind, String);
 
 /// The error for a value that is worked out from what is measured, where it has to be known.
@@ -875,4 +862,68 @@ pub(super) fn get_not_known(name: &str, span: Span) -> Error {
         gate: None,
     };
     get_error(ErrorKind::Unsupported, span, &message).with_detail(detail)
+}
+
+/// The value a declaration of `what` is given, as the type it is declared with.
+fn get_declared_value(
+    kind: Type,
+    identifier: &Identifier,
+    value: Value,
+    what: &str,
+) -> Result<Value> {
+    get_typed(kind, value, false).map_err(|fault| {
+        let message = format!("the value of the {what} '{}' {fault}", identifier.name);
+        get_error(ErrorKind::InvalidInput, identifier.span, &message)
+    })
+}
+
+/// A value that is cast to `bit`.
+fn get_cast_bit(span: Span, value: Value) -> Result<Value> {
+    let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+    match value {
+        Value::Bool(flag) | Value::Bit(flag) => Ok(Value::Bit(flag)),
+        Value::Integer(number @ 0..=1) => Ok(Value::Bit(number == 1)),
+        Value::Integer(number) => Err(invalid(&format!("a bit is 0 or 1, and never {number}"))),
+        _ => {
+            let message = format!(
+                "the value that is cast is {}, not a bit",
+                get_kind_name(value)
+            );
+            Err(invalid(&message))
+        }
+    }
+}
+
+/// The one index that a bit of a whole number named `name` has.
+// `'a`: the index is borrowed from the program rather than copied.
+fn get_single_index<'a>(
+    name: &str,
+    span: Span,
+    indexes: &[&'a IndexElement],
+) -> Result<&'a Expression> {
+    let [IndexElement::Items(items)] = indexes else {
+        let message = format!("a bit of '{name}' has one index, as '{name}[0]' has");
+        return Err(get_error(ErrorKind::InvalidInput, span, &message));
+    };
+    let [IndexItem::Expression(index)] = items.as_slice() else {
+        let message = format!(
+            "several bits of '{name}' at once are not converted yet: a bit of it is '{name}[0]'"
+        );
+        return Err(get_error(ErrorKind::Unsupported, span, &message));
+    };
+    Ok(index)
+}
+
+/// A whole number of a type with the bit at `place` set to `flag`.
+fn with_bit(number: i64, place: u32, flag: bool, kind: Type) -> i64 {
+    let mut bits = number.cast_unsigned() & !(1u64 << place);
+    bits |= u64::from(flag) << place;
+    // The highest bit of an int is its sign.
+    if let Type::Int(Some(width)) = kind
+        && width < MAX_WIDTH
+        && bits >> (width - 1) & 1 == 1
+    {
+        bits |= u64::MAX << width;
+    }
+    bits.cast_signed()
 }

@@ -14,6 +14,8 @@
 
 /// Below this many nanoseconds a length is nothing.
 pub(crate) const TOLERANCE_NS: f64 = 1e-5;
+/// A factor this small is one that elimination left of a zero by rounding.
+const TOLERANCE_FACTOR: f64 = 1e-9;
 
 /// What the linear equations, each the factors of the unknowns and then what they add up to,
 /// make of each unknown: none of one they leave open. None at all if they contradict.
@@ -48,17 +50,38 @@ pub(crate) fn solve_shared(
 /// What the equations make of each unknown, without sharing what they leave open.
 fn reduce(equations: &[Vec<f64>], unknowns: usize) -> Option<Vec<Option<f64>>> {
     let mut rows = equations.to_vec();
-    let mut pivots = Vec::new();
+    let pivot_columns = eliminate(&mut rows, unknowns);
+    // A row below the pivots has no unknown left: its last number must be nothing.
+    for row in &rows[pivot_columns.len()..] {
+        if row[unknowns].abs() > TOLERANCE_NS {
+            return None;
+        }
+    }
+    Some(get_determined(&rows, &pivot_columns, unknowns))
+}
+
+/// Gauss-Jordan elimination in place. Returns the column of the pivot of each of the first
+/// rows.
+fn eliminate(rows: &mut [Vec<f64>], unknowns: usize) -> Vec<usize> {
+    let mut pivot_columns = Vec::new();
     for column in 0..unknowns {
-        let rank = pivots.len();
+        let rank = pivot_columns.len();
+        // The row with the largest factor, for the least rounding.
         let largest = (rank..rows.len())
             .max_by(|&a, &b| rows[a][column].abs().total_cmp(&rows[b][column].abs()));
-        let Some(largest) = largest.filter(|&row| rows[row][column].abs() > 1e-9) else {
+        let Some(largest) = largest else {
             continue;
         };
+        let is_pivot = rows[largest][column].abs() > TOLERANCE_FACTOR;
+        if !is_pivot {
+            continue;
+        }
         rows.swap(rank, largest);
         let factor = rows[rank][column];
-        rows[rank].iter_mut().for_each(|value| *value /= factor);
+        for value in &mut rows[rank] {
+            *value /= factor;
+        }
+        // A copy, as the other rows are changed while it is read.
         let pivot = rows[rank].clone();
         for (index, row) in rows.iter_mut().enumerate() {
             let times = row[column];
@@ -68,20 +91,20 @@ fn reduce(equations: &[Vec<f64>], unknowns: usize) -> Option<Vec<Option<f64>>> {
                 }
             }
         }
-        pivots.push(column);
+        pivot_columns.push(column);
     }
-    if rows[pivots.len()..]
-        .iter()
-        .any(|row| row[unknowns].abs() > TOLERANCE_NS)
-    {
-        return None;
-    }
+    pivot_columns
+}
+
+/// The value of each unknown whose row names no other.
+fn get_determined(rows: &[Vec<f64>], pivot_columns: &[usize], unknowns: usize) -> Vec<Option<f64>> {
     let mut solution = vec![None; unknowns];
-    for (row, &column) in rows.iter().zip(&pivots) {
-        let is_open = (0..unknowns).any(|other| other != column && row[other].abs() > 1e-9);
+    for (row, &column) in rows.iter().zip(pivot_columns) {
+        let is_open =
+            (0..unknowns).any(|other| other != column && row[other].abs() > TOLERANCE_FACTOR);
         if !is_open {
             solution[column] = Some(row[unknowns]);
         }
     }
-    Some(solution)
+    solution
 }

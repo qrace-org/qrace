@@ -15,7 +15,8 @@
 
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    AssignmentOperator, Expression, ExpressionKind, Identifier, IndexedIdentifier, Operand, Span,
+    AssignmentOperator, BinaryOperator, Expression, ExpressionKind, Identifier, IndexedIdentifier,
+    Operand, Span,
 };
 
 use super::values::{self, Value};
@@ -63,10 +64,11 @@ impl Converter<'_> {
     /// What the bits of those labels are, if each was given a value: a bit, or the whole
     /// number that a register of them is, whose first bit is the lowest.
     fn get_bits_value(&self, labels: &[String], is_register: bool) -> Option<Value> {
-        let flags = labels
-            .iter()
-            .map(|label| self.bit_values.get(label).copied());
-        get_flags_value(&flags.collect::<Option<Vec<_>>>()?, is_register)
+        let mut flags = Vec::with_capacity(labels.len());
+        for label in labels {
+            flags.push(*self.bit_values.get(label)?);
+        }
+        get_flags_value(&flags, is_register)
     }
 
     /// What the bits an operand names are, if each was given a value.
@@ -111,50 +113,65 @@ impl Converter<'_> {
         op: AssignmentOperator,
         value: &Expression,
     ) -> Result<()> {
-        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let name = match target {
-            Operand::Identifier(identifier) => &identifier.name,
-            Operand::IndexedIdentifier(indexed) => &indexed.name.name,
-        };
+        let name = get_target_name(target);
         self.check_is_unconditional(span, &format!("a value given to '{name}'"))?;
         let labels = self.registers.get_bits(target, &self.variables)?;
-        let is_register = self.registers.is_register(target);
-        let size = is_register.then_some(labels.len());
-        let what = format!("the value that '{name}' is given");
         // A value that is a call alone was left for here; any other was prepared.
         let is_prepared = self.get_call(value).is_none();
         let Some(operator) = values::get_operator(op) else {
+            let size = self.registers.is_register(target).then_some(labels.len());
+            let what = get_given_name(name);
             let states = self.get_bit_states(&what, size, value, is_prepared)?;
             self.set_bit_states(&labels, states);
             return Ok(());
         };
-        let is_known = |label| self.bit_values.contains_key(label);
-        let is_computed =
-            |label| self.measured.contains_key(label) || self.computation.bits.contains_key(label);
-        let is_worked_out =
-            is_prepared && (self.get_measured(value).is_some() || labels.iter().any(is_computed));
-        if is_worked_out
-            && labels
-                .iter()
-                .all(|label| is_known(label) || is_computed(label))
-        {
+        if is_prepared && self.is_combined_with_measured(&labels, value) {
             let states = self.get_computed_states(span, target, operator, value)?;
             self.set_bit_states(&labels, states);
             return Ok(());
         }
-        let given = if is_prepared {
+        self.combine_known_bits(span, target, operator, value, &labels)
+    }
+
+    /// Whether an operator on bits and a value is to be worked out from what is measured:
+    /// one of the two has something measured in it, and each of the bits has something.
+    fn is_combined_with_measured(&self, labels: &[String], value: &Expression) -> bool {
+        let is_computed = |label: &String| {
+            self.measured.contains_key(label) || self.computation.bits.contains_key(label)
+        };
+        let has_measured = self.get_measured(value).is_some() || labels.iter().any(is_computed);
+        has_measured
+            && labels
+                .iter()
+                .all(|label| self.bit_values.contains_key(label) || is_computed(label))
+    }
+
+    /// Gives bits what an operator on their known value and another comes to.
+    fn combine_known_bits(
+        &mut self,
+        span: Span,
+        target: &Operand,
+        operator: BinaryOperator,
+        value: &Expression,
+        labels: &[String],
+    ) -> Result<()> {
+        let name = get_target_name(target);
+        let is_register = self.registers.is_register(target);
+        let given = if self.get_call(value).is_none() {
             self.check_is_known(value, "a value from")?;
             self.variables.get_value(value)?
         } else {
             self.get_given(value)?
         };
-        let Some(current) = self.get_bits_value(&labels, is_register) else {
-            return Err(invalid(span, &format!("'{name}' has no value yet")));
+        let Some(current) = self.get_bits_value(labels, is_register) else {
+            let message = format!("'{name}' has no value yet");
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
         };
         let given = values::get_binary(operator, current, given)
             .map_err(|(kind, message)| get_error(kind, span, &message))?;
-        let flags = get_flags(&what, size.ok_or(labels.len()), given, value.span)?;
-        self.set_bits(&labels, flags);
+        let size = is_register.then_some(labels.len());
+        let flags = get_flags(&get_given_name(name), size, given, value.span)?;
+        self.set_bits(labels, flags);
         Ok(())
     }
 
@@ -168,36 +185,16 @@ impl Converter<'_> {
         given: &Expression,
         is_prepared: bool,
     ) -> Result<Vec<BitState>> {
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, given.span, message);
         let count = size.unwrap_or(1);
         // A string of bits is given bit by bit: it may be longer than a whole number is.
         if let ExpressionKind::BitstringLiteral { value: bits, width } = &given.kind {
-            if *width as usize != count {
-                let message = format!(
-                    "{what} is a string of {}, not {}",
-                    get_count(*width as usize, "bit", "bits"),
-                    get_count(count, "bit", "bits")
-                );
-                return Err(invalid(&message));
-            }
-            let flags = (0..count).map(|place| (bits >> place) & 1 == 1);
-            return Ok(flags.map(BitState::Known).collect());
+            return get_string_states(what, count, given.span, *bits, *width);
         }
         if !is_prepared {
             self.prepare(given)?;
         }
         if let Some(operand) = self.get_bits_operand(given) {
-            let labels = self.registers.get_bits(&operand, &self.variables)?;
-            if labels.len() != count {
-                let message = format!(
-                    "{what} is {}, not {}",
-                    get_count(labels.len(), "bit", "bits"),
-                    get_count(count, "bit", "bits")
-                );
-                return Err(invalid(&message));
-            }
-            let states = labels.iter().map(|label| self.get_bit_state(label));
-            return Ok(states.collect());
+            return self.get_named_bit_states(what, count, given.span, &operand);
         }
         if self.get_call(given).is_none() && self.get_measured(given).is_some() {
             let node = self.defer(given)?;
@@ -205,10 +202,32 @@ impl Converter<'_> {
         }
         self.check_is_known(given, "a value from")?;
         let value = self.variables.get_value(given)?;
-        let flags = get_flags(what, size.ok_or(count), value, given.span)?;
+        let flags = get_flags(what, size, value, given.span)?;
         Ok(flags.into_iter().map(BitState::Known).collect())
     }
 
+    /// What each of `count` bits that an operand names holds, for what is written at `span`.
+    fn get_named_bit_states(
+        &self,
+        what: &str,
+        count: usize,
+        span: Span,
+        operand: &Operand,
+    ) -> Result<Vec<BitState>> {
+        let labels = self.registers.get_bits(operand, &self.variables)?;
+        if labels.len() != count {
+            let message = format!(
+                "{what} is {}, not {}",
+                get_count(labels.len(), "bit", "bits"),
+                get_count(count, "bit", "bits")
+            );
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        let states = labels.iter().map(|label| self.get_bit_state(label));
+        Ok(states.collect())
+    }
+
+    /// What a bit holds now.
     pub(super) fn get_bit_state(&self, label: &str) -> BitState {
         if let Some(flag) = self.bit_values.get(label) {
             return BitState::Known(*flag);
@@ -244,7 +263,8 @@ impl Converter<'_> {
         }
     }
 
-    fn set_bits(&mut self, labels: &[String], flags: impl IntoIterator<Item = bool>) {
+    /// Gives each of the bits of those labels the value at its place.
+    fn set_bits(&mut self, labels: &[String], flags: Vec<bool>) {
         self.has_bit_values = true;
         for (label, flag) in labels.iter().zip(flags) {
             self.measured.remove(label);
@@ -263,21 +283,51 @@ pub(super) fn get_flags_value(flags: &[bool], is_register: bool) -> Option<Value
     if flags.len() > MAX_BITS {
         return None;
     }
-    let bits = flags.iter().rev();
-    let number = bits.fold(0, |number, flag| (number << 1) | i64::from(*flag));
+    let mut number = 0;
+    for flag in flags.iter().rev() {
+        number = (number << 1) | i64::from(*flag);
+    }
     Some(Value::Integer(number))
 }
 
-/// A value as bits: one bit if `size` is an error, which holds how many labels there are,
-/// and else a register of that many, whose first bit is the lowest of a whole number.
-fn get_flags(
+/// The name of the bits that are given a value.
+fn get_target_name(target: &Operand) -> &str {
+    match target {
+        Operand::Identifier(identifier) => &identifier.name,
+        Operand::IndexedIdentifier(indexed) => &indexed.name.name,
+    }
+}
+
+/// What the value that bits are given is called in an error.
+fn get_given_name(name: &str) -> String {
+    format!("the value that '{name}' is given")
+}
+
+/// What a string of `width` bits gives to `count` bits.
+fn get_string_states(
     what: &str,
-    size: std::result::Result<usize, usize>,
-    value: Value,
+    count: usize,
     span: Span,
-) -> Result<Vec<bool>> {
+    bits: u64,
+    width: u32,
+) -> Result<Vec<BitState>> {
+    if width as usize != count {
+        let message = format!(
+            "{what} is a string of {}, not {}",
+            get_count(width as usize, "bit", "bits"),
+            get_count(count, "bit", "bits")
+        );
+        return Err(get_error(ErrorKind::InvalidInput, span, &message));
+    }
+    let flags = (0..count).map(|place| (bits >> place) & 1 == 1);
+    Ok(flags.map(BitState::Known).collect())
+}
+
+/// A value as bits: one bit where there is no `size`, and else a register of that many,
+/// whose first bit is the lowest of a whole number.
+fn get_flags(what: &str, size: Option<usize>, value: Value, span: Span) -> Result<Vec<bool>> {
     let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
-    let Ok(size) = size else {
+    let Some(size) = size else {
         let flag = values::get_bit(value).map_err(|fault| invalid(&format!("{what} {fault}")))?;
         return Ok(vec![flag]);
     };

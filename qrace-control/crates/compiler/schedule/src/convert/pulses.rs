@@ -10,8 +10,6 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! When each statement of a program starts: as soon as what it is on is free.
-
 //! What a calibration declares: ports, frames, waveforms and the `defcal`s of a program.
 //!
 //! A frame is a port and a clock, as qblox-scheduler has them. A name of a program has no `:`
@@ -28,7 +26,7 @@ use std::rc::Rc;
 use super::calibrations::get_argument_count;
 use super::calibrations::in_function;
 use num_complex::Complex64;
-use rfqontrol_error::{Detail, ErrorKind, Result};
+use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     BinaryOperator, ClassicalType, Expression, ExpressionKind, Span, Statement, UnaryOperator,
 };
@@ -297,23 +295,36 @@ impl Calibration {
         if self.qubits.len() != qubits.len() {
             return None;
         }
-        let mut named_qubits = 0;
+        Some((
+            self.count_named_qubits(qubits)?,
+            self.count_named_values(angles)?,
+        ))
+    }
+
+    /// How many hardware qubits the calibration names, if each is the one of the gate.
+    fn count_named_qubits(&self, qubits: &[String]) -> Option<usize> {
+        let mut count = 0;
         for (target, qubit) in self.qubits.iter().zip(qubits) {
             match target {
-                Target::Qubit(named) if named == qubit => named_qubits += 1,
+                Target::Qubit(named) if named == qubit => count += 1,
                 Target::Qubit(_) => return None,
                 Target::Any(_) => {}
             }
         }
-        let mut named_values = 0;
+        Some(count)
+    }
+
+    /// How many angles the calibration names, if each is the one of the gate.
+    fn count_named_values(&self, angles: &[f64]) -> Option<usize> {
+        let mut count = 0;
         for (argument, angle) in self.arguments.iter().zip(angles) {
             match argument {
-                Argument::Value(value) if is_same_angle(*value, *angle) => named_values += 1,
+                Argument::Value(value) if is_same_angle(*value, *angle) => count += 1,
                 Argument::Value(_) => return None,
                 Argument::Name(_) => {}
             }
         }
-        Some((named_qubits, named_values))
+        Some(count)
     }
 }
 
@@ -480,15 +491,14 @@ impl Pulses {
         angles: &[f64],
         qubits: &[String],
     ) -> Option<usize> {
-        let found = self
-            .calibrations
-            .iter()
-            .enumerate()
-            .filter_map(|(index, calibration)| {
-                let closeness = calibration.get_closeness(name, angles, qubits)?;
-                Some((closeness, index))
-            });
-        found.max().map(|(_, index)| index)
+        // Pairs compare by closeness first, and of two as close the later index is the larger.
+        let mut best = None;
+        for (index, calibration) in self.calibrations.iter().enumerate() {
+            if let Some(closeness) = calibration.get_closeness(name, angles, qubits) {
+                best = best.max(Some((closeness, index)));
+            }
+        }
+        best.map(|(_, index)| index)
     }
 
     /// Adds a frame that the device publishes, which every calibration sees.
@@ -508,7 +518,10 @@ impl Pulses {
 
     /// Adds a port of this name, which is `port` in qblox-scheduler if that is given.
     pub(super) fn add_port(&mut self, name: &str, port: Option<&str>) {
-        let port = port.map_or_else(|| replace_last_underscore(name, ':'), str::to_owned);
+        let port = match port {
+            Some(port) => port.to_owned(),
+            None => replace_last_underscore(name, ':'),
+        };
         if let Some(scope) = self.scopes.last_mut() {
             scope.ports.insert(name.to_owned(), port);
         }
@@ -524,10 +537,14 @@ impl Pulses {
     /// Adds a frame of this name on a port, and gives it back. Its clock is `clock` if that
     /// is given.
     pub(super) fn add_frame(&mut self, name: &str, port: &str, clock: Option<&str>) -> Frame {
+        let clock = match clock {
+            Some(clock) => clock.to_owned(),
+            None => replace_last_underscore(name, '.'),
+        };
         let frame = Frame {
             track: format!("frame {name}"),
             port: port.to_owned(),
-            clock: clock.map_or_else(|| replace_last_underscore(name, '.'), str::to_owned),
+            clock,
         };
         if let Some(scope) = self.scopes.last_mut() {
             scope.frames.insert(name.to_owned(), frame.clone());
@@ -669,13 +686,13 @@ impl Pulses {
         &self,
         span: Span,
         name: &str,
-        of: [&Expression; 2],
+        [first_of, second_of]: [&Expression; 2],
         variables: &Variables,
     ) -> Result<Waveform> {
-        let first = self.get_waveform(of[0], variables)?;
-        let (length, first) = (first.get_duration(), first.get_samples(of[0].span)?);
-        let second = self.get_waveform(of[1], variables)?;
-        let (other_length, second) = (second.get_duration(), second.get_samples(of[1].span)?);
+        let first = self.get_waveform(first_of, variables)?;
+        let (length, first) = (first.get_duration(), first.get_samples(first_of.span)?);
+        let second = self.get_waveform(second_of, variables)?;
+        let (other_length, second) = (second.get_duration(), second.get_samples(second_of.span)?);
         combine_samples(span, name, (length, &first), (other_length, &second))
     }
 
@@ -688,19 +705,6 @@ impl Pulses {
         arguments: &[Expression],
         variables: &Variables,
     ) -> Result<Waveform> {
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        let wrong = |takes: usize, message: &str| {
-            invalid(message).with_detail(get_argument_count(name, &[takes], arguments.len()))
-        };
-        let get_length = |expression: &Expression, what: &str| -> Result<f64> {
-            let length = variables.get_duration(expression)?;
-            if length <= 0.0 {
-                let message = format!("the {what} of a waveform is above 0");
-                let error = get_error(ErrorKind::InvalidInput, expression.span, &message);
-                return Err(error.with_detail(Detail::EmptyWaveform {}));
-            }
-            Ok(length)
-        };
         if self.sampling == WaveformSampling::Openpulse
             && let Some(waveform) = get_openpulse_waveform(span, name, arguments, variables)?
         {
@@ -709,90 +713,133 @@ impl Pulses {
         match (name, arguments) {
             ("constant", [amplitude, duration]) => Ok(Waveform::Constant {
                 amplitude: get_complex(amplitude, variables)?,
-                duration: get_length(duration, "duration")?,
+                duration: get_length(duration, "duration", variables)?,
             }),
             ("gaussian", [amplitude, duration, sigma]) => Ok(Waveform::Gaussian {
                 amplitude: get_complex(amplitude, variables)?,
-                duration: get_length(duration, "duration")?,
-                sigma: get_length(sigma, "sigma")?,
+                duration: get_length(duration, "duration", variables)?,
+                sigma: get_length(sigma, "sigma", variables)?,
             }),
             ("drag", [amplitude, duration, sigma, beta]) => Ok(Waveform::Drag {
                 amplitude: get_complex(amplitude, variables)?,
-                duration: get_length(duration, "duration")?,
-                sigma: get_length(sigma, "sigma")?,
+                duration: get_length(duration, "duration", variables)?,
+                sigma: get_length(sigma, "sigma", variables)?,
                 beta: get_real(beta, variables)?,
             }),
             ("sine", [amplitude, duration, frequency, phase]) => {
-                let amplitude = get_complex(amplitude, variables)?;
-                let times = get_times(get_length(duration, "duration")?, span)?;
-                let frequency = get_real(frequency, variables)?;
-                let phase = variables.get_angle(phase)?;
-                let get_sample = |time: &f64| amplitude * (TAU * frequency * time + phase).sin();
-                Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
+                get_sine(span, [amplitude, duration, frequency, phase], variables)
             }
             ("sech", [amplitude, duration, sigma]) => {
-                let amplitude = get_complex(amplitude, variables)?;
-                let duration = get_length(duration, "duration")?;
-                let sigma = get_length(sigma, "sigma")?;
-                let times = get_times(duration, span)?;
-                let get_sample = |time: &f64| amplitude / ((time - duration / 2.0) / sigma).cosh();
-                Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
+                get_sech(span, [amplitude, duration, sigma], variables)
             }
             ("gaussian_square", [amplitude, duration, width, sigma]) => {
-                let amplitude = get_complex(amplitude, variables)?;
-                let duration = get_length(duration, "duration")?;
-                let flat = variables.get_duration(width)?;
-                let sigma = get_length(sigma, "sigma")?;
-                if flat > duration {
-                    let message = "the flat part of a 'gaussian_square' is no longer than it";
-                    return Err(get_error(ErrorKind::InvalidInput, width.span, message));
-                }
-                // It rises as a Gaussian, is flat for the width, and falls as it rose.
-                let rise = (duration - flat) / 2.0;
-                let get_sample = |time: &f64| {
-                    let from_flat = (rise - time).max(time - rise - flat).max(0.0);
-                    amplitude * (-0.5 * from_flat.powi(2) / sigma.powi(2)).exp()
-                };
-                let times = get_times(duration, span)?;
-                Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
+                get_gaussian_square(span, [amplitude, duration, width, sigma], variables)
             }
-            ("sine", _) => Err(wrong(
-                4,
-                "'sine' takes an amplitude, a duration, a frequency and a phase",
-            )),
-            ("sech", _) => Err(wrong(
-                3,
-                "'sech' takes an amplitude, a duration and a sigma",
-            )),
-            ("gaussian_square", _) => Err(wrong(
-                4,
-                "'gaussian_square' takes an amplitude, a duration, the duration of its flat \
-                 part and a sigma",
-            )),
-            ("mix" | "sum", _) => Err(wrong(2, &format!("'{name}' takes two waveforms"))),
-            ("constant", _) => Err(wrong(2, "'constant' takes an amplitude and a duration")),
-            ("gaussian", _) => Err(wrong(
-                3,
-                "'gaussian' takes an amplitude, a duration and a sigma",
-            )),
-            ("drag", _) => Err(wrong(
-                4,
-                "'drag' takes an amplitude, a duration, a sigma and a beta",
-            )),
-            ("scale", _) => Err(wrong(2, "'scale' takes a waveform and a factor")),
-            ("phase_shift", _) => Err(wrong(2, "'phase_shift' takes a waveform and an angle")),
-            _ => {
-                let message = format!(
-                    "there is no waveform named '{name}'; there are constant, gaussian, drag, \
-                     sine, sech, gaussian_square, mix, sum, scale and phase_shift"
-                );
-                let detail = Detail::UnknownWaveform {
-                    name: name.to_owned(),
-                };
-                Err(invalid(&message).with_detail(detail))
-            }
+            _ => Err(get_wrong_waveform(span, name, arguments.len())),
         }
     }
+}
+
+/// A duration or a sigma of a waveform, which is above 0. `what` is what it is.
+fn get_length(expression: &Expression, what: &str, variables: &Variables) -> Result<f64> {
+    let length = variables.get_duration(expression)?;
+    if length <= 0.0 {
+        let message = format!("the {what} of a waveform is above 0");
+        let error = get_error(ErrorKind::InvalidInput, expression.span, &message);
+        return Err(error.with_detail(Detail::EmptyWaveform {}));
+    }
+    Ok(length)
+}
+
+/// `sine(amplitude, duration, frequency, phase)`
+fn get_sine(
+    span: Span,
+    [amplitude, duration, frequency, phase]: [&Expression; 4],
+    variables: &Variables,
+) -> Result<Waveform> {
+    let amplitude = get_complex(amplitude, variables)?;
+    let times = get_times(get_length(duration, "duration", variables)?, span)?;
+    let frequency = get_real(frequency, variables)?;
+    let phase = variables.get_angle(phase)?;
+    let get_sample = |time: &f64| amplitude * (TAU * frequency * time + phase).sin();
+    Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
+}
+
+/// `sech(amplitude, duration, sigma)`
+fn get_sech(
+    span: Span,
+    [amplitude, duration, sigma]: [&Expression; 3],
+    variables: &Variables,
+) -> Result<Waveform> {
+    let amplitude = get_complex(amplitude, variables)?;
+    let duration = get_length(duration, "duration", variables)?;
+    let sigma = get_length(sigma, "sigma", variables)?;
+    let times = get_times(duration, span)?;
+    let get_sample = |time: &f64| amplitude / ((time - duration / 2.0) / sigma).cosh();
+    Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
+}
+
+/// `gaussian_square(amplitude, duration, width, sigma)`: it rises as a Gaussian, is flat for
+/// the width, and falls as it rose.
+fn get_gaussian_square(
+    span: Span,
+    [amplitude, duration, width, sigma]: [&Expression; 4],
+    variables: &Variables,
+) -> Result<Waveform> {
+    let amplitude = get_complex(amplitude, variables)?;
+    let duration = get_length(duration, "duration", variables)?;
+    let flat = variables.get_duration(width)?;
+    let sigma = get_length(sigma, "sigma", variables)?;
+    if flat > duration {
+        let message = "the flat part of a 'gaussian_square' is no longer than it";
+        return Err(get_error(ErrorKind::InvalidInput, width.span, message));
+    }
+    let rise = (duration - flat) / 2.0;
+    let get_sample = |time: &f64| {
+        let from_flat = (rise - time).max(time - rise - flat).max(0.0);
+        amplitude * (-0.5 * from_flat.powi(2) / sigma.powi(2)).exp()
+    };
+    let times = get_times(duration, span)?;
+    Ok(Waveform::Samples(times.iter().map(get_sample).collect()))
+}
+
+/// The error of a call that makes no waveform: of one with another number of arguments than
+/// it takes, or of a name that no waveform has.
+fn get_wrong_waveform(span: Span, name: &str, given: usize) -> Error {
+    let (takes, message) = match name {
+        "sine" => (
+            4,
+            "'sine' takes an amplitude, a duration, a frequency and a phase",
+        ),
+        "sech" => (3, "'sech' takes an amplitude, a duration and a sigma"),
+        "gaussian_square" => (
+            4,
+            "'gaussian_square' takes an amplitude, a duration, the duration of its flat part \
+             and a sigma",
+        ),
+        "mix" => (2, "'mix' takes two waveforms"),
+        "sum" => (2, "'sum' takes two waveforms"),
+        "constant" => (2, "'constant' takes an amplitude and a duration"),
+        "gaussian" => (3, "'gaussian' takes an amplitude, a duration and a sigma"),
+        "drag" => (
+            4,
+            "'drag' takes an amplitude, a duration, a sigma and a beta",
+        ),
+        "scale" => (2, "'scale' takes a waveform and a factor"),
+        "phase_shift" => (2, "'phase_shift' takes a waveform and an angle"),
+        _ => {
+            let message = format!(
+                "there is no waveform named '{name}'; there are constant, gaussian, drag, \
+                 sine, sech, gaussian_square, mix, sum, scale and phase_shift"
+            );
+            let detail = Detail::UnknownWaveform {
+                name: name.to_owned(),
+            };
+            return get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail);
+        }
+    };
+    let detail = get_argument_count(name, &[takes], given);
+    get_error(ErrorKind::InvalidInput, span, message).with_detail(detail)
 }
 
 /// The samples of two waveforms of a length each, multiplied for `mix` and added for `sum`.
@@ -827,17 +874,9 @@ fn get_openpulse_waveform(
     arguments: &[Expression],
     variables: &Variables,
 ) -> Result<Option<Waveform>> {
-    // A length of time as the number of its nanoseconds times one: what a program that
-    // computes the samples itself has.
-    let get_length = |expression: &Expression| -> Result<f64> {
-        let seconds = variables.get_duration(expression)?;
-        Ok((seconds * 1e15).round() / 1e6 * 1e-9)
-    };
-    let get_samples = |duration: f64, sample: &dyn Fn(f64) -> Complex64| -> Result<Waveform> {
-        let count = get_sample_count(duration, span)?;
-        let times = (0..count).map(|index| (index as f64 + 0.5) * 1e-9);
-        Ok(Waveform::Samples(times.map(sample).collect()))
-    };
+    let get_length = |expression| get_sampled_length(expression, variables);
+    let get_samples =
+        |duration, sample: &dyn Fn(f64) -> Complex64| sample_at_middles(duration, span, sample);
     let waveform = match (name, arguments) {
         ("gaussian", [amplitude, duration, sigma]) => {
             let amplitude = get_complex(amplitude, variables)?;
@@ -890,6 +929,25 @@ fn get_openpulse_waveform(
         _ => return Ok(None),
     };
     Ok(Some(waveform))
+}
+
+/// A length of time as the number of its nanoseconds times one: what a program that computes
+/// the samples itself has.
+fn get_sampled_length(expression: &Expression, variables: &Variables) -> Result<f64> {
+    let seconds = variables.get_duration(expression)?;
+    Ok((seconds * 1e15).round() / 1e6 * 1e-9)
+}
+
+/// The waveform of the values of `sample` at the middle of each nanosecond.
+fn sample_at_middles(
+    duration: f64,
+    span: Span,
+    // Any function of a time, a closure that has captured the shape of a pulse among them.
+    sample: impl Fn(f64) -> Complex64,
+) -> Result<Waveform> {
+    let count = get_sample_count(duration, span)?;
+    let times = (0..count).map(|index| (index as f64 + 0.5) * 1e-9);
+    Ok(Waveform::Samples(times.map(sample).collect()))
 }
 
 /// A number of seconds as nanoseconds, to the thousandth.

@@ -82,23 +82,22 @@ impl Stretches {
         for tree in trees.values().flatten() {
             add_all_statements(&tree.statements, &mut all);
         }
-        let subroutines: Vec<&[Statement]> = all
-            .iter()
-            .filter_map(|statement| match &statement.kind {
-                StatementKind::SubroutineDefinition { body, .. } => Some(body.as_slice()),
-                _ => None,
-            })
-            .collect();
-        let mut in_subroutines = Vec::new();
-        for body in subroutines {
-            add_all_statements(body, &mut in_subroutines);
-        }
+        let in_subroutines = get_subroutine_statements(&all);
         all.extend(&in_subroutines);
-        let mut names = BTreeSet::new();
+        self.note_names(&all);
+        self.is_stretchy_subroutine = in_subroutines.iter().any(|statement| {
+            matches!(&statement.kind, StatementKind::DelayInstruction { duration, .. }
+                if self.is_stretchy(duration))
+        });
+    }
+
+    /// Notes whether `statements` declare a stretch, and every name that is a stretch or a
+    /// duration with one in it.
+    fn note_names(&mut self, statements: &[&Statement]) {
         // Of each duration, the names its value has: it is stretchy if one of them is.
         let mut uses: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
         let mut found = Vec::new();
-        for statement in &all {
+        for statement in statements {
             let StatementKind::ClassicalDeclaration {
                 classical_type,
                 identifier,
@@ -123,16 +122,13 @@ impl Stretches {
                 _ => {}
             }
         }
+        let mut names = BTreeSet::new();
         while let Some(name) = found.pop() {
             if names.insert(name.to_owned()) {
                 found.extend(uses.get(name).into_iter().flatten());
             }
         }
         self.stretchy_names = Rc::new(names);
-        self.is_stretchy_subroutine = in_subroutines.iter().any(|statement| {
-            matches!(&statement.kind, StatementKind::DelayInstruction { duration, .. }
-                if self.is_stretchy(duration))
-        });
     }
 
     fn is_stretchy(&self, expression: &Expression) -> bool {
@@ -176,6 +172,18 @@ impl Stretches {
     }
 }
 
+/// The statements of every subroutine among `statements`, those in its blocks included.
+// `'a`: what is returned borrows the statements of the program, not the list of them.
+fn get_subroutine_statements<'a>(statements: &[&'a Statement]) -> Vec<&'a Statement> {
+    let mut in_subroutines = Vec::new();
+    for statement in statements {
+        if let StatementKind::SubroutineDefinition { body, .. } = &statement.kind {
+            add_all_statements(body, &mut in_subroutines);
+        }
+    }
+    in_subroutines
+}
+
 /// The names that an expression has.
 fn add_names<'a>(expression: &'a Expression, names: &mut Vec<&'a str>) {
     match &expression.kind {
@@ -205,6 +213,14 @@ pub(super) struct Linear {
 }
 
 impl Linear {
+    /// A duration with no stretch in it.
+    fn new(constant: f64) -> Self {
+        Self {
+            constant,
+            terms: BTreeMap::new(),
+        }
+    }
+
     fn add(mut self, other: &Self, factor: f64) -> Self {
         self.constant += factor * other.constant;
         for (&stretch, coefficient) in &other.terms {
@@ -320,13 +336,7 @@ impl Converter<'_> {
         statements: &[Statement],
     ) -> Result<(f64, Option<Vec<String>>)> {
         self.work.spend(self.get_fork_work(), span)?;
-        let mut fork = Box::new(self.fork());
-        fork.recorder = None;
-        fork.stretches.is_filling = false;
-        fork.stretches.is_measuring = true;
-        fork.conditional_frames = None;
-        fork.conditions.clear();
-        fork.segment = None;
+        let mut fork = self.fork_to_measure();
         fork.add_body(statements)?;
         if fork.has_ended || fork.jump.is_some() {
             let message = "a statement that leaves what it is in is not timed";
@@ -337,39 +347,46 @@ impl Converter<'_> {
         if fork.schedule.operations.is_empty() {
             return Ok((0.0, touched));
         }
+        let end = self.get_compiled_length(span, &fork.schedule)?;
+        Ok((end, touched))
+    }
+
+    /// A copy in which statements are converted to know how long they take.
+    #[inline(never)]
+    fn fork_to_measure(&mut self) -> Box<Self> {
+        let mut fork = Box::new(self.fork());
+        fork.recorder = None;
+        fork.stretches.is_filling = false;
+        fork.stretches.is_measuring = true;
+        fork.conditional_frames = None;
+        fork.conditions.clear();
+        fork.segment = None;
+        fork
+    }
+
+    /// How long a schedule takes once it is compiled, in seconds: for the device of the
+    /// options, or for none, where that says it already.
+    fn get_compiled_length(&self, span: Span, schedule: &Schedule) -> Result<f64> {
         let timed = match &self.options.device {
-            Some(device) => compile_to_time(&fork.schedule, device).map_err(|error| {
+            Some(device) => compile_to_time(schedule, device).map_err(|error| {
                 let mut placed = get_error(error.kind, span, &error.message);
                 placed.detail = error.detail;
                 placed
             })?,
-            None => {
-                let device = QuantumDevice {
-                    name: String::new(),
-                    elements: BTreeMap::new(),
-                    edges: BTreeMap::new(),
-                    cfg_sched_repetitions: None,
-                    keep_original_schedule: None,
-                    program_rules: None,
-                    hardware_config: None,
-                    scheduling_strategy: SchedulingStrategy::default(),
-                };
-                compile_to_time(&fork.schedule, &device).map_err(|error| {
-                    let message = format!(
-                        "how long this takes is not known without the device configuration \
-                         (compile the program, or set 'ConversionOptions::device'): {}",
-                        error.message
-                    );
-                    get_error(ErrorKind::Unsupported, span, &message)
-                })?
-            }
+            None => compile_to_time(schedule, &get_empty_device()).map_err(|error| {
+                let message = format!(
+                    "how long this takes is not known without the device configuration \
+                     (compile the program, or set 'ConversionOptions::device'): {}",
+                    error.message
+                );
+                get_error(ErrorKind::Unsupported, span, &message)
+            })?,
         };
-        let end = timed
-            .operations
-            .iter()
-            .map(|timed| timed.time + get_duration(&timed.operation))
-            .fold(0.0, f64::max);
-        Ok((get_rounded(end), touched))
+        let mut end = 0.0_f64;
+        for timed in &timed.operations {
+            end = end.max(timed.time + get_duration(&timed.operation));
+        }
+        Ok(get_rounded(end))
     }
 
     /// `durationof({ statements })`, in seconds.
@@ -388,12 +405,9 @@ impl Converter<'_> {
         value: Option<&Expression>,
     ) -> Result<bool> {
         let is_stretch = matches!(classical_type.kind, ClassicalTypeKind::StretchType);
+        let is_duration = matches!(classical_type.kind, ClassicalTypeKind::DurationType);
         let length = match value {
-            Some(value)
-                if is_stretch || matches!(classical_type.kind, ClassicalTypeKind::DurationType) =>
-            {
-                self.get_linear(value)?
-            }
+            Some(value) if is_stretch || is_duration => self.get_linear(value)?,
             _ => None,
         };
         if !is_stretch && length.is_none() {
@@ -402,31 +416,31 @@ impl Converter<'_> {
         self.check_is_new(identifier)?;
         let length = match (length, value) {
             (Some(length), _) => length,
-            (None, Some(value)) => Linear {
-                constant: self.variables.get_duration(value)?,
-                terms: BTreeMap::new(),
-            },
-            (None, None) => {
-                let stretch = self.stretches.next;
-                self.stretches.next += 1;
-                let name = &identifier.name;
-                // They are all gone through for the name.
-                let count = self.stretches.names.len() as u64;
-                self.work.spend(count, identifier.span)?;
-                let is_taken = self.stretches.names.values().any(|taken| taken == name);
-                let name = match is_taken {
-                    true => format!("{name}.{stretch}"),
-                    false => name.clone(),
-                };
-                self.stretches.names.insert(stretch, name);
-                Linear {
-                    constant: 0.0,
-                    terms: BTreeMap::from([(stretch, 1.0)]),
-                }
-            }
+            (None, Some(value)) => Linear::new(self.variables.get_duration(value)?),
+            (None, None) => self.add_new_stretch(identifier)?,
         };
         self.variables.add_stretchy(&identifier.name, length);
         Ok(true)
+    }
+
+    /// Numbers a `stretch` that is declared, and gives it a name of its own.
+    fn add_new_stretch(&mut self, identifier: &Identifier) -> Result<Linear> {
+        let stretch = self.stretches.next;
+        self.stretches.next += 1;
+        let name = &identifier.name;
+        // They are all gone through for the name.
+        let count = self.stretches.names.len() as u64;
+        self.work.spend(count, identifier.span)?;
+        let is_taken = self.stretches.names.values().any(|taken| taken == name);
+        let name = match is_taken {
+            true => format!("{name}.{stretch}"),
+            false => name.clone(),
+        };
+        self.stretches.names.insert(stretch, name);
+        Ok(Linear {
+            constant: 0.0,
+            terms: BTreeMap::from([(stretch, 1.0)]),
+        })
     }
 
     /// What an expression with a stretch in it comes to; none for one without.
@@ -435,63 +449,78 @@ impl Converter<'_> {
             return Ok(None);
         }
         let span = expression.span;
-        let unsupported = || {
-            let message = "a stretch is added to, taken from, and multiplied and divided by \
-                           known numbers";
-            get_error(ErrorKind::Unsupported, span, message)
-        };
-        let get_duration = |expression: &Expression| -> Result<Linear> {
-            if let Some(length) = self.get_linear(expression)? {
-                return Ok(length);
-            }
-            match self.variables.get_value(expression)? {
-                Value::Duration(constant) => Ok(Linear {
-                    constant,
-                    terms: BTreeMap::new(),
-                }),
-                _ => Err(unsupported()),
-            }
-        };
-        let get_factor = |expression: &Expression| -> Result<f64> {
-            if self.mentions_stretch(expression) {
-                return Err(unsupported());
-            }
-            match self.variables.get_value(expression)? {
-                Value::Integer(number) => Ok(number as f64),
-                Value::Float(number) if number.is_finite() => Ok(number),
-                _ => Err(unsupported()),
-            }
-        };
         let length = match &expression.kind {
             ExpressionKind::Identifier { name } => self
                 .variables
                 .get_stretchy(name)
                 .cloned()
-                .ok_or_else(unsupported)?,
+                .ok_or_else(|| get_not_linear(span))?,
             ExpressionKind::UnaryExpression {
                 op: UnaryOperator::Negate,
                 expression,
-            } => get_duration(expression)?.get_scaled(-1.0),
-            ExpressionKind::BinaryExpression { op, lhs, rhs } => match op {
-                BinaryOperator::Add => get_duration(lhs)?.add(&get_duration(rhs)?, 1.0),
-                BinaryOperator::Subtract => get_duration(lhs)?.add(&get_duration(rhs)?, -1.0),
-                BinaryOperator::Multiply if self.mentions_stretch(lhs) => {
-                    get_duration(lhs)?.get_scaled(get_factor(rhs)?)
-                }
-                BinaryOperator::Multiply => get_duration(rhs)?.get_scaled(get_factor(lhs)?),
-                BinaryOperator::Divide => {
-                    let divisor = get_factor(rhs)?;
-                    if divisor == 0.0 {
-                        let message = "a duration is not divided by zero";
-                        return Err(get_error(ErrorKind::InvalidInput, span, message));
-                    }
-                    get_duration(lhs)?.get_scaled(1.0 / divisor)
-                }
-                _ => return Err(unsupported()),
-            },
-            _ => return Err(unsupported()),
+            } => self.get_term(span, expression)?.get_scaled(-1.0),
+            ExpressionKind::BinaryExpression { op, lhs, rhs } => {
+                self.get_linear_of_two(span, *op, lhs, rhs)?
+            }
+            _ => return Err(get_not_linear(span)),
         };
         Ok(Some(length))
+    }
+
+    /// What `lhs op rhs` comes to, one of which has a stretch in it.
+    fn get_linear_of_two(
+        &self,
+        span: Span,
+        op: BinaryOperator,
+        lhs: &Expression,
+        rhs: &Expression,
+    ) -> Result<Linear> {
+        Ok(match op {
+            BinaryOperator::Add => self
+                .get_term(span, lhs)?
+                .add(&self.get_term(span, rhs)?, 1.0),
+            BinaryOperator::Subtract => self
+                .get_term(span, lhs)?
+                .add(&self.get_term(span, rhs)?, -1.0),
+            BinaryOperator::Multiply if self.mentions_stretch(lhs) => self
+                .get_term(span, lhs)?
+                .get_scaled(self.get_factor(span, rhs)?),
+            BinaryOperator::Multiply => self
+                .get_term(span, rhs)?
+                .get_scaled(self.get_factor(span, lhs)?),
+            BinaryOperator::Divide => {
+                let divisor = self.get_factor(span, rhs)?;
+                if divisor == 0.0 {
+                    let message = "a duration is not divided by zero";
+                    return Err(get_error(ErrorKind::InvalidInput, span, message));
+                }
+                self.get_term(span, lhs)?.get_scaled(1.0 / divisor)
+            }
+            _ => return Err(get_not_linear(span)),
+        })
+    }
+
+    /// A duration in a sum of stretches and durations. `span` is where the sum is.
+    fn get_term(&self, span: Span, expression: &Expression) -> Result<Linear> {
+        if let Some(length) = self.get_linear(expression)? {
+            return Ok(length);
+        }
+        match self.variables.get_value(expression)? {
+            Value::Duration(constant) => Ok(Linear::new(constant)),
+            _ => Err(get_not_linear(span)),
+        }
+    }
+
+    /// A number that a duration with a stretch is multiplied or divided by.
+    fn get_factor(&self, span: Span, expression: &Expression) -> Result<f64> {
+        if self.mentions_stretch(expression) {
+            return Err(get_not_linear(span));
+        }
+        match self.variables.get_value(expression)? {
+            Value::Integer(number) => Ok(number as f64),
+            Value::Float(number) if number.is_finite() => Ok(number),
+            _ => Err(get_not_linear(span)),
+        }
     }
 
     fn mentions_stretch(&self, expression: &Expression) -> bool {
@@ -516,41 +545,54 @@ impl Converter<'_> {
             return Ok(Delay::Waited(self.variables.get_duration(expression)?));
         };
         let span = expression.span;
-        let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
-        if !self.stretches.is_filling {
-            if length.terms.is_empty() {
-                return Ok(Delay::Waited(get_waited(span, length.constant)?));
-            }
-            if self.stretches.is_measuring {
-                return Err(unsupported(
-                    "how long a 'delay' with a stretch outside a 'box' takes is not known \
-                     apart from the program it is in",
-                ));
-            }
-            if self.conditional_frames.is_some() {
-                return Err(unsupported(
-                    "a 'delay' with a stretch in an 'if' on what is measured is not converted",
-                ));
-            }
-            self.needs_syncs.set(true);
-            let stretches = length
-                .terms
-                .iter()
-                .map(|(stretch, factor)| (self.get_stretch_name(*stretch), *factor))
-                .collect();
-            return Ok(Delay::Stretched(DeferredOperation::StretchDelay {
-                duration: length.constant,
-                stretches,
-            }));
+        if self.stretches.is_filling {
+            self.get_solved_delay(span, &length)
+        } else {
+            self.get_unsolved_delay(span, length)
         }
+    }
+
+    /// A `delay` with a stretch in a box whose stretches are solved.
+    fn get_solved_delay(&self, span: Span, length: &Linear) -> Result<Delay> {
         let mut seconds = length.constant;
         for (stretch, coefficient) in &length.terms {
-            let value = self.stretches.values.get(stretch).ok_or_else(|| {
-                unsupported("a stretch of this 'delay' is not solved by the 'box' it is in")
-            })?;
+            let Some(value) = self.stretches.values.get(stretch) else {
+                let message = "a stretch of this 'delay' is not solved by the 'box' it is in";
+                return Err(get_error(ErrorKind::Unsupported, span, message));
+            };
             seconds += coefficient * value;
         }
         Ok(Delay::Waited(get_waited(span, seconds)?))
+    }
+
+    /// A `delay` with a stretch where no box has solved it: one that is left for compiling to
+    /// solve, unless its stretches cancel.
+    fn get_unsolved_delay(&mut self, span: Span, length: Linear) -> Result<Delay> {
+        if length.terms.is_empty() {
+            return Ok(Delay::Waited(get_waited(span, length.constant)?));
+        }
+        let unsupported = |message: &str| get_error(ErrorKind::Unsupported, span, message);
+        if self.stretches.is_measuring {
+            return Err(unsupported(
+                "how long a 'delay' with a stretch outside a 'box' takes is not known apart \
+                 from the program it is in",
+            ));
+        }
+        if self.conditional_frames.is_some() {
+            return Err(unsupported(
+                "a 'delay' with a stretch in an 'if' on what is measured is not converted",
+            ));
+        }
+        self.needs_syncs.set(true);
+        let stretches = length
+            .terms
+            .iter()
+            .map(|(stretch, factor)| (self.get_stretch_name(*stretch), *factor))
+            .collect();
+        Ok(Delay::Stretched(DeferredOperation::StretchDelay {
+            duration: length.constant,
+            stretches,
+        }))
     }
 
     fn get_stretch_name(&self, stretch: usize) -> String {
@@ -581,22 +623,7 @@ impl Converter<'_> {
             else {
                 continue;
             };
-            stretches.retain(|name, factor| {
-                let value = solved.get(name);
-                *duration += value.map_or(0.0, |value| *factor * value);
-                value.is_none()
-            });
-            if stretches.is_empty() {
-                if *duration * 1e9 < -TOLERANCE_NS {
-                    let message = format!(
-                        "a delay with a stretch comes to {} ns, and a duration cannot be \
-                         negative",
-                        *duration * 1e9
-                    );
-                    return Err(Error::new(ErrorKind::InvalidInput, message));
-                }
-                *duration = get_rounded(duration.max(0.0));
-            }
+            fill_in_stretches(duration, stretches, &solved)?;
         }
         Ok(())
     }
@@ -612,10 +639,7 @@ impl Converter<'_> {
             StatementKind::DelayInstruction { duration, qubits } => {
                 let length = match self.get_linear(duration)? {
                     Some(length) => length,
-                    None => Linear {
-                        constant: self.variables.get_duration(duration)?,
-                        terms: BTreeMap::new(),
-                    },
+                    None => Linear::new(self.variables.get_duration(duration)?),
                 };
                 let qubits = self.get_all_qubits(qubits)?;
                 self.push_recorded(span, qubits, length);
@@ -640,45 +664,39 @@ impl Converter<'_> {
             | StatementKind::ClassicalDeclaration {
                 init_expression: Some(ast::Value::Measurement(_)),
                 ..
-            } => {
-                let measured = self.measure_statements(span, std::slice::from_ref(statement));
-                let (length, touched, fault) = match measured {
-                    Ok((length, touched)) => (length, touched, None),
-                    Err(error) => (0.0, Some(Vec::new()), Some(error)),
-                };
-                let (qubits, others) = match touched {
-                    Some(touched) => {
-                        // No qubit has a space in its name; bits and frames do.
-                        let (others, qubits): (Vec<_>, Vec<_>) =
-                            touched.into_iter().partition(|name| name.contains(' '));
-                        (Some(qubits), others)
-                    }
-                    None => (None, Vec::new()),
-                };
-                let is_on_nothing = qubits.as_ref().is_some_and(Vec::is_empty) && others.is_empty();
-                if let Some(recorder) = &mut self.recorder
-                    && !(is_on_nothing && fault.is_none())
-                {
-                    recorder.push(Recorded {
-                        span,
-                        qubits,
-                        others,
-                        length: Linear {
-                            constant: length,
-                            terms: BTreeMap::new(),
-                        },
-                        fault,
-                    });
-                }
-                // What it declares and measures is there for what follows.
-                let recorder = self.recorder.take();
-                let result = self.add_prepared(statement);
-                self.recorder = recorder;
-                result?;
-            }
+            } => self.record_timed(statement)?,
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// Records how long a statement takes and what it is on, and converts it.
+    fn record_timed(&mut self, statement: &Statement) -> Result<()> {
+        let span = statement.span;
+        let measured = self.measure_statements(span, std::slice::from_ref(statement));
+        // Why it is not timed is kept: it matters only if the box has a stretch to solve.
+        let (length, touched, fault) = match measured {
+            Ok((length, touched)) => (length, touched, None),
+            Err(error) => (0.0, Some(Vec::new()), Some(error)),
+        };
+        let (qubits, others) = split_held(touched);
+        let is_on_nothing = qubits.as_ref().is_some_and(Vec::is_empty) && others.is_empty();
+        if let Some(recorder) = &mut self.recorder
+            && !(is_on_nothing && fault.is_none())
+        {
+            recorder.push(Recorded {
+                span,
+                qubits,
+                others,
+                length: Linear::new(length),
+                fault,
+            });
+        }
+        // What it declares and measures is there for what follows.
+        let recorder = self.recorder.take();
+        let result = self.add_prepared(statement);
+        self.recorder = recorder;
+        result
     }
 
     fn push_recorded(&mut self, span: Span, qubits: Option<Vec<String>>, length: Linear) {
@@ -691,6 +709,66 @@ impl Converter<'_> {
                 fault: None,
             });
         }
+    }
+}
+
+/// The qubits of what a statement is on, and the frames and bits it is on besides.
+fn split_held(touched: Option<Vec<String>>) -> (Option<Vec<String>>, Vec<String>) {
+    let Some(touched) = touched else {
+        return (None, Vec::new());
+    };
+    // No qubit has a space in its name; bits and frames do.
+    let (others, qubits): (Vec<_>, Vec<_>) =
+        touched.into_iter().partition(|name| name.contains(' '));
+    (Some(qubits), others)
+}
+
+/// Takes the stretches that are solved out of a delay outside a box, into its duration.
+fn fill_in_stretches(
+    duration: &mut f64,
+    stretches: &mut BTreeMap<String, f64>,
+    solved: &BTreeMap<String, f64>,
+) -> Result<()> {
+    stretches.retain(|name, factor| {
+        let value = solved.get(name);
+        let added = match value {
+            Some(value) => *factor * value,
+            None => 0.0,
+        };
+        *duration += added;
+        value.is_none()
+    });
+    if !stretches.is_empty() {
+        return Ok(());
+    }
+    if *duration * 1e9 < -TOLERANCE_NS {
+        let message = format!(
+            "a delay with a stretch comes to {} ns, and a duration cannot be negative",
+            *duration * 1e9
+        );
+        return Err(Error::new(ErrorKind::InvalidInput, message));
+    }
+    *duration = get_rounded(duration.max(0.0));
+    Ok(())
+}
+
+/// The error of a sum with a stretch in it that is not one of stretches times numbers.
+fn get_not_linear(span: Span) -> Error {
+    let message = "a stretch is added to, taken from, and multiplied and divided by known numbers";
+    get_error(ErrorKind::Unsupported, span, message)
+}
+
+/// A device with nothing on it, to time what needs none.
+fn get_empty_device() -> QuantumDevice {
+    QuantumDevice {
+        name: String::new(),
+        elements: BTreeMap::new(),
+        edges: BTreeMap::new(),
+        cfg_sched_repetitions: None,
+        keep_original_schedule: None,
+        program_rules: None,
+        hardware_config: None,
+        scheduling_strategy: SchedulingStrategy::default(),
     }
 }
 

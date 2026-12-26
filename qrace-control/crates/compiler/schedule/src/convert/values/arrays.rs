@@ -10,8 +10,6 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The numbers of a program: what an expression of constants comes to.
-
 //! Arrays: variables of several elements of one type, in up to seven dimensions.
 
 use std::collections::BTreeMap;
@@ -35,6 +33,10 @@ const MAX_DIMENSIONS: usize = 7;
 /// The most elements an array has.
 const MAX_ELEMENTS: usize = 65_536;
 
+/// A name and where it is written.
+// `'a`: the name is borrowed from the program rather than copied.
+type Named<'a> = (&'a str, Span);
+
 /// An array a program has declared. Its elements are in the order of its indexes, the last
 /// index changing first.
 #[derive(Debug, Clone)]
@@ -53,9 +55,18 @@ pub(crate) struct Array {
 }
 
 impl Array {
+    /// Whether the element at a place is worked out from what is measured.
     fn is_computed(&self, place: usize) -> bool {
         self.values[place].is_none() && self.computed.contains_key(&place)
     }
+}
+
+/// What is written for one dimension: a place, a range, or a set of places in braces.
+// `'a`: it is borrowed from the program rather than copied.
+#[derive(Clone, Copy)]
+enum Picked<'a> {
+    Item(&'a IndexItem),
+    Set(&'a DiscreteSet),
 }
 
 /// The elements of an array that indexes pick.
@@ -68,14 +79,6 @@ struct Selection {
     shape: Vec<usize>,
     /// The indexes as they are written in an error: `[1, 0]`.
     text: String,
-}
-
-fn invalid(span: Span, message: &str) -> rfqontrol_error::Error {
-    get_error(ErrorKind::InvalidInput, span, message)
-}
-
-fn unsupported(span: Span, message: &str) -> rfqontrol_error::Error {
-    get_error(ErrorKind::Unsupported, span, message)
 }
 
 /// The name of what is indexed, and the indexes after it, in the order they are written.
@@ -96,9 +99,6 @@ pub(super) fn get_indexed(expression: &Expression) -> Option<(Named<'_>, Vec<&In
         }
     }
 }
-
-/// A name and where it is written.
-type Named<'a> = (&'a str, Span);
 
 impl Variables {
     /// The innermost array of a name, if no constant or variable of a block inside hides it.
@@ -122,19 +122,24 @@ impl Variables {
     /// The arrays that a `cal` declared, as a calibration or what it uses sees them: to be
     /// read and not changed.
     pub(super) fn get_arrays_of_calibration(&self) -> BTreeMap<String, Array> {
-        let arrays = self.arrays.first().into_iter().flatten();
-        let seen = arrays.filter(|(_, array)| array.is_of_calibration);
-        seen.map(|(name, array)| {
-            let array = Array {
-                is_readonly: true,
-                is_of_calibration: false,
-                ..array.clone()
-            };
-            (name.clone(), array)
-        })
-        .collect()
+        let mut seen = BTreeMap::new();
+        let Some(arrays) = self.arrays.first() else {
+            return seen;
+        };
+        for (name, array) in arrays {
+            if array.is_of_calibration {
+                let array = Array {
+                    is_readonly: true,
+                    is_of_calibration: false,
+                    ..array.clone()
+                };
+                seen.insert(name.clone(), array);
+            }
+        }
+        seen
     }
 
+    /// The innermost array of a name, whether or not it is seen here.
     fn get_any_array(&self, name: &str) -> Option<&Array> {
         let scopes = self.scopes.iter().zip(&self.arrays).rev();
         for (scope, arrays) in scopes {
@@ -148,6 +153,7 @@ impl Variables {
         None
     }
 
+    /// The array of a name that is seen here, to be changed.
     fn get_array_mut(&mut self, name: &str) -> Option<&mut Array> {
         let sees_only_constants = self.sees_only_constants;
         let scopes = self.scopes.iter().zip(&mut self.arrays).rev();
@@ -162,6 +168,7 @@ impl Variables {
         None
     }
 
+    /// Whether the name is of an array that is seen here.
     pub(crate) fn has_array(&self, name: &str) -> bool {
         self.get_array(name).is_some()
     }
@@ -235,10 +242,13 @@ impl Variables {
         let mut sizes = Vec::new();
         let mut count = 1_usize;
         for dimension in dimensions {
-            let size = usize::try_from(self.get_integer(dimension)?).ok();
-            let size = size
-                .filter(|size| *size > 0)
-                .ok_or_else(|| invalid(dimension.span, "a dimension of an array is 1 or more"))?;
+            let size = match usize::try_from(self.get_integer(dimension)?) {
+                Ok(size) if size > 0 => size,
+                _ => {
+                    let message = "a dimension of an array is 1 or more";
+                    return Err(invalid(dimension.span, message));
+                }
+            };
             count = count.saturating_mul(size);
             sizes.push(size);
         }
@@ -263,24 +273,12 @@ impl Variables {
         array: &Array,
         value: &Expression,
     ) -> Result<Vec<Option<Value>>> {
-        let typed = |element: Value, span: Span| {
-            get_typed(array.kind, element, false).map_err(|fault| {
-                let message = format!("an element that '{name}' is given {fault}");
-                invalid(span, &message)
-            })
-        };
-        if let Some(given) = self.get_part(value, &array.dimensions, name)? {
-            return given
-                .into_iter()
-                .map(|element| {
-                    element
-                        .map(|element| typed(element, value.span))
-                        .transpose()
-                })
-                .collect();
+        if let Some(mut given) = self.get_part(value, &array.dimensions, name)? {
+            type_elements(name, array.kind, value.span, &mut given)?;
+            return Ok(given);
         }
         let mut values = Vec::with_capacity(array.values.len());
-        self.add_elements(name, &array.dimensions, value, &typed, &mut values)?;
+        self.add_elements(name, array.kind, &array.dimensions, value, &mut values)?;
         Ok(values)
     }
 
@@ -331,14 +329,14 @@ impl Variables {
     fn add_elements(
         &self,
         name: &str,
+        kind: Type,
         dimensions: &[usize],
         value: &Expression,
-        typed: &dyn Fn(Value, Span) -> Result<Value>,
         values: &mut Vec<Option<Value>>,
     ) -> Result<()> {
         let Some((size, rest)) = dimensions.split_first() else {
             let element = self.get_value(value)?;
-            values.push(Some(typed(element, value.span)?));
+            values.push(Some(get_typed_element(name, kind, element, value.span)?));
             return Ok(());
         };
         let ExpressionKind::ArrayLiteral { values: elements } = &value.kind else {
@@ -351,9 +349,10 @@ impl Variables {
             let message = format!("'{name}' has {size} here, and is given {}", elements.len());
             return Err(invalid(value.span, &message));
         }
-        elements
-            .iter()
-            .try_for_each(|element| self.add_elements(name, rest, element, typed, values))
+        for element in elements {
+            self.add_elements(name, kind, rest, element, values)?;
+        }
+        Ok(())
     }
 
     /// The elements of an array that the indexes after its name pick.
@@ -363,24 +362,13 @@ impl Variables {
         array: &Array,
         indexes: &[&IndexElement],
     ) -> Result<Selection> {
-        // One index for a dimension: a place, a range, or a set of places in braces.
-        enum Picked<'a> {
-            Item(&'a IndexItem),
-            Set(&'a DiscreteSet),
-        }
-        let mut items = Vec::new();
-        for index in indexes {
-            match index {
-                IndexElement::Items(listed) => items.extend(listed.iter().map(Picked::Item)),
-                IndexElement::DiscreteSet(set) => items.push(Picked::Set(set)),
-            }
-        }
+        let picked = get_picked(indexes);
         let count = array.dimensions.len();
-        if items.len() > count {
+        if picked.len() > count {
             let message = format!(
                 "'{name}' has {count} dimension{}, and is given {} indexes",
                 if count == 1 { "" } else { "s" },
-                items.len()
+                picked.len()
             );
             return Err(invalid(span, &message));
         }
@@ -388,33 +376,16 @@ impl Variables {
         let mut shape = Vec::new();
         let mut text = Vec::new();
         for (dimension, size) in array.dimensions.iter().enumerate() {
-            let chosen = match items.get(dimension) {
-                Some(Picked::Item(IndexItem::Expression(index))) => {
-                    let place = self.get_place(name, index, *size)?;
-                    text.push(place.to_string());
-                    vec![place]
+            let of_dimension = picked.get(dimension).copied();
+            let chosen = self.get_chosen_places(name, of_dimension, *size)?;
+            // A single index leaves its dimension out of the shape.
+            match of_dimension {
+                Some(Picked::Item(IndexItem::Expression(_))) => {
+                    text.extend(chosen.iter().map(usize::to_string));
                 }
-                Some(Picked::Item(IndexItem::RangeDefinition(range))) => {
-                    let chosen = self.get_range(name, range, *size)?;
-                    shape.push(chosen.len());
-                    chosen
-                }
-                Some(Picked::Set(set)) => {
-                    let chosen = set.values.iter();
-                    let chosen = chosen.map(|index| self.get_place(name, index, *size));
-                    let chosen = chosen.collect::<Result<Vec<usize>>>()?;
-                    shape.push(chosen.len());
-                    chosen
-                }
-                None => {
-                    shape.push(*size);
-                    (0..*size).collect()
-                }
-            };
-            places = places
-                .iter()
-                .flat_map(|place| chosen.iter().map(move |index| place * size + index))
-                .collect();
+                _ => shape.push(chosen.len()),
+            }
+            places = extend_places(&places, *size, &chosen);
         }
         Ok(Selection {
             places,
@@ -422,6 +393,31 @@ impl Variables {
             shape,
             text: format!("{name}[{}]", text.join(", ")),
         })
+    }
+
+    /// The indexes of a dimension of `size` that what is written for it picks: all of them
+    /// where nothing is written.
+    fn get_chosen_places(
+        &self,
+        name: &str,
+        picked: Option<Picked<'_>>,
+        size: usize,
+    ) -> Result<Vec<usize>> {
+        match picked {
+            Some(Picked::Item(IndexItem::Expression(index))) => {
+                Ok(vec![self.get_place(name, index, size)?])
+            }
+            Some(Picked::Item(IndexItem::RangeDefinition(range))) => {
+                self.get_range(name, range, size)
+            }
+            Some(Picked::Set(set)) => {
+                let places = set.values.iter();
+                places
+                    .map(|index| self.get_place(name, index, size))
+                    .collect()
+            }
+            None => Ok((0..size).collect()),
+        }
     }
 
     /// An index of a dimension of `size`, counted from its end if it is negative.
@@ -432,17 +428,17 @@ impl Variables {
         } else {
             given
         };
-        let place = usize::try_from(from_start)
-            .ok()
-            .filter(|place| *place < size);
-        place.ok_or_else(|| {
-            let message = format!(
-                "the index {given} is not one of the {size} of '{name}', which are 0 to {} or \
-                 -{size} to -1",
-                size - 1
-            );
-            invalid(index.span, &message)
-        })
+        if let Ok(place) = usize::try_from(from_start)
+            && place < size
+        {
+            return Ok(place);
+        }
+        let message = format!(
+            "the index {given} is not one of the {size} of '{name}', which are 0 to {} or \
+             -{size} to -1",
+            size - 1
+        );
+        Err(invalid(index.span, &message))
     }
 
     /// The indexes of a dimension of `size` that `[start:end]` or `[start:step:end]` picks,
@@ -455,12 +451,8 @@ impl Variables {
         if step == 0 {
             return Err(invalid(range.span, "the step of a range is not 0"));
         }
-        let get_end = |part: &Option<Expression>, is_start: bool| match part {
-            Some(part) => self.get_place(name, part, size).map(|place| place as i64),
-            None if is_start == (step > 0) => Ok(0),
-            None => Ok(size as i64 - 1),
-        };
-        let (start, end) = (get_end(&range.start, true)?, get_end(&range.end, false)?);
+        let start = self.get_range_end(name, range.start.as_ref(), size, step > 0)?;
+        let end = self.get_range_end(name, range.end.as_ref(), size, step < 0)?;
         let mut places = Vec::new();
         let mut place = start;
         while (step > 0 && place <= end) || (step < 0 && place >= end) {
@@ -470,6 +462,22 @@ impl Variables {
         Ok(places)
     }
 
+    /// Where a range starts or ends: at what is written, or else at the first index of the
+    /// dimension or at its last.
+    fn get_range_end(
+        &self,
+        name: &str,
+        written: Option<&Expression>,
+        size: usize,
+        is_first: bool,
+    ) -> Result<i64> {
+        match written {
+            Some(index) => self.get_place(name, index, size).map(|place| place as i64),
+            None if is_first => Ok(0),
+            None => Ok(size as i64 - 1),
+        }
+    }
+
     /// The element that `name[indexes]` names, to be given a value that is worked out from
     /// what is measured: its place and its type.
     pub(in super::super) fn get_element_place(
@@ -477,13 +485,7 @@ impl Variables {
         indexed: &IndexedIdentifier,
     ) -> Result<(usize, Type)> {
         let identifier = (indexed.name.name.as_str(), indexed.name.span);
-        let Some(array) = self.get_array(identifier.0) else {
-            return Err(self.get_unknown(identifier.0, identifier.1));
-        };
-        if array.is_readonly {
-            let message = format!("'{}' is readonly, and is not changed", identifier.0);
-            return Err(invalid(identifier.1, &message));
-        }
+        let array = self.get_changeable_array(identifier)?;
         let indexes: Vec<&IndexElement> = indexed.indices.iter().collect();
         let selection = self.select(identifier, array, &indexes)?;
         match (selection.free, selection.places.first()) {
@@ -494,6 +496,18 @@ impl Variables {
                  array at a time",
             )),
         }
+    }
+
+    /// The array of a name that is seen here and may be changed.
+    fn get_changeable_array(&self, (name, span): Named<'_>) -> Result<&Array> {
+        let Some(array) = self.get_array(name) else {
+            return Err(self.get_unknown(name, span));
+        };
+        if array.is_readonly {
+            let message = format!("'{name}' is readonly, and is not changed");
+            return Err(invalid(span, &message));
+        }
+        Ok(array)
     }
 
     /// Makes an element of an array what the node is.
@@ -519,8 +533,10 @@ impl Variables {
 
     /// The dimensions of an array.
     pub(in super::super) fn get_dimensions(&self, name: &str) -> Vec<usize> {
-        self.get_array(name)
-            .map_or_else(Vec::new, |array| array.dimensions.clone())
+        match self.get_array(name) {
+            Some(array) => array.dimensions.clone(),
+            None => Vec::new(),
+        }
     }
 
     /// The node of `name[indexes]`, if it is an element that is worked out from what is
@@ -550,23 +566,8 @@ impl Variables {
             return Ok(None);
         };
         let selection = self.select(identifier, array, &indexes)?;
-        if selection.free > 0 {
-            let message = format!(
-                "a part of '{}' is no value here: an element has an index for each dimension. \
-                 A part is given to an array of its shape, or run over by a 'for'",
-                identifier.0
-            );
-            return Err(invalid(expression.span, &message));
-        }
-        let place = selection.places.first();
-        if place.is_some_and(|place| array.is_computed(*place)) {
-            return Err(get_not_known(identifier.0, expression.span));
-        }
-        let value = place.and_then(|place| array.values[*place]);
-        value.map(Some).ok_or_else(|| {
-            let message = format!("'{}' has no value yet", selection.text);
-            invalid(expression.span, &message)
-        })
+        let value = get_selected_element(identifier.0, array, &selection, expression.span)?;
+        Ok(Some(value))
     }
 
     /// Gives an element of an array a value: `name[indexes] = value;`, or with an operator.
@@ -578,13 +579,7 @@ impl Variables {
         value: &Expression,
     ) -> Result<()> {
         let identifier = (indexed.name.name.as_str(), indexed.name.span);
-        let Some(array) = self.get_array(identifier.0) else {
-            return Err(self.get_unknown(identifier.0, identifier.1));
-        };
-        if array.is_readonly {
-            let message = format!("'{}' is readonly, and is not changed", identifier.0);
-            return Err(invalid(identifier.1, &message));
-        }
+        let array = self.get_changeable_array(identifier)?;
         let indexes: Vec<&IndexElement> = indexed.indices.iter().collect();
         let selection = self.select(identifier, array, &indexes)?;
         if selection.free > 0 {
@@ -597,13 +592,7 @@ impl Variables {
         let given = match get_operator(op) {
             None => given,
             Some(operator) => {
-                if array.is_computed(place) {
-                    return Err(get_not_known(identifier.0, indexed.span));
-                }
-                let Some(current) = array.values[place] else {
-                    let message = format!("'{}' has no value yet", selection.text);
-                    return Err(invalid(indexed.span, &message));
-                };
+                let current = get_selected_element(identifier.0, array, &selection, indexed.span)?;
                 get_binary(operator, current, given)
                     .map_err(|(kind, message)| get_error(kind, span, &message))?
             }
@@ -638,26 +627,16 @@ impl Variables {
             return Ok(());
         };
         let kind = array.kind;
-        let Some(given) = self.get_part(value, &selection.shape, name)? else {
+        let Some(mut given) = self.get_part(value, &selection.shape, name)? else {
             let message = format!(
                 "a part of '{name}' is given an array, or a part of one, of its shape; an \
                  element has an index for each dimension"
             );
             return Err(invalid(value.span, &message));
         };
-        let mut typed = Vec::with_capacity(given.len());
-        for element in given {
-            let element = element
-                .map(|element| get_typed(kind, element, false))
-                .transpose()
-                .map_err(|fault| {
-                    let message = format!("an element that '{name}' is given {fault}");
-                    invalid(value.span, &message)
-                })?;
-            typed.push(element);
-        }
+        type_elements(name, kind, value.span, &mut given)?;
         if let Some(array) = self.get_array_mut(name) {
-            for (place, element) in selection.places.iter().zip(typed) {
+            for (place, element) in selection.places.iter().zip(given) {
                 array.computed.remove(place);
                 array.values[*place] = element;
             }
@@ -674,13 +653,7 @@ impl Variables {
         value: &Expression,
     ) -> Result<()> {
         let name = &identifier.name;
-        let Some(array) = self.get_array(name) else {
-            return Err(self.get_unknown(name, identifier.span));
-        };
-        if array.is_readonly {
-            let message = format!("'{name}' is readonly, and is not changed");
-            return Err(invalid(identifier.span, &message));
-        }
+        let array = self.get_changeable_array((name.as_str(), identifier.span))?;
         if get_operator(op).is_some() {
             let message = "an array is given all its elements with '=', or one at a time";
             return Err(invalid(span, message));
@@ -696,14 +669,12 @@ impl Variables {
     /// The values that a `for` over an array runs through: those of an array of one
     /// dimension, or of a part of an array that has one.
     pub(crate) fn get_array_values(&self, expression: &Expression) -> Result<Vec<Value>> {
-        let indexed = get_indexed(expression);
-        let found = indexed.and_then(|(identifier, indexes)| {
-            let array = self.get_array(identifier.0)?;
-            Some((identifier, indexes, array))
-        });
-        let Some((identifier, indexes, array)) = found else {
-            let message = "a 'for' runs over a range, [0:3], a set, {0, 2}, or an array";
-            return Err(invalid(expression.span, message));
+        let not_an_array = "a 'for' runs over a range, [0:3], a set, {0, 2}, or an array";
+        let Some((identifier, indexes)) = get_indexed(expression) else {
+            return Err(invalid(expression.span, not_an_array));
+        };
+        let Some(array) = self.get_array(identifier.0) else {
+            return Err(invalid(expression.span, not_an_array));
         };
         let selection = self.select(identifier, array, &indexes)?;
         if selection.free != 1 {
@@ -733,39 +704,41 @@ impl Variables {
         target: &Expression,
         dimension: Option<&Expression>,
     ) -> Result<Value> {
-        let array = match &target.kind {
-            ExpressionKind::Identifier { name } => {
-                // An array is a variable, which a gate definition and a calibration do not see.
-                let is_hidden =
-                    self.hidden.iter().any(|hidden| hidden == name) || self.is_array_hidden(name);
-                if is_hidden {
-                    return Err(self.get_unknown(name, target.span));
-                }
-                self.get_array(name)
-            }
-            _ => None,
-        };
-        let Some(array) = array else {
-            return Err(invalid(target.span, "'sizeof' takes the name of an array"));
-        };
+        let array = self.get_sized_array(target)?;
         let place = match dimension {
             Some(dimension) => self.get_integer(dimension)?,
             None => 0,
         };
-        let size = usize::try_from(place)
-            .ok()
-            .and_then(|place| array.dimensions.get(place));
-        let Some(size) = size else {
-            let message = format!(
-                "the array has the dimensions 0 to {}, not {place}",
-                array.dimensions.len() - 1
-            );
-            return Err(invalid(
-                dimension.map_or(span, |dimension| dimension.span),
-                &message,
-            ));
+        if let Ok(index) = usize::try_from(place)
+            && let Some(size) = array.dimensions.get(index)
+        {
+            return Ok(Value::Integer(*size as i64));
+        }
+        let message = format!(
+            "the array has the dimensions 0 to {}, not {place}",
+            array.dimensions.len() - 1
+        );
+        let span = match dimension {
+            Some(dimension) => dimension.span,
+            None => span,
         };
-        Ok(Value::Integer(*size as i64))
+        Err(invalid(span, &message))
+    }
+
+    /// The array that `sizeof` is of.
+    fn get_sized_array(&self, target: &Expression) -> Result<&Array> {
+        if let ExpressionKind::Identifier { name } = &target.kind {
+            // An array is a variable, which a gate definition and a calibration do not see.
+            let is_hidden =
+                self.hidden.iter().any(|hidden| hidden == name) || self.is_array_hidden(name);
+            if is_hidden {
+                return Err(self.get_unknown(name, target.span));
+            }
+            if let Some(array) = self.get_array(name) {
+                return Ok(array);
+            }
+        }
+        Err(invalid(target.span, "'sizeof' takes the name of an array"))
     }
 
     /// The array that a subroutine is given for an argument, if the argument is an array.
@@ -775,43 +748,16 @@ impl Variables {
         argument: &ClassicalArgument,
         given: &Expression,
     ) -> Result<Option<(Array, Option<String>)>> {
-        let (base_type, dimensions) = match &argument.classical_type.kind {
-            ClassicalTypeKind::ArrayReferenceType {
-                base_type,
-                dimensions,
-            } => (base_type, dimensions),
-            ClassicalTypeKind::ArrayType { .. } => {
-                let message = "an array that is an argument is 'readonly' or 'mutable'";
-                return Err(invalid(argument.span, message));
-            }
-            _ => return Ok(None),
+        let Some((base_type, dimensions)) = get_reference_type(argument)? else {
+            return Ok(None);
         };
         let name = &argument.name.name;
-        let found = match &given.kind {
-            ExpressionKind::Identifier { name: given } => {
-                self.get_array(given).map(|array| (given, array))
-            }
-            _ => None,
-        };
-        let Some((given_name, array)) = found else {
-            let message = format!("the argument '{name}' takes the name of an array");
-            return Err(invalid(given.span, &message));
-        };
+        let (given_name, array) = self.get_named_array(name, given)?;
         let Some(kind) = self.get_type(base_type)? else {
             let message = format!("the elements of the array '{name}' are not {TYPES}");
             return Err(unsupported(base_type.span, &message));
         };
-        let is_shaped = match dimensions {
-            ArrayReferenceDimensions::Count(count) => {
-                usize::try_from(self.get_integer(count)?).ok() == Some(array.dimensions.len())
-            }
-            ArrayReferenceDimensions::Sizes(sizes) => {
-                let sizes = sizes.iter().map(|size| self.get_integer(size));
-                let sizes = sizes.collect::<Result<Vec<i64>>>()?;
-                let given = array.dimensions.iter().map(|size| *size as i64);
-                sizes == given.collect::<Vec<i64>>()
-            }
-        };
+        let is_shaped = self.is_shaped_as(array, dimensions)?;
         if kind != array.kind || !is_shaped {
             let message = format!(
                 "'{given_name}' is not an array of the type and the shape of the argument \
@@ -829,6 +775,39 @@ impl Variables {
             ..array.clone()
         };
         Ok(Some((array, (!is_readonly).then(|| given_name.clone()))))
+    }
+
+    /// The array that is given to the argument `argument` of a subroutine, with the name it
+    /// has where the call is.
+    // `'a` is borrowed from these variables, and `'g` from the program.
+    fn get_named_array<'a, 'g>(
+        &'a self,
+        argument: &str,
+        given: &'g Expression,
+    ) -> Result<(&'g String, &'a Array)> {
+        if let ExpressionKind::Identifier { name } = &given.kind
+            && let Some(array) = self.get_array(name)
+        {
+            return Ok((name, array));
+        }
+        let message = format!("the argument '{argument}' takes the name of an array");
+        Err(invalid(given.span, &message))
+    }
+
+    /// Whether an array has the dimensions that an argument says it takes.
+    fn is_shaped_as(&self, array: &Array, dimensions: &ArrayReferenceDimensions) -> Result<bool> {
+        match dimensions {
+            ArrayReferenceDimensions::Count(count) => {
+                let count = usize::try_from(self.get_integer(count)?).ok();
+                Ok(count == Some(array.dimensions.len()))
+            }
+            ArrayReferenceDimensions::Sizes(sizes) => {
+                let sizes = sizes.iter().map(|size| self.get_integer(size));
+                let sizes = sizes.collect::<Result<Vec<i64>>>()?;
+                let given = array.dimensions.iter().map(|size| *size as i64);
+                Ok(sizes == given.collect::<Vec<i64>>())
+            }
+        }
     }
 
     /// Declares an array that is worked out already, as an argument of a subroutine is.
@@ -882,7 +861,102 @@ fn add_input_elements(
         );
         return Err(invalid(identifier.span, &message));
     }
-    elements
-        .iter()
-        .try_for_each(|element| add_input_elements(kind, rest, identifier, element, values))
+    for element in elements {
+        add_input_elements(kind, rest, identifier, element, values)?;
+    }
+    Ok(())
+}
+
+/// The base type and the dimensions of an argument that is an array of the caller's; none
+/// for one that is no array.
+fn get_reference_type(
+    argument: &ClassicalArgument,
+) -> Result<Option<(&ClassicalType, &ArrayReferenceDimensions)>> {
+    match &argument.classical_type.kind {
+        ClassicalTypeKind::ArrayReferenceType {
+            base_type,
+            dimensions,
+        } => Ok(Some((base_type, dimensions))),
+        ClassicalTypeKind::ArrayType { .. } => {
+            let message = "an array that is an argument is 'readonly' or 'mutable'";
+            Err(invalid(argument.span, message))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// An element that the array `name`, of elements of `kind`, is given at `span`.
+fn get_typed_element(name: &str, kind: Type, element: Value, span: Span) -> Result<Value> {
+    get_typed(kind, element, false).map_err(|fault| {
+        let message = format!("an element that '{name}' is given {fault}");
+        invalid(span, &message)
+    })
+}
+
+/// Makes each element that has a value one of the type of the array `name`.
+fn type_elements(name: &str, kind: Type, span: Span, elements: &mut [Option<Value>]) -> Result<()> {
+    for element in elements.iter_mut().flatten() {
+        *element = get_typed_element(name, kind, *element, span)?;
+    }
+    Ok(())
+}
+
+/// What is written for each dimension, in the order of the dimensions.
+fn get_picked<'a>(indexes: &[&'a IndexElement]) -> Vec<Picked<'a>> {
+    let mut picked = Vec::new();
+    for index in indexes {
+        match index {
+            IndexElement::Items(listed) => picked.extend(listed.iter().map(Picked::Item)),
+            IndexElement::DiscreteSet(set) => picked.push(Picked::Set(set)),
+        }
+    }
+    picked
+}
+
+/// The places after one more dimension of `size`: each of the places before it with each
+/// of the indexes chosen in it.
+fn extend_places(places: &[usize], size: usize, chosen: &[usize]) -> Vec<usize> {
+    let mut extended = Vec::with_capacity(places.len() * chosen.len());
+    for place in places {
+        for index in chosen {
+            extended.push(place * size + index);
+        }
+    }
+    extended
+}
+
+/// The value of the one element that is selected of the array `name`, for what is at `span`.
+fn get_selected_element(
+    name: &str,
+    array: &Array,
+    selection: &Selection,
+    span: Span,
+) -> Result<Value> {
+    if selection.free > 0 {
+        let message = format!(
+            "a part of '{name}' is no value here: an element has an index for each dimension. \
+             A part is given to an array of its shape, or run over by a 'for'"
+        );
+        return Err(invalid(span, &message));
+    }
+    if let Some(&place) = selection.places.first() {
+        if array.is_computed(place) {
+            return Err(get_not_known(name, span));
+        }
+        if let Some(value) = array.values[place] {
+            return Ok(value);
+        }
+    }
+    let message = format!("'{}' has no value yet", selection.text);
+    Err(invalid(span, &message))
+}
+
+/// The error of what a program has wrong.
+fn invalid(span: Span, message: &str) -> rfqontrol_error::Error {
+    get_error(ErrorKind::InvalidInput, span, message)
+}
+
+/// The error of what is not converted.
+fn unsupported(span: Span, message: &str) -> rfqontrol_error::Error {
+    get_error(ErrorKind::Unsupported, span, message)
 }

@@ -22,6 +22,7 @@ use super::values::Variables;
 use super::{Converter, add_new, get_error};
 
 impl Converter<'_> {
+    /// `qubit q;` or `qubit[size] q;`, which is declared outside every block.
     pub(super) fn add_qubit_declaration(
         &mut self,
         span: Span,
@@ -36,6 +37,7 @@ impl Converter<'_> {
         self.registers.add_qubits(qubit, size, &self.variables)
     }
 
+    /// Declares bits, a variable, an array, a stretch or a phase that is read later.
     pub(super) fn add_classical_declaration(
         &mut self,
         span: Span,
@@ -77,27 +79,23 @@ impl Converter<'_> {
             }
         };
         self.check_is_new(identifier)?;
-        if let Some(value) = value
-            && self.get_call(value).is_none()
-            && !matches!(classical_type.kind, ClassicalTypeKind::ArrayType { .. })
-            && self.get_measured(value).is_some()
-        {
-            return self.add_computed_variable(classical_type, identifier, value);
-        }
-        if let Some(value) = value.filter(|value| self.get_call(value).is_some()) {
-            let given = self.get_given(value)?;
-            let what = "variable";
+        let Some(value) = value else {
             return self
                 .variables
-                .add_given(classical_type, identifier, given, what, false);
+                .add_variable(classical_type, identifier, None);
+        };
+        if self.is_worked_out_from_measured(classical_type, value) {
+            return self.add_computed_variable(classical_type, identifier, value);
         }
-        if let Some(value) = value {
-            self.check_is_known(value, "a value from")?;
+        if self.get_call(value).is_some() {
+            return self.add_from_call(classical_type, identifier, value, "variable", false);
         }
+        self.check_is_known(value, "a value from")?;
         self.variables
-            .add_variable(classical_type, identifier, value)
+            .add_variable(classical_type, identifier, Some(value))
     }
 
+    /// `bit c;` or `bit[size] c;`, with the value or the measurement it is given, if any.
     pub(super) fn add_bit_declaration(
         &mut self,
         span: Span,
@@ -128,6 +126,7 @@ impl Converter<'_> {
         }
     }
 
+    /// `const <type> <identifier> = <value>;`
     pub(super) fn add_constant_declaration(
         &mut self,
         span: Span,
@@ -146,11 +145,7 @@ impl Converter<'_> {
         }
         self.check_is_new(identifier)?;
         if self.get_call(value).is_some() {
-            let given = self.get_given(value)?;
-            let what = "constant";
-            return self
-                .variables
-                .add_given(classical_type, identifier, given, what, true);
+            return self.add_from_call(classical_type, identifier, value, "constant", true);
         }
         self.variables
             .add_constant(classical_type, identifier, value)
@@ -163,27 +158,15 @@ impl Converter<'_> {
         value: &Expression,
     ) -> Result<()> {
         self.check_is_new(target)?;
-        // A port, a frame or a waveform under another name, in a calibration.
         if let ExpressionKind::Identifier { name } = &value.kind
             && self.pulses.has_any(name)
         {
-            if self.pulses.bodies.is_empty() {
-                let message = format!(
-                    "'{name}' is of a calibration: an alias of it is written in a \
-                     'cal' or in the body of a 'defcal'"
-                );
-                return Err(get_error(ErrorKind::InvalidInput, value.span, &message));
-            }
-            if self.pulses.has(&target.name) {
-                let message = format!("'{}' is declared twice", target.name);
-                return Err(get_error(ErrorKind::InvalidInput, target.span, &message));
-            }
-            self.pulses.add_alias(&target.name, name);
-            return Ok(());
+            return self.add_calibration_alias(target, name, value.span);
         }
         self.registers.add_alias(target, value, &self.variables)
     }
 
+    /// Refuses a name that is declared already, or that would hide a qubit or a bit.
     pub(super) fn check_is_new(&self, identifier: &Identifier) -> Result<()> {
         let name = &identifier.name;
         Variables::check_name(identifier)?;
@@ -193,8 +176,8 @@ impl Converter<'_> {
                 format!("'{name}' hides a qubit, a bit or an alias, which is not converted yet");
             return Err(get_error(ErrorKind::Unsupported, identifier.span, &message));
         }
-        let is_gate = self.definitions.contains_key(name) || self.subroutines.contains_key(name);
-        if self.registers.has(name) || self.variables.has(name) || is_gate {
+        let is_defined = self.definitions.contains_key(name) || self.subroutines.contains_key(name);
+        if self.registers.has(name) || self.variables.has(name) || is_defined {
             let message = format!("'{name}' is declared twice");
             return Err(get_error(
                 ErrorKind::InvalidInput,
@@ -202,6 +185,51 @@ impl Converter<'_> {
                 &message,
             ));
         }
+        Ok(())
+    }
+
+    /// Whether a value that is no call of a subroutine has in it what is measured, and is
+    /// for a variable that is no array.
+    fn is_worked_out_from_measured(
+        &self,
+        classical_type: &ClassicalType,
+        value: &Expression,
+    ) -> bool {
+        self.get_call(value).is_none()
+            && !matches!(classical_type.kind, ClassicalTypeKind::ArrayType { .. })
+            && self.get_measured(value).is_some()
+    }
+
+    /// Declares a constant or a variable with what a subroutine returns. `what` is what it
+    /// is called in an error.
+    fn add_from_call(
+        &mut self,
+        classical_type: &ClassicalType,
+        identifier: &Identifier,
+        call: &Expression,
+        what: &str,
+        is_constant: bool,
+    ) -> Result<()> {
+        let given = self.get_given(call)?;
+        self.variables
+            .add_given(classical_type, identifier, given, what, is_constant)
+    }
+
+    /// Gives a port, a frame or a waveform of a calibration another name. `span` is where
+    /// `name` is written.
+    fn add_calibration_alias(&mut self, target: &Identifier, name: &str, span: Span) -> Result<()> {
+        if self.pulses.bodies.is_empty() {
+            let message = format!(
+                "'{name}' is of a calibration: an alias of it is written in a \
+                 'cal' or in the body of a 'defcal'"
+            );
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        if self.pulses.has(&target.name) {
+            let message = format!("'{}' is declared twice", target.name);
+            return Err(get_error(ErrorKind::InvalidInput, target.span, &message));
+        }
+        self.pulses.add_alias(&target.name, name);
         Ok(())
     }
 }

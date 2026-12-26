@@ -10,8 +10,6 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The numbers of a program: what an expression of constants comes to.
-
 //! Converts subroutines: `def name(arguments) -> type { body }`, and calls of them. The body
 //! of a subroutine is done where it is called, while the program is converted.
 
@@ -27,7 +25,7 @@ use rfqontrol_qasm::ast::{
 
 use super::bits::{BitState, get_flags_value};
 use super::flow::Jump;
-use super::registers::{Argument, MAX_SIZE, Registers};
+use super::registers::{Argument, MAX_SIZE, Registers, has_repeated};
 use super::values::{Value, Variables};
 use super::{Converter, MAX_DEPTH, get_count, get_error};
 
@@ -64,60 +62,13 @@ struct Arguments {
 }
 
 /// What is left to do of an expression, to do what it calls.
+// `'e`: the steps borrow the parts of the expression rather than copying them.
 enum Step<'e> {
     Look(&'e Expression),
     /// Keeps what the bits it names are, once what their index calls is done.
     Bits(Span, Box<Operand>),
     /// The right side of an operator, whose left side is done.
     Right(BinaryOperator, &'e Expression, &'e Expression),
-}
-
-/// Adds expressions to what is left to do, the first of them to be done first.
-fn push_all<'e>(expressions: &'e [Expression], steps: &mut Vec<Step<'e>>) {
-    steps.extend(expressions.iter().rev().map(Step::Look));
-}
-
-fn push_index<'e>(index: &'e IndexElement, steps: &mut Vec<Step<'e>>) {
-    match index {
-        IndexElement::DiscreteSet(set) => push_all(&set.values, steps),
-        IndexElement::Items(items) => {
-            for item in items.iter().rev() {
-                match item {
-                    IndexItem::Expression(expression) => steps.push(Step::Look(expression)),
-                    IndexItem::RangeDefinition(range) => {
-                        steps.extend(get_range_parts(range).rev().map(Step::Look));
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// The expressions of a range, in the order they are done.
-fn get_range_parts(range: &RangeDefinition) -> impl DoubleEndedIterator<Item = &Expression> {
-    let parts = [&range.start, &range.step, &range.end];
-    parts.into_iter().flat_map(|part| part.as_ref())
-}
-
-/// Adds the sizes of a type to what is left to do.
-fn push_sizes<'e>(classical_type: &'e ClassicalType, steps: &mut Vec<Step<'e>>) {
-    match &classical_type.kind {
-        ClassicalTypeKind::IntType { size }
-        | ClassicalTypeKind::UintType { size }
-        | ClassicalTypeKind::FloatType { size }
-        | ClassicalTypeKind::AngleType { size }
-        | ClassicalTypeKind::BitType { size } => {
-            steps.extend(size.iter().map(|size| Step::Look(size)));
-        }
-        ClassicalTypeKind::ArrayType {
-            base_type,
-            dimensions,
-        } => {
-            push_all(dimensions, steps);
-            push_sizes(base_type, steps);
-        }
-        _ => {}
-    }
 }
 
 /// What a subroutine whose body is being done has of where it is called.
@@ -145,25 +96,12 @@ impl Converter<'_> {
         return_type: Option<&ClassicalType>,
         body: &[Statement],
     ) -> Result<()> {
-        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
         if self.variables.is_in_block() {
             let message = "subroutines are defined outside every block";
-            return Err(invalid(name.span, message));
+            return Err(get_error(ErrorKind::InvalidInput, name.span, message));
         }
         self.check_is_new(name)?;
-        let mut names: Vec<&str> = Vec::new();
-        for argument in arguments {
-            let identifier = get_argument_name(argument);
-            Variables::check_name(identifier)?;
-            if names.contains(&identifier.name.as_str()) {
-                let message = format!(
-                    "the subroutine '{}' has '{}' twice",
-                    name.name, identifier.name
-                );
-                return Err(invalid(identifier.span, &message));
-            }
-            names.push(&identifier.name);
-        }
+        check_argument_names(&name.name, arguments)?;
         let subroutine = Subroutine {
             arguments: arguments.to_vec(),
             return_type: return_type.cloned(),
@@ -305,6 +243,7 @@ impl Converter<'_> {
         Ok(())
     }
 
+    /// Works out what a `durationof` comes to, before the expression it is in is.
     fn prepare_duration_of(&mut self, span: Span, target: &[Statement]) -> Result<()> {
         let seconds = self.get_duration_of(span, target)?;
         self.variables.set_result(span, Value::Duration(seconds));
@@ -322,14 +261,7 @@ impl Converter<'_> {
         let Some(subroutine) = self.subroutines.get(&name.name) else {
             return self.prepare_function(span, name, arguments, steps);
         };
-        // For bits, whether it is a register of them.
-        let is_register = subroutine
-            .return_type
-            .as_ref()
-            .and_then(|kind| match &kind.kind {
-                ClassicalTypeKind::BitType { size } => Some(size.is_some()),
-                _ => None,
-            });
+        let is_register = get_returned_register(subroutine);
         // A call does the calls among its own arguments.
         let returned = self.call(span, name, arguments, None)?;
         if self.has_ended {
@@ -338,6 +270,7 @@ impl Converter<'_> {
         self.set_returned(span, name, is_register, returned)
     }
 
+    /// Looks at a call of what is no subroutine.
     fn prepare_function<'e>(
         &mut self,
         span: Span,
@@ -364,20 +297,7 @@ impl Converter<'_> {
         returned: Returned,
     ) -> Result<()> {
         let value = match is_register {
-            Some(is_register) => {
-                let flags = returned.bits.as_ref().and_then(|states| {
-                    let flags = states.iter().map(|state| match state {
-                        BitState::Known(flag) => Some(*flag),
-                        _ => None,
-                    });
-                    flags.collect::<Option<Vec<bool>>>()
-                });
-                let value = flags.and_then(|flags| get_flags_value(&flags, is_register));
-                let Some(value) = value else {
-                    return Err(get_unknown_bits(span, name, returned.has_measured));
-                };
-                value
-            }
+            Some(is_register) => get_returned_number(span, name, is_register, &returned)?,
             None => {
                 let Some(value) = returned.value else {
                     return Err(get_no_value(span, name));
@@ -389,58 +309,60 @@ impl Converter<'_> {
         Ok(())
     }
 
+    /// Does the subroutines that several expressions call, one expression after the other.
     fn prepare_all(&mut self, expressions: &[Expression]) -> Result<()> {
-        expressions
-            .iter()
-            .try_for_each(|expression| self.prepare(expression))
+        for expression in expressions {
+            self.prepare(expression)?;
+        }
+        Ok(())
     }
 
+    /// Does the subroutines that an index calls.
     fn prepare_index(&mut self, index: &IndexElement) -> Result<()> {
         match index {
             IndexElement::DiscreteSet(set) => self.prepare_all(&set.values),
-            IndexElement::Items(items) => items.iter().try_for_each(|item| match item {
-                IndexItem::Expression(expression) => self.prepare(expression),
-                IndexItem::RangeDefinition(range) => self.prepare_range(range),
-            }),
+            IndexElement::Items(items) => {
+                for item in items {
+                    match item {
+                        IndexItem::Expression(expression) => self.prepare(expression)?,
+                        IndexItem::RangeDefinition(range) => self.prepare_range(range)?,
+                    }
+                }
+                Ok(())
+            }
         }
     }
 
+    /// Does the subroutines that the start, the step and the end of a range call.
     pub(super) fn prepare_range(&mut self, range: &RangeDefinition) -> Result<()> {
-        get_range_parts(range).try_for_each(|part| self.prepare(part))
-    }
-
-    pub(super) fn prepare_operand(&mut self, operand: &Operand) -> Result<()> {
-        match operand {
-            Operand::Identifier(_) => Ok(()),
-            Operand::IndexedIdentifier(indexed) => indexed
-                .indices
-                .iter()
-                .try_for_each(|index| self.prepare_index(index)),
+        for part in get_range_parts(range) {
+            self.prepare(part)?;
         }
+        Ok(())
     }
 
+    /// Does the subroutines that the indexes of an operand call.
+    pub(super) fn prepare_operand(&mut self, operand: &Operand) -> Result<()> {
+        if let Operand::IndexedIdentifier(indexed) = operand {
+            for index in &indexed.indices {
+                self.prepare_index(index)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Does the subroutines that the indexes of operands call.
     fn prepare_operands(&mut self, operands: &[Operand]) -> Result<()> {
-        operands
-            .iter()
-            .try_for_each(|operand| self.prepare_operand(operand))
+        for operand in operands {
+            self.prepare_operand(operand)?;
+        }
+        Ok(())
     }
 
     /// Does the subroutines that the expressions of a statement call. A statement with a
     /// body has them done when each of its expressions is worked out, which may be many
     /// times, and one that is a call or is given a call does it itself.
     pub(super) fn prepare_statement(&mut self, statement: &Statement) -> Result<()> {
-        // A statement of a calibration, and not of a subroutine that it calls.
-        let is_of_calibration = self
-            .pulses
-            .bodies
-            .last()
-            .is_some_and(|body| body.calls == self.frames.len());
-        let prepare_given = |converter: &mut Self, value: &Expression| {
-            if converter.get_call(value).is_some() {
-                return Ok(());
-            }
-            converter.prepare(value)
-        };
         if let StatementKind::ClassicalDeclaration { classical_type, .. }
         | StatementKind::ConstantDeclaration { classical_type, .. }
         | StatementKind::IODeclaration { classical_type, .. } = &statement.kind
@@ -461,9 +383,10 @@ impl Converter<'_> {
                 self.prepare_modifiers(modifiers)?;
                 self.prepare_all(arguments)?;
                 self.prepare_operands(qubits)?;
-                duration
-                    .iter()
-                    .try_for_each(|duration| self.prepare(duration))
+                if let Some(duration) = duration {
+                    self.prepare(duration)?;
+                }
+                Ok(())
             }
             StatementKind::QuantumPhase {
                 modifiers,
@@ -476,9 +399,10 @@ impl Converter<'_> {
             }
             StatementKind::QuantumMeasurementStatement { measure, target } => {
                 self.prepare_measurement(measure)?;
-                target
-                    .iter()
-                    .try_for_each(|target| self.prepare_operand(target))
+                if let Some(target) = target {
+                    self.prepare_operand(target)?;
+                }
+                Ok(())
             }
             StatementKind::QuantumBarrier { qubits }
             | StatementKind::QuantumNop { operands: qubits } => self.prepare_operands(qubits),
@@ -494,14 +418,14 @@ impl Converter<'_> {
             | StatementKind::ConstantDeclaration {
                 init_expression: ast::Value::Expression(value),
                 ..
-            } => prepare_given(self, value),
+            } => self.prepare_unless_call(value),
             StatementKind::ClassicalDeclaration {
                 init_expression: Some(ast::Value::Measurement(measure)),
                 ..
             } => self.prepare_measurement(measure),
             StatementKind::ClassicalAssignment { lvalue, rvalue, .. } => {
                 self.prepare_operand(lvalue)?;
-                prepare_given(self, rvalue)
+                self.prepare_unless_call(rvalue)
             }
             StatementKind::AliasStatement { value, .. }
             | StatementKind::Box {
@@ -512,9 +436,25 @@ impl Converter<'_> {
             StatementKind::ExpressionStatement { expression: value }
             | StatementKind::ReturnStatement {
                 expression: Some(ast::Value::Expression(value)),
-            } if is_of_calibration => prepare_given(self, value),
+            } if self.is_statement_of_calibration() => self.prepare_unless_call(value),
             _ => Ok(()),
         }
+    }
+
+    /// Whether the statement that is converted is of a calibration, and not of a subroutine
+    /// that the calibration calls.
+    fn is_statement_of_calibration(&self) -> bool {
+        let body = self.pulses.bodies.last();
+        body.is_some_and(|body| body.calls == self.frames.len())
+    }
+
+    /// Does the subroutines that an expression calls, unless it is a call alone: that is done
+    /// where what it returns is given.
+    fn prepare_unless_call(&mut self, value: &Expression) -> Result<()> {
+        if self.get_call(value).is_some() {
+            return Ok(());
+        }
+        self.prepare(value)
     }
 
     /// Does the subroutines that the sizes of a type call.
@@ -525,7 +465,10 @@ impl Converter<'_> {
             | ClassicalTypeKind::FloatType { size }
             | ClassicalTypeKind::AngleType { size }
             | ClassicalTypeKind::BitType { size } => {
-                size.iter().try_for_each(|size| self.prepare(size))
+                if let Some(size) = size {
+                    self.prepare(size)?;
+                }
+                Ok(())
             }
             ClassicalTypeKind::ArrayType {
                 base_type,
@@ -538,6 +481,7 @@ impl Converter<'_> {
         }
     }
 
+    /// Does the subroutines that the qubit of a measurement calls.
     fn prepare_measurement(&mut self, measure: &Measurement) -> Result<()> {
         match measure {
             Measurement::QuantumMeasurement(measure) => self.prepare_operand(&measure.qubit),
@@ -545,11 +489,14 @@ impl Converter<'_> {
         }
     }
 
+    /// Does the subroutines that the arguments of gate modifiers call.
     fn prepare_modifiers(&mut self, modifiers: &[QuantumGateModifier]) -> Result<()> {
-        modifiers
-            .iter()
-            .filter_map(|modifier| modifier.argument.as_ref())
-            .try_for_each(|argument| self.prepare(argument))
+        for modifier in modifiers {
+            if let Some(argument) = &modifier.argument {
+                self.prepare(argument)?;
+            }
+        }
+        Ok(())
     }
 
     /// Does the body of a subroutine with the arguments it is given. `bits` are the labels of
@@ -633,6 +580,7 @@ impl Converter<'_> {
         Ok(into)
     }
 
+    /// Gives a subroutine an argument that is bits, an array or a value.
     fn add_classical_argument(
         &mut self,
         called: &str,
@@ -642,23 +590,11 @@ impl Converter<'_> {
     ) -> Result<()> {
         let name = &argument.name.name;
         if let ClassicalTypeKind::BitType { size } = &argument.classical_type.kind {
-            let size = match size {
-                None => None,
-                Some(size) => Some(get_size(&into.inside, size)?),
-            };
-            let what = format!("the argument '{name}' of '{called}'");
-            let count = size.map(|size| size as usize);
-            let states = self.get_bit_states(&what, count, given, false)?;
-            into.bits.push((name.clone(), size, states));
-            return Ok(());
+            return self.add_bit_argument(called, name, size.as_deref(), given, into);
         }
         if let Some((array, outer)) = self.variables.get_argument_array(argument, given)? {
             if let Some(outer) = outer {
-                if into.changed.iter().any(|(_, other)| *other == outer) {
-                    let message = format!("'{called}' is given '{outer}' to change twice");
-                    return Err(get_error(ErrorKind::InvalidInput, given.span, &message));
-                }
-                into.changed.push((name.clone(), outer));
+                add_changed_array(called, name, outer, given.span, into)?;
             }
             into.inside.add_given_array(name, array);
             return Ok(());
@@ -673,6 +609,27 @@ impl Converter<'_> {
             .add_given(&argument.classical_type, &identifier, value, what, false)
     }
 
+    /// Gives a subroutine an argument that is a bit, or a register of `size` bits.
+    fn add_bit_argument(
+        &mut self,
+        called: &str,
+        name: &str,
+        size: Option<&Expression>,
+        given: &Expression,
+        into: &mut Arguments,
+    ) -> Result<()> {
+        let size = match size {
+            None => None,
+            Some(size) => Some(get_size(&into.inside, size)?),
+        };
+        let what = format!("the argument '{name}' of '{called}'");
+        let count = size.map(|size| size as usize);
+        let states = self.get_bit_states(&what, count, given, false)?;
+        into.bits.push((name.to_owned(), size, states));
+        Ok(())
+    }
+
+    /// Gives a subroutine an argument that is qubits.
     fn add_quantum_argument(
         &mut self,
         called: &str,
@@ -724,6 +681,7 @@ impl Converter<'_> {
     }
 
     /// Makes the converter see what the body of a subroutine sees.
+    // Not inlined, as `leave_body` is not: the frame of the caller stays small.
     #[inline(never)]
     fn enter_body(
         &mut self,
@@ -782,6 +740,7 @@ impl Converter<'_> {
         }
     }
 
+    /// What a call came to, by what the frame of it holds.
     fn get_returned(
         &self,
         span: Span,
@@ -789,9 +748,10 @@ impl Converter<'_> {
         subroutine: &Subroutine,
         frame: Option<Box<Frame>>,
     ) -> Result<Returned> {
-        let (value, states, has_measured) = frame.map_or((None, None, false), |frame| {
-            (frame.value, frame.states, frame.has_measured)
-        });
+        let (value, states, has_measured) = match frame {
+            Some(frame) => (frame.value, frame.states, frame.has_measured),
+            None => (None, None, false),
+        };
         let returns_value = subroutine
             .return_type
             .as_ref()
@@ -840,6 +800,7 @@ impl Converter<'_> {
         Ok(())
     }
 
+    /// Measures what a subroutine returns into the bits the call keeps it in.
     fn add_returned_measurement(
         &mut self,
         span: Span,
@@ -858,6 +819,7 @@ impl Converter<'_> {
         Ok(())
     }
 
+    /// Keeps the bits that a subroutine returns.
     fn add_returned_bits(
         &mut self,
         name: &str,
@@ -876,6 +838,7 @@ impl Converter<'_> {
         Ok(())
     }
 
+    /// Keeps the value that a subroutine returns, as the type it says it returns.
     fn add_returned_value(
         &mut self,
         name: &str,
@@ -892,11 +855,88 @@ impl Converter<'_> {
     }
 }
 
+/// Refuses a subroutine that has one name for two of its arguments.
+fn check_argument_names(subroutine: &str, arguments: &[SubroutineArgument]) -> Result<()> {
+    let mut names: Vec<&str> = Vec::new();
+    for argument in arguments {
+        let identifier = get_argument_name(argument);
+        Variables::check_name(identifier)?;
+        if names.contains(&identifier.name.as_str()) {
+            let message = format!(
+                "the subroutine '{subroutine}' has '{}' twice",
+                identifier.name
+            );
+            return Err(get_error(
+                ErrorKind::InvalidInput,
+                identifier.span,
+                &message,
+            ));
+        }
+        names.push(&identifier.name);
+    }
+    Ok(())
+}
+
+/// For a subroutine that returns bits, whether it returns a register of them.
+fn get_returned_register(subroutine: &Subroutine) -> Option<bool> {
+    match &subroutine.return_type.as_ref()?.kind {
+        ClassicalTypeKind::BitType { size } => Some(size.is_some()),
+        _ => None,
+    }
+}
+
+/// The value of the bits that a call returned, which all have to be known.
+fn get_returned_number(
+    span: Span,
+    name: &Identifier,
+    is_register: bool,
+    returned: &Returned,
+) -> Result<Value> {
+    if let Some(states) = &returned.bits
+        && let Some(flags) = get_known_flags(states)
+        && let Some(value) = get_flags_value(&flags, is_register)
+    {
+        return Ok(value);
+    }
+    Err(get_unknown_bits(span, name, returned.has_measured))
+}
+
+/// What the bits are, if each of them is known.
+fn get_known_flags(states: &[BitState]) -> Option<Vec<bool>> {
+    let mut flags = Vec::with_capacity(states.len());
+    for state in states {
+        let BitState::Known(flag) = state else {
+            return None;
+        };
+        flags.push(*flag);
+    }
+    Some(flags)
+}
+
+/// Notes that an array of where the call is, `outer`, may be changed by the body, which
+/// calls it `name`.
+fn add_changed_array(
+    called: &str,
+    name: &str,
+    outer: String,
+    span: Span,
+    into: &mut Arguments,
+) -> Result<()> {
+    if into.changed.iter().any(|(_, other)| *other == outer) {
+        let message = format!("'{called}' is given '{outer}' to change twice");
+        return Err(get_error(ErrorKind::InvalidInput, span, &message));
+    }
+    into.changed.push((name.to_owned(), outer));
+    Ok(())
+}
+
+/// The error of a `return` that does not fit where it is.
 #[cold]
 fn get_bad_return(span: Span, message: &str) -> Error {
     get_error(ErrorKind::InvalidInput, span, message)
 }
 
+/// The error of a call in an expression of a subroutine that returns nothing.
 #[cold]
 fn get_no_value(span: Span, name: &Identifier) -> Error {
     let message = format!("the subroutine '{}' returns no value", name.name);
@@ -930,9 +970,7 @@ fn get_unknown_bits(span: Span, name: &Identifier, has_measured: bool) -> Error 
 /// Refuses a call that gives one qubit to two of its arguments.
 fn check_are_apart(span: Span, called: &str, qubits: &[(String, Argument)]) -> Result<()> {
     let given: Vec<_> = qubits.iter().map(|(_, value)| value.clone()).collect();
-    let mut seen = Registers::get_argument_qubits(&given);
-    seen.sort_unstable();
-    if seen.windows(2).any(|pair| pair[0] == pair[1]) {
+    if has_repeated(Registers::get_argument_qubits(&given)) {
         let message = format!("'{called}' is given one qubit twice");
         return Err(get_error(ErrorKind::InvalidInput, span, &message));
     }
@@ -941,22 +979,73 @@ fn check_are_apart(span: Span, called: &str, qubits: &[(String, Argument)]) -> R
 
 /// How many qubits or bits an argument or what is returned has, by its size.
 fn get_size(variables: &Variables, size: &Expression) -> Result<u32> {
-    let count = u32::try_from(variables.get_integer(size)?).ok();
-    count
-        .filter(|count| (1..=MAX_SIZE).contains(count))
-        .ok_or_else(|| {
+    match u32::try_from(variables.get_integer(size)?) {
+        Ok(count) if (1..=MAX_SIZE).contains(&count) => Ok(count),
+        _ => {
             let message = format!("a size is between 1 and {MAX_SIZE}");
-            get_error(ErrorKind::InvalidInput, size.span, &message)
-        })
+            Err(get_error(ErrorKind::InvalidInput, size.span, &message))
+        }
+    }
 }
 
+/// Whether a type is `bit` or `bit[size]`.
 fn is_bit(classical_type: &ClassicalType) -> bool {
     matches!(classical_type.kind, ClassicalTypeKind::BitType { .. })
 }
 
+/// The name of an argument of a subroutine, whichever kind it is.
 fn get_argument_name(argument: &SubroutineArgument) -> &Identifier {
     match argument {
         SubroutineArgument::Classical(argument) => &argument.name,
         SubroutineArgument::Quantum(argument) => &argument.name,
+    }
+}
+
+/// Adds expressions to what is left to do, the first of them to be done first.
+fn push_all<'e>(expressions: &'e [Expression], steps: &mut Vec<Step<'e>>) {
+    steps.extend(expressions.iter().rev().map(Step::Look));
+}
+
+/// Adds what indexes to what is left to do.
+fn push_index<'e>(index: &'e IndexElement, steps: &mut Vec<Step<'e>>) {
+    match index {
+        IndexElement::DiscreteSet(set) => push_all(&set.values, steps),
+        IndexElement::Items(items) => {
+            for item in items.iter().rev() {
+                match item {
+                    IndexItem::Expression(expression) => steps.push(Step::Look(expression)),
+                    IndexItem::RangeDefinition(range) => {
+                        steps.extend(get_range_parts(range).rev().map(Step::Look));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The expressions of a range, in the order they are done.
+fn get_range_parts(range: &RangeDefinition) -> impl DoubleEndedIterator<Item = &Expression> {
+    let parts = [&range.start, &range.step, &range.end];
+    parts.into_iter().filter_map(Option::as_ref)
+}
+
+/// Adds the sizes of a type to what is left to do.
+fn push_sizes<'e>(classical_type: &'e ClassicalType, steps: &mut Vec<Step<'e>>) {
+    match &classical_type.kind {
+        ClassicalTypeKind::IntType { size }
+        | ClassicalTypeKind::UintType { size }
+        | ClassicalTypeKind::FloatType { size }
+        | ClassicalTypeKind::AngleType { size }
+        | ClassicalTypeKind::BitType { size } => {
+            steps.extend(size.iter().map(|size| Step::Look(size)));
+        }
+        ClassicalTypeKind::ArrayType {
+            base_type,
+            dimensions,
+        } => {
+            push_all(dimensions, steps);
+            push_sizes(base_type, steps);
+        }
+        _ => {}
     }
 }

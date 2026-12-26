@@ -17,6 +17,16 @@ use rfqontrol_qasm::ast::{AssignmentOperator, BinaryOperator, UnaryOperator};
 
 use super::{MAX_WIDTH, Refusal, Type, Value, WHOLE_LIMIT};
 
+/// 2^63: a whole number is below it.
+pub(super) const MAX_WHOLE: f64 = 9_223_372_036_854_775_808.0;
+
+/// The functions of the language, of which some are not evaluated yet.
+const FUNCTIONS: &[&str] = &[
+    "sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "log", "sqrt", "floor", "ceiling",
+    "mod", "popcount", "pow", "rotl", "rotr", "real", "imag",
+];
+
+/// What an operator of one side makes of a value.
 pub(crate) fn get_unary(op: UnaryOperator, value: Value) -> std::result::Result<Value, Refusal> {
     Ok(match (op, value) {
         (UnaryOperator::Negate, Value::Integer(value)) => Value::Integer(
@@ -47,65 +57,99 @@ pub(crate) fn get_typed(
     value: Value,
     is_cast: bool,
 ) -> std::result::Result<Value, String> {
-    let (is_signed, width) = match (kind, value) {
-        (Type::Float, Value::Bool(flag)) if is_cast => {
-            return Ok(Value::Float(f64::from(u8::from(flag))));
-        }
-        (Type::Float, _) => {
-            return match get_real(value) {
-                Some(number) => Ok(Value::Float(number)),
-                None => Err(format!("is {}, not a number", get_kind_name(value))),
-            };
-        }
-        (Type::Duration, Value::Duration(_)) | (Type::Bool, Value::Bool(_)) => return Ok(value),
-        (Type::Bool, Value::Bit(flag)) => return Ok(Value::Bool(flag)),
-        (Type::Duration, _) => return Err("is not a duration".to_owned()),
-        (Type::Bool, Value::Integer(number)) if is_cast => return Ok(Value::Bool(number != 0)),
-        (Type::Bool, Value::Float(number)) if is_cast => return Ok(Value::Bool(number != 0.0)),
-        (Type::Bool, _) => {
-            return Err(format!("is {}, not true or false", get_kind_name(value)));
-        }
-        (Type::Int(width), _) => (true, width),
-        (Type::Uint(width), _) => (false, width),
-    };
-    let number = match value {
-        Value::Integer(number) => number,
-        Value::Bit(flag) => i64::from(flag),
-        Value::Bool(flag) if is_cast => i64::from(flag),
+    match kind {
+        Type::Float => get_as_float(value, is_cast),
+        Type::Duration => get_as_duration(value),
+        Type::Bool => get_as_bool(value, is_cast),
+        Type::Int(width) => get_as_whole(value, is_cast, true, width),
+        Type::Uint(width) => get_as_whole(value, is_cast, false, width),
+    }
+}
+
+/// A value as a `float`.
+fn get_as_float(value: Value, is_cast: bool) -> std::result::Result<Value, String> {
+    match value {
+        Value::Bool(flag) if is_cast => Ok(Value::Float(f64::from(u8::from(flag)))),
+        _ => match get_real(value) {
+            Some(number) => Ok(Value::Float(number)),
+            None => Err(format!("is {}, not a number", get_kind_name(value))),
+        },
+    }
+}
+
+/// A value as a `duration`, which only a duration is.
+fn get_as_duration(value: Value) -> std::result::Result<Value, String> {
+    match value {
+        Value::Duration(_) => Ok(value),
+        _ => Err("is not a duration".to_owned()),
+    }
+}
+
+/// A value as a `bool`.
+fn get_as_bool(value: Value, is_cast: bool) -> std::result::Result<Value, String> {
+    match value {
+        Value::Bool(_) => Ok(value),
+        Value::Bit(flag) => Ok(Value::Bool(flag)),
+        Value::Integer(number) if is_cast => Ok(Value::Bool(number != 0)),
+        Value::Float(number) if is_cast => Ok(Value::Bool(number != 0.0)),
+        _ => Err(format!("is {}, not true or false", get_kind_name(value))),
+    }
+}
+
+/// A value as an `int`, or as a `uint` if not `is_signed`, of `width` bits if it has one.
+fn get_as_whole(
+    value: Value,
+    is_cast: bool,
+    is_signed: bool,
+    width: Option<u32>,
+) -> std::result::Result<Value, String> {
+    let number = get_as_integer(value, is_cast)?;
+    if !is_signed && number < 0 {
+        return Err(format!("is {number}, and a uint is not negative"));
+    }
+    if let Some(width) = width
+        && !is_in_width(number, width, is_signed)
+    {
+        let type_name = if is_signed { "int" } else { "uint" };
+        return Err(format!(
+            "is {number}, which does not fit in {type_name}[{width}]"
+        ));
+    }
+    Ok(Value::Integer(number))
+}
+
+/// The whole number that a value is, or that it is cast to.
+fn get_as_integer(value: Value, is_cast: bool) -> std::result::Result<i64, String> {
+    match value {
+        Value::Integer(number) => Ok(number),
+        Value::Bit(flag) => Ok(i64::from(flag)),
+        Value::Bool(flag) if is_cast => Ok(i64::from(flag)),
         Value::Float(number) if is_cast => {
             let whole = number.trunc();
             // Every float in this range is a whole number that an i64 holds.
             if !(-WHOLE_LIMIT..WHOLE_LIMIT).contains(&whole) {
                 return Err("is too large for a whole number".to_owned());
             }
-            whole as i64
+            Ok(whole as i64)
         }
-        Value::Float(_) => return Err("is not a whole number".to_owned()),
+        Value::Float(_) => Err("is not a whole number".to_owned()),
         Value::Duration(_) | Value::Bool(_) => {
-            return Err(format!("is {}, not a whole number", get_kind_name(value)));
+            Err(format!("is {}, not a whole number", get_kind_name(value)))
         }
-    };
-    if !is_signed && number < 0 {
-        return Err(format!("is {number}, and a uint is not negative"));
     }
-    let type_name = if is_signed { "int" } else { "uint" };
-    let fits = match (width, is_signed) {
-        (None, _) => true,
-        (Some(width), true) => {
-            width == MAX_WIDTH || {
-                let limit = 1_i64 << (width - 1);
-                (-limit..limit).contains(&number)
-            }
-        }
+}
+
+/// Whether a number is one that a type of `width` bits holds.
+fn is_in_width(number: i64, width: u32, is_signed: bool) -> bool {
+    if !is_signed {
         // A value is held in 63 bits and a sign, so one that is not negative fits in 63.
-        (Some(width), false) => width >= MAX_WIDTH - 1 || number < 1_i64 << width,
-    };
-    match (fits, width) {
-        (false, Some(width)) => Err(format!(
-            "is {number}, which does not fit in {type_name}[{width}]"
-        )),
-        _ => Ok(Value::Integer(number)),
+        return width >= MAX_WIDTH - 1 || number < 1_i64 << width;
     }
+    if width == MAX_WIDTH {
+        return true;
+    }
+    let limit = 1_i64 << (width - 1);
+    (-limit..limit).contains(&number)
 }
 
 /// A value as a bit: a bit, true or false, or the number 0 or 1.
@@ -118,6 +162,7 @@ pub(crate) fn get_bit(value: Value) -> std::result::Result<bool, String> {
     }
 }
 
+/// What a type is called in an error.
 pub(super) fn get_type_name(kind: Type) -> &'static str {
     match kind {
         Type::Int(_) => "an int",
@@ -128,6 +173,7 @@ pub(super) fn get_type_name(kind: Type) -> &'static str {
     }
 }
 
+/// The value as a float, if it is a number.
 pub(super) fn get_real(value: Value) -> Option<f64> {
     match value {
         Value::Integer(value) => Some(value as f64),
@@ -144,10 +190,6 @@ pub(crate) fn get_kind_name(value: Value) -> &'static str {
         Value::Bool(_) => "true or false",
         Value::Bit(_) => "a bit",
     }
-}
-
-fn get_invalid(message: &str) -> Refusal {
-    (ErrorKind::InvalidInput, message.to_owned())
 }
 
 /// The operator that `+=` and the like do before they assign; none for `=`.
@@ -168,6 +210,7 @@ pub(crate) fn get_operator(op: AssignmentOperator) -> Option<BinaryOperator> {
     })
 }
 
+/// What an operator of two sides makes of them.
 pub(crate) fn get_binary(
     op: BinaryOperator,
     lhs: Value,
@@ -195,6 +238,7 @@ pub(crate) fn get_binary(
     }
 }
 
+/// An operator on two bits.
 fn combine_bits(op: BinaryOperator, lhs: bool, rhs: bool) -> std::result::Result<Value, Refusal> {
     use BinaryOperator::{And, BitAnd, BitOr, BitXor, Equal, NotEqual, Or};
     use Value::{Bit, Bool, Integer};
@@ -221,6 +265,7 @@ fn without_bits(sides: (Value, Value)) -> (Value, Value) {
     }
 }
 
+/// An operator on two that are each true or false.
 fn combine_bools(op: BinaryOperator, lhs: bool, rhs: bool) -> std::result::Result<Value, Refusal> {
     use BinaryOperator::{And, BitAnd, BitOr, BitXor, Equal, NotEqual, Or};
     use Value::Bool;
@@ -279,22 +324,7 @@ fn calculate(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result<
             Err(get_invalid("division by zero"))
         }
         (Modulo, _, _) => Err(get_invalid("'%' takes whole numbers")),
-        (Add, Duration(lhs), Duration(rhs)) => Ok(Duration(lhs + rhs)),
-        (Subtract, Duration(lhs), Duration(rhs)) => Ok(Duration(lhs - rhs)),
-        (Divide, Duration(lhs), Duration(rhs)) => Ok(Float(lhs / rhs)),
-        (Multiply, Duration(duration), number) | (Multiply, number, Duration(duration)) => {
-            match get_real(number) {
-                Some(number) => Ok(Duration(duration * number)),
-                None => Err(get_invalid("a duration is not multiplied by a duration")),
-            }
-        }
-        (Divide, Duration(duration), number) => match get_real(number) {
-            Some(number) => Ok(Duration(duration / number)),
-            None => unreachable!("a duration by a duration is matched above"),
-        },
-        (_, Duration(_), _) | (_, _, Duration(_)) => Err(get_invalid(
-            "a duration and a number are not combined this way",
-        )),
+        (_, Duration(_), _) | (_, _, Duration(_)) => calculate_with_duration(op, lhs, rhs),
         (op, lhs, rhs) => {
             let (lhs, rhs) = match (get_real(lhs), get_real(rhs)) {
                 (Some(lhs), Some(rhs)) => (lhs, rhs),
@@ -308,6 +338,35 @@ fn calculate(op: BinaryOperator, lhs: Value, rhs: Value) -> std::result::Result<
                 _ => lhs.powf(rhs),
             }))
         }
+    }
+}
+
+/// Arithmetic of which one side or both are a duration.
+fn calculate_with_duration(
+    op: BinaryOperator,
+    lhs: Value,
+    rhs: Value,
+) -> std::result::Result<Value, Refusal> {
+    use BinaryOperator::{Add, Divide, Multiply, Subtract};
+    use Value::{Duration, Float};
+
+    match (op, lhs, rhs) {
+        (Add, Duration(lhs), Duration(rhs)) => Ok(Duration(lhs + rhs)),
+        (Subtract, Duration(lhs), Duration(rhs)) => Ok(Duration(lhs - rhs)),
+        (Divide, Duration(lhs), Duration(rhs)) => Ok(Float(lhs / rhs)),
+        (Multiply, Duration(duration), number) | (Multiply, number, Duration(duration)) => {
+            match get_real(number) {
+                Some(number) => Ok(Duration(duration * number)),
+                None => Err(get_invalid("a duration is not multiplied by a duration")),
+            }
+        }
+        (Divide, Duration(duration), number) => match get_real(number) {
+            Some(number) => Ok(Duration(duration / number)),
+            None => unreachable!("a duration by a duration is matched above"),
+        },
+        _ => Err(get_invalid(
+            "a duration and a number are not combined this way",
+        )),
     }
 }
 
@@ -343,6 +402,7 @@ fn calculate_whole(op: BinaryOperator, lhs: i64, rhs: i64) -> std::result::Resul
     }
 }
 
+/// `<<` and `>>` of a whole number.
 fn shift(op: BinaryOperator, lhs: i64, rhs: i64) -> std::result::Result<Value, Refusal> {
     let bits = match u32::try_from(rhs) {
         Ok(bits) if bits < MAX_WIDTH => bits,
@@ -359,22 +419,57 @@ fn shift(op: BinaryOperator, lhs: i64, rhs: i64) -> std::result::Result<Value, R
     Ok(Value::Integer(shifted))
 }
 
-/// 2^63: a whole number is below it.
-pub(super) const MAX_WHOLE: f64 = 9_223_372_036_854_775_808.0;
-
-/// The functions of the language, of which some are not evaluated yet.
-const FUNCTIONS: &[&str] = &[
-    "sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "log", "sqrt", "floor", "ceiling",
-    "mod", "popcount", "pow", "rotl", "rotr", "real", "imag",
-];
-
 /// Whether a name is a function of the language.
 pub(crate) fn is_function(name: &str) -> bool {
     FUNCTIONS.contains(&name)
 }
 
+/// The value that a function of the language makes of its arguments.
 pub(crate) fn get_function(name: &str, arguments: &[Value]) -> std::result::Result<Value, Refusal> {
-    let function: fn(f64) -> f64 = match name {
+    match name {
+        "mod" => get_remainder(arguments),
+        "popcount" => get_popcount(arguments),
+        _ => get_float_result(name, arguments),
+    }
+}
+
+/// `mod` of two whole numbers.
+fn get_remainder(arguments: &[Value]) -> std::result::Result<Value, Refusal> {
+    let [Value::Integer(_), Value::Integer(_)] = arguments else {
+        return Err(get_invalid("'mod' takes two whole numbers"));
+    };
+    get_binary(BinaryOperator::Modulo, arguments[0], arguments[1])
+}
+
+/// `popcount`: how many of the bits of the argument are set.
+fn get_popcount(arguments: &[Value]) -> std::result::Result<Value, Refusal> {
+    match arguments {
+        [Value::Integer(number @ 0..)] => Ok(Value::Integer(number.count_ones().into())),
+        [Value::Bit(flag)] => Ok(Value::Integer(i64::from(*flag))),
+        _ => Err(get_invalid(
+            "'popcount' takes bits, or a number that is not negative",
+        )),
+    }
+}
+
+/// What a function of one float makes of its argument.
+fn get_float_result(name: &str, arguments: &[Value]) -> std::result::Result<Value, Refusal> {
+    let Some(function) = get_float_function(name) else {
+        return Err(get_no_function(name));
+    };
+    let [argument] = arguments else {
+        return Err(get_invalid(&format!("'{name}' takes one number")));
+    };
+    let Some(number) = get_real(*argument) else {
+        let kind = get_kind_name(*argument);
+        return Err(get_invalid(&format!("'{name}' takes a number, not {kind}")));
+    };
+    Ok(Value::Float(function(number)))
+}
+
+/// The function of one float that has the name, if it is one that is evaluated.
+fn get_float_function(name: &str) -> Option<fn(f64) -> f64> {
+    Some(match name {
         "sin" => f64::sin,
         "cos" => f64::cos,
         "tan" => f64::tan,
@@ -386,41 +481,24 @@ pub(crate) fn get_function(name: &str, arguments: &[Value]) -> std::result::Resu
         "sqrt" => f64::sqrt,
         "floor" => f64::floor,
         "ceiling" => f64::ceil,
-        "mod" => {
-            let [Value::Integer(_), Value::Integer(_)] = arguments else {
-                return Err(get_invalid("'mod' takes two whole numbers"));
-            };
-            return get_binary(BinaryOperator::Modulo, arguments[0], arguments[1]);
-        }
-        "popcount" => {
-            return match arguments {
-                [Value::Integer(number @ 0..)] => Ok(Value::Integer(number.count_ones().into())),
-                [Value::Bit(flag)] => Ok(Value::Integer(i64::from(*flag))),
-                _ => Err(get_invalid(
-                    "'popcount' takes bits, or a number that is not negative",
-                )),
-            };
-        }
-        _ if is_function(name) => {
-            let message = format!("the function '{name}' is not evaluated");
-            return Err((ErrorKind::Unsupported, message));
-        }
-        _ => {
-            let message = format!(
-                "there is no function or subroutine named '{name}': a subroutine is defined \
-                 before it is called"
-            );
-            return Err((ErrorKind::InvalidInput, message));
-        }
-    };
-    match arguments {
-        [argument] => match get_real(*argument) {
-            Some(argument) => Ok(Value::Float(function(argument))),
-            None => Err(get_invalid(&format!(
-                "'{name}' takes a number, not {}",
-                get_kind_name(*argument)
-            ))),
-        },
-        _ => Err(get_invalid(&format!("'{name}' takes one number"))),
+        _ => return None,
+    })
+}
+
+/// Why a name that is no function that is evaluated cannot be called.
+fn get_no_function(name: &str) -> Refusal {
+    if is_function(name) {
+        let message = format!("the function '{name}' is not evaluated");
+        return (ErrorKind::Unsupported, message);
     }
+    let message = format!(
+        "there is no function or subroutine named '{name}': a subroutine is defined before it \
+         is called"
+    );
+    (ErrorKind::InvalidInput, message)
+}
+
+/// The refusal of what a program has wrong.
+fn get_invalid(message: &str) -> Refusal {
+    (ErrorKind::InvalidInput, message.to_owned())
 }

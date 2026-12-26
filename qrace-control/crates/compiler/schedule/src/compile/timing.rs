@@ -58,40 +58,41 @@ fn set_node_times(node: &mut Node) -> Result<f64> {
 
 /// Sets the time of every item in one pass of the block, and returns how long the pass lasts.
 fn set_pass_times(block: &mut Block) -> Result<f64> {
+    check_has_operations(block)?;
+    // What each item is made of gets its times first: how long the item lasts follows.
+    let mut durations = Vec::with_capacity(block.items.len());
+    for item in &mut block.items {
+        durations.push(set_node_times(&mut item.node)?);
+    }
+    let placements = get_placements(block)?;
+    let Some(order) = get_dependency_order(&placements) else {
+        return Err(get_error(format!(
+            "operations of {} are placed against each other in a circle",
+            get_schedule_name(&block.name)
+        )));
+    };
+
+    set_early_times(block, &placements, &order, &durations);
+    move_after_start(block);
+    let mut end = 0.0_f64;
+    for (item, duration) in block.items.iter().zip(&durations) {
+        end = end.max(item.time + duration);
+    }
+    let length = apply_given_duration(block, end)?;
+    if block.is_in_order {
+        set_late_times(block, &placements, &durations, length)?;
+    }
+    Ok(length)
+}
+
+fn check_has_operations(block: &Block) -> Result<()> {
     if block.items.is_empty() {
         return Err(get_error(format!(
             "{} has no operations",
             get_schedule_name(&block.name)
         )));
     }
-    let mut durations = Vec::with_capacity(block.items.len());
-    for item in &mut block.items {
-        durations.push(set_node_times(&mut item.node)?);
-    }
-    let placements = get_placements(block)?;
-    let order = get_order(&placements).ok_or_else(|| {
-        get_error(format!(
-            "operations of {} are placed against each other in a circle",
-            get_schedule_name(&block.name)
-        ))
-    })?;
-
-    set_early_times(block, &placements, &order, &durations);
-    let first = get_least(block.items.iter().map(|item| item.time));
-    if first < 0.0 {
-        for item in &mut block.items {
-            item.time -= first;
-        }
-    }
-    let mut end = 0.0_f64;
-    for (item, duration) in block.items.iter().zip(&durations) {
-        end = end.max(item.time + duration);
-    }
-    let length = get_length(block, end)?;
-    if block.is_in_order {
-        set_late_times(block, &placements, &durations, length)?;
-    }
-    Ok(length)
+    Ok(())
 }
 
 /// Puts each item as soon as what it is placed against allows.
@@ -121,9 +122,22 @@ fn set_early_times(
     }
 }
 
+/// Moves the whole block later, if an item of it would start before it does.
+fn move_after_start(block: &mut Block) {
+    let mut first = f64::INFINITY;
+    for item in &block.items {
+        first = first.min(item.time);
+    }
+    if first < 0.0 {
+        for item in &mut block.items {
+            item.time -= first;
+        }
+    }
+}
+
 /// How long a pass of the block lasts, its operations ending at `end`: its given length, if it
 /// has one. In a block that is late, the items are moved to end with it.
-fn get_length(block: &mut Block, end: f64) -> Result<f64> {
+fn apply_given_duration(block: &mut Block, end: f64) -> Result<f64> {
     let Some(given) = block.duration else {
         return Ok(end);
     };
@@ -168,8 +182,8 @@ fn set_late_times(
 ) -> Result<()> {
     let groups = get_groups(block, placements);
     let mut latest = get_latest_starts(&groups, durations, length);
-    let orders = get_orders(&groups, placements, durations);
-    push_back(block, &orders, &mut latest)?;
+    let precedences = get_precedences(&groups, placements, durations);
+    push_back_starts(block, &precedences, &mut latest)?;
 
     for (index, item) in block.items.iter_mut().enumerate() {
         let group = groups.group_of[index];
@@ -204,20 +218,20 @@ impl Groups {
 fn get_groups(block: &Block, placements: &[Vec<Placement>]) -> Groups {
     let count = block.items.len();
     let soon: Vec<f64> = block.items.iter().map(|item| item.time).collect();
+    // Each item starts as a group of its own.
     let mut groups: Vec<usize> = (0..count).collect();
     let mut is_pinned = vec![false; count];
     for (index, of_item) in placements.iter().enumerate() {
         for placement in of_item.iter().filter(|placement| placement.is_exact) {
             match placement.reference {
-                Some(reference) => {
-                    let (first, second) = (find(&mut groups, index), find(&mut groups, reference));
-                    groups[first.max(second)] = first.min(second);
-                }
+                Some(reference) => join_groups(&mut groups, index, reference),
                 None => is_pinned[index] = true,
             }
         }
     }
-    let group_of: Vec<usize> = (0..count).map(|index| find(&mut groups, index)).collect();
+    let group_of: Vec<usize> = (0..count)
+        .map(|index| find_group(&mut groups, index))
+        .collect();
     let mut firsts = vec![f64::INFINITY; count];
     for (index, &group) in group_of.iter().enumerate() {
         firsts[group] = firsts[group].min(soon[index]);
@@ -245,50 +259,59 @@ fn get_latest_starts(groups: &Groups, durations: &[f64], length: f64) -> Vec<f64
     latest
 }
 
-/// The orders between groups, each as (earlier, later, gap): the group `earlier` starts no
-/// later than the start of `later` plus `gap`.
-fn get_orders(
+/// An order between two groups: the group `earlier` starts no later than the start of the
+/// group `later` plus `gap`.
+struct Precedence {
+    earlier: usize,
+    later: usize,
+    gap: f64,
+}
+
+/// The orders that the placements give between groups.
+fn get_precedences(
     groups: &Groups,
     placements: &[Vec<Placement>],
     durations: &[f64],
-) -> Vec<(usize, usize, f64)> {
-    let starts_block =
-        matches!(placements.first().map(Vec::as_slice), Some([only]) if only.reference.is_none());
+) -> Vec<Precedence> {
     let group_of = &groups.group_of;
-    let mut orders = Vec::new();
+    let mut precedences = Vec::new();
     for (index, of_item) in placements.iter().enumerate().rev() {
         for placement in of_item {
             let Some(reference) = placement.reference else {
                 continue;
             };
-            let is_start_of_block =
-                starts_block && reference == 0 && placement.ref_pt == ReferencePoint::Start;
-            if placement.is_exact || is_start_of_block || group_of[reference] == group_of[index] {
+            if placement.is_exact
+                || is_at_block_start(placement, placements)
+                || group_of[reference] == group_of[index]
+            {
                 continue;
             }
-            let point =
-                groups.get_offset(reference) + get_point(placement.ref_pt, durations[reference]);
+            let point = groups.get_offset(reference)
+                + get_point_offset(placement.ref_pt, durations[reference]);
             let new_point =
-                groups.get_offset(index) + get_point(placement.ref_pt_new, durations[index]);
-            let gap = new_point - point - placement.rel_time;
-            orders.push((group_of[reference], group_of[index], gap));
+                groups.get_offset(index) + get_point_offset(placement.ref_pt_new, durations[index]);
+            precedences.push(Precedence {
+                earlier: group_of[reference],
+                later: group_of[index],
+                gap: new_point - point - placement.rel_time,
+            });
         }
     }
-    orders
+    precedences
 }
 
 /// Pushes the latest starts back from the end, until each order is kept.
-fn push_back(block: &Block, orders: &[(usize, usize, f64)], latest: &mut [f64]) -> Result<()> {
+fn push_back_starts(block: &Block, precedences: &[Precedence], latest: &mut [f64]) -> Result<()> {
     // As many rounds as there are groups at most, as each round settles one more of them at
     // least.
     let count = block.items.len();
     let mut rounds = 0;
     loop {
         let mut is_settled = true;
-        for &(earlier, later, gap) in orders {
-            let bound = latest[later] + gap;
-            if bound < latest[earlier] {
-                latest[earlier] = bound;
+        for precedence in precedences {
+            let bound = latest[precedence.later] + precedence.gap;
+            if bound < latest[precedence.earlier] {
+                latest[precedence.earlier] = bound;
                 is_settled = false;
             }
         }
@@ -306,8 +329,23 @@ fn push_back(block: &Block, orders: &[(usize, usize, f64)], latest: &mut [f64]) 
     }
 }
 
+/// Whether a placement is against the start of the first item, when that item starts the
+/// block: nothing is placed before it, so this is the start of the block.
+pub(super) fn is_at_block_start(placement: &Placement, placements: &[Vec<Placement>]) -> bool {
+    let is_first_at_start =
+        matches!(placements.first().map(Vec::as_slice), Some([only]) if only.reference.is_none());
+    is_first_at_start && placement.reference == Some(0) && placement.ref_pt == ReferencePoint::Start
+}
+
+/// Puts the groups two items are in together, under the first item of both. `groups` holds,
+/// for each item, one before it in its group, or itself.
+pub(super) fn join_groups(groups: &mut [usize], one: usize, other: usize) {
+    let (first, second) = (find_group(groups, one), find_group(groups, other));
+    groups[first.max(second)] = first.min(second);
+}
+
 /// The first item of the group an item is in, with the way to it made shorter.
-fn find(groups: &mut [usize], mut index: usize) -> usize {
+pub(super) fn find_group(groups: &mut [usize], mut index: usize) -> usize {
     while groups[index] != index {
         groups[index] = groups[groups[index]];
         index = groups[index];
@@ -316,7 +354,7 @@ fn find(groups: &mut [usize], mut index: usize) -> usize {
 }
 
 /// Seconds from the start of an item that lasts `duration` to one of its points.
-fn get_point(point: ReferencePoint, duration: f64) -> f64 {
+fn get_point_offset(point: ReferencePoint, duration: f64) -> f64 {
     match point {
         ReferencePoint::Start => 0.0,
         ReferencePoint::Center => duration / 2.0,
@@ -324,6 +362,8 @@ fn get_point(point: ReferencePoint, duration: f64) -> f64 {
     }
 }
 
+/// When an item that lasts `duration` starts, at a place it may go.
+///
 /// The arithmetic is qblox-scheduler's, term by term, so that the times are the same to the
 /// last bit.
 pub(super) fn get_start(
@@ -332,16 +372,15 @@ pub(super) fn get_start(
     reference_duration: f64,
     duration: f64,
 ) -> f64 {
-    let item = placement;
-    let reference_point = match item.ref_pt {
+    let reference_point = match placement.ref_pt {
         ReferencePoint::Start => reference_time,
         ReferencePoint::Center => reference_time + reference_duration / 2.0,
         ReferencePoint::End => reference_time + reference_duration,
     };
-    match item.ref_pt_new {
-        ReferencePoint::Start => reference_point + item.rel_time,
-        ReferencePoint::Center => reference_point + item.rel_time - duration / 2.0,
-        ReferencePoint::End => reference_point + item.rel_time - duration,
+    match placement.ref_pt_new {
+        ReferencePoint::Start => reference_point + placement.rel_time,
+        ReferencePoint::Center => reference_point + placement.rel_time - duration / 2.0,
+        ReferencePoint::End => reference_point + placement.rel_time - duration,
     }
 }
 
@@ -358,35 +397,17 @@ pub(super) struct Placement {
 
 /// For each item, the places it may go: its own first.
 pub(super) fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
-    let mut labels = BTreeMap::new();
-    for (index, item) in block.items.iter().enumerate() {
-        if let Some(label) = &item.label
-            && labels.insert(label.as_str(), index).is_some()
-        {
-            return Err(get_error(format!(
-                "two operations of {} have the label '{label}'",
-                get_schedule_name(&block.name)
-            )));
-        }
-    }
-    let get_index = |label: &str| {
-        labels.get(label).copied().ok_or_else(|| {
-            get_error(format!(
-                "an operation of {} is placed against '{label}', a label no operation of it \
-                 has",
-                get_schedule_name(&block.name)
-            ))
-        })
-    };
+    let positions = get_label_positions(block)?;
     let mut placements = Vec::with_capacity(block.items.len());
     for (index, item) in block.items.iter().enumerate() {
         let reference = match &item.reference {
+            // The last item of a late block has none after it: it goes at the end.
             Reference::Neighbour if block.is_late => {
                 Some(index + 1).filter(|&next| next < block.items.len())
             }
             Reference::Neighbour => index.checked_sub(1),
             Reference::Index(reference) => Some(*reference),
-            Reference::Label(label) => Some(get_index(label)?),
+            Reference::Label(label) => Some(get_labelled_index(block, &positions, label)?),
         };
         let mut of_item = vec![Placement {
             reference,
@@ -395,9 +416,13 @@ pub(super) fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
             rel_time: item.rel_time,
             is_exact: item.is_exact,
         }];
-        for constraint in &item.more {
+        for constraint in &item.constraints {
+            let reference = match &constraint.reference {
+                Some(label) => Some(get_labelled_index(block, &positions, label)?),
+                None => None,
+            };
             of_item.push(Placement {
-                reference: constraint.reference.as_deref().map(get_index).transpose()?,
+                reference,
                 ref_pt: constraint.ref_pt,
                 ref_pt_new: constraint.ref_pt_new,
                 rel_time: constraint.rel_time,
@@ -409,19 +434,53 @@ pub(super) fn get_placements(block: &Block) -> Result<Vec<Vec<Placement>>> {
     Ok(placements)
 }
 
+/// The index of the item that has each label.
+fn get_label_positions(block: &Block) -> Result<BTreeMap<&str, usize>> {
+    let mut positions = BTreeMap::new();
+    for (index, item) in block.items.iter().enumerate() {
+        if let Some(label) = &item.label
+            && positions.insert(label.as_str(), index).is_some()
+        {
+            return Err(get_error(format!(
+                "two operations of {} have the label '{label}'",
+                get_schedule_name(&block.name)
+            )));
+        }
+    }
+    Ok(positions)
+}
+
+fn get_labelled_index(
+    block: &Block,
+    positions: &BTreeMap<&str, usize>,
+    label: &str,
+) -> Result<usize> {
+    let Some(&index) = positions.get(label) else {
+        return Err(get_error(format!(
+            "an operation of {} is placed against '{label}', a label no operation of it has",
+            get_schedule_name(&block.name)
+        )));
+    };
+    Ok(index)
+}
+
 /// The items, each after all it is placed against; none if that cannot be.
-pub(super) fn get_order(placements: &[Vec<Placement>]) -> Option<Vec<usize>> {
+pub(super) fn get_dependency_order(placements: &[Vec<Placement>]) -> Option<Vec<usize>> {
     let mut followers = vec![Vec::new(); placements.len()];
+    // How many of what each item is placed against are not in the order yet.
     let mut waiting = vec![0_usize; placements.len()];
     for (index, of_item) in placements.iter().enumerate() {
-        for reference in of_item.iter().filter_map(|placement| placement.reference) {
-            followers[reference].push(index);
-            waiting[index] += 1;
+        for placement in of_item {
+            if let Some(reference) = placement.reference {
+                followers[reference].push(index);
+                waiting[index] += 1;
+            }
         }
     }
     let mut order: Vec<usize> = (0..placements.len())
         .filter(|&index| waiting[index] == 0)
         .collect();
+    // The order grows while it is gone through, which a `for` loop over it cannot do.
     let mut next = 0;
     while let Some(&index) = order.get(next) {
         for &follower in &followers[index] {
@@ -438,10 +497,6 @@ pub(super) fn get_order(placements: &[Vec<Placement>]) -> Option<Vec<usize>> {
 /// A number of seconds as nanoseconds, to the thousandth.
 fn get_nanoseconds(seconds: f64) -> f64 {
     (seconds * 1e12).round() / 1e3
-}
-
-fn get_least(times: impl Iterator<Item = f64>) -> f64 {
-    times.fold(f64::INFINITY, f64::min)
 }
 
 fn get_error(message: String) -> Error {

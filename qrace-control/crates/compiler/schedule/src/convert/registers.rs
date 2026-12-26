@@ -28,6 +28,8 @@ use super::{get_error, rules};
 /// The most qubits, or bits, one declaration makes.
 pub(crate) const MAX_SIZE: u32 = 65_536;
 const HARDWARE_PREFIX: char = '$';
+/// The most qubits that a `delay` on all of them is given to one by one.
+const MAX_NAMED: u32 = 10_000;
 
 /// The declared qubits and bits, and the aliases of them.
 ///
@@ -51,6 +53,7 @@ pub(crate) struct Registers {
     qubit_count: u32,
     has_hardware_qubits: bool,
     /// The element of each qubit, by its number, where the device says which.
+    // `Rc`: a copy of the converter shares the list rather than copying it.
     names: Rc<[String]>,
     /// Whether a qubit or bit that is not in a register takes an index of its own, 0 or -1.
     scalar_index: bool,
@@ -58,9 +61,7 @@ pub(crate) struct Registers {
     work: Work,
 }
 
-/// The most qubits that a `delay` on all of them is given to one by one.
-const MAX_NAMED: u32 = 10_000;
-
+/// A declared qubit, or register of qubits.
 #[derive(Debug, Clone, Copy)]
 struct Register {
     first: u32,
@@ -133,32 +134,7 @@ impl Registers {
         variables: &Variables,
     ) -> Result<Argument> {
         let alias = self.get_joined(value, variables)?;
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, value.span, message);
-        if !alias.is_of_qubits {
-            return Err(invalid(&format!("'{name}' is given qubits, not bits")));
-        }
-        let given = alias.members.len();
-        match size {
-            None if alias.is_register => {
-                let message = format!("'{name}' is given one qubit, not a register");
-                return Err(invalid(&message));
-            }
-            Some(size) if !alias.is_register || given != size as usize => {
-                let what = if alias.is_register {
-                    format!("one of {given}")
-                } else {
-                    "one qubit".to_owned()
-                };
-                let message = format!("'{name}' is given a register of {size} qubits, not {what}");
-                return Err(invalid(&message));
-            }
-            _ => {}
-        }
-        let mut seen: Vec<&String> = alias.members.iter().collect();
-        seen.sort_unstable();
-        if seen.windows(2).any(|pair| pair[0] == pair[1]) {
-            return Err(invalid(&format!("'{name}' is given one qubit twice")));
-        }
+        check_argument(name, size, &alias, value.span)?;
         Ok(Argument(alias))
     }
 
@@ -169,8 +145,11 @@ impl Registers {
 
     /// The device elements of all the arguments given, to check that none is given twice.
     pub(crate) fn get_argument_qubits(arguments: &[Argument]) -> Vec<&String> {
-        let members = arguments.iter().flat_map(|argument| &argument.0.members);
-        members.collect()
+        let mut qubits = Vec::new();
+        for argument in arguments {
+            qubits.extend(&argument.0.members);
+        }
+        qubits
     }
 
     /// One qubit under a name of its own, as the body of a `defcal` has its qubits.
@@ -194,6 +173,7 @@ impl Registers {
         self.depth > 0
     }
 
+    /// Begins a block, whose aliases and bits end with it.
     pub(crate) fn open_block(&mut self) {
         self.depth += 1;
     }
@@ -214,9 +194,7 @@ impl Registers {
         variables: &Variables,
     ) -> Result<()> {
         let alias = self.get_joined(value, variables)?;
-        let mut seen: Vec<&String> = alias.members.iter().collect();
-        seen.sort_unstable();
-        if seen.windows(2).any(|pair| pair[0] == pair[1]) {
+        if has_repeated(alias.members.iter().collect()) {
             let what = if alias.is_of_qubits { "qubit" } else { "bit" };
             let message = format!("the alias '{}' has one {what} twice", target.name);
             return Err(get_error(ErrorKind::InvalidInput, value.span, &message));
@@ -225,13 +203,15 @@ impl Registers {
         Ok(())
     }
 
+    /// The innermost alias of a name that is seen here.
     fn get_alias(&self, name: &str) -> Option<&Alias> {
         let frame = self.frame.unwrap_or(0);
-        let aliases = self.aliases.iter().rev();
-        aliases
-            .filter(|(depth, declared, _)| *depth >= frame && declared == name)
-            .map(|(.., alias)| alias)
-            .next()
+        for (depth, declared, alias) in self.aliases.iter().rev() {
+            if *depth >= frame && declared == name {
+                return Some(alias);
+            }
+        }
+        None
     }
 
     /// The error for qubits or bits of the program that are named in a subroutine, and for
@@ -250,13 +230,18 @@ impl Registers {
         let is_unseen = self.frame.is_some()
             && self.get_alias(name).is_none()
             && (self.qubits.contains_key(name) || self.bits.contains_key(name));
-        is_unseen.then(|| {
-            let message = format!(
-                "'{name}' is not seen here: a subroutine sees its arguments and the constants \
-                 of the program"
-            );
-            get_error(ErrorKind::InvalidInput, identifier.span, &message)
-        })
+        if !is_unseen {
+            return None;
+        }
+        let message = format!(
+            "'{name}' is not seen here: a subroutine sees its arguments and the constants of \
+             the program"
+        );
+        Some(get_error(
+            ErrorKind::InvalidInput,
+            identifier.span,
+            &message,
+        ))
     }
 
     /// What the value of an alias names.
@@ -272,28 +257,19 @@ impl Registers {
                 self.get_named(&Operand::Identifier(identifier), variables)
             }
             ExpressionKind::IndexExpression { collection, index } => {
-                if let ExpressionKind::Identifier { name } = &collection.kind {
-                    let name = Identifier {
-                        span: collection.span,
-                        name: name.clone(),
-                    };
-                    let indexed = IndexedIdentifier {
-                        span,
-                        name,
-                        indices: vec![index.clone()],
-                    };
-                    return self.get_named(&Operand::IndexedIdentifier(indexed), variables);
-                }
-                let inner = self.get_joined(collection, variables)?;
-                let size = u32::try_from(inner.members.len()).unwrap_or(u32::MAX);
-                let numbers = get_selected(None, span, index, size, variables)?;
-                let get_member = |number: &u32| inner.members[*number as usize].clone();
-                Ok(Alias {
-                    members: numbers.iter().map(get_member).collect(),
-                    is_of_qubits: inner.is_of_qubits,
-                    is_register: !is_one_member(index),
-                    is_declared: false,
-                })
+                let ExpressionKind::Identifier { name } = &collection.kind else {
+                    return self.get_joined_part(span, collection, index, variables);
+                };
+                let name = Identifier {
+                    span: collection.span,
+                    name: name.clone(),
+                };
+                let indexed = IndexedIdentifier {
+                    span,
+                    name,
+                    indices: vec![index.clone()],
+                };
+                self.get_named(&Operand::IndexedIdentifier(indexed), variables)
             }
             ExpressionKind::Concatenation { lhs, rhs } => {
                 let mut joined = self.get_joined(lhs, variables)?;
@@ -312,37 +288,34 @@ impl Registers {
         }
     }
 
+    /// What an index names of what the rest of the value of an alias names.
+    fn get_joined_part(
+        &mut self,
+        span: Span,
+        collection: &Expression,
+        index: &IndexElement,
+        variables: &Variables,
+    ) -> Result<Alias> {
+        let whole = self.get_joined(collection, variables)?;
+        let size = u32::try_from(whole.members.len()).unwrap_or(u32::MAX);
+        let numbers = get_selected(None, span, index, size, variables)?;
+        let get_member = |number: &u32| whole.members[*number as usize].clone();
+        Ok(Alias {
+            members: numbers.iter().map(get_member).collect(),
+            is_of_qubits: whole.is_of_qubits,
+            is_register: !is_one_member(index),
+            is_declared: false,
+        })
+    }
+
     /// What a name, with its index if it has one, is an alias of.
     fn get_named(&mut self, operand: &Operand, variables: &Variables) -> Result<Alias> {
-        let (identifier, indexed) = get_parts(operand);
-        let name = &identifier.name;
-        let alias = self.get_alias(name);
+        let (identifier, _) = get_parts(operand);
         if let Some(unseen) = self.get_unseen(identifier) {
             return Err(unseen);
         }
-        let is_of_qubits = match alias {
-            Some(alias) => alias.is_of_qubits,
-            None if self.bits.contains_key(name) => false,
-            None if self.qubits.contains_key(name) || name.starts_with(HARDWARE_PREFIX) => true,
-            None => {
-                let message = format!("'{name}' is not a declared qubit or bit");
-                let error = get_error(ErrorKind::InvalidInput, identifier.span, &message);
-                let name = name.clone();
-                return Err(error.with_detail(Detail::UndeclaredQubit { name }));
-            }
-        };
-        let is_register = match indexed.map(|indexed| indexed.indices.as_slice()) {
-            Some([index]) => !is_one_member(index),
-            Some(_) => true,
-            None => match alias {
-                Some(alias) => alias.is_register,
-                None if is_of_qubits => {
-                    let register = self.qubits.get(name);
-                    register.is_some_and(|register| register.size.is_some())
-                }
-                None => self.bits.get(name).is_some_and(Option::is_some),
-            },
-        };
+        let is_of_qubits = self.get_is_of_qubits(identifier)?;
+        let is_register = self.is_named_register(operand, is_of_qubits);
         let members = if is_of_qubits {
             self.get_qubits(operand, variables)?
         } else {
@@ -356,6 +329,44 @@ impl Registers {
         })
     }
 
+    /// Whether a name is of qubits, and not of bits.
+    fn get_is_of_qubits(&self, identifier: &Identifier) -> Result<bool> {
+        let name = &identifier.name;
+        if let Some(alias) = self.get_alias(name) {
+            return Ok(alias.is_of_qubits);
+        }
+        if self.bits.contains_key(name) {
+            return Ok(false);
+        }
+        if self.qubits.contains_key(name) || name.starts_with(HARDWARE_PREFIX) {
+            return Ok(true);
+        }
+        let message = format!("'{name}' is not a declared qubit or bit");
+        let error = get_error(ErrorKind::InvalidInput, identifier.span, &message);
+        let name = name.clone();
+        Err(error.with_detail(Detail::UndeclaredQubit { name }))
+    }
+
+    /// Whether an operand of the value of an alias names a register, and not one member.
+    fn is_named_register(&self, operand: &Operand, is_of_qubits: bool) -> bool {
+        let (identifier, indexed) = get_parts(operand);
+        let name = &identifier.name;
+        if let Some(indexed) = indexed {
+            return match indexed.indices.as_slice() {
+                [index] => !is_one_member(index),
+                _ => true,
+            };
+        }
+        match self.get_alias(name) {
+            Some(alias) => alias.is_register,
+            None if is_of_qubits => {
+                let register = self.qubits.get(name);
+                register.is_some_and(|register| register.size.is_some())
+            }
+            None => self.bits.get(name).is_some_and(Option::is_some),
+        }
+    }
+
     /// The members of an alias that an operand names.
     fn get_aliased(alias: &Alias, operand: &Operand, variables: &Variables) -> Result<Vec<String>> {
         let size = u32::try_from(alias.members.len()).unwrap_or(u32::MAX);
@@ -364,13 +375,14 @@ impl Registers {
             if alias.is_of_qubits {
                 error
             } else {
-                of_bits(error)
+                mark_as_of_bits(error)
             }
         })?;
         let get_member = |number: &u32| alias.members[*number as usize].clone();
         Ok(numbers.iter().map(get_member).collect())
     }
 
+    /// Declares a qubit, or a register of qubits.
     pub(crate) fn add_qubits(
         &mut self,
         identifier: &Identifier,
@@ -417,14 +429,7 @@ impl Registers {
     /// Declares bits of a block or a subroutine, one or a register of that size, and returns
     /// their labels.
     pub(crate) fn add_bits_here(&mut self, name: &str, size: Option<u32>) -> Vec<String> {
-        let is_same =
-            |(_, declared, alias): &&(usize, String, Alias)| declared == name && alias.is_declared;
-        let others = self.aliases.iter().filter(is_same).count();
-        let others = others + usize::from(self.bits.contains_key(name));
-        let label = match others {
-            0 => name.to_owned(),
-            others => format!("{name}#{}", others + 1),
-        };
+        let label = self.get_free_label(name);
         let members = match size {
             None => vec![label],
             Some(size) => (0..size)
@@ -439,6 +444,19 @@ impl Registers {
         };
         self.aliases.push((self.depth, name.to_owned(), alias));
         members
+    }
+
+    /// The label of new bits of a name: the name, or the name and a number where bits of it
+    /// are in use.
+    fn get_free_label(&self, name: &str) -> String {
+        let is_same =
+            |(_, declared, alias): &&(usize, String, Alias)| declared == name && alias.is_declared;
+        let others = self.aliases.iter().filter(is_same).count();
+        let others = others + usize::from(self.bits.contains_key(name));
+        match others {
+            0 => name.to_owned(),
+            others => format!("{name}#{}", others + 1),
+        }
     }
 
     /// Whether a label is of a bit that is declared: of the program, or of a block that is
@@ -479,20 +497,20 @@ impl Registers {
         if self.names.is_empty() {
             return Ok(format!("q{number}"));
         }
-        let name = usize::try_from(number)
-            .ok()
-            .and_then(|index| self.names.get(index));
-        name.cloned().ok_or_else(|| {
-            let message = format!(
-                "the program uses qubit {number}, and the device has {} qubits, from 0",
-                self.names.len()
-            );
-            let detail = Detail::QubitNotOnDevice {
-                number: u64::from(number),
-                device_qubits: self.names.len() as u64,
-            };
-            get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail)
-        })
+        if let Ok(index) = usize::try_from(number)
+            && let Some(name) = self.names.get(index)
+        {
+            return Ok(name.clone());
+        }
+        let message = format!(
+            "the program uses qubit {number}, and the device has {} qubits, from 0",
+            self.names.len()
+        );
+        let detail = Detail::QubitNotOnDevice {
+            number: u64::from(number),
+            device_qubits: self.names.len() as u64,
+        };
+        Err(get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail))
     }
 
     /// The elements of the qubits of a program of these statements: as many as it
@@ -501,33 +519,10 @@ impl Registers {
         let mut declared = 0_u32;
         let mut hardware = 0_u32;
         for statement in statements {
-            let operands: &[Operand] = match &statement.kind {
-                StatementKind::QubitDeclaration { size, .. } => {
-                    let size = match size.as_ref().map(|size| &size.kind) {
-                        Some(ExpressionKind::IntegerLiteral { value }) => {
-                            u32::try_from(*value).unwrap_or(0)
-                        }
-                        _ => 1,
-                    };
-                    declared = declared.saturating_add(size);
-                    &[]
-                }
-                StatementKind::QuantumGate { qubits, .. }
-                | StatementKind::QuantumBarrier { qubits }
-                | StatementKind::DelayInstruction { qubits, .. } => qubits,
-                StatementKind::QuantumReset { qubits } => std::slice::from_ref(qubits),
-                StatementKind::QuantumMeasurementStatement { measure, .. }
-                | StatementKind::ClassicalDeclaration {
-                    init_expression: Some(ast::Value::Measurement(measure)),
-                    ..
-                } => match measure {
-                    ast::Measurement::QuantumMeasurement(measure) => {
-                        std::slice::from_ref(&measure.qubit)
-                    }
-                    ast::Measurement::QuantumCallExpression(call) => &call.qubits,
-                },
-                _ => &[],
-            };
+            if let StatementKind::QubitDeclaration { size, .. } = &statement.kind {
+                declared = declared.saturating_add(get_declared_count(size.as_ref()));
+            }
+            let operands = get_named_operands(statement);
             for number in operands.iter().filter_map(rules::get_hardware_number) {
                 hardware = hardware.max(number.saturating_add(1));
             }
@@ -537,15 +532,22 @@ impl Registers {
             0 => count,
             names => count.min(u32::try_from(names).unwrap_or(u32::MAX)),
         };
-        (0..count.min(MAX_NAMED))
-            .filter_map(|number| {
-                let name = self.names.get(number as usize).cloned();
-                name.or_else(|| self.names.is_empty().then(|| format!("q{number}")))
-            })
-            .collect()
+        self.get_first_elements(count.min(MAX_NAMED))
     }
 
-    /// The device elements an operand stands for.
+    /// The elements of the qubits 0 to `count - 1`.
+    fn get_first_elements(&self, count: u32) -> Vec<String> {
+        let mut elements = Vec::new();
+        for number in 0..count {
+            if let Some(name) = self.names.get(number as usize) {
+                elements.push(name.clone());
+            } else if self.names.is_empty() {
+                elements.push(format!("q{number}"));
+            }
+        }
+        elements
+    }
+
     /// Registers that count the qubits they are asked for with `work`.
     pub(super) fn counting(work: Work) -> Self {
         Self {
@@ -565,27 +567,12 @@ impl Registers {
         Ok(qubits)
     }
 
+    /// The elements that an operand names: a hardware qubit, or what is declared or aliased.
     fn find_qubits(&mut self, operand: &Operand, variables: &Variables) -> Result<Vec<String>> {
-        let (identifier, indices) = get_parts(operand);
+        let (identifier, _) = get_parts(operand);
         let name = &identifier.name;
         if let Some(number) = name.strip_prefix(HARDWARE_PREFIX) {
-            // Where the device numbers the qubits, `$i` and declared ones are the same.
-            if self.names.is_empty() && !self.qubits.is_empty() && !self.allows_hardware {
-                return Err(get_mixed_error(identifier.span));
-            }
-            if indices.is_some() || number.parse::<u32>().is_err() {
-                let message =
-                    format!("'{name}' is not a hardware qubit; one is written $0, $1, ...");
-                return Err(get_error(
-                    ErrorKind::InvalidInput,
-                    operand.get_span(),
-                    &message,
-                ));
-            }
-            // A calibration names them whatever the program declares.
-            self.has_hardware_qubits |= !self.allows_hardware;
-            let number = number.parse().unwrap_or_default();
-            return Ok(vec![self.get_element(number, operand.get_span())?]);
+            return self.find_hardware_qubit(operand, number);
         }
         if let Some(alias) = self.get_alias(name).filter(|alias| alias.is_of_qubits) {
             return Self::get_aliased(alias, operand, variables);
@@ -593,28 +580,62 @@ impl Registers {
         if let Some(unseen) = self.get_unseen(identifier) {
             return Err(unseen);
         }
-        let Some(register) = self.qubits.get(name) else {
-            let message = if self.has_bits(name) {
-                format!("'{name}' is a bit, not a qubit")
-            } else {
-                format!("'{name}' is not a declared qubit")
-            };
-            let error = get_error(ErrorKind::InvalidInput, identifier.span, &message);
-            return Err(if self.has_bits(name) {
-                error
-            } else {
-                error.with_detail(Detail::UndeclaredQubit { name: name.clone() })
-            });
+        let Some(&register) = self.qubits.get(name) else {
+            return Err(self.get_undeclared_qubit(identifier));
         };
+        self.get_register_elements(register, operand, variables)
+    }
+
+    /// The element of `$number`.
+    fn find_hardware_qubit(&mut self, operand: &Operand, number: &str) -> Result<Vec<String>> {
+        let (identifier, indexed) = get_parts(operand);
+        let name = &identifier.name;
+        // Where the device numbers the qubits, `$i` and declared ones are the same.
+        if self.names.is_empty() && !self.qubits.is_empty() && !self.allows_hardware {
+            return Err(get_mixed_error(identifier.span));
+        }
+        if indexed.is_some() || number.parse::<u32>().is_err() {
+            let message = format!("'{name}' is not a hardware qubit; one is written $0, $1, ...");
+            return Err(get_error(
+                ErrorKind::InvalidInput,
+                operand.get_span(),
+                &message,
+            ));
+        }
+        // A calibration names them whatever the program declares.
+        self.has_hardware_qubits |= !self.allows_hardware;
+        let number = number.parse().unwrap_or_default();
+        Ok(vec![self.get_element(number, operand.get_span())?])
+    }
+
+    /// The error for a name that no qubits were declared under.
+    fn get_undeclared_qubit(&self, identifier: &Identifier) -> rfqontrol_error::Error {
+        let name = &identifier.name;
+        if self.has_bits(name) {
+            let message = format!("'{name}' is a bit, not a qubit");
+            return get_error(ErrorKind::InvalidInput, identifier.span, &message);
+        }
+        let message = format!("'{name}' is not a declared qubit");
+        let error = get_error(ErrorKind::InvalidInput, identifier.span, &message);
+        error.with_detail(Detail::UndeclaredQubit { name: name.clone() })
+    }
+
+    /// The elements of the qubits of a declared register that an operand names.
+    fn get_register_elements(
+        &self,
+        register: Register,
+        operand: &Operand,
+        variables: &Variables,
+    ) -> Result<Vec<String>> {
         let numbers = if register.size.is_none() && self.is_own_index(operand, variables)? {
             vec![0]
         } else {
             get_members(operand, register.size, variables)?
         };
-        let first = register.first;
+        let span = operand.get_span();
         numbers
             .iter()
-            .map(|number| self.get_element(first + number, operand.get_span()))
+            .map(|number| self.get_element(register.first + number, span))
             .collect()
     }
 
@@ -640,6 +661,7 @@ impl Registers {
         Ok(bits)
     }
 
+    /// The labels that an operand of bits names, whether they are declared or aliased.
     fn find_bits(&self, operand: &Operand, variables: &Variables) -> Result<Vec<String>> {
         let (identifier, _) = get_parts(operand);
         let name = &identifier.name;
@@ -650,37 +672,106 @@ impl Registers {
             return Err(unseen);
         }
         let Some(size) = self.bits.get(name) else {
-            let message = if self.has(name) {
-                format!("'{name}' is a qubit, not a bit")
-            } else {
-                format!("'{name}' is not a declared bit")
-            };
-            let error = get_error(ErrorKind::InvalidInput, identifier.span, &message);
-            return Err(if self.has(name) {
-                error
-            } else {
-                error.with_detail(Detail::UndeclaredBit {
-                    name: name.clone(),
-                    of_capture: false,
-                })
-            });
+            return Err(self.get_undeclared_bit(identifier));
         };
         if size.is_none() {
             if !self.is_own_index(operand, variables)? {
-                get_members(operand, None, variables).map_err(of_bits)?;
+                get_members(operand, None, variables).map_err(mark_as_of_bits)?;
             }
             return Ok(vec![name.clone()]);
         }
-        let numbers = get_members(operand, *size, variables).map_err(of_bits)?;
+        let numbers = get_members(operand, *size, variables).map_err(mark_as_of_bits)?;
         Ok(numbers
             .iter()
             .map(|number| format!("{name}[{number}]"))
             .collect())
     }
+
+    /// The error for a name that no bits were declared under.
+    fn get_undeclared_bit(&self, identifier: &Identifier) -> rfqontrol_error::Error {
+        let name = &identifier.name;
+        if self.has(name) {
+            let message = format!("'{name}' is a qubit, not a bit");
+            return get_error(ErrorKind::InvalidInput, identifier.span, &message);
+        }
+        let message = format!("'{name}' is not a declared bit");
+        let error = get_error(ErrorKind::InvalidInput, identifier.span, &message);
+        error.with_detail(Detail::UndeclaredBit {
+            name: name.clone(),
+            of_capture: false,
+        })
+    }
+}
+
+/// Whether one of the qubits or bits is there twice.
+pub(super) fn has_repeated(mut members: Vec<&String>) -> bool {
+    members.sort_unstable();
+    members.windows(2).any(|pair| pair[0] == pair[1])
+}
+
+/// Refuses an argument of a subroutine that is not the one qubit, or the register of `size`
+/// different ones, that it takes. `span` is where what it is given is.
+fn check_argument(name: &str, size: Option<u32>, alias: &Alias, span: Span) -> Result<()> {
+    let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
+    if !alias.is_of_qubits {
+        return Err(invalid(&format!("'{name}' is given qubits, not bits")));
+    }
+    let given = alias.members.len();
+    match size {
+        None if alias.is_register => {
+            let message = format!("'{name}' is given one qubit, not a register");
+            return Err(invalid(&message));
+        }
+        Some(size) if !alias.is_register || given != size as usize => {
+            let what = if alias.is_register {
+                format!("one of {given}")
+            } else {
+                "one qubit".to_owned()
+            };
+            let message = format!("'{name}' is given a register of {size} qubits, not {what}");
+            return Err(invalid(&message));
+        }
+        _ => {}
+    }
+    if has_repeated(alias.members.iter().collect()) {
+        return Err(invalid(&format!("'{name}' is given one qubit twice")));
+    }
+    Ok(())
+}
+
+/// How many qubits a declaration counts for before anything is worked out: its size where
+/// that is written as a number, and else 1.
+fn get_declared_count(size: Option<&Expression>) -> u32 {
+    let Some(size) = size else {
+        return 1;
+    };
+    match &size.kind {
+        ExpressionKind::IntegerLiteral { value } => u32::try_from(*value).unwrap_or(0),
+        _ => 1,
+    }
+}
+
+/// The qubits that a statement names as its operands.
+fn get_named_operands(statement: &Statement) -> &[Operand] {
+    match &statement.kind {
+        StatementKind::QuantumGate { qubits, .. }
+        | StatementKind::QuantumBarrier { qubits }
+        | StatementKind::DelayInstruction { qubits, .. } => qubits,
+        StatementKind::QuantumReset { qubits } => std::slice::from_ref(qubits),
+        StatementKind::QuantumMeasurementStatement { measure, .. }
+        | StatementKind::ClassicalDeclaration {
+            init_expression: Some(ast::Value::Measurement(measure)),
+            ..
+        } => match measure {
+            ast::Measurement::QuantumMeasurement(measure) => std::slice::from_ref(&measure.qubit),
+            ast::Measurement::QuantumCallExpression(call) => &call.qubits,
+        },
+        _ => &[],
+    }
 }
 
 /// The same error, of an index into bits or of a bit.
-fn of_bits(mut error: rfqontrol_error::Error) -> rfqontrol_error::Error {
+fn mark_as_of_bits(mut error: rfqontrol_error::Error) -> rfqontrol_error::Error {
     if let Some(
         Detail::IndexOutOfRange { is_of_bits, .. } | Detail::NotARegister { is_of_bits, .. },
     ) = error.detail.as_deref_mut()
@@ -690,11 +781,13 @@ fn of_bits(mut error: rfqontrol_error::Error) -> rfqontrol_error::Error {
     error
 }
 
+/// The error of a program that mixes declared and hardware qubits.
 fn get_mixed_error(span: Span) -> rfqontrol_error::Error {
     let message = "a program has declared qubits or hardware qubits, not both";
     get_error(ErrorKind::InvalidInput, span, message)
 }
 
+/// The name of an operand, and the operand again if it has indexes.
 fn get_parts(operand: &Operand) -> (&Identifier, Option<&IndexedIdentifier>) {
     match operand {
         Operand::Identifier(identifier) => (identifier, None),
@@ -759,46 +852,23 @@ fn get_selected(
     size: u32,
     variables: &Variables,
 ) -> Result<Vec<u32>> {
-    let invalid = |span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
-    let called = name.map_or_else(|| "the alias".to_owned(), |name| format!("'{name}'"));
-    let get_member = |expression: &Expression| {
-        let number = variables.get_integer(expression)?;
-        // A negative index counts from the end.
-        let member = if number < 0 {
-            number + i64::from(size)
-        } else {
-            number
-        };
-        u32::try_from(member)
-            .ok()
-            .filter(|member| *member < size)
-            .ok_or_else(|| {
-                let message = format!("{called} has {size} members; there is no {number}");
-                let detail = Detail::IndexOutOfRange {
-                    name: name.map(ToString::to_string),
-                    is_of_bits: false,
-                    size: u64::from(size),
-                    index: number,
-                    of_capture: false,
-                };
-                invalid(expression.span, &message).with_detail(detail)
-            })
-    };
+    let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
     let members = match index {
         IndexElement::DiscreteSet(set) => set
             .values
             .iter()
-            .map(get_member)
+            .map(|value| get_member(name, size, value, variables))
             .collect::<Result<Vec<_>>>()?,
         IndexElement::Items(items) => match items.as_slice() {
-            [IndexItem::Expression(expression)] => vec![get_member(expression)?],
-            [IndexItem::RangeDefinition(range)] => get_range(range, size, variables, get_member)?,
-            _ => return Err(invalid(span, "a register takes one index")),
+            [IndexItem::Expression(value)] => vec![get_member(name, size, value, variables)?],
+            [IndexItem::RangeDefinition(range)] => get_range_members(range, name, size, variables)?,
+            _ => return Err(invalid("a register takes one index")),
         },
     };
     if members.is_empty() {
+        let called = get_called(name);
         let message = format!("the range names no member of {called}");
-        return Err(invalid(span, &message));
+        return Err(invalid(&message));
     }
     let mut seen = members.clone();
     seen.sort_unstable();
@@ -807,17 +877,56 @@ fn get_selected(
             Some(name) => format!("'{name}[{}]' is named twice", pair[0]),
             None => format!("member {} of the alias is named twice", pair[0]),
         };
-        return Err(invalid(span, &message));
+        return Err(invalid(&message));
     }
     Ok(members)
 }
 
+/// What a register, or the value of an alias that has no name, is called in an error.
+fn get_called(name: Option<&str>) -> String {
+    match name {
+        Some(name) => format!("'{name}'"),
+        None => "the alias".to_owned(),
+    }
+}
+
+/// The member of a register of `size` that one index names.
+fn get_member(
+    name: Option<&str>,
+    size: u32,
+    index: &Expression,
+    variables: &Variables,
+) -> Result<u32> {
+    let number = variables.get_integer(index)?;
+    // A negative index counts from the end.
+    let member = if number < 0 {
+        number + i64::from(size)
+    } else {
+        number
+    };
+    if let Ok(member) = u32::try_from(member)
+        && member < size
+    {
+        return Ok(member);
+    }
+    let called = get_called(name);
+    let message = format!("{called} has {size} members; there is no {number}");
+    let detail = Detail::IndexOutOfRange {
+        name: name.map(ToString::to_string),
+        is_of_bits: false,
+        size: u64::from(size),
+        index: number,
+        of_capture: false,
+    };
+    Err(get_error(ErrorKind::InvalidInput, index.span, &message).with_detail(detail))
+}
+
 /// The members `start:end` or `start:step:end` names, both ends included.
-fn get_range(
+fn get_range_members(
     range: &RangeDefinition,
+    name: Option<&str>,
     size: u32,
     variables: &Variables,
-    get_member: impl Fn(&Expression) -> Result<u32>,
 ) -> Result<Vec<u32>> {
     let step = match &range.step {
         Some(step) => variables.get_integer(step)?,
@@ -832,8 +941,14 @@ fn get_range(
     } else {
         (size - 1, 0)
     };
-    let start = range.start.as_ref().map_or(Ok(first), &get_member)?;
-    let end = range.end.as_ref().map_or(Ok(last), &get_member)?;
+    let start = match &range.start {
+        Some(start) => get_member(name, size, start, variables)?,
+        None => first,
+    };
+    let end = match &range.end {
+        Some(end) => get_member(name, size, end, variables)?,
+        None => last,
+    };
     let mut members = Vec::new();
     let mut member = i64::from(start);
     while (step > 0 && member <= i64::from(end)) || (step < 0 && member >= i64::from(end)) {

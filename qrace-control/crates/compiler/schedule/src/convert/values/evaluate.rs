@@ -39,6 +39,7 @@ impl Variables {
         })
     }
 
+    /// The whole number that an expression comes to.
     pub(crate) fn get_integer(&self, expression: &Expression) -> Result<i64> {
         match self.get_value(expression)? {
             Value::Integer(value) => Ok(value),
@@ -84,6 +85,40 @@ impl Variables {
         angles: BTreeMap<String, Value>,
         sees_calibrations: bool,
     ) -> Self {
+        let (program, mut hidden) = self.split_for_gate(sees_calibrations);
+        for arrays in &self.arrays {
+            hidden.extend(arrays.keys().cloned());
+        }
+        for scope in &self.stretchy {
+            hidden.extend(scope.keys().cloned());
+        }
+        for scope in &self.phases {
+            hidden.extend(scope.keys().cloned());
+        }
+        let arrays = if sees_calibrations {
+            self.get_arrays_of_calibration()
+        } else {
+            BTreeMap::new()
+        };
+        hidden.retain(|name| !program.contains_key(name) && !arrays.contains_key(name));
+        Self {
+            scopes: vec![program, get_angle_scope(angles)],
+            stretchy: vec![BTreeMap::new(), BTreeMap::new()],
+            phases: vec![BTreeMap::new(), BTreeMap::new()],
+            readings: Vec::new(),
+            arrays: vec![arrays, BTreeMap::new()],
+            hidden,
+            subroutines: self.subroutines.clone(),
+            bits: Vec::new(),
+            sees_only_constants: false,
+            results: Vec::new(),
+            time_step: self.time_step,
+        }
+    }
+
+    /// The constants of the program that a gate definition, a calibration or a subroutine
+    /// sees, and the names of what it does not.
+    fn split_for_gate(&self, sees_calibrations: bool) -> (BTreeMap<String, Variable>, Vec<String>) {
         let mut program = BTreeMap::new();
         let mut hidden = self.hidden.clone();
         for (index, scope) in self.scopes.iter().enumerate() {
@@ -105,37 +140,7 @@ impl Variables {
                 }
             }
         }
-        hidden.extend(self.arrays.iter().flat_map(|arrays| arrays.keys().cloned()));
-        hidden.extend(self.stretchy.iter().flat_map(|scope| scope.keys().cloned()));
-        hidden.extend(self.phases.iter().flat_map(|scope| scope.keys().cloned()));
-        let arrays = match sees_calibrations {
-            true => self.get_arrays_of_calibration(),
-            false => BTreeMap::new(),
-        };
-        hidden.retain(|name| !program.contains_key(name) && !arrays.contains_key(name));
-        let get_angle = |(name, value): (String, Value)| {
-            let variable = Variable {
-                kind: Type::Float,
-                value: Some(value),
-                computed: None,
-                is_constant: true,
-                is_of_calibration: false,
-            };
-            (name, variable)
-        };
-        Self {
-            scopes: vec![program, angles.into_iter().map(get_angle).collect()],
-            stretchy: vec![BTreeMap::new(), BTreeMap::new()],
-            phases: vec![BTreeMap::new(), BTreeMap::new()],
-            readings: Vec::new(),
-            arrays: vec![arrays, BTreeMap::new()],
-            hidden,
-            subroutines: self.subroutines.clone(),
-            bits: Vec::new(),
-            sees_only_constants: false,
-            results: Vec::new(),
-            time_step: self.time_step,
-        }
+        (program, hidden)
     }
 
     /// A number: a whole one stays whole.
@@ -201,6 +206,7 @@ impl Variables {
         check_is_finite(span, value)
     }
 
+    /// What an operator of one side comes to.
     #[inline(never)]
     pub(super) fn get_of_one(
         &self,
@@ -212,6 +218,7 @@ impl Variables {
         get_unary(op, value).map_err(|(kind, message)| get_error(kind, span, &message))
     }
 
+    /// What an operator of two sides comes to.
     #[inline(never)]
     pub(super) fn get_of_two(
         &self,
@@ -224,6 +231,7 @@ impl Variables {
         get_binary_at(span, op, lhs, rhs)
     }
 
+    /// What a call of a function of the language comes to.
     #[inline(never)]
     pub(super) fn get_of_function(
         &self,
@@ -239,6 +247,7 @@ impl Variables {
             .map_err(|(kind, message)| get_error(kind, span, &message))
     }
 
+    /// What a cast comes to.
     #[inline(never)]
     pub(super) fn get_cast(
         &self,
@@ -261,6 +270,7 @@ impl Variables {
         })
     }
 
+    /// What a `durationof` came to, which was worked out before.
     #[inline(never)]
     pub(super) fn get_duration_result(&self, span: Span) -> Result<Value> {
         let Some(value) = self.get_result(span) else {
@@ -302,55 +312,58 @@ impl Variables {
         Err(get_error(ErrorKind::Unsupported, span, message))
     }
 
+    /// A duration that is written with a unit, in seconds.
     #[inline(never)]
     pub(super) fn get_length(&self, span: Span, value: f64, unit: TimeUnit) -> Result<Value> {
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
-
         // Divided, not multiplied by 1e-9: 200 ns is then the number written 200e-9.
         let per_second = match unit {
             TimeUnit::Ns => 1e9,
             TimeUnit::Us => 1e6,
             TimeUnit::Ms => 1e3,
             TimeUnit::S => 1.0,
-            TimeUnit::Dt => {
-                let Some(time_step) = self.time_step else {
-                    let message = "the unit 'dt' has no length here: give the time \
-                                           step with the program, or write ns, us, ms or s";
-                    return Err(get_error(ErrorKind::Unsupported, span, message));
-                };
-                // To the attosecond: 40dt of 1 ns is then the number written 40e-9.
-                let seconds = (value * time_step * 1e18).round() / 1e18;
-                if !seconds.is_finite() {
-                    return Err(invalid("the value is not a finite number"));
-                }
-                return Ok(Value::Duration(seconds));
-            }
+            TimeUnit::Dt => return self.get_time_steps(span, value),
         };
         Ok(Value::Duration(value / per_second))
     }
 
+    /// A duration of `count` time steps, `dt`.
+    fn get_time_steps(&self, span: Span, count: f64) -> Result<Value> {
+        let Some(time_step) = self.time_step else {
+            let message = "the unit 'dt' has no length here: give the time step with the \
+                           program, or write ns, us, ms or s";
+            return Err(get_error(ErrorKind::Unsupported, span, message));
+        };
+        // To the attosecond: 40dt of 1 ns is then the number written 40e-9.
+        let seconds = (count * time_step * 1e18).round() / 1e18;
+        if !seconds.is_finite() {
+            let message = "the value is not a finite number";
+            return Err(get_error(ErrorKind::InvalidInput, span, message));
+        }
+        Ok(Value::Duration(seconds))
+    }
+
+    /// What a name comes to: a constant of the language, or a constant or variable.
     #[inline(never)]
     pub(super) fn get_named(&self, span: Span, name: &str) -> Result<Value> {
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
-        Ok(match get_built_in(name) {
-            Some(number) => Value::Float(number),
-            None => {
-                let Some(variable) = self.get_seen(name) else {
-                    // Bits that were given a value, which is kept as that of a call is.
-                    return self
-                        .get_result(span)
-                        .ok_or_else(|| self.get_unknown(name, span));
-                };
-                if variable.computed.is_some() {
-                    return Err(get_not_known(name, span));
-                }
-                variable
-                    .value
-                    .ok_or_else(|| invalid(&format!("'{name}' has no value yet")))?
-            }
+        if let Some(number) = get_built_in(name) {
+            return Ok(Value::Float(number));
+        }
+        let Some(variable) = self.get_seen(name) else {
+            // Bits that were given a value, which is kept as that of a call is.
+            return self
+                .get_result(span)
+                .ok_or_else(|| self.get_unknown(name, span));
+        };
+        if variable.computed.is_some() {
+            return Err(get_not_known(name, span));
+        }
+        variable.value.ok_or_else(|| {
+            let message = format!("'{name}' has no value yet");
+            get_error(ErrorKind::InvalidInput, span, &message)
         })
     }
 
+    /// What `&&` or `||` comes to.
     #[inline(never)]
     pub(super) fn get_logic(
         &self,
@@ -376,6 +389,7 @@ impl Variables {
         })
     }
 
+    /// What a frame was read to be at.
     #[inline(never)]
     pub(super) fn get_frame_result(&self, span: Span, name: &Identifier) -> Result<Value> {
         if self.get_reading(span).is_some() {
@@ -394,6 +408,7 @@ impl Variables {
         Ok(value)
     }
 
+    /// What a call of a subroutine returned, which was done before.
     #[inline(never)]
     pub(super) fn get_call_result(&self, span: Span, name: &Identifier) -> Result<Value> {
         let Some(value) = self.get_result(span) else {
@@ -458,6 +473,7 @@ pub(super) fn get_input_value(kind: Type, identifier: &Identifier, input: &Input
     Ok(value)
 }
 
+/// An integer literal.
 #[inline(never)]
 pub(super) fn get_whole(span: Span, value: u64) -> Result<Value> {
     let number = i64::try_from(value).map_err(|_| {
@@ -467,6 +483,7 @@ pub(super) fn get_whole(span: Span, value: u64) -> Result<Value> {
     Ok(Value::Integer(number))
 }
 
+/// A literal of a string of bits, as a number.
 #[inline(never)]
 pub(super) fn get_bit_string(span: Span, value: u64) -> Result<Value> {
     let number = i64::try_from(value).map_err(|_| {
@@ -476,6 +493,7 @@ pub(super) fn get_bit_string(span: Span, value: u64) -> Result<Value> {
     Ok(Value::Integer(number))
 }
 
+/// Refuses a number or a duration that is infinite or no number.
 #[inline(never)]
 pub(super) fn check_is_finite(span: Span, value: Result<Value>) -> Result<Value> {
     match value {
@@ -487,6 +505,7 @@ pub(super) fn check_is_finite(span: Span, value: Result<Value>) -> Result<Value>
     }
 }
 
+/// `get_binary`, with its error at `span`.
 #[inline(never)]
 pub(super) fn get_binary_at(
     span: Span,
@@ -495,4 +514,19 @@ pub(super) fn get_binary_at(
     rhs: Value,
 ) -> Result<Value> {
     get_binary(op, lhs, rhs).map_err(|(kind, message)| get_error(kind, span, &message))
+}
+
+/// The angles of a gate, as constants of the names it knows them by.
+fn get_angle_scope(angles: BTreeMap<String, Value>) -> BTreeMap<String, Variable> {
+    let get_constant = |(name, value): (String, Value)| {
+        let variable = Variable {
+            kind: Type::Float,
+            value: Some(value),
+            computed: None,
+            is_constant: true,
+            is_of_calibration: false,
+        };
+        (name, variable)
+    };
+    angles.into_iter().map(get_constant).collect()
 }

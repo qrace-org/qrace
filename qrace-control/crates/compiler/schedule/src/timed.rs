@@ -21,7 +21,11 @@ use crate::pulse::{
     BASEBAND_CLOCK, DIGITAL_CLOCK, HARDWARE_BUFFER_TIME, PulseOperation, TriggerOperator,
     get_clock, get_duration, get_number_not_finite, get_window_fault,
 };
-use crate::stepped::{get_pass_fault, get_stepped_fault, get_stretch};
+use crate::stepped::{get_delay_step, get_pass_fault, get_stepped_fault, get_stretch};
+
+/// Seconds two times may differ by and be the same: far less than the nanosecond of a grid.
+const TIME_TOLERANCE: f64 = 1e-12;
+const NANOSECOND: f64 = 1e-9;
 
 /// What to play and acquire, and when. It names no instrument.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -46,45 +50,19 @@ pub struct TimedOperation {
     pub operation: PulseOperation,
 }
 
-/// Seconds two times may differ by and be the same: far less than the nanosecond of a grid.
-const TIME_TOLERANCE: f64 = 1e-12;
-const NANOSECOND: f64 = 1e-9;
-
 impl TimedSchedule {
     /// Every operation that is not made of others: those of a `ConditionalOperation`, and
     /// those of the first pass of a `LoopOperation`, in its place, in the order the schedule
     /// has them.
     pub fn get_leaf_operations(&self) -> Vec<&TimedOperation> {
-        fn add<'a>(operations: &'a [TimedOperation], leaves: &mut Vec<&'a TimedOperation>) {
-            for timed in operations {
-                match &timed.operation {
-                    PulseOperation::ConditionalOperation { operations, .. }
-                    | PulseOperation::LoopOperation { operations, .. } => add(operations, leaves),
-                    _ => leaves.push(timed),
-                }
-            }
-        }
         let mut leaves = Vec::with_capacity(self.operations.len());
-        add(&self.operations, &mut leaves);
+        add_leaves(&self.operations, &mut leaves);
         leaves
     }
 
     /// Reads a schedule and checks that it can be compiled: see [`check_timed_schedule`].
     pub fn from_json(text: &str) -> Result<Self> {
-        let schedule: Self = serde_json::from_str(text).map_err(|error| {
-            let error = error.to_string();
-            // What a schedule of gates and pulses without times fails with.
-            let hint = if error.contains("missing field `time`") {
-                "; a schedule whose operations have no 'time' is compiled to a timed schedule \
-                 with a device configuration first"
-            } else {
-                ""
-            };
-            Error::new(
-                ErrorKind::InvalidInput,
-                format!("the timed schedule cannot be read: {error}{hint}"),
-            )
-        })?;
+        let schedule: Self = serde_json::from_str(text).map_err(|error| get_read_error(&error))?;
         check_timed_schedule(&schedule)?;
         Ok(schedule)
     }
@@ -99,13 +77,25 @@ pub fn check_timed_schedule(schedule: &TimedSchedule) -> Result<()> {
         ));
     }
     for (index, timed) in schedule.operations.iter().enumerate() {
-        check_nested(schedule, timed, &format!("operation {index}"), false)?;
+        check_operation_tree(schedule, timed, &format!("operation {index}"), false)?;
     }
     Ok(())
 }
 
+/// Adds the operations that are not made of others. `'a`: they are borrowed from the
+/// schedule, not copied.
+fn add_leaves<'a>(operations: &'a [TimedOperation], leaves: &mut Vec<&'a TimedOperation>) {
+    for timed in operations {
+        match &timed.operation {
+            PulseOperation::ConditionalOperation { operations, .. }
+            | PulseOperation::LoopOperation { operations, .. } => add_leaves(operations, leaves),
+            _ => leaves.push(timed),
+        }
+    }
+}
+
 /// Checks an operation and, if it is made of others, each of those.
-fn check_nested(
+fn check_operation_tree(
     schedule: &TimedSchedule,
     timed: &TimedOperation,
     name: &str,
@@ -233,7 +223,7 @@ fn check_conditional_body(
     let end = timed.time + duration - HARDWARE_BUFFER_TIME;
     for (inner_index, inner) in operations.iter().enumerate() {
         let inner_name = format!("operation {inner_index} of {name}");
-        check_nested(schedule, inner, &inner_name, true)?;
+        check_operation_tree(schedule, inner, &inner_name, true)?;
         let inner_end = inner.time + get_duration(&inner.operation);
         if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
             return Err(get_error(&format!(
@@ -296,12 +286,12 @@ fn check_loop_body(
         let inner_name = format!("operation {inner_index} of {name}");
         if let PulseOperation::SteppedOperation { step, operation } = &inner.operation {
             check_stepped(schedule, inner, *step, operation, repetitions, &inner_name)?;
-            if matches!(**operation, PulseOperation::IdlePulse { .. }) {
+            if get_delay_step(&inner.operation).is_some() {
                 check_delay_is_alone(operations, inner_index, &inner_name)?;
             }
         } else {
             // A loop is in no conditional, so neither is what it repeats.
-            check_nested(schedule, inner, &inner_name, false)?;
+            check_operation_tree(schedule, inner, &inner_name, false)?;
         }
         let inner_end = inner.time + get_duration(&inner.operation);
         if inner.time < timed.time - TIME_TOLERANCE || inner_end > end + TIME_TOLERANCE {
@@ -339,24 +329,29 @@ fn check_stepped(
 }
 
 /// Checks that nothing is done during a delay that steps: what is after it moves with it.
-fn check_delay_is_alone(operations: &[TimedOperation], delay: usize, name: &str) -> Result<()> {
-    let Some(timed) = operations.get(delay) else {
+fn check_delay_is_alone(
+    operations: &[TimedOperation],
+    delay_index: usize,
+    name: &str,
+) -> Result<()> {
+    let Some(delay) = operations.get(delay_index) else {
         return Ok(());
     };
-    let end = timed.time + get_duration(&timed.operation);
-    let is_apart = |other: &TimedOperation| {
-        other.time + get_duration(&other.operation) <= timed.time + TIME_TOLERANCE
-            || other.time >= end - TIME_TOLERANCE
-    };
-    let other =
-        (operations.iter().enumerate()).find(|(index, other)| *index != delay && !is_apart(other));
-    match other {
-        Some((other, _)) => Err(get_error(&format!(
-            "{name} is a delay that steps, and operation {other} of its loop is done during it; \
-             nothing is, as what is after the delay moves with it"
-        ))),
-        None => Ok(()),
+    let end = delay.time + get_duration(&delay.operation);
+    for (index, other) in operations.iter().enumerate() {
+        if index == delay_index {
+            continue;
+        }
+        let is_before = other.time + get_duration(&other.operation) <= delay.time + TIME_TOLERANCE;
+        let is_after = other.time >= end - TIME_TOLERANCE;
+        if !is_before && !is_after {
+            return Err(get_error(&format!(
+                "{name} is a delay that steps, and operation {index} of its loop is done during \
+                 it; nothing is, as what is after the delay moves with it"
+            )));
+        }
     }
+    Ok(())
 }
 
 /// Checks one operation, whatever it is in.
@@ -403,6 +398,21 @@ fn get_error(message: &str) -> Error {
     Error::new(
         ErrorKind::InvalidInput,
         format!("the timed schedule is not valid: {message}"),
+    )
+}
+
+fn get_read_error(error: &serde_json::Error) -> Error {
+    let error = error.to_string();
+    // What a schedule of gates and pulses without times fails with.
+    let hint = if error.contains("missing field `time`") {
+        "; a schedule whose operations have no 'time' is compiled to a timed schedule with a \
+         device configuration first"
+    } else {
+        ""
+    };
+    Error::new(
+        ErrorKind::InvalidInput,
+        format!("the timed schedule cannot be read: {error}{hint}"),
     )
 }
 

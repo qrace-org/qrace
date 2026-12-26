@@ -25,15 +25,15 @@ use self::controlled_z::get_controlled_z;
 use self::measure::{
     Acquisition, DEFAULT_PROTOCOL, MEASURE_OVERRIDES, THRESHOLDED_PROTOCOL, get_measurement,
 };
-use super::{Block, Constraint, Item, Node, Reference, get_schedule_name};
+use super::{Block, Constraint, Item, Node, Reference};
 use crate::device::{
     BasicTransmonElement, DeviceElement, PhaseDirection, QuantumDevice, SchedulingStrategy,
 };
-use crate::gate::{DeviceOverrides, GateOperation, QubitGate, TwoQubitGate};
+use crate::gate::{DeviceOverrides, GateOperation, QubitGate, QubitsGate, TwoQubitGate};
 use crate::pulse::{PulseOperation, get_numerical_pulse};
 use crate::schedule::{
     ConditionalOperation, LoopOperation, LoopStrategy, Operation, ReferencePoint, Schedulable,
-    Schedule,
+    Schedule, get_schedule_name,
 };
 
 const ROTATION_OVERRIDES: &[&str] = &["amp180", "beta", "duration", "port", "clock"];
@@ -58,9 +58,21 @@ struct Target<'a> {
 
 pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<Block> {
     let is_alap = device.scheduling_strategy == SchedulingStrategy::Alap;
-    let is_in_order = is_alap && is_in_order(schedule)?;
+    let is_in_order = is_alap && is_placed_in_order(schedule)?;
     // As late as possible and not in order, an operation ends where the one after it starts.
     let is_late = is_alap && !is_in_order;
+    let items = get_items(schedule, device, is_late)?;
+    Ok(Block {
+        duration: schedule.duration,
+        is_late,
+        is_in_order,
+        ..get_block_of(&schedule.name, items)
+    })
+}
+
+/// Each operation of a schedule as a node, at its place.
+fn get_items(schedule: &Schedule, device: &QuantumDevice, is_late: bool) -> Result<Vec<Item>> {
+    // The points of an operation that names none.
     let (ref_pt, ref_pt_new) = if is_late {
         (ReferencePoint::Start, ReferencePoint::End)
     } else {
@@ -82,12 +94,7 @@ pub(super) fn get_block(schedule: &Schedule, device: &QuantumDevice) -> Result<B
         }
         items.push(get_item(schedulable, node, ref_pt, ref_pt_new));
     }
-    Ok(Block {
-        duration: schedule.duration,
-        is_late,
-        is_in_order,
-        ..get_block_of(&schedule.name, items)
-    })
+    Ok(items)
 }
 
 /// A node placed as a schedule places it, at the given points if it names none of its own.
@@ -101,9 +108,9 @@ fn get_item(
         Some(label) => Reference::Label(label.clone()),
         None => Reference::Neighbour,
     };
-    let mut more = Vec::with_capacity(schedulable.timing_constraints.len());
+    let mut constraints = Vec::with_capacity(schedulable.timing_constraints.len());
     for constraint in &schedulable.timing_constraints {
-        more.push(Constraint {
+        constraints.push(Constraint {
             reference: constraint.ref_schedulable.clone(),
             ref_pt: constraint.ref_pt.unwrap_or(ref_pt),
             ref_pt_new: constraint.ref_pt_new.unwrap_or(ref_pt_new),
@@ -118,7 +125,7 @@ fn get_item(
         ref_pt_new: schedulable.ref_pt_new.unwrap_or(ref_pt_new),
         rel_time: schedulable.rel_time,
         is_exact: schedulable.ref_pt_new.is_some(),
-        more,
+        constraints,
         node,
         time: 0.0,
     }
@@ -146,23 +153,11 @@ fn get_block_of(name: &str, items: Vec<Item>) -> Block {
 /// Fails with `Unsupported` if an operation is placed against one before it and another
 /// against one after it: which of the two a placement that names no operation is against
 /// cannot be told.
-fn is_in_order(schedule: &Schedule) -> Result<bool> {
-    let mut positions = BTreeMap::new();
-    for (index, schedulable) in schedule.operations.iter().enumerate() {
-        if let Some(label) = &schedulable.label {
-            // A label twice is refused when the times are set.
-            positions.entry(label.as_str()).or_insert(index);
-        }
-    }
+fn is_placed_in_order(schedule: &Schedule) -> Result<bool> {
+    let positions = get_label_positions(schedule);
     let (mut has_earlier, mut has_later) = (false, false);
     for (index, schedulable) in schedule.operations.iter().enumerate() {
-        // Every operation this one names: its own `ref_op`, and those of its constraints.
-        let mut references: Vec<&String> = Vec::new();
-        references.extend(&schedulable.ref_op);
-        for constraint in &schedulable.timing_constraints {
-            references.extend(&constraint.ref_schedulable);
-        }
-        for label in references {
+        for label in schedulable.get_references() {
             match positions.get(label.as_str()) {
                 Some(&position) if position < index => has_earlier = true,
                 Some(&position) if position > index => has_later = true,
@@ -184,6 +179,18 @@ fn is_in_order(schedule: &Schedule) -> Result<bool> {
     Ok(has_earlier)
 }
 
+/// The index of the operation that has each label.
+fn get_label_positions(schedule: &Schedule) -> BTreeMap<&str, usize> {
+    let mut positions = BTreeMap::new();
+    for (index, schedulable) in schedule.operations.iter().enumerate() {
+        if let Some(label) = &schedulable.label {
+            // A label twice is refused when the times are set.
+            positions.entry(label.as_str()).or_insert(index);
+        }
+    }
+    positions
+}
+
 fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
     match operation {
         Operation::Pulse(PulseOperation::LoopOperation { .. }) => Err(get_error(
@@ -200,14 +207,17 @@ fn get_node(operation: &Operation, device: &QuantumDevice) -> Result<Node> {
         Operation::Pulse(pulse) => Ok(Node::Operation(pulse.clone())),
         Operation::Deferred(operation) => Ok(Node::Deferred(operation.clone())),
         Operation::Gate(gate) => get_gate_node(gate, device),
-        Operation::Schedule(inner) => {
-            let mut block = get_block(inner, device)?;
-            check_repetitions(&get_schedule_name(&inner.name), inner.repetitions)?;
-            block.repetitions = inner.repetitions;
-            Ok(Node::Block(block))
-        }
+        Operation::Schedule(inner) => get_schedule_node(inner, device),
         Operation::Loop(operation) => get_loop_node(operation, device),
     }
+}
+
+/// A schedule inside a schedule, done as many times as it says.
+fn get_schedule_node(schedule: &Schedule, device: &QuantumDevice) -> Result<Node> {
+    let mut block = get_block(schedule, device)?;
+    check_repetitions(&get_schedule_name(&schedule.name), schedule.repetitions)?;
+    block.repetitions = schedule.repetitions;
+    Ok(Node::Block(block))
 }
 
 fn get_conditional_node(operation: &ConditionalOperation, device: &QuantumDevice) -> Result<Node> {
@@ -229,7 +239,7 @@ fn get_conditional_node(operation: &ConditionalOperation, device: &QuantumDevice
     let body = get_node(&operation.body, device)?;
     Ok(Node::Conditional {
         label: operation.feedback_trigger_label.clone(),
-        others: others.clone(),
+        other_labels: others.clone(),
         operator: operation.feedback_trigger_operator,
         body: Box::new(body),
         duration: 0.0,
@@ -258,18 +268,6 @@ fn check_repetitions(name: &str, repetitions: u32) -> Result<()> {
 
 fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
     let name = gate.get_name();
-    // Two closures (Python's `lambda`) that hold on to `name` and `device`, for the gates
-    // that are a rotation or a phase shift by fixed angles.
-    let get_fixed_rotation = |gate: &QubitGate, theta: f64, phi: f64| {
-        let target = get_target(name, &gate.qubit, &gate.device_overrides, device)?;
-        target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
-        get_fixed_rotation(&target, theta, phi)
-    };
-    let get_fixed_phase_shift = |gate: &QubitGate, theta: f64| {
-        let target = get_target(name, &gate.qubit, &gate.device_overrides, device)?;
-        target.check_overrides(FIXED_PHASE_OVERRIDES)?;
-        get_fixed_phase_shift(&target, theta)
-    };
     match gate {
         GateOperation::Rxy {
             theta,
@@ -288,26 +286,21 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
             let target = get_target(name, qubit, device_overrides, device)?;
             get_rz_gate(&target, *theta)
         }
-        GateOperation::X(gate) => get_fixed_rotation(gate, 180.0, 0.0),
-        GateOperation::Y(gate) => get_fixed_rotation(gate, 180.0, 90.0),
-        GateOperation::X90(gate) => get_fixed_rotation(gate, 90.0, 0.0),
-        GateOperation::Y90(gate) => get_fixed_rotation(gate, 90.0, 90.0),
-        GateOperation::Z(gate) => get_fixed_phase_shift(gate, 180.0),
-        GateOperation::Z90(gate) | GateOperation::S(gate) => get_fixed_phase_shift(gate, 90.0),
-        GateOperation::SDagger(gate) => get_fixed_phase_shift(gate, -90.0),
-        GateOperation::T(gate) => get_fixed_phase_shift(gate, 45.0),
-        GateOperation::TDagger(gate) => get_fixed_phase_shift(gate, -45.0),
-        GateOperation::H(gate) => get_on_each(name, &gate.qubits, |qubit| {
-            let target = get_target(name, qubit, &gate.device_overrides, device)?;
-            target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
-            get_hadamard(&target)
-        }),
+        GateOperation::X(gate) => get_fixed_rotation_gate(name, gate, device, 180.0, 0.0),
+        GateOperation::Y(gate) => get_fixed_rotation_gate(name, gate, device, 180.0, 90.0),
+        GateOperation::X90(gate) => get_fixed_rotation_gate(name, gate, device, 90.0, 0.0),
+        GateOperation::Y90(gate) => get_fixed_rotation_gate(name, gate, device, 90.0, 90.0),
+        GateOperation::Z(gate) => get_fixed_phase_gate(name, gate, device, 180.0),
+        GateOperation::Z90(gate) | GateOperation::S(gate) => {
+            get_fixed_phase_gate(name, gate, device, 90.0)
+        }
+        GateOperation::SDagger(gate) => get_fixed_phase_gate(name, gate, device, -90.0),
+        GateOperation::T(gate) => get_fixed_phase_gate(name, gate, device, 45.0),
+        GateOperation::TDagger(gate) => get_fixed_phase_gate(name, gate, device, -45.0),
+        GateOperation::H(gate) => get_hadamard_gate(name, gate, device),
         GateOperation::Cz(gate) => get_controlled_z(name, gate, device),
         GateOperation::Cnot(gate) => get_cnot(name, gate, device),
-        GateOperation::Reset(gate) => get_on_each(name, &gate.qubits, |qubit| {
-            let target = get_target(name, qubit, &gate.device_overrides, device)?;
-            get_reset(&target)
-        }),
+        GateOperation::Reset(gate) => get_reset_gate(name, gate, device),
         GateOperation::ConditionalReset {
             qubit,
             acq_label,
@@ -368,6 +361,43 @@ fn get_rz_gate(target: &Target, theta: f64) -> Result<Node> {
     get_phase_shift(target, theta)
 }
 
+/// A gate that is a rotation by fixed angles.
+fn get_fixed_rotation_gate(
+    name: &'static str,
+    gate: &QubitGate,
+    device: &QuantumDevice,
+    theta: f64,
+    phi: f64,
+) -> Result<Node> {
+    let target = get_target(name, &gate.qubit, &gate.device_overrides, device)?;
+    target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
+    get_fixed_rotation(&target, theta, phi)
+}
+
+/// A gate that is a rotation about z by a fixed angle.
+fn get_fixed_phase_gate(
+    name: &'static str,
+    gate: &QubitGate,
+    device: &QuantumDevice,
+    theta: f64,
+) -> Result<Node> {
+    let target = get_target(name, &gate.qubit, &gate.device_overrides, device)?;
+    target.check_overrides(FIXED_PHASE_OVERRIDES)?;
+    get_fixed_phase_shift(&target, theta)
+}
+
+fn get_hadamard_gate(
+    name: &'static str,
+    gate: &QubitsGate,
+    device: &QuantumDevice,
+) -> Result<Node> {
+    get_on_each(name, &gate.qubits, |qubit| {
+        let target = get_target(name, qubit, &gate.device_overrides, device)?;
+        target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
+        get_hadamard(&target)
+    })
+}
+
 /// A CNOT is a controlled-Z between two Hadamards on the target.
 fn get_cnot(name: &'static str, gate: &TwoQubitGate, device: &QuantumDevice) -> Result<Node> {
     let controlled_z = get_controlled_z(name, gate, device)?;
@@ -375,6 +405,13 @@ fn get_cnot(name: &'static str, gate: &TwoQubitGate, device: &QuantumDevice) -> 
     let before = get_hadamard(&target)?;
     let after = get_hadamard(&target)?;
     Ok(get_sequence(name, vec![before, controlled_z, after]))
+}
+
+fn get_reset_gate(name: &'static str, gate: &QubitsGate, device: &QuantumDevice) -> Result<Node> {
+    get_on_each(name, &gate.qubits, |qubit| {
+        let target = get_target(name, qubit, &gate.device_overrides, device)?;
+        get_reset(&target)
+    })
 }
 
 fn get_reset(target: &Target) -> Result<Node> {
@@ -396,7 +433,7 @@ fn get_conditional_reset(
     let flip = get_fixed_rotation(&target, 180.0, 0.0)?;
     let conditional = Node::Conditional {
         label: qubit.to_owned(),
-        others: Vec::new(),
+        other_labels: Vec::new(),
         operator: crate::TriggerOperator::Or,
         body: Box::new(flip),
         duration: 0.0,
@@ -459,11 +496,26 @@ fn get_target<'a>(
 }
 
 /// A gate on several qubits is done on all of them at once.
+///
+/// `get_single` is the gate on one of them: `impl Fn` takes a closure, Python's `lambda`.
 fn get_on_each(
     gate: &str,
     qubits: &[String],
-    get_node: impl Fn(&str) -> Result<Node>,
+    get_single: impl Fn(&str) -> Result<Node>,
 ) -> Result<Node> {
+    check_qubits_differ(gate, qubits)?;
+    let mut nodes = Vec::with_capacity(qubits.len());
+    for qubit in qubits {
+        nodes.push(get_single(qubit)?);
+    }
+    if nodes.len() == 1 {
+        return Ok(nodes.remove(0));
+    }
+    let name = format!("{gate} on {}", qubits.join(", "));
+    Ok(get_simultaneous(&name, nodes))
+}
+
+fn check_qubits_differ(gate: &str, qubits: &[String]) -> Result<()> {
     if qubits.is_empty() {
         return Err(get_error(format!("{gate} is on no qubit")));
     }
@@ -472,20 +524,17 @@ fn get_on_each(
             return Err(get_error(format!("{gate} is on '{qubit}' twice")));
         }
     }
-    let mut nodes = Vec::with_capacity(qubits.len());
-    for qubit in qubits {
-        nodes.push(get_node(qubit)?);
-    }
-    if nodes.len() == 1 {
-        return Ok(nodes.remove(0));
-    }
+    Ok(())
+}
+
+/// Nodes that start together, as one gate.
+fn get_simultaneous(name: &str, nodes: Vec<Node>) -> Node {
     let mut items: Vec<Item> = nodes.into_iter().map(Item::new).collect();
     for item in &mut items[1..] {
         item.reference = Reference::Index(0);
         item.ref_pt = ReferencePoint::Start;
     }
-    let name = format!("{gate} on {}", qubits.join(", "));
-    Ok(Node::Block(get_block_of(&name, items)))
+    Node::Block(get_block_of(name, items))
 }
 
 fn get_fixed_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
@@ -500,16 +549,12 @@ fn get_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
         return get_sampled_rotation(target, theta, phi);
     }
     let amp180 = target.get_number("amp180", rxy.amp180, "rxy.amp180")?;
-    let microwave = target.element.ports.microwave.clone();
     Ok(Node::Operation(PulseOperation::DragPulse {
         amplitude: amp180 * theta / 180.0,
         beta: target.get_number("beta", rxy.beta, "rxy.beta")?,
         duration: target.get_number("duration", rxy.duration, "rxy.duration")?,
-        port: target.get_text(
-            "port",
-            microwave.unwrap_or_else(|| format!("{}:mw", target.qubit)),
-        )?,
-        clock: target.get_text("clock", format!("{}.01", target.qubit))?,
+        port: target.get_drive_port()?,
+        clock: target.get_drive_clock()?,
         sigma: None,
         phase: phi,
     }))
@@ -533,14 +578,10 @@ fn get_sampled_rotation(target: &Target, theta: f64, phi: f64) -> Result<Node> {
         .samples
         .iter()
         .map(|sample| sample * factor);
-    let microwave = target.element.ports.microwave.clone();
     Ok(Node::Operation(get_numerical_pulse(
         samples.collect(),
-        target.get_text(
-            "port",
-            microwave.unwrap_or_else(|| format!("{}:mw", target.qubit)),
-        )?,
-        target.get_text("clock", format!("{}.01", target.qubit))?,
+        target.get_drive_port()?,
+        target.get_drive_clock()?,
     )))
 }
 
@@ -557,7 +598,7 @@ fn get_phase_shift(target: &Target, theta: f64) -> Result<Node> {
             PhaseDirection::Ahead => -theta,
             PhaseDirection::Behind => theta,
         },
-        clock: target.get_text("clock", format!("{}.01", target.qubit))?,
+        clock: target.get_drive_clock()?,
     };
     if rz.duration == 0.0 {
         return Ok(Node::Operation(shift));
@@ -616,6 +657,16 @@ impl Target<'_> {
                 self.gate, self.qubit
             ))),
         }
+    }
+
+    fn get_drive_port(&self) -> Result<String> {
+        let microwave = self.element.ports.microwave.clone();
+        let device_port = microwave.unwrap_or_else(|| format!("{}:mw", self.qubit));
+        self.get_text("port", device_port)
+    }
+
+    fn get_drive_clock(&self) -> Result<String> {
+        self.get_text("clock", format!("{}.01", self.qubit))
     }
 
     fn get_text(&self, key: &str, device_value: String) -> Result<String> {

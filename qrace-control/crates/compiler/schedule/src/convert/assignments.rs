@@ -14,7 +14,8 @@
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    AssignmentOperator, Expression, ExpressionKind, Operand, Span, Statement, StatementKind,
+    AssignmentOperator, Expression, ExpressionKind, Identifier, IndexedIdentifier, Operand, Span,
+    Statement, StatementKind,
 };
 
 use super::{Converter, add_new, calibrations, expand, get_error, get_statement_name, values};
@@ -69,7 +70,8 @@ impl Converter<'_> {
         get_error(ErrorKind::InvalidInput, name.span, &message)
     }
 
-    /// Gives a variable a value.
+    /// `name = value;`, `name[index] += value;` and the like, where the name is of bits, an
+    /// array or a variable.
     pub(super) fn add_assignment(
         &mut self,
         span: Span,
@@ -82,6 +84,31 @@ impl Converter<'_> {
             Operand::IndexedIdentifier(indexed) => &indexed.name,
         };
         let name = &identifier.name;
+        self.check_can_be_assigned(span, name)?;
+        if self.registers.has_bits(name) {
+            return self.assign_to_bits(span, lvalue, op, rvalue);
+        }
+        if self.registers.has(name) {
+            let message = format!("'{name}' is a qubit, and is given no value");
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        if self.variables.has_array(name) {
+            return self.assign_to_array(span, lvalue, op, rvalue);
+        }
+        if self.add_computed_assignment(span, lvalue, op, rvalue)? {
+            return Ok(());
+        }
+        if let Operand::IndexedIdentifier(indexed) = lvalue
+            && self.variables.has(name)
+        {
+            return self.assign_to_bit_of_variable(span, indexed, op, rvalue);
+        }
+        self.assign_to_variable(span, identifier, op, rvalue)
+    }
+
+    /// Refuses a new value for what has a phase or a stretch in it, or what an `if` on what
+    /// is measured would give a value whatever was measured.
+    fn check_can_be_assigned(&self, span: Span, name: &str) -> Result<()> {
         if self.variables.has_phase(name) {
             let message = format!(
                 "'{name}' has a phase that is read when the schedule is compiled, and a new \
@@ -103,56 +130,82 @@ impl Converter<'_> {
         {
             self.check_is_unconditional(span, &format!("a value given to '{name}'"))?;
         }
+        Ok(())
+    }
+
+    /// Gives bits a value, or what a subroutine measures.
+    fn assign_to_bits(
+        &mut self,
+        span: Span,
+        target: &Operand,
+        op: AssignmentOperator,
+        value: &Expression,
+    ) -> Result<()> {
+        if self.is_measuring_call(value) && op == AssignmentOperator::Assign {
+            return self.add_measuring_call(value, target);
+        }
+        self.add_bits_value(span, target, op, value)?;
+        let labels = self.registers.get_bits(target, &self.variables)?;
+        add_new(&mut self.assigned_bits, labels);
+        Ok(())
+    }
+
+    /// Gives an array, or a part or an element of one, a value.
+    fn assign_to_array(
+        &mut self,
+        span: Span,
+        lvalue: &Operand,
+        op: AssignmentOperator,
+        rvalue: &Expression,
+    ) -> Result<()> {
         let is_call = self.get_call(rvalue).is_some();
-        if self.registers.has_bits(name) {
-            if self.is_measuring_call(rvalue) && op == AssignmentOperator::Assign {
-                return self.add_measuring_call(rvalue, lvalue);
-            }
-            self.add_bits_value(span, lvalue, op, rvalue)?;
-            let labels = self.registers.get_bits(lvalue, &self.variables)?;
-            add_new(&mut self.assigned_bits, labels);
-            return Ok(());
-        }
-        if self.registers.has(name) {
-            let message = format!("'{name}' is a qubit, and is given no value");
-            return Err(get_error(ErrorKind::InvalidInput, span, &message));
-        }
-        if self.variables.has_array(name) {
-            if let Operand::IndexedIdentifier(indexed) = lvalue
-                && !is_call
-                && self.get_measured(rvalue).is_some()
-            {
-                return self.add_computed_element(span, indexed, op, rvalue);
-            }
-            self.check_is_known(rvalue, "a value from")?;
-            return match lvalue {
-                Operand::Identifier(identifier) => {
-                    self.variables.assign_array(span, identifier, op, rvalue)
-                }
-                Operand::IndexedIdentifier(indexed) => {
-                    // A value that is a call alone is left for where it is given.
-                    if is_call {
-                        self.prepare(rvalue)?;
-                    }
-                    self.variables.assign_element(span, indexed, op, rvalue)
-                }
-            };
-        }
-        if self.add_computed_assignment(span, lvalue, op, rvalue)? {
-            return Ok(());
-        }
         if let Operand::IndexedIdentifier(indexed) = lvalue
-            && self.variables.has(name)
+            && !is_call
+            && self.get_measured(rvalue).is_some()
         {
-            let given = if is_call {
-                self.get_given(rvalue)?
-            } else {
-                self.check_is_known(rvalue, "a value from")?;
-                self.variables.get_value(rvalue)?
-            };
-            return self.variables.assign_bit(span, indexed, op, given);
+            return self.add_computed_element(span, indexed, op, rvalue);
         }
-        if is_call {
+        self.check_is_known(rvalue, "a value from")?;
+        match lvalue {
+            Operand::Identifier(identifier) => {
+                self.variables.assign_array(span, identifier, op, rvalue)
+            }
+            Operand::IndexedIdentifier(indexed) => {
+                // A value that is a call alone is left for where it is given.
+                if is_call {
+                    self.prepare(rvalue)?;
+                }
+                self.variables.assign_element(span, indexed, op, rvalue)
+            }
+        }
+    }
+
+    /// Gives a bit of a variable that is a whole number a value.
+    fn assign_to_bit_of_variable(
+        &mut self,
+        span: Span,
+        indexed: &IndexedIdentifier,
+        op: AssignmentOperator,
+        rvalue: &Expression,
+    ) -> Result<()> {
+        let given = if self.get_call(rvalue).is_some() {
+            self.get_given(rvalue)?
+        } else {
+            self.check_is_known(rvalue, "a value from")?;
+            self.variables.get_value(rvalue)?
+        };
+        self.variables.assign_bit(span, indexed, op, given)
+    }
+
+    /// Gives a variable a value.
+    fn assign_to_variable(
+        &mut self,
+        span: Span,
+        identifier: &Identifier,
+        op: AssignmentOperator,
+        rvalue: &Expression,
+    ) -> Result<()> {
+        if self.get_call(rvalue).is_some() {
             let given = self.get_given(rvalue)?;
             return self.variables.assign_value(span, identifier, op, given);
         }
@@ -172,6 +225,7 @@ fn get_gate_name(expression: &Expression) -> Option<&str> {
     expand::get_counts(name).is_some().then_some(name.as_str())
 }
 
+/// The error for a statement of a kind that is not converted.
 #[cold]
 fn get_not_converted(span: Span, kind: &StatementKind) -> Error {
     let message = format!("{} is not converted yet", get_statement_name(kind));

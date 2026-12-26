@@ -15,8 +15,8 @@
 use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-use super::{Target, get_error};
-use crate::compile::{Block, Item, Node};
+use super::{Target, get_block_of, get_error};
+use crate::compile::{Item, Node};
 use crate::pulse::PulseOperation;
 use crate::schedule::ReferencePoint;
 
@@ -38,8 +38,6 @@ pub(super) const DEFAULT_PROTOCOL: &str = "IQIntegration";
 
 pub(super) const THRESHOLDED_PROTOCOL: &str = "ThresholdedIQIntegration";
 
-/// Seconds from the end of an acquisition to when a sequencer can play on its result: what
-/// qblox-scheduler puts between the two in a `ConditionalReset`.
 /// Protocols of qblox-scheduler that a `Measure` cannot ask for here.
 pub(super) const UNSUPPORTED_PROTOCOLS: &[&str] = &[
     "IQIntegrationMixed",
@@ -58,6 +56,8 @@ pub(super) const PROTOCOLS_OF_AN_OPERATION: &[&str] = &[
 ];
 
 /// What a `Measure` says besides its qubits.
+///
+/// `'a`: the texts are borrowed from the gate rather than copied.
 pub(super) struct Acquisition<'a> {
     pub(super) label: Option<&'a str>,
     pub(super) protocol: &'a str,
@@ -68,33 +68,14 @@ pub(super) struct Acquisition<'a> {
 /// A readout pulse, and an acquisition that starts `acq_delay` after the pulse does.
 pub(super) fn get_measurement(target: &Target, acquisition: &Acquisition) -> Result<Node> {
     let measure = &target.element.measure;
-    if measure.pulse_type != SUPPORTED_PULSE_TYPE {
-        return Err(Error::new(
-            ErrorKind::Unsupported,
-            format!(
-                "'measure.pulse_type' of '{}' is '{}'; only '{SUPPORTED_PULSE_TYPE}' is supported",
-                target.qubit, measure.pulse_type
-            ),
-        ));
-    }
+    check_pulse_type(target)?;
     let readout = target.element.ports.readout.clone();
     let port = target.get_text(
         "port",
         readout.unwrap_or_else(|| format!("{}:res", target.qubit)),
     )?;
     let clock = target.get_text("clock", format!("{}.ro", target.qubit))?;
-    let pulse_amp = target.get_number("pulse_amp", measure.pulse_amp, "measure.pulse_amp")?;
-    let pulse = PulseOperation::SquarePulse {
-        amplitude: Complex64::new(pulse_amp, 0.0),
-        duration: target.get_number(
-            "pulse_duration",
-            measure.pulse_duration,
-            "measure.pulse_duration",
-        )?,
-        port: port.clone(),
-        clock: clock.clone(),
-        phase: 0.0,
-    };
+    let pulse = get_readout_pulse(target, port.clone(), clock.clone())?;
 
     let mut items = Vec::with_capacity(3);
     if target.get_flag("reset_clock_phase", measure.reset_clock_phase)? {
@@ -107,27 +88,46 @@ pub(super) fn get_measurement(target: &Target, acquisition: &Acquisition) -> Res
         ref_pt: ReferencePoint::Start,
         ..Item::new(Node::Operation(pulse))
     });
+    let acq_delay = target.get_number("acq_delay", measure.acq_delay, "measure.acq_delay")?;
+    let acquiring = get_acquisition(target, acquisition, port, clock)?;
     items.push(Item {
         ref_pt: ReferencePoint::Start,
-        rel_time: target.get_number("acq_delay", measure.acq_delay, "measure.acq_delay")?,
-        ..Item::new(Node::Operation(get_acquisition(
-            target,
-            acquisition,
-            port,
-            clock,
-        )?))
+        rel_time: acq_delay,
+        ..Item::new(Node::Operation(acquiring))
     });
-    Ok(Node::Block(Block {
-        duration: None,
-        is_late: false,
-        is_in_order: false,
-        repetitions: 1,
-        pass_duration: 0.0,
-        is_realtime: false,
-        is_loop: false,
-        name: "dispersive_measurement".to_owned(),
-        items,
-    }))
+    Ok(Node::Block(get_block_of("dispersive_measurement", items)))
+}
+
+fn check_pulse_type(target: &Target) -> Result<()> {
+    let pulse_type = &target.element.measure.pulse_type;
+    if pulse_type != SUPPORTED_PULSE_TYPE {
+        return Err(Error::new(
+            ErrorKind::Unsupported,
+            format!(
+                "'measure.pulse_type' of '{}' is '{pulse_type}'; only '{SUPPORTED_PULSE_TYPE}' \
+                 is supported",
+                target.qubit
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn get_readout_pulse(target: &Target, port: String, clock: String) -> Result<PulseOperation> {
+    let measure = &target.element.measure;
+    let amplitude = target.get_number("pulse_amp", measure.pulse_amp, "measure.pulse_amp")?;
+    let duration = target.get_number(
+        "pulse_duration",
+        measure.pulse_duration,
+        "measure.pulse_duration",
+    )?;
+    Ok(PulseOperation::SquarePulse {
+        amplitude: Complex64::new(amplitude, 0.0),
+        duration,
+        port,
+        clock,
+        phase: 0.0,
+    })
 }
 
 pub(super) fn get_acquisition(
@@ -196,16 +196,23 @@ pub(super) fn get_acquisition(
             clock,
             acq_label,
         }),
-        protocol if UNSUPPORTED_PROTOCOLS.contains(&protocol) => Err(Error::new(
+        protocol => Err(get_protocol_error(protocol)),
+    }
+}
+
+/// Why a `Measure` cannot have a protocol.
+fn get_protocol_error(protocol: &str) -> Error {
+    if UNSUPPORTED_PROTOCOLS.contains(&protocol) {
+        return Error::new(
             ErrorKind::Unsupported,
             format!("Measure with the protocol '{protocol}' is not supported"),
-        )),
-        protocol if PROTOCOLS_OF_AN_OPERATION.contains(&protocol) => Err(get_error(format!(
+        );
+    }
+    if PROTOCOLS_OF_AN_OPERATION.contains(&protocol) {
+        return get_error(format!(
             "Measure is not done with the protocol '{protocol}': add a '{protocol}' operation \
              to the schedule itself"
-        ))),
-        protocol => Err(get_error(format!(
-            "Measure has no protocol named '{protocol}'"
-        ))),
+        ));
     }
+    get_error(format!("Measure has no protocol named '{protocol}'"))
 }

@@ -37,17 +37,10 @@ impl Converter<'_> {
         arguments: &[Expression],
         qubits: &[Operand],
     ) -> Result<()> {
-        let gate = name.name.as_str();
         if self.add_by_calibration(span, modifiers, name, arguments, qubits)? {
             return Ok(());
         }
-        let is_standard = gates::get_angle_count(gate).is_some()
-            || gates::is_on_two_qubits(gate)
-            || expand::get_counts(gate).is_none();
-        if modifiers.is_empty()
-            && !self.definitions.contains_key(gate)
-            && (is_standard || self.is_native_swap(gate))
-        {
+        if modifiers.is_empty() && self.is_added_as_written(&name.name) {
             return self.add_gate(name, arguments, qubits);
         }
         let file = self.file.clone();
@@ -59,6 +52,18 @@ impl Converter<'_> {
             file: file.as_deref(),
         };
         self.add_expanded(&call, qubits)
+    }
+
+    /// Whether a gate without modifiers is added as it is, and not worked out as other gates
+    /// first. A name that no gate has is added so too, which refuses it.
+    fn is_added_as_written(&self, gate: &str) -> bool {
+        if self.definitions.contains_key(gate) {
+            return false;
+        }
+        gates::get_angle_count(gate).is_some()
+            || gates::is_on_two_qubits(gate)
+            || expand::get_counts(gate).is_none()
+            || self.is_native_swap(gate)
     }
 
     /// `gphase`, with the modifiers and the qubits it has.
@@ -90,11 +95,11 @@ impl Converter<'_> {
             return self.add_calibrated_reset(span, &qubits);
         }
         // By a device's rules, each qubit is reset on its own.
-        let size = match self.get_rules() {
+        let qubits_per_reset = match self.get_rules() {
             Some(_) => 1,
             None => qubits.len().max(1),
         };
-        for qubits in qubits.chunks(size) {
+        for qubits in qubits.chunks(qubits_per_reset) {
             let reset = GateOperation::Reset(QubitsGate {
                 qubits: qubits.to_vec(),
                 device_overrides: DeviceOverrides::new(),
@@ -161,32 +166,7 @@ impl Converter<'_> {
         if gates::is_on_two_qubits(gate) || self.is_native_swap(gate) {
             return self.add_two_qubit_gate(name, arguments, operands);
         }
-        let Some(angle_count) = gates::get_angle_count(gate) else {
-            let message = format!("there is no gate named '{gate}'");
-            let detail = Detail::UnknownGate {
-                name: gate.to_owned(),
-            };
-            return Err(get_error(ErrorKind::InvalidInput, name.span, &message).with_detail(detail));
-        };
-        let get_wrong = |message: &str| {
-            let (takes, given) = ((angle_count, 1), (arguments.len(), operands.len()));
-            get_arity_error(name.span, gate, takes, given, message)
-        };
-        if arguments.len() != angle_count {
-            let message = format!(
-                "'{gate}' takes {}, not {}",
-                get_count(angle_count, "angle", "angles"),
-                arguments.len()
-            );
-            return Err(get_wrong(&message));
-        }
-        let [operand] = operands else {
-            let message = format!(
-                "'{gate}' is on one qubit, or on each qubit of one register, not on {} operands",
-                operands.len()
-            );
-            return Err(get_wrong(&message));
-        };
+        let operand = get_one_qubit_operand(name, arguments, operands)?;
         let angles =
             get_angles(arguments, &self.variables).map_err(|error| in_gate(error, gate))?;
         let qubits = self.registers.get_qubits(operand, &self.variables)?;
@@ -224,38 +204,10 @@ impl Converter<'_> {
         operands: &[Operand],
     ) -> Result<()> {
         let gate = name.name.as_str();
-        let get_wrong = |message: &str| {
-            let given = (arguments.len(), operands.len());
-            get_arity_error(name.span, gate, (0, 2), given, message)
-        };
-        if !arguments.is_empty() {
-            let message = format!("'{gate}' takes 0 angles, not {}", arguments.len());
-            return Err(get_wrong(&message));
-        }
-        let [control, target] = operands else {
-            let message = format!(
-                "'{gate}' is on a control and a target qubit, not on {}",
-                get_count(operands.len(), "operand", "operands")
-            );
-            return Err(get_wrong(&message));
-        };
+        let (control, target) = get_control_and_target(name, arguments, operands)?;
         let controls = self.registers.get_qubits(control, &self.variables)?;
         let targets = self.registers.get_qubits(target, &self.variables)?;
-        let pair_count = controls.len().max(targets.len());
-        if [&controls, &targets]
-            .iter()
-            .any(|qubits| qubits.len() != pair_count && qubits.len() != 1)
-        {
-            let message = format!(
-                "'{gate}' is on registers of {} and {} qubits; they have as many, or one is one \
-                 qubit",
-                controls.len(),
-                targets.len()
-            );
-            let detail = get_sizes_differ(gate, [controls.len(), targets.len()].into_iter());
-            let error = get_error(ErrorKind::InvalidInput, name.span, &message);
-            return Err(error.with_detail(detail));
-        }
+        let pair_count = get_pair_count(name, controls.len(), targets.len())?;
         // One qubit goes with each qubit of the register on the other side.
         let get_qubit = |qubits: &[String], pair: usize| qubits[pair % qubits.len()].clone();
         for pair in 0..pair_count {
@@ -306,4 +258,83 @@ impl Converter<'_> {
         self.tracks
             .add(&mut self.schedule, Some(busy), Operation::from(together));
     }
+}
+
+/// The operand of a gate on one qubit that is written without modifiers, which is checked to
+/// be a gate there is, with the angles it takes.
+fn get_one_qubit_operand<'a>(
+    name: &Identifier,
+    arguments: &[Expression],
+    operands: &'a [Operand],
+) -> Result<&'a Operand> {
+    let gate = name.name.as_str();
+    let Some(angle_count) = gates::get_angle_count(gate) else {
+        let message = format!("there is no gate named '{gate}'");
+        let detail = Detail::UnknownGate {
+            name: gate.to_owned(),
+        };
+        return Err(get_error(ErrorKind::InvalidInput, name.span, &message).with_detail(detail));
+    };
+    let get_wrong = |message: &str| {
+        let (takes, given) = ((angle_count, 1), (arguments.len(), operands.len()));
+        get_arity_error(name.span, gate, takes, given, message)
+    };
+    if arguments.len() != angle_count {
+        let message = format!(
+            "'{gate}' takes {}, not {}",
+            get_count(angle_count, "angle", "angles"),
+            arguments.len()
+        );
+        return Err(get_wrong(&message));
+    }
+    let [operand] = operands else {
+        let message = format!(
+            "'{gate}' is on one qubit, or on each qubit of one register, not on {} operands",
+            operands.len()
+        );
+        return Err(get_wrong(&message));
+    };
+    Ok(operand)
+}
+
+/// The two operands of a gate on a control and a target qubit, which takes no angle.
+fn get_control_and_target<'a>(
+    name: &Identifier,
+    arguments: &[Expression],
+    operands: &'a [Operand],
+) -> Result<(&'a Operand, &'a Operand)> {
+    let gate = name.name.as_str();
+    let get_wrong = |message: &str| {
+        let given = (arguments.len(), operands.len());
+        get_arity_error(name.span, gate, (0, 2), given, message)
+    };
+    if !arguments.is_empty() {
+        let message = format!("'{gate}' takes 0 angles, not {}", arguments.len());
+        return Err(get_wrong(&message));
+    }
+    let [control, target] = operands else {
+        let message = format!(
+            "'{gate}' is on a control and a target qubit, not on {}",
+            get_count(operands.len(), "operand", "operands")
+        );
+        return Err(get_wrong(&message));
+    };
+    Ok((control, target))
+}
+
+/// How many pairs a gate on two registers is on: each register has that many qubits, or one.
+fn get_pair_count(name: &Identifier, control_count: usize, target_count: usize) -> Result<usize> {
+    let gate = name.name.as_str();
+    let pair_count = control_count.max(target_count);
+    let is_uneven = |count: usize| count != pair_count && count != 1;
+    if !is_uneven(control_count) && !is_uneven(target_count) {
+        return Ok(pair_count);
+    }
+    let message = format!(
+        "'{gate}' is on registers of {control_count} and {target_count} qubits; they have as \
+         many, or one is one qubit"
+    );
+    let detail = get_sizes_differ(gate, [control_count, target_count].into_iter());
+    let error = get_error(ErrorKind::InvalidInput, name.span, &message);
+    Err(error.with_detail(detail))
 }

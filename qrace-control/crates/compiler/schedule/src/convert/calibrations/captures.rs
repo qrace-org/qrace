@@ -62,9 +62,41 @@ impl Converter<'_> {
         };
         let frame = self.get_frame(frame)?;
         let filter = self.add_filter_time(&frame, length)?;
-        let acq_label = self.get_capture_label(label);
-        let (port, clock) = (frame.port.clone(), frame.clock.clone());
-        let acquisition = match (function, filter, others) {
+        let target = CaptureInto {
+            acq_label: self.get_capture_label(label),
+            port: frame.port.clone(),
+            clock: frame.clock.clone(),
+            is_averaged,
+        };
+        let acquisition = self.get_acquisition(span, function, filter, others, target)?;
+        // A capture that is a 0 or a 1 is what a cluster plays on.
+        let is_played_on = matches!(acquisition, PulseOperation::ThresholdedIqIntegration { .. });
+        let sender = format!("{}-{}", frame.port, frame.clock);
+        self.add_acquisition(&frame, bit, acquisition);
+        self.set_captured(label, &sender, is_played_on);
+        Ok(())
+    }
+
+    /// The acquisition that a capture is. `others` are its arguments after the filter.
+    fn get_acquisition(
+        &mut self,
+        span: Span,
+        function: &str,
+        filter: Filter,
+        others: &[Expression],
+        target: CaptureInto,
+    ) -> Result<PulseOperation> {
+        let CaptureInto {
+            acq_label,
+            port,
+            clock,
+            is_averaged,
+        } = target;
+        let wrong = |message: &str| {
+            // The frame and the filter come before the others.
+            get_wrong_arguments(span, function, others.len() + 2, message)
+        };
+        Ok(match (function, filter, others) {
             (IQ_CAPTURE, Filter::Duration(duration), []) => PulseOperation::IqIntegration {
                 port,
                 clock,
@@ -120,13 +152,7 @@ impl Converter<'_> {
                 let message = format!("'{function}' takes a frame and a duration or a filter");
                 return Err(wrong(&message));
             }
-        };
-        // A capture that is a 0 or a 1 is what a cluster plays on.
-        let is_played_on = matches!(acquisition, PulseOperation::ThresholdedIqIntegration { .. });
-        let sender = format!("{}-{}", frame.port, frame.clock);
-        self.add_acquisition(&frame, bit, acquisition);
-        self.set_captured(label, &sender, is_played_on);
-        Ok(())
+        })
     }
 
     /// The filter of a capture, having noted the time it takes in the calibration.
@@ -228,38 +254,49 @@ impl Converter<'_> {
 
     /// What a capture integrates over: a duration, or a waveform of real weights.
     pub(super) fn get_filter(&self, expression: &Expression) -> Result<Filter> {
+        if self.pulses.is_waveform(expression) {
+            return self.get_waveform_filter(expression);
+        }
+        let duration = self.variables.get_duration(expression)?;
+        get_positive(expression.span, duration).map(Filter::Duration)
+    }
+
+    /// The filter that is written as a waveform: its weights, or its duration if it is 1 all
+    /// the time.
+    fn get_waveform_filter(&self, expression: &Expression) -> Result<Filter> {
         let span = expression.span;
-        let duration = if self.pulses.is_waveform(expression) {
-            let weights: Vec<Complex64> =
-                match self.pulses.get_waveform(expression, &self.variables)? {
-                    Waveform::Constant {
-                        amplitude,
-                        duration,
-                    } if amplitude == Complex64::new(1.0, 0.0) => {
-                        return get_positive(span, duration).map(Filter::Duration);
-                    }
-                    Waveform::Constant {
-                        amplitude,
-                        duration,
-                    } => vec![amplitude; (duration / SAMPLE_TIME).round() as usize],
-                    Waveform::Samples(samples) => samples,
-                    Waveform::Gaussian { .. } | Waveform::Drag { .. } => {
-                        let message = "a filter that is a gaussian or a drag is not converted yet";
-                        return Err(get_error(ErrorKind::Unsupported, span, message));
-                    }
-                };
-            if weights.iter().any(|weight| weight.im != 0.0) {
-                let message = "a filter with an imaginary part is not converted yet";
+        let weights = match self.pulses.get_waveform(expression, &self.variables)? {
+            Waveform::Constant {
+                amplitude,
+                duration,
+            } if amplitude == Complex64::new(1.0, 0.0) => {
+                return get_positive(span, duration).map(Filter::Duration);
+            }
+            Waveform::Constant {
+                amplitude,
+                duration,
+            } => vec![amplitude; (duration / SAMPLE_TIME).round() as usize],
+            Waveform::Samples(samples) => samples,
+            Waveform::Gaussian { .. } | Waveform::Drag { .. } => {
+                let message = "a filter that is a gaussian or a drag is not converted yet";
                 return Err(get_error(ErrorKind::Unsupported, span, message));
             }
-            return Ok(Filter::Weights(
-                weights.iter().map(|weight| weight.re).collect(),
-            ));
-        } else {
-            self.variables.get_duration(expression)?
         };
-        get_positive(span, duration).map(Filter::Duration)
+        if weights.iter().any(|weight| weight.im != 0.0) {
+            let message = "a filter with an imaginary part is not converted yet";
+            return Err(get_error(ErrorKind::Unsupported, span, message));
+        }
+        let real = weights.iter().map(|weight| weight.re).collect();
+        Ok(Filter::Weights(real))
     }
+}
+
+/// Where what a capture acquires goes, and whether it is averaged.
+struct CaptureInto {
+    acq_label: String,
+    port: String,
+    clock: String,
+    is_averaged: bool,
 }
 
 /// What a capture integrates over.

@@ -41,26 +41,32 @@ enum Data {
 }
 
 pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<f64>, D::Error> {
-    // An array that is null is one that is not set, as a number is.
-    let (data, shape, dtype) = match Option::<Array>::deserialize(deserializer)? {
-        None => return Ok(Vec::new()),
-        Some(Array::List(numbers)) => return Ok(numbers),
-        Some(Array::Numpy { data, shape, dtype }) => (data, shape, dtype),
-    };
+    match Option::<Array>::deserialize(deserializer)? {
+        // An array that is null is one that is not set, as a number is.
+        None => Ok(Vec::new()),
+        Some(Array::List(numbers)) => Ok(numbers),
+        Some(Array::Numpy { data, shape, dtype }) => {
+            get_numpy_numbers(data, &shape, &dtype).map_err(D::Error::custom)
+        }
+    }
+}
+
+/// The numbers of a numpy array, which must be a list of 64-bit ones.
+fn get_numpy_numbers(data: Data, shape: &[usize], dtype: &str) -> Result<Vec<f64>, String> {
     if dtype != SUPPORTED_TYPE {
-        return Err(D::Error::custom(format!(
+        return Err(format!(
             "an array of '{dtype}'; only '{SUPPORTED_TYPE}' is supported"
-        )));
+        ));
     }
     let numbers = match data {
         Data::Numbers(numbers) => numbers,
-        Data::Base64(text) => get_numbers(&text).map_err(D::Error::custom)?,
+        Data::Base64(text) => get_numbers(&text)?,
     };
     if shape != [numbers.len()] {
-        return Err(D::Error::custom(format!(
+        return Err(format!(
             "an array of {} numbers with the shape {shape:?}; only a list is supported",
             numbers.len()
-        )));
+        ));
     }
     Ok(numbers)
 }
@@ -83,6 +89,7 @@ fn get_numbers(base64: &str) -> Result<Vec<f64>, String> {
 fn get_bytes(base64: &str) -> Result<Vec<u8>, String> {
     let text = base64.trim_end_matches('=');
     let mut bytes = Vec::with_capacity(text.len() * 3 / 4);
+    // Each character is 6 bits; a byte is taken out of `bits` whenever 8 are waiting.
     let mut bits = 0u32;
     let mut count = 0;
     for character in text.bytes() {

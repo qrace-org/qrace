@@ -33,64 +33,88 @@ impl Converter<'_> {
         arguments: &[Expression],
         clock: Option<&str>,
     ) -> Result<()> {
-        let invalid = |span: Span, message: &str| get_error(ErrorKind::InvalidInput, span, message);
         let [port, frequency, phase] = arguments else {
             let message = "'newframe' takes a port, a frequency and a phase";
-            return Err(invalid(span, message));
+            return Err(get_error(ErrorKind::InvalidInput, span, message));
         };
-        let ExpressionKind::Identifier { name: port_name } = &port.kind else {
-            return Err(invalid(port.span, "expected the name of a port"));
-        };
-        let Some(port_of_frame) = self.pulses.get_port(port_name).cloned() else {
-            let message =
-                format!("'{port_name}' is not a port; one is declared 'port {port_name};'");
-            return Err(invalid(port.span, &message));
-        };
-        let hertz = get_real(frequency, &self.variables)?;
-        if !hertz.is_finite() || hertz < 0.0 {
-            let message = "the frequency of a frame is 0 Hz or more";
-            let frame = name.to_owned();
-            return Err(with_frequency(
-                invalid(frequency.span, message),
-                frame,
-                hertz,
-            ));
-        }
-        let phase = self.variables.get_angle(phase)?.to_degrees();
+        let port_of_frame = self.get_port_of_frame(port)?;
+        let hertz = self.get_frame_frequency(name, frequency)?;
+        let degrees = self.variables.get_angle(phase)?.to_degrees();
         let frame = self.pulses.add_frame(name, &port_of_frame, clock);
-        if let Some(&other) = self.schedule.clocks.get(&frame.clock)
-            && other != hertz
-        {
-            let message = format!(
-                "the frame '{name}' is on the clock '{}', which another frame made with {other} Hz",
-                frame.clock
-            );
-            return Err(invalid(span, &message));
-        }
-        if let Some(&other) = self.pulses.phases.get(&frame.clock) {
-            if other != phase {
-                let message = format!(
-                    "the frame '{name}' is on the clock '{}', which another frame made with a \
-                     phase of {other} degrees",
-                    frame.clock
-                );
-                return Err(invalid(span, &message));
-            }
-            // The clock is the one that frame made, with the phase it has by now.
-            if let Some(start) = &self.pulses.start {
-                self.tracks.start_with(&frame.track, start);
-            }
+        self.check_clock_frequency(span, name, &frame.clock, hertz)?;
+        let is_shared = self.check_clock_phase(span, name, &frame.clock, degrees)?;
+        // A clock that another frame made has its frequency and the phase it has by now.
+        if is_shared {
+            self.start_with_gate(&frame);
             return Ok(());
         }
         self.schedule.clocks.insert(frame.clock.clone(), hertz);
         self.pulses.frequencies.insert(frame.clock.clone(), hertz);
-        self.pulses.phases.insert(frame.clock.clone(), phase);
-        // A frame of the body of a `defcal` starts with the gate, not with the schedule.
+        self.pulses.phases.insert(frame.clock.clone(), degrees);
+        self.start_with_gate(&frame);
+        self.add_phase_shift(&frame, degrees);
+        Ok(())
+    }
+
+    /// The port that the first argument of `newframe` names.
+    fn get_port_of_frame(&self, port: &Expression) -> Result<String> {
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, port.span, message);
+        let ExpressionKind::Identifier { name } = &port.kind else {
+            return Err(invalid("expected the name of a port"));
+        };
+        let Some(found) = self.pulses.get_port(name) else {
+            let message = format!("'{name}' is not a port; one is declared 'port {name};'");
+            return Err(invalid(&message));
+        };
+        Ok(found.clone())
+    }
+
+    /// The frequency that `newframe` gives a frame, in hertz.
+    fn get_frame_frequency(&self, name: &str, frequency: &Expression) -> Result<f64> {
+        let hertz = get_real(frequency, &self.variables)?;
+        if !hertz.is_finite() || hertz < 0.0 {
+            let message = "the frequency of a frame is 0 Hz or more";
+            let error = get_error(ErrorKind::InvalidInput, frequency.span, message);
+            return Err(with_frequency(error, name.to_owned(), hertz));
+        }
+        Ok(hertz)
+    }
+
+    /// Refuses a frame on a clock that another frame made with another frequency.
+    fn check_clock_frequency(&self, span: Span, name: &str, clock: &str, hertz: f64) -> Result<()> {
+        if let Some(&other) = self.schedule.clocks.get(clock)
+            && other != hertz
+        {
+            let message = format!(
+                "the frame '{name}' is on the clock '{clock}', which another frame made with \
+                 {other} Hz"
+            );
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        Ok(())
+    }
+
+    /// Says whether another frame made the clock of a frame, and refuses one that made it
+    /// with another phase.
+    fn check_clock_phase(&self, span: Span, name: &str, clock: &str, degrees: f64) -> Result<bool> {
+        let Some(&other) = self.pulses.phases.get(clock) else {
+            return Ok(false);
+        };
+        if other != degrees {
+            let message = format!(
+                "the frame '{name}' is on the clock '{clock}', which another frame made with a \
+                 phase of {other} degrees"
+            );
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        Ok(true)
+    }
+
+    /// Makes a frame of the body of a `defcal` start with the gate, not with the schedule.
+    fn start_with_gate(&mut self, frame: &Frame) {
         if let Some(start) = &self.pulses.start {
             self.tracks.start_with(&frame.track, start);
         }
-        self.add_phase_shift(&frame, phase);
-        Ok(())
     }
 
     /// What a frame is at, if `name` is a function that reads it; none if it is another
@@ -163,14 +187,16 @@ impl Converter<'_> {
             let message = "expected the name of a frame";
             return Err(get_error(ErrorKind::InvalidInput, expression.span, message));
         };
-        self.pulses.get_frame(name).cloned().ok_or_else(|| {
+        let Some(frame) = self.pulses.get_frame(name) else {
             let message = format!(
                 "'{name}' is not a frame; one is made with 'frame {name} = newframe(port, \
                  frequency, phase);'"
             );
             let detail = Detail::UnknownFrame { name: name.clone() };
-            get_error(ErrorKind::InvalidInput, expression.span, &message).with_detail(detail)
-        })
+            let error = get_error(ErrorKind::InvalidInput, expression.span, &message);
+            return Err(error.with_detail(detail));
+        };
+        Ok(frame.clone())
     }
 
     /// Adds an operation that keeps a frame busy, and a bit with it if one is given.
@@ -190,41 +216,47 @@ impl Converter<'_> {
     /// The frames that every calibration sees and this body names, as what is busy;
     /// without `with_barriers`, not those that it only names in a `barrier`.
     pub(super) fn get_frames_on(&self, body: &[Statement], with_barriers: bool) -> Vec<String> {
-        let mut names: Vec<&str> = Vec::new();
-        let mut operands = Vec::new();
-        let mut statements = Vec::new();
-        add_all_statements(body, &mut statements);
-        for statement in statements {
-            match &statement.kind {
-                StatementKind::ExpressionStatement { expression }
-                | StatementKind::ReturnStatement {
-                    expression: Some(ast::Value::Expression(expression)),
-                }
-                | StatementKind::ClassicalAssignment {
-                    rvalue: expression, ..
-                } => names.extend(get_first_argument_name(expression)),
-                StatementKind::DelayInstruction { qubits, .. } => operands.extend(qubits),
-                StatementKind::QuantumBarrier { qubits } if with_barriers => {
-                    operands.extend(qubits);
-                }
-                // A frame that the body gives another name is one it may be on.
-                StatementKind::AliasStatement {
-                    value:
-                        Expression {
-                            kind: ExpressionKind::Identifier { name },
-                            ..
-                        },
-                    ..
-                } => names.push(name),
-                _ => {}
-            }
-        }
-        for operand in operands {
-            if let Operand::Identifier(identifier) = operand {
-                names.push(&identifier.name);
-            }
-        }
+        let names = get_named_in(body, with_barriers);
         let frames = names.iter().filter_map(|name| self.pulses.get_frame(name));
         frames.map(|frame| frame.track.clone()).collect()
     }
+}
+
+/// The names that the statements of a body have where a frame may be.
+fn get_named_in(body: &[Statement], with_barriers: bool) -> Vec<&str> {
+    let mut names: Vec<&str> = Vec::new();
+    let mut operands = Vec::new();
+    let mut statements = Vec::new();
+    add_all_statements(body, &mut statements);
+    for statement in statements {
+        match &statement.kind {
+            StatementKind::ExpressionStatement { expression }
+            | StatementKind::ReturnStatement {
+                expression: Some(ast::Value::Expression(expression)),
+            }
+            | StatementKind::ClassicalAssignment {
+                rvalue: expression, ..
+            } => names.extend(get_first_argument_name(expression)),
+            StatementKind::DelayInstruction { qubits, .. } => operands.extend(qubits),
+            StatementKind::QuantumBarrier { qubits } if with_barriers => {
+                operands.extend(qubits);
+            }
+            // A frame that the body gives another name is one it may be on.
+            StatementKind::AliasStatement {
+                value:
+                    Expression {
+                        kind: ExpressionKind::Identifier { name },
+                        ..
+                    },
+                ..
+            } => names.push(name),
+            _ => {}
+        }
+    }
+    for operand in operands {
+        if let Operand::Identifier(identifier) = operand {
+            names.push(&identifier.name);
+        }
+    }
+    names
 }

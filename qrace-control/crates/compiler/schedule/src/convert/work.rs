@@ -26,6 +26,7 @@ use super::get_error;
 pub(super) const MAX_WORK: u64 = 10_000_000;
 
 /// The steps taken so far, which the copies of a converter count together.
+// `Rc` gives the copies one counter, and `Cell` lets it be changed through a `&` borrow.
 #[derive(Debug, Clone, Default)]
 pub(super) struct Work(Rc<Cell<u64>>);
 

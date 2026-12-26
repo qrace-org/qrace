@@ -236,45 +236,27 @@ pub(crate) fn get_counts(name: &str) -> Option<(usize, usize)> {
 /// What a gate of `stdgates.inc`, or `U`, is. `angles` and `qubits` are as many as
 /// [`get_counts`] says.
 pub(crate) fn get_standard_gate(name: &str, angles: &[f64], qubits: &[String]) -> Vec<Applied> {
-    let controlled = |gate: &str, angles: &[f64]| match qubits {
-        [controls @ .., target] => {
-            let controls: Vec<&String> = controls.iter().collect();
-            vec![Applied::new(gate, angles, &controls, target)]
-        }
-        [] => Vec::new(),
-    };
     match (name, qubits) {
-        ("cx" | "CX" | "ccx" | "c3x" | "c4x", _) => controlled("x", &[]),
-        ("csx" | "c3sqrtx", _) => controlled("sx", &[]),
-        ("cy", _) => controlled("y", &[]),
-        ("cz", _) => controlled("z", &[]),
-        ("ch", _) => controlled("h", &[]),
-        ("cp" | "cphase" | "cu1", _) => controlled("p", angles),
+        ("cx" | "CX" | "ccx" | "c3x" | "c4x", _) => get_controlled_gate("x", &[], qubits),
+        ("csx" | "c3sqrtx", _) => get_controlled_gate("sx", &[], qubits),
+        ("cy", _) => get_controlled_gate("y", &[], qubits),
+        ("cz", _) => get_controlled_gate("z", &[], qubits),
+        ("ch", _) => get_controlled_gate("h", &[], qubits),
+        ("cp" | "cphase" | "cu1", _) => get_controlled_gate("p", angles, qubits),
         // `u3` as Qiskit has it, with no phase of half the sum of its angles.
-        ("cu3", [control, target]) => vec![Applied::Gate {
-            basic: Basic::Matrix(get_old_u(angles)),
-            controls: vec![control.clone()],
-            target: target.clone(),
-        }],
-        ("crx", _) => controlled("rx", angles),
-        ("cry", _) => controlled("ry", angles),
-        ("crz", _) => controlled("rz", angles),
+        ("cu3", [control, target]) => vec![get_controlled_old_u(angles, control, target)],
+        ("crx", _) => get_controlled_gate("rx", angles, qubits),
+        ("cry", _) => get_controlled_gate("ry", angles, qubits),
+        ("crz", _) => get_controlled_gate("rz", angles, qubits),
         // `U` as it was before OpenQASM 3 gave it a phase of half its first angle, if the
         // control is 1, and a phase of the fourth angle with it.
-        ("cu", [control, target]) => {
-            let old_u = get_old_u(angles);
-            vec![
-                Applied::Phase {
-                    angle: angles[3],
-                    controls: vec![control.clone()],
-                },
-                Applied::Gate {
-                    basic: Basic::Matrix(old_u),
-                    controls: vec![control.clone()],
-                    target: target.clone(),
-                },
-            ]
-        }
+        ("cu", [control, target]) => vec![
+            Applied::Phase {
+                angle: angles[3],
+                controls: vec![control.clone()],
+            },
+            get_controlled_old_u(angles, control, target),
+        ],
         ("swap", [a, b]) => vec![
             Applied::new("x", &[], &[a], b),
             Applied::new("x", &[], &[b], a),
@@ -299,18 +281,38 @@ pub(crate) fn get_standard_gate(name: &str, angles: &[f64], qubits: &[String]) -
             gates
         }
         ("rccx", [a, b, target]) => get_relative_toffoli(a, b, target),
-        // A flip if all three controls are 1, but for a phase that depends on the state.
-        ("rc3x", [a, b, c, target]) => {
-            let get = |name: &str| Applied::new(name, &[], &[], target);
-            let flip = |control: &String| Applied::new("x", &[], &[control], target);
-            let ends = || [get("h"), get("t"), flip(c), get("tdg"), get("h")];
-            let middle = [flip(a), get("t"), flip(b), get("tdg")];
-            let twice = middle.iter().cloned().chain(middle.clone());
-            ends().into_iter().chain(twice).chain(ends()).collect()
-        }
+        ("rc3x", [a, b, c, target]) => get_relative_c3x(a, b, c, target),
         (_, [qubit]) => vec![Applied::new(name, angles, &[], qubit)],
         _ => Vec::new(),
     }
+}
+
+/// A gate on the last of `qubits` that the others control.
+fn get_controlled_gate(gate: &str, angles: &[f64], qubits: &[String]) -> Vec<Applied> {
+    let [controls @ .., target] = qubits else {
+        return Vec::new();
+    };
+    let controls: Vec<&String> = controls.iter().collect();
+    vec![Applied::new(gate, angles, &controls, target)]
+}
+
+/// The matrix of [`get_old_u`] on the target, if the control is 1.
+fn get_controlled_old_u(angles: &[f64], control: &str, target: &str) -> Applied {
+    Applied::Gate {
+        basic: Basic::Matrix(get_old_u(angles)),
+        controls: vec![control.to_owned()],
+        target: target.to_owned(),
+    }
+}
+
+/// `rc3x`: a flip of the target if all three controls are 1, but for a phase that depends on
+/// the state.
+fn get_relative_c3x(a: &String, b: &String, c: &String, target: &str) -> Vec<Applied> {
+    let get = |name: &str| Applied::new(name, &[], &[], target);
+    let flip = |control: &String| Applied::new("x", &[], &[control], target);
+    let ends = [get("h"), get("t"), flip(c), get("tdg"), get("h")];
+    let middle = [flip(a), get("t"), flip(b), get("tdg")];
+    [&ends[..], &middle, &middle, &ends].concat()
 }
 
 /// The first three angles of `cu` and `cu3` as a matrix: `U` as it was before OpenQASM 3 gave
@@ -347,29 +349,53 @@ pub(crate) fn get_inverse(gates: &[Applied]) -> Vec<Applied> {
 /// `gates` to a power that is not a whole number: one gate, if all of them are on the same
 /// qubit with the same controls. None otherwise.
 pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Option<Vec<Applied>> {
-    let get_place = |gate: &Applied| match gate {
-        Applied::Gate {
-            controls, target, ..
-        } => Some((controls.clone(), target.clone())),
-        Applied::Phase { .. } | Applied::TwoQubit { .. } => None,
-    };
-    if gates
+    let has_two_qubit_gate = gates
         .iter()
-        .any(|gate| matches!(gate, Applied::TwoQubit { .. }))
-    {
+        .any(|gate| matches!(gate, Applied::TwoQubit { .. }));
+    if has_two_qubit_gate {
         return None;
     }
-    let Some((controls, target)) = gates.iter().find_map(get_place) else {
+    let Some((controls, target)) = get_first_target(gates) else {
         // Phases only: a power of a phase is the phase times the exponent.
-        let scaled = gates.iter().map(|gate| match gate {
-            Applied::Phase { angle, controls } => Applied::Phase {
-                angle: angle * exponent,
-                controls: controls.clone(),
-            },
-            gate => gate.clone(),
-        });
-        return Some(scaled.collect());
+        return Some(get_scaled_phases(gates, exponent));
     };
+    let product = get_product_on(gates, controls, target)?;
+    Some(vec![Applied::Gate {
+        basic: Basic::Matrix(one_qubit::get_power(&product, exponent)),
+        controls: controls.to_vec(),
+        target: target.to_owned(),
+    }])
+}
+
+/// The controls and the target of the first gate on one qubit; none if there are only phases
+/// and matrices on two qubits.
+fn get_first_target(gates: &[Applied]) -> Option<(&[String], &str)> {
+    for gate in gates {
+        if let Applied::Gate {
+            controls, target, ..
+        } = gate
+        {
+            return Some((controls, target));
+        }
+    }
+    None
+}
+
+/// The same gates, with each phase times `factor`.
+fn get_scaled_phases(gates: &[Applied], factor: f64) -> Vec<Applied> {
+    let scaled = gates.iter().map(|gate| match gate {
+        Applied::Phase { angle, controls } => Applied::Phase {
+            angle: angle * factor,
+            controls: controls.clone(),
+        },
+        gate => gate.clone(),
+    });
+    scaled.collect()
+}
+
+/// What gates and phases do as one matrix on `target`; none if one of them has other controls
+/// or is on another qubit.
+fn get_product_on(gates: &[Applied], controls: &[String], target: &str) -> Option<Matrix> {
     let mut product = one_qubit::get_phase_gate(0.0);
     for gate in gates {
         match gate {
@@ -377,22 +403,18 @@ pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Option<Vec<Applied>
                 basic,
                 controls: its_controls,
                 target: its_target,
-            } if *its_controls == controls && *its_target == target => {
+            } if its_controls == controls && its_target == target => {
                 // What is done later is on the left.
                 product = one_qubit::multiply(&basic.get_matrix(), &product);
             }
             Applied::Phase {
                 angle,
                 controls: its_controls,
-            } if *its_controls == controls => product = one_qubit::scale(&product, *angle),
+            } if its_controls == controls => product = one_qubit::scale(&product, *angle),
             _ => return None,
         }
     }
-    Some(vec![Applied::Gate {
-        basic: Basic::Matrix(one_qubit::get_power(&product, exponent)),
-        controls,
-        target,
-    }])
+    Some(product)
 }
 
 /// A flip of each of `qubits`.
@@ -415,18 +437,8 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>, limit: usiz
         return false;
     }
     let (basic, controls, target) = match applied {
-        // A phase that depends on qubits is the gate `p` on any one of them, if the rest are
-        // 1. One that depends on none changes nothing that is measured.
         Applied::Phase { angle, controls } => {
-            if let Some((target, rest)) = controls.split_last() {
-                let gate = Applied::Gate {
-                    basic: Basic::new("p", &[*angle]),
-                    controls: rest.to_vec(),
-                    target: target.clone(),
-                };
-                return add_gates(&gate, placed, limit);
-            }
-            return true;
+            return add_phase(*angle, controls, placed, limit);
         }
         Applied::Gate {
             basic,
@@ -446,30 +458,57 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>, limit: usiz
             add_toffoli(first, second, target, basic.is_named("x"), placed);
         }
         [rest @ .., last] => {
-            // With V the root of the gate: V if the last control is 1; flip the last control if
-            // the others are 1; undo V if the last is 1; flip it back; V if the others are 1.
-            let root = one_qubit::get_power(&basic.get_matrix(), 0.5);
-            let get_gate = |matrix: Matrix, controls: &[String]| Applied::Gate {
-                basic: Basic::Matrix(matrix),
-                controls: controls.to_vec(),
-                target: target.clone(),
-            };
-            let by_last = std::slice::from_ref(last);
-            // The target is in the way of neither flip, so they borrow it. What is between
-            // them only reads the last control, so a sign of the first is undone by the other.
-            let spare = std::slice::from_ref(target);
-            return add_gates(&get_gate(root, by_last), placed, limit)
-                && add_flip(rest, last, spare, true, placed, limit)
-                && add_gates(
-                    &get_gate(one_qubit::get_inverse(&root), by_last),
-                    placed,
-                    limit,
-                )
-                && add_flip(rest, last, spare, true, placed, limit)
-                && add_gates(&get_gate(root, rest), placed, limit);
+            return add_deeply_controlled_gate(basic, rest, last, target, placed, limit);
         }
     }
     placed.len() <= limit
+}
+
+/// A phase that depends on qubits is the gate `p` on any one of them, if the rest are 1. One
+/// that depends on none changes nothing that is measured.
+fn add_phase(angle: f64, controls: &[String], placed: &mut Vec<Placed>, limit: usize) -> bool {
+    let Some((target, rest)) = controls.split_last() else {
+        return true;
+    };
+    let gate = Applied::Gate {
+        basic: Basic::new("p", &[angle]),
+        controls: rest.to_vec(),
+        target: target.clone(),
+    };
+    add_gates(&gate, placed, limit)
+}
+
+/// A gate on one qubit that is done if the qubits of `rest` and `last` are all 1.
+///
+/// With V the root of the gate: V if the last control is 1; flip the last control if the
+/// others are 1; undo V if the last is 1; flip it back; V if the others are 1.
+fn add_deeply_controlled_gate(
+    basic: &Basic,
+    rest: &[String],
+    last: &String,
+    target: &String,
+    placed: &mut Vec<Placed>,
+    limit: usize,
+) -> bool {
+    let root = one_qubit::get_power(&basic.get_matrix(), 0.5);
+    let get_gate = |matrix: Matrix, controls: &[String]| Applied::Gate {
+        basic: Basic::Matrix(matrix),
+        controls: controls.to_vec(),
+        target: target.clone(),
+    };
+    let by_last = std::slice::from_ref(last);
+    // The target is in the way of neither flip, so they borrow it. What is between them only
+    // reads the last control, so a sign of the first is undone by the other.
+    let spare = std::slice::from_ref(target);
+    add_gates(&get_gate(root, by_last), placed, limit)
+        && add_flip(rest, last, spare, true, placed, limit)
+        && add_gates(
+            &get_gate(one_qubit::get_inverse(&root), by_last),
+            placed,
+            limit,
+        )
+        && add_flip(rest, last, spare, true, placed, limit)
+        && add_gates(&get_gate(root, rest), placed, limit)
 }
 
 /// A matrix on two qubits: with no control, as at most three `CNOT` and gates on one qubit;
@@ -481,10 +520,11 @@ fn add_two_qubit_gate(
     placed: &mut Vec<Placed>,
     limit: usize,
 ) -> bool {
-    let steps = controls
-        .is_empty()
-        .then(|| two_qubits::decompose(matrix))
-        .flatten();
+    let steps = if controls.is_empty() {
+        two_qubits::decompose(matrix)
+    } else {
+        None
+    };
     let Some(steps) = steps else {
         let gates = power::get_gates_of(matrix, qubits);
         return gates
@@ -528,31 +568,44 @@ fn add_flip(
             return add_ladder(controls, target, borrowed, placed, limit);
         }
         _ => {
-            let Some(spare) = borrowed.first() else {
+            return match borrowed.first() {
+                Some(spare) => add_flip_in_halves(controls, target, spare, placed, limit),
                 // Nothing to borrow: as any gate with controls is done.
-                let gate = Applied::Gate {
-                    basic: Basic::new("x", &[]),
-                    controls: controls.to_vec(),
-                    target: target.to_owned(),
-                };
-                return add_gates(&gate, placed, limit);
-            };
-            // One qubit to borrow: it is flipped if the first half of the controls are 1, and
-            // the target if it and the other half are. Done twice, the borrowed qubit is as
-            // it was, and the target is flipped if all the controls are 1. Each half borrows
-            // the qubits of the other.
-            let (near, far) = controls.split_at(controls.len().div_ceil(2));
-            let mut for_near = far.to_vec();
-            for_near.push(target.to_owned());
-            let mut with_spare = far.to_vec();
-            with_spare.push(spare.clone());
-            for _ in 0..2 {
-                if !add_flip(near, spare, &for_near, true, placed, limit)
-                    || !add_flip(&with_spare, target, near, false, placed, limit)
-                {
-                    return false;
+                None => {
+                    let gate = Applied::Gate {
+                        basic: Basic::new("x", &[]),
+                        controls: controls.to_vec(),
+                        target: target.to_owned(),
+                    };
+                    add_gates(&gate, placed, limit)
                 }
-            }
+            };
+        }
+    }
+    placed.len() <= limit
+}
+
+/// A flip of `target` if all of `controls` are 1, with one qubit to borrow: `spare` is flipped
+/// if the first half of the controls are 1, and the target if it and the other half are. Done
+/// twice, the borrowed qubit is as it was, and the target is flipped if all the controls are 1.
+/// Each half borrows the qubits of the other.
+fn add_flip_in_halves(
+    controls: &[String],
+    target: &str,
+    spare: &str,
+    placed: &mut Vec<Placed>,
+    limit: usize,
+) -> bool {
+    let (near, far) = controls.split_at(controls.len().div_ceil(2));
+    let mut for_near = far.to_vec();
+    for_near.push(target.to_owned());
+    let mut with_spare = far.to_vec();
+    with_spare.push(spare.to_owned());
+    for _ in 0..2 {
+        if !add_flip(near, spare, &for_near, true, placed, limit)
+            || !add_flip(&with_spare, target, near, false, placed, limit)
+        {
+            return false;
         }
     }
     placed.len() <= limit
@@ -643,21 +696,30 @@ fn add_controlled_gate(basic: &Basic, control: &str, target: &str, placed: &mut 
         return;
     }
     if basic.is_named("y") {
-        placed.push((
-            GateOperation::SDagger(QubitGate::new(target)),
-            vec![target.to_owned()],
-        ));
-        add_cnot(control, target, placed);
-        placed.push((
-            GateOperation::S(QubitGate::new(target)),
-            vec![target.to_owned()],
-        ));
-        return;
+        return add_controlled_y(control, target, placed);
     }
-    // The gate is e^(i alpha) A X B X C with A B C the identity: C, a flip if the control is 1,
-    // B, the flip again, A, and the phase on the control.
-    let matrix = basic.get_matrix();
-    let rotations = one_qubit::get_rotations(&matrix);
+    add_controlled_matrix(&basic.get_matrix(), control, target, placed);
+}
+
+/// A `y` that is done if the control qubit is 1: a flip of the target, turned about z.
+fn add_controlled_y(control: &str, target: &str, placed: &mut Vec<Placed>) {
+    placed.push((
+        GateOperation::SDagger(QubitGate::new(target)),
+        vec![target.to_owned()],
+    ));
+    add_cnot(control, target, placed);
+    placed.push((
+        GateOperation::S(QubitGate::new(target)),
+        vec![target.to_owned()],
+    ));
+}
+
+/// Any matrix on the target that is done if the control qubit is 1.
+///
+/// The matrix is e^(i alpha) A X B X C with A B C the identity: C, a flip if the control is 1,
+/// B, the flip again, A, and the phase on the control.
+fn add_controlled_matrix(matrix: &Matrix, control: &str, target: &str, placed: &mut Vec<Placed>) {
+    let rotations = one_qubit::get_rotations(matrix);
     let (alpha, beta, gamma, delta) = (
         rotations.alpha,
         rotations.beta,
@@ -665,7 +727,7 @@ fn add_controlled_gate(basic: &Basic, control: &str, target: &str, placed: &mut 
         rotations.delta,
     );
     let phase_only = one_qubit::scale(&one_qubit::get_phase_gate(0.0), alpha);
-    if !one_qubit::is_close(&matrix, &phase_only) {
+    if !one_qubit::is_close(matrix, &phase_only) {
         add_named("rz", &[(delta - beta) / 2.0], target, placed);
         add_cnot(control, target, placed);
         add_named("rz", &[-(delta + beta) / 2.0], target, placed);

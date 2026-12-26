@@ -167,13 +167,8 @@ impl QuantumDevice {
     /// A value that is not set is `null`, or `NaN` as qblox-scheduler writes it.
     pub fn from_json(text: &str) -> Result<Self> {
         check_is_not_legacy(text)?;
-        let device = serde_json::from_str(&get_without_nan(text)).map_err(|error| {
-            if error.is_syntax() || error.is_eof() {
-                get_syntax_error("JSON", &error)
-            } else {
-                get_parse_error(&error)
-            }
-        })?;
+        let json = get_without_nan(text);
+        let device = serde_json::from_str(&json).map_err(|error| get_json_error(&error))?;
         check_device(device)
     }
 
@@ -208,6 +203,19 @@ impl QuantumDevice {
 }
 
 fn check_device(device: QuantumDevice) -> Result<QuantumDevice> {
+    check_element_names(&device)?;
+    for (key, edge) in &device.edges {
+        let Edge::CompositeSquareEdge(edge) = edge;
+        check_edge(&device, key, edge)?;
+    }
+    if let Some(rules) = &device.program_rules {
+        rules.check()?;
+    }
+    Ok(device)
+}
+
+/// Checks that an element that repeats its name is under it.
+fn check_element_names(device: &QuantumDevice) -> Result<()> {
     for (key, element) in &device.elements {
         let DeviceElement::BasicTransmonElement(element) = element;
         if let Some(name) = &element.name
@@ -219,54 +227,57 @@ fn check_device(device: QuantumDevice) -> Result<QuantumDevice> {
             ));
         }
     }
-    for (key, edge) in &device.edges {
-        let Edge::CompositeSquareEdge(edge) = edge;
-        if let Some(name) = &edge.name
-            && name != key
-        {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!("the device configuration has the edge '{name}' under '{key}'"),
-            ));
-        }
-        let (parent, child) = (&edge.parent_element_name, &edge.child_element_name);
-        if let Some(missing) = [parent, child]
-            .into_iter()
-            .find(|element| !device.elements.contains_key(*element))
-        {
+    Ok(())
+}
+
+/// Checks the edge under `key`: its name, the elements it joins and its flux pulse.
+fn check_edge(device: &QuantumDevice, key: &str, edge: &CompositeSquareEdge) -> Result<()> {
+    if let Some(name) = &edge.name
+        && name != key
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("the device configuration has the edge '{name}' under '{key}'"),
+        ));
+    }
+    let (parent, child) = (&edge.parent_element_name, &edge.child_element_name);
+    for element in [parent, child] {
+        if !device.elements.contains_key(element) {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!(
                     "the edge '{key}' of the device configuration joins '{parent}' and \
-                     '{child}', and '{missing}' is not an element of it"
+                     '{child}', and '{element}' is not an element of it"
                 ),
             ));
         }
-        if parent == child {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!("the edge '{key}' of the device configuration joins '{parent}' to itself"),
-            ));
-        }
-        if let Some(flux) = &edge.cz.flux_pulse {
-            if edge.cz.square_amp.is_some() || edge.cz.square_duration.is_some() {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!("the edge '{key}' has both a 'flux_pulse' and a square pulse"),
-                ));
-            }
-            if !(flux.wait_time.is_finite() && flux.wait_time >= 0.0) {
-                return Err(Error::new(
-                    ErrorKind::InvalidInput,
-                    format!("'cz.flux_pulse.wait_time' of the edge '{key}' is not 0 s or more"),
-                ));
-            }
-        }
     }
-    if let Some(rules) = &device.program_rules {
-        rules.check()?;
+    if parent == child {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("the edge '{key}' of the device configuration joins '{parent}' to itself"),
+        ));
     }
-    Ok(device)
+    if let Some(flux) = &edge.cz.flux_pulse {
+        check_flux_pulse(key, &edge.cz, flux)?;
+    }
+    Ok(())
+}
+
+fn check_flux_pulse(key: &str, cz: &ControlledZ, flux: &FluxPulse) -> Result<()> {
+    if cz.square_amp.is_some() || cz.square_duration.is_some() {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("the edge '{key}' has both a 'flux_pulse' and a square pulse"),
+        ));
+    }
+    if !(flux.wait_time.is_finite() && flux.wait_time >= 0.0) {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("'cz.flux_pulse.wait_time' of the edge '{key}' is not 0 s or more"),
+        ));
+    }
+    Ok(())
 }
 
 fn check_is_not_legacy(text: &str) -> Result<()> {
@@ -281,6 +292,8 @@ fn check_is_not_legacy(text: &str) -> Result<()> {
 }
 
 /// Python writes a number that is not one as a bare `NaN`, which JSON does not have.
+///
+/// A `Cow` is the text borrowed as it is, or a changed copy of it.
 fn get_without_nan(text: &str) -> Cow<'_, str> {
     const NAN: &str = "NaN";
     if !text.contains(NAN) {
@@ -351,6 +364,15 @@ fn get_without_tags(value: yaml_serde::Value) -> yaml_serde::Value {
     }
 }
 
+fn get_json_error(error: &serde_json::Error) -> Error {
+    if error.is_syntax() || error.is_eof() {
+        get_syntax_error("JSON", error)
+    } else {
+        get_parse_error(error)
+    }
+}
+
+/// `dyn Display`: the error of any reader that can be printed.
 fn get_syntax_error(format: &str, error: &dyn std::fmt::Display) -> Error {
     Error::new(
         ErrorKind::InvalidInput,

@@ -155,6 +155,7 @@ struct Needs {
     deferred_clocks: BTreeSet<String>,
 }
 
+/// Converts a program, as far as is known before it is converted.
 fn convert(program: &Program, options: &ConversionOptions) -> Result<(Schedule, Outputs)> {
     convert_with(program, options, &Needs::default())
 }
@@ -417,6 +418,7 @@ struct Call<'a> {
 }
 
 impl Call<'_> {
+    /// The name of the gate, `gphase` too.
     fn get_name(&self) -> &str {
         self.name.map_or(GLOBAL_PHASE, |name| name.name.as_str())
     }
@@ -504,20 +506,32 @@ impl<'a> Converter<'a> {
         self.set_late_labels();
         self.set_solved_stretches()?;
         let outputs = self.get_outputs()?;
+        self.check_total_size()?;
+        self.move_lists_into_schedule();
+        Ok((self.schedule, outputs))
+    }
+
+    /// Refuses a schedule of more operations than the options allow.
+    fn check_total_size(&self) -> Result<()> {
         // What is inside loops and conditionals counts too.
         if let Some(max) = self.options.max_operations
             && get_operation_count(&self.schedule) > max
         {
             return Err(get_too_large(None, max));
         }
+        Ok(())
+    }
+
+    /// Gives the schedule what was kept beside it while the statements were added.
+    fn move_lists_into_schedule(&mut self) {
         // `take` moves a list out and leaves an empty one behind.
         self.schedule.acquisitions = std::mem::take(&mut self.ruled.acquisitions);
         self.schedule.calibration_blocks = std::mem::take(&mut self.ruled.blocks);
         self.schedule.assigned_bits = std::mem::take(&mut self.assigned_bits);
         self.schedule.initialized_bits = std::mem::take(&mut self.initialized_bits);
-        Ok((self.schedule, outputs))
     }
 
+    /// Does statements one after the other, up to one that ends or leaves what they are in.
     fn add_statements(&mut self, statements: &[Statement]) -> Result<()> {
         for statement in statements {
             if self.has_ended {
@@ -552,6 +566,7 @@ impl<'a> Converter<'a> {
         Ok(())
     }
 
+    /// Begins a block, whose declarations end with it.
     fn open_block(&mut self) {
         self.variables.open_block();
         self.registers.open_block();
@@ -561,6 +576,7 @@ impl<'a> Converter<'a> {
         }
     }
 
+    /// Ends the innermost block.
     fn close_block(&mut self) {
         self.variables.close_block();
         self.registers.close_block();
@@ -569,6 +585,7 @@ impl<'a> Converter<'a> {
         }
     }
 
+    /// Does one statement: what it calls first, and then what it comes to.
     fn add_statement(&mut self, statement: &Statement) -> Result<()> {
         self.work.spend(1, statement.span)?;
         self.prepare_statement(statement)?;
@@ -586,6 +603,12 @@ impl<'a> Converter<'a> {
         self.add_prepared_statement(statement)
             .map_err(|error| get_modified_error(statement, error))?;
         self.check_is_small(statement.span)?;
+        self.touch_gate_qubits(statement);
+        Ok(())
+    }
+
+    /// Makes the qubits of a gate part of the box or the duration that it is in.
+    fn touch_gate_qubits(&mut self, statement: &Statement) {
         // A gate that is nothing, such as `id`, is on its qubits all the same: a box that
         // it is in, or the duration it has, holds them.
         if self.timed_depth > 0
@@ -598,7 +621,6 @@ impl<'a> Converter<'a> {
                 }
             }
         }
-        Ok(())
     }
 
     /// Stops as soon as what is written is more than the options allow. What one statement
@@ -754,6 +776,7 @@ impl<'a> Converter<'a> {
         }
     }
 
+    /// Includes a file, or a gate library, whose gates are known without it.
     fn add_included(&mut self, span: Span, filename: &str) -> Result<()> {
         if GATE_LIBRARIES.contains(&filename) {
             if filename == OLD_GATE_LIBRARY {
@@ -766,6 +789,7 @@ impl<'a> Converter<'a> {
         self.add_include(span, filename)
     }
 
+    /// Adds a `box[duration]`.
     fn add_box_of_duration(
         &mut self,
         span: Span,
@@ -776,6 +800,7 @@ impl<'a> Converter<'a> {
         self.add_box(span, Some(seconds), body)
     }
 
+    /// Adds a `gate[duration]`: the gate, in a box of that length.
     fn add_gate_of_duration(
         &mut self,
         span: Span,
@@ -785,18 +810,7 @@ impl<'a> Converter<'a> {
         qubits: &[Operand],
         duration: &Expression,
     ) -> Result<()> {
-        let kind = StatementKind::QuantumGate {
-            modifiers: modifiers.to_vec(),
-            name: name.clone(),
-            arguments: arguments.to_vec(),
-            qubits: qubits.to_vec(),
-            duration: None,
-        };
-        let gate = Statement {
-            span,
-            annotations: Vec::new(),
-            kind,
-        };
+        let gate = get_untimed_gate(span, modifiers, name, arguments, qubits);
         let seconds = self.variables.get_duration(duration)?;
         // As a box is, it is a level: what the gate comes to is done inside its duration.
         self.enter_level(span)?;
@@ -805,6 +819,28 @@ impl<'a> Converter<'a> {
         });
         self.levels -= 1;
         result
+    }
+}
+
+/// The statement of a gate that is given no duration.
+fn get_untimed_gate(
+    span: Span,
+    modifiers: &[QuantumGateModifier],
+    name: &Identifier,
+    arguments: &[Expression],
+    qubits: &[Operand],
+) -> Statement {
+    let kind = StatementKind::QuantumGate {
+        modifiers: modifiers.to_vec(),
+        name: name.clone(),
+        arguments: arguments.to_vec(),
+        qubits: qubits.to_vec(),
+        duration: None,
+    };
+    Statement {
+        span,
+        annotations: Vec::new(),
+        kind,
     }
 }
 
@@ -828,6 +864,7 @@ fn get_angles(arguments: &[Expression], variables: &Variables) -> Result<Vec<f64
     Ok(angles)
 }
 
+/// What is refused of a gate that is given one qubit twice.
 pub(crate) fn get_repeated(gate: &str, qubit: &str) -> Detail {
     Detail::RepeatedQubit {
         gate: gate.to_owned(),
@@ -889,30 +926,34 @@ fn add_new(list: &mut Vec<String>, labels: Vec<String>) {
     }
 }
 
+/// The error of a program that writes out more than `max` operations.
 fn get_too_large(span: Option<Span>, max: u64) -> Error {
     let message = format!(
         "the program writes out more than {max} operations: its loops and subroutines are run \
          too many times, or it is too long"
     );
-    match span {
+    let error = match span {
         Some(span) => get_error(ErrorKind::Unsupported, span, &message),
         None => Error::new(ErrorKind::Unsupported, message),
-    }
-    .with_detail(Detail::TooManyOperations { max })
+    };
+    error.with_detail(Detail::TooManyOperations { max })
 }
 
 /// How many operations a schedule has, each one inside another counted too.
 fn get_operation_count(schedule: &Schedule) -> u64 {
-    fn get_count(operation: &Operation) -> u64 {
-        1 + match operation {
-            Operation::Schedule(schedule) => get_operation_count(schedule),
-            Operation::Loop(operation) => get_count(&operation.body),
-            Operation::Conditional(operation) => get_count(&operation.body),
-            _ => 0,
-        }
-    }
     let operations = schedule.operations.iter();
-    operations.map(|one| get_count(&one.operation)).sum()
+    operations.map(|one| count_with_inner(&one.operation)).sum()
+}
+
+/// One for an operation, and one for each that is inside it.
+fn count_with_inner(operation: &Operation) -> u64 {
+    let inner = match operation {
+        Operation::Schedule(schedule) => get_operation_count(schedule),
+        Operation::Loop(operation) => count_with_inner(&operation.body),
+        Operation::Conditional(operation) => count_with_inner(&operation.body),
+        _ => 0,
+    };
+    1 + inner
 }
 
 /// What a statement that is not converted is called in the error that says so.

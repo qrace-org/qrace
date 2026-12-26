@@ -56,32 +56,14 @@ impl Converter<'_> {
         let Ok(repetitions) = u32::try_from(passes.len()) else {
             return;
         };
-        let mut inner = Schedule::new("", 1);
-        inner.operations = body.into_iter().map(Schedulable::new).collect();
-        let operation =
-            LoopOperation::new(inner, repetitions).with_strategy(LoopStrategy::Realtime);
-        let first = &self.schedule.operations[start];
-        let mut schedulable = first.clone();
-        schedulable.label = None;
-        schedulable.operation = operation.into();
-        self.schedule.operations.truncate(start);
-        self.schedule.operations.push(schedulable);
-        self.tracks.join_from(start);
-        for measured in self.measured.values_mut() {
-            if let Some(place) = &mut measured.place
-                && place.schedule_id == self.schedule_id
-                && place.position >= start
-            {
-                place.schedule_id = LOOPED;
-            }
-        }
+        self.replace_with_loop(start, body, repetitions);
+        self.mark_measured_in_loop(start);
     }
 
     /// Where the passes start in the schedule and the body of the loop they are, if they are
     /// one.
     fn get_body(&self, passes: &[Range<usize>]) -> Option<(usize, Vec<Operation>)> {
-        let count = passes.len();
-        if count < 2 {
+        if passes.len() < 2 {
             return None;
         }
         let start = passes.first()?.start;
@@ -91,101 +73,164 @@ impl Converter<'_> {
         }
         let operations = &self.schedule.operations;
         let template = passes.iter().max_by_key(|pass| pass.len())?.clone();
-        // Each pass as the values of its parameters, at the positions of the longest.
-        let mut values = vec![Vec::with_capacity(count); template.len()];
-        for pass in passes {
-            let mut next = pass.start;
-            for (position, index) in template.clone().enumerate() {
-                let (parameter, form) = split(&operations[index].operation);
-                let found = (next < pass.end)
-                    .then(|| split(&operations[next].operation))
-                    .filter(|(_, other)| *other == form);
-                let value = match (found, parameter) {
-                    (Some((found, _)), _) => {
-                        next += 1;
-                        found.map(|(_, value)| value)
-                    }
-                    // A shift of nothing is left out as a program is converted.
-                    (None, Some((Parameter::Phase, _))) => Some(0.0),
-                    (None, _) => return None,
-                };
-                values[position].push(value);
-            }
-            if next != pass.end {
-                return None;
-            }
-        }
-        let mut body = Vec::with_capacity(template.len());
-        let mut is_swept = false;
-        for (position, index) in template.clone().enumerate() {
-            let operation = &operations[index].operation;
-            let (parameter, _) = split(operation);
-            let Some((parameter, _)) = parameter else {
-                body.push(operation.clone());
-                continue;
-            };
-            let values: Vec<f64> = values[position].iter().copied().collect::<Option<_>>()?;
-            let step = get_step(parameter, &values)?;
-            let Operation::Pulse(pulse) = operation else {
-                return None;
-            };
-            let first = with_value(pulse, *values.first()?);
-            if step == 0.0 {
-                body.push(first.into());
-            } else {
-                is_swept = true;
-                let stepped = PulseOperation::SteppedOperation {
-                    step,
-                    operation: Box::new(first),
-                };
-                body.push(stepped.into());
-            }
-        }
+        let values = get_pass_values(operations, passes, &template)?;
+        let (body, is_swept) = get_stepped_body(operations, template, &values)?;
         // What is set as a pass ends would have nothing to make it take effect.
-        (is_swept && body.last().is_some_and(takes_time)).then_some((start, body))
+        let has_effect = is_swept && body.last().is_some_and(takes_time);
+        has_effect.then_some((start, body))
     }
 
     /// Whether each operation from `start` to `end` is done as the one before it ends, so that
     /// none of a pass is done during the one before it, and is one that a loop can have.
     fn is_chain(&self, start: usize, end: usize) -> bool {
-        let operations = &self.schedule.operations;
-        (start..end).all(|index| {
-            let schedulable = &operations[index];
-            let is_known = match &schedulable.operation {
-                Operation::Gate(_) => true,
-                Operation::Pulse(pulse) => !matches!(pulse, PulseOperation::SetClockPhase { .. }),
-                Operation::Schedule(_)
-                | Operation::Loop(_)
-                | Operation::Conditional(_)
-                | Operation::Deferred(_) => false,
-            };
-            if !is_known {
+        for index in start..end {
+            if !is_loopable(&self.schedule.operations[index].operation) {
                 return false;
             }
-            if index == start {
-                return true;
+            if index != start && !self.follows_previous(index) {
+                return false;
             }
-            let previous = operations[index - 1].label.as_ref();
-            self.tracks.get_before(index) == [index - 1]
-                && schedulable.rel_time == 0.0
-                && schedulable.timing_constraints.is_empty()
-                && schedulable
-                    .ref_pt
-                    .is_none_or(|point| point == ReferencePoint::End)
-                && schedulable
-                    .ref_pt_new
-                    .is_none_or(|point| point == ReferencePoint::Start)
-                && schedulable
-                    .ref_op
-                    .as_ref()
-                    .is_none_or(|label| Some(label) == previous)
-        })
+        }
+        true
     }
+
+    /// Whether the operation at `index` starts as the one before it ends.
+    fn follows_previous(&self, index: usize) -> bool {
+        let operations = &self.schedule.operations;
+        let schedulable = &operations[index];
+        let previous = operations[index - 1].label.as_ref();
+        self.tracks.get_before(index) == [index - 1]
+            && schedulable.rel_time == 0.0
+            && schedulable.timing_constraints.is_empty()
+            && schedulable
+                .ref_pt
+                .is_none_or(|point| point == ReferencePoint::End)
+            && schedulable
+                .ref_pt_new
+                .is_none_or(|point| point == ReferencePoint::Start)
+            && schedulable
+                .ref_op
+                .as_ref()
+                .is_none_or(|label| Some(label) == previous)
+    }
+
+    /// Puts a loop of `body` where the passes were, from `start` on.
+    fn replace_with_loop(&mut self, start: usize, body: Vec<Operation>, repetitions: u32) {
+        let mut inner = Schedule::new("", 1);
+        inner.operations = body.into_iter().map(Schedulable::new).collect();
+        let operation =
+            LoopOperation::new(inner, repetitions).with_strategy(LoopStrategy::Realtime);
+        // The loop is timed as the first operation of the first pass was.
+        let mut schedulable = self.schedule.operations[start].clone();
+        schedulable.label = None;
+        schedulable.operation = operation.into();
+        self.schedule.operations.truncate(start);
+        self.schedule.operations.push(schedulable);
+        self.tracks.join_from(start);
+    }
+
+    /// Notes that the measurements from `start` on are made in a loop.
+    fn mark_measured_in_loop(&mut self, start: usize) {
+        for measured in self.measured.values_mut() {
+            if let Some(place) = &mut measured.place
+                && place.schedule_id == self.schedule_id
+                && place.position >= start
+            {
+                place.schedule_id = LOOPED;
+            }
+        }
+    }
+}
+
+/// Whether a loop can have an operation.
+fn is_loopable(operation: &Operation) -> bool {
+    match operation {
+        Operation::Gate(_) => true,
+        Operation::Pulse(pulse) => !matches!(pulse, PulseOperation::SetClockPhase { .. }),
+        Operation::Schedule(_)
+        | Operation::Loop(_)
+        | Operation::Conditional(_)
+        | Operation::Deferred(_) => false,
+    }
+}
+
+/// The value of the parameter of each operation in each pass, by the position it has in
+/// `template`, the longest pass. None if a pass is not the template with other values.
+fn get_pass_values(
+    operations: &[Schedulable],
+    passes: &[Range<usize>],
+    template: &Range<usize>,
+) -> Option<Vec<Vec<Option<f64>>>> {
+    let mut values = vec![Vec::with_capacity(passes.len()); template.len()];
+    for pass in passes {
+        let mut next = pass.start;
+        for (position, index) in template.clone().enumerate() {
+            let (parameter, form) = split_parameter(&operations[index].operation);
+            // The next operation of the pass, if it is the one the template has here.
+            let mut matched = None;
+            if next < pass.end {
+                let (other_parameter, other_form) = split_parameter(&operations[next].operation);
+                if other_form == form {
+                    matched = Some(other_parameter);
+                }
+            }
+            let value = match (matched, parameter) {
+                (Some(found), _) => {
+                    next += 1;
+                    found.map(|(_, value)| value)
+                }
+                // A shift of nothing is left out as a program is converted.
+                (None, Some((Parameter::Phase, _))) => Some(0.0),
+                (None, _) => return None,
+            };
+            values[position].push(value);
+        }
+        if next != pass.end {
+            return None;
+        }
+    }
+    Some(values)
+}
+
+/// The body of the loop, each operation of the template stepping as its values do, with
+/// whether any of them steps. None if the values of one are not a step apart.
+fn get_stepped_body(
+    operations: &[Schedulable],
+    template: Range<usize>,
+    values: &[Vec<Option<f64>>],
+) -> Option<(Vec<Operation>, bool)> {
+    let mut body = Vec::with_capacity(template.len());
+    let mut is_swept = false;
+    for (position, index) in template.enumerate() {
+        let operation = &operations[index].operation;
+        let (parameter, _) = split_parameter(operation);
+        let Some((parameter, _)) = parameter else {
+            body.push(operation.clone());
+            continue;
+        };
+        let values: Vec<f64> = values[position].iter().copied().collect::<Option<_>>()?;
+        let step = get_step(parameter, &values)?;
+        let Operation::Pulse(pulse) = operation else {
+            return None;
+        };
+        let first = with_value(pulse, *values.first()?);
+        if step == 0.0 {
+            body.push(first.into());
+        } else {
+            is_swept = true;
+            let stepped = PulseOperation::SteppedOperation {
+                step,
+                operation: Box::new(first),
+            };
+            body.push(stepped.into());
+        }
+    }
+    Some((body, is_swept))
 }
 
 /// The parameter of an operation that can step, with its value, and the operation with that
 /// value set to nothing: what passes have the same.
-fn split(operation: &Operation) -> (Option<(Parameter, f64)>, Operation) {
+fn split_parameter(operation: &Operation) -> (Option<(Parameter, f64)>, Operation) {
     let Operation::Pulse(pulse) = operation else {
         return (None, operation.clone());
     };
@@ -230,36 +275,45 @@ fn with_value(pulse: &PulseOperation, value: f64) -> PulseOperation {
 fn get_step(parameter: Parameter, values: &[f64]) -> Option<f64> {
     let (first, last) = (*values.first()?, *values.last()?);
     let steps = (values.len() - 1) as f64;
-    let size = values
-        .iter()
-        .fold(0.0_f64, |size, value| size.max(value.abs()));
+    let mut size = 0.0_f64;
+    for value in values {
+        size = size.max(value.abs());
+    }
     let tolerance = match parameter {
         // Seconds: far less than a nanosecond.
         Parameter::Delay => 1e-12,
         _ => ROUNDING * size.max(1.0),
     };
-    // A phase is the same a whole turn further.
-    let wrap = |degrees: f64| match parameter {
-        Parameter::Phase => degrees - 360.0 * (degrees / 360.0).round(),
-        _ => degrees,
-    };
     let step = match parameter {
-        Parameter::Phase => wrap(*values.get(1)? - first),
+        Parameter::Phase => wrap_turns(parameter, *values.get(1)? - first),
         _ => (last - first) / steps,
     };
-    let is_linear = values
-        .iter()
-        .enumerate()
-        .all(|(pass, value)| wrap(value - first - step * pass as f64).abs() <= tolerance);
+    let is_linear = values.iter().enumerate().all(|(pass, value)| {
+        wrap_turns(parameter, value - first - step * pass as f64).abs() <= tolerance
+    });
     if !is_linear {
         return None;
     }
-    if values
+    let is_one_value = values
         .iter()
-        .all(|value| wrap(value - first).abs() <= tolerance)
-    {
+        .all(|value| wrap_turns(parameter, value - first).abs() <= tolerance);
+    if is_one_value {
         return Some(0.0);
     }
+    get_instrument_step(parameter, step, values, size)
+}
+
+/// A difference of two values of a parameter: a phase is the same a whole turn further.
+fn wrap_turns(parameter: Parameter, difference: f64) -> f64 {
+    match parameter {
+        Parameter::Phase => difference - 360.0 * (difference / 360.0).round(),
+        _ => difference,
+    }
+}
+
+/// The step as an instrument makes it, if it can step these values; `size` is the largest of
+/// their magnitudes.
+fn get_instrument_step(parameter: Parameter, step: f64, values: &[f64], size: f64) -> Option<f64> {
     let is_few = values.len() <= MAX_STEPPED_PASSES;
     match parameter {
         Parameter::Amplitude => (is_few && size <= 1.0).then_some(step),

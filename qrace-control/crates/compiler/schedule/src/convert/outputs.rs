@@ -22,7 +22,8 @@ use std::collections::BTreeMap;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{
     AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
-    ExpressionKind, Identifier, IndexedIdentifier, Operand, Span, UnaryOperator,
+    ExpressionKind, Identifier, IndexElement, IndexItem, IndexedIdentifier, Operand, Span,
+    UnaryOperator,
 };
 use serde::Serialize;
 
@@ -162,18 +163,21 @@ impl Computation {
         Ok(self.nodes.len() - 1)
     }
 
+    /// A value of the type that a node comes to. Fails for operands of types it does not take.
     fn get_sample(&self, node: &Node) -> std::result::Result<Value, Refusal> {
+        match node {
+            // A constant is known, so it stands for itself.
+            Node::Constant(value) => Ok(*value),
+            _ => Ok(generalize(self.apply_to_samples(node)?)),
+        }
+    }
+
+    /// What a node comes to from the samples of its operands.
+    fn apply_to_samples(&self, node: &Node) -> std::result::Result<Value, Refusal> {
         let get = |node: &usize| self.samples[*node];
         let invalid = |message: String| (ErrorKind::InvalidInput, message);
-        // What is worked out stands for any value of its type: 1, which divides.
-        let generalize = |value: Value| match value {
-            Value::Integer(_) => Value::Integer(1),
-            Value::Float(_) => Value::Float(1.0),
-            Value::Duration(_) => Value::Duration(1.0),
-            value => value,
-        };
-        Ok(generalize(match node {
-            Node::Constant(value) => return Ok(*value),
+        Ok(match node {
+            Node::Constant(value) => *value,
             Node::Bit { .. } | Node::Flag(_) | Node::BitOf(..) => Value::Bit(false),
             Node::Register(_) | Node::SetBit { .. } | Node::Refused(_) => Value::Integer(1),
             Node::Unary(op, operand) => values::get_unary(*op, get(operand))?,
@@ -184,19 +188,19 @@ impl Computation {
             }
             Node::Cast(kind, operand) | Node::Typed(kind, operand) => {
                 let is_cast = matches!(node, Node::Cast(..));
-                let any = match kind {
+                let kind_of_any_width = match kind {
                     Type::Int(_) => Type::Int(None),
                     Type::Uint(_) => Type::Uint(None),
                     kind => *kind,
                 };
-                values::get_typed(any, get(operand), is_cast)
+                values::get_typed(kind_of_any_width, get(operand), is_cast)
                     .map_err(|fault| invalid(format!("the value that is given {fault}")))?
             }
             Node::ToBits(width, _) => match width {
                 None => Value::Bit(false),
                 Some(_) => Value::Integer(1),
             },
-        }))
+        })
     }
 }
 
@@ -213,25 +217,12 @@ impl Converter<'_> {
             return self.defer_bits(span, &operand);
         }
         let node = match &expression.kind {
-            ExpressionKind::Identifier { name } => match self.variables.get_computed(name) {
-                Some(node) => return Ok(node),
-                None => return Err(values::get_not_known(name, span)),
-            },
+            ExpressionKind::Identifier { name } => {
+                let node = self.variables.get_computed(name);
+                return node.ok_or_else(|| values::get_not_known(name, span));
+            }
             ExpressionKind::UnaryExpression { op, expression } => {
-                // `~` of a register of bits turns over each of them.
-                let bits = self.get_bits_operand(expression);
-                if let (UnaryOperator::BitNot, Some(bits)) = (op, bits)
-                    && self.registers.is_register(&bits)
-                {
-                    let flags = self.defer_each_bit(expression.span, &bits)?;
-                    let flags = flags
-                        .into_iter()
-                        .map(|flag| self.computation.add(Node::Unary(*op, flag), span))
-                        .collect::<Result<Vec<_>>>()?;
-                    Node::Register(flags)
-                } else {
-                    Node::Unary(*op, self.defer(expression)?)
-                }
+                self.defer_unary(span, *op, expression)?
             }
             ExpressionKind::BinaryExpression { op, lhs, rhs } => {
                 Node::Binary(*op, self.defer(lhs)?, self.defer(rhs)?)
@@ -239,47 +230,84 @@ impl Converter<'_> {
             ExpressionKind::Cast {
                 classical_type,
                 argument,
-            } => {
-                let argument = self.defer(argument)?;
-                if let ClassicalTypeKind::BitType { size } = &classical_type.kind {
-                    Node::ToBits(self.variables.get_width(size.as_deref())?, argument)
-                } else if let Some(kind) = self.variables.get_type(classical_type)? {
-                    Node::Cast(kind, argument)
-                } else {
-                    let message =
-                        "only a cast to float, angle, int, uint, bool or bit is evaluated";
-                    return Err(get_error(ErrorKind::Unsupported, span, message));
-                }
-            }
+            } => self.defer_cast(span, classical_type, argument)?,
             ExpressionKind::FunctionCall { name, arguments }
                 if values::is_function(&name.name) && self.get_call(expression).is_none() =>
             {
-                let arguments = arguments.iter().map(|argument| self.defer(argument));
-                Node::Function(name.name.clone(), arguments.collect::<Result<_>>()?)
+                let mut nodes = Vec::with_capacity(arguments.len());
+                for argument in arguments {
+                    nodes.push(self.defer(argument)?);
+                }
+                Node::Function(name.name.clone(), nodes)
             }
             ExpressionKind::IndexExpression { collection, index } => {
                 if let Some(node) = self.variables.get_computed_element(expression) {
                     return Ok(node);
                 }
-                let number = match &collection.kind {
-                    ExpressionKind::Identifier { name } => self.variables.get_computed(name),
-                    _ => None,
-                };
-                let Some(number) = number else {
-                    return Err(get_not_deferred(span));
-                };
-                let place = self.get_bit_index(span, index)?;
-                Node::BitOf(number, place)
+                self.defer_bit_of_number(span, collection, index)?
             }
             _ => return Err(get_not_deferred(span)),
         };
         self.computation.add(node, span)
     }
 
+    /// A unary operator on what is computed from the results.
+    fn defer_unary(&mut self, span: Span, op: UnaryOperator, operand: &Expression) -> Result<Node> {
+        // `~` of a register of bits turns over each of them.
+        let bits = self.get_bits_operand(operand);
+        if let (UnaryOperator::BitNot, Some(bits)) = (op, bits)
+            && self.registers.is_register(&bits)
+        {
+            let flags = self.defer_each_bit(operand.span, &bits)?;
+            let mut turned = Vec::with_capacity(flags.len());
+            for flag in flags {
+                turned.push(self.computation.add(Node::Unary(op, flag), span)?);
+            }
+            return Ok(Node::Register(turned));
+        }
+        Ok(Node::Unary(op, self.defer(operand)?))
+    }
+
+    /// A cast of what is computed from the results.
+    fn defer_cast(
+        &mut self,
+        span: Span,
+        classical_type: &ClassicalType,
+        argument: &Expression,
+    ) -> Result<Node> {
+        let argument = self.defer(argument)?;
+        if let ClassicalTypeKind::BitType { size } = &classical_type.kind {
+            let width = self.variables.get_width(size.as_deref())?;
+            return Ok(Node::ToBits(width, argument));
+        }
+        let Some(kind) = self.variables.get_type(classical_type)? else {
+            let message = "only a cast to float, angle, int, uint, bool or bit is evaluated";
+            return Err(get_error(ErrorKind::Unsupported, span, message));
+        };
+        Ok(Node::Cast(kind, argument))
+    }
+
+    /// The node of `number[place]`, a bit of a whole number that is worked out.
+    fn defer_bit_of_number(
+        &mut self,
+        span: Span,
+        collection: &Expression,
+        index: &IndexElement,
+    ) -> Result<Node> {
+        let number = match &collection.kind {
+            ExpressionKind::Identifier { name } => self.variables.get_computed(name),
+            _ => None,
+        };
+        let Some(number) = number else {
+            return Err(get_not_deferred(span));
+        };
+        let place = self.get_bit_index(span, index)?;
+        Ok(Node::BitOf(number, place))
+    }
+
     /// The place of a bit of a whole number that is worked out: a whole number that is not
     /// negative.
-    fn get_bit_index(&self, span: Span, index: &rfqontrol_qasm::ast::IndexElement) -> Result<u32> {
-        use rfqontrol_qasm::ast::{IndexElement, IndexItem};
+    fn get_bit_index(&self, span: Span, index: &IndexElement) -> Result<u32> {
         if let IndexElement::Items(items) = index
             && let [IndexItem::Expression(index)] = items.as_slice()
             && let Ok(place) = u32::try_from(self.variables.get_integer(index)?)
@@ -308,17 +336,16 @@ impl Converter<'_> {
 
     fn defer_each_bit(&mut self, span: Span, operand: &Operand) -> Result<Vec<usize>> {
         let labels = self.registers.get_bits(operand, &self.variables)?;
-        labels
-            .iter()
-            .map(|label| {
-                let state = self.get_bit_state(label);
-                if matches!(state, BitState::Unset) {
-                    let message = format!("'{label}' has no value yet");
-                    return Err(get_error(ErrorKind::InvalidInput, span, &message));
-                }
-                self.defer_state(span, label, state)
-            })
-            .collect()
+        let mut nodes = Vec::with_capacity(labels.len());
+        for label in &labels {
+            let state = self.get_bit_state(label);
+            if matches!(state, BitState::Unset) {
+                let message = format!("'{label}' has no value yet");
+                return Err(get_error(ErrorKind::InvalidInput, span, &message));
+            }
+            nodes.push(self.defer_state(span, label, state)?);
+        }
+        Ok(nodes)
     }
 
     /// The node of what a bit holds; a bit that holds nothing is 0.
@@ -356,12 +383,12 @@ impl Converter<'_> {
         }
         let width = u32::try_from(size).ok();
         let number = self.computation.add(Node::ToBits(width, node), span)?;
-        (0..size as u32)
-            .map(|place| {
-                let bit = self.computation.add(Node::BitOf(number, place), span)?;
-                Ok(BitState::Computed(bit))
-            })
-            .collect()
+        let mut states = Vec::with_capacity(size);
+        for place in 0..size as u32 {
+            let bit = self.computation.add(Node::BitOf(number, place), span)?;
+            states.push(BitState::Computed(bit));
+        }
+        Ok(states)
     }
 
     /// `bits op= value;` where either is worked out from what is measured.
@@ -416,8 +443,8 @@ impl Converter<'_> {
         let current = self.variables.get_computed(name);
         let is_measured = !is_call && self.get_measured(rvalue).is_some();
         // A value that is given anew to a variable ends what it was.
-        let is_kept = op != AssignmentOperator::Assign || indexed.is_some();
-        if !is_measured && !(current.is_some() && is_kept) {
+        let is_update = op != AssignmentOperator::Assign || indexed.is_some();
+        if !is_measured && !(current.is_some() && is_update) {
             return Ok(false);
         }
         let kind = self.variables.get_assignable_type(identifier)?;
@@ -427,20 +454,12 @@ impl Converter<'_> {
         } else {
             self.defer(rvalue)?
         };
-        let get_current = |converter: &mut Self| match converter.variables.get_state(name) {
-            Some((_, Some(node))) => Ok(node),
-            Some((Some(value), None)) => converter.computation.add(Node::Constant(value), span),
-            _ => {
-                let message = format!("'{name}' has no value yet");
-                Err(get_error(ErrorKind::InvalidInput, span, &message))
-            }
-        };
         let operator = values::get_operator(op);
         let node = match indexed {
             None => match operator {
                 None => given,
                 Some(operator) => {
-                    let current = get_current(self)?;
+                    let current = self.defer_current(span, name)?;
                     let node = Node::Binary(operator, current, given);
                     self.computation.add(node, span)?
                 }
@@ -454,28 +473,54 @@ impl Converter<'_> {
                     return Err(get_error(ErrorKind::InvalidInput, span, &message));
                 }
                 let place = self.get_bit_index(span, index)?;
-                let number = get_current(self)?;
-                let flag = match operator {
-                    None => given,
-                    Some(operator) => {
-                        let bit = self.computation.add(Node::BitOf(number, place), span)?;
-                        let node = Node::Binary(operator, bit, given);
-                        self.computation.add(node, span)?
-                    }
-                };
-                let flag = self.computation.add(Node::Flag(flag), span)?;
-                let node = Node::SetBit {
-                    kind,
-                    number,
-                    place,
-                    flag,
-                };
-                self.computation.add(node, span)?
+                let number = self.defer_current(span, name)?;
+                self.defer_bit_assignment(span, kind, number, place, operator, given)?
             }
         };
         let node = self.computation.add(Node::Typed(kind, node), span)?;
         self.variables.set_computed(name, node);
         Ok(true)
+    }
+
+    /// The node of what a variable is before it is assigned to.
+    fn defer_current(&mut self, span: Span, name: &str) -> Result<usize> {
+        match self.variables.get_state(name) {
+            Some((_, Some(node))) => Ok(node),
+            Some((Some(value), None)) => self.computation.add(Node::Constant(value), span),
+            _ => {
+                let message = format!("'{name}' has no value yet");
+                Err(get_error(ErrorKind::InvalidInput, span, &message))
+            }
+        }
+    }
+
+    /// The node of a whole number after `number[place] = given;`, or `op=` where there is an
+    /// `operator`.
+    fn defer_bit_assignment(
+        &mut self,
+        span: Span,
+        kind: Type,
+        number: usize,
+        place: u32,
+        operator: Option<BinaryOperator>,
+        given: usize,
+    ) -> Result<usize> {
+        let flag = match operator {
+            None => given,
+            Some(operator) => {
+                let bit = self.computation.add(Node::BitOf(number, place), span)?;
+                let node = Node::Binary(operator, bit, given);
+                self.computation.add(node, span)?
+            }
+        };
+        let flag = self.computation.add(Node::Flag(flag), span)?;
+        let node = Node::SetBit {
+            kind,
+            number,
+            place,
+            flag,
+        };
+        self.computation.add(node, span)
     }
 
     /// Gives an element of an array a value that is worked out from what is measured.
@@ -513,28 +558,7 @@ impl Converter<'_> {
         classical_type: &ClassicalType,
         identifier: &Identifier,
     ) -> Result<()> {
-        let span = classical_type.span;
-        let element = match &classical_type.kind {
-            ClassicalTypeKind::ArrayType { base_type, .. } => &base_type.kind,
-            kind => kind,
-        };
-        let (kind, width) = match element {
-            ClassicalTypeKind::BoolType => (OutputType::Bool, None),
-            ClassicalTypeKind::IntType { size } => {
-                (OutputType::Int, self.variables.get_width(size.as_deref())?)
-            }
-            ClassicalTypeKind::UintType { size } => {
-                (OutputType::Uint, self.variables.get_width(size.as_deref())?)
-            }
-            ClassicalTypeKind::FloatType { .. } => (OutputType::Float, None),
-            ClassicalTypeKind::AngleType { .. } => (OutputType::Angle, None),
-            ClassicalTypeKind::BitType { .. } => (OutputType::Bit, None),
-            _ => {
-                let message = "an 'output' is bits, a bool, an int, a uint, a float, an \
-                               angle or an array of these";
-                return Err(get_error(ErrorKind::Unsupported, span, message));
-            }
-        };
+        let (kind, width) = self.get_output_type(classical_type)?;
         if let ClassicalTypeKind::BitType { size } = &classical_type.kind {
             self.registers
                 .add_bits(identifier, size.as_deref(), &self.variables)?;
@@ -556,57 +580,8 @@ impl Converter<'_> {
     pub(super) fn get_outputs(&mut self) -> Result<Outputs> {
         let declared = std::mem::take(&mut self.computation.declared);
         let mut outputs = Vec::with_capacity(declared.len());
-        for Declared {
-            identifier,
-            kind,
-            width,
-        } in declared
-        {
-            let (name, span) = (&identifier.name, identifier.span);
-            let no_value = || {
-                let message = format!("the output '{name}' is given no value");
-                get_error(ErrorKind::InvalidInput, span, &message)
-            };
-            let (shape, elements) = if kind == OutputType::Bit {
-                let target = Operand::Identifier(identifier.clone());
-                let labels = self.registers.get_bits(&target, &self.variables)?;
-                let shape = match self.registers.is_register(&target) {
-                    true => vec![labels.len()],
-                    false => Vec::new(),
-                };
-                let elements = labels
-                    .iter()
-                    .map(|label| {
-                        let state = self.get_bit_state(label);
-                        self.defer_state(span, label, state)
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                (shape, elements)
-            } else {
-                let shape = self.variables.get_dimensions(name);
-                let states = match shape.is_empty() {
-                    true => vec![self.variables.get_state(name).unwrap_or((None, None))],
-                    false => (0..shape.iter().product())
-                        .map(|place| self.variables.get_element_state(name, place))
-                        .collect(),
-                };
-                let elements = states
-                    .into_iter()
-                    .map(|state| match state {
-                        (Some(value), _) => self.computation.add(Node::Constant(value), span),
-                        (None, Some(node)) => Ok(node),
-                        (None, None) => Err(no_value()),
-                    })
-                    .collect::<Result<Vec<_>>>()?;
-                (shape, elements)
-            };
-            outputs.push(Output {
-                name: name.clone(),
-                kind,
-                width,
-                shape,
-                elements,
-            });
+        for declaration in declared {
+            outputs.push(self.get_output(declaration)?);
         }
         // A program with no outputs needs none of what was worked out.
         if outputs.is_empty() {
@@ -617,6 +592,98 @@ impl Converter<'_> {
             outputs,
             acquisitions: std::mem::take(&mut self.computation.acquisitions),
         })
+    }
+}
+
+impl Converter<'_> {
+    /// The type an `output` is declared with, and the width of an `int` or a `uint`.
+    fn get_output_type(&self, classical_type: &ClassicalType) -> Result<(OutputType, Option<u32>)> {
+        let element = match &classical_type.kind {
+            ClassicalTypeKind::ArrayType { base_type, .. } => &base_type.kind,
+            kind => kind,
+        };
+        Ok(match element {
+            ClassicalTypeKind::BoolType => (OutputType::Bool, None),
+            ClassicalTypeKind::IntType { size } => {
+                (OutputType::Int, self.variables.get_width(size.as_deref())?)
+            }
+            ClassicalTypeKind::UintType { size } => {
+                (OutputType::Uint, self.variables.get_width(size.as_deref())?)
+            }
+            ClassicalTypeKind::FloatType { .. } => (OutputType::Float, None),
+            ClassicalTypeKind::AngleType { .. } => (OutputType::Angle, None),
+            ClassicalTypeKind::BitType { .. } => (OutputType::Bit, None),
+            _ => {
+                let message = "an 'output' is bits, a bool, an int, a uint, a float, an \
+                               angle or an array of these";
+                let span = classical_type.span;
+                return Err(get_error(ErrorKind::Unsupported, span, message));
+            }
+        })
+    }
+
+    /// An output with its shape and the node of each element, as they are now.
+    fn get_output(&mut self, declaration: Declared) -> Result<Output> {
+        let Declared {
+            identifier,
+            kind,
+            width,
+        } = declaration;
+        let (shape, elements) = if kind == OutputType::Bit {
+            self.get_bit_elements(&identifier)?
+        } else {
+            self.get_variable_elements(&identifier)?
+        };
+        Ok(Output {
+            name: identifier.name,
+            kind,
+            width,
+            shape,
+            elements,
+        })
+    }
+
+    /// The shape of an output of bits and the node of each.
+    fn get_bit_elements(&mut self, identifier: &Identifier) -> Result<(Vec<usize>, Vec<usize>)> {
+        let target = Operand::Identifier(identifier.clone());
+        let labels = self.registers.get_bits(&target, &self.variables)?;
+        let shape = match self.registers.is_register(&target) {
+            true => vec![labels.len()],
+            false => Vec::new(),
+        };
+        let mut elements = Vec::with_capacity(labels.len());
+        for label in &labels {
+            let state = self.get_bit_state(label);
+            elements.push(self.defer_state(identifier.span, label, state)?);
+        }
+        Ok((shape, elements))
+    }
+
+    /// The shape of an output that is a variable and the node of each of its elements.
+    fn get_variable_elements(
+        &mut self,
+        identifier: &Identifier,
+    ) -> Result<(Vec<usize>, Vec<usize>)> {
+        let (name, span) = (&identifier.name, identifier.span);
+        let shape = self.variables.get_dimensions(name);
+        let states = match shape.is_empty() {
+            true => vec![self.variables.get_state(name).unwrap_or((None, None))],
+            false => (0..shape.iter().product())
+                .map(|place| self.variables.get_element_state(name, place))
+                .collect(),
+        };
+        let mut elements = Vec::with_capacity(states.len());
+        for state in states {
+            elements.push(match state {
+                (Some(value), _) => self.computation.add(Node::Constant(value), span)?,
+                (None, Some(node)) => node,
+                (None, None) => {
+                    let message = format!("the output '{name}' is given no value");
+                    return Err(get_error(ErrorKind::InvalidInput, span, &message));
+                }
+            });
+        }
+        Ok((shape, elements))
     }
 }
 
@@ -645,61 +712,96 @@ impl Outputs {
         repetitions: u32,
         mut get_bit: impl FnMut(&str, u32, u32, u32) -> Result<bool>,
     ) -> Result<BTreeMap<String, OutputResult>> {
-        let elements = self.outputs.iter().map(|output| output.elements.len());
-        let count = (repetitions as usize).saturating_mul(elements.sum());
-        if count > MAX_VALUES {
-            let message = format!(
-                "the outputs of {repetitions} repetitions are {count} values, more than \
-                 {MAX_VALUES}"
-            );
-            return Err(Error::new(ErrorKind::InvalidInput, message));
-        }
+        self.check_value_count(repetitions)?;
         let is_used = self.get_used();
-        let mut results: Vec<OutputResult> = self
-            .outputs
-            .iter()
-            .map(|output| OutputResult {
-                kind: output.kind,
-                width: output.width,
-                shape: output.shape.clone(),
-                values: match output.kind {
-                    OutputType::Bool | OutputType::Bit => OutputValues::Bool(Vec::new()),
-                    OutputType::Int | OutputType::Uint => OutputValues::Int(Vec::new()),
-                    OutputType::Float | OutputType::Angle => OutputValues::Float(Vec::new()),
-                },
-            })
-            .collect();
+        let mut results = self.get_empty_results();
         let mut values: Vec<Result<Value>> = Vec::with_capacity(self.nodes.len());
         for shot in 0..repetitions {
-            values.clear();
-            for ((node, span), is_used) in self.nodes.iter().zip(&is_used) {
-                let value = match node {
-                    _ if !is_used => Ok(Value::Bit(false)),
-                    Node::Bit { label, index } => {
-                        let count = self.acquisitions.get(label).copied().unwrap_or(0);
-                        Ok(Value::Bit(get_bit(label, *index, count, shot)?))
-                    }
-                    node => evaluate(node, *span, &values),
-                };
-                values.push(value);
-            }
-            for (output, result) in self.outputs.iter().zip(&mut results) {
-                for element in &output.elements {
-                    let value = values[*element].clone().map_err(|error| {
+            self.evaluate_shot(shot, &is_used, &mut get_bit, &mut values)?;
+            self.push_shot(shot, &values, &mut results)?;
+        }
+        let names = self.outputs.iter().map(|output| output.name.clone());
+        Ok(names.zip(results).collect())
+    }
+
+    /// Refuses more repetitions than the values of the outputs can be kept of.
+    fn check_value_count(&self, repetitions: u32) -> Result<()> {
+        let elements = self.outputs.iter().map(|output| output.elements.len());
+        let count = (repetitions as usize).saturating_mul(elements.sum());
+        if count <= MAX_VALUES {
+            return Ok(());
+        }
+        let message = format!(
+            "the outputs of {repetitions} repetitions are {count} values, more than \
+             {MAX_VALUES}"
+        );
+        Err(Error::new(ErrorKind::InvalidInput, message))
+    }
+
+    /// A result for each output, with no value of any shot yet.
+    fn get_empty_results(&self) -> Vec<OutputResult> {
+        let get_result = |output: &Output| OutputResult {
+            kind: output.kind,
+            width: output.width,
+            shape: output.shape.clone(),
+            values: match output.kind {
+                OutputType::Bool | OutputType::Bit => OutputValues::Bool(Vec::new()),
+                OutputType::Int | OutputType::Uint => OutputValues::Int(Vec::new()),
+                OutputType::Float | OutputType::Angle => OutputValues::Float(Vec::new()),
+            },
+        };
+        self.outputs.iter().map(get_result).collect()
+    }
+
+    /// Fills `values` with what each node that is used comes to in a shot, in their order. An
+    /// error of a node is kept as its value: it matters only if an output is that node.
+    fn evaluate_shot(
+        &self,
+        shot: u32,
+        is_used: &[bool],
+        // Any function or closure of this signature, which may change what it has captured.
+        get_bit: &mut impl FnMut(&str, u32, u32, u32) -> Result<bool>,
+        values: &mut Vec<Result<Value>>,
+    ) -> Result<()> {
+        values.clear();
+        for ((node, span), is_used) in self.nodes.iter().zip(is_used) {
+            let value = match node {
+                _ if !is_used => Ok(Value::Bit(false)),
+                Node::Bit { label, index } => {
+                    let count = self.acquisitions.get(label).copied().unwrap_or(0);
+                    Ok(Value::Bit(get_bit(label, *index, count, shot)?))
+                }
+                node => evaluate(node, *span, values),
+            };
+            values.push(value);
+        }
+        Ok(())
+    }
+
+    /// Adds the value of each element of each output in a shot to its result.
+    fn push_shot(
+        &self,
+        shot: u32,
+        values: &[Result<Value>],
+        results: &mut [OutputResult],
+    ) -> Result<()> {
+        for (output, result) in self.outputs.iter().zip(results) {
+            for element in &output.elements {
+                match &values[*element] {
+                    Ok(value) => push(&mut result.values, *value),
+                    Err(error) => {
                         let message = format!(
                             "the output '{}' in shot {shot}: {}",
                             output.name, error.message
                         );
                         let mut shot_error = error.clone();
                         shot_error.message = message;
-                        shot_error
-                    })?;
-                    push(&mut result.values, value);
+                        return Err(shot_error);
+                    }
                 }
             }
         }
-        let names = self.outputs.iter().map(|output| output.name.clone());
-        Ok(names.zip(results).collect())
+        Ok(())
     }
 
     /// Which nodes an output depends on.
@@ -748,37 +850,28 @@ fn push(values: &mut OutputValues, value: Value) {
     }
 }
 
+/// What a value of an operation on what is measured stands for: any value of its type, and 1
+/// for a number, which divides.
+fn generalize(value: Value) -> Value {
+    match value {
+        Value::Integer(_) => Value::Integer(1),
+        Value::Float(_) => Value::Float(1.0),
+        Value::Duration(_) => Value::Duration(1.0),
+        value => value,
+    }
+}
+
 /// What a node that is not a measured bit comes to, from the values of the earlier ones.
 fn evaluate(node: &Node, span: Span, values: &[Result<Value>]) -> Result<Value> {
     let get = |node: &usize| values[*node].clone();
     let refuse = |(kind, message): Refusal| get_error(kind, span, &message);
-    let invalid = |message: String| get_error(ErrorKind::InvalidInput, span, &message);
-    let get_flag = |value: Value| {
-        value
-            .get_flag()
-            .ok_or_else(|| invalid("'&&' and '||' take true or false".to_owned()))
-    };
-    let get_number = |node: &usize| match get(node)? {
-        Value::Integer(number) => Ok(number),
-        value => Err(invalid(format!(
-            "expected a whole number, found {}",
-            values::get_kind_name(value)
-        ))),
-    };
-    let get_bit = |node: &usize| {
-        values::get_bit(get(node)?).map_err(|fault| invalid(format!("what a bit is given {fault}")))
-    };
-    let typed = |kind: Type, value: Value, is_cast: bool| {
-        values::get_typed(kind, value, is_cast)
-            .map_err(|fault| invalid(format!("the value that is given {fault}")))
-    };
     let value = match node {
         Node::Constant(value) => *value,
         Node::Bit { .. } => unreachable!("a measured bit is read from the results"),
         Node::Register(bits) => {
             let mut number = 0_i64;
             for bit in bits.iter().rev() {
-                number = (number << 1) | i64::from(get_bit(bit)?);
+                number = (number << 1) | i64::from(get_bit_of(span, get(bit)?)?);
             }
             Value::Integer(number)
         }
@@ -786,11 +879,11 @@ fn evaluate(node: &Node, span: Span, values: &[Result<Value>]) -> Result<Value> 
         // As in C: the right side is not looked at when the left one decides.
         Node::Binary(op @ (BinaryOperator::And | BinaryOperator::Or), lhs, rhs) => {
             let is_and = *op == BinaryOperator::And;
-            let decided = get_flag(get(lhs)?)? != is_and;
-            Value::Bool(if decided {
+            let is_decided = get_flag(span, get(lhs)?)? != is_and;
+            Value::Bool(if is_decided {
                 !is_and
             } else {
-                get_flag(get(rhs)?)?
+                get_flag(span, get(rhs)?)?
             })
         }
         Node::Binary(op, lhs, rhs) => {
@@ -800,32 +893,29 @@ fn evaluate(node: &Node, span: Span, values: &[Result<Value>]) -> Result<Value> 
             let arguments = arguments.iter().map(get).collect::<Result<Vec<_>>>()?;
             values::get_function(name, &arguments).map_err(refuse)?
         }
-        Node::Cast(kind, operand) => typed(*kind, get(operand)?, true)?,
-        Node::Typed(kind, operand) => typed(*kind, get(operand)?, false)?,
-        Node::ToBits(None, operand) => Value::Bit(get_bit(operand)?),
-        Node::ToBits(Some(width), operand) => typed(Type::Uint(Some(*width)), get(operand)?, true)?,
-        Node::Flag(operand) => Value::Bit(get_bit(operand)?),
-        Node::BitOf(number, place) => Value::Bit((get_number(number)? >> place) & 1 == 1),
+        Node::Cast(kind, operand) => get_given_as(span, *kind, get(operand)?, true)?,
+        Node::Typed(kind, operand) => get_given_as(span, *kind, get(operand)?, false)?,
+        Node::ToBits(None, operand) | Node::Flag(operand) => {
+            Value::Bit(get_bit_of(span, get(operand)?)?)
+        }
+        Node::ToBits(Some(width), operand) => {
+            get_given_as(span, Type::Uint(Some(*width)), get(operand)?, true)?
+        }
+        Node::BitOf(number, place) => {
+            let number = get_whole_number(span, get(number)?)?;
+            Value::Bit((number >> place) & 1 == 1)
+        }
         Node::SetBit {
             kind,
             number,
             place,
             flag,
         } => {
-            let width = match kind {
-                Type::Int(width) | Type::Uint(width) => width.unwrap_or(64),
-                _ => 64,
-            };
-            if *place >= width {
-                return Err(invalid(format!("there is no bit {place} of {width}")));
-            }
-            let mut bits = get_number(number)?.cast_unsigned() & !(1_u64 << place);
-            bits |= u64::from(get_bit(flag)?) << place;
-            // The highest bit of an int is its sign.
-            if matches!(kind, Type::Int(_)) && width < 64 && bits >> (width - 1) & 1 == 1 {
-                bits |= u64::MAX << width;
-            }
-            Value::Integer(bits.cast_signed())
+            let width = get_width_with_bit(span, *kind, *place)?;
+            let number = get_whole_number(span, get(number)?)?;
+            let flag = get_bit_of(span, get(flag)?)?;
+            let is_signed = matches!(kind, Type::Int(_));
+            Value::Integer(replace_bit(number, *place, flag, width, is_signed))
         }
         Node::Refused(message) => {
             return Err(get_error(ErrorKind::Unsupported, span, message));
@@ -833,8 +923,71 @@ fn evaluate(node: &Node, span: Span, values: &[Result<Value>]) -> Result<Value> 
     };
     match value {
         Value::Float(number) if !number.is_finite() => {
-            Err(invalid("the value is not a finite number".to_owned()))
+            let message = "the value is not a finite number";
+            Err(get_error(ErrorKind::InvalidInput, span, message))
         }
         value => Ok(value),
     }
+}
+
+/// How many bits a whole number of the type has, one of which is at `place`.
+fn get_width_with_bit(span: Span, kind: Type, place: u32) -> Result<u32> {
+    let width = match kind {
+        Type::Int(width) | Type::Uint(width) => width.unwrap_or(64),
+        _ => 64,
+    };
+    if place >= width {
+        let message = format!("there is no bit {place} of {width}");
+        return Err(get_error(ErrorKind::InvalidInput, span, &message));
+    }
+    Ok(width)
+}
+
+/// What a value is to `&&` and `||`.
+fn get_flag(span: Span, value: Value) -> Result<bool> {
+    value.get_flag().ok_or_else(|| {
+        let message = "'&&' and '||' take true or false";
+        get_error(ErrorKind::InvalidInput, span, message)
+    })
+}
+
+/// The whole number a value is, whose bits are read or set.
+fn get_whole_number(span: Span, value: Value) -> Result<i64> {
+    match value {
+        Value::Integer(number) => Ok(number),
+        value => {
+            let message = format!(
+                "expected a whole number, found {}",
+                values::get_kind_name(value)
+            );
+            Err(get_error(ErrorKind::InvalidInput, span, &message))
+        }
+    }
+}
+
+/// What a bit that is given a value holds.
+fn get_bit_of(span: Span, value: Value) -> Result<bool> {
+    values::get_bit(value).map_err(|fault| {
+        let message = format!("what a bit is given {fault}");
+        get_error(ErrorKind::InvalidInput, span, &message)
+    })
+}
+
+/// A value as a variable of the type holds it, given to it or cast.
+fn get_given_as(span: Span, kind: Type, value: Value, is_cast: bool) -> Result<Value> {
+    values::get_typed(kind, value, is_cast).map_err(|fault| {
+        let message = format!("the value that is given {fault}");
+        get_error(ErrorKind::InvalidInput, span, &message)
+    })
+}
+
+/// A whole number of `width` bits with the bit at `place` replaced.
+fn replace_bit(number: i64, place: u32, flag: bool, width: u32, is_signed: bool) -> i64 {
+    let mut bits = number.cast_unsigned() & !(1_u64 << place);
+    bits |= u64::from(flag) << place;
+    // The highest bit of an int is its sign.
+    if is_signed && width < 64 && bits >> (width - 1) & 1 == 1 {
+        bits |= u64::MAX << width;
+    }
+    bits.cast_signed()
 }

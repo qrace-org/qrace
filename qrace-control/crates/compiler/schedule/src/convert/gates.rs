@@ -74,32 +74,13 @@ pub(crate) fn get_two_qubit_gate(name: &str, control: &str, target: &str) -> Gat
 /// `angles` are in radians, and as many as [`get_angle_count`] says.
 pub(crate) fn get_gates(name: &str, angles: &[f64], qubit: &str) -> Vec<GateOperation> {
     let gate = QubitGate::new(qubit);
-    let rotation = |theta: f64, phi: f64| {
-        let theta = theta.to_degrees();
-        (theta % FULL_TURN != 0.0).then(|| GateOperation::Rxy {
-            theta,
-            phi,
-            qubit: qubit.to_owned(),
-            device_overrides: DeviceOverrides::new(),
-        })
-    };
-    let phase = |theta: f64| {
-        let theta = theta.to_degrees();
-        (theta % FULL_TURN != 0.0).then(|| GateOperation::Rz {
-            theta,
-            qubit: qubit.to_owned(),
-            device_overrides: DeviceOverrides::new(),
-        })
-    };
-    // U(θ, φ, λ) is, but for a global phase, a rotation about z by λ, then one about y by θ,
-    // then one about z by φ.
-    let get_u = |theta, phi, lambda| vec![phase(lambda), rotation(theta, Y_AXIS), phase(phi)];
+    // A rotation by a whole number of turns is `None`, which `flatten` below leaves out.
     let gates = match (name, angles) {
-        ("U" | "u3" | "u", &[theta, phi, lambda]) => get_u(theta, phi, lambda),
-        ("u2", &[phi, lambda]) => get_u(std::f64::consts::FRAC_PI_2, phi, lambda),
-        ("u1" | "p" | "phase" | "rz", &[lambda]) => vec![phase(lambda)],
-        ("rx", &[theta]) => vec![rotation(theta, 0.0)],
-        ("ry", &[theta]) => vec![rotation(theta, Y_AXIS)],
+        ("U" | "u3" | "u", &[theta, phi, lambda]) => get_u_gates(theta, phi, lambda, qubit),
+        ("u2", &[phi, lambda]) => get_u_gates(std::f64::consts::FRAC_PI_2, phi, lambda, qubit),
+        ("u1" | "p" | "phase" | "rz", &[lambda]) => vec![get_z_rotation(lambda, qubit)],
+        ("rx", &[theta]) => vec![get_equator_rotation(theta, 0.0, qubit)],
+        ("ry", &[theta]) => vec![get_equator_rotation(theta, Y_AXIS, qubit)],
         ("x", []) => vec![Some(GateOperation::X(gate))],
         ("y", []) => vec![Some(GateOperation::Y(gate))],
         ("z", []) => vec![Some(GateOperation::Z(gate))],
@@ -108,8 +89,50 @@ pub(crate) fn get_gates(name: &str, angles: &[f64], qubit: &str) -> Vec<GateOper
         ("t", []) => vec![Some(GateOperation::T(gate))],
         ("tdg", []) => vec![Some(GateOperation::TDagger(gate))],
         ("sx", []) => vec![Some(GateOperation::X90(gate))],
-        ("sxdg", []) => vec![rotation(-std::f64::consts::FRAC_PI_2, 0.0)],
+        ("sxdg", []) => vec![get_equator_rotation(
+            -std::f64::consts::FRAC_PI_2,
+            0.0,
+            qubit,
+        )],
         _ => Vec::new(),
     };
     gates.into_iter().flatten().collect()
+}
+
+/// `U(theta, phi, lambda)`: but for a global phase, a rotation about z by lambda, then one
+/// about y by theta, then one about z by phi.
+fn get_u_gates(theta: f64, phi: f64, lambda: f64, qubit: &str) -> Vec<Option<GateOperation>> {
+    vec![
+        get_z_rotation(lambda, qubit),
+        get_equator_rotation(theta, Y_AXIS, qubit),
+        get_z_rotation(phi, qubit),
+    ]
+}
+
+/// A rotation by `theta`, in radians, about the axis of the equator at `phi`, in degrees; none
+/// for a whole number of turns.
+fn get_equator_rotation(theta: f64, phi: f64, qubit: &str) -> Option<GateOperation> {
+    let theta = theta.to_degrees();
+    if theta % FULL_TURN == 0.0 {
+        return None;
+    }
+    Some(GateOperation::Rxy {
+        theta,
+        phi,
+        qubit: qubit.to_owned(),
+        device_overrides: DeviceOverrides::new(),
+    })
+}
+
+/// A rotation about z by `theta`, in radians; none for a whole number of turns.
+fn get_z_rotation(theta: f64, qubit: &str) -> Option<GateOperation> {
+    let theta = theta.to_degrees();
+    if theta % FULL_TURN == 0.0 {
+        return None;
+    }
+    Some(GateOperation::Rz {
+        theta,
+        qubit: qubit.to_owned(),
+        device_overrides: DeviceOverrides::new(),
+    })
 }

@@ -29,6 +29,7 @@ pub(crate) fn serialize<S: Serializer>(
     get_number(*value).serialize(serializer)
 }
 
+// `'de` is how long the text being read lives: serde asks for it of every reader.
 pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Complex64, D::Error> {
@@ -44,11 +45,8 @@ pub(crate) mod list {
         values: &[Complex64],
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        values
-            .iter()
-            .map(|value| get_number(*value))
-            .collect::<Vec<_>>()
-            .serialize(serializer)
+        let numbers: Vec<Number> = values.iter().map(|value| get_number(*value)).collect();
+        numbers.serialize(serializer)
     }
 
     pub(crate) fn deserialize<'de, D: Deserializer<'de>>(

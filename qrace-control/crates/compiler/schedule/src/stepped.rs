@@ -87,8 +87,22 @@ pub(crate) fn get_pass_fault(operation: &PulseOperation, pass: u32) -> Option<St
         }
         _ => return None,
     };
-    (amplitude.abs() > 1.0 + 1e-12)
-        .then(|| format!("has an amplitude of {amplitude} in pass {pass}; it is between -1 and 1"))
+    if amplitude.abs() > 1.0 + 1e-12 {
+        return Some(format!(
+            "has an amplitude of {amplitude} in pass {pass}; it is between -1 and 1"
+        ));
+    }
+    None
+}
+
+/// What each pass of a loop adds to an operation that is a delay that steps; none for any
+/// other operation.
+pub(crate) fn get_delay_step(operation: &PulseOperation) -> Option<f64> {
+    let PulseOperation::SteppedOperation { step, operation } = operation else {
+        return None;
+    };
+    // `**` looks through the pointer to the operation that steps.
+    matches!(**operation, PulseOperation::IdlePulse { .. }).then_some(*step)
 }
 
 /// How much longer each pass of a loop is than the one before it, of the delays among its
@@ -96,14 +110,7 @@ pub(crate) fn get_pass_fault(operation: &PulseOperation, pass: u32) -> Option<St
 pub(crate) fn get_stretch(operations: &[TimedOperation]) -> f64 {
     operations
         .iter()
-        .filter_map(|timed| match &timed.operation {
-            PulseOperation::SteppedOperation { step, operation }
-                if matches!(**operation, PulseOperation::IdlePulse { .. }) =>
-            {
-                Some(*step)
-            }
-            _ => None,
-        })
+        .filter_map(|timed| get_delay_step(&timed.operation))
         .sum()
 }
 
@@ -117,27 +124,35 @@ pub(crate) fn get_loop_duration(pass_duration: f64, stretch: f64, repetitions: u
 /// Turns the operations of the first pass of a loop into those of another: each at the value
 /// it has in that pass, and later by what the delays that step before it have grown.
 pub(crate) fn set_pass(operations: &mut [TimedOperation], pass: u32) {
-    let delays: Vec<(usize, f64, f64)> = operations
-        .iter()
-        .enumerate()
-        .filter_map(|(index, timed)| match &timed.operation {
-            PulseOperation::SteppedOperation { step, operation }
-                if matches!(**operation, PulseOperation::IdlePulse { .. }) =>
-            {
-                Some((index, timed.time + get_duration(operation), *step))
-            }
-            _ => None,
-        })
-        .collect();
+    let delays = get_stepped_delays(operations);
     for (index, timed) in operations.iter_mut().enumerate() {
         let later: f64 = delays
             .iter()
-            .filter(|(delay, end, _)| *delay != index && *end <= timed.time + TIME_TOLERANCE)
-            .map(|(_, _, step)| step * f64::from(pass))
+            .filter(|delay| delay.index != index && delay.end <= timed.time + TIME_TOLERANCE)
+            .map(|delay| delay.step * f64::from(pass))
             .sum();
         shift(timed, later);
         timed.operation = get_operation_of_pass(&timed.operation, pass);
     }
+}
+
+/// A delay that steps, among the operations of a loop.
+struct SteppedDelay {
+    index: usize,
+    /// When it ends in the first pass.
+    end: f64,
+    step: f64,
+}
+
+fn get_stepped_delays(operations: &[TimedOperation]) -> Vec<SteppedDelay> {
+    let mut delays = Vec::new();
+    for (index, timed) in operations.iter().enumerate() {
+        if let Some(step) = get_delay_step(&timed.operation) {
+            let end = timed.time + get_duration(&timed.operation);
+            delays.push(SteppedDelay { index, end, step });
+        }
+    }
+    delays
 }
 
 /// Moves an operation, and what it is made of, later.

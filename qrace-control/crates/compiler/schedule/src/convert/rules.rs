@@ -14,13 +14,12 @@
 //! are, which measurements start together, what acquisitions are kept under and the frames
 //! its calibrations play on.
 
-use rfqontrol_qasm::ast::Identifier;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
 use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{Expression, ExpressionKind, Operand, Program, Statement, StatementKind};
+use rfqontrol_qasm::ast::{ExpressionKind, Identifier, Operand, Program, Statement, StatementKind};
 use rfqontrol_qasm::parse;
 
 use super::calibrations::add_all_statements;
@@ -178,6 +177,15 @@ impl<'a> Converter<'a> {
         if rules.gates == GateSet::CzAndRotations {
             self.ruled.library = get_library();
         }
+        self.add_published_frames(rules);
+        self.add_retunings(&statements, rules);
+        self.add_wait_on_all(rules.shot_start_delay);
+        Ok(())
+    }
+
+    /// Makes the frames of the device ones that every calibration sees and that gates keep
+    /// busy.
+    fn add_published_frames(&mut self, rules: &ProgramRules) {
         for (name, frame) in &rules.frames {
             self.pulses.add_published(name, frame);
             let key = match frame.elements.as_slice() {
@@ -188,7 +196,11 @@ impl<'a> Converter<'a> {
             let frames = self.tracks.gate_frames.entry(key).or_default();
             frames.push(get_track(name));
         }
-        for (name, frequency) in get_retuned(&statements, rules) {
+    }
+
+    /// Sets each published frame whose frequency the program changes back to the device's.
+    fn add_retunings(&mut self, statements: &[&Statement], rules: &ProgramRules) {
+        for (name, frequency) in get_retuned(statements, rules) {
             let frame = &rules.frames[&name];
             let change = PulseOperation::SetClockFrequency {
                 clock: frame.clock.clone(),
@@ -197,13 +209,14 @@ impl<'a> Converter<'a> {
             let track = [get_track(&name)];
             self.tracks.add(&mut self.schedule, Some(&track), change);
         }
-        if rules.shot_start_delay > 0.0 {
-            let idle = PulseOperation::IdlePulse {
-                duration: rules.shot_start_delay,
-            };
+    }
+
+    /// Waits on every qubit and frame, if `seconds` is above 0.
+    fn add_wait_on_all(&mut self, seconds: f64) {
+        if seconds > 0.0 {
+            let idle = PulseOperation::IdlePulse { duration: seconds };
             self.tracks.add(&mut self.schedule, None, idle);
         }
-        Ok(())
     }
 
     /// The published frame that a frame is, if it is one.
@@ -214,10 +227,13 @@ impl<'a> Converter<'a> {
 
     /// Whether a track is that of a frame the device publishes.
     pub(super) fn is_published_track(&self, track: &str) -> bool {
-        let name = track.strip_prefix("frame ");
-        let rules = self.get_rules();
-        name.zip(rules)
-            .is_some_and(|(name, rules)| rules.frames.contains_key(name))
+        let Some(name) = track.strip_prefix(FRAME_PREFIX) else {
+            return false;
+        };
+        let Some(rules) = self.get_rules() else {
+            return false;
+        };
+        rules.frames.contains_key(name)
     }
 
     /// What a calibration that names these tracks holds, for the published frames among
@@ -265,19 +281,21 @@ impl<'a> Converter<'a> {
     /// A waveform as a published frame plays it: one of samples that are all one value is
     /// a constant.
     pub(super) fn get_frame_waveform(&self, frame: &Frame, waveform: Waveform) -> Waveform {
-        match &waveform {
-            Waveform::Samples(samples) if self.get_published(frame).is_some() => {
-                match samples.first() {
-                    Some(&first) if samples.iter().all(|&sample| sample == first) => {
-                        Waveform::Constant {
-                            amplitude: first,
-                            duration: samples.len() as f64 / 1e9,
-                        }
-                    }
-                    _ => waveform,
-                }
-            }
-            _ => waveform,
+        let Waveform::Samples(samples) = &waveform else {
+            return waveform;
+        };
+        if self.get_published(frame).is_none() {
+            return waveform;
+        }
+        let Some(&first) = samples.first() else {
+            return waveform;
+        };
+        if !samples.iter().all(|&sample| sample == first) {
+            return waveform;
+        }
+        Waveform::Constant {
+            amplitude: first,
+            duration: samples.len() as f64 / 1e9,
         }
     }
 
@@ -452,10 +470,14 @@ impl<'a> Converter<'a> {
     /// Keeps the calibration that was timed.
     pub(super) fn close_calibration_block(&mut self, gate: Option<&str>, qubits: &[String]) {
         let busy = self.ruled.busy.take().unwrap_or_default();
+        let mut duration = 0.0_f64;
+        for seconds in busy.into_values() {
+            duration = duration.max(seconds);
+        }
         self.ruled.blocks.push(CalibrationBlock {
             gate: gate.map(str::to_owned),
             qubits: qubits.to_vec(),
-            duration: busy.into_values().fold(0.0, f64::max),
+            duration,
         });
     }
 
@@ -479,10 +501,12 @@ impl<'a> Converter<'a> {
                 .collect(),
             None => busy.keys().cloned().collect(),
         };
-        let end = frames
-            .iter()
-            .filter_map(|frame| busy.get(frame))
-            .fold(0.0, |end: f64, &busy| end.max(busy));
+        let mut end = 0.0_f64;
+        for frame in &frames {
+            if let Some(&seconds) = busy.get(frame) {
+                end = end.max(seconds);
+            }
+        }
         for frame in frames {
             busy.insert(frame, end);
         }
@@ -495,24 +519,18 @@ impl<'a> Converter<'a> {
 
     /// Waits, after the last statement of a repetition, as long as the device's rules say.
     pub(super) fn add_shot_end(&mut self) {
-        let Some(rules) = self.get_rules() else {
-            return;
-        };
-        if rules.shot_end_delay > 0.0 {
-            let idle = PulseOperation::IdlePulse {
-                duration: rules.shot_end_delay,
-            };
-            self.tracks.add(&mut self.schedule, None, idle);
+        if let Some(rules) = self.get_rules() {
+            self.add_wait_on_all(rules.shot_end_delay);
         }
     }
 
     /// The wait that brings a published frame from the end of a play of `duration` to the
     /// grid; none for a frame of the program, or if it ends on the grid.
     pub(super) fn add_frame_padding(&mut self, frame: &Frame, duration: f64) {
-        let grid = self
-            .get_published(frame)
-            .and_then(|_| self.get_rules()?.frame_grid);
-        let Some(grid) = grid else {
+        if self.get_published(frame).is_none() {
+            return;
+        }
+        let Some(grid) = self.get_rules().and_then(|rules| rules.frame_grid) else {
             return;
         };
         let padding = get_ceiled_on_grid(duration, grid) - duration;
@@ -546,65 +564,73 @@ impl<'a> Converter<'a> {
         let is_in_runs = self
             .get_rules()
             .is_some_and(|rules| rules.measurements == MeasurementStart::Runs);
-        // The run at the head: up to a bit that is measured into twice.
-        let mut bits = BTreeSet::new();
-        let head: Vec<String> = waiting
-            .iter()
-            .take_while(|waiting| waiting.bit.as_ref().is_none_or(|bit| bits.insert(bit)))
-            .map(|waiting| waiting.qubit.clone())
-            .collect();
+        let head = get_first_run(&waiting);
         self.tracks.align(Some(&head));
         for Waiting { qubit, bit } in waiting {
-            let on_qubit = [qubit.clone()];
-            if is_in_runs {
-                // One into a bit that was measured into follows what did.
-                let before = bit.as_ref().and_then(|bit| self.ruled.bit_qubits.get(bit));
-                if let Some(before) = before.filter(|before| **before != qubit) {
-                    self.tracks.align(Some(&[before.clone(), qubit.clone()]));
-                }
-            }
-            let (label, protocol) = if self.is_numbered() {
-                let label = format!("m[{}]", self.ruled.measurements);
-                self.ruled.measurements += 1;
-                self.ruled.acquisitions.push(Acquisition {
-                    label: label.clone(),
-                    bit: bit.clone(),
-                });
-                (Some(label), INTEGRATION_PROTOCOL)
-            } else {
-                (bit.clone(), BIT_PROTOCOL)
-            };
-            let measurement = GateOperation::Measure {
-                qubits: on_qubit.to_vec(),
-                acq_label: label,
-                acq_protocol: Some(protocol.to_owned()),
-                average_segment_repetitions: false,
-                feedback_trigger_label: None,
-                device_overrides: DeviceOverrides::new(),
-            };
-            let mut busy = on_qubit.to_vec();
-            // In a run the bits say what follows what, and are not busy themselves.
-            if !is_in_runs {
-                busy.extend(bit.as_deref().map(tracks::get_bit_name));
-            }
-            self.tracks
-                .add(&mut self.schedule, Some(&busy), measurement);
-            if let Some(bit) = bit {
-                self.set_measured(&on_qubit, std::slice::from_ref(&bit), true);
-                if self.is_numbered() {
-                    self.ruled.integrated.insert(self.measurements);
-                }
-                self.ruled.bit_qubits.insert(bit, qubit);
+            self.add_waiting_measurement(qubit, bit, is_in_runs);
+        }
+    }
+
+    /// Adds one measurement that waited.
+    fn add_waiting_measurement(&mut self, qubit: String, bit: Option<String>, is_in_runs: bool) {
+        let on_qubit = [qubit.clone()];
+        if is_in_runs {
+            // One into a bit that was measured into follows what did.
+            let before = bit.as_ref().and_then(|bit| self.ruled.bit_qubits.get(bit));
+            if let Some(before) = before.filter(|before| **before != qubit) {
+                self.tracks.align(Some(&[before.clone(), qubit.clone()]));
             }
         }
+        let (label, protocol) = self.get_measurement_label(bit.as_ref());
+        let measurement = GateOperation::Measure {
+            qubits: on_qubit.to_vec(),
+            acq_label: label,
+            acq_protocol: Some(protocol.to_owned()),
+            average_segment_repetitions: false,
+            feedback_trigger_label: None,
+            device_overrides: DeviceOverrides::new(),
+        };
+        let mut busy = on_qubit.to_vec();
+        // In a run the bits say what follows what, and are not busy themselves.
+        if !is_in_runs {
+            busy.extend(bit.as_deref().map(tracks::get_bit_name));
+        }
+        self.tracks
+            .add(&mut self.schedule, Some(&busy), measurement);
+        let Some(bit) = bit else {
+            return;
+        };
+        self.set_measured(&on_qubit, std::slice::from_ref(&bit), true);
+        if self.is_numbered() {
+            self.ruled.integrated.insert(self.measurements);
+        }
+        self.ruled.bit_qubits.insert(bit, qubit);
+    }
+
+    /// The label and the protocol a measurement into `bit` is acquired with.
+    fn get_measurement_label(&mut self, bit: Option<&String>) -> (Option<String>, &'static str) {
+        if !self.is_numbered() {
+            return (bit.cloned(), BIT_PROTOCOL);
+        }
+        let label = format!("m[{}]", self.ruled.measurements);
+        self.ruled.measurements += 1;
+        self.ruled.acquisitions.push(Acquisition {
+            label: label.clone(),
+            bit: bit.cloned(),
+        });
+        (Some(label), INTEGRATION_PROTOCOL)
     }
 
     /// Adds the measurements that wait before a statement that does not start with them.
     pub(super) fn end_run_before(&mut self, statement: &Statement) {
-        if self.ruled.waiting.is_empty() {
-            return;
+        if !self.ruled.waiting.is_empty() && self.is_end_of_run(statement) {
+            self.add_waiting_measurements();
         }
-        let ends = match &statement.kind {
+    }
+
+    /// Whether the measurements that wait do not start with those of a statement, or after it.
+    fn is_end_of_run(&self, statement: &Statement) -> bool {
+        match &statement.kind {
             StatementKind::QuantumGate { name, .. } => {
                 !matches!(name.name.as_str(), "id" | "i" | "u0")
                     || self.definitions.contains_key(&name.name)
@@ -619,11 +645,24 @@ impl<'a> Converter<'a> {
             | StatementKind::SwitchStatement { .. }
             | StatementKind::WhileLoop { .. } => true,
             _ => false,
-        };
-        if ends {
-            self.add_waiting_measurements();
         }
     }
+}
+
+/// The qubits of the run at the head of those that wait: up to a bit that is measured into
+/// twice.
+fn get_first_run(waiting: &[Waiting]) -> Vec<String> {
+    let mut bits = BTreeSet::new();
+    let mut qubits = Vec::new();
+    for measurement in waiting {
+        if let Some(bit) = &measurement.bit
+            && !bits.insert(bit)
+        {
+            break;
+        }
+        qubits.push(measurement.qubit.clone());
+    }
+    qubits
 }
 
 /// The syntax tree of [`LIBRARY`], parsed once: a test parses it.
@@ -635,7 +674,10 @@ fn get_library_program() -> Option<&'static Program> {
 /// The gates of [`LIBRARY`], by name.
 fn get_library() -> BTreeMap<String, Definition> {
     let mut library = BTreeMap::new();
-    for statement in get_library_program().map_or(&[][..], |program| &program.statements) {
+    let Some(program) = get_library_program() else {
+        return library;
+    };
+    for statement in &program.statements {
         let StatementKind::QuantumGateDefinition {
             name,
             arguments,
@@ -673,33 +715,31 @@ fn get_retuned(statements: &[&Statement], rules: &ProgramRules) -> Vec<(String, 
     }
     let mut retuned: Vec<(String, f64)> = Vec::new();
     for statement in bodies {
-        let StatementKind::ExpressionStatement {
-            expression:
-                Expression {
-                    kind: ExpressionKind::FunctionCall { name, arguments },
-                    ..
-                },
-        } = &statement.kind
-        else {
-            continue;
-        };
-        if !matches!(name.name.as_str(), "set_frequency" | "shift_frequency") {
-            continue;
-        }
-        let Some(Expression {
-            kind: ExpressionKind::Identifier { name },
-            ..
-        }) = arguments.first()
-        else {
-            continue;
-        };
-        if let Some(frame) = rules.frames.get(name)
+        if let Some(name) = get_retuned_name(statement)
+            && let Some(frame) = rules.frames.get(name)
             && !retuned.iter().any(|(other, _)| other == name)
         {
-            retuned.push((name.clone(), frame.frequency));
+            retuned.push((name.to_owned(), frame.frequency));
         }
     }
     retuned
+}
+
+/// The name of the frame whose frequency a statement changes.
+fn get_retuned_name(statement: &Statement) -> Option<&str> {
+    let StatementKind::ExpressionStatement { expression } = &statement.kind else {
+        return None;
+    };
+    let ExpressionKind::FunctionCall { name, arguments } = &expression.kind else {
+        return None;
+    };
+    if !matches!(name.name.as_str(), "set_frequency" | "shift_frequency") {
+        return None;
+    }
+    match &arguments.first()?.kind {
+        ExpressionKind::Identifier { name } => Some(name),
+        _ => None,
+    }
 }
 
 /// The number of a hardware qubit that an operand names, if it names one.

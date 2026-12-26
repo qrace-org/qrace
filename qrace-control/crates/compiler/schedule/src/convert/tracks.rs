@@ -13,7 +13,6 @@
 //! When each statement of a program starts: as soon as what it is on is free.
 
 use std::collections::BTreeMap;
-use std::ops::Not;
 
 use crate::deferred::DeferredOperation;
 use crate::gate::GateOperation;
@@ -64,11 +63,11 @@ pub(super) fn get_bit_name(bit: &str) -> String {
 
 /// What the frames of the coupler of two elements are kept under in `gate_frames`.
 pub(super) fn get_coupler_key(first: &str, second: &str) -> String {
-    let (first, second) = match first <= second {
-        true => (first, second),
-        false => (second, first),
-    };
-    format!("{first} {second}")
+    if first <= second {
+        format!("{first} {second}")
+    } else {
+        format!("{second} {first}")
+    }
 }
 
 impl Tracks {
@@ -116,26 +115,17 @@ impl Tracks {
         if self.gate_frames.is_empty() {
             return None;
         }
-        let keys = match gate {
-            GateOperation::Rxy { qubit, .. } | GateOperation::Rz { qubit, .. } => {
-                vec![format!("{qubit}.01")]
+        let keys = get_frame_keys(gate)?;
+        let mut frames = Vec::new();
+        for key in &keys {
+            if let Some(published) = self.gate_frames.get(key) {
+                frames.extend(published);
             }
-            GateOperation::Measure { qubits, .. } => {
-                qubits.iter().map(|qubit| format!("{qubit}.ro")).collect()
-            }
-            GateOperation::Cz(pair) => vec![
-                get_coupler_key(&pair.control, &pair.target),
-                format!("{}.01", pair.control),
-                format!("{}.01", pair.target),
-            ],
-            _ => return None,
-        };
-        let frames: Vec<&String> = keys
-            .iter()
-            .filter_map(|key| self.gate_frames.get(key))
-            .flatten()
-            .collect();
-        (!frames.is_empty()).then(|| busy.iter().chain(frames).cloned().collect())
+        }
+        if frames.is_empty() {
+            return None;
+        }
+        Some(busy.iter().chain(frames).cloned().collect())
     }
 
     /// Says where lines meet from here on, as a `Synchronize` in the schedule.
@@ -190,39 +180,42 @@ impl Tracks {
         let index = schedule.operations.len();
         let before = self.get_needed(self.get_last(busy));
         let mut schedulable = Schedulable::new(operation);
-        match &mut self.unit {
-            // What it follows in the calibration it stays as far from as it starts.
-            Some(unit) if before.iter().any(|&position| position >= unit.start) => {
-                place(schedule, &mut schedulable, &before, index, Some(unit.start));
-            }
-            Some(unit) => match unit.firsts.get(&before) {
-                // It starts with the first that starts when it does, and stays with it.
-                Some(&first) => {
-                    schedulable.ref_op = Some(get_label(schedule, first));
-                    schedulable.ref_pt = Some(ReferencePoint::Start);
-                    schedulable.ref_pt_new = Some(ReferencePoint::Start);
-                    for &position in &before {
-                        schedulable.timing_constraints.push(TimingConstraint {
-                            ref_schedulable: Some(get_label(schedule, position)),
-                            ..TimingConstraint::default()
-                        });
-                    }
-                }
-                None => {
-                    unit.firsts.insert(before.clone(), index);
-                    place(schedule, &mut schedulable, &before, index, None);
-                }
-            },
-            None => place(schedule, &mut schedulable, &before, index, None),
-        }
+        self.place_after(schedule, &mut schedulable, &before, index);
         schedule.operations.push(schedulable);
         self.before.push(before);
         self.set_last(busy, vec![index]);
     }
 
+    /// Places an operation that is added at `index` against those it starts after.
+    fn place_after(
+        &mut self,
+        schedule: &mut Schedule,
+        schedulable: &mut Schedulable,
+        before: &[usize],
+        index: usize,
+    ) {
+        let Some(unit) = &mut self.unit else {
+            place(schedule, schedulable, before, index, None);
+            return;
+        };
+        // What it follows in the calibration it stays as far from as it starts.
+        if before.iter().any(|&position| position >= unit.start) {
+            place(schedule, schedulable, before, index, Some(unit.start));
+        } else if let Some(&first) = unit.firsts.get(before) {
+            // It starts with the first that starts when it does, and stays with it.
+            start_with_first(schedule, schedulable, first, before);
+        } else {
+            unit.firsts.insert(before.to_vec(), index);
+            place(schedule, schedulable, before, index, None);
+        }
+    }
+
     /// The operations that the one at a position starts after.
     pub(super) fn get_before(&self, position: usize) -> &[usize] {
-        self.before.get(position).map_or(&[], Vec::as_slice)
+        match self.before.get(position) {
+            Some(before) => before,
+            None => &[],
+        }
     }
 
     /// Makes one operation at `start` of all those from there on, which it has in place of.
@@ -291,20 +284,20 @@ impl Tracks {
     /// The operations that end before the next on all of `busy` starts, in the order they were
     /// added.
     fn get_last(&self, busy: Option<&[String]>) -> Vec<usize> {
-        let mut last: Vec<usize> = match busy {
-            Some(busy) => busy
-                .iter()
-                .flat_map(|name| self.last.get(name).unwrap_or(&self.others))
-                .copied()
-                .collect(),
-            None => self
-                .last
-                .values()
-                .flatten()
-                .chain(&self.others)
-                .copied()
-                .collect(),
-        };
+        let mut last: Vec<usize> = Vec::new();
+        match busy {
+            Some(busy) => {
+                for name in busy {
+                    last.extend(self.last.get(name).unwrap_or(&self.others));
+                }
+            }
+            None => {
+                for positions in self.last.values() {
+                    last.extend(positions);
+                }
+                last.extend(&self.others);
+            }
+        }
         last.sort_unstable();
         last.dedup();
         last
@@ -336,9 +329,10 @@ impl Tracks {
     /// The qubits and bits that anything was added on or that were made to wait; none if it
     /// was every one of them.
     pub(super) fn get_touched(&self) -> Option<Vec<String>> {
-        self.is_on_all
-            .not()
-            .then(|| self.last.keys().cloned().collect())
+        if self.is_on_all {
+            return None;
+        }
+        Some(self.last.keys().cloned().collect())
     }
 
     fn set_last(&mut self, busy: Option<&[String]>, last: Vec<usize>) {
@@ -365,6 +359,45 @@ fn is_on_several(busy: Option<&[String]>) -> bool {
         let first = qubits.next();
         qubits.any(|name| Some(name) != first)
     })
+}
+
+/// The frames a gate may play on, by the keys of `gate_frames`; none for a gate that keeps
+/// no published frame busy.
+fn get_frame_keys(gate: &GateOperation) -> Option<Vec<String>> {
+    let keys = match gate {
+        GateOperation::Rxy { qubit, .. } | GateOperation::Rz { qubit, .. } => {
+            vec![format!("{qubit}.01")]
+        }
+        GateOperation::Measure { qubits, .. } => {
+            qubits.iter().map(|qubit| format!("{qubit}.ro")).collect()
+        }
+        GateOperation::Cz(pair) => vec![
+            get_coupler_key(&pair.control, &pair.target),
+            format!("{}.01", pair.control),
+            format!("{}.01", pair.target),
+        ],
+        _ => return None,
+    };
+    Some(keys)
+}
+
+/// Places an operation so that it starts when the one at `first` does, which starts after the
+/// same operations `before`, and after each of them too.
+fn start_with_first(
+    schedule: &mut Schedule,
+    schedulable: &mut Schedulable,
+    first: usize,
+    before: &[usize],
+) {
+    schedulable.ref_op = Some(get_label(schedule, first));
+    schedulable.ref_pt = Some(ReferencePoint::Start);
+    schedulable.ref_pt_new = Some(ReferencePoint::Start);
+    for &position in before {
+        schedulable.timing_constraints.push(TimingConstraint {
+            ref_schedulable: Some(get_label(schedule, position)),
+            ..TimingConstraint::default()
+        });
+    }
 }
 
 /// Places an operation that starts at `index` against what it starts after: one that follows

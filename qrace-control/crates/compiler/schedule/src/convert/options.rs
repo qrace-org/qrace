@@ -10,8 +10,6 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The numbers of a program: what an expression of constants comes to.
-
 //! What a program is given when it is converted: the values of its inputs, and the files it
 //! includes.
 
@@ -70,26 +68,38 @@ impl ConversionOptions {
     /// Reads options from JSON: `{"inputs": {"theta": 0.5}, "includes": {"my.inc": "..."}}`,
     /// either of which may be left out.
     pub fn from_json(text: &str) -> Result<Self> {
-        let invalid = |fault: String| {
-            let message = format!("the conversion options cannot be read: {fault}");
-            Error::new(ErrorKind::InvalidInput, message)
-        };
         let value: serde_json::Value =
-            serde_json::from_str(text).map_err(|error| invalid(error.to_string()))?;
+            serde_json::from_str(text).map_err(|error| get_unreadable(&error.to_string()))?;
         if !value.is_object() {
-            return Err(invalid("expected an object".to_owned()));
+            return Err(get_unreadable("expected an object"));
         }
-        if let Some(inputs) = value.get("inputs").and_then(serde_json::Value::as_object)
-            && let Some((name, _)) = inputs.iter().find(|(_, value)| !is_input(value))
-        {
+        check_input_values(&value)?;
+        serde_json::from_value(value).map_err(|error| get_unreadable(&error.to_string()))
+    }
+}
+
+/// The error of options that cannot be read.
+fn get_unreadable(fault: &str) -> Error {
+    let message = format!("the conversion options cannot be read: {fault}");
+    Error::new(ErrorKind::InvalidInput, message)
+}
+
+/// Refuses options that give an input what is not the value of one, which says more than
+/// what reading them would.
+fn check_input_values(options: &serde_json::Value) -> Result<()> {
+    let Some(inputs) = options.get("inputs").and_then(serde_json::Value::as_object) else {
+        return Ok(());
+    };
+    for (name, value) in inputs {
+        if !is_input(value) {
             let fault = format!(
                 "the value of the input '{name}' is not a number, true or false, or a list of \
                  these for an array"
             );
             return Err(Error::new(ErrorKind::InvalidInput, fault));
         }
-        serde_json::from_value(value).map_err(|error| invalid(error.to_string()))
     }
+    Ok(())
 }
 
 /// The value of an `input` of a program. A duration is a number of seconds, and an array is
@@ -121,9 +131,10 @@ pub(super) fn get_error_in_file(error: Error, file: Option<&str>, span: Span) ->
 }
 
 fn get_message_in_file(error: &Error, file: Option<&str>) -> String {
-    let place = error.position.map_or_else(String::new, |position| {
-        format!(", line {}, column {}", position.line, position.column)
-    });
+    let place = match error.position {
+        Some(position) => format!(", line {}, column {}", position.line, position.column),
+        None => String::new(),
+    };
     match file {
         Some(file) => format!("in '{file}'{place}: {}", error.message),
         None => format!("in the program{place}: {}", error.message),
@@ -279,7 +290,6 @@ impl Converter<'_> {
         classical_type: &ClassicalType,
         identifier: &Identifier,
     ) -> Result<()> {
-        let name = &identifier.name;
         let what = match keyword {
             IOKeyword::Input => "an 'input' declaration",
             IOKeyword::Output => "an 'output' declaration",
@@ -289,6 +299,12 @@ impl Converter<'_> {
         if keyword == IOKeyword::Output {
             return self.add_output(classical_type, identifier);
         }
+        self.add_input(classical_type, identifier)
+    }
+
+    /// Declares an input as a constant of the value that was given for it.
+    fn add_input(&mut self, classical_type: &ClassicalType, identifier: &Identifier) -> Result<()> {
+        let name = &identifier.name;
         let Some(input) = self.options.inputs.get(name) else {
             let message = format!("the input '{name}' is given no value");
             let detail = Detail::MissingInput { name: name.clone() };
@@ -311,8 +327,24 @@ impl Converter<'_> {
 
     /// Does the statements of a file the program includes, where it includes it.
     pub(super) fn add_include(&mut self, span: Span, filename: &str) -> Result<()> {
-        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         self.check_is_at_top(span, "'include'")?;
+        self.check_can_include(span, filename)?;
+        // The error of a file is at the place that includes it, and says where in the file.
+        let wrap = |error: Error| get_error_in_file(error, Some(filename), span);
+        let tree = get_tree(&self.trees, filename).map_err(wrap)?;
+        check_are_at_top(&tree.statements).map_err(wrap)?;
+        self.included.push(filename.to_owned());
+        let outer = self.file.replace(Rc::from(filename));
+        let result = self.add_body(&tree.statements);
+        self.file = outer;
+        self.included.pop();
+        result.map_err(wrap)
+    }
+
+    /// Refuses a file that was not given, that is being included already, or that is too many
+    /// files deep.
+    fn check_can_include(&self, span: Span, filename: &str) -> Result<()> {
+        let invalid = |message: &str| get_error(ErrorKind::InvalidInput, span, message);
         if !self.options.includes.contains_key(filename) {
             let message = format!(
                 "the file '{filename}' is included and was not given: the files of a program \
@@ -329,16 +361,7 @@ impl Converter<'_> {
             let message = format!("files that include one another more than {MAX_DEPTH} deep");
             return Err(get_error(ErrorKind::Unsupported, span, &message));
         }
-        // The error of a file is at the place that includes it, and says where in the file.
-        let wrap = |error: Error| get_error_in_file(error, Some(filename), span);
-        let tree = get_tree(&self.trees, filename).map_err(wrap)?;
-        check_are_at_top(&tree.statements).map_err(wrap)?;
-        self.included.push(filename.to_owned());
-        let outer = self.file.replace(Rc::from(filename));
-        let result = self.add_body(&tree.statements);
-        self.file = outer;
-        self.included.pop();
-        result.map_err(wrap)
+        Ok(())
     }
 
     /// Does `add`, which is of the body of a subroutine or a calibration that is written in
@@ -350,11 +373,11 @@ impl Converter<'_> {
         file: Option<&Rc<str>>,
         add: impl FnOnce(&mut Self) -> Result<T>,
     ) -> Result<T> {
-        let is_same = self.file.as_deref() == file.map(|file| &**file);
+        let is_same_file = self.file.as_deref() == file.map(|file| &**file);
         let outer = std::mem::replace(&mut self.file, file.cloned());
         let result = add(self);
         self.file = outer;
-        if is_same {
+        if is_same_file {
             return result;
         }
         let file = file.map(|file| &**file);
@@ -422,26 +445,10 @@ impl Converter<'_> {
     /// Makes what is added go to a schedule of its own, of that length.
     #[inline(never)]
     fn open_timed(&mut self, span: Span, what: &str, seconds: f64) -> Box<Untimed> {
-        let mut name = format!(
-            "{what} at line {}, column {}",
-            span.start_line,
-            span.start_column + 1
-        );
-        if let Some(file) = &self.file {
-            name = format!("{name} of {file}");
-        }
+        let name = self.get_timed_name(span, what);
         let mut inner = Schedule::new(&name, 1);
         inner.duration = Some(seconds);
-        let mut tracks = Tracks::default();
-        // What a calibration does in it is of the calibration too.
-        if self.tracks.is_in_unit() {
-            tracks.open_unit(0);
-        }
-        // What holds the length: every operation of the body that starts it starts with this.
-        if seconds > 0.0 {
-            let idle = PulseOperation::IdlePulse { duration: seconds };
-            tracks.add(&mut inner, Some(&[]), idle);
-        }
+        let tracks = self.get_timed_tracks(&mut inner, seconds);
         self.boxed += self.schedule.operations.len();
         let schedule = std::mem::replace(&mut self.schedule, inner);
         let tracks = std::mem::replace(&mut self.tracks, tracks);
@@ -452,6 +459,35 @@ impl Converter<'_> {
             tracks,
             id,
         })
+    }
+
+    /// What the schedule of what is given a duration is called: where it is in the program.
+    fn get_timed_name(&self, span: Span, what: &str) -> String {
+        let name = format!(
+            "{what} at line {}, column {}",
+            span.start_line,
+            span.start_column + 1
+        );
+        match &self.file {
+            Some(file) => format!("{name} of {file}"),
+            None => name,
+        }
+    }
+
+    /// What is busy in the schedule of something that lasts `seconds`, with what holds that
+    /// length added to the schedule.
+    fn get_timed_tracks(&self, inner: &mut Schedule, seconds: f64) -> Tracks {
+        let mut tracks = Tracks::default();
+        // What a calibration does in it is of the calibration too.
+        if self.tracks.is_in_unit() {
+            tracks.open_unit(0);
+        }
+        // What holds the length: every operation of the body that starts it starts with this.
+        if seconds > 0.0 {
+            let idle = PulseOperation::IdlePulse { duration: seconds };
+            tracks.add(inner, Some(&[]), idle);
+        }
+        tracks
     }
 
     /// Puts the schedule of its own, to which `result` was added, in the one around it.

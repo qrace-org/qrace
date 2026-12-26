@@ -54,52 +54,12 @@ pub(crate) enum Refusal {
 /// `gates`, one after the other, to the power `exponent`: the principal one, which has each
 /// phase of the gates, taken from -pi to pi, times the exponent.
 pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Result<Vec<Applied>, Refusal> {
-    let mut qubits: Vec<&String> = Vec::new();
-    for gate in gates {
-        let (controls, target) = match gate {
-            Applied::Gate {
-                controls, target, ..
-            } => (controls, Some(std::slice::from_ref(target))),
-            Applied::Phase { controls, .. } => (controls, None),
-            Applied::TwoQubit {
-                controls,
-                qubits: pair,
-                ..
-            } => (controls, Some(pair.as_slice())),
-        };
-        for qubit in controls.iter().chain(target.into_iter().flatten()) {
-            if !qubits.contains(&qubit) {
-                qubits.push(qubit);
-            }
-        }
-    }
+    let qubits = get_qubits_of(gates);
     if qubits.len() > MAX_QUBITS {
         return Err(Refusal::TooManyQubits);
     }
     let unitary = get_unitary(gates, &qubits);
-    let (values, vectors) = diagonalise(&unitary).ok_or(Refusal::NotWorkedOut)?;
-    let powers: Vec<Complex64> = values
-        .iter()
-        .map(|value| {
-            // A phase of half a turn is pi, whichever side of it rounding left it on.
-            let angle = value.arg();
-            let angle = if angle < CLOSE - std::f64::consts::PI {
-                -angle
-            } else {
-                angle
-            };
-            Complex64::from_polar(1.0, angle * exponent)
-        })
-        .collect();
-    let size = unitary.len();
-    let mut power = vec![vec![ZERO; size]; size];
-    for (row, entries) in power.iter_mut().enumerate() {
-        for (column, entry) in entries.iter_mut().enumerate() {
-            *entry = (0..size)
-                .map(|index| vectors[row][index] * powers[index] * vectors[column][index].conj())
-                .sum();
-        }
-    }
+    let power = get_matrix_power(&unitary, exponent)?;
     if let [first, second] = qubits.as_slice() {
         let entry = |row: usize| std::array::from_fn(|column| power[row][column]);
         return Ok(vec![Applied::TwoQubit {
@@ -115,6 +75,61 @@ pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Result<Vec<Applied>
 pub(crate) fn get_gates_of(matrix: &TwoQubitMatrix, qubits: &[String; 2]) -> Vec<Applied> {
     let matrix = matrix.iter().map(|row| row.to_vec()).collect();
     get_gates(matrix, &[&qubits[0], &qubits[1]])
+}
+
+/// The qubits that gates are on, their controls among them, each once, in the order they are
+/// first named.
+fn get_qubits_of(gates: &[Applied]) -> Vec<&String> {
+    let mut qubits: Vec<&String> = Vec::new();
+    for gate in gates {
+        let (controls, targets) = match gate {
+            Applied::Gate {
+                controls, target, ..
+            } => (controls, std::slice::from_ref(target)),
+            Applied::Phase { controls, .. } => (controls, [].as_slice()),
+            Applied::TwoQubit {
+                controls,
+                qubits: pair,
+                ..
+            } => (controls, pair.as_slice()),
+        };
+        for qubit in controls.iter().chain(targets) {
+            if !qubits.contains(&qubit) {
+                qubits.push(qubit);
+            }
+        }
+    }
+    qubits
+}
+
+/// The principal power of a unitary: the one with the same eigenvectors and each eigenvalue
+/// to the power.
+fn get_matrix_power(unitary: &Unitary, exponent: f64) -> Result<Unitary, Refusal> {
+    let (values, vectors) = diagonalise(unitary).ok_or(Refusal::NotWorkedOut)?;
+    let powers: Vec<Complex64> = values
+        .iter()
+        .map(|value| get_eigenvalue_power(*value, exponent))
+        .collect();
+    let size = unitary.len();
+    let mut power = vec![vec![ZERO; size]; size];
+    for (row, entries) in power.iter_mut().enumerate() {
+        for (column, entry) in entries.iter_mut().enumerate() {
+            *entry = (0..size)
+                .map(|index| vectors[row][index] * powers[index] * vectors[column][index].conj())
+                .sum();
+        }
+    }
+    Ok(power)
+}
+
+/// An eigenvalue of a unitary to the power, with its phase taken from -pi to pi.
+fn get_eigenvalue_power(value: Complex64, exponent: f64) -> Complex64 {
+    let mut angle = value.arg();
+    // A phase of half a turn is pi, whichever side of it rounding left it on.
+    if angle < CLOSE - std::f64::consts::PI {
+        angle = -angle;
+    }
+    Complex64::from_polar(1.0, angle * exponent)
 }
 
 fn get_identity(size: usize) -> Unitary {
@@ -137,27 +152,12 @@ fn get_unitary(gates: &[Applied], qubits: &[&String]) -> Unitary {
                 controls,
                 target,
             } => {
-                let matrix = basic.get_matrix();
-                let (mask, bit) = (controls.iter().map(get_bit).sum::<usize>(), get_bit(target));
-                for low in 0..unitary.len() {
-                    if low & bit != 0 || low & mask != mask {
-                        continue;
-                    }
-                    for column in 0..unitary.len() {
-                        let (zero, one) = (unitary[low][column], unitary[low | bit][column]);
-                        unitary[low][column] = matrix[0][0] * zero + matrix[0][1] * one;
-                        unitary[low | bit][column] = matrix[1][0] * zero + matrix[1][1] * one;
-                    }
-                }
+                let mask = controls.iter().map(get_bit).sum::<usize>();
+                apply_gate(&mut unitary, &basic.get_matrix(), mask, get_bit(target));
             }
             Applied::Phase { angle, controls } => {
                 let mask = controls.iter().map(get_bit).sum::<usize>();
-                let phase = Complex64::from_polar(1.0, *angle);
-                for (state, row) in unitary.iter_mut().enumerate() {
-                    if state & mask == mask {
-                        row.iter_mut().for_each(|entry| *entry *= phase);
-                    }
-                }
+                apply_phase(&mut unitary, *angle, mask);
             }
             Applied::TwoQubit {
                 matrix,
@@ -165,37 +165,80 @@ fn get_unitary(gates: &[Applied], qubits: &[&String]) -> Unitary {
                 qubits,
             } => {
                 let mask = controls.iter().map(get_bit).sum::<usize>();
-                let (first, second) = (get_bit(&qubits[0]), get_bit(&qubits[1]));
-                for low in 0..unitary.len() {
-                    if low & (first | second) != 0 || low & mask != mask {
-                        continue;
-                    }
-                    let rows = [low, low | first, low | second, low | first | second];
-                    for column in 0..unitary.len() {
-                        let before = rows.map(|row| unitary[row][column]);
-                        for (row, entries) in rows.iter().zip(matrix.iter()) {
-                            let terms = entries.iter().zip(&before);
-                            unitary[*row][column] = terms.map(|(a, b)| a * b).sum();
-                        }
-                    }
-                }
+                let bits = [get_bit(&qubits[0]), get_bit(&qubits[1])];
+                apply_two_qubit_gate(&mut unitary, matrix, mask, bits);
             }
         }
     }
     unitary
 }
 
-/// `lhs† · rhs · lhs`.
-fn get_in_basis(basis: &Unitary, matrix: &Unitary) -> Unitary {
-    let size = matrix.len();
-    let mut half = vec![vec![ZERO; size]; size];
-    for (row, entries) in half.iter_mut().enumerate() {
+/// Follows a unitary with a gate on the qubit of `bit` that is done in the states that have
+/// all the bits of `mask`.
+fn apply_gate(unitary: &mut Unitary, matrix: &Matrix, mask: usize, bit: usize) {
+    for low in 0..unitary.len() {
+        if low & bit != 0 || low & mask != mask {
+            continue;
+        }
+        for column in 0..unitary.len() {
+            let (zero, one) = (unitary[low][column], unitary[low | bit][column]);
+            unitary[low][column] = matrix[0][0] * zero + matrix[0][1] * one;
+            unitary[low | bit][column] = matrix[1][0] * zero + matrix[1][1] * one;
+        }
+    }
+}
+
+/// Follows a unitary with a phase that is given to the states that have all the bits of `mask`.
+fn apply_phase(unitary: &mut Unitary, angle: f64, mask: usize) {
+    let phase = Complex64::from_polar(1.0, angle);
+    for (state, row) in unitary.iter_mut().enumerate() {
+        if state & mask == mask {
+            row.iter_mut().for_each(|entry| *entry *= phase);
+        }
+    }
+}
+
+/// Follows a unitary with a matrix on the qubits of two bits that is done in the states that
+/// have all the bits of `mask`.
+fn apply_two_qubit_gate(
+    unitary: &mut Unitary,
+    matrix: &TwoQubitMatrix,
+    mask: usize,
+    [first, second]: [usize; 2],
+) {
+    for low in 0..unitary.len() {
+        if low & (first | second) != 0 || low & mask != mask {
+            continue;
+        }
+        let rows = [low, low | first, low | second, low | first | second];
+        for column in 0..unitary.len() {
+            let before = rows.map(|row| unitary[row][column]);
+            for (row, entries) in rows.iter().zip(matrix.iter()) {
+                let terms = entries.iter().zip(&before);
+                unitary[*row][column] = terms.map(|(a, b)| a * b).sum();
+            }
+        }
+    }
+}
+
+/// `lhs · rhs`.
+fn get_product(lhs: &Unitary, rhs: &Unitary) -> Unitary {
+    let size = lhs.len();
+    let mut product = vec![vec![ZERO; size]; size];
+    for (row, entries) in product.iter_mut().enumerate() {
         for (column, entry) in entries.iter_mut().enumerate() {
             *entry = (0..size)
-                .map(|index| matrix[row][index] * basis[index][column])
+                .map(|index| lhs[row][index] * rhs[index][column])
                 .sum();
         }
     }
+    product
+}
+
+/// `lhs† · rhs · lhs`.
+fn get_in_basis(basis: &Unitary, matrix: &Unitary) -> Unitary {
+    let size = matrix.len();
+    let half = get_product(matrix, basis);
     let mut result = vec![vec![ZERO; size]; size];
     for (row, entries) in result.iter_mut().enumerate() {
         for (column, entry) in entries.iter_mut().enumerate() {
@@ -214,15 +257,7 @@ fn diagonalise(unitary: &Unitary) -> Option<(Vec<Complex64>, Unitary)> {
     // A unitary is `a + i b` for two matrices that are their own conjugate transposes and
     // that have the same eigenvectors. Those of `a` are found first, and where it has an
     // eigenvalue more than once, those of `b` among them.
-    let mut real = vec![vec![ZERO; size]; size];
-    let mut imaginary = vec![vec![ZERO; size]; size];
-    for row in 0..size {
-        for column in 0..size {
-            let (entry, other) = (unitary[row][column], unitary[column][row].conj());
-            real[row][column] = (entry + other) / 2.0;
-            imaginary[row][column] = (entry - other) / Complex64::new(0.0, 2.0);
-        }
-    }
+    let (mut real, imaginary) = get_hermitian_parts(unitary);
     let first = make_diagonal(&mut real);
     let mut rest = get_in_basis(&first, &imaginary);
     for row in 0..size {
@@ -234,17 +269,30 @@ fn diagonalise(unitary: &Unitary) -> Option<(Vec<Complex64>, Unitary)> {
         }
     }
     let second = make_diagonal(&mut rest);
-    let mut vectors = vec![vec![ZERO; size]; size];
-    for (row, entries) in vectors.iter_mut().enumerate() {
-        for (column, entry) in entries.iter_mut().enumerate() {
-            *entry = (0..size)
-                .map(|index| first[row][index] * second[index][column])
-                .sum();
+    let vectors = get_product(&first, &second);
+    let values = get_diagonal(&get_in_basis(&vectors, unitary))?;
+    Some((values, vectors))
+}
+
+/// The `a` and `b` of a matrix `a + i b`, each its own conjugate transpose.
+fn get_hermitian_parts(matrix: &Unitary) -> (Unitary, Unitary) {
+    let size = matrix.len();
+    let mut real = vec![vec![ZERO; size]; size];
+    let mut imaginary = vec![vec![ZERO; size]; size];
+    for row in 0..size {
+        for column in 0..size {
+            let (entry, other) = (matrix[row][column], matrix[column][row].conj());
+            real[row][column] = (entry + other) / 2.0;
+            imaginary[row][column] = (entry - other) / Complex64::new(0.0, 2.0);
         }
     }
-    let diagonal = get_in_basis(&vectors, unitary);
-    let mut values = Vec::with_capacity(size);
-    for (row, entries) in diagonal.iter().enumerate() {
+    (real, imaginary)
+}
+
+/// The diagonal of a matrix that is a diagonal one with entries of size 1; none for another.
+fn get_diagonal(matrix: &Unitary) -> Option<Vec<Complex64>> {
+    let mut diagonal = Vec::with_capacity(matrix.len());
+    for (row, entries) in matrix.iter().enumerate() {
         for (column, entry) in entries.iter().enumerate() {
             if row != column && entry.norm() > CLOSE {
                 return None;
@@ -253,9 +301,9 @@ fn diagonalise(unitary: &Unitary) -> Option<(Vec<Complex64>, Unitary)> {
         if (entries[row].norm() - 1.0).abs() > CLOSE {
             return None;
         }
-        values.push(entries[row]);
+        diagonal.push(entries[row]);
     }
-    Some((values, vectors))
+    Some(diagonal)
 }
 
 /// The state at a position of the order in which each state differs from the one before it
@@ -269,68 +317,15 @@ fn get_state(position: usize) -> usize {
 /// A unitary that is diagonal is done first; then, last first, the turns of two states that
 /// make the matrix diagonal, each undone. Two states that are turned differ in one qubit.
 fn get_gates(matrix: Unitary, qubits: &[&String]) -> Vec<Applied> {
-    let size = matrix.len();
-    let mut ordered = vec![vec![ZERO; size]; size];
-    for (row, entries) in ordered.iter_mut().enumerate() {
-        for (column, entry) in entries.iter_mut().enumerate() {
-            *entry = matrix[get_state(row)][get_state(column)];
-        }
-    }
-    // Each turn is of a position and the one after it.
-    let mut turns: Vec<(usize, Matrix)> = Vec::new();
-    for column in 0..size.saturating_sub(1) {
-        for row in (column + 1..size).rev() {
-            let (above, below) = (ordered[row - 1][column], ordered[row][column]);
-            if below.norm() < NOTHING {
-                continue;
-            }
-            let length = above.norm().hypot(below.norm());
-            let turn = [
-                [above.conj() / length, below.conj() / length],
-                [below / length, -above / length],
-            ];
-            for index in 0..size {
-                let (x, y) = (ordered[row - 1][index], ordered[row][index]);
-                ordered[row - 1][index] = turn[0][0] * x + turn[0][1] * y;
-                ordered[row][index] = turn[1][0] * x + turn[1][1] * y;
-            }
-            turns.push((row - 1, turn));
-        }
-    }
-    let mut steps: Vec<(usize, Matrix)> = Vec::new();
-    for position in (0..size).step_by(2) {
-        let phases = [
-            [ordered[position][position], ZERO],
-            [ZERO, ordered[position + 1][position + 1]],
-        ];
-        steps.push((position, phases));
-    }
-    let undone = turns.into_iter().rev().map(|(position, turn)| {
-        let inverse = [
-            [turn[0][0].conj(), turn[1][0].conj()],
-            [turn[0][1].conj(), turn[1][1].conj()],
-        ];
-        (position, inverse)
-    });
-    steps.extend(undone);
+    let mut ordered = reorder_by_state(&matrix);
+    let turns = make_diagonal_by_turns(&mut ordered);
+    let steps = get_steps(&ordered, turns);
 
     let mut gates = Vec::new();
     // The qubits that are flipped by now, so that a control that is 0 is one that is 1.
     let mut is_flipped = vec![false; qubits.len()];
-    let mut set_flip = |index: usize, wanted: bool, gates: &mut Vec<Applied>| {
-        if is_flipped[index] != wanted {
-            is_flipped[index] = wanted;
-            gates.push(get_gate(Basic::new("x", &[]), Vec::new(), qubits[index]));
-        }
-    };
     for (position, step) in steps {
-        let is_identity = (0..2).all(|row| {
-            (0..2).all(|column| {
-                let expected = if row == column { ONE } else { ZERO };
-                (step[row][column] - expected).norm() < NOTHING
-            })
-        });
-        if is_identity {
+        if is_identity(&step) {
             continue;
         }
         let (state, other) = (get_state(position), get_state(position + 1));
@@ -344,17 +339,102 @@ fn get_gates(matrix: Unitary, qubits: &[&String]) -> Vec<Applied> {
         let mut controls = Vec::new();
         for (index, qubit) in qubits.iter().enumerate() {
             let is_zero = index != target && state >> index & 1 == 0;
-            set_flip(index, is_zero, &mut gates);
+            if is_flipped[index] != is_zero {
+                is_flipped[index] = is_zero;
+                gates.push(get_flip(qubit));
+            }
             if index != target {
                 controls.push((*qubit).clone());
             }
         }
         gates.push(get_gate(Basic::Matrix(step), controls, qubits[target]));
     }
-    for index in 0..qubits.len() {
-        set_flip(index, false, &mut gates);
+    for (qubit, is_flipped) in qubits.iter().zip(is_flipped) {
+        if is_flipped {
+            gates.push(get_flip(qubit));
+        }
     }
     gates
+}
+
+/// A matrix with its rows and columns in the order of [`get_state`].
+fn reorder_by_state(matrix: &Unitary) -> Unitary {
+    let size = matrix.len();
+    let mut ordered = vec![vec![ZERO; size]; size];
+    for (row, entries) in ordered.iter_mut().enumerate() {
+        for (column, entry) in entries.iter_mut().enumerate() {
+            *entry = matrix[get_state(row)][get_state(column)];
+        }
+    }
+    ordered
+}
+
+/// Makes a unitary diagonal by turns of two states that follow one another, and gives the
+/// turns, each with the position of the first of its two.
+fn make_diagonal_by_turns(matrix: &mut Unitary) -> Vec<(usize, Matrix)> {
+    let size = matrix.len();
+    let mut turns: Vec<(usize, Matrix)> = Vec::new();
+    for column in 0..size.saturating_sub(1) {
+        for row in (column + 1..size).rev() {
+            let (above, below) = (matrix[row - 1][column], matrix[row][column]);
+            if below.norm() < NOTHING {
+                continue;
+            }
+            let length = above.norm().hypot(below.norm());
+            let turn = [
+                [above.conj() / length, below.conj() / length],
+                [below / length, -above / length],
+            ];
+            for index in 0..size {
+                let (x, y) = (matrix[row - 1][index], matrix[row][index]);
+                matrix[row - 1][index] = turn[0][0] * x + turn[0][1] * y;
+                matrix[row][index] = turn[1][0] * x + turn[1][1] * y;
+            }
+            turns.push((row - 1, turn));
+        }
+    }
+    turns
+}
+
+/// What the gates do in turn: the diagonal that is left, two states at a time, and then each
+/// turn undone, last first.
+fn get_steps(diagonal: &Unitary, turns: Vec<(usize, Matrix)>) -> Vec<(usize, Matrix)> {
+    let mut steps: Vec<(usize, Matrix)> = Vec::new();
+    for position in (0..diagonal.len()).step_by(2) {
+        let phases = [
+            [diagonal[position][position], ZERO],
+            [ZERO, diagonal[position + 1][position + 1]],
+        ];
+        steps.push((position, phases));
+    }
+    for (position, turn) in turns.into_iter().rev() {
+        let inverse = [
+            [turn[0][0].conj(), turn[1][0].conj()],
+            [turn[0][1].conj(), turn[1][1].conj()],
+        ];
+        steps.push((position, inverse));
+    }
+    steps
+}
+
+/// Whether a matrix does nothing.
+fn is_identity(matrix: &Matrix) -> bool {
+    for (row, entries) in matrix.iter().enumerate() {
+        for (column, entry) in entries.iter().enumerate() {
+            let expected = if row == column { ONE } else { ZERO };
+            // Asked this way round, a NaN is not the identity.
+            let is_close = (entry - expected).norm() < NOTHING;
+            if !is_close {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// An `x` on a qubit.
+fn get_flip(qubit: &str) -> Applied {
+    get_gate(Basic::new("x", &[]), Vec::new(), qubit)
 }
 
 fn get_gate(basic: Basic, controls: Vec<String>, target: &str) -> Applied {
