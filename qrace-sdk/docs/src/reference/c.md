@@ -83,10 +83,11 @@ c: 2/═══════════╩══╩═
 The rules are [rfqontrol's](https://github.com/chalmersnextlabs/rfqontrol), so that one generator of wrappers
 reads both libraries.
 
-- **Every function that can fail returns an `AlqStatus`.** `ALQ_OK` is 0. On anything else, `alq_last_error_message()` is the
-  reason: the kind of the failure, its line and column if it is in a program, and what is wrong.
-  `alq_last_error_line()` and `alq_last_error_column()` are where in the text of a program the failure is,
-  from 1, or 0 if it is at no place in one. The kind of a failure is the status its call returned.
+- **Every function that can fail returns an `AlqStatus`.** `ALQ_OK` is 0. On anything else,
+  `alq_last_error_message()` is the reason: the kind of the failure, its line and column if it is in a program,
+  and what is wrong. `alq_last_error_line()` and `alq_last_error_column()` are where in the text of a program
+  the failure is, from 1, or 0 if it is at no place in one. The kind of a failure is the status its call
+  returned.
 - **The last error is the calling thread's.** Read it on the thread that made the failing call. The library
   owns the message, which is valid until that thread's next call that fails.
 - **The result is the last argument**: a pointer to where it is written.
@@ -97,8 +98,11 @@ reads both libraries.
   takes null for the ones it has unless told otherwise. An option added later is one more function, so a
   program written before it goes on working.
 - **Free what the library gives.** A handle is yours to free with the `_free` of its type, and a `char **`
-  output with `alq_free_string`. Both accept null. On a failure, the output is set to null, so there is
-  nothing to free.
+  output with `alq_free_string`. Both accept null.
+- **A text is freed as it was given.** Do not shorten it by writing a zero byte into it before
+  `alq_free_string`: the library frees as many bytes as it gave.
+- **On a failure, a handle or a `char **` output is set to null**, so there is nothing to free. An output that
+  is a number or a struct, such as a `size_t` or an `AlqRegister`, is left as it was.
 - **An array comes with its count**: `qubits` with `qubit_count`, and `amplitudes` with `amplitude_count`. An
   array of none may be null.
 - **A struct points into its handle.** The name of an `AlqRegister` is the circuit's, the key of an `AlqCount`
@@ -107,7 +111,8 @@ reads both libraries.
   with a zero byte.
 - **One thread at a time per handle.** Different handles may be used from different threads.
 - **Calls block.** A long simulation is the caller's to put on a thread.
-- **No panic leaves the library.** A fault of its own is `ALQ_INTERNAL_ERROR`.
+- **No panic leaves the library.** A fault of its own is `ALQ_INTERNAL_ERROR`. A handle the call was changing
+  may then be half changed: free it, and use it for nothing else.
 
 ## Functions
 
