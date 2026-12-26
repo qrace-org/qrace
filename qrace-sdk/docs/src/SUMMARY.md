@@ -8,6 +8,7 @@
 - [Roadmap](roadmap.md)
 - [Reference]()
   - [Circuits](reference/circuit.md)
+  - [Ready-made circuits](reference/algorithms.md)
   - [What a program comes to](reference/evaluation.md)
   - [Simulating](reference/simulator.md)
   - [Observables](reference/observables.md)

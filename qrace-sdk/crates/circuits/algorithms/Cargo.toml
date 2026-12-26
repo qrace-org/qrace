@@ -1,0 +1,13 @@
+[package]
+name = "alqontrol-algorithms"
+description = "Ready-made quantum circuits: the Fourier transform and phase estimation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+alqontrol-circuit.workspace = true
+rfqontrol-error.workspace = true
+
+[lints]
+workspace = true

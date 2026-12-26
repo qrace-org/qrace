@@ -9,6 +9,7 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 alqontrol = { path = "crates/interface/rust", version = "2026.12.0" }
+alqontrol-algorithms = { path = "crates/circuits/algorithms", version = "2026.12.0" }
 alqontrol-circuit = { path = "crates/circuits/circuit", version = "2026.12.0" }
 alqontrol-diagram = { path = "crates/drawing/diagram", version = "2026.12.0" }
 alqontrol-evaluator = { path = "crates/circuits/evaluator", version = "2026.12.0" }

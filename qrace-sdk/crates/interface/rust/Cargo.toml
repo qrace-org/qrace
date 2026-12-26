@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+alqontrol-algorithms.workspace = true
 alqontrol-circuit.workspace = true
 alqontrol-diagram.workspace = true
 alqontrol-evaluator.workspace = true

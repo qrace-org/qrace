@@ -6,6 +6,7 @@ version = 4
 name = "alqontrol"
 version = "2026.12.0"
 dependencies = [
+ "alqontrol-algorithms",
  "alqontrol-circuit",
  "alqontrol-diagram",
  "alqontrol-evaluator",
@@ -17,6 +18,14 @@ dependencies = [
  "rfqontrol-error",
  "rfqontrol-qasm",
  "rfqontrol-twin",
+]
+
+[[package]]
+name = "alqontrol-algorithms"
+version = "2026.12.0"
+dependencies = [
+ "alqontrol-circuit",
+ "rfqontrol-error",
 ]
 
 [[package]]

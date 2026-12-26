@@ -78,6 +78,7 @@ the tree. A crate is added by the prototype that needs it, not before.
 | Task | Where |
 | --- | --- |
 | A method of a circuit | `crates/circuits/circuit` |
+| A ready-made circuit | `crates/circuits/algorithms` |
 | What a statement of OpenQASM does when it runs | `crates/circuits/evaluator` |
 | How a gate changes a state, or a kind of noise | `crates/simulation/simulator` |
 | A pass that rewrites a circuit for a device | `crates/compiler/transpiler` |

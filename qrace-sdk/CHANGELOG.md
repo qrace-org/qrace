@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `qft` and `phase_estimation` give the circuits of the Fourier transform and of phase estimation. Each
+  was written gate by gate before.
 - `alqontrol`: a circuit with an `if` or a `switch` on what it measures is drawn, as text and as SVG, with its
   condition and both sides. It was `Unsupported` before.
 - `bindings/javascript`: a package for Node, with types for TypeScript, that builds, draws and simulates circuits
