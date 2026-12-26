@@ -19,6 +19,7 @@
   - [Go](reference/go.md)
   - [JavaScript and TypeScript](reference/javascript.md)
   - [C#](reference/csharp.md)
+  - [Java](reference/java.md)
   - [C ABI](reference/c-abi.md)
   - [Wrapper generator](reference/bindgen.md)
 - [Contributing](CONTRIBUTING.md)

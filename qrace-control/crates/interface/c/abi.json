@@ -14,7 +14,7 @@
   },
   "error_classes": {
     "csharp": "Rfqontrol.RfqontrolException",
-    "java": null,
+    "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#LibraryError"
   },
   "free_text": "rfq_free_string",

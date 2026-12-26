@@ -2035,7 +2035,7 @@ public final class RfqApi {
         long line = Integer.toUnsignedLong(Native.rfq_last_error_line());
         long column = Integer.toUnsignedLong(Native.rfq_last_error_column());
         String detail = Memory.readText(Native.rfq_last_error_detail());
-        throw new RfqException(RfqStatus.of(status), message == null ? "" : message, line, column, detail);
+        throw new rfqontrol.RfqontrolException(RfqStatus.of(status), message == null ? "" : message, line, column, detail);
     }
 
     private static String takeText(MemorySegment text) {

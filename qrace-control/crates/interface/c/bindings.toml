@@ -55,4 +55,5 @@ RfqAcquisitionSpec = ["index"]
 # The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
 [errors]
 csharp = "Rfqontrol.RfqontrolException"
+java = "rfqontrol.RfqontrolException"
 javascript = "../../dist/errors.js#LibraryError"

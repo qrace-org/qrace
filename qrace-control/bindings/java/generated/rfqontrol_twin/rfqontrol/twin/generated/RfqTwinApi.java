@@ -193,7 +193,7 @@ public final class RfqTwinApi {
         long line = 0;
         long column = 0;
         String detail = null;
-        throw new RfqTwinException(RfqTwinStatus.of(status), message == null ? "" : message, line, column, detail);
+        throw new rfqontrol.RfqontrolException(RfqTwinStatus.of(status), message == null ? "" : message, line, column, detail);
     }
 
     private static String takeText(MemorySegment text) {

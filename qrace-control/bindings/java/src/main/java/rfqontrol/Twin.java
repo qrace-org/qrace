@@ -1,0 +1,86 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+package rfqontrol;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import rfqontrol.twin.generated.RfqTwin;
+import rfqontrol.twin.generated.RfqTwinAddresses;
+import rfqontrol.twin.generated.RfqTwinApi;
+import rfqontrol.twin.generated.RfqTwinCluster;
+import rfqontrol.twin.generated.RfqTwinModule;
+import rfqontrol.twin.generated.RfqTwinModuleType;
+import rfqontrol.twin.generated.RfqTwinOptions;
+import rfqontrol.twin.generated.RfqTwinRack;
+
+/**
+ * A chip behind an emulated cluster and SPI racks, to run programs on without hardware. Its instruments are
+ * connected to as real ones are. {@link #close} stops it, and so does Java once nothing holds it any more:
+ * keep it for as long as clusters connect to it.
+ */
+public final class Twin implements AutoCloseable {
+    private final RfqTwin handle;
+    private final String clusterAddress;
+    private final Map<String, String> rackAddresses;
+
+    private Twin(RfqTwin handle) {
+        this.handle = handle;
+        RfqTwinAddresses addresses = RfqTwinApi.getAddresses(handle);
+        clusterAddress = addresses.cluster();
+        Map<String, String> racks = new TreeMap<>();
+        for (RfqTwinRack rack : addresses.racks()) {
+            racks.put(rack.name(), rack.address());
+        }
+        rackAddresses = Collections.unmodifiableMap(racks);
+    }
+
+    /** Starts a chip behind the instruments that the wiring names. */
+    public static Twin start(Chip chip, Wiring wiring) {
+        return start(chip, wiring, new TwinOptions());
+    }
+
+    /** Starts a chip behind the instruments that the wiring names, with options of its own. */
+    public static Twin start(Chip chip, Wiring wiring, TwinOptions options) {
+        Objects.requireNonNull(chip, "chip");
+        Objects.requireNonNull(wiring, "wiring");
+        Objects.requireNonNull(options, "options");
+        return new Twin(RfqTwinApi.start(chip.getHandle(), wiring.getHandle(), toLayer(options)));
+    }
+
+    /** Where the cluster listens, for {@link Cluster#connect(String)}. */
+    public String clusterAddress() {
+        return clusterAddress;
+    }
+
+    /** Where each SPI rack listens, by its name. */
+    public Map<String, String> rackAddresses() {
+        return rackAddresses;
+    }
+
+    /** Stops the twin: its instruments take no more connections. */
+    @Override
+    public void close() {
+        handle.close();
+    }
+
+    /** The options as the generated layer takes them. */
+    private static RfqTwinOptions toLayer(TwinOptions options) {
+        RfqTwinModule[] modules = options.modules().entrySet().stream()
+            .map(module -> new RfqTwinModule(module.getKey(), RfqTwinModuleType.valueOf(module.getValue().name())))
+            .toArray(RfqTwinModule[]::new);
+        return new RfqTwinOptions(
+            options.cluster(), options.port(), options.seed(), modules, null, new RfqTwinCluster[0]);
+    }
+}

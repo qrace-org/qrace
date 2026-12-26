@@ -43,14 +43,13 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 
 The [wrapper generator](reference/bindgen.md) writes the low layer of C#, Java, and JavaScript with TypeScript
 from the C ABI of rfqontrol and of the twin. A low layer is the C ABI in the language, not what a user of the
-language is meant to call. [JavaScript](reference/javascript.md) and [C#](reference/csharp.md) have a wrapper over it,
-which compiles a program, runs it on a cluster and starts a twin.
+language is meant to call. [JavaScript](reference/javascript.md), [C#](reference/csharp.md) and
+[Java](reference/java.md) have a wrapper over it, which compiles a program, runs it on a cluster and starts a twin.
 
-- Write by hand, over the low layer of Java, the wrapper in the language's own idiom, as those of the other
-  languages are.
-- Hide the generated layer of the C# package: every class of it is public, though no user is meant to call one.
-- In JavaScript and C#, what the Python wrapper has besides: schedules built in code, sequencers run one by one, SPI
-  racks, the outputs of a program and the bits of a register joined, a chip made of values, and a twin of
+- Hide the generated layer of the C# package, and of the Java package where it is not used as a module: every class
+  of it is public, though no user is meant to call one.
+- In all three, what the Python wrapper has besides: schedules built in code, sequencers run one by one, SPI racks,
+  the outputs of a program and the bits of a register joined, a chip made of values, and a twin of
   several clusters.
 - Package each: NuGet, Maven and npm, with the library or the addon built for each system, so that a user
   installs a package and builds nothing. The npm package holds the addons of the system it is built on.

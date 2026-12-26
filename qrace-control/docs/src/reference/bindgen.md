@@ -285,8 +285,9 @@ own. The package is `<name>.generated`, in the folders of that name: `rfqontrol.
 `rfqontrol.twin.generated`. `Native` holds the library and a method for each function as C
 declares it; over it there is a record for each struct, which reads and writes itself at the
 offsets C has its fields at, an enum for each enum, a class for each handle, and `<Prefix>Api`
-with a static method for each function, which throw `<Prefix>Exception`. A handle is
-`AutoCloseable`, so `try` closes it, and a `Cleaner` frees one nobody closed.
+with a static method for each function, which throw `<Prefix>Exception`, or
+[the error of the wrapper](#the-error-of-a-wrapper). A handle is `AutoCloseable`, so `try` closes it,
+and a `Cleaner` frees one nobody closed.
 
 Java has no unsigned numbers, so a `uint8_t` or `uint16_t` is an `int` and a `uint32_t` a `long`,
 and a value that does not fit is refused; a `uint64_t` or `size_t` is a `long`. A record holds its
@@ -295,18 +296,18 @@ arrays as arrays, so two records with equal arrays are not `equals`.
 ```java
 try (RfqSchedule schedule = RfqApi.convertToSchedule(program, null)) {
     RfqApi.qasmParse("qubit q;\n\n  ¤");
-} catch (RfqException error) {
-    System.out.println(error.kind() + " at " + error.line() + ":" + error.column());
+} catch (RfqontrolException error) {
+    System.out.println(error.getKind() + " at " + error.getLine() + ":" + error.getColumn());
 }
 ```
 
 The library is the one of its name that the system finds, or the file the system property
 `<name>.library` names: `-Drfqontrol.library=/opt/lib/librfqontrol_ffi.so`. Java asks that
-native access be allowed, with `--enable-native-access`. Its test is `bindings/java/tests`, which
-compiles the layer with every warning an error:
+native access be allowed, with `--enable-native-access`. Its test is `LayerTests.java` among those of
+[the package](./java.md), which compile the layer with every warning an error:
 
 ```sh
-tools/toolchains/image.sh run bindings/java/tests/run.sh
+tools/toolchains/image.sh run sh -c 'cd bindings/java && scripts/build-libraries.sh && ./gradlew test'
 ```
 
 ### JavaScript and TypeScript
