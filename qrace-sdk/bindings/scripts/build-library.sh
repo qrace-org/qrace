@@ -50,4 +50,6 @@ export CARGO_ENCODED_RUSTFLAGS="${given_flags:+$given_flags$separator}\
 cargo rustc --release --locked --package "$crate" --lib --crate-type cdylib \
     --manifest-path "$repository_dir/Cargo.toml" -- "$@"
 mkdir -p "$(dirname "$library_file")"
+# macOS kills a program that loads a library written over one it knew: it is a new file each time.
+rm -f "$library_file"
 cp "${CARGO_TARGET_DIR:-$repository_dir/target}/release/$built_name" "$library_file"
