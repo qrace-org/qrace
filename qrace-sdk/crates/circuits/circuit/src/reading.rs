@@ -17,7 +17,8 @@ use std::path::Path;
 use rfqontrol_error::{Error, ErrorKind, Position, Result};
 use rfqontrol_qasm::ast::{Program, Statement, StatementKind};
 
-use crate::qasm2::{convert_qasm2, declares_version_2};
+use crate::qasm2::{convert, declares_version_2};
+use crate::sources::Sources;
 
 /// The gates of this file are built in, so it is not looked for.
 const STANDARD_LIBRARY: &str = "stdgates.inc";
@@ -26,24 +27,41 @@ const MAX_INCLUDE_DEPTH: usize = 16;
 
 /// The syntax tree of a program in OpenQASM 3, or in OpenQASM 2, which is converted first.
 pub fn parse_qasm(text: &str) -> Result<Program> {
-    if declares_version_2(text) {
-        return rfqontrol_qasm::parse(&convert_qasm2(text)?);
+    let (program, _sources) = parse_with_sources(text)?;
+    Ok(program)
+}
+
+/// The syntax tree of a program, and what is needed to place a mistake found in it later.
+pub(crate) fn parse_with_sources(text: &str) -> Result<(Program, Sources)> {
+    if !declares_version_2(text) {
+        return Ok((rfqontrol_qasm::parse(text)?, Sources::of_text(text)));
     }
-    rfqontrol_qasm::parse(text)
+    let (converted, rewrites) = convert(text)?;
+    let sources = Sources::of_converted(text, rewrites);
+    let program = rfqontrol_qasm::parse(&converted).map_err(|error| sources.place(error))?;
+    check_includes_no_file(&program).map_err(|error| sources.place(error))?;
+    Ok((program, sources))
 }
 
 /// The program of a file, with the statements of each file it includes in place of the
 /// `include`. An included file is looked for beside the file that includes it.
-pub(crate) fn read_program(path: &Path) -> Result<Program> {
-    let mut program = parse_file(path)?;
-    program.statements = include_files(program.statements, path, 0)?;
-    Ok(program)
+pub(crate) fn read_program(path: &Path) -> Result<(Program, Sources)> {
+    let text = read_text(path)?;
+    let (mut program, mut sources) = parse_with_sources(&text)?;
+    program.statements = include_files(program.statements, path, None, 0, &mut sources)?;
+    Ok((program, sources))
 }
 
+/// Statements with those of each included file in place of its `include`.
+///
+/// `outer_include` is where the program's own file includes the file these statements are
+/// of. None for the statements of the program's own file.
 fn include_files(
     statements: Vec<Statement>,
     includer: &Path,
+    outer_include: Option<Position>,
     depth: usize,
+    sources: &mut Sources,
 ) -> Result<Vec<Statement>> {
     let mut with_included = Vec::with_capacity(statements.len());
     for statement in statements {
@@ -51,9 +69,11 @@ fn include_files(
             with_included.push(statement);
             continue;
         };
-        let included = read_included(filename, includer, depth);
-        let included = included.map_err(|error| place_at_include(error, &statement, filename))?;
-        with_included.extend(included);
+        let include = outer_include.unwrap_or(get_position(&statement));
+        match read_included(filename, includer, include, depth, sources) {
+            Ok(included) => with_included.extend(included),
+            Err(error) => return Err(place_in_included(error, filename, include, sources)),
+        }
     }
     Ok(with_included)
 }
@@ -66,7 +86,13 @@ fn get_included_file(statement: &Statement) -> Option<&str> {
     }
 }
 
-fn read_included(filename: &str, includer: &Path, depth: usize) -> Result<Vec<Statement>> {
+fn read_included(
+    filename: &str,
+    includer: &Path,
+    include: Position,
+    depth: usize,
+    sources: &mut Sources,
+) -> Result<Vec<Statement>> {
     if depth == MAX_INCLUDE_DEPTH {
         let message = format!(
             "files include files more than {MAX_INCLUDE_DEPTH} deep: one of them may include itself"
@@ -75,13 +101,15 @@ fn read_included(filename: &str, includer: &Path, depth: usize) -> Result<Vec<St
     }
     // `with_file_name` is the path of a file of this name in the same folder.
     let path = includer.with_file_name(filename);
-    let program = parse_file(&path)?;
-    include_files(program.statements, &path, depth + 1)
+    let text = read_text(&path)?;
+    let first_line = sources.add_included(filename, &text, include);
+    let program = rfqontrol_qasm::parse(&start_on_line(&text, first_line))?;
+    include_files(program.statements, &path, Some(include), depth + 1, sources)
 }
 
-fn parse_file(path: &Path) -> Result<Program> {
+fn read_text(path: &Path) -> Result<String> {
     match std::fs::read_to_string(path) {
-        Ok(text) => parse_qasm(&text),
+        Ok(text) => Ok(text),
         Err(error) => {
             let message = format!("the file {} cannot be read: {error}", path.display());
             Err(Error::new(ErrorKind::InvalidInput, message))
@@ -89,18 +117,42 @@ fn parse_file(path: &Path) -> Result<Program> {
     }
 }
 
-/// An error from an included file, as one at the `include` that names the file: the message
-/// says where in the included file it is.
-fn place_at_include(error: Error, include: &Statement, filename: &str) -> Error {
-    let place = match error.position {
-        Some(position) => format!(", line {}, column {}", position.line, position.column),
-        None => String::new(),
-    };
-    let message = format!("in \"{filename}\"{place}: {}", error.message);
-    // A span counts columns from 0, and a position from 1.
-    let position = Position {
-        line: include.span.start_line,
-        column: include.span.start_column + 1,
-    };
-    Error::at(error.kind, position, message)
+/// A text after empty lines, so that its first line is read as the line of that number.
+fn start_on_line(text: &str, first_line: u32) -> String {
+    let empty_lines = "\n".repeat(first_line as usize - 1);
+    empty_lines + text
+}
+
+/// An error of reading an included file, as one at the `include` of the program's own file.
+/// One with a place is in the text of a file; one without is of the file as a whole, and of
+/// no file further in if it has been placed already.
+fn place_in_included(error: Error, filename: &str, include: Position, sources: &Sources) -> Error {
+    if error.position.is_some() {
+        return sources.place(error);
+    }
+    let message = format!("in \"{filename}\": {}", error.message);
+    Error::at(error.kind, include, message)
+}
+
+/// Refuses an OpenQASM 2 program that includes a file. Its `qelib1.inc` is `stdgates.inc` by
+/// now, and a file of its own would be read as OpenQASM 3, where `1/2` is 0.
+fn check_includes_no_file(program: &Program) -> Result<()> {
+    for statement in &program.statements {
+        if let Some(filename) = get_included_file(statement) {
+            let message = format!(
+                "an OpenQASM 2 program includes \"qelib1.inc\" only: \"{filename}\" is not read"
+            );
+            let position = get_position(statement);
+            return Err(Error::at(ErrorKind::Unsupported, position, message));
+        }
+    }
+    Ok(())
+}
+
+/// Where a statement starts. A span counts columns from 0, and a position from 1.
+fn get_position(statement: &Statement) -> Position {
+    Position {
+        line: statement.span.start_line,
+        column: statement.span.start_column + 1,
+    }
 }

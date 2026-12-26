@@ -23,9 +23,12 @@ use std::collections::BTreeSet;
 use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
 use crate::qasm2::tokens::{Token, TokenKind, get_tokens};
+use crate::sources::Rewrite;
 use crate::syntax;
 
 const VERSION_KEYWORD: &str = "OPENQASM";
+/// The version is the second token of a program: `OPENQASM 2.0`.
+const VERSION_INDEX: usize = 1;
 const NEW_VERSION: &str = "3.0";
 const OLD_LIBRARY: &str = "qelib1.inc";
 const NEW_LIBRARY: &str = "\"stdgates.inc\"";
@@ -96,6 +99,13 @@ pub(crate) fn declares_version_2(text: &str) -> bool {
 ///
 /// An `opaque` gate is refused: nothing says what it does.
 pub fn convert_qasm2(text: &str) -> Result<String> {
+    let (converted, _rewrites) = convert(text)?;
+    Ok(converted)
+}
+
+/// An OpenQASM 2 program as OpenQASM 3, with each word that was written otherwise: they say
+/// where a column of the new text was in the old.
+pub(crate) fn convert(text: &str) -> Result<(String, Vec<Rewrite>)> {
     let tokens = get_tokens(text);
     if !is_version_2(&tokens) {
         let message = "the program does not say that it is OpenQASM 2: OPENQASM 2.0;";
@@ -103,17 +113,19 @@ pub fn convert_qasm2(text: &str) -> Result<String> {
     }
     let converter = Converter::new(&tokens);
     let mut converted = String::with_capacity(text.len());
+    let mut rewrites = Vec::new();
     let mut copied_to = 0;
-    for index in 0..tokens.len() {
+    for (index, token) in tokens.iter().enumerate() {
         let Some(replacement) = converter.get_replacement(index)? else {
             continue;
         };
-        converted.push_str(&text[copied_to..tokens[index].start]);
+        converted.push_str(&text[copied_to..token.start]);
         converted.push_str(&replacement);
-        copied_to = tokens[index].end;
+        copied_to = token.end;
+        rewrites.push(get_rewrite(token, &replacement));
     }
     converted.push_str(&text[copied_to..]);
-    Ok(converted)
+    Ok((converted, rewrites))
 }
 
 /// What is known of a program before any of it is changed.
@@ -142,7 +154,7 @@ impl<'text> Converter<'text> {
     fn get_replacement(&self, index: usize) -> Result<Option<String>> {
         let token = &self.tokens[index];
         let replacement = match (token.kind, token.text) {
-            (TokenKind::Number, _) if index == 1 => Some(NEW_VERSION.to_owned()),
+            (TokenKind::Number, _) if index == VERSION_INDEX => Some(NEW_VERSION.to_owned()),
             (TokenKind::Number, digits) if self.is_in_angles[index] && is_whole(digits) => {
                 Some(format!("{digits}.0"))
             }
@@ -232,6 +244,19 @@ fn is_defined(tokens: &[Token], name: &str) -> bool {
     tokens
         .windows(2)
         .any(|pair| pair[0].text == "gate" && pair[1].text == name)
+}
+
+fn get_rewrite(token: &Token, replacement: &str) -> Rewrite {
+    Rewrite {
+        line: token.line,
+        column: token.column,
+        old_width: count_characters(token.text),
+        new_width: count_characters(replacement),
+    }
+}
+
+fn count_characters(text: &str) -> u32 {
+    u32::try_from(text.chars().count()).unwrap_or(u32::MAX)
 }
 
 fn is_whole(digits: &str) -> bool {

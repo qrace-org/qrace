@@ -216,6 +216,42 @@ fn a_file_a_program_includes_is_read_from_beside_it() {
 }
 
 #[test]
+fn a_mistake_in_an_included_file_is_told_with_the_file_and_the_place_in_it() {
+    let folder = make_folder("include-mistakes");
+    let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).unwrap();
+    write("nested.qasm", "include \"outer.inc\";\nqubit q;\nbad q;\n");
+    write("outer.inc", "\ninclude \"inner.inc\";\n");
+    write("inner.inc", "// A gate\ngate bad a { nothere a; }\n");
+    write(
+        "twice.qasm",
+        "include \"flip.inc\";\ninclude \"flip.inc\";\n",
+    );
+    write("flip.inc", "gate flip a { x a; }\n");
+    let nested = folder.join("nested.qasm");
+    let twice = folder.join("twice.qasm");
+    let (nested, twice) = (nested.to_str().unwrap(), twice.to_str().unwrap());
+
+    let found_when_run = run_alq(&["draw", nested]);
+    let defined_twice = run_alq(&["draw", twice]);
+    std::fs::remove_dir_all(&folder).unwrap();
+
+    assert_eq!(
+        get_stderr(&found_when_run),
+        format!(
+            "error: {nested}:1:1: in \"inner.inc\", line 2, column 14: \
+             there is no gate named 'nothere'\n"
+        )
+    );
+    assert_eq!(
+        get_stderr(&defined_twice),
+        format!(
+            "error: {twice}:2:1: in \"flip.inc\", line 1, column 6: \
+             the gate 'flip' is defined already\n"
+        )
+    );
+}
+
+#[test]
 fn run_prints_json_or_an_svg_histogram_when_asked() {
     let json = run_alq(&["run", BELL, "--shots", "1000", "--seed", "7", "--json"]);
     let svg = run_alq(&["run", BELL, "--shots", "1000", "--seed", "7", "--svg"]);

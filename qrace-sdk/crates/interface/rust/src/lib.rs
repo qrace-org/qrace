@@ -48,14 +48,14 @@ pub mod evaluator {
 ///
 /// What a loop or a gate definition of the program does is drawn gate by gate.
 pub fn draw(circuit: &QuantumCircuit, options: &DrawOptions) -> Result<String> {
-    let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
+    let evaluation = circuit.evaluate()?;
     Ok(alqontrol_diagram::draw(&evaluation, options))
 }
 
 /// A circuit as the text of an SVG file, for a page: one `<svg>` element that needs no other
 /// file, with in each column what [`draw`] has in it.
 pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String> {
-    let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
+    let evaluation = circuit.evaluate()?;
     Ok(alqontrol_diagram::draw_svg(&evaluation, options))
 }
 
@@ -66,6 +66,7 @@ pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String
 /// of two and measures both counts `01`.
 pub fn simulate(circuit: &QuantumCircuit, options: &SimulationOptions) -> Result<SimulationResult> {
     alqontrol_simulator::simulate(circuit.get_program(), options)
+        .map_err(|error| circuit.place_error(error))
 }
 
 /// The state a circuit that neither measures nor resets leaves, with exact gates: its
@@ -73,6 +74,7 @@ pub fn simulate(circuit: &QuantumCircuit, options: &SimulationOptions) -> Result
 /// measure of it.
 pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
     alqontrol_simulator::get_statevector(circuit.get_program())
+        .map_err(|error| circuit.place_error(error))
 }
 
 /// A program written the one way the library writes OpenQASM 3: a statement a line, blocks

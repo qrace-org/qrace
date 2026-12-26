@@ -26,6 +26,7 @@ prototypes grow into is in [the design](./design.md).
 - Noise that differs from qubit to qubit and from gate to gate, and an error on both qubits of a gate at once.
 - The simulator compared with Qiskit Aer on fixtures, which Python writes.
 - A `Statevector` with Qiskit's methods, in place of a list of amplitudes.
+- An OpenQASM 2 program that includes files of its own, each converted as the program is.
 - Comments kept by the parser and the printer, and `alq fmt --write` and `--check` with them.
 
 ## Prototype 3: JavaScript, C# and Java

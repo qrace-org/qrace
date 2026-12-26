@@ -31,6 +31,7 @@
 mod circuit;
 mod qasm2;
 mod reading;
+mod sources;
 mod syntax;
 
 pub use alqontrol_evaluator::Register;

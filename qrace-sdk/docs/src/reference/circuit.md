@@ -40,7 +40,11 @@ added goes at its end, and `to_qasm` writes all of it. Comments are not kept, as
 A program in a file is read with `QuantumCircuit::from_qasm_file(path)`. A file it includes, other than
 `stdgates.inc`, is read from beside it, and its statements take the place of the `include`: the circuit then
 holds all of the program, and `to_qasm` writes it as one file. A mistake in an included file is told at the
-`include`, with the file's name and the line in it.
+`include`, with the file's name and the line and column in it, whether it is found when the file is read or
+when the circuit is run.
+
+`evaluate()` gives the instructions the program comes to, as [the evaluator](evaluation.md) does, with a
+mistake placed so. `place_error(error)` places one from a function that was given `get_program()`.
 
 ### OpenQASM 2
 
@@ -48,7 +52,8 @@ A program that starts with `OPENQASM 2.0;` is read by the same functions, and is
 `to_qasm` writes it as OpenQASM 3. `convert_qasm2` gives the converted text alone.
 
 OpenQASM 3 keeps `qreg`, `creg`, `measure q -> c` and an `if` on a register, so little is changed, and each
-change is made where it is in the text: a mistake is told on the line it is on in the OpenQASM 2 program.
+change is made where it is in the text: a mistake is told at the line and column it has in the OpenQASM 2
+program.
 
 | OpenQASM 2 | OpenQASM 3 |
 |---|---|
@@ -64,6 +69,7 @@ change is made where it is in the text: a mistake is told on the line it is on i
 - **A gate may differ by a phase of the whole state**, which no measurement sees: the `U` and the `rz` of the
   two languages are not the same matrices.
 - **An `opaque` gate is refused** as `Unsupported`: nothing says what it does.
+- **A file other than `qelib1.inc` is not included**: a program that includes one is refused as `Unsupported`.
 
 ## Qubits and bits
 

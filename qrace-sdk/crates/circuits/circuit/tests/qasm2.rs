@@ -14,7 +14,7 @@
 
 use alqontrol_circuit::{QuantumCircuit, convert_qasm2};
 use alqontrol_evaluator::{Instruction, evaluate};
-use rfqontrol_error::ErrorKind;
+use rfqontrol_error::{Error, ErrorKind};
 
 /// The gates an OpenQASM 2 program comes to: each with its name, its angles and its qubits.
 fn run(text: &str) -> Vec<(String, Vec<f64>, Vec<usize>)> {
@@ -161,14 +161,34 @@ fn a_name_that_openqasm_3_keeps_has_an_underscore_added() {
 }
 
 #[test]
-fn a_mistake_is_told_on_the_line_it_is_on_in_the_openqasm_2_program() {
-    let old = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\n\nrzz(1) q[0], q[0];\n\
-               nothing q[0];\n";
-    let circuit = QuantumCircuit::from_qasm(old).unwrap();
+fn a_mistake_is_told_where_it_is_in_the_openqasm_2_program() {
+    let start = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\n\n";
+    let unknown = format!("{start}rx(1/2) q[0]; rx(2^3) q[0]; nothing q[0];\n");
+    let misspelt = format!("{start}rx(1/2) q[0]; rx(2^3) q[0]; cx q[0] q[0];\n");
 
-    let error = evaluate(circuit.get_program()).unwrap_err();
+    let found_later = QuantumCircuit::from_qasm(&unknown)
+        .unwrap()
+        .evaluate()
+        .unwrap_err();
+    let found_at_once = QuantumCircuit::from_qasm(&misspelt).unwrap_err();
 
-    assert_eq!(error.position.map(|position| position.line), Some(5));
+    // The converted line is `rx(1.0/2.0) q[0]; rx(2.0**3.0) q[0]; …`, which is longer.
+    assert_eq!(get_place(&found_later), (5, 29));
+    assert_eq!(get_place(&found_at_once), (5, 37));
+}
+
+#[test]
+fn an_openqasm_2_program_that_includes_a_file_of_its_own_is_refused() {
+    let old = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\ninclude \"mine.inc\";\nqreg q[1];";
+
+    let error = QuantumCircuit::from_qasm(old).unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Unsupported);
+    assert_eq!(
+        error.message,
+        "an OpenQASM 2 program includes \"qelib1.inc\" only: \"mine.inc\" is not read"
+    );
+    assert_eq!(get_place(&error), (3, 1));
 }
 
 #[test]
@@ -190,4 +210,10 @@ fn an_opaque_gate_and_a_program_of_another_version_are_refused() {
         newer.message,
         "the program does not say that it is OpenQASM 2: OPENQASM 2.0;"
     );
+}
+
+/// The line and column of a mistake, each counted from 1.
+fn get_place(error: &Error) -> (u32, u32) {
+    let position = error.position.expect("a mistake with a place");
+    (position.line, position.column)
 }

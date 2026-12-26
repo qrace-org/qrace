@@ -18,13 +18,14 @@ mod size;
 use std::path::Path;
 
 use alqontrol_evaluator::{
-    MAX_REGISTER_MEMBERS, Register, bind_inputs, get_input_names, get_registers, get_size,
-    get_standard_gate,
+    Evaluation, MAX_REGISTER_MEMBERS, Register, bind_inputs, evaluate, get_input_names,
+    get_registers, get_size, get_standard_gate,
 };
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{Operand, Program, Statement, TimeUnit};
 
-use crate::reading::{self, parse_qasm};
+use crate::reading::{self, parse_with_sources};
+use crate::sources::Sources;
 use crate::syntax::{self, NOWHERE};
 
 const VERSION: &str = "3.0";
@@ -44,6 +45,7 @@ pub struct QuantumCircuit {
     program: Program,
     qregs: Vec<Register>,
     cregs: Vec<Register>,
+    sources: Sources,
 }
 
 impl QuantumCircuit {
@@ -65,13 +67,15 @@ impl QuantumCircuit {
     /// An OpenQASM 2 program is read too: it is converted first, as [`crate::convert_qasm2`]
     /// does.
     pub fn from_qasm(text: &str) -> Result<Self> {
-        Self::from_program(parse_qasm(text)?)
+        let (program, sources) = parse_with_sources(text)?;
+        Self::from_read(program, sources)
     }
 
     /// The circuit of an OpenQASM 3 program in a file. A file the program includes is read
     /// from beside it, and its statements are part of the circuit.
     pub fn from_qasm_file(path: &Path) -> Result<Self> {
-        Self::from_program(reading::read_program(path)?)
+        let (program, sources) = reading::read_program(path)?;
+        Self::from_read(program, sources)
     }
 
     /// The circuit a syntax tree is.
@@ -81,7 +85,20 @@ impl QuantumCircuit {
             program,
             qregs: registers.qregs,
             cregs: registers.cregs,
+            sources: Sources::default(),
         })
+    }
+
+    /// The gates, measurements and other instructions the circuit's program comes to.
+    pub fn evaluate(&self) -> Result<Evaluation> {
+        evaluate(&self.program).map_err(|error| self.place_error(error))
+    }
+
+    /// A mistake found in the circuit's program, placed where it is in what the program was
+    /// read from: in the file it included, or at its column before an OpenQASM 2 program was
+    /// converted. `evaluate` and the functions that run or draw a circuit do this already.
+    pub fn place_error(&self, error: Error) -> Error {
+        self.sources.place(error)
     }
 
     /// The names of the circuit's parameters: the inputs of its program that are yet to be
@@ -98,6 +115,7 @@ impl QuantumCircuit {
             program,
             qregs: self.qregs.clone(),
             cregs: self.cregs.clone(),
+            sources: self.sources.clone(),
         })
     }
 
@@ -218,6 +236,15 @@ impl QuantumCircuit {
             program,
             qregs: Vec::new(),
             cregs: Vec::new(),
+            sources: Sources::default(),
+        }
+    }
+
+    /// The circuit of a program that was read, which keeps where its text came from.
+    fn from_read(program: Program, sources: Sources) -> Result<Self> {
+        match Self::from_program(program) {
+            Ok(circuit) => Ok(Self { sources, ..circuit }),
+            Err(error) => Err(sources.place(error)),
         }
     }
 

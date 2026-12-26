@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use alqontrol_evaluator::{Instruction, evaluate};
+use alqontrol_evaluator::Instruction;
 use rfqontrol_error::Result;
 
 use crate::circuit::QuantumCircuit;
@@ -31,7 +31,7 @@ impl QuantumCircuit {
     /// How many steps the circuit takes if operations on different qubits are done at once:
     /// the longest row of operations that each wait for the one before. A barrier is no step.
     pub fn depth(&self) -> Result<usize> {
-        let evaluation = evaluate(self.get_program())?;
+        let evaluation = self.evaluate()?;
         let mut qubit_steps = vec![0; self.num_qubits()];
         let mut clbit_steps = vec![0; self.num_clbits()];
         for instruction in &evaluation.instructions {
@@ -59,14 +59,14 @@ impl QuantumCircuit {
 
     /// How many operations the circuit has: its gates, measurements, resets and delays.
     pub fn size(&self) -> Result<usize> {
-        let evaluation = evaluate(self.get_program())?;
+        let evaluation = self.evaluate()?;
         let operations = evaluation.instructions.iter().filter_map(get_wires);
         Ok(operations.count())
     }
 
     /// How many of each operation the circuit has, by name: `{"cx": 1, "h": 1, "measure": 2}`.
     pub fn count_ops(&self) -> Result<BTreeMap<String, usize>> {
-        let evaluation = evaluate(self.get_program())?;
+        let evaluation = self.evaluate()?;
         let mut counts = BTreeMap::new();
         for instruction in &evaluation.instructions {
             if let Some(name) = get_name(instruction) {
