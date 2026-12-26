@@ -174,8 +174,17 @@ pub fn get_addon_type(value: &ValueType) -> String {
     }
 }
 
+/// Whether a result is an array of `double`s, which JavaScript has an array of its own for: it
+/// is given the memory they are in, where a common array would take each of them on its heap.
+pub fn is_float_array(value: &ValueType, pass: &Pass) -> bool {
+    *value == ValueType::F64 && matches!(pass, Pass::OutArray { .. })
+}
+
 /// The addon's type of a parameter, a result or a field, by how it carries its values.
 pub fn get_addon_member_type(value: &ValueType, pass: &Pass) -> String {
+    if is_float_array(value, pass) {
+        return "napi::bindgen_prelude::Float64Array".to_owned();
+    }
     let one = get_addon_type(value);
     match pass {
         Pass::Value | Pass::Out | Pass::Length | Pass::OutLength => one,
@@ -289,6 +298,9 @@ pub fn get_script_type(value: &ValueType) -> String {
 /// The TypeScript type of a parameter or a result, by how it carries its values. Text, a
 /// handle that is passed and a value that may be left out may be null.
 pub fn get_script_member_type(value: &ValueType, pass: &Pass) -> String {
+    if is_float_array(value, pass) {
+        return "Float64Array".to_owned();
+    }
     let one = get_script_type(value);
     let is_text = matches!(value, ValueType::Text | ValueType::OwnedText);
     let is_handle = matches!(value, ValueType::Handle(_));

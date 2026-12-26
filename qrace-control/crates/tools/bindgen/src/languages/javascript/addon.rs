@@ -16,7 +16,7 @@
 
 use super::Context;
 use super::types::{READ_SAFETY, from_native, get_addon_member_type, get_addon_type};
-use super::types::{get_addon_name, to_native};
+use super::types::{get_addon_name, is_float_array, to_native};
 use super::types::{get_c_member_type, get_c_type, get_c_zero, get_script_name, get_values_name};
 use crate::abi::is_called_by_users;
 use crate::abi::{Abi, Field, Function, Parameter, Pass, Returns, Struct, ValueType};
@@ -694,6 +694,13 @@ fn write_return(
         match &result.pass {
             Pass::OutArray { length } => {
                 let count = format!("{length}_native");
+                if is_float_array(&result.value, &result.pass) {
+                    code.line(READ_SAFETY);
+                    code.line(&format!(
+                        "let {read} = napi::bindgen_prelude::Float64Array::new(unsafe {{ read_array({native}, {count}) }});"
+                    ));
+                    continue;
+                }
                 write_array_from_native(code, abi, &result.value, &native, &count, &read)?;
             }
             _ => write_read(

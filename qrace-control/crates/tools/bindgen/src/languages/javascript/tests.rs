@@ -145,7 +145,7 @@ fn the_declarations_say_what_each_function_takes_and_gives() {
          { width: number; height: number };"
     ));
     assert!(declarations.contains(
-        "export declare function drawingGetWeights(drawing: AbcDrawing | null): number[];"
+        "export declare function drawingGetWeights(drawing: AbcDrawing | null): Float64Array;"
     ));
     assert!(declarations.contains("label?: string;"));
     assert!(declarations.contains("weight?: number;"));
