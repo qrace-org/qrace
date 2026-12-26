@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A syntax tree is written back as OpenQASM 3 with `to_string`, in Rust: a `Program`, a `Statement` or an
+  `Expression` of `rfqontrol::qasm::ast`. A tree that `parse` gave is written as a program that parses to the
+  same tree; before, there was no way from a tree to text.
 - `AGENTS.md`, and the layout rules in `CONTRIBUTING.md`.
 - Readable-code rules in `CONTRIBUTING.md`, and a page of the book on the Rust this code uses, for Python readers.
 - A snapshot of what each circuit of tergite-backend's corpus compiles to, which `cargo test` checks, and a

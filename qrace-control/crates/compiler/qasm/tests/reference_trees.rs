@@ -14,12 +14,13 @@
 //! programs in `tests/reference/programs/`. `tests/reference/qasm_tree_fixtures.py` writes the
 //! fixtures.
 
-use std::fs;
-use std::path::PathBuf;
+mod utils;
 
 use rfqontrol_error::ErrorKind;
 use rfqontrol_qasm::parse;
 use serde_json::Value;
+
+use utils::get_cases;
 
 /// Fixtures whose programs the reference fails on with a fault of its own, not a refusal:
 /// an empty program, and a `creg` argument with a size. rfqontrol parses them.
@@ -33,46 +34,6 @@ const CUT_SHORT: &str = "cut_short";
 /// refuses them.
 fn is_as_the_reference(file: &str) -> bool {
     ![REFERENCE_FAULTS, STRICTER, CUT_SHORT].contains(&file)
-}
-
-struct Case {
-    place: String,
-    program: String,
-    tree: Option<Value>,
-    error: Option<String>,
-}
-
-fn get_cases(is_wanted: impl Fn(&str) -> bool) -> Vec<Case> {
-    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
-    let mut paths: Vec<PathBuf> = fs::read_dir(&directory)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| {
-            path.extension()
-                .is_some_and(|extension| extension == "json")
-        })
-        .collect();
-    paths.sort();
-
-    let mut cases = Vec::new();
-    for path in paths {
-        let file = path.file_stem().unwrap().to_str().unwrap().to_owned();
-        if !is_wanted(&file) {
-            continue;
-        }
-        let fixture: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        for case in fixture["cases"].as_array().unwrap() {
-            cases.push(Case {
-                place: format!("{file}: {}", case["name"].as_str().unwrap()),
-                program: case["program"].as_str().unwrap().to_owned(),
-                tree: case.get("tree").cloned(),
-                error: case
-                    .get("error")
-                    .map(|error| error.as_str().unwrap().to_owned()),
-            });
-        }
-    }
-    cases
 }
 
 /// Lists where two trees differ. Of a span only the start is compared: the reference ends a

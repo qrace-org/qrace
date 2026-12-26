@@ -1212,6 +1212,17 @@ character of its node; the reference ends it at the first character of the node'
 two agree on where a node starts and not always on where it ends. The parser reads all of OpenQASM 3,
 also what is not converted yet.
 
+A tree is written back as text with `to_string`, as are a statement and an expression of it: a
+statement a line, the statements of a block four spaces deeper, and parentheses only where the
+precedence of operators needs them. A tree that `parse` gave is written as a program that parses to
+the same tree, spans aside. A tree keeps no comments, so none are written, and a number is written in
+base 10 however the program had it.
+
+```rust
+let tree = rfqontrol::qasm::parse("qubit q;h q;")?;
+assert_eq!(tree.to_string(), "qubit q;\nh q;\n");
+```
+
 In a calibration the keyword of an annotation ends at its first dot, as the reference has it:
 `@rfqontrol.clock q0.ro` is the keyword `rfqontrol` and the command `.clock q0.ro` there, and the
 keyword `rfqontrol.clock` and the command `q0.ro` anywhere else.

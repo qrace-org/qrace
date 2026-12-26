@@ -13,11 +13,14 @@
 //! A hand-written OpenQASM 3 parser.
 //!
 //! [`parse`] turns the text of a program into a [syntax tree](ast) of the same shape as the one
-//! `openqasm3`, the Python reference parser, gives for it.
+//! `openqasm3`, the Python reference parser, gives for it. A tree is written back as text with
+//! `to_string`, as are a statement and an expression.
 
 pub mod ast;
 mod lexer;
+mod operators;
 mod parser;
+mod printer;
 
 pub use ast::Program;
 pub use lexer::get_highest_hardware_qubit;

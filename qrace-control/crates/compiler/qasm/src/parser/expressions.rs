@@ -21,11 +21,10 @@ use crate::ast::{
     RangeDefinition, TimeUnit, UnaryOperator,
 };
 use crate::lexer::{Token, TokenKind};
+use crate::operators::{UNARY_PRECEDENCE, get_precedence, is_right_associative};
 
 /// Lower than any operator's precedence.
 const LOWEST: u8 = 0;
-/// A sign or a negation binds tighter than `*`, and looser than `**` and an index.
-const UNARY: u8 = 12;
 
 impl Parser {
     pub(super) fn parse_expression(&mut self) -> Result<Expression> {
@@ -203,17 +202,17 @@ impl Parser {
                     index: self.parse_index_operator()?,
                 }
             } else {
-                let Some((op, precedence)) = get_binary_operator(&self.tokens[self.index]) else {
+                let Some(op) = get_binary_operator(&self.tokens[self.index]) else {
                     break;
                 };
+                let precedence = get_precedence(op);
                 if precedence < minimum {
                     break;
                 }
                 self.take();
-                // `**` groups from the right, the others from the left.
-                let above = match op {
-                    BinaryOperator::Power => precedence,
-                    _ => precedence + 1,
+                let above = match is_right_associative(op) {
+                    true => precedence,
+                    false => precedence + 1,
                 };
                 ExpressionKind::BinaryExpression {
                     op,
@@ -245,7 +244,7 @@ impl Parser {
                 };
                 ExpressionKind::UnaryExpression {
                     op,
-                    expression: Box::new(self.parse_expression_above(UNARY)?),
+                    expression: Box::new(self.parse_expression_above(UNARY_PRECEDENCE)?),
                 }
             }
             TokenKind::LParen => {
@@ -361,28 +360,28 @@ impl Parser {
     }
 }
 
-/// The operator a token is, between two expressions, and how tightly it binds.
-fn get_binary_operator(token: &Token) -> Option<(BinaryOperator, u8)> {
+/// The operator a token is, between two expressions.
+fn get_binary_operator(token: &Token) -> Option<BinaryOperator> {
     let operator = match (token.kind, token.text.as_str()) {
-        (TokenKind::DoubleAsterisk, _) => (BinaryOperator::Power, 13),
-        (TokenKind::Asterisk, _) => (BinaryOperator::Multiply, 11),
-        (TokenKind::Slash, _) => (BinaryOperator::Divide, 11),
-        (TokenKind::Percent, _) => (BinaryOperator::Modulo, 11),
-        (TokenKind::Plus, _) => (BinaryOperator::Add, 10),
-        (TokenKind::Minus, _) => (BinaryOperator::Subtract, 10),
-        (TokenKind::BitshiftOperator, "<<") => (BinaryOperator::ShiftLeft, 9),
-        (TokenKind::BitshiftOperator, _) => (BinaryOperator::ShiftRight, 9),
-        (TokenKind::ComparisonOperator, ">") => (BinaryOperator::Greater, 8),
-        (TokenKind::ComparisonOperator, "<") => (BinaryOperator::Less, 8),
-        (TokenKind::ComparisonOperator, ">=") => (BinaryOperator::GreaterEqual, 8),
-        (TokenKind::ComparisonOperator, _) => (BinaryOperator::LessEqual, 8),
-        (TokenKind::EqualityOperator, "==") => (BinaryOperator::Equal, 7),
-        (TokenKind::EqualityOperator, _) => (BinaryOperator::NotEqual, 7),
-        (TokenKind::Ampersand, _) => (BinaryOperator::BitAnd, 6),
-        (TokenKind::Caret, _) => (BinaryOperator::BitXor, 5),
-        (TokenKind::Pipe, _) => (BinaryOperator::BitOr, 4),
-        (TokenKind::DoubleAmpersand, _) => (BinaryOperator::And, 3),
-        (TokenKind::DoublePipe, _) => (BinaryOperator::Or, 2),
+        (TokenKind::DoubleAsterisk, _) => BinaryOperator::Power,
+        (TokenKind::Asterisk, _) => BinaryOperator::Multiply,
+        (TokenKind::Slash, _) => BinaryOperator::Divide,
+        (TokenKind::Percent, _) => BinaryOperator::Modulo,
+        (TokenKind::Plus, _) => BinaryOperator::Add,
+        (TokenKind::Minus, _) => BinaryOperator::Subtract,
+        (TokenKind::BitshiftOperator, "<<") => BinaryOperator::ShiftLeft,
+        (TokenKind::BitshiftOperator, _) => BinaryOperator::ShiftRight,
+        (TokenKind::ComparisonOperator, ">") => BinaryOperator::Greater,
+        (TokenKind::ComparisonOperator, "<") => BinaryOperator::Less,
+        (TokenKind::ComparisonOperator, ">=") => BinaryOperator::GreaterEqual,
+        (TokenKind::ComparisonOperator, _) => BinaryOperator::LessEqual,
+        (TokenKind::EqualityOperator, "==") => BinaryOperator::Equal,
+        (TokenKind::EqualityOperator, _) => BinaryOperator::NotEqual,
+        (TokenKind::Ampersand, _) => BinaryOperator::BitAnd,
+        (TokenKind::Caret, _) => BinaryOperator::BitXor,
+        (TokenKind::Pipe, _) => BinaryOperator::BitOr,
+        (TokenKind::DoubleAmpersand, _) => BinaryOperator::And,
+        (TokenKind::DoublePipe, _) => BinaryOperator::Or,
         _ => return None,
     };
     Some(operator)
