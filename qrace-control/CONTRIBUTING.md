@@ -230,35 +230,46 @@ detail below it.
 
 ### Readable code
 
-The code is written for a reader who knows Python and is new to Rust. They follow it from the top and stop at
-any level: a detail is opened only when they need it.
-[Rust for Python readers](./docs/src/rust-for-python-readers.md) explains the Rust it uses.
+The code is its own tutorial. A reader who knows Python and is new to Rust follows it from the top with nothing
+else to read first, as they would the code of an article that teaches sorting: each function does one thing, its
+name says which, and a larger thing is a few of them put together.
 
-**Layers**
+**Small pieces, put together**
 
-1. **A folder says what it does.** Its `mod.rs`, or the file named after it, opens with a doc comment saying
-   what the folder is for, and declares its parts in the order a reader needs them.
-2. **A file opens with what it offers.** Its public functions come first, each a few named steps; how a step is
-   done is in a helper below, or in a submodule once the helpers are a topic of their own.
-3. **A name saves opening the function.** It says what the function gives or does, so a caller reads without
+1. **A function does one thing.** If saying what it does takes an "and", it is two functions.
+2. **A name saves opening the function.** It says what the function gives or does, so a caller reads without
    looking inside. A comment needed to say what a function returns is a name to change.
-4. **A type is named for what it means**: `Pulse`, `Acquisition`, `NodeRun`, not `Data`, `Info` or `Helper`.
+3. **A larger step is its smaller steps, by name.** A public function reads as a short list of calls; how each is
+   done is in a helper below, or in a submodule once the helpers are a topic of their own. `join_bits` of the
+   Qblox results is `find_bits`, then `get_bit_values` and `set_bit` for each bit.
+4. **A file opens with what it offers**, and a folder with a doc comment saying what it is for, its parts
+   declared in the order a reader needs them.
+5. **A type is named for what it means**: `Schedule`, `Pulse`, `Acquisition`, not `Data`, `Info` or `Helper`.
 
 **Plain constructs**
 
-5. **A loop or a `match` over a chain.** A `for` loop, `if let` or `match` rather than a chain of iterator or
+6. **A loop or a `match` over a chain.** A `for` loop, `if let` or `match` rather than a chain of iterator or
    `Option` adaptors (`fold`, `flat_map`, `and_then`, `map_or_else`), unless the chain is one obvious step:
    `map` then `collect`, `filter` then `count`, `sum`.
-6. **One step a line.** An intermediate result gets a name rather than nesting calls inside calls.
-7. **Own rather than borrow into a struct.** A struct holds a `String` or a `Vec` rather than a borrow with a
+7. **One step a line.** An intermediate result gets a name rather than nesting calls inside calls.
+8. **Own rather than borrow into a struct.** A struct holds a `String` or a `Vec` rather than a borrow with a
    lifetime, unless the performance suite shows the copy costs.
-8. **Functions and enums over traits and closures.** A plain function, or a `struct`/`enum` with a `match`,
+9. **Functions and enums over traits and closures.** A plain function, or a `struct`/`enum` with a `match`,
    rather than a trait, a generic or a closure passed around. A closure is for a short, local step.
-9. **Rust's machinery stays low.** Lifetimes, `Arc`, `Mutex`, `Box<dyn …>` and generic bounds live in the
-   helpers that need them, not in the functions a reader starts from.
-10. **Comment where Rust does the work.** Where a lifetime, `Arc`/`Mutex`, `Rc`/`RefCell`, `Box<dyn …>`, a
-    generic bound or `unsafe` is needed, a comment says why in plain words: "the parser borrows the program's
-    text rather than copying it, so the tree cannot outlive it". Otherwise comments stay few.
+10. **Rust's machinery stays low.** Lifetimes, `Arc`, `Mutex`, `Box<dyn …>` and generic bounds live in the
+    helpers that need them, not in the functions a reader starts from.
+
+**Few comments**
+
+11. **Names and small functions explain, not comments.** A comment that says what code does is a name to change
+    or a function to split out.
+12. **A short comment where Rust has what Python does not**: a lifetime, a borrow the checker insists on, a
+    trait, a pointer type (`Box`, `Rc`, `Arc`), a `Mutex`, an `Option` or `Result` used in a way a Python reader
+    would not guess, or `unsafe`. A line or two in plain words, where it is used: "`'a`: the statements are
+    borrowed from the program rather than copied".
+
+**Where speed wins.** The twin's stepping of a state, `cell/stepping.rs` and `cell/loss.rs`, is written for speed
+first, and each file says so at its top. Everything around it follows the rules above.
 
 A rewrite for readability keeps behaviour and speed: the snapshots and the performance suite check it.
 

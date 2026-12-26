@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `Expression` of `rfqontrol::qasm::ast`. A tree that `parse` gave is written as a program that parses to the
   same tree; before, there was no way from a tree to text.
 - `AGENTS.md`, and the layout rules in `CONTRIBUTING.md`.
-- Readable-code rules in `CONTRIBUTING.md`, and a page of the book on the Rust this code uses, for Python readers.
+- Readable-code rules in `CONTRIBUTING.md`.
 - A snapshot of what each circuit of tergite-backend's corpus compiles to, which `cargo test` checks, and a
   performance suite run by hand that fails if a measure is more than a tenth worse than its baseline:
   `cargo test --release -p rfqontrol --test performance -- --ignored --nocapture`.
@@ -119,6 +119,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The code of every crate and wrapper is its own tutorial for a reader who knows Python: a function does one
+  thing and its name says which. Before, long functions had to be read whole.
 - The crates are grouped by what they are for: `crates/interface` (the Rust API and the C ABI),
   `crates/compiler` (the parser and the schedule), `crates/instruments` (Qblox, the SPI rack),
   `crates/libs` (the error type) and `crates/twin` (the emulator, the twin and its C ABI). The
