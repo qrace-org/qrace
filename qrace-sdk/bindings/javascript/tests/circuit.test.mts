@@ -77,6 +77,17 @@ test('a list of qubits is measured into a list of as many bits', () => {
   assert.throws(() => circuit.measure([0, 1], [0]), /2 qubits cannot be measured into 1 bits/);
 });
 
+test('lists that cannot be changed are taken', () => {
+  const qubits = [0, 1] as const;
+  const circuit = new QuantumCircuit(2, 2);
+
+  circuit.append('cx', [] as const, qubits);
+  circuit.delay(1, qubits, 'ns');
+  circuit.measure(qubits, qubits);
+
+  assert.equal(circuit.size(), 4);
+});
+
 test('a parameter is given a value in a new circuit', () => {
   const circuit = QuantumCircuit.fromQasm(PARAMETRIC_PROGRAM);
   assert.deepEqual(circuit.parameters, ['theta', 'phi']);

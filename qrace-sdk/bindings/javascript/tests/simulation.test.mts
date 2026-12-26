@@ -38,6 +38,15 @@ test('a Bell pair is measured alike, and a seed gives the same counts again', as
   assert.deepEqual(again.getCounts(), counts);
 });
 
+test('counts that are changed are not those of the result', async () => {
+  const result = await simulate(newBellPair(), { shots: 10, seed: 1 });
+  const expected = result.getCounts();
+
+  result.getCounts().clear();
+
+  assert.deepEqual(result.getCounts(), expected);
+});
+
 test('a simulation without options has 1024 shots', async () => {
   const result = await simulate(newBellPair());
 

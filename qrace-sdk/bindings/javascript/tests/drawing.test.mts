@@ -30,6 +30,18 @@ test('a circuit is drawn as text unless told otherwise', () => {
   assert.equal(circuit.draw('text'), drawing);
 });
 
+test('the kind of drawing can be chosen while the program runs', () => {
+  const circuit = newBellPair();
+  const outputs: ('text' | 'svg')[] = ['text', 'svg'];
+
+  const drawings = outputs.map((output) => circuit.draw(output, { fold: 10 }));
+
+  assert.deepEqual(drawings, [
+    circuit.draw('text', { fold: 10 }),
+    circuit.draw('svg', { fold: 10 }),
+  ]);
+});
+
 test('a long circuit is folded, or not', () => {
   const circuit = new QuantumCircuit(1);
   for (let gate = 0; gate < 40; gate++) {

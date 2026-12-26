@@ -39,32 +39,32 @@ export interface Register {
  * nothing uses it any more.
  */
 export class QuantumCircuit {
-  #handle: AlqQuantumCircuit;
+  readonly #handle: AlqQuantumCircuit;
 
   /** A circuit of qubits in a register `q` and bits in a register `c`. */
-  constructor(numQubits = 0, numClbits = 0) {
+  constructor(numQubits?: number, numClbits?: number);
+  /** @internal */
+  constructor(handle: AlqQuantumCircuit);
+  constructor(numQubitsOrHandle: number | AlqQuantumCircuit = 0, numClbits = 0) {
+    if (numQubitsOrHandle instanceof native.AlqQuantumCircuit) {
+      this.#handle = numQubitsOrHandle;
+      return;
+    }
     this.#handle = native.quantumCircuitNew(
-      checkCount(numQubits, 'numQubits'),
+      checkCount(numQubitsOrHandle, 'numQubits'),
       checkCount(numClbits, 'numClbits'),
     );
   }
 
   /** The circuit an OpenQASM 3 program is, or an OpenQASM 2 one. All of it is kept. */
   static fromQasm(qasm: string): QuantumCircuit {
-    return QuantumCircuit.#fromHandle(native.quantumCircuitFromQasm(checkText(qasm, 'qasm')));
+    return new QuantumCircuit(native.quantumCircuitFromQasm(checkText(qasm, 'qasm')));
   }
 
   /** The circuit of a program in a file, with the files it includes, read from beside it. */
   static fromQasmFile(path: string): QuantumCircuit {
     const handle = native.quantumCircuitFromQasmFile(checkText(path, 'path'));
-    return QuantumCircuit.#fromHandle(handle);
-  }
-
-  static #fromHandle(handle: AlqQuantumCircuit): QuantumCircuit {
-    const circuit = new QuantumCircuit();
-    circuit.#handle.close();
-    circuit.#handle = handle;
-    return circuit;
+    return new QuantumCircuit(handle);
   }
 
   /** @internal */
@@ -74,7 +74,7 @@ export class QuantumCircuit {
 
   /** A circuit of its own that is the same: a change to one is no change to the other. */
   copy(): QuantumCircuit {
-    return QuantumCircuit.#fromHandle(native.quantumCircuitCopy(this.handle));
+    return new QuantumCircuit(native.quantumCircuitCopy(this.handle));
   }
 
   /** How many qubits the circuit has. */
@@ -277,7 +277,7 @@ export class QuantumCircuit {
    * Applies a gate by its name: any above, another of `stdgates.inc`, or one the program
    * defines.
    */
-  append(name: string, params: number[], qubits: number[]): void {
+  append(name: string, params: readonly number[], qubits: readonly number[]): void {
     const gate = checkText(name, 'name');
     const angles = checkNumbers(params, 'params', `an angle of '${gate}'`);
     const places = checkCounts(qubits, 'qubits', `a qubit of '${gate}'`);
@@ -288,7 +288,7 @@ export class QuantumCircuit {
    * Measures a qubit into a bit, or each qubit of a list into the bit at its place in the
    * other: `measure([0, 1], [0, 1])`. If one of a list cannot be measured, those before it are.
    */
-  measure(qubits: number | number[], clbits: number | number[]): void {
+  measure(qubits: number | readonly number[], clbits: number | readonly number[]): void {
     const circuit = this.handle;
     const qubitList = checkCounts(toList(qubits), 'qubits', 'a qubit to measure');
     const clbitList = checkCounts(toList(clbits), 'clbits', 'a bit to measure into');
@@ -318,7 +318,11 @@ export class QuantumCircuit {
   }
 
   /** Makes a qubit wait, or each qubit of a list, or all of them for an empty list. */
-  delay(duration: number, qubits: number | number[], unit: 'ns' | 'us' | 'ms' | 's'): void {
+  delay(
+    duration: number,
+    qubits: number | readonly number[],
+    unit: 'ns' | 'us' | 'ms' | 's',
+  ): void {
     const time = checkNumber(duration, 'duration');
     const places = checkCounts(toList(qubits), 'qubits', 'a qubit of a delay');
     native.quantumCircuitDelay(this.handle, time, places, checkText(unit, 'unit'));
@@ -336,7 +340,7 @@ export class QuantumCircuit {
       numbers.push(checkNumber(value, `the value of '${name}'`));
     }
     const assigned = native.quantumCircuitAssignParameters(this.handle, names, numbers);
-    return QuantumCircuit.#fromHandle(assigned);
+    return new QuantumCircuit(assigned);
   }
 
   /** How many steps the circuit takes if operations on different qubits are done at once. */
@@ -363,6 +367,7 @@ export class QuantumCircuit {
   /** The circuit drawn as text for a terminal, or as the text of an SVG file for a page. */
   draw(output?: 'text', options?: DrawOptions): string;
   draw(output: 'svg', options?: SvgOptions): string;
+  draw(output: 'text' | 'svg', options?: DrawOptions): string;
   draw(output: 'text' | 'svg' = 'text', options: DrawOptions | SvgOptions = {}): string {
     switch (output) {
       case 'text':

@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-import type { AlqSimulationOptions } from '../generated/alqontrol/index.js';
+import type { AlqSimulationOptions, AlqSimulationResult } from '../generated/alqontrol/index.js';
 import { checkBigCount, checkCount, checkInstance, checkOptions } from './arguments.js';
 import { QuantumCircuit } from './circuit.js';
 import { type Counts, readCounts } from './counts.js';
@@ -43,15 +43,23 @@ export class SimulationResult {
   readonly seed: bigint;
   readonly #counts: Counts;
 
-  constructor(counts: Counts, shots: number, seed: bigint) {
+  private constructor(counts: Counts, shots: number, seed: bigint) {
     this.#counts = counts;
     this.shots = shots;
     this.seed = seed;
   }
 
-  /** How many shots measured each value of the bits. */
+  /** @internal */
+  static fromHandle(handle: AlqSimulationResult): SimulationResult {
+    using counts = native.simulationResultGetCounts(handle);
+    const shots = Number(native.simulationResultGetShots(handle));
+    const seed = native.simulationResultGetSeed(handle);
+    return new SimulationResult(readCounts(counts), shots, seed);
+  }
+
+  /** How many shots measured each value of the bits, in a `Map` of the caller's own. */
   getCounts(): Counts {
-    return this.#counts;
+    return new Map(this.#counts);
   }
 }
 
@@ -66,10 +74,7 @@ export async function simulate(
   using copy = checkInstance(circuit, QuantumCircuit, 'circuit').copy();
   using handle = writeOptions(options);
   using result = await native.simulate(copy.handle, handle);
-  using counts = native.simulationResultGetCounts(result);
-  const shots = Number(native.simulationResultGetShots(result));
-  const seed = native.simulationResultGetSeed(result);
-  return new SimulationResult(readCounts(counts), shots, seed);
+  return SimulationResult.fromHandle(result);
 }
 
 /** Copies options into the library, for the caller to close. */
