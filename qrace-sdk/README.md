@@ -11,8 +11,9 @@ wherever Qiskit has one, so what is known from there carries over. A circuit run
 ## Status
 
 The first two prototypes work, in Rust, in C and in a terminal: a circuit is built or read from OpenQASM 3 or
-2, drawn as text or SVG, and simulated, exactly or with noise, with what it measures and branches on. Packages
-for other languages and fitting a circuit to a device are on the [roadmap](./docs/src/roadmap.md).
+2, drawn as text or SVG, and simulated, exactly or with noise, with what it measures and branches on. In Rust it is
+also fitted to a device's gates and couplings. Packages for other languages are on the
+[roadmap](./docs/src/roadmap.md).
 
 ```bash
 cargo run -p alqontrol-cli -- draw examples/bell.qasm

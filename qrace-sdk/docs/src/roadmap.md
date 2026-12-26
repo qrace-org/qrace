@@ -50,8 +50,7 @@ prototypes grow into is in [the design](./design.md).
 ## Prototype 4: from a circuit to hardware
 
 - A target read from a device configuration of rfqontrol: its gates and which qubits are coupled.
-- A circuit fitted to a target: its gates rewritten, its qubits placed and swapped, and gates merged and
-  cancelled.
+- `transpile` from C and from `alq`, and for circuits whose gates depend on what they measure.
 - What rfqontrol measured, as counts.
 - One circuit run on the simulator and on rfqontrol's twin, from Rust and from the three languages.
 

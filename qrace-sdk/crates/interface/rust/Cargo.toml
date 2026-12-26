@@ -1,6 +1,6 @@
 [package]
 name = "alqontrol"
-description = "Quantum circuits as OpenQASM 3 programs: built, drawn and simulated"
+description = "Quantum circuits as OpenQASM 3 programs: built, drawn, simulated and fitted to a device"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,6 +11,7 @@ alqontrol-diagram.workspace = true
 alqontrol-evaluator.workspace = true
 alqontrol-observables.workspace = true
 alqontrol-simulator.workspace = true
+alqontrol-transpiler.workspace = true
 rfqontrol-error.workspace = true
 rfqontrol-qasm.workspace = true
 

@@ -11,6 +11,7 @@ dependencies = [
  "alqontrol-evaluator",
  "alqontrol-observables",
  "alqontrol-simulator",
+ "alqontrol-transpiler",
  "rfqontrol-error",
  "rfqontrol-qasm",
 ]
@@ -73,6 +74,18 @@ version = "2026.12.0"
 dependencies = [
  "alqontrol-evaluator",
  "alqontrol-observables",
+ "num-complex",
+ "rfqontrol-error",
+ "rfqontrol-gates",
+ "rfqontrol-qasm",
+]
+
+[[package]]
+name = "alqontrol-transpiler"
+version = "2026.12.0"
+dependencies = [
+ "alqontrol-circuit",
+ "alqontrol-evaluator",
  "num-complex",
  "rfqontrol-error",
  "rfqontrol-gates",

@@ -10,6 +10,7 @@
   - [What a program comes to](reference/evaluation.md)
   - [Simulating](reference/simulator.md)
   - [Observables](reference/observables.md)
+  - [Fitting a circuit to a device](reference/transpiler.md)
   - [Drawing](reference/drawing.md)
   - [The alq command](reference/cli.md)
   - [C ABI](reference/c.md)

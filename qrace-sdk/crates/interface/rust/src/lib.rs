@@ -15,6 +15,7 @@
 //! A [`QuantumCircuit`] is built with Qiskit's methods and is an OpenQASM 3 program underneath.
 //! [`draw`] draws it for a terminal and [`draw_svg`] for a page, [`simulate`] runs it, with
 //! noise if asked, and counts what it measures, and [`draw_histogram_svg`] draws the counts.
+//! [`transpile`] fits it to a device.
 //!
 //! ```
 //! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
@@ -36,6 +37,7 @@ pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
 pub use alqontrol_simulator::{
     Complex64, Counts, NoiseModel, Relaxation, SimulationOptions, SimulationResult, Statevector,
 };
+pub use alqontrol_transpiler::{FittedCircuit, Target, TranspileOptions};
 pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
 /// What a program comes to: its gates and measurements, on numbered qubits and bits.
@@ -76,6 +78,19 @@ pub fn simulate(circuit: &QuantumCircuit, options: &SimulationOptions) -> Result
 pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
     alqontrol_simulator::get_statevector(circuit.get_program())
         .map_err(|error| circuit.place_error(error))
+}
+
+/// A circuit that does what `circuit` does with the gates of a target, on qubits it couples,
+/// and where the circuit's qubits are on it.
+///
+/// It is the same but for a phase of the whole state, and names the target's qubits as hardware
+/// qubits: `$3`.
+pub fn transpile(
+    circuit: &QuantumCircuit,
+    target: &Target,
+    options: &TranspileOptions,
+) -> Result<FittedCircuit> {
+    alqontrol_transpiler::transpile(circuit, target, options)
 }
 
 /// A program written the one way the library writes OpenQASM 3: a statement a line, blocks

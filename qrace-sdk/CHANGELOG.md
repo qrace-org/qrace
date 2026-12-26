@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `transpile` fits a circuit to the gates and couplings of a `Target`, with swaps where qubits that
+  meet are apart, and says where each qubit is. A circuit for a device was rewritten by hand before.
 - `alqontrol-ffi`: a C ABI with the generated header `alqontrol.h`, for circuits, OpenQASM, drawings,
   simulation with noise, parameters and observables. alqontrol could be used from Rust only before.
 - `alqontrol`: `QuantumCircuit::from_evaluation` writes the instructions a program comes to as a circuit again.

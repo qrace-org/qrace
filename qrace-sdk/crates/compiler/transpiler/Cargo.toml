@@ -1,0 +1,17 @@
+[package]
+name = "alqontrol-transpiler"
+description = "Fits a quantum circuit to a device: its gates, and which of its qubits are coupled"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+alqontrol-circuit.workspace = true
+alqontrol-evaluator.workspace = true
+num-complex.workspace = true
+rfqontrol-error.workspace = true
+rfqontrol-gates.workspace = true
+rfqontrol-qasm.workspace = true
+
+[lints]
+workspace = true
