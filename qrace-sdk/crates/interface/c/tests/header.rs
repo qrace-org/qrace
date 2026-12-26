@@ -34,7 +34,7 @@ fn the_header_matches_the_source() {
     let header = fs::read_to_string(&header_path).unwrap_or_default();
     assert!(
         header == generated,
-        "{HEADER_PATH} is out of date; run `{UPDATE_VARIABLE}=1 cargo test -p alqontrol-c --test header`"
+        "{HEADER_PATH} is out of date; run `{UPDATE_VARIABLE}=1 cargo test -p alqontrol-ffi --test header`"
     );
 }
 

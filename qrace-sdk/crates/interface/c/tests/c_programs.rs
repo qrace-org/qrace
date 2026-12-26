@@ -127,7 +127,7 @@ fn compile(source: &Path) -> PathBuf {
         .arg(source)
         .arg("-L")
         .arg(library_dir)
-        .arg("-lalqontrol_c")
+        .arg("-lalqontrol_ffi")
         .arg(format!("-Wl,-rpath,{}", library_dir.display()))
         .arg("-lm")
         .arg("-o")
@@ -155,7 +155,7 @@ fn get_library_dir() -> &'static Path {
 fn build_library() -> PathBuf {
     let target_dir = Path::new(WORK_DIR).join("library");
     let output = Command::new(env!("CARGO"))
-        .args(["build", "--locked", "--package", "alqontrol-c"])
+        .args(["build", "--locked", "--package", "alqontrol-ffi"])
         .arg("--target-dir")
         .arg(&target_dir)
         .output()

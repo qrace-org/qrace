@@ -1,5 +1,5 @@
 [package]
-name = "alqontrol-c"
+name = "alqontrol-ffi"
 description = "The C ABI of alqontrol"
 version.workspace = true
 edition.workspace = true

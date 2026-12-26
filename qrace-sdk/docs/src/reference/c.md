@@ -1,11 +1,11 @@
 # C ABI
 
-`alqontrol-c` builds a shared and a static library, `libalqontrol_c`, with the header
+`alqontrol-ffi` builds a shared and a static library, `libalqontrol_ffi`, with the header
 `crates/interface/c/include/alqontrol.h`. Any language that can call C can use it, and the wrappers for other
 languages are generated from it.
 
 ```sh
-cargo build --release -p alqontrol-c   # target/release/libalqontrol_c.{a,so,dylib}
+cargo build --release -p alqontrol-ffi   # target/release/libalqontrol_ffi.{a,so,dylib}
 ```
 
 ```c
@@ -62,7 +62,7 @@ It is compiled against the header and linked with the library. `-rpath` tells th
 library is when it runs:
 
 ```sh
-cc example.c -I crates/interface/c/include -L target/release -lalqontrol_c -Wl,-rpath,target/release -o example
+cc example.c -I crates/interface/c/include -L target/release -lalqontrol_ffi -Wl,-rpath,target/release -o example
 ./example
 ```
 

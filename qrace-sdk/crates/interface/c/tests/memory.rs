@@ -18,7 +18,7 @@ use std::cell::Cell;
 use std::ffi::c_char;
 use std::ptr;
 
-use alqontrol_c::*;
+use alqontrol_ffi::*;
 
 thread_local! {
     /// How many blocks of memory this thread has allocated and not freed. The library works

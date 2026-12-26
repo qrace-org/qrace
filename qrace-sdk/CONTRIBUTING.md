@@ -30,7 +30,7 @@ cargo test --workspace --locked
 ```
 
 `crates/interface/c/include/alqontrol.h` is generated. After changing the C ABI, rewrite it with
-`ALQONTROL_UPDATE_HEADER=1 cargo test -p alqontrol-c --test header`. The tests of the C ABI compile C programs
+`ALQONTROL_UPDATE_HEADER=1 cargo test -p alqontrol-ffi --test header`. The tests of the C ABI compile C programs
 with `cc`, or with the compiler the variable `CC` names.
 
 ### Layout
