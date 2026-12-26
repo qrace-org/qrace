@@ -30,13 +30,6 @@ const EXAMPLE_START: &str = "```c\n";
 const EXAMPLE_END: &str = "```\n";
 
 #[test]
-fn the_version_is_the_crate_s() {
-    let output = run_program("version");
-
-    assert_eq!(get_stdout(&output), env!("CARGO_PKG_VERSION"));
-}
-
-#[test]
 fn a_program_is_formatted() {
     run_program("format");
 }

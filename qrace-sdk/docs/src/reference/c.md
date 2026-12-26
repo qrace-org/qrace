@@ -148,7 +148,6 @@ reads both libraries.
 | `alq_statevector_get_amplitudes(statevector, &amplitudes, &amplitude_count)` | The amplitudes of the state, as `AlqComplex`es of a `re` and an `im`: the one at an index is that of the value whose number the index is, where bit `q` of the number is qubit `q`. |
 | `alq_statevector_free(statevector)` | Frees a state. |
 | `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3. Comments are not kept. |
-| `alq_version()` | The version of the library, as `2026.12.0`. The library owns the text. |
 | `alq_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |
 | `alq_last_error_line()`, `alq_last_error_column()` | Where in a program that failure is, or 0. |
 | `alq_free_string(text)` | Frees a text the library gave. |

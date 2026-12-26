@@ -31,7 +31,6 @@ mod registers;
 mod simulate;
 mod statevector;
 mod text;
-mod version;
 
 pub use circuit::*;
 pub use counts::*;
@@ -42,4 +41,3 @@ pub use registers::*;
 pub use simulate::*;
 pub use statevector::*;
 pub use text::alq_free_string;
-pub use version::alq_version;

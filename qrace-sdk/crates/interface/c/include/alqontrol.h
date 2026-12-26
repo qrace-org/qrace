@@ -421,11 +421,6 @@ void alq_statevector_free(struct AlqStatevector *statevector);
 // before.
 void alq_free_string(char *text);
 
-// The version of the library, as 2026.12.0: a year, a month and a patch.
-//
-// The library owns the string: do not free it. Never null.
-const char *alq_version(void);
-
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus
