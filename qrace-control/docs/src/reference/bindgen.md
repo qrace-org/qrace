@@ -110,7 +110,8 @@ than write a wrapper that may be wrong:
   variant under a `cfg`. A wrapper has one layout, worked out for `#[repr(C)]`.
 - A variant whose value does not fit an `int`, and two public types of one name.
 - A type it does not carry: a callback, a reference, a `void *`, an `f32`, a struct returned by
-  value, a pointer to a pointer that is none of the above.
+  value, a pointer to a pointer that is none of the above, an array of handles, a handle in a
+  struct.
 - A pointer it would take for one value, beside an integer that counts no array and is named as
   if it did: `n`, `len`, `size`, `num`, `count`, `length`, or a name that ends in `_len`, `_size`,
   `_count` or `_length`, or starts with `num_` or `n_`. Without this, an array whose length it did
@@ -128,7 +129,9 @@ than write a wrapper that may be wrong:
 - A text given away with no `<prefix>free_string`, or an ABI with no `<prefix>last_error_message`.
 - Functions that return two different enums.
 
-The fix is a name that follows the convention, or an entry in `bindings.toml`.
+Where the generator could not tell what a parameter is, the fix is a name that follows the
+convention, or an entry in `bindings.toml`. Where it could, and no layer carries it, as a callback,
+a packed struct or a handle in a struct, the fix is in the C ABI.
 
 No name tells an array from one value for certain. When an ABI is first read, or a function is
 added to it, read each `optional` and each `out` of a number or a struct in the new `abi.json`,
@@ -328,9 +331,10 @@ generator writes; clippy checks it as it checks every crate.
 ### What a layer does not do yet
 
 A parameter that is an enum's value passed as a `uint32_t`, as the gate of `rfq_operation_gate`,
-stays a number: the source does not say which enum it is. An array of enums or of handles is
-refused when a language is written, as no ABI has one yet; so is a handle inside a struct in
-Java and JavaScript, and a handle among several results in JavaScript.
+stays a number: the source does not say which enum it is. `abi.json` can say two things that not
+every language writes yet, as no ABI has them: an array of enums, which is refused when C# is
+written, and written for Java and JavaScript though no test has compiled it; and a handle among
+several results, which is refused when JavaScript is written.
 
 ## Adding a language
 
