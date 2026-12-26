@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-circuit`: a `QuantumCircuit` is built with Qiskit's methods (`h`, `cx`, `rz`, `measure`,
+  `measure_all`, `reset`, `barrier` and the other gates of `stdgates.inc`), written as OpenQASM 3 with `to_qasm`
+  and read with `from_qasm`, which keeps all of a program.
 - `alqontrol-evaluator`: `evaluate` gives the gates, measurements, resets and barriers a program does, on
   numbered qubits and bits, with its loops run and its gate definitions opened. `get_registers` reads the
   qubits and bits it declares.

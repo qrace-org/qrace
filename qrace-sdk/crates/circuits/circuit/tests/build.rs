@@ -1,0 +1,231 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! A circuit is built, written as OpenQASM 3 and read back.
+
+use alqontrol_circuit::QuantumCircuit;
+use alqontrol_evaluator::{evaluate, get_names};
+use rfqontrol_error::ErrorKind;
+
+const HEADER: &str = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\n";
+
+/// The statements a circuit of 3 qubits and 2 bits has after its declarations.
+fn get_body(circuit: &QuantumCircuit) -> String {
+    let declarations = format!("{HEADER}qubit[3] q;\nbit[2] c;\n");
+    let text = circuit.to_qasm();
+    text.strip_prefix(&declarations)
+        .unwrap_or_else(|| panic!("{text}"))
+        .to_owned()
+}
+
+#[test]
+fn a_new_circuit_declares_its_qubits_and_bits() {
+    let circuit = QuantumCircuit::new(2, 1);
+
+    assert_eq!(
+        circuit.to_qasm(),
+        format!("{HEADER}qubit[2] q;\nbit[1] c;\n")
+    );
+    assert_eq!((circuit.num_qubits(), circuit.num_clbits()), (2, 1));
+    assert_eq!(QuantumCircuit::new(0, 0).to_qasm(), HEADER);
+}
+
+#[test]
+fn a_bell_pair_is_the_program_one_would_write() {
+    let mut circuit = QuantumCircuit::new(2, 2);
+    circuit.h(0).unwrap();
+    circuit.cx(0, 1).unwrap();
+    circuit.measure(0, 0).unwrap();
+    circuit.measure(1, 1).unwrap();
+
+    let expected = "qubit[2] q;\nbit[2] c;\nh q[0];\ncx q[0], q[1];\nc[0] = measure q[0];\nc[1] = measure q[1];\n";
+    assert_eq!(circuit.to_qasm(), format!("{HEADER}{expected}"));
+}
+
+#[test]
+fn a_gate_takes_its_angles_then_its_controls_then_its_targets() {
+    let mut circuit = QuantumCircuit::new(3, 2);
+    circuit.rz(0.5, 1).unwrap();
+    circuit.rx(-0.25, 0).unwrap();
+    circuit.u(0.1, 0.2, 0.3, 2).unwrap();
+    circuit.cp(1.5, 0, 2).unwrap();
+    circuit.cu(0.1, 0.2, 0.3, 0.4, 2, 1).unwrap();
+    circuit.ccx(0, 1, 2).unwrap();
+    circuit.cswap(2, 0, 1).unwrap();
+
+    let expected = "rz(0.5) q[1];\nrx(-0.25) q[0];\nU(0.1, 0.2, 0.3) q[2];\ncp(1.5) q[0], q[2];\n\
+                    cu(0.1, 0.2, 0.3, 0.4) q[2], q[1];\nccx q[0], q[1], q[2];\ncswap q[2], q[0], q[1];\n";
+    assert_eq!(get_body(&circuit), expected);
+}
+
+#[test]
+fn every_gate_method_writes_a_gate_that_evaluates() {
+    let mut circuit = QuantumCircuit::new(3, 2);
+    circuit.h(0).unwrap();
+    circuit.x(0).unwrap();
+    circuit.y(0).unwrap();
+    circuit.z(0).unwrap();
+    circuit.s(0).unwrap();
+    circuit.sdg(0).unwrap();
+    circuit.t(0).unwrap();
+    circuit.tdg(0).unwrap();
+    circuit.sx(0).unwrap();
+    circuit.id(0).unwrap();
+    circuit.p(0.1, 0).unwrap();
+    circuit.rx(0.1, 0).unwrap();
+    circuit.ry(0.1, 0).unwrap();
+    circuit.rz(0.1, 0).unwrap();
+    circuit.u(0.1, 0.2, 0.3, 0).unwrap();
+    circuit.cx(0, 1).unwrap();
+    circuit.cy(0, 1).unwrap();
+    circuit.cz(0, 1).unwrap();
+    circuit.ch(0, 1).unwrap();
+    circuit.cp(0.1, 0, 1).unwrap();
+    circuit.crx(0.1, 0, 1).unwrap();
+    circuit.cry(0.1, 0, 1).unwrap();
+    circuit.crz(0.1, 0, 1).unwrap();
+    circuit.cu(0.1, 0.2, 0.3, 0.4, 0, 1).unwrap();
+    circuit.swap(0, 1).unwrap();
+    circuit.ccx(0, 1, 2).unwrap();
+    circuit.cswap(0, 1, 2).unwrap();
+
+    let evaluation = evaluate(circuit.get_program()).expect("a program that evaluates");
+
+    assert_eq!(evaluation.instructions.len(), 27);
+}
+
+#[test]
+fn measurements_resets_and_barriers_are_written() {
+    let mut circuit = QuantumCircuit::new(3, 2);
+    circuit.reset(1).unwrap();
+    circuit.barrier(&[0, 2]).unwrap();
+    circuit.barrier(&[]).unwrap();
+    circuit.measure(2, 1).unwrap();
+
+    assert_eq!(
+        get_body(&circuit),
+        "reset q[1];\nbarrier q[0], q[2];\nbarrier;\nc[1] = measure q[2];\n"
+    );
+}
+
+#[test]
+fn measure_all_adds_a_register_for_what_it_measures() {
+    let mut circuit = QuantumCircuit::new(2, 1);
+    circuit.measure_all().unwrap();
+
+    let expected = "qubit[2] q;\nbit[1] c;\nbit[2] meas;\nbarrier;\nmeas[0] = measure q[0];\nmeas[1] = measure q[1];\n";
+    assert_eq!(circuit.to_qasm(), format!("{HEADER}{expected}"));
+    assert_eq!(get_names(circuit.cregs()), ["c[0]", "meas[0]", "meas[1]"]);
+}
+
+#[test]
+fn registers_are_added_after_those_there_are() {
+    let mut circuit = QuantumCircuit::new(1, 0);
+    circuit.add_quantum_register(2, "ancilla").unwrap();
+    circuit.add_classical_register(1, "flag").unwrap();
+    circuit.x(2).unwrap();
+    circuit.measure(2, 0).unwrap();
+
+    let expected = "qubit[1] q;\nqubit[2] ancilla;\nbit[1] flag;\nx ancilla[1];\nflag[0] = measure ancilla[1];\n";
+    assert_eq!(circuit.to_qasm(), format!("{HEADER}{expected}"));
+}
+
+#[test]
+fn what_a_circuit_writes_is_read_back_as_the_same_circuit() {
+    let mut circuit = QuantumCircuit::new(2, 2);
+    circuit.h(0).unwrap();
+    circuit.rz(-1e-7, 1).unwrap();
+    circuit.measure_all().unwrap();
+
+    let read = QuantumCircuit::from_qasm(&circuit.to_qasm()).expect("a circuit");
+
+    assert_eq!(read.to_qasm(), circuit.to_qasm());
+    assert_eq!(
+        (read.qregs(), read.cregs()),
+        (circuit.qregs(), circuit.cregs())
+    );
+}
+
+#[test]
+fn a_program_that_is_read_keeps_all_of_itself_and_is_added_to() {
+    let text = "OPENQASM 3.0;\ndefcalgrammar \"openpulse\";\nqubit a;\nqubit[2] r;\nbit c;\n\
+                defcal x $1 {\n    play(drive, gaussian(1.0, 20ns, 5ns));\n}\n\
+                for int i in [0:1] {\n    h r[i];\n}\n";
+    let mut circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+
+    circuit.x(1).unwrap();
+    circuit.x(2).unwrap();
+    circuit.cx(4, 0).unwrap();
+    circuit.measure(2, 0).unwrap();
+
+    assert_eq!(
+        get_names(circuit.qregs()),
+        ["$0", "$1", "a", "r[0]", "r[1]"]
+    );
+    assert_eq!(
+        circuit.to_qasm(),
+        format!("{text}x $1;\nx a;\ncx r[1], $0;\nc = measure a;\n")
+    );
+}
+
+#[test]
+fn a_gate_the_program_defines_is_applied_by_its_name() {
+    let mut circuit = QuantumCircuit::from_qasm("gate pair a, b { h a; cx a, b; } qubit[2] q;")
+        .expect("a circuit");
+
+    circuit.append("pair", &[], &[1, 0]).unwrap();
+
+    assert!(circuit.to_qasm().ends_with("pair q[1], q[0];\n"));
+}
+
+#[test]
+fn what_cannot_be_added_is_refused_and_leaves_the_circuit_as_it_was() {
+    let mut circuit = QuantumCircuit::new(2, 1);
+    let before = circuit.clone();
+
+    let refusals = [
+        circuit.h(2).unwrap_err(),
+        circuit.cx(1, 1).unwrap_err(),
+        circuit.rz(f64::NAN, 0).unwrap_err(),
+        circuit.append("cx", &[0.5], &[0, 1]).unwrap_err(),
+        circuit.append("h; x", &[], &[0]).unwrap_err(),
+        circuit.measure(0, 1).unwrap_err(),
+        circuit.add_quantum_register(1, "c").unwrap_err(),
+        circuit.add_classical_register(0, "d").unwrap_err(),
+        QuantumCircuit::new(0, 0).measure_all().unwrap_err(),
+    ];
+
+    let messages: Vec<&str> = refusals
+        .iter()
+        .map(|error| error.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "there is no qubit 2: the circuit has 2",
+            "the gate 'cx' is on qubit 1 twice",
+            "the gate 'rz' is given NaN, which is no angle",
+            "the gate 'cx' takes 0 angles and 2 qubits, and is given 1 and 2",
+            "'h; x' is not a name a program can use",
+            "there is no bit 1: the circuit has 1",
+            "the circuit has a register 'c' already",
+            "the register 'd' needs 1 member or more",
+            "the circuit has no qubits to measure",
+        ]
+    );
+    assert!(
+        refusals
+            .iter()
+            .all(|error| error.kind == ErrorKind::InvalidInput)
+    );
+    assert_eq!(circuit, before);
+}

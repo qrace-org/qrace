@@ -8,6 +8,7 @@ edition = "2024"
 license = "Apache-2.0"
 
 [workspace.dependencies]
+alqontrol-evaluator = { path = "crates/circuits/evaluator", version = "2026.12.0" }
 # rfqontrol's checkout beside this one, until the commit these need is pushed and can be pinned.
 rfqontrol-error = { path = "../rfqontrol/crates/libs/error" }
 rfqontrol-gates = { path = "../rfqontrol/crates/libs/gates" }

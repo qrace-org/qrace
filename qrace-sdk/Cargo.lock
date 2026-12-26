@@ -7,6 +7,15 @@ name = "alqontrol"
 version = "2026.12.0"
 
 [[package]]
+name = "alqontrol-circuit"
+version = "2026.12.0"
+dependencies = [
+ "alqontrol-evaluator",
+ "rfqontrol-error",
+ "rfqontrol-qasm",
+]
+
+[[package]]
 name = "alqontrol-evaluator"
 version = "2026.12.0"
 dependencies = [

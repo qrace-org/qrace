@@ -84,6 +84,11 @@ Where alqontrol departs:
 - **A gate is named as `stdgates.inc` names it** where Qiskit's name differs.
 - **There are no providers, jobs or primitives.** A circuit is simulated by one function, and run on hardware
   by rfqontrol.
+- **`u` is OpenQASM's `U`**, which has a phase of half its first angle more than Qiskit's. No measurement
+  shows it; a controlled `U` does, and `cu` is Qiskit's.
+- **A qubit is a number.** A circuit read from a program numbers its qubits in the order they are declared,
+  its hardware qubits first. Registers are added by `add_quantum_register` and `add_classical_register` in
+  Rust, which has one function a name.
 
 ## The simulator
 

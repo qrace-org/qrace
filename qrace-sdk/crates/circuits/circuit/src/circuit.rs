@@ -1,0 +1,294 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! A circuit: its program, its registers, and what is added to it.
+
+mod gates;
+
+use alqontrol_evaluator::{Register, get_registers, get_size, get_standard_gate};
+use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_qasm::ast::{Operand, Program, Statement};
+
+use crate::syntax::{self, NOWHERE};
+
+const VERSION: &str = "3.0";
+const STANDARD_LIBRARY: &str = "stdgates.inc";
+/// The names of the registers a new circuit has, and of the one `measure_all` adds.
+const QUBITS_NAME: &str = "q";
+const CLBITS_NAME: &str = "c";
+const MEASURED_NAME: &str = "meas";
+
+/// A quantum circuit: an OpenQASM 3 program, and the methods that add to it.
+///
+/// A qubit is the number of its place among the qubits the program declares, counted from 0,
+/// and a bit that of its place among the bits. In a program that names hardware qubits, those
+/// come first: `$3` is qubit 3.
+#[derive(Debug, Clone, PartialEq)]
+pub struct QuantumCircuit {
+    program: Program,
+    qregs: Vec<Register>,
+    cregs: Vec<Register>,
+}
+
+impl QuantumCircuit {
+    /// A circuit of `num_qubits` qubits in a register `q` and `num_clbits` bits in a register
+    /// `c`, with the gates of `stdgates.inc`.
+    pub fn new(num_qubits: usize, num_clbits: usize) -> Self {
+        let mut circuit = Self::get_empty();
+        if num_qubits > 0 {
+            circuit.declare_qubits(get_register(num_qubits, QUBITS_NAME));
+        }
+        if num_clbits > 0 {
+            circuit.declare_clbits(get_register(num_clbits, CLBITS_NAME));
+        }
+        circuit
+    }
+
+    /// The circuit an OpenQASM 3 program is. All of the program is kept.
+    pub fn from_qasm(text: &str) -> Result<Self> {
+        let program = rfqontrol_qasm::parse(text)?;
+        Self::from_program(program)
+    }
+
+    /// The circuit a syntax tree is.
+    pub fn from_program(program: Program) -> Result<Self> {
+        let registers = get_registers(&program)?;
+        Ok(Self {
+            program,
+            qregs: registers.qregs,
+            cregs: registers.cregs,
+        })
+    }
+
+    /// The circuit as the text of an OpenQASM 3 program.
+    pub fn to_qasm(&self) -> String {
+        self.program.to_string()
+    }
+
+    /// The syntax tree of the circuit's program.
+    pub fn get_program(&self) -> &Program {
+        &self.program
+    }
+
+    pub fn num_qubits(&self) -> usize {
+        get_size(&self.qregs)
+    }
+
+    pub fn num_clbits(&self) -> usize {
+        get_size(&self.cregs)
+    }
+
+    /// The quantum registers, in the order of their qubits.
+    pub fn qregs(&self) -> &[Register] {
+        &self.qregs
+    }
+
+    /// The classical registers, in the order of their bits.
+    pub fn cregs(&self) -> &[Register] {
+        &self.cregs
+    }
+
+    /// Adds `size` qubits under a name. They are numbered after the qubits there are.
+    pub fn add_quantum_register(&mut self, size: usize, name: &str) -> Result<()> {
+        self.check_is_new_register(size, name)?;
+        self.declare_qubits(get_register(size, name));
+        Ok(())
+    }
+
+    /// Adds `size` bits under a name. They are numbered after the bits there are.
+    pub fn add_classical_register(&mut self, size: usize, name: &str) -> Result<()> {
+        self.check_is_new_register(size, name)?;
+        self.declare_clbits(get_register(size, name));
+        Ok(())
+    }
+
+    /// Applies a gate by its name: `U`, a gate of `stdgates.inc`, or one the program defines.
+    /// `params` are its angles, in radians.
+    pub fn append(&mut self, name: &str, params: &[f64], qubits: &[usize]) -> Result<()> {
+        check_is_name(name)?;
+        check_are_angles(name, params)?;
+        check_are_distinct(name, qubits)?;
+        check_counts(name, params.len(), qubits.len())?;
+        let operands = self.get_qubit_operands(qubits)?;
+        self.add(syntax::get_gate(name, params, operands));
+        Ok(())
+    }
+
+    /// Measures a qubit into a bit.
+    pub fn measure(&mut self, qubit: usize, clbit: usize) -> Result<()> {
+        let qubit = get_operand(&self.qregs, qubit, "qubit")?;
+        let clbit = get_operand(&self.cregs, clbit, "bit")?;
+        self.add(syntax::get_measurement(qubit, clbit));
+        Ok(())
+    }
+
+    /// Measures every qubit into a new register of bits, `meas`, after a barrier.
+    pub fn measure_all(&mut self) -> Result<()> {
+        let num_qubits = self.num_qubits();
+        if num_qubits == 0 {
+            return Err(get_invalid("the circuit has no qubits to measure"));
+        }
+        let first_clbit = self.num_clbits();
+        self.add_classical_register(num_qubits, MEASURED_NAME)?;
+        self.barrier(&[])?;
+        for qubit in 0..num_qubits {
+            self.measure(qubit, first_clbit + qubit)?;
+        }
+        Ok(())
+    }
+
+    /// Puts a qubit back to 0.
+    pub fn reset(&mut self, qubit: usize) -> Result<()> {
+        let qubit = get_operand(&self.qregs, qubit, "qubit")?;
+        self.add(syntax::get_reset(qubit));
+        Ok(())
+    }
+
+    /// Keeps what is before it on these qubits apart from what is after it, in a drawing and
+    /// when gates are merged. With no qubits, it is on all of them.
+    pub fn barrier(&mut self, qubits: &[usize]) -> Result<()> {
+        let operands = self.get_qubit_operands(qubits)?;
+        self.add(syntax::get_barrier(operands));
+        Ok(())
+    }
+
+    fn get_empty() -> Self {
+        let program = Program {
+            span: NOWHERE,
+            statements: vec![syntax::get_include(STANDARD_LIBRARY)],
+            version: Some(VERSION.to_owned()),
+        };
+        Self {
+            program,
+            qregs: Vec::new(),
+            cregs: Vec::new(),
+        }
+    }
+
+    fn declare_qubits(&mut self, register: Register) {
+        self.add(syntax::get_qubit_declaration(&register));
+        self.qregs.push(register);
+    }
+
+    fn declare_clbits(&mut self, register: Register) {
+        self.add(syntax::get_bit_declaration(&register));
+        self.cregs.push(register);
+    }
+
+    /// Adds a statement at the end of the program.
+    fn add(&mut self, statement: Statement) {
+        self.program.statements.push(statement);
+    }
+
+    fn check_is_new_register(&self, size: usize, name: &str) -> Result<()> {
+        check_is_name(name)?;
+        if size == 0 {
+            return Err(get_invalid(format!(
+                "the register '{name}' needs 1 member or more"
+            )));
+        }
+        let registers = self.qregs.iter().chain(&self.cregs);
+        for register in registers {
+            if register.name == name {
+                return Err(get_invalid(format!(
+                    "the circuit has a register '{name}' already"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    fn get_qubit_operands(&self, qubits: &[usize]) -> Result<Vec<Operand>> {
+        let mut operands = Vec::with_capacity(qubits.len());
+        for qubit in qubits {
+            operands.push(get_operand(&self.qregs, *qubit, "qubit")?);
+        }
+        Ok(operands)
+    }
+}
+
+fn get_register(size: usize, name: &str) -> Register {
+    Register {
+        name: name.to_owned(),
+        size,
+        is_indexed: true,
+    }
+}
+
+/// The qubit or bit of a number, as the program names it: `q[1]`.
+fn get_operand(registers: &[Register], number: usize, kind: &str) -> Result<Operand> {
+    let mut first = 0;
+    for register in registers {
+        let place = number - first;
+        if place < register.size {
+            return Ok(syntax::get_member(register, place));
+        }
+        first += register.size;
+    }
+    let message = format!("there is no {kind} {number}: the circuit has {first}");
+    Err(get_invalid(message))
+}
+
+/// A name a program can declare: letters, digits and `_`, not starting with a digit.
+fn check_is_name(name: &str) -> Result<()> {
+    let starts_as_name = name.starts_with(|first: char| first.is_alphabetic() || first == '_');
+    let is_all_of_name = name
+        .chars()
+        .all(|part| part.is_alphanumeric() || part == '_');
+    if starts_as_name && is_all_of_name {
+        return Ok(());
+    }
+    Err(get_invalid(format!(
+        "'{name}' is not a name a program can use"
+    )))
+}
+
+fn check_are_angles(gate: &str, params: &[f64]) -> Result<()> {
+    for param in params {
+        if !param.is_finite() {
+            let message = format!("the gate '{gate}' is given {param}, which is no angle");
+            return Err(get_invalid(message));
+        }
+    }
+    Ok(())
+}
+
+fn check_are_distinct(gate: &str, qubits: &[usize]) -> Result<()> {
+    for (place, qubit) in qubits.iter().enumerate() {
+        if qubits[..place].contains(qubit) {
+            let message = format!("the gate '{gate}' is on qubit {qubit} twice");
+            return Err(get_invalid(message));
+        }
+    }
+    Ok(())
+}
+
+/// A standard gate is checked here. A gate the program defines is checked when the program is
+/// evaluated, which is when its definition is read.
+fn check_counts(name: &str, param_count: usize, qubit_count: usize) -> Result<()> {
+    let Some(gate) = get_standard_gate(name) else {
+        return Ok(());
+    };
+    if param_count == gate.num_params && qubit_count == gate.num_qubits {
+        return Ok(());
+    }
+    let message = format!(
+        "the gate '{name}' takes {} angles and {} qubits, and is given {param_count} and \
+         {qubit_count}",
+        gate.num_params, gate.num_qubits
+    );
+    Err(get_invalid(message))
+}
+
+fn get_invalid(message: impl Into<String>) -> Error {
+    Error::new(ErrorKind::InvalidInput, message)
+}

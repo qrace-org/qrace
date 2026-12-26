@@ -8,8 +8,6 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 1: a Bell pair in Rust and the terminal
 
-- A `QuantumCircuit` with registers, the gates of `stdgates.inc`, `measure`, `reset` and `barrier`, read from
-  and written as OpenQASM 3.
 - A state-vector simulator that counts what the shots of a circuit measure, from a seed.
 - A circuit drawn as text.
 - The `alq` command: `alq draw`, `alq run` and `alq fmt` on a file.
@@ -24,6 +22,7 @@ prototypes grow into is in [the design](./design.md).
 - The sizes of types: an `int[8]` that wraps, and an `angle` kept within a turn.
 - `cal` and `defcal` carried through, and a gate that only a `defcal` defines refused by the simulator in words
   that say so.
+- More of a circuit: `Parameter`, `compose`, `inverse`, `control`, `power`, `depth` and `count_ops`, and `delay`.
 - Pauli operators, and what a state is expected to measure of one.
 - Noise: bit flips, depolarising, relaxation and readout errors.
 - Circuits and histograms of counts as SVG.
