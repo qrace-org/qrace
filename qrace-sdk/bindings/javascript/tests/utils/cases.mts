@@ -37,6 +37,7 @@ export interface Case {
   drawings?: Drawing[];
   run?: Run;
   fit?: Fit;
+  measured?: Record<string, number[]>;
   counts?: [string, number][];
   histogram?: HistogramOptions;
   has_state?: boolean;

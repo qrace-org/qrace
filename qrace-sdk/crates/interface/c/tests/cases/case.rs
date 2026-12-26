@@ -55,6 +55,9 @@ pub struct Case {
     pub run: Option<Run>,
     /// How the circuit is fitted to a device. What it is then is run too, if the circuit is.
     pub fit: Option<Fit>,
+    /// What a device measured each bit of the circuit as, by the name of the bit.
+    #[serde(default)]
+    pub measured: BTreeMap<String, Vec<f64>>,
     /// Counts that are not from a simulation, each with its key.
     #[serde(default)]
     pub counts: Vec<(String, u64)>,

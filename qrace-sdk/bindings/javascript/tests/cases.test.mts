@@ -27,6 +27,7 @@ import {
   convertQasm2,
   drawHistogramSvg,
   formatQasm,
+  getCountsOfShots,
   getExpectationValueOfCounts,
   getStatevector,
   simulate,
@@ -106,6 +107,9 @@ async function getOutcome(testCase: Case): Promise<Outcome> {
     ...measureSize(circuit),
     ...(testCase.run && (await runCircuit(circuit, testCase.run, testCase))),
     ...(testCase.has_state && (await describeState(circuit, testCase))),
+    ...(testCase.measured && {
+      counts_of_shots: [...getCountsOfShots(circuit, testCase.measured)],
+    }),
     ...(testCase.fit && { fitted: await fitCircuit(circuit, testCase.fit, testCase) }),
   };
 }

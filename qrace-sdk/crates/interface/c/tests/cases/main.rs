@@ -23,7 +23,7 @@ use alqontrol::{
     Counts, DrawOptions, Error, ErrorKind, HistogramOptions, NoiseModel, QuantumCircuit, Register,
     Relaxation, Result, SimulationOptions, SparsePauliOp, SvgOptions, Target, Theme,
     TranspileOptions, convert_qasm2, draw, draw_histogram_svg, draw_svg, format_qasm,
-    get_expectation_value_of_counts, get_statevector, simulate, transpile,
+    get_counts_of_shots, get_expectation_value_of_counts, get_statevector, simulate, transpile,
 };
 use serde_json::{Map, Value, json};
 
@@ -105,6 +105,10 @@ fn get_outcome(case: &Case) -> Result<Map<String, Value>> {
     }
     if case.has_state {
         describe_state(&circuit, case, &mut outcome)?;
+    }
+    if !case.measured.is_empty() {
+        let counts = get_counts_of_shots(&circuit, &case.measured)?;
+        insert(&mut outcome, "counts_of_shots", list_entries(counts));
     }
     if let Some(fit) = &case.fit {
         insert(&mut outcome, "fitted", fit_circuit(&circuit, fit, case)?);

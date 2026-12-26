@@ -22,6 +22,7 @@ export type { Counts } from './counts.js';
 export { getStatevector, Statevector, type Complex } from './statevector.js';
 export { Target, transpile } from './transpile.js';
 export type { FittedCircuit, TranspileOptions } from './transpile.js';
+export { getCountsOfShots, type MeasuredBits } from './measured.js';
 export { SparsePauliOp, getExpectationValueOfCounts } from './observables.js';
 export { drawHistogramSvg } from './drawing.js';
 export type { DrawOptions, HistogramOptions, SvgOptions, Theme } from './drawing.js';

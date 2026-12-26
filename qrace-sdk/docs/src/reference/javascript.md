@@ -153,6 +153,19 @@ console.log(fitted.initialLayout, fitted.finalLayout);
 The options are `optimizationLevel`, from 0 to 3 and 2 if left out, `initialLayout`, a list of the target's qubits,
 and `shouldResetQubits`, which is `true` if left out.
 
+rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+measurement into it, shot by shot. `getCountsOfShots` counts them under the keys a simulation has:
+
+```js
+import { getCountsOfShots, QuantumCircuit } from '@placeholder/alqontrol';
+
+const circuit = QuantumCircuit.fromQasm('bit[2] c; c[0] = measure $0; c[1] = measure $1;');
+const measured = { 'c[0]': [0, 1, 1], 'c[1]': [0, 0, 1] };
+console.log(getCountsOfShots(circuit, measured));
+```
+
+The circuit is the one that ran, that of `transpile`. The values of a bit are an array or a `Float64Array`.
+
 ## Errors
 
 What the library refuses is thrown as an `AlqontrolError`:
@@ -180,8 +193,8 @@ refused.
 ## Memory
 
 The library keeps circuits, states, observables and targets outside JavaScript's own memory. Each is freed some time
-after nothing uses it, so a short program need not close any. Two are worth closing, with `close()` or with `using`, which
-needs TypeScript or Node 24:
+after nothing uses it, so a short program need not close any. Two are worth closing, with `close()` or with `using`,
+which needs TypeScript or Node 24:
 
 - **What a long loop makes.** Node frees what is no longer used only when the loop lets it do other work, at an
   `await` that waits. A loop that makes circuits without one keeps them all until it ends.
