@@ -120,21 +120,6 @@ fn get_ramseys(dataset: &Dataset, target: &str) -> Result<Ramseys, Error> {
     })
 }
 
-/// The coupler's working points from `cz_chevron`, as many frequencies as durations.
-fn get_working_points(qubit: &str, record: &Record) -> Result<(Vec<f64>, Vec<f64>), Error> {
-    let frequencies = get_numbers(record, qubit, "coupler:cz_working_frequencies")?;
-    let durations = get_numbers(record, qubit, "coupler:cz_working_durations")?;
-    if frequencies.is_empty() || frequencies.len() != durations.len() {
-        return Err(Error::invalid_input(format!(
-            "{qubit}'s coupler has {} cz_working_frequencies and {} cz_working_durations: give as many of \
-             each, at least one",
-            frequencies.len(),
-            durations.len()
-        )));
-    }
-    Ok((frequencies, durations))
-}
-
 /// Each working point, by its place in the coupler's lists; the control in 0, then in 1; and tergite-tuner's
 /// Ramsey phases.
 fn get_calibration_sweeps(
@@ -169,6 +154,21 @@ fn get_working_point(
     }
     let index = index as usize;
     get_pulse_inputs(qubit, record, frequencies[index], durations[index])
+}
+
+/// The coupler's working points from `cz_chevron`, as many frequencies as durations.
+fn get_working_points(qubit: &str, record: &Record) -> Result<(Vec<f64>, Vec<f64>), Error> {
+    let frequencies = get_numbers(record, qubit, "coupler:cz_working_frequencies")?;
+    let durations = get_numbers(record, qubit, "coupler:cz_working_durations")?;
+    if frequencies.is_empty() || frequencies.len() != durations.len() {
+        return Err(Error::invalid_input(format!(
+            "{qubit}'s coupler has {} cz_working_frequencies and {} cz_working_durations: give as many of \
+             each, at least one",
+            frequencies.len(),
+            durations.len()
+        )));
+    }
+    Ok((frequencies, durations))
 }
 
 /// A list of the coupler's record, which the dataset keeps in each of its qubits' attributes.

@@ -66,21 +66,6 @@ fn get_parking_current(coupler: &str, record: &Record) -> Result<Vec<f64>, Error
     Ok(vec![get_number(record, coupler, "parking_current")?])
 }
 
-/// A value of the qubit's coupler, which the qubit's record has under `coupler`.
-fn get_coupler_number(record: &Record, qubit: &str, field: &str) -> Result<f64, Error> {
-    get_number(record, qubit, &format!("coupler:{field}"))
-}
-
-/// A value of the qubit's coupler, or `default` if it has none.
-fn get_coupler_number_or(
-    record: &Record,
-    qubit: &str,
-    field: &str,
-    default: f64,
-) -> Result<f64, Error> {
-    get_number_or(record, qubit, &format!("coupler:{field}"), default)
-}
-
 /// Durations from `start` to at most `stop`, `step` apart, each whole nanoseconds and at least a CZ's rise and
 /// fall.
 fn get_durations(qubit: &str, start: f64, stop: f64, step: f64) -> Result<Vec<f64>, Error> {
@@ -123,4 +108,19 @@ fn get_amplitudes(
         )));
     }
     Ok(vec![("cz_amplitudes", vec![amplitude])])
+}
+
+/// A value of the qubit's coupler, which the qubit's record has under `coupler`.
+fn get_coupler_number(record: &Record, qubit: &str, field: &str) -> Result<f64, Error> {
+    get_number(record, qubit, &format!("coupler:{field}"))
+}
+
+/// A value of the qubit's coupler, or `default` if it has none.
+fn get_coupler_number_or(
+    record: &Record,
+    qubit: &str,
+    field: &str,
+    default: f64,
+) -> Result<f64, Error> {
+    get_number_or(record, qubit, &format!("coupler:{field}"), default)
 }

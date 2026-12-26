@@ -398,11 +398,6 @@ fn count_shares(
     shares
 }
 
-/// A decay `A p^m + B` fitted to the shares over the lengths, from a guess of `A` and `p`.
-fn fit_decay(lengths: &[f64], shares: &[f64], amplitude: f64, p: f64) -> Result<Fitted, Error> {
-    decay::fit_power_decay_from(lengths, shares, amplitude, p, None).map_err(get_analysis_error)
-}
-
 /// The `p` of the decay of the share in 0, if it is well enough known.
 fn fit_p(lengths: &[f64], shares: &[f64], qubit: &str) -> Result<Fit, Error> {
     let fitted = fit_decay(lengths, shares, AMPLITUDE_GUESS, P_GUESS)?;
@@ -424,4 +419,9 @@ fn find_leakage(lengths: &[f64], leaked: &[f64], total: f64) -> Option<f64> {
         return None;
     }
     Some(1.0 - leaking.parameters["p"].value)
+}
+
+/// A decay `A p^m + B` fitted to the shares over the lengths, from a guess of `A` and `p`.
+fn fit_decay(lengths: &[f64], shares: &[f64], amplitude: f64, p: f64) -> Result<Fitted, Error> {
+    decay::fit_power_decay_from(lengths, shares, amplitude, p, None).map_err(get_analysis_error)
 }

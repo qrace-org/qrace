@@ -416,14 +416,6 @@ fn is_alike(a: &Curve, b: &Curve) -> bool {
         && (turns - turns.round()).abs() <= 1.0 / ALIKE_PART
 }
 
-/// The curve in the words of an error.
-fn describe(curve: &Curve) -> String {
-    format!(
-        "a top of {:.3} GHz at {:.3} mA and a period of {:.3} mA",
-        curve.top, curve.centre, curve.period
-    )
-}
-
 /// That each crossing is on the curve, and the curve crosses nowhere within a sweep where it found nothing.
 /// Checked at the fit's own errors; the stored ones, and how well they fix the curve, are with the
 /// asymmetries'.
@@ -567,4 +559,12 @@ fn check_errors(found: &Found) -> Result<(), Error> {
         )));
     }
     Ok(())
+}
+
+/// The curve in the words of an error.
+fn describe(curve: &Curve) -> String {
+    format!(
+        "a top of {:.3} GHz at {:.3} mA and a period of {:.3} mA",
+        curve.top, curve.centre, curve.period
+    )
 }

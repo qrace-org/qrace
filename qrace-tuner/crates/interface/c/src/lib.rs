@@ -521,6 +521,28 @@ fn get_event_parts(progress: Progress<'_>) -> EventParts<'_> {
     }
 }
 
+/// Makes a value, and writes it boxed to `*output`, or null if it cannot be made.
+///
+/// # Safety
+///
+/// `output` is null or can be written to.
+// `T` is any handle's type. `Box` puts the value on the heap, and `into_raw` hands C the pointer to it: C
+// owns it until a `_free` function takes it back.
+pub(crate) unsafe fn put<T>(
+    output: *mut *mut T,
+    name: &str,
+    make: impl FnOnce() -> Result<T, Error>,
+) -> RfqTunerStatus {
+    run(|| {
+        // SAFETY: the caller guarantees `output` is null or can be written to.
+        unsafe { clear_output(output, name) }?;
+        let value = Box::into_raw(Box::new(make()?));
+        // SAFETY: `output` is not null, and the caller guarantees it can be written to.
+        unsafe { *output = value };
+        Ok(())
+    })
+}
+
 /// Runs `action`, and turns what came of it into a status.
 // `impl FnOnce` is any closure that is run once. A Rust panic may not unwind into C, so it is caught here;
 // `AssertUnwindSafe` says that what it may have left part-way is safe to use after.
@@ -564,28 +586,6 @@ fn set_last_error_message(message: &str) {
 /// The error of a null pointer passed as `name`.
 pub(crate) fn get_null_error(name: &str) -> Error {
     Error::invalid_input(format!("'{name}' is null"))
-}
-
-/// Makes a value, and writes it boxed to `*output`, or null if it cannot be made.
-///
-/// # Safety
-///
-/// `output` is null or can be written to.
-// `T` is any handle's type. `Box` puts the value on the heap, and `into_raw` hands C the pointer to it: C
-// owns it until a `_free` function takes it back.
-pub(crate) unsafe fn put<T>(
-    output: *mut *mut T,
-    name: &str,
-    make: impl FnOnce() -> Result<T, Error>,
-) -> RfqTunerStatus {
-    run(|| {
-        // SAFETY: the caller guarantees `output` is null or can be written to.
-        unsafe { clear_output(output, name) }?;
-        let value = Box::into_raw(Box::new(make()?));
-        // SAFETY: `output` is not null, and the caller guarantees it can be written to.
-        unsafe { *output = value };
-        Ok(())
-    })
 }
 
 /// Borrows what a handle holds.

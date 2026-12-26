@@ -210,6 +210,29 @@ def analyse(node: str, dataset_path: str | os.PathLike[str], element: str) -> di
     return _to_fits(_native.analyse(node, dataset_path, element))
 
 
+def _set_runs(error: BaseException) -> None:
+    """Gives an exception of a tune its `runs`, in place of what the native module put on it."""
+    native_runs = getattr(error, "_runs", None)
+    if native_runs is not None:
+        del error._runs
+        error.runs = _to_runs(native_runs)
+
+
+def _to_progress(event: tuple[Any, ...]) -> Progress:
+    """The `Progress` of a node starting or ending, from an event of the native module."""
+    if event[0] is Event.STARTED:
+        _, node, elements = event
+        return Progress(Event.STARTED, node, tuple(elements))
+    _, node, fits, dataset = event
+    run = _to_run(node, fits, dataset)
+    return Progress(Event.FINISHED, node, tuple(fits), run)
+
+
+def _to_runs(runs: list[tuple[str, Any, Any]]) -> dict[str, NodeRun]:
+    """Each node's run, by the node's name."""
+    return {node: _to_run(node, fits, dataset) for node, fits, dataset in runs}
+
+
 def _to_run(node: str, fits: dict[str, tuple[Any, ...]], dataset: Any) -> NodeRun:
     """The run of a node, from what the native module gives of it."""
     calibrated = {}
@@ -233,26 +256,3 @@ def _get_error(kind: ErrorKind, message: str) -> TunerError:
     error = TunerError(message)
     error.kind = kind
     return error
-
-
-def _to_runs(runs: list[tuple[str, Any, Any]]) -> dict[str, NodeRun]:
-    """Each node's run, by the node's name."""
-    return {node: _to_run(node, fits, dataset) for node, fits, dataset in runs}
-
-
-def _set_runs(error: BaseException) -> None:
-    """Gives an exception of a tune its `runs`, in place of what the native module put on it."""
-    native_runs = getattr(error, "_runs", None)
-    if native_runs is not None:
-        del error._runs
-        error.runs = _to_runs(native_runs)
-
-
-def _to_progress(event: tuple[Any, ...]) -> Progress:
-    """The `Progress` of a node starting or ending, from an event of the native module."""
-    if event[0] is Event.STARTED:
-        _, node, elements = event
-        return Progress(Event.STARTED, node, tuple(elements))
-    _, node, fits, dataset = event
-    run = _to_run(node, fits, dataset)
-    return Progress(Event.FINISHED, node, tuple(fits), run)

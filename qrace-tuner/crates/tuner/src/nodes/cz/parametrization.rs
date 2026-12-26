@@ -212,6 +212,26 @@ fn get_parametrization_currents(coupler: &str, record: &Record) -> Result<Vec<f6
     get_current_window(coupler, centre, span, points)
 }
 
+/// tergite-tuner's frequencies around the transition the CZ is through, and the amplitudes.
+fn get_parametrization_sweeps(
+    qubit: &str,
+    record: &Record,
+    _device: &DeviceConfig,
+) -> Result<Vec<Vec<f64>>, Error> {
+    let transition = get_transition(qubit, record)?;
+    let [start, stop, default] = PARAMETRIZATION_FREQUENCIES;
+    let start = transition + get_coupler_number_or(record, qubit, "frequency_start", start)?;
+    let stop = transition + get_coupler_number_or(record, qubit, "frequency_stop", stop)?;
+    let points = get_points(record, qubit, "coupler:frequency_points", 2.0, default)?;
+    if !(start > 0.0 && stop > start) {
+        return Err(Error::invalid_input(format!(
+            "{qubit}'s coupler sweeps from {start} Hz to {stop} Hz: give a start above 0 and below the stop"
+        )));
+    }
+    let amplitudes = get_amplitude_sweep(qubit, record)?;
+    Ok(vec![get_linspace(start, stop, points), amplitudes])
+}
+
 /// The frequency between |11> and the state the coupler's `cz_phase_path` names: `via_20`, tergite-tuner's
 /// default, |20> of the control and target, or `via_02`, |02>.
 fn get_transition(qubit: &str, record: &Record) -> Result<f64, Error> {
@@ -238,26 +258,6 @@ fn get_transition(qubit: &str, record: &Record) -> Result<f64, Error> {
         (get(&format!("{other}:clock_freqs:f01"))? - get(&format!("{driven}:clock_freqs:f12"))?)
             .abs(),
     )
-}
-
-/// tergite-tuner's frequencies around the transition the CZ is through, and the amplitudes.
-fn get_parametrization_sweeps(
-    qubit: &str,
-    record: &Record,
-    _device: &DeviceConfig,
-) -> Result<Vec<Vec<f64>>, Error> {
-    let transition = get_transition(qubit, record)?;
-    let [start, stop, default] = PARAMETRIZATION_FREQUENCIES;
-    let start = transition + get_coupler_number_or(record, qubit, "frequency_start", start)?;
-    let stop = transition + get_coupler_number_or(record, qubit, "frequency_stop", stop)?;
-    let points = get_points(record, qubit, "coupler:frequency_points", 2.0, default)?;
-    if !(start > 0.0 && stop > start) {
-        return Err(Error::invalid_input(format!(
-            "{qubit}'s coupler sweeps from {start} Hz to {stop} Hz: give a start above 0 and below the stop"
-        )));
-    }
-    let amplitudes = get_amplitude_sweep(qubit, record)?;
-    Ok(vec![get_linspace(start, stop, points), amplitudes])
 }
 
 /// The node configuration's `cz_amplitudes`, which are of one chip's flux line, each above 0 and within full
