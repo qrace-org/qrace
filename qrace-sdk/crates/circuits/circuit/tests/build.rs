@@ -12,7 +12,7 @@
 
 //! A circuit is built, written as OpenQASM 3 and read back.
 
-use alqontrol_circuit::QuantumCircuit;
+use alqontrol_circuit::{QuantumCircuit, parse_qasm};
 use alqontrol_evaluator::{evaluate, get_names};
 use rfqontrol_error::ErrorKind;
 
@@ -422,4 +422,15 @@ fn operations_are_counted_by_name_as_the_program_comes_to_them() {
         .collect();
     assert_eq!(counted, expected);
     assert_eq!(circuit.depth().unwrap(), 8);
+}
+
+#[test]
+fn circuits_of_one_program_are_equal_whether_read_from_text_or_a_syntax_tree() {
+    let text = "qubit[2] q; h q[0]; cx q[0], q[1];";
+    let program = parse_qasm(text).expect("a program that parses");
+
+    let read = QuantumCircuit::from_qasm(text).expect("a circuit");
+    let wrapped = QuantumCircuit::from_program(program).expect("a circuit");
+
+    assert_eq!(read, wrapped);
 }

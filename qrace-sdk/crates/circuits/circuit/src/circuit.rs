@@ -40,12 +40,20 @@ const MEASURED_NAME: &str = "meas";
 /// A qubit is the number of its place among the qubits the program declares, counted from 0,
 /// and a bit that of its place among the bits. In a program that names hardware qubits, those
 /// come first: `$3` is qubit 3.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct QuantumCircuit {
     program: Program,
     qregs: Vec<Register>,
     cregs: Vec<Register>,
     sources: Sources,
+}
+
+// `impl PartialEq` says what `==` compares, as `__eq__` does in Python: two circuits are equal
+// if their programs are, whatever text each was read from.
+impl PartialEq for QuantumCircuit {
+    fn eq(&self, other: &Self) -> bool {
+        self.program == other.program
+    }
 }
 
 impl QuantumCircuit {
