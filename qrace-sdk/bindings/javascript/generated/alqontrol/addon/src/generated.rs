@@ -497,6 +497,7 @@ mod library {
         pub fn alq_quantum_circuit_barrier(circuit: *mut c_void, qubits: *const usize, qubit_count: usize) -> i32;
         pub fn alq_quantum_circuit_compose(circuit: *mut c_void, other: *mut c_void, qubits: *const usize, qubit_count: usize, clbits: *const usize, clbit_count: usize, composed: *mut *mut c_void) -> i32;
         pub fn alq_quantum_circuit_control(circuit: *mut c_void, num_ctrl_qubits: usize, controlled: *mut *mut c_void) -> i32;
+        pub fn alq_quantum_circuit_copy(circuit: *mut c_void, copy: *mut *mut c_void) -> i32;
         pub fn alq_quantum_circuit_count_ops(circuit: *mut c_void, counts: *mut *mut c_void) -> i32;
         pub fn alq_quantum_circuit_delay(circuit: *mut c_void, duration: f64, qubits: *const usize, qubit_count: usize, unit: *const c_char) -> i32;
         pub fn alq_quantum_circuit_depth(circuit: *mut c_void, depth: *mut usize) -> i32;
@@ -1486,6 +1487,23 @@ fn call_alq_quantum_circuit_control(circuit: Option<Arc<Handle>>, num_ctrl_qubit
     check(status)?;
     let controlled_read = make_handle(controlled_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
     Ok(controlled_read)
+}
+
+#[napi(js_name = "alqQuantumCircuitCopy")]
+pub fn alq_quantum_circuit_copy(circuit: Option<&NativeHandle>) -> Result<NativeHandle> {
+    let circuit = share(circuit);
+    call_alq_quantum_circuit_copy(circuit, false)
+}
+
+fn call_alq_quantum_circuit_copy(circuit: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&circuit, "AlqQuantumCircuit")], is_waiting)?;
+    let circuit_native = holds.get_pointer(&circuit);
+    let mut copy_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_quantum_circuit_copy(circuit_native, &mut copy_native) };
+    check(status)?;
+    let copy_read = make_handle(copy_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(copy_read)
 }
 
 #[napi(js_name = "alqQuantumCircuitCountOps")]

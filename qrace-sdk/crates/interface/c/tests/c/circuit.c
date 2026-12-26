@@ -72,6 +72,22 @@ static void a_circuit_is_built_gate_by_gate(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void a_copy_of_a_circuit_is_apart_from_it(void) {
+    const char *program = "input float theta;\nqubit q;\nrx(theta) q;\n";
+    AlqQuantumCircuit *circuit = read_circuit(program);
+    AlqQuantumCircuit *copy = NULL;
+    size_t parameter_count = 0;
+
+    CHECK(alq_quantum_circuit_copy(circuit, &copy) == ALQ_OK);
+    CHECK(alq_quantum_circuit_reset(circuit, 0) == ALQ_OK);
+    alq_quantum_circuit_free(circuit);
+
+    CHECK(is_written_as(copy, program));
+    CHECK(alq_quantum_circuit_get_parameter_count(copy, &parameter_count) == ALQ_OK);
+    CHECK(parameter_count == 1);
+    alq_quantum_circuit_free(copy);
+}
+
 static void a_circuit_read_from_a_program_keeps_all_of_it(void) {
     const char *program = "qubit[2] q;\nfor int i in [0:1] {\n    h q[i];\n}\n";
 
@@ -230,6 +246,7 @@ static void a_program_that_is_no_openqasm_gives_no_circuit_and_its_place(void) {
 
 int main(void) {
     a_circuit_is_built_gate_by_gate();
+    a_copy_of_a_circuit_is_apart_from_it();
     a_circuit_read_from_a_program_keeps_all_of_it();
     a_circuit_counts_its_qubits_and_bits();
     registers_are_added_and_read_in_their_order();

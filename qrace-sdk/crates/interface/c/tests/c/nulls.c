@@ -89,6 +89,7 @@ static void a_null_circuit_is_refused_by_every_function(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_get_parameter(NULL, 0, &name), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_assign_parameters(NULL, NULL, 0, NULL, 0, &made),
                              "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_copy(NULL, &made), "circuit"));
     alq_quantum_circuit_free(NULL);
 }
 
@@ -145,6 +146,7 @@ static void parameters_are_not_read_into_null_or_named_by_null(void) {
     double values[] = {0.5, 0.5};
 
     CHECK(is_refused_as_null(alq_quantum_circuit_get_parameter(circuit, 0, NULL), "name"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_copy(circuit, NULL), "copy"));
     CHECK(is_refused_as_null(
         alq_quantum_circuit_assign_parameters(circuit, NULL, 1, values, 1, &assigned), "names"));
     CHECK(is_refused_as_null(

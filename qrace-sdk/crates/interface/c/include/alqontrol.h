@@ -200,6 +200,17 @@ AlqStatus alq_quantum_circuit_from_qasm(const char *qasm, struct AlqQuantumCircu
 // written to.
 AlqStatus alq_quantum_circuit_from_qasm_file(const char *path, struct AlqQuantumCircuit **circuit);
 
+// Makes a circuit that is the same as another, and apart from it: a change to one is no change
+// to the other. One may then be simulated on a thread while the other is added to.
+//
+// On success *copy is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// circuit must be a handle of a circuit, and copy must point to memory a pointer can be
+// written to.
+AlqStatus alq_quantum_circuit_copy(const struct AlqQuantumCircuit *circuit,
+                                   struct AlqQuantumCircuit **copy);
+
 // Adds size qubits under a name. They are numbered after the qubits there are.
 //
 // circuit must be a handle of a circuit that nothing else is using, and name

@@ -111,6 +111,30 @@ pub unsafe extern "C" fn alq_quantum_circuit_from_qasm_file(
     }
 }
 
+/// Makes a circuit that is the same as another, and apart from it: a change to one is no change
+/// to the other. One may then be simulated on a thread while the other is added to.
+///
+/// On success `*copy` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit, and `copy` must point to memory a pointer can be
+/// written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_copy(
+    circuit: *const AlqQuantumCircuit,
+    copy: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(copy, "copy", || {
+            let handle = get(circuit, "circuit")?;
+            AlqQuantumCircuit::new(handle.circuit.clone())
+        })
+    }
+}
+
 /// Adds `size` qubits under a name. They are numbered after the qubits there are.
 ///
 /// # Safety

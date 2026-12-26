@@ -423,6 +423,14 @@ function quantumCircuitControl(circuit, numCtrlQubits) {
   }
 }
 
+function quantumCircuitCopy(circuit) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQuantumCircuitCopy(unwrap(circuit, AlqQuantumCircuit, 'circuit')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function quantumCircuitCountOps(circuit) {
   try {
     return new AlqCounts(addon.alqQuantumCircuitCountOps(unwrap(circuit, AlqQuantumCircuit, 'circuit')));
@@ -895,6 +903,7 @@ module.exports = {
   quantumCircuitBarrier,
   quantumCircuitCompose,
   quantumCircuitControl,
+  quantumCircuitCopy,
   quantumCircuitCountOps,
   quantumCircuitDelay,
   quantumCircuitDepth,

@@ -118,6 +118,7 @@ fn convert_a_program() {
 fn use_a_circuit() {
     let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
     let mut read: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut copy: *mut AlqQuantumCircuit = ptr::null_mut();
     let mut qasm: *mut c_char = ptr::null_mut();
     let mut ops: *mut AlqCounts = ptr::null_mut();
     let qubits = [0, 1];
@@ -139,6 +140,8 @@ fn use_a_circuit() {
             AlqStatus::ALQ_OK
         );
         alq_counts_free(ops);
+        alq_quantum_circuit_copy(circuit, &mut copy);
+        alq_quantum_circuit_free(copy);
         assert_eq!(
             alq_quantum_circuit_to_qasm(circuit, &mut qasm),
             AlqStatus::ALQ_OK

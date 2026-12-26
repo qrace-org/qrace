@@ -1302,6 +1302,28 @@
       ]
     },
     {
+      "name": "alq_quantum_circuit_copy",
+      "docs": "Makes a circuit that is the same as another, and apart from it: a change to one is no change\nto the other. One may then be simulated on a thread while the other is added to.\n\nOn success `*copy` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "copy",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_quantum_circuit_count_ops",
       "docs": "Gives how many of each operation the circuit has, by name: 1 for the key `cx`, 2 for\n`measure`. A barrier is counted too. The circuit is evaluated for it.\n\nOn success `*counts` is a handle to read as the counts of a simulation are and to free with\n`alq_counts_free`; on failure it is null.",
       "is_long": false,

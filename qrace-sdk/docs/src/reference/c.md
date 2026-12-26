@@ -127,6 +127,7 @@ reads both libraries.
 | `alq_quantum_circuit_new(num_qubits, num_clbits, &circuit)` | A [circuit](./circuit.md) of qubits in a register `q` and bits in a register `c`. |
 | `alq_quantum_circuit_from_qasm(qasm, &circuit)` | The circuit an OpenQASM 3 program is. All of the program is kept. An OpenQASM 2 program is converted first. |
 | `alq_quantum_circuit_from_qasm_file(path, &circuit)` | The circuit of a program in a file, with the files it includes, read from beside it. A mistake in an included file is at the `include`, and its message names the file and the place in it. A program with a zero byte in it is refused. |
+| `alq_quantum_circuit_copy(circuit, &copy)` | A circuit of its own that is the same: a change to one is no change to the other. |
 | `alq_quantum_circuit_add_quantum_register`, `_add_classical_register` `(circuit, size, name)` | Adds qubits, or bits, under a name, numbered after the ones there are. |
 | `alq_quantum_circuit_append(circuit, name, params, param_count, qubits, qubit_count)` | Applies a gate by its name, `U`, a gate of `stdgates.inc` or one the program defines, with its angles in radians, on qubits in Qiskit's order. It is what the `h`, `cx` and `rz` of a wrapper call. |
 | `alq_quantum_circuit_measure(circuit, qubit, clbit)` | Measures a qubit into a bit. |

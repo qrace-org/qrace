@@ -524,6 +524,15 @@ export declare function quantumCircuitCompose(circuit: AlqQuantumCircuit | null,
 export declare function quantumCircuitControl(circuit: AlqQuantumCircuit | null, numCtrlQubits: number): AlqQuantumCircuit;
 
 /**
+ * Makes a circuit that is the same as another, and apart from it: a change to one is no change
+ * to the other. One may then be simulated on a thread while the other is added to.
+ *
+ * On success `*copy` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function quantumCircuitCopy(circuit: AlqQuantumCircuit | null): AlqQuantumCircuit;
+
+/**
  * Gives how many of each operation the circuit has, by name: 1 for the key `cx`, 2 for
  * `measure`. A barrier is counted too. The circuit is evaluated for it.
  *
