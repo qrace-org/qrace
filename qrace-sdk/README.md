@@ -42,6 +42,7 @@ cargo run -p alqontrol-cli -- run examples/bell.qasm --shots 1000 --seed 7
 ## Documentation
 
 - [Getting started](./docs/src/getting-started.md): a Bell pair from a terminal and from Rust.
+- [Running on hardware](./docs/src/running-on-hardware.md): a circuit on a Qblox cluster or its twin.
 - [C ABI](./docs/src/reference/c.md): the functions other languages call, with a Bell pair in C.
 - [Design](./docs/src/design.md): what the library does and how its parts fit.
 - [Roadmap](./docs/src/roadmap.md): the prototypes still to be built.

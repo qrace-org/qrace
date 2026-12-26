@@ -3,6 +3,7 @@
 [Introduction](README.md)
 
 - [Getting started](getting-started.md)
+- [Running on hardware](running-on-hardware.md)
 - [Design](design.md)
 - [Roadmap](roadmap.md)
 - [Reference]()

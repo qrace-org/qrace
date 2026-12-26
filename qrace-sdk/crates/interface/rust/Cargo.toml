@@ -15,5 +15,10 @@ alqontrol-transpiler.workspace = true
 rfqontrol-error.workspace = true
 rfqontrol-qasm.workspace = true
 
+[dev-dependencies]
+rfqontrol.workspace = true
+rfqontrol-emulator.workspace = true
+rfqontrol-twin.workspace = true
+
 [lints]
 workspace = true

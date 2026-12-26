@@ -41,20 +41,8 @@ writes it:
 
 ### Counts of a run on hardware
 
-A circuit that ran through rfqontrol comes back bit by bit: under `c[0]`, a 0 or a 1 for every shot.
-`get_counts_of_shots` counts them under the same keys as a simulation, so the two are compared as they are:
-
-```rust
-use rfqontrol::qblox::AcquisitionValues;
-
-let mut measured = BTreeMap::new();
-for (bit, result) in cluster.get_results(&instructions)? {
-    if let AcquisitionValues::Thresholded(values) = result.values {
-        measured.insert(bit, values);
-    }
-}
-let counts = alqontrol::get_counts_of_shots(&circuit, &measured)?;
-```
+A circuit that [ran through rfqontrol](../running-on-hardware.md) comes back bit by bit: under `c[0]`, a 0 or a 1
+for every shot. `get_counts_of_shots` counts them under the same keys as a simulation.
 
 A bit that is measured into twice has two values a shot, and the last one counts. A shot in which nothing was
 acquired for a bit is refused.
@@ -64,8 +52,7 @@ acquired for a bit is refused.
 `get_statevector` gives the state a circuit leaves as a [`Statevector`](observables.md#from-a-state): an
 amplitude for each value of its qubits, at the index whose bit `q` is the value of qubit `q`. It is for a
 circuit that neither measures nor resets a qubit it has used: one that does leaves a different state from shot
-to shot. It
-is given for 28 qubits at most, and with exact gates.
+to shot. It is given for 28 qubits at most, and with exact gates.
 
 ## Noise
 
