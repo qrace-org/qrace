@@ -31,6 +31,8 @@
 //! # Ok::<(), alqontrol::Error>(())
 //! ```
 
+use std::collections::BTreeMap;
+
 pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2};
 pub use alqontrol_diagram::{DrawOptions, HistogramOptions, SvgOptions, Theme, draw_histogram_svg};
 pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
@@ -70,6 +72,19 @@ pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String
 pub fn simulate(circuit: &QuantumCircuit, options: &SimulationOptions) -> Result<SimulationResult> {
     alqontrol_simulator::simulate(circuit.get_program(), options)
         .map_err(|error| circuit.place_error(error))
+}
+
+/// Counts what the bits of a circuit were at the end of each shot, where it ran somewhere else
+/// than in [`simulate`], as on hardware through rfqontrol.
+///
+/// `measured` has under the name of a bit, `c[0]`, a 0 or a 1 for every measurement into it,
+/// shot by shot. The keys of the counts are those of [`simulate`].
+pub fn get_counts_of_shots(
+    circuit: &QuantumCircuit,
+    measured: &BTreeMap<String, Vec<f64>>,
+) -> Result<Counts> {
+    let evaluation = circuit.evaluate()?;
+    alqontrol_simulator::get_counts_of_shots(&evaluation, measured)
 }
 
 /// The state a circuit that neither measures nor resets leaves, with exact gates: its

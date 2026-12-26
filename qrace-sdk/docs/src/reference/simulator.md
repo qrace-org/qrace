@@ -39,6 +39,26 @@ writes it:
 - A space between registers, the first register last.
 - A bit nothing is measured into is `0`.
 
+### Counts of a run on hardware
+
+A circuit that ran through rfqontrol comes back bit by bit: under `c[0]`, a 0 or a 1 for every shot.
+`get_counts_of_shots` counts them under the same keys as a simulation, so the two are compared as they are:
+
+```rust
+use rfqontrol::qblox::AcquisitionValues;
+
+let mut measured = BTreeMap::new();
+for (bit, result) in cluster.get_results(&instructions)? {
+    if let AcquisitionValues::Thresholded(values) = result.values {
+        measured.insert(bit, values);
+    }
+}
+let counts = alqontrol::get_counts_of_shots(&circuit, &measured)?;
+```
+
+A bit that is measured into twice has two values a shot, and the last one counts. A shot in which nothing was
+acquired for a bit is refused.
+
 ## The state
 
 `get_statevector` gives the state a circuit leaves as a [`Statevector`](observables.md#from-a-state): an

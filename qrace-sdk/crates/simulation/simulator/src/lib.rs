@@ -32,6 +32,7 @@
 
 mod counts;
 mod device;
+mod measured;
 mod noise;
 mod random;
 mod shots;
@@ -40,6 +41,7 @@ mod state;
 mod statevector;
 
 pub use counts::Counts;
+pub use measured::get_counts_of_shots;
 pub use noise::{NoiseModel, Relaxation};
 pub use num_complex::Complex64;
 pub use simulate::{SimulationOptions, SimulationResult, get_statevector, simulate};

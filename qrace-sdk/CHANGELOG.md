@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `get_counts_of_shots` counts what rfqontrol measured, with the keys a simulation counts under.
+  The bits of a run on hardware came one by one before.
 - `alqontrol`: `alq transpile` fits a program to a device configuration of rfqontrol, and prints it. Only a
   Rust program could before.
 - `alqontrol`: `Target::from_device_config` reads the qubits and couplings of a device configuration of
