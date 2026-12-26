@@ -13,16 +13,21 @@
 //! Status codes, and the last failure of each thread.
 
 use std::cell::RefCell;
-use std::ffi::{CString, c_char};
+use std::ffi::{CStr, CString, c_char};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use alqontrol::{Error, ErrorKind, Result};
 
 const PANIC_MESSAGE: &str = "internal error: alqontrol panicked; please report this";
+/// What a thread with no last error reads as its message.
+const NO_MESSAGE: &CStr = c"";
 
 thread_local! {
     /// Each thread has one of its own, so that a failure is read by the thread that made the
     /// call, whatever other threads do meanwhile.
+    ///
+    /// It is reached with `try_with`: a thread that is ending may have freed it already, and
+    /// `with` would then panic.
     static LAST_ERROR: RefCell<LastError> = RefCell::new(LastError::new());
 }
 
@@ -51,21 +56,24 @@ pub enum AlqStatus {
 /// thread that fails. Never null.
 #[unsafe(no_mangle)]
 pub extern "C" fn alq_last_error_message() -> *const c_char {
-    LAST_ERROR.with_borrow(|last| last.message.as_ptr())
+    let message = LAST_ERROR.try_with(|last| last.borrow().message.as_ptr());
+    message.unwrap_or(NO_MESSAGE.as_ptr())
 }
 
 /// The line of the program that the last failure on the calling thread is in, from 1, or 0 if
 /// the failure is not at a place in a program.
 #[unsafe(no_mangle)]
 pub extern "C" fn alq_last_error_line() -> u32 {
-    LAST_ERROR.with_borrow(|last| last.line)
+    let line = LAST_ERROR.try_with(|last| last.borrow().line);
+    line.unwrap_or(0)
 }
 
 /// The column of the program that the last failure on the calling thread is at, from 1 and in
 /// characters, or 0 as `alq_last_error_line` is.
 #[unsafe(no_mangle)]
 pub extern "C" fn alq_last_error_column() -> u32 {
-    LAST_ERROR.with_borrow(|last| last.column)
+    let column = LAST_ERROR.try_with(|last| last.borrow().column);
+    column.unwrap_or(0)
 }
 
 /// Runs what a function of the ABI does, and gives its status. A failure becomes the last
@@ -79,7 +87,8 @@ pub(crate) fn run(action: impl FnOnce() -> Result<()>) -> AlqStatus {
         Ok(Err(error)) => (get_status(error.kind), LastError::from_error(&error)),
         Err(_) => (AlqStatus::ALQ_INTERNAL_ERROR, LastError::from_panic()),
     };
-    LAST_ERROR.set(failure);
+    // A thread that is ending keeps no last error: the status is all it is told.
+    let _ = LAST_ERROR.try_with(|last| last.replace(failure));
     status
 }
 
@@ -95,7 +104,7 @@ impl LastError {
     /// What a thread reads before a call of its own has failed.
     fn new() -> Self {
         Self {
-            message: CString::default(),
+            message: NO_MESSAGE.to_owned(),
             line: 0,
             column: 0,
         }
@@ -146,8 +155,6 @@ fn get_message(message: &str) -> CString {
 
 #[cfg(test)]
 mod tests {
-    use std::ffi::CStr;
-
     use alqontrol::Position;
 
     use super::*;
