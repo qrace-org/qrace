@@ -76,6 +76,7 @@ fn transpile(arguments: &TranspileArguments) -> Result<String, String> {
     let circuit = read_circuit(&arguments.file, &arguments.inputs)?;
     let options = TranspileOptions {
         optimization_level: arguments.optimization_level,
+        should_reset_qubits: !arguments.no_reset,
         ..TranspileOptions::default()
     };
     let fitted = alqontrol::transpile(&circuit, &target, &options)

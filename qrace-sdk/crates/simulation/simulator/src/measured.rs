@@ -143,6 +143,7 @@ fn get_fixed_bits(endings: &[Ending]) -> Vec<bool> {
         .collect()
 }
 
+/// The error for measured values that cannot be counted.
 fn get_invalid(message: String) -> Error {
     Error::new(ErrorKind::InvalidInput, message)
 }

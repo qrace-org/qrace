@@ -56,7 +56,8 @@ A circuit is written in these of its gates, the first that it has:
 | `final_layout` | The one it is on at the end, which differs where qubits were swapped |
 
 The circuit has the qubits up to the highest that a gate, a measurement or another instruction is on: a qubit
-the circuit does nothing to may be in a layout and not in it. The bits keep their names and their numbers, so the counts are read as those of the first circuit are.
+the circuit does nothing to may be in a layout and not in it. The bits keep their names and their numbers, so
+the counts are read as those of the first circuit are.
 
 ## Options
 
@@ -75,17 +76,19 @@ A higher level is not a shorter circuit every time: the fewest gates are looked 
 
 `should_reset_qubits`, which is `true` unless told otherwise, starts the circuit with a `reset` of every qubit it
 uses. A circuit is written as if its qubits start at 0, and simulated so. A device starts a shot with them as the
-last shot left them: without the resets, an `x` that is measured gives 1 in every other shot only.
+last shot left them: without the resets, an `x` that is measured gives 1 in every other shot only. rfqontrol
+plays a reset only on a qubit whose device configuration sets `reset.duration`.
 
 A `barrier` keeps the gates before it apart from those after it, at every level.
 
 ## Refused
 
-- `InvalidInput`: more qubits than the target has, a target with a qubit twice, a layout with a qubit twice or one the target lacks, and
-  qubits that meet in the circuit and cannot be joined on the target.
+- `InvalidInput`: more qubits than the target has, a target with a qubit twice, a layout with a qubit twice or
+  one the target lacks, and qubits that meet in the circuit and cannot be joined on the target. On a target of
+  many separate groups that the circuit all but fills, the search for room can give up before it finds it.
 - `Unsupported`: gates that depend on a measurement; `cal` and `defcal`, whose gates are the pulses they give
-  them; a gate with more than 64 controls; more than 10,000,000 gates; a target with a qubit numbered above 2047; and gates of a target that
-  do not make every gate.
+  them; a gate with more than 64 controls; more than 10,000,000 gates; a target with a qubit numbered above
+  2047; and gates of a target that do not make every gate.
 
 Every parameter needs a value first.
 

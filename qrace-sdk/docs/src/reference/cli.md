@@ -114,6 +114,7 @@ c[1] = measure $1;
 |---|---|---|
 | `--device <FILE>` | | The [device configuration](transpiler.md#the-target) of rfqontrol, in JSON or YAML. Needed |
 | `--optimization-level <LEVEL>` | 2 | [How much](transpiler.md#options) is done to make the program short, from 0 to 3 |
+| `--no-reset` | | Leaves out the resets at the start. With them, a qubit needs `reset.duration` in the device configuration |
 | `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |
 
 ## alq fmt

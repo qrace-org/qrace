@@ -135,6 +135,9 @@ pub(crate) struct TranspileArguments {
         value_parser = clap::value_parser!(u8).range(0..=3)
     )]
     pub(crate) optimization_level: u8,
+    /// Leaves out the resets at the start, for a device that is reset in another way
+    #[arg(long)]
+    pub(crate) no_reset: bool,
     /// A value for an input of the program. Given once for each input
     #[arg(long = "input", value_name = "NAME=VALUE", value_parser = parse_input)]
     pub(crate) inputs: Vec<Input>,

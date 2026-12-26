@@ -5,6 +5,8 @@ Qblox cluster, or on its [twin](https://github.com/chalmersnextlabs/rfqontrol/bl
 which simulates the chip and the instruments on this computer. Four steps take a circuit there and back:
 
 ```rust
+use std::collections::BTreeMap;
+
 use alqontrol::{Target, TranspileOptions, get_counts_of_shots, transpile};
 use rfqontrol::qblox::{AcquisitionValues, Cluster, HardwareConfig};
 use rfqontrol::schedule::QuantumDevice;
@@ -42,7 +44,8 @@ and `crates/interface/rust/tests/twin.rs` runs circuits on it: a Bell pair of 50
 a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit
-  with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options).
+  with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options). Each needs its
+  `reset.duration` in the device configuration.
 - **Readout needs a threshold.** A measurement is a 0 or a 1 by `measure.acq_rotation` and `measure.acq_threshold`
   of the device configuration.
 - **A cluster has limits a simulation has not.** rfqontrol's reference says which programs it

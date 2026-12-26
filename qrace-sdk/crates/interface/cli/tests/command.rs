@@ -345,8 +345,11 @@ fn a_t2_of_more_than_twice_t1_is_refused_with_how_run_is_used() {
 #[test]
 fn transpile_writes_the_program_in_the_gates_of_a_device() {
     let output = run_alq(&["transpile", BELL, "--device", DEVICE]);
+    let without_reset = run_alq(&["transpile", BELL, "--device", DEVICE, "--no-reset"]);
 
     let program = get_stdout(&output);
+    assert!(program.contains("reset $0;"));
+    assert!(!get_stdout(&without_reset).contains("reset"));
     assert!(output.status.success(), "{}", get_stderr(&output));
     assert_eq!(program.matches("cz $0, $1;").count(), 1);
     assert!(program.ends_with("c[1] = measure $1;\n"), "{program}");
