@@ -24,7 +24,7 @@ use crate::state::State;
 
 /// Whether every shot of a circuit leaves the same state before it is measured: no gate comes
 /// after a measurement of its qubits, and no qubit is reset once it has been used.
-pub(crate) fn measures_only_at_end(instructions: &[Instruction]) -> bool {
+pub(crate) fn is_measured_only_at_end(instructions: &[Instruction]) -> bool {
     let mut used = BTreeSet::new();
     let mut measured = BTreeSet::new();
     for instruction in instructions {
@@ -45,7 +45,7 @@ pub(crate) fn measures_only_at_end(instructions: &[Instruction]) -> bool {
 }
 
 /// Plays the gates of a circuit once, and draws each shot from what the state it leaves makes
-/// likely. It is for a circuit that [`measures_only_at_end`].
+/// likely. It is for a circuit that [`is_measured_only_at_end`].
 pub(crate) fn sample_final_state(
     evaluation: &Evaluation,
     shots: u64,
@@ -200,7 +200,7 @@ mod tests {
             let evaluation = evaluate(program);
 
             assert_eq!(
-                measures_only_at_end(&evaluation.instructions),
+                is_measured_only_at_end(&evaluation.instructions),
                 expected,
                 "{program}"
             );

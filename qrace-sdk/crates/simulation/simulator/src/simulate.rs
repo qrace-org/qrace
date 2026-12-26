@@ -75,7 +75,7 @@ pub fn simulate(evaluation: &Evaluation, options: &SimulationOptions) -> Result<
     check_fits(evaluation, options.max_qubits)?;
     let seed = options.seed.unwrap_or_else(get_fresh_seed);
     let mut random = Random::new(seed);
-    let counts = if shots::measures_only_at_end(&evaluation.instructions) {
+    let counts = if shots::is_measured_only_at_end(&evaluation.instructions) {
         shots::sample_final_state(evaluation, options.shots, &mut random)?
     } else {
         shots::run_every_shot(evaluation, options.shots, &mut random)?

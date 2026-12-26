@@ -38,11 +38,11 @@ pub(crate) fn get_text(painting: &Painting, wires: &Wires, fold: Option<usize>) 
     let mut text = String::new();
     for (index, page) in pages.iter().enumerate() {
         let is_continued = index > 0;
-        let continues = index + 1 < pages.len();
+        let is_continuing = index + 1 < pages.len();
         for row in get_rows_shown(&painting.canvas, *page) {
             let label = get_label(&labels, row, label_width);
             let drawing = painting.canvas.get_text(row, page.from, page.to);
-            text.push_str(&get_line(&label, &drawing, is_continued, continues));
+            text.push_str(&get_line(&label, &drawing, is_continued, is_continuing));
             text.push('\n');
         }
     }
@@ -112,14 +112,14 @@ fn get_label(labels: &[String], row: usize, label_width: usize) -> String {
     }
 }
 
-fn get_line(label: &str, drawing: &str, is_continued: bool, continues: bool) -> String {
+fn get_line(label: &str, drawing: &str, is_continued: bool, is_continuing: bool) -> String {
     let mut line = String::new();
     if is_continued {
         line.push(CONTINUED_MARK);
     }
     line.push_str(label);
     line.push_str(drawing);
-    if continues {
+    if is_continuing {
         line.push(CONTINUES_MARK);
         return line;
     }
