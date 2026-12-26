@@ -28,12 +28,13 @@ pub(crate) fn parse_input(text: &str) -> Result<Input, String> {
     let Some((name, value)) = text.split_once(INPUT_SEPARATOR) else {
         return Err(wanted);
     };
+    let name = name.trim();
     match value.trim().parse() {
-        Ok(value) => Ok(Input {
-            name: name.trim().to_owned(),
+        Ok(value) if !name.is_empty() => Ok(Input {
+            name: name.to_owned(),
             value,
         }),
-        Err(_) => Err(wanted),
+        _ => Err(wanted),
     }
 }
 
@@ -76,6 +77,7 @@ mod tests {
         assert_eq!(parse_input("theta = -0.5"), Ok(input));
         assert!(parse_input("theta").is_err());
         assert!(parse_input("theta=half").is_err());
+        assert!(parse_input("=5").is_err());
     }
 
     #[test]

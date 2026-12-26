@@ -314,9 +314,10 @@ fn run_takes_noise_from_the_command_line() {
 
 #[test]
 fn an_option_with_a_value_it_cannot_have_is_a_command_typed_wrongly() {
-    let cases: [&[&str]; 5] = [
+    let cases: [&[&str]; 6] = [
         &["--shots", "0"],
         &["--bit-flip", "1.5"],
+        &["--bit-flip", "-0.1"],
         &["--t1", "0", "--t2", "1e-6"],
         &["--t1", "1e-6", "--t2", "3e-6"],
         &["--gate-seconds", "-1", "--t1", "1e-6", "--t2", "1e-6"],
@@ -328,4 +329,14 @@ fn an_option_with_a_value_it_cannot_have_is_a_command_typed_wrongly() {
         assert_eq!(output.status.code(), Some(2), "{options:?}");
         assert!(get_stderr(&output).contains("--help"), "{options:?}");
     }
+}
+
+#[test]
+fn a_t2_of_more_than_twice_t1_is_refused_with_how_run_is_used() {
+    let output = run_alq(&["run", BELL, "--t1", "1e-6", "--t2", "3e-6"]);
+
+    let said = get_stderr(&output);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(said.contains("--t2 is at most twice --t1"), "{said}");
+    assert!(said.contains("Usage: alq run"), "{said}");
 }
