@@ -15,7 +15,7 @@
   "error_classes": {
     "csharp": null,
     "java": null,
-    "javascript": null
+    "javascript": "../../dist/errors.js#LibraryError"
   },
   "free_text": "alq_free_string",
   "constants": [],

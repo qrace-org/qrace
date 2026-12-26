@@ -18,3 +18,8 @@ that they have been altered from the originals.
 # The functions that may take long, as they work on the state of every qubit: a wrapper for a
 # language with an event loop runs them off it.
 long = ["alq_simulate", "alq_get_statevector"]
+
+# The class a wrapper throws what the library refuses as, by the language. For JavaScript it is in
+# a module, seen from where the package keeps index.js: native/<system>.
+[errors]
+javascript = "../../dist/errors.js#LibraryError"

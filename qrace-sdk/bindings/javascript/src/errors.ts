@@ -10,9 +10,18 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+import type { AlqStatus } from '../generated/alqontrol/index.js';
 
 /** What went wrong: a value that cannot be used, what is not supported, or a fault of ours. */
 export type ErrorKind = 'invalid input' | 'unsupported' | 'internal error';
+
+/** The kind of each status of the C ABI. A call that is refused has another than `OK`. */
+const KINDS: Record<AlqStatus, ErrorKind> = {
+  0: 'internal error',
+  5: 'unsupported',
+  6: 'invalid input',
+  7: 'internal error',
+};
 
 /**
  * What is thrown when the library refuses what it is asked. A mistake in a program has the
@@ -30,4 +39,19 @@ export class AlqontrolError extends Error {
     this.line = line;
     this.column = column;
   }
+}
+
+/**
+ * The error of a call the library refused. The generated layer calls this with `new`, which gives
+ * what a function returns.
+ *
+ * @internal
+ */
+export function LibraryError(
+  status: AlqStatus,
+  message: string,
+  line: number,
+  column: number,
+): AlqontrolError {
+  return new AlqontrolError(message, KINDS[status], line, column);
 }
