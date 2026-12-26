@@ -21,7 +21,7 @@ use num_complex::Complex64;
 
 use crate::clifford::{self, Random};
 
-/// The number of elements.
+/// The number of two-qubit Cliffords.
 pub const COUNT: usize = SWAP_START + PAIRS;
 
 /// The elements of one single-qubit Clifford on each qubit.

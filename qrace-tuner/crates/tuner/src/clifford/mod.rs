@@ -18,7 +18,7 @@ pub mod two_qubit;
 use std::f64::consts::FRAC_PI_2;
 use std::sync::LazyLock;
 
-/// The number of elements.
+/// The number of single-qubit Cliffords.
 pub const COUNT: usize = 24;
 
 /// Each element's turns in the order they are played, as `(theta, phi)` in quarter turns: a turn by

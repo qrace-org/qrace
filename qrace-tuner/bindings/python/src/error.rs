@@ -38,7 +38,7 @@ pub(crate) fn to_py_err(error: &Error) -> PyErr {
     raised
 }
 
-/// A `TunerError` of the kind `INVALID_INPUT`.
+/// The exception for an argument that cannot be used: a `TunerError` of the kind `INVALID_INPUT`.
 pub(crate) fn get_invalid_input_err(message: impl Into<String>) -> PyErr {
     to_py_err(&Error::invalid_input(message))
 }

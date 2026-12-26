@@ -181,7 +181,7 @@ impl Documents {
         }
     }
 
-    /// A session opened with the configuration.
+    /// Opens a session with the configuration, and panics with the library's message if it cannot.
     pub fn open(&self) -> *mut RfqTunerSession {
         try_open(&self.get_config()).unwrap_or_else(|(_, message)| panic!("{message}"))
     }

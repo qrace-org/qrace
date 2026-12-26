@@ -257,7 +257,7 @@ pub const NODES: [&Node; 36] = [
     &cz::CZ_RB,
 ];
 
-/// One of this library's nodes.
+/// This library's node called `name`; any other name is an error.
 pub fn get_node(name: &str) -> Result<&'static Node, Error> {
     Graph::default().get_node(name)
 }

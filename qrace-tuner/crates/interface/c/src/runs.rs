@@ -469,7 +469,7 @@ impl Outcome {
 }
 
 impl RfqTunerFits {
-    /// The handle of an element's fits.
+    /// Copies an element's fits, their names as C strings.
     fn new(fits: &Fits) -> Result<Self, Error> {
         let fits = (fits.iter())
             .map(|(name, fit)| Ok((get_c_string(name)?, *fit)))
@@ -499,7 +499,7 @@ impl RfqTunerDataset {
 }
 
 impl AxisEntry {
-    /// The handle's copy of an axis.
+    /// Copies an axis, its name and attributes as C strings.
     fn new(name: &str, axis: &Axis) -> Result<Self, Error> {
         Ok(Self {
             name: get_c_string(name)?,
@@ -510,7 +510,7 @@ impl AxisEntry {
 }
 
 impl VariableEntry {
-    /// The handle's copy of a variable.
+    /// Copies a variable, its real and imaginary parts apart, as C reads them.
     fn new(name: &str, variable: &Variable) -> Result<Self, Error> {
         let axes = get_c_strings(&variable.axes)?;
         // C reads the real and the imaginary parts as two arrays.

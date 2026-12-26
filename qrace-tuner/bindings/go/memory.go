@@ -74,7 +74,7 @@ func (m *cMemory) copyTexts(texts []string, name string) (**C.char, C.size_t, er
 	return &array[0], C.size_t(len(texts)), nil
 }
 
-// free frees all the memory given.
+// free releases the C memory that m has handed out, which must not be used after.
 func (m *cMemory) free() {
 	for _, pointer := range m.pointers {
 		C.free(pointer)

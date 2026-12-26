@@ -96,7 +96,7 @@ macro_rules! document {
                     .is_ok_and(|other| other.get().inner == self.inner)
             }
 
-            /// Names the class.
+            /// Shows the class alone, such as `<DeviceConfig>`, not the document it holds.
             fn __repr__(&self) -> String {
                 format!("<{}>", stringify!($class))
             }
@@ -120,7 +120,7 @@ document!(
     DeviceConfig(RustDeviceConfig),
     "the device configuration",
     {
-        /// The device's name.
+        /// The name the device configuration gives the device.
         #[getter]
         fn name(&self) -> &str {
             &self.inner.name

@@ -667,7 +667,7 @@ fn is_neighbour(currents: &[f64], grid_step: f64, start: usize, stop: usize) -> 
     ((currents[stop] - currents[start]) / grid_step).round() as usize <= stop - start
 }
 
-/// The mean of the values.
+/// The mean of `values`: NaN of none.
 fn get_mean(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len() as f64
 }

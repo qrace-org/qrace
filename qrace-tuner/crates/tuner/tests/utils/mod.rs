@@ -38,13 +38,13 @@ pub struct TestChip {
     pub twin: Emulators,
 }
 
-/// A chip of `tests/chips/`, as its files describe it.
+/// Starts a twin of a chip of `tests/chips/`, as its files describe it.
 pub fn start_chip(name: &str) -> TestChip {
     start_chip_with(name, |chip| chip)
 }
 
-/// A chip of `tests/chips/` with its static ZZ, which the chips leave out to play their qubits apart: the
-/// twin then plays each pair together, slower.
+/// Starts a twin of a chip of `tests/chips/` with its static ZZ, which the chips leave out to play their
+/// qubits apart: the twin then plays each pair together, slower.
 #[allow(dead_code)]
 pub fn start_chip_with_zz(name: &str) -> TestChip {
     start_chip_with(name, |chip| {
@@ -53,7 +53,7 @@ pub fn start_chip_with_zz(name: &str) -> TestChip {
     })
 }
 
-/// A chip of `tests/chips/` with its `chip.toml` changed by `edit`.
+/// Starts a twin of a chip of `tests/chips/` with its `chip.toml` changed by `edit`.
 #[allow(dead_code)]
 pub fn start_chip_with(name: &str, edit: impl FnOnce(String) -> String) -> TestChip {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"))

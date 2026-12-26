@@ -58,12 +58,13 @@ impl Error {
         }
     }
 
-    /// An error of kind [`ErrorKind::InvalidInput`].
+    /// The error for something given that is not valid, saying `message`: [`ErrorKind::InvalidInput`].
     pub fn invalid_input(message: impl Into<String>) -> Self {
         Self::new(ErrorKind::InvalidInput, message)
     }
 
-    /// An error of kind [`ErrorKind::AnalysisFailed`].
+    /// The error for data an analysis cannot fit or does not trust, saying `message`:
+    /// [`ErrorKind::AnalysisFailed`].
     pub fn analysis_failed(message: impl Into<String>) -> Self {
         Self::new(ErrorKind::AnalysisFailed, message)
     }

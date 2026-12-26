@@ -270,7 +270,7 @@ pub fn get_projection(values: &[Complex64]) -> Vec<f64> {
     projection
 }
 
-/// The median of `values`.
+/// The median of `values`, of which there is at least one: of an even count, the mean of the middle two.
 pub fn get_median(values: &[f64]) -> f64 {
     let mut sorted = values.to_vec();
     sorted.sort_by(f64::total_cmp);

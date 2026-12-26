@@ -91,7 +91,7 @@ func (m *cMemory) copyOptionalText(text, name string) (*C.char, error) {
 	return converted, nil
 }
 
-// free frees all the memory given.
+// free releases the C memory that m has handed out, which must not be used after.
 func (m *cMemory) free() {
 	for _, pointer := range m.pointers {
 		C.free(pointer)

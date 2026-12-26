@@ -313,7 +313,7 @@ func newState(parsed document, err error) (DeviceState, error) {
 // Transmons are each qubit's values, nested by the segments of their names.
 func (s DeviceState) Transmons() map[string]map[string]any { return s.values.Transmons }
 
-// Couplers are each coupler's values.
+// Couplers are each coupler's values, nested as Transmons' are.
 func (s DeviceState) Couplers() map[string]map[string]any { return s.values.Couplers }
 
 // Statuses are each element's status by node.

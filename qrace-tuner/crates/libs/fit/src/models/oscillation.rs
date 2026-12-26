@@ -100,7 +100,7 @@ fn guess_frequency(x: &[f64], y: &[f64]) -> (f64, f64) {
     (best.0, best.1)
 }
 
-/// The mean of `values`.
+/// The mean of `values`: NaN of none.
 fn get_mean(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len() as f64
 }

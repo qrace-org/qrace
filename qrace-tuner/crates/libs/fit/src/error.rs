@@ -42,7 +42,7 @@ impl Error {
         }
     }
 
-    /// An error of the kind [`ErrorKind::InvalidInput`].
+    /// The error for something given that is not valid, saying `message`: [`ErrorKind::InvalidInput`].
     pub fn invalid_input(message: impl Into<String>) -> Self {
         Self::new(ErrorKind::InvalidInput, message)
     }

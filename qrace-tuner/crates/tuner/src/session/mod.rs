@@ -80,7 +80,7 @@ pub struct Session {
     tuning: Arc<Mutex<Tuning>>,
 }
 
-/// What a node found.
+/// A node's run: what it measured, and what it found in that.
 #[derive(Debug, Clone)]
 pub struct NodeRun {
     /// What was measured, averaged over the repetitions.

@@ -146,7 +146,7 @@ impl Session {
         self.stopper.stop();
     }
 
-    /// The device state.
+    /// A copy of each element's values and statuses, as calibrated so far.
     fn get_device_state(&self, py: Python<'_>) -> PyResult<DeviceState> {
         let state: Result<_, Error> = py.detach(|| {
             let mut held = self.hold()?;

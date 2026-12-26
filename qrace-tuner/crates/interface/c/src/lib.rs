@@ -777,14 +777,14 @@ struct Held<'a> {
 impl Deref for Held<'_> {
     type Target = Session;
 
-    /// The session held.
+    /// Lets `Held` be read as the [`Session`] it has locked.
     fn deref(&self) -> &Session {
         &self.session
     }
 }
 
 impl DerefMut for Held<'_> {
-    /// The session held, to change.
+    /// Lets `Held` be changed as the [`Session`] it has locked.
     fn deref_mut(&mut self) -> &mut Session {
         &mut self.session
     }
