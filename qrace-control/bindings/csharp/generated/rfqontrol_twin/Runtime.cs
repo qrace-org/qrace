@@ -195,6 +195,17 @@ internal sealed unsafe class Arena : IDisposable
         return read;
     }
 
+    /// <summary>The value, if its enum has it: the library must not be given one it has not.</summary>
+    internal static T Checked<T>(T value)
+        where T : struct, Enum
+    {
+        if (!Enum.IsDefined(value))
+        {
+            throw new ArgumentOutOfRangeException(nameof(value), value, $"{typeof(T).Name} has no variant {value}");
+        }
+        return value;
+    }
+
     /// <summary>
     /// The length the arrays share. An array that is empty is passed as null, so it may be
     /// beside one that is not; two that are not empty must be as long as each other.

@@ -642,7 +642,7 @@ public sealed record RfqTwinModule
     {
         var native = new RfqTwinModuleNative();
         native.slot = Slot;
-        native.module_type = (int)ModuleType;
+        native.module_type = (int)Arena.Checked(ModuleType);
         return native;
     }
 
@@ -853,7 +853,7 @@ public sealed record RfqTwinTransmon
         native.rabi_frequency = RabiFrequency;
         native.t1 = T1;
         native.t2 = T2;
-        native.phase_direction = (int)PhaseDirection;
+        native.phase_direction = (int)Arena.Checked(PhaseDirection);
         native.residual_population = ResidualPopulation;
         native.frequency_drift = FrequencyDrift;
         return native;

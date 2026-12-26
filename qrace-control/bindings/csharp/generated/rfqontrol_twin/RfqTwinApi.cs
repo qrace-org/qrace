@@ -64,7 +64,7 @@ public static unsafe class RfqTwinApi
     {
         using var arena = new Arena();
         nint chipNative = default;
-        Check(Native.rfq_twin_chip_read(arena.Text(text), (int)format, &chipNative));
+        Check(Native.rfq_twin_chip_read(arena.Text(text), (int)Arena.Checked(format), &chipNative));
         return new RfqTwinChip(chipNative);
     }
 
@@ -145,7 +145,7 @@ public static unsafe class RfqTwinApi
     {
         using var arena = new Arena();
         nint wiringNative = default;
-        Check(Native.rfq_twin_wiring_read(arena.Text(text), (int)format, &wiringNative));
+        Check(Native.rfq_twin_wiring_read(arena.Text(text), (int)Arena.Checked(format), &wiringNative));
         return new RfqTwinWiring(wiringNative);
     }
 

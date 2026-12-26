@@ -40,6 +40,7 @@ internal static class Program
             ("an error is read on the thread that failed", AnErrorIsReadOnItsThread),
             ("a handle is used, closed early, and refused after", AHandleIsClosedEarly),
             ("a handle nobody closes is freed by the collector", AHandleIsFreedByTheCollector),
+            ("a value no enum has is refused", AValueNoEnumHasIsRefused),
             ("structs cross both ways with their arrays", StructsCrossBothWays),
             ("a struct is passed by value", AStructIsPassedByValue),
             ("the twin's chip is made of values and read back", TheTwinsChipIsReadBack),
@@ -123,6 +124,14 @@ internal static class Program
         }
         GC.Collect();
         GC.WaitForPendingFinalizers();
+    }
+
+    private static void AValueNoEnumHasIsRefused()
+    {
+        var result = new RfqAcquisitionResult { Label = "c", Protocol = (RfqAcquisitionProtocol)99 };
+
+        AssertThrows<ArgumentOutOfRangeException>(() => RfqApi.ScheduleRead("{}", (Rfqontrol.Generated.RfqFormat)99));
+        AssertThrows<ArgumentOutOfRangeException>(() => RfqApi.QbloxJoinBits([result], "c"));
     }
 
     private static void StructsCrossBothWays()

@@ -122,10 +122,10 @@ public sealed record RfqAcquisitionResult
     {
         var native = new RfqAcquisitionResultNative();
         native.label = arena.Text(Label);
-        native.protocol = (int)Protocol;
-        native.bin_mode = (int)BinMode;
+        native.protocol = (int)Arena.Checked(Protocol);
+        native.bin_mode = (int)Arena.Checked(BinMode);
         native.repetitions = Repetitions;
-        native.kind = (int)Kind;
+        native.kind = (int)Arena.Checked(Kind);
         var valuesNative = arena.Copy(Values);
         native.values = valuesNative;
         var imaginaryNative = arena.Copy(Imaginary);

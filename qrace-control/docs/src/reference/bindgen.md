@@ -178,7 +178,9 @@ Every language keeps the same rules:
   away is freed once read.
 - **The version** of the library the layer was generated from is a constant, as the C ABIs have no
   function for it.
-
+- **An enum** is given to the library only as a value it has. Where the language lets a caller
+  make another, as a cast does in C# and a number in JavaScript, the layer refuses it: Rust may do
+  anything with an enum whose value it does not know.
 - **A function that may take long**, as `bindings.toml` says, does not hold up a language that
   has one thread for everything: in JavaScript it returns a promise and runs on another thread.
 

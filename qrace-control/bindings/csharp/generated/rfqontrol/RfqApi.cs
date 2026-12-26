@@ -78,7 +78,7 @@ public static unsafe class RfqApi
     {
         using var arena = new Arena();
         nint instructionsNative = default;
-        Check(Native.rfq_cluster_instructions_read(arena.Text(text), (int)format, &instructionsNative));
+        Check(Native.rfq_cluster_instructions_read(arena.Text(text), (int)Arena.Checked(format), &instructionsNative));
         return new RfqClusterInstructions(instructionsNative);
     }
 
@@ -376,7 +376,7 @@ public static unsafe class RfqApi
     {
         using var arena = new Arena();
         nint configNative = default;
-        Check(Native.rfq_device_config_read(arena.Text(text), (int)format, &configNative));
+        Check(Native.rfq_device_config_read(arena.Text(text), (int)Arena.Checked(format), &configNative));
         return new RfqDeviceConfig(configNative);
     }
 
@@ -403,7 +403,7 @@ public static unsafe class RfqApi
     {
         using var arena = new Arena();
         nint configNative = default;
-        Check(Native.rfq_hardware_config_read(arena.Text(text), (int)format, &configNative));
+        Check(Native.rfq_hardware_config_read(arena.Text(text), (int)Arena.Checked(format), &configNative));
         return new RfqHardwareConfig(configNative);
     }
 
@@ -1586,7 +1586,7 @@ public static unsafe class RfqApi
     {
         using var arena = new Arena();
         nint scheduleNative = default;
-        Check(Native.rfq_schedule_read(arena.Text(text), (int)format, &scheduleNative));
+        Check(Native.rfq_schedule_read(arena.Text(text), (int)Arena.Checked(format), &scheduleNative));
         return new RfqSchedule(scheduleNative);
     }
 
@@ -1658,7 +1658,7 @@ public static unsafe class RfqApi
     {
         using var arena = new Arena();
         using var rackNative = new HandleUse(rack);
-        Check(Native.rfq_spi_rack_add_spi_module(rackNative.Pointer, address, (int)moduleType));
+        Check(Native.rfq_spi_rack_add_spi_module(rackNative.Pointer, address, (int)Arena.Checked(moduleType)));
     }
 
     /// <summary>
@@ -1857,7 +1857,7 @@ public static unsafe class RfqApi
     {
         using var arena = new Arena();
         using var rackNative = new HandleUse(rack);
-        Check(Native.rfq_spi_rack_set_span(rackNative.Pointer, module, dac, (int)span));
+        Check(Native.rfq_spi_rack_set_span(rackNative.Pointer, module, dac, (int)Arena.Checked(span)));
     }
 
     /// <summary>
@@ -1878,7 +1878,7 @@ public static unsafe class RfqApi
     {
         using var arena = new Arena();
         nint scheduleNative = default;
-        Check(Native.rfq_timed_schedule_read(arena.Text(text), (int)format, &scheduleNative));
+        Check(Native.rfq_timed_schedule_read(arena.Text(text), (int)Arena.Checked(format), &scheduleNative));
         return new RfqTimedSchedule(scheduleNative);
     }
 

@@ -82,7 +82,8 @@ pub fn to_native(value: &ValueType, managed: &str) -> String {
     match value {
         ValueType::Bool => format!("(byte)({managed} ? 1 : 0)"),
         ValueType::Text | ValueType::OwnedText => format!("arena.Text({managed})"),
-        ValueType::Enum(_) => format!("(int){managed}"),
+        // A cast makes an enum of any number, and the library must be given one it has.
+        ValueType::Enum(_) => format!("(int)Arena.Checked({managed})"),
         ValueType::Struct(_) => format!("{managed}.ToNative(arena)"),
         _ => managed.to_owned(),
     }
