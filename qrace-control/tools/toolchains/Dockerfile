@@ -78,13 +78,23 @@ RUN curl --proto '=https' --tlsv1.2 --fail --silent --show-error https://sh.rust
     && mkdir --parents /usr/local/cargo/registry \
     && chmod --recursive a+rwX /usr/local/cargo /usr/local/rustup
 
-ENV JAVA_HOME=/opt/java/openjdk \
+# A home any user may write to, and a list of users any user may add themselves to: see
+# entry.sh.
+RUN mkdir --mode 1777 /home/toolchains && chmod a+w /etc/passwd
+
+ENV HOME=/home/toolchains \
+    JAVA_HOME=/opt/java/openjdk \
     DOTNET_ROOT=/usr/share/dotnet \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
+    DOTNET_NOLOGO=true \
+    DOTNET_CLI_TELEMETRY_OPTOUT=true \
+    DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=true \
     NODE_PATH=/usr/local/lib/node_modules \
     PYO3_PYTHON=/usr/bin/python3 \
     PATH=/usr/local/cargo/bin:/usr/local/go/bin:/opt/java/openjdk/bin:/usr/share/dotnet:/usr/lib/dart/bin:${PATH}
 
 COPY versions.sh /usr/local/bin/toolchain-versions
-RUN toolchain-versions
+COPY entry.sh /usr/local/bin/toolchain-entry
+RUN toolchain-versions && rm -rf /home/toolchains/* /home/toolchains/.[!.]* /tmp/*
+ENTRYPOINT ["toolchain-entry"]

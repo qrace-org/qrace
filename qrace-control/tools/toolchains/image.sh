@@ -25,7 +25,9 @@ set -eu
 toolchains_dir=$(cd "$(dirname "$0")" && pwd)
 repository_dir=$(cd "$toolchains_dir/../.." && pwd)
 # The image is named for its Dockerfile, so that a changed Dockerfile is never run as the old one.
-dockerfile_hash=$(cat "$toolchains_dir/Dockerfile" "$toolchains_dir/versions.sh" | cksum | cut -d ' ' -f 1)
+image_files="$toolchains_dir/Dockerfile $toolchains_dir/versions.sh $toolchains_dir/entry.sh"
+# shellcheck disable=SC2086
+dockerfile_hash=$(cat $image_files | cksum | cut -d ' ' -f 1)
 image="rfqontrol-toolchains:$dockerfile_hash"
 target_dir=/work/target/toolchains
 
@@ -44,7 +46,6 @@ run)
         --volume "$repository_dir:/work" \
         --volume rfqontrol-toolchains-cargo:/usr/local/cargo/registry \
         --workdir /work \
-        --env HOME=/tmp/home \
         --env CARGO_TARGET_DIR="$target_dir" \
         --env LD_LIBRARY_PATH="$target_dir/release" \
         "$image" "$@"
