@@ -111,8 +111,8 @@ reads both libraries.
 - **A struct points into its handle.** The name of an `AlqRegister` is the circuit's, the key of an `AlqCount`
   the counts', the label of an `AlqPauliTerm` the observable's, and the amplitudes and the probabilities the
   state's: each is valid until its handle is freed.
-- **An enum is given as one of its values.** C takes any number for an `AlqTheme`, and the library does not
-  check it: what another number does is undefined.
+- **An enum is given as one of its values.** C takes any number for an `AlqTheme` or an `AlqEntanglement`, and
+  the library does not check it: what another number does is undefined.
 - **Null is an error, not a crash**, and so is text that is not UTF-8: both give `ALQ_INVALID_INPUT`. Text ends
   with a zero byte.
 - **One thread at a time per handle.** Different handles may be used from different threads.
@@ -144,6 +144,15 @@ reads both libraries.
 | `alq_quantum_circuit_assign_parameters(circuit, names, name_count, values, value_count, &assigned)` | A new circuit with these parameters given values, `values[i]` for `names[i]`. The others stay parameters. |
 | `alq_quantum_circuit_compose(circuit, other, qubits, qubit_count, clbits, clbit_count, &composed)` | A new circuit with `other` [after](./circuit.md#circuits-of-circuits) `circuit`, on these of its qubits and bits, or on the first of them if there are none. |
 | `alq_quantum_circuit_inverse(circuit, &inverse)`, `alq_quantum_circuit_control(circuit, num_ctrl_qubits, &controlled)`, `alq_quantum_circuit_power(circuit, exponent, &power)` | A new circuit that undoes this one, does it where more qubits are 1, or does it a number of times. |
+| `alq_qft(num_qubits, &circuit)` | A [ready-made circuit](./algorithms.md), as those below: the Fourier transform. |
+| `alq_phase_estimation(num_evaluation_qubits, unitary, &circuit)` | How far the circuit `unitary` turns the phase of a state. |
+| `alq_grover_oracle(marked_states, marked_state_count, &circuit)` | What marks the values a search looks for, each written as a key of counts. |
+| `alq_grover_operator(oracle, state_preparation, &circuit)` | One step of Grover's search. `state_preparation` is the circuit the search starts with, or null for every value alike. |
+| `alq_optimal_num_iterations(num_solutions, num_qubits, &num_iterations)` | How many steps make a marked value most likely. |
+| `alq_real_amplitudes`, `alq_efficient_su2` `(num_qubits, entanglement, reps, &circuit)` | An ansatz for VQE. How a layer ties the qubits is `ALQ_ENTANGLEMENT_REVERSE_LINEAR`, `_LINEAR`, `_CIRCULAR` or `_FULL`. |
+| `alq_qaoa_ansatz(cost_operator, reps, &circuit)` | The ansatz of QAOA, for an observable to make the least. |
+| `alq_adder`, `alq_multiplier` `(num_state_qubits, &circuit)` | The sum and the product of two numbers. |
+| `alq_prepare_state(amplitudes, amplitude_count, &circuit)` | A given state, made of qubits at 0. Its amplitudes are `AlqComplex`es, as `alq_statevector_get_amplitudes` gives them. |
 | `alq_quantum_circuit_to_qasm(circuit, &qasm)` | The circuit as the text of an OpenQASM 3 program. |
 | `alq_quantum_circuit_free(circuit)` | Frees a circuit. |
 | `alq_draw(circuit, options, &drawing)` | The circuit [drawn](./drawing.md) as text for a terminal. `options` may be null. |

@@ -27,6 +27,26 @@ public static unsafe class AlqApi
     public const string Version = "2026.12.0";
 
     /// <summary>
+    /// Makes the circuit that adds a number to another: `b` becomes `a + b`, and `a` stays. Its
+    /// inverse subtracts.
+    ///
+    /// The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+    /// `carry`, one qubit that is flipped where the sum is too large for `b`, and `helper`, one
+    /// qubit that has to be 0 and is 0 again after. More than 10,000 qubits a number are
+    /// `ALQ_UNSUPPORTED`.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit Adder(nuint numStateQubits)
+    {
+        using var arena = new Arena();
+        nint circuitNative = default;
+        Check(Native.alq_adder(numStateQubits, &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
+    }
+
+    /// <summary>
     /// Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
     /// becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
     /// lacks and the program uses.
@@ -164,6 +184,21 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Makes an ansatz as `alq_real_amplitudes` does, with an `rz` on each qubit after each layer
+    /// of `ry`: `2 * (reps + 1)` parameters for each qubit.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit EfficientSu2(nuint numQubits, AlqEntanglement entanglement, nuint reps)
+    {
+        using var arena = new Arena();
+        nint circuitNative = default;
+        Check(Native.alq_efficient_su2(numQubits, (int)Arena.Checked(entanglement), reps, &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
+    }
+
+    /// <summary>
     /// Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
     ///
     /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it
@@ -276,6 +311,44 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Makes one step of a search: `oracle`, and then what turns the state about the one the search
+    /// starts from. That is what `state_preparation` makes of qubits at 0, or every value alike if
+    /// it is null.
+    ///
+    /// The search is the start, and then this step as many times as `alq_optimal_num_iterations`
+    /// says. A circuit that is not of gates only is `ALQ_INVALID_INPUT`.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit GroverOperator(AlqQuantumCircuit? oracle, AlqQuantumCircuit? statePreparation)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(oracle, statePreparation);
+        nint circuitNative = default;
+        Check(Native.alq_grover_operator(uses.GetPointer(oracle), uses.GetPointer(statePreparation), &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
+    }
+
+    /// <summary>
+    /// Makes the circuit that turns the sign of the amplitude of each marked value, and of no
+    /// other: what `alq_grover_operator` looks for. A value is written as a key of counts is, qubit
+    /// 0 last: `011`. More than 400,000 digits together are `ALQ_UNSUPPORTED`.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit GroverOracle(string?[] markedStates)
+    {
+        using var arena = new Arena();
+        var markedStatesNative = arena.Texts(markedStates);
+        var markedStateCountNative = Arena.Length("marked_state_count", markedStates.Length);
+        nint circuitNative = default;
+        Check(Native.alq_grover_oracle(markedStatesNative, markedStateCountNative, &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
+    }
+
+    /// <summary>
     /// Makes the options a histogram has unless told otherwise: its own size, for a light page.
     ///
     /// On success `*options` is a handle to free with `alq_histogram_options_free`; on failure it
@@ -335,6 +408,25 @@ public static unsafe class AlqApi
         var valuesNative = arena.Copy(values);
         var valueCountNative = Arena.Length("value_count", values.Length);
         Check(Native.alq_measured_bits_set(uses.GetPointer(measured), arena.Text(name), valuesNative, valueCountNative));
+    }
+
+    /// <summary>
+    /// Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
+    /// stay.
+    ///
+    /// The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+    /// `product`, twice as long, and `helper`, one qubit. The last two have to be 0, and `helper`
+    /// is 0 again after. More than 128 qubits a number are `ALQ_UNSUPPORTED`.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit Multiplier(nuint numStateQubits)
+    {
+        using var arena = new Arena();
+        nint circuitNative = default;
+        Check(Native.alq_multiplier(numStateQubits, &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
     }
 
     /// <summary>
@@ -424,6 +516,103 @@ public static unsafe class AlqApi
         using var arena = new Arena();
         using var uses = new HandleUses(noise);
         Check(Native.alq_noise_model_set_relaxation(uses.GetPointer(noise), t1, t2, gateSeconds));
+    }
+
+    /// <summary>
+    /// Writes to `*num_iterations` how many steps of a search make a marked value most likely to be
+    /// measured, where `num_solutions` of the values of `num_qubits` qubits are marked and the
+    /// search starts from every value alike. More steps than this make it less likely again.
+    ///
+    /// More than 52 qubits are `ALQ_UNSUPPORTED`.
+    /// </summary>
+    public static uint OptimalNumIterations(ulong numSolutions, nuint numQubits)
+    {
+        using var arena = new Arena();
+        uint numIterationsNative = default;
+        Check(Native.alq_optimal_num_iterations(numSolutions, numQubits, &numIterationsNative));
+        return numIterationsNative;
+    }
+
+    /// <summary>
+    /// Makes the circuit that estimates the phase of `unitary`, on qubits in a state that it turns
+    /// by a part `φ` of a whole turn and changes in no other way.
+    ///
+    /// The first `num_evaluation_qubits` qubits are measured afterwards: the number they make,
+    /// divided by `2^num_evaluation_qubits`, is `φ`, or most likely one of the two nearest to it.
+    /// The qubits of `unitary` follow them. More than 30 evaluation qubits are `ALQ_INVALID_INPUT`,
+    /// and so is a `unitary` that is not of gates only. More than 900,000 gates of it are
+    /// `ALQ_UNSUPPORTED`.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit PhaseEstimation(nuint numEvaluationQubits, AlqQuantumCircuit? unitary)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(unitary);
+        nint circuitNative = default;
+        Check(Native.alq_phase_estimation(numEvaluationQubits, uses.GetPointer(unitary), &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
+    }
+
+    /// <summary>
+    /// Makes the circuit that gives qubits at 0 a state. `amplitudes` has an amplitude for each
+    /// value of the qubits, as `alq_statevector_get_amplitudes` gives them.
+    ///
+    /// The squares of their sizes add up to 1, or they are `ALQ_INVALID_INPUT`. A state of more
+    /// than 16 qubits is `ALQ_UNSUPPORTED`.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit PrepareState(AlqComplex[] amplitudes)
+    {
+        using var arena = new Arena();
+        var amplitudesNative = arena.Allocate<AlqComplexNative>(amplitudes.Length);
+        for (var i = 0; i < amplitudes.Length; i++)
+        {
+            amplitudesNative[i] = amplitudes[i].ToNative(arena);
+        }
+        var amplitudeCountNative = Arena.Length("amplitude_count", amplitudes.Length);
+        nint circuitNative = default;
+        Check(Native.alq_prepare_state(amplitudesNative, amplitudeCountNative, &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
+    }
+
+    /// <summary>
+    /// Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
+    /// times the evolution under the cost, `e^(-i·gamma·C)`, and an `rx(2·beta)` on each qubit.
+    ///
+    /// Its parameters are `beta_0`, `beta_1` and on, and then `gamma_0` and on. The strings of a
+    /// cost that do not commute are done one after the other. An ansatz of more than 100,000 gates
+    /// is `ALQ_UNSUPPORTED`.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit QaoaAnsatz(AlqSparsePauliOp? costOperator, nuint reps)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(costOperator);
+        nint circuitNative = default;
+        Check(Native.alq_qaoa_ansatz(uses.GetPointer(costOperator), reps, &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
+    }
+
+    /// <summary>
+    /// Makes the Fourier transform of a state of `num_qubits` qubits: the amplitude of each number
+    /// `y` becomes the sum of `e^(2πi·x·y/N)/√N` times the amplitude of `x`, over all `N` numbers
+    /// `x`. Its inverse undoes it. More than 1024 qubits are `ALQ_UNSUPPORTED`.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit Qft(nuint numQubits)
+    {
+        using var arena = new Arena();
+        nint circuitNative = default;
+        Check(Native.alq_qft(numQubits, &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
     }
 
     /// <summary>
@@ -838,6 +1027,24 @@ public static unsafe class AlqApi
         byte* qasmNative = null;
         Check(Native.alq_quantum_circuit_to_qasm(uses.GetPointer(circuit), &qasmNative));
         return TakeText(qasmNative);
+    }
+
+    /// <summary>
+    /// Makes an ansatz of `ry` on each qubit, `reps` times followed by a layer of `cx` and `ry`
+    /// again. It has real amplitudes only.
+    ///
+    /// Its parameters are `theta_0`, `theta_1` and on, in the order of the gates: `reps + 1` for
+    /// each qubit. An ansatz of more than 100,000 gates is `ALQ_UNSUPPORTED`.
+    ///
+    /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqQuantumCircuit RealAmplitudes(nuint numQubits, AlqEntanglement entanglement, nuint reps)
+    {
+        using var arena = new Arena();
+        nint circuitNative = default;
+        Check(Native.alq_real_amplitudes(numQubits, (int)Arena.Checked(entanglement), reps, &circuitNative));
+        return new AlqQuantumCircuit(circuitNative);
     }
 
     /// <summary>

@@ -49,6 +49,18 @@ final class Native {
         return LINKER.downcallHandle(LIBRARY.find(name).orElseThrow(), descriptor);
     }
 
+    private static final MethodHandle alq_adder_handle = find("alq_adder", FunctionDescriptor.of(JAVA_INT, JAVA_LONG, ADDRESS));
+
+    static int alq_adder(long numStateQubits, MemorySegment circuit) {
+        try {
+            return (int) alq_adder_handle.invokeExact(numStateQubits, circuit);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_convert_qasm2_handle = find("alq_convert_qasm2", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
 
     static int alq_convert_qasm2(MemorySegment qasm, MemorySegment converted) {
@@ -181,6 +193,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_efficient_su2_handle = find("alq_efficient_su2", FunctionDescriptor.of(JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_LONG, ADDRESS));
+
+    static int alq_efficient_su2(long numQubits, int entanglement, long reps, MemorySegment circuit) {
+        try {
+            return (int) alq_efficient_su2_handle.invokeExact(numQubits, entanglement, reps, circuit);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_fitted_circuit_free_handle = find("alq_fitted_circuit_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void alq_fitted_circuit_free(MemorySegment fitted) {
@@ -282,6 +306,30 @@ final class Native {
     static int alq_get_statevector(MemorySegment circuit, MemorySegment statevector) {
         try {
             return (int) alq_get_statevector_handle.invokeExact(circuit, statevector);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_grover_operator_handle = find("alq_grover_operator", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+    static int alq_grover_operator(MemorySegment oracle, MemorySegment statePreparation, MemorySegment circuit) {
+        try {
+            return (int) alq_grover_operator_handle.invokeExact(oracle, statePreparation, circuit);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_grover_oracle_handle = find("alq_grover_oracle", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int alq_grover_oracle(MemorySegment markedStates, long markedStateCount, MemorySegment circuit) {
+        try {
+            return (int) alq_grover_oracle_handle.invokeExact(markedStates, markedStateCount, circuit);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {
@@ -409,6 +457,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_multiplier_handle = find("alq_multiplier", FunctionDescriptor.of(JAVA_INT, JAVA_LONG, ADDRESS));
+
+    static int alq_multiplier(long numStateQubits, MemorySegment circuit) {
+        try {
+            return (int) alq_multiplier_handle.invokeExact(numStateQubits, circuit);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_noise_model_free_handle = find("alq_noise_model_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void alq_noise_model_free(MemorySegment noise) {
@@ -510,6 +570,66 @@ final class Native {
     static int alq_noise_model_set_relaxation(MemorySegment noise, double t1, double t2, double gateSeconds) {
         try {
             return (int) alq_noise_model_set_relaxation_handle.invokeExact(noise, t1, t2, gateSeconds);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_optimal_num_iterations_handle = find("alq_optimal_num_iterations", FunctionDescriptor.of(JAVA_INT, JAVA_LONG, JAVA_LONG, ADDRESS));
+
+    static int alq_optimal_num_iterations(long numSolutions, long numQubits, MemorySegment numIterations) {
+        try {
+            return (int) alq_optimal_num_iterations_handle.invokeExact(numSolutions, numQubits, numIterations);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_phase_estimation_handle = find("alq_phase_estimation", FunctionDescriptor.of(JAVA_INT, JAVA_LONG, ADDRESS, ADDRESS));
+
+    static int alq_phase_estimation(long numEvaluationQubits, MemorySegment unitary, MemorySegment circuit) {
+        try {
+            return (int) alq_phase_estimation_handle.invokeExact(numEvaluationQubits, unitary, circuit);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_prepare_state_handle = find("alq_prepare_state", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int alq_prepare_state(MemorySegment amplitudes, long amplitudeCount, MemorySegment circuit) {
+        try {
+            return (int) alq_prepare_state_handle.invokeExact(amplitudes, amplitudeCount, circuit);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_qaoa_ansatz_handle = find("alq_qaoa_ansatz", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int alq_qaoa_ansatz(MemorySegment costOperator, long reps, MemorySegment circuit) {
+        try {
+            return (int) alq_qaoa_ansatz_handle.invokeExact(costOperator, reps, circuit);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_qft_handle = find("alq_qft", FunctionDescriptor.of(JAVA_INT, JAVA_LONG, ADDRESS));
+
+    static int alq_qft(long numQubits, MemorySegment circuit) {
+        try {
+            return (int) alq_qft_handle.invokeExact(numQubits, circuit);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {
@@ -870,6 +990,18 @@ final class Native {
     static int alq_quantum_circuit_to_qasm(MemorySegment circuit, MemorySegment qasm) {
         try {
             return (int) alq_quantum_circuit_to_qasm_handle.invokeExact(circuit, qasm);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_real_amplitudes_handle = find("alq_real_amplitudes", FunctionDescriptor.of(JAVA_INT, JAVA_LONG, JAVA_INT, JAVA_LONG, ADDRESS));
+
+    static int alq_real_amplitudes(long numQubits, int entanglement, long reps, MemorySegment circuit) {
+        try {
+            return (int) alq_real_amplitudes_handle.invokeExact(numQubits, entanglement, reps, circuit);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

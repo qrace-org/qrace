@@ -69,6 +69,11 @@ fn circuits_are_made_of_others() {
 }
 
 #[test]
+fn each_ready_made_circuit_does_what_it_is_for() {
+    run_program("algorithms");
+}
+
+#[test]
 fn a_circuit_is_fitted_to_a_device_and_its_shots_counted() {
     run_program("transpile");
 }

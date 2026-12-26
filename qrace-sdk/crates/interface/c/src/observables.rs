@@ -29,7 +29,7 @@ use crate::text::{get_c_string, get_texts};
 /// A string has a letter a qubit, `I`, `X`, `Y` or `Z`, with qubit 0 last, as the bits of a
 /// count's key are and as Qiskit writes one.
 pub struct AlqSparsePauliOp {
-    operator: SparsePauliOp,
+    pub(crate) operator: SparsePauliOp,
     /// Each string as C reads text, which an `AlqPauliTerm` points to, and its number.
     terms: Vec<(CString, f64)>,
 }

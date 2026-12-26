@@ -47,6 +47,30 @@ typedef int32_t AlqStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
+// Which qubits a layer of an ansatz ties together, each pair with a cx.
+enum AlqEntanglement
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : int32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  // Each qubit with the next, the last pair first. It gives the same as
+  // ALQ_ENTANGLEMENT_FULL, with fewer gates.
+  ALQ_ENTANGLEMENT_REVERSE_LINEAR = 0,
+  // Each qubit with the next, the first pair first.
+  ALQ_ENTANGLEMENT_LINEAR = 1,
+  // The last qubit with the first, and then as ALQ_ENTANGLEMENT_LINEAR.
+  ALQ_ENTANGLEMENT_CIRCULAR = 2,
+  // Each qubit with every one after it.
+  ALQ_ENTANGLEMENT_FULL = 3,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum AlqEntanglement AlqEntanglement;
+#else
+typedef int32_t AlqEntanglement;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
 // The page a drawing is made for.
 enum AlqTheme
 #if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
@@ -124,6 +148,12 @@ typedef struct AlqTarget AlqTarget;
 // How a circuit is fitted to a device. Each option is set by a function of its own.
 typedef struct AlqTranspileOptions AlqTranspileOptions;
 
+// A complex number: a real and an imaginary part.
+typedef struct AlqComplex {
+  double re;
+  double im;
+} AlqComplex;
+
 // One key and its count: a value of the bits and how many shots measured it, or the name of
 // an operation and how many of it a circuit has.
 typedef struct AlqCount {
@@ -151,12 +181,6 @@ typedef struct AlqRegister {
   bool is_indexed;
 } AlqRegister;
 
-// A complex number: a real and an imaginary part.
-typedef struct AlqComplex {
-  double re;
-  double im;
-} AlqComplex;
-
 // Two qubits of a device that a gate can be on, whichever is the first.
 typedef struct AlqCoupling {
   size_t qubit1;
@@ -166,6 +190,161 @@ typedef struct AlqCoupling {
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
+
+// Makes the Fourier transform of a state of num_qubits qubits: the amplitude of each number
+// y becomes the sum of e^(2πi·x·y/N)/√N times the amplitude of x, over all N numbers
+// x. Its inverse undoes it. More than 1024 qubits are ALQ_UNSUPPORTED.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// circuit must point to memory a pointer can be written to.
+AlqStatus alq_qft(size_t num_qubits, struct AlqQuantumCircuit **circuit);
+
+// Makes the circuit that estimates the phase of unitary, on qubits in a state that it turns
+// by a part φ of a whole turn and changes in no other way.
+//
+// The first num_evaluation_qubits qubits are measured afterwards: the number they make,
+// divided by 2^num_evaluation_qubits, is φ, or most likely one of the two nearest to it.
+// The qubits of unitary follow them. More than 30 evaluation qubits are ALQ_INVALID_INPUT,
+// and so is a unitary that is not of gates only. More than 900,000 gates of it are
+// ALQ_UNSUPPORTED.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// unitary must be a handle of a circuit, and circuit must point to memory a pointer can be
+// written to.
+AlqStatus alq_phase_estimation(size_t num_evaluation_qubits,
+                               const struct AlqQuantumCircuit *unitary,
+                               struct AlqQuantumCircuit **circuit);
+
+// Makes the circuit that turns the sign of the amplitude of each marked value, and of no
+// other: what alq_grover_operator looks for. A value is written as a key of counts is, qubit
+// 0 last: 011. More than 400,000 digits together are ALQ_UNSUPPORTED.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// marked_states must point to marked_state_count pointers to zero-terminated text, and
+// circuit to memory a pointer can be written to.
+AlqStatus alq_grover_oracle(const char *const *marked_states,
+                            size_t marked_state_count,
+                            struct AlqQuantumCircuit **circuit);
+
+// Makes one step of a search: oracle, and then what turns the state about the one the search
+// starts from. That is what state_preparation makes of qubits at 0, or every value alike if
+// it is null.
+//
+// The search is the start, and then this step as many times as alq_optimal_num_iterations
+// says. A circuit that is not of gates only is ALQ_INVALID_INPUT.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// oracle must be a handle of a circuit, state_preparation null or a handle of one, and
+// circuit must point to memory a pointer can be written to.
+AlqStatus alq_grover_operator(const struct AlqQuantumCircuit *oracle,
+                              const struct AlqQuantumCircuit *state_preparation,
+                              struct AlqQuantumCircuit **circuit);
+
+// Writes to *num_iterations how many steps of a search make a marked value most likely to be
+// measured, where num_solutions of the values of num_qubits qubits are marked and the
+// search starts from every value alike. More steps than this make it less likely again.
+//
+// More than 52 qubits are ALQ_UNSUPPORTED.
+//
+// num_iterations must point to memory a uint32_t can be written to.
+AlqStatus alq_optimal_num_iterations(uint64_t num_solutions,
+                                     size_t num_qubits,
+                                     uint32_t *num_iterations);
+
+// Makes an ansatz of ry on each qubit, reps times followed by a layer of cx and ry
+// again. It has real amplitudes only.
+//
+// Its parameters are theta_0, theta_1 and on, in the order of the gates: reps + 1 for
+// each qubit. An ansatz of more than 100,000 gates is ALQ_UNSUPPORTED.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// entanglement must be one of AlqEntanglement, and circuit must point to memory a
+// pointer can be written to.
+AlqStatus alq_real_amplitudes(size_t num_qubits,
+                              AlqEntanglement entanglement,
+                              size_t reps,
+                              struct AlqQuantumCircuit **circuit);
+
+// Makes an ansatz as alq_real_amplitudes does, with an rz on each qubit after each layer
+// of ry: 2 * (reps + 1) parameters for each qubit.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// entanglement must be one of AlqEntanglement, and circuit must point to memory a
+// pointer can be written to.
+AlqStatus alq_efficient_su2(size_t num_qubits,
+                            AlqEntanglement entanglement,
+                            size_t reps,
+                            struct AlqQuantumCircuit **circuit);
+
+// Makes the ansatz of QAOA for a cost to make the least: every value alike, and then reps
+// times the evolution under the cost, e^(-i·gamma·C), and an rx(2·beta) on each qubit.
+//
+// Its parameters are beta_0, beta_1 and on, and then gamma_0 and on. The strings of a
+// cost that do not commute are done one after the other. An ansatz of more than 100,000 gates
+// is ALQ_UNSUPPORTED.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// cost_operator must be a handle of an observable, and circuit must point to memory a
+// pointer can be written to.
+AlqStatus alq_qaoa_ansatz(const struct AlqSparsePauliOp *cost_operator,
+                          size_t reps,
+                          struct AlqQuantumCircuit **circuit);
+
+// Makes the circuit that adds a number to another: b becomes a + b, and a stays. Its
+// inverse subtracts.
+//
+// The registers are a and b, of num_state_qubits each with the lowest bit first, then
+// carry, one qubit that is flipped where the sum is too large for b, and helper, one
+// qubit that has to be 0 and is 0 again after. More than 10,000 qubits a number are
+// ALQ_UNSUPPORTED.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// circuit must point to memory a pointer can be written to.
+AlqStatus alq_adder(size_t num_state_qubits, struct AlqQuantumCircuit **circuit);
+
+// Makes the circuit that multiplies two numbers: product becomes a * b, and a and b
+// stay.
+//
+// The registers are a and b, of num_state_qubits each with the lowest bit first, then
+// product, twice as long, and helper, one qubit. The last two have to be 0, and helper
+// is 0 again after. More than 128 qubits a number are ALQ_UNSUPPORTED.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// circuit must point to memory a pointer can be written to.
+AlqStatus alq_multiplier(size_t num_state_qubits, struct AlqQuantumCircuit **circuit);
+
+// Makes the circuit that gives qubits at 0 a state. amplitudes has an amplitude for each
+// value of the qubits, as alq_statevector_get_amplitudes gives them.
+//
+// The squares of their sizes add up to 1, or they are ALQ_INVALID_INPUT. A state of more
+// than 16 qubits is ALQ_UNSUPPORTED.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it is
+// null.
+//
+// amplitudes must point to amplitude_count numbers, and circuit to memory a pointer can
+// be written to.
+AlqStatus alq_prepare_state(const struct AlqComplex *amplitudes,
+                            size_t amplitude_count,
+                            struct AlqQuantumCircuit **circuit);
 
 // Makes a circuit of num_qubits qubits in a register q and num_clbits bits in a register
 // c, with the gates of stdgates.inc.

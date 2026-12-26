@@ -78,6 +78,7 @@ fn use_the_library() {
     read_the_state_of_a_circuit();
     make_an_observable();
     combine_circuits();
+    make_ready_made_circuits();
     fit_a_circuit();
     count_the_shots_of_a_device();
 }
@@ -379,6 +380,52 @@ fn combine_circuits() {
         );
         alq_quantum_circuit_free(made);
         alq_quantum_circuit_free(circuit);
+    }
+}
+
+fn make_ready_made_circuits() {
+    let mut gate: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut made: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut cost: *mut AlqSparsePauliOp = ptr::null_mut();
+    let entanglement = AlqEntanglement::ALQ_ENTANGLEMENT_LINEAR;
+    let state = [
+        AlqComplex { re: 0.6, im: 0.0 },
+        AlqComplex { re: 0.0, im: 0.8 },
+    ];
+    // SAFETY: each text is zero-terminated, each array has the length it is passed with, each
+    // output can be written to, and each handle is freed once.
+    unsafe {
+        alq_quantum_circuit_from_qasm(c"qubit q; z q;".as_ptr(), &mut gate);
+        alq_sparse_pauli_op_from_list([c"Z".as_ptr()].as_ptr(), 1, [1.0].as_ptr(), 1, &mut cost);
+        alq_qft(2, &mut made);
+        alq_quantum_circuit_free(made);
+        alq_phase_estimation(2, gate, &mut made);
+        alq_quantum_circuit_free(made);
+        alq_grover_oracle([c"10".as_ptr()].as_ptr(), 1, &mut made);
+        alq_quantum_circuit_free(made);
+        alq_grover_operator(gate, ptr::null(), &mut made);
+        alq_quantum_circuit_free(made);
+        alq_real_amplitudes(2, entanglement, 1, &mut made);
+        alq_quantum_circuit_free(made);
+        alq_efficient_su2(2, entanglement, 1, &mut made);
+        alq_quantum_circuit_free(made);
+        alq_qaoa_ansatz(cost, 1, &mut made);
+        alq_quantum_circuit_free(made);
+        alq_adder(1, &mut made);
+        alq_quantum_circuit_free(made);
+        alq_multiplier(1, &mut made);
+        alq_quantum_circuit_free(made);
+        assert_eq!(
+            alq_prepare_state(state.as_ptr(), 2, &mut made),
+            AlqStatus::ALQ_OK
+        );
+        alq_quantum_circuit_free(made);
+        assert_eq!(
+            alq_prepare_state(state.as_ptr(), 1, &mut made),
+            AlqStatus::ALQ_INVALID_INPUT
+        );
+        alq_sparse_pauli_op_free(cost);
+        alq_quantum_circuit_free(gate);
     }
 }
 

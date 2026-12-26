@@ -29,6 +29,14 @@ public sealed record AlqComplex
 
     public double Im { get; init; }
 
+    internal unsafe AlqComplexNative ToNative(Arena arena)
+    {
+        var native = new AlqComplexNative();
+        native.re = Re;
+        native.im = Im;
+        return native;
+    }
+
     internal static unsafe AlqComplex FromNative(AlqComplexNative native)
     {
         var reNativeRead = native.re;

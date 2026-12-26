@@ -21,6 +21,30 @@ using System;
 using System.Runtime.InteropServices;
 
 /// <summary>
+/// Which qubits a layer of an ansatz ties together, each pair with a `cx`.
+/// </summary>
+public enum AlqEntanglement
+{
+    /// <summary>
+    /// Each qubit with the next, the last pair first. It gives the same as
+    /// `ALQ_ENTANGLEMENT_FULL`, with fewer gates.
+    /// </summary>
+    ReverseLinear = 0,
+    /// <summary>
+    /// Each qubit with the next, the first pair first.
+    /// </summary>
+    Linear = 1,
+    /// <summary>
+    /// The last qubit with the first, and then as `ALQ_ENTANGLEMENT_LINEAR`.
+    /// </summary>
+    Circular = 2,
+    /// <summary>
+    /// Each qubit with every one after it.
+    /// </summary>
+    Full = 3,
+}
+
+/// <summary>
 /// What a call came to. Anything but `ALQ_OK` is a failure.
 ///
 /// The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no

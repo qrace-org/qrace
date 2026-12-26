@@ -478,6 +478,7 @@ mod library {
     use super::*;
 
     unsafe extern "C" {
+        pub fn alq_adder(num_state_qubits: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_convert_qasm2(qasm: *const c_char, converted: *mut *mut c_char) -> i32;
         pub fn alq_counts_free(counts: *mut c_void);
         pub fn alq_counts_from_list(keys: *const *const c_char, key_count: usize, values: *const u64, value_count: usize, counts: *mut *mut c_void) -> i32;
@@ -489,6 +490,7 @@ mod library {
         pub fn alq_draw_options_new(options: *mut *mut c_void) -> i32;
         pub fn alq_draw_options_set_fold(options: *mut c_void, fold: i32) -> i32;
         pub fn alq_draw_svg(circuit: *mut c_void, options: *mut c_void, svg: *mut *mut c_char) -> i32;
+        pub fn alq_efficient_su2(num_qubits: usize, entanglement: i32, reps: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_fitted_circuit_free(fitted: *mut c_void);
         pub fn alq_fitted_circuit_get_circuit(fitted: *mut c_void, circuit: *mut *mut c_void) -> i32;
         pub fn alq_fitted_circuit_get_final_layout(fitted: *mut c_void, qubits: *mut *const usize, qubit_count: *mut usize) -> i32;
@@ -498,6 +500,8 @@ mod library {
         pub fn alq_get_counts_of_shots(circuit: *mut c_void, measured: *mut c_void, counts: *mut *mut c_void) -> i32;
         pub fn alq_get_expectation_value_of_counts(counts: *mut c_void, observable: *mut c_void, value: *mut f64) -> i32;
         pub fn alq_get_statevector(circuit: *mut c_void, statevector: *mut *mut c_void) -> i32;
+        pub fn alq_grover_operator(oracle: *mut c_void, state_preparation: *mut c_void, circuit: *mut *mut c_void) -> i32;
+        pub fn alq_grover_oracle(marked_states: *const *const c_char, marked_state_count: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_histogram_options_free(options: *mut c_void);
         pub fn alq_histogram_options_new(options: *mut *mut c_void) -> i32;
         pub fn alq_histogram_options_set_scale(options: *mut c_void, scale: f64) -> i32;
@@ -508,6 +512,7 @@ mod library {
         pub fn alq_measured_bits_free(measured: *mut c_void);
         pub fn alq_measured_bits_new(measured: *mut *mut c_void) -> i32;
         pub fn alq_measured_bits_set(measured: *mut c_void, name: *const c_char, values: *const f64, value_count: usize) -> i32;
+        pub fn alq_multiplier(num_state_qubits: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_noise_model_free(noise: *mut c_void);
         pub fn alq_noise_model_new(noise: *mut *mut c_void) -> i32;
         pub fn alq_noise_model_set_bit_flip(noise: *mut c_void, chance: f64) -> i32;
@@ -517,6 +522,11 @@ mod library {
         pub fn alq_noise_model_set_readout_0_as_1(noise: *mut c_void, chance: f64) -> i32;
         pub fn alq_noise_model_set_readout_1_as_0(noise: *mut c_void, chance: f64) -> i32;
         pub fn alq_noise_model_set_relaxation(noise: *mut c_void, t1: f64, t2: f64, gate_seconds: f64) -> i32;
+        pub fn alq_optimal_num_iterations(num_solutions: u64, num_qubits: usize, num_iterations: *mut u32) -> i32;
+        pub fn alq_phase_estimation(num_evaluation_qubits: usize, unitary: *mut c_void, circuit: *mut *mut c_void) -> i32;
+        pub fn alq_prepare_state(amplitudes: *const AlqComplexNative, amplitude_count: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn alq_qaoa_ansatz(cost_operator: *mut c_void, reps: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn alq_qft(num_qubits: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_quantum_circuit_add_classical_register(circuit: *mut c_void, size: usize, name: *const c_char) -> i32;
         pub fn alq_quantum_circuit_add_quantum_register(circuit: *mut c_void, size: usize, name: *const c_char) -> i32;
         pub fn alq_quantum_circuit_append(circuit: *mut c_void, name: *const c_char, params: *const f64, param_count: usize, qubits: *const usize, qubit_count: usize) -> i32;
@@ -547,6 +557,7 @@ mod library {
         pub fn alq_quantum_circuit_reset(circuit: *mut c_void, qubit: usize) -> i32;
         pub fn alq_quantum_circuit_size(circuit: *mut c_void, size: *mut usize) -> i32;
         pub fn alq_quantum_circuit_to_qasm(circuit: *mut c_void, qasm: *mut *mut c_char) -> i32;
+        pub fn alq_real_amplitudes(num_qubits: usize, entanglement: i32, reps: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_simulate(circuit: *mut c_void, options: *mut c_void, result: *mut *mut c_void) -> i32;
         pub fn alq_simulation_options_free(options: *mut c_void);
         pub fn alq_simulation_options_new(options: *mut *mut c_void) -> i32;
@@ -590,6 +601,8 @@ mod library {
     }
 }
 
+const ALQ_ENTANGLEMENT_VALUES: [i32; 4] = [0, 1, 2, 3];
+
 const ALQ_STATUS_VALUES: [i32; 4] = [0, 5, 6, 7];
 
 const ALQ_THEME_VALUES: [i32; 2] = [0, 1];
@@ -617,6 +630,16 @@ pub struct AlqComplex {
 }
 
 impl AlqComplex {
+    /// The struct for C to read. What it points to is kept by the arena.
+    fn to_native(&self, _arena: &mut Arena) -> Result<AlqComplexNative> {
+        let re_native = self.re;
+        let im_native = self.im;
+        Ok(AlqComplexNative {
+            re: re_native,
+            im: im_native,
+        })
+    }
+
     /// A copy of the struct C wrote, and of all it points to.
     ///
     /// # Safety
@@ -833,6 +856,21 @@ unsafe fn take_text(pointer: *mut c_char) -> Option<String> {
     text
 }
 
+#[napi(js_name = "alqAdder")]
+pub fn alq_adder(num_state_qubits: f64) -> Result<NativeHandle> {
+    call_alq_adder(num_state_qubits)
+}
+
+fn call_alq_adder(num_state_qubits: f64) -> Result<NativeHandle> {
+    let num_state_qubits_native = to_usize("num_state_qubits", num_state_qubits)?;
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_adder(num_state_qubits_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
+}
+
 #[napi(js_name = "alqConvertQasm2")]
 pub fn alq_convert_qasm2(qasm: Option<String>) -> Result<Option<String>> {
     call_alq_convert_qasm2(qasm)
@@ -1003,6 +1041,23 @@ fn call_alq_draw_svg(circuit: Option<Arc<Handle>>, options: Option<Arc<Handle>>,
     Ok(svg_read)
 }
 
+#[napi(js_name = "alqEfficientSu2")]
+pub fn alq_efficient_su2(num_qubits: f64, entanglement: f64, reps: f64) -> Result<NativeHandle> {
+    call_alq_efficient_su2(num_qubits, entanglement, reps)
+}
+
+fn call_alq_efficient_su2(num_qubits: f64, entanglement: f64, reps: f64) -> Result<NativeHandle> {
+    let num_qubits_native = to_usize("num_qubits", num_qubits)?;
+    let entanglement_native = check_enum("AlqEntanglement", &ALQ_ENTANGLEMENT_VALUES, entanglement)?;
+    let reps_native = to_usize("reps", reps)?;
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_efficient_su2(num_qubits_native, entanglement_native, reps_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
+}
+
 #[napi(js_name = "alqFittedCircuitGetCircuit")]
 pub fn alq_fitted_circuit_get_circuit(fitted: Option<&NativeHandle>) -> Result<NativeHandle> {
     let fitted = share(fitted);
@@ -1140,6 +1195,46 @@ fn call_alq_get_statevector(circuit: Option<Arc<Handle>>, is_waiting: bool) -> R
     Ok(statevector_read)
 }
 
+#[napi(js_name = "alqGroverOperator")]
+pub fn alq_grover_operator(oracle: Option<&NativeHandle>, state_preparation: Option<&NativeHandle>) -> Result<NativeHandle> {
+    let oracle = share(oracle);
+    let state_preparation = share(state_preparation);
+    call_alq_grover_operator(oracle, state_preparation, false)
+}
+
+fn call_alq_grover_operator(oracle: Option<Arc<Handle>>, state_preparation: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&oracle, "AlqQuantumCircuit"), (&state_preparation, "AlqQuantumCircuit")], is_waiting)?;
+    let oracle_native = holds.get_pointer(&oracle);
+    let state_preparation_native = holds.get_pointer(&state_preparation);
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_grover_operator(oracle_native, state_preparation_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
+}
+
+#[napi(js_name = "alqGroverOracle")]
+pub fn alq_grover_oracle(marked_states: Vec<Option<String>>) -> Result<NativeHandle> {
+    call_alq_grover_oracle(marked_states)
+}
+
+fn call_alq_grover_oracle(marked_states: Vec<Option<String>>) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let mut marked_states_native = Vec::new();
+    for item in &marked_states {
+        marked_states_native.push(arena.text(item)?);
+    }
+    let marked_states_native = arena.array(marked_states_native);
+    let marked_state_count_native = get_length("marked_state_count", &[marked_states.len()])?;
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_grover_oracle(marked_states_native, marked_state_count_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
+}
+
 #[napi(js_name = "alqHistogramOptionsNew")]
 pub fn alq_histogram_options_new() -> Result<NativeHandle> {
     call_alq_histogram_options_new()
@@ -1221,6 +1316,21 @@ fn call_alq_measured_bits_set(measured: Option<Arc<Handle>>, name: Option<String
     let status = unsafe { library::alq_measured_bits_set(measured_native, name_native, values_native, value_count_native) };
     check(status)?;
     Ok(())
+}
+
+#[napi(js_name = "alqMultiplier")]
+pub fn alq_multiplier(num_state_qubits: f64) -> Result<NativeHandle> {
+    call_alq_multiplier(num_state_qubits)
+}
+
+fn call_alq_multiplier(num_state_qubits: f64) -> Result<NativeHandle> {
+    let num_state_qubits_native = to_usize("num_state_qubits", num_state_qubits)?;
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_multiplier(num_state_qubits_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
 }
 
 #[napi(js_name = "alqNoiseModelNew")]
@@ -1349,6 +1459,94 @@ fn call_alq_noise_model_set_relaxation(noise: Option<Arc<Handle>>, t1: f64, t2: 
     let status = unsafe { library::alq_noise_model_set_relaxation(noise_native, t1_native, t2_native, gate_seconds_native) };
     check(status)?;
     Ok(())
+}
+
+#[napi(js_name = "alqOptimalNumIterations")]
+pub fn alq_optimal_num_iterations(num_solutions: BigInt, num_qubits: f64) -> Result<f64> {
+    call_alq_optimal_num_iterations(num_solutions, num_qubits)
+}
+
+fn call_alq_optimal_num_iterations(num_solutions: BigInt, num_qubits: f64) -> Result<f64> {
+    let num_solutions_native = to_u64("num_solutions", &num_solutions)?;
+    let num_qubits_native = to_usize("num_qubits", num_qubits)?;
+    let mut num_iterations_native: u32 = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_optimal_num_iterations(num_solutions_native, num_qubits_native, &mut num_iterations_native) };
+    check(status)?;
+    let num_iterations_read = f64::from(num_iterations_native);
+    Ok(num_iterations_read)
+}
+
+#[napi(js_name = "alqPhaseEstimation")]
+pub fn alq_phase_estimation(num_evaluation_qubits: f64, unitary: Option<&NativeHandle>) -> Result<NativeHandle> {
+    let unitary = share(unitary);
+    call_alq_phase_estimation(num_evaluation_qubits, unitary, false)
+}
+
+fn call_alq_phase_estimation(num_evaluation_qubits: f64, unitary: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&unitary, "AlqQuantumCircuit")], is_waiting)?;
+    let num_evaluation_qubits_native = to_usize("num_evaluation_qubits", num_evaluation_qubits)?;
+    let unitary_native = holds.get_pointer(&unitary);
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_phase_estimation(num_evaluation_qubits_native, unitary_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
+}
+
+#[napi(js_name = "alqPrepareState")]
+pub fn alq_prepare_state(amplitudes: Vec<AlqComplex>) -> Result<NativeHandle> {
+    call_alq_prepare_state(amplitudes)
+}
+
+fn call_alq_prepare_state(amplitudes: Vec<AlqComplex>) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let mut amplitudes_native = Vec::new();
+    for item in &amplitudes {
+        amplitudes_native.push(item.to_native(arena)?);
+    }
+    let amplitudes_native = arena.array(amplitudes_native);
+    let amplitude_count_native = get_length("amplitude_count", &[amplitudes.len()])?;
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_prepare_state(amplitudes_native, amplitude_count_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
+}
+
+#[napi(js_name = "alqQaoaAnsatz")]
+pub fn alq_qaoa_ansatz(cost_operator: Option<&NativeHandle>, reps: f64) -> Result<NativeHandle> {
+    let cost_operator = share(cost_operator);
+    call_alq_qaoa_ansatz(cost_operator, reps, false)
+}
+
+fn call_alq_qaoa_ansatz(cost_operator: Option<Arc<Handle>>, reps: f64, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&cost_operator, "AlqSparsePauliOp")], is_waiting)?;
+    let cost_operator_native = holds.get_pointer(&cost_operator);
+    let reps_native = to_usize("reps", reps)?;
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_qaoa_ansatz(cost_operator_native, reps_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
+}
+
+#[napi(js_name = "alqQft")]
+pub fn alq_qft(num_qubits: f64) -> Result<NativeHandle> {
+    call_alq_qft(num_qubits)
+}
+
+fn call_alq_qft(num_qubits: f64) -> Result<NativeHandle> {
+    let num_qubits_native = to_usize("num_qubits", num_qubits)?;
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_qft(num_qubits_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
 }
 
 #[napi(js_name = "alqQuantumCircuitAddClassicalRegister")]
@@ -1899,6 +2097,23 @@ fn call_alq_quantum_circuit_to_qasm(circuit: Option<Arc<Handle>>, is_waiting: bo
     // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
     let qasm_read = unsafe { take_text(qasm_native) };
     Ok(qasm_read)
+}
+
+#[napi(js_name = "alqRealAmplitudes")]
+pub fn alq_real_amplitudes(num_qubits: f64, entanglement: f64, reps: f64) -> Result<NativeHandle> {
+    call_alq_real_amplitudes(num_qubits, entanglement, reps)
+}
+
+fn call_alq_real_amplitudes(num_qubits: f64, entanglement: f64, reps: f64) -> Result<NativeHandle> {
+    let num_qubits_native = to_usize("num_qubits", num_qubits)?;
+    let entanglement_native = check_enum("AlqEntanglement", &ALQ_ENTANGLEMENT_VALUES, entanglement)?;
+    let reps_native = to_usize("reps", reps)?;
+    let mut circuit_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_real_amplitudes(num_qubits_native, entanglement_native, reps_native, &mut circuit_native) };
+    check(status)?;
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit");
+    Ok(circuit_read)
 }
 
 #[napi(js_name = "alqSimulate")]

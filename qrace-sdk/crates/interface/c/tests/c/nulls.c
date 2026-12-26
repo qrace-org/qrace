@@ -400,6 +400,37 @@ static void circuits_are_not_combined_with_null_or_into_null(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void a_ready_made_circuit_is_not_made_of_null_or_into_null(void) {
+    const AlqEntanglement entanglement = ALQ_ENTANGLEMENT_LINEAR;
+    const char *marked_states[] = {"1"};
+    const char *no_state[] = {NULL};
+    const char *not_utf8[] = {NOT_UTF8};
+    const AlqComplex state[] = {{1.0, 0.0}, {0.0, 0.0}};
+    AlqQuantumCircuit *gate = NULL;
+    AlqQuantumCircuit *made = NULL;
+    CHECK(alq_quantum_circuit_from_qasm("qubit q; z q;", &gate) == ALQ_OK);
+
+    CHECK(is_refused_as_null(alq_qft(1, NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_phase_estimation(1, NULL, &made), "unitary"));
+    CHECK(is_refused_as_null(alq_phase_estimation(1, gate, NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_grover_oracle(NULL, 1, &made), "marked_states"));
+    CHECK(is_refused_as_null(alq_grover_oracle(no_state, 1, &made), "marked_states[0]"));
+    CHECK(is_refused_as_not_utf8(alq_grover_oracle(not_utf8, 1, &made), "marked_states[0]"));
+    CHECK(is_refused_as_null(alq_grover_oracle(marked_states, 1, NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_grover_operator(NULL, gate, &made), "oracle"));
+    CHECK(is_refused_as_null(alq_grover_operator(gate, NULL, NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_optimal_num_iterations(1, 2, NULL), "num_iterations"));
+    CHECK(is_refused_as_null(alq_real_amplitudes(1, entanglement, 1, NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_efficient_su2(1, entanglement, 1, NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_qaoa_ansatz(NULL, 1, &made), "cost_operator"));
+    CHECK(is_refused_as_null(alq_adder(1, NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_multiplier(1, NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_prepare_state(NULL, 2, &made), "amplitudes"));
+    CHECK(is_refused_as_null(alq_prepare_state(state, 2, NULL), "circuit"));
+    CHECK(made == NULL);
+    alq_quantum_circuit_free(gate);
+}
+
 static void a_target_is_not_made_of_null_or_read_into_null(void) {
     AlqTarget *target = NULL;
     AlqTarget *copy = NULL;
@@ -489,6 +520,7 @@ int main(void) {
     an_observable_is_not_made_of_null_or_read_into_null();
     an_expectation_value_is_not_of_null_or_written_to_null();
     circuits_are_not_combined_with_null_or_into_null();
+    a_ready_made_circuit_is_not_made_of_null_or_into_null();
     a_target_is_not_made_of_null_or_read_into_null();
     a_circuit_is_not_fitted_to_null_or_into_null();
     shots_are_not_counted_from_null_or_into_null();

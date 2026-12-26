@@ -39,6 +39,26 @@ public final class AlqApi {
     }
 
     /**
+     * Makes the circuit that adds a number to another: `b` becomes `a + b`, and `a` stays. Its
+     * inverse subtracts.
+     *
+     * The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+     * `carry`, one qubit that is flipped where the sum is too large for `b`, and `helper`, one
+     * qubit that has to be 0 and is 0 again after. More than 10,000 qubits a number are
+     * `ALQ_UNSUPPORTED`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit adder(long numStateQubits) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_adder(numStateQubits, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
      * becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
      * lacks and the program uses.
@@ -185,6 +205,21 @@ public final class AlqApi {
     }
 
     /**
+     * Makes an ansatz as `alq_real_amplitudes` does, with an `rz` on each qubit after each layer
+     * of `ry`: `2 * (reps + 1)` parameters for each qubit.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit efficientSu2(long numQubits, AlqEntanglement entanglement, long reps) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_efficient_su2(numQubits, entanglement.value, reps, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
      *
      * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it
@@ -307,6 +342,48 @@ public final class AlqApi {
     }
 
     /**
+     * Makes one step of a search: `oracle`, and then what turns the state about the one the search
+     * starts from. That is what `state_preparation` makes of qubits at 0, or every value alike if
+     * it is null.
+     *
+     * The search is the start, and then this step as many times as `alq_optimal_num_iterations`
+     * says. A circuit that is not of gates only is `ALQ_INVALID_INPUT`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit groverOperator(AlqQuantumCircuit oracle, AlqQuantumCircuit statePreparation) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(oracle, statePreparation)) {
+            MemorySegment oracleNative = uses.getPointer(oracle);
+            MemorySegment statePreparationNative = uses.getPointer(statePreparation);
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_grover_operator(oracleNative, statePreparationNative, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the circuit that turns the sign of the amplitude of each marked value, and of no
+     * other: what `alq_grover_operator` looks for. A value is written as a key of counts is, qubit
+     * 0 last: `011`. More than 400,000 digits together are `ALQ_UNSUPPORTED`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit groverOracle(String[] markedStates) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment markedStatesNative = Memory.allocate(arena, 8L, 8L, markedStates.length);
+            for (int i = 0; i < markedStates.length; i++) {
+                markedStatesNative.set(ADDRESS, i * 8L, Memory.text(arena, markedStates[i]));
+            }
+            long markedStateCountNative = Memory.length("marked_state_count", markedStates.length);
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_grover_oracle(markedStatesNative, markedStateCountNative, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Makes the options a histogram has unless told otherwise: its own size, for a light page.
      *
      * On success `*options` is a handle to free with `alq_histogram_options_free`; on failure it
@@ -368,6 +445,25 @@ public final class AlqApi {
             }
             long valueCountNative = Memory.length("value_count", values.length);
             check(Native.alq_measured_bits_set(measuredNative, Memory.text(arena, name), valuesNative, valueCountNative));
+        }
+    }
+
+    /**
+     * Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
+     * stay.
+     *
+     * The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+     * `product`, twice as long, and `helper`, one qubit. The last two have to be 0, and `helper`
+     * is 0 again after. More than 128 qubits a number are `ALQ_UNSUPPORTED`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit multiplier(long numStateQubits) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_multiplier(numStateQubits, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
         }
     }
 
@@ -457,6 +553,102 @@ public final class AlqApi {
         try (Memory.Uses uses = new Memory.Uses(noise)) {
             MemorySegment noiseNative = uses.getPointer(noise);
             check(Native.alq_noise_model_set_relaxation(noiseNative, t1, t2, gateSeconds));
+        }
+    }
+
+    /**
+     * Writes to `*num_iterations` how many steps of a search make a marked value most likely to be
+     * measured, where `num_solutions` of the values of `num_qubits` qubits are marked and the
+     * search starts from every value alike. More steps than this make it less likely again.
+     *
+     * More than 52 qubits are `ALQ_UNSUPPORTED`.
+     */
+    public static long optimalNumIterations(long numSolutions, long numQubits) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment numIterationsNative = arena.allocate(4L, 4L);
+            check(Native.alq_optimal_num_iterations(numSolutions, numQubits, numIterationsNative));
+            return Integer.toUnsignedLong(numIterationsNative.get(JAVA_INT, 0));
+        }
+    }
+
+    /**
+     * Makes the circuit that estimates the phase of `unitary`, on qubits in a state that it turns
+     * by a part `φ` of a whole turn and changes in no other way.
+     *
+     * The first `num_evaluation_qubits` qubits are measured afterwards: the number they make,
+     * divided by `2^num_evaluation_qubits`, is `φ`, or most likely one of the two nearest to it.
+     * The qubits of `unitary` follow them. More than 30 evaluation qubits are `ALQ_INVALID_INPUT`,
+     * and so is a `unitary` that is not of gates only. More than 900,000 gates of it are
+     * `ALQ_UNSUPPORTED`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit phaseEstimation(long numEvaluationQubits, AlqQuantumCircuit unitary) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(unitary)) {
+            MemorySegment unitaryNative = uses.getPointer(unitary);
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_phase_estimation(numEvaluationQubits, unitaryNative, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the circuit that gives qubits at 0 a state. `amplitudes` has an amplitude for each
+     * value of the qubits, as `alq_statevector_get_amplitudes` gives them.
+     *
+     * The squares of their sizes add up to 1, or they are `ALQ_INVALID_INPUT`. A state of more
+     * than 16 qubits is `ALQ_UNSUPPORTED`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit prepareState(AlqComplex[] amplitudes) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment amplitudesNative = Memory.allocate(arena, AlqComplex.SIZE, AlqComplex.ALIGNMENT, amplitudes.length);
+            for (int i = 0; i < amplitudes.length; i++) {
+                amplitudes[i].write(amplitudesNative, i * AlqComplex.SIZE, arena);
+            }
+            long amplitudeCountNative = Memory.length("amplitude_count", amplitudes.length);
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_prepare_state(amplitudesNative, amplitudeCountNative, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
+     * times the evolution under the cost, `e^(-i·gamma·C)`, and an `rx(2·beta)` on each qubit.
+     *
+     * Its parameters are `beta_0`, `beta_1` and on, and then `gamma_0` and on. The strings of a
+     * cost that do not commute are done one after the other. An ansatz of more than 100,000 gates
+     * is `ALQ_UNSUPPORTED`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit qaoaAnsatz(AlqSparsePauliOp costOperator, long reps) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(costOperator)) {
+            MemorySegment costOperatorNative = uses.getPointer(costOperator);
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_qaoa_ansatz(costOperatorNative, reps, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the Fourier transform of a state of `num_qubits` qubits: the amplitude of each number
+     * `y` becomes the sum of `e^(2πi·x·y/N)/√N` times the amplitude of `x`, over all `N` numbers
+     * `x`. Its inverse undoes it. More than 1024 qubits are `ALQ_UNSUPPORTED`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit qft(long numQubits) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_qft(numQubits, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
         }
     }
 
@@ -896,6 +1088,24 @@ public final class AlqApi {
             MemorySegment qasmNative = arena.allocate(8L, 8L);
             check(Native.alq_quantum_circuit_to_qasm(circuitNative, qasmNative));
             return takeText(qasmNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes an ansatz of `ry` on each qubit, `reps` times followed by a layer of `cx` and `ry`
+     * again. It has real amplitudes only.
+     *
+     * Its parameters are `theta_0`, `theta_1` and on, in the order of the gates: `reps + 1` for
+     * each qubit. An ansatz of more than 100,000 gates is `ALQ_UNSUPPORTED`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit realAmplitudes(long numQubits, AlqEntanglement entanglement, long reps) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_real_amplitudes(numQubits, entanglement.value, reps, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
         }
     }
 

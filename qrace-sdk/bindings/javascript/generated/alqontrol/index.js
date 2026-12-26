@@ -86,6 +86,13 @@ function unwrap(handle, type, name) {
 
 const { LibraryError: WrapperError } = require('../../dist/errors.js');
 
+const AlqEntanglement = Object.freeze({
+  REVERSE_LINEAR: 0,
+  LINEAR: 1,
+  CIRCULAR: 2,
+  FULL: 3,
+});
+
 const AlqStatus = Object.freeze({
   OK: 0,
   UNSUPPORTED: 5,
@@ -125,6 +132,14 @@ class AlqSvgOptions extends AlqHandle {}
 class AlqTarget extends AlqHandle {}
 
 class AlqTranspileOptions extends AlqHandle {}
+
+function adder(numStateQubits) {
+  try {
+    return new AlqQuantumCircuit(addon.alqAdder(numStateQubits));
+  } catch (error) {
+    throw convert(error);
+  }
+}
 
 function convertQasm2(qasm) {
   try {
@@ -198,6 +213,14 @@ function drawSvg(circuit, options) {
   }
 }
 
+function efficientSu2(numQubits, entanglement, reps) {
+  try {
+    return new AlqQuantumCircuit(addon.alqEfficientSu2(numQubits, entanglement, reps));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function fittedCircuitGetCircuit(fitted) {
   try {
     return new AlqQuantumCircuit(addon.alqFittedCircuitGetCircuit(unwrap(fitted, AlqFittedCircuit, 'fitted')));
@@ -254,6 +277,22 @@ async function getStatevector(circuit) {
   }
 }
 
+function groverOperator(oracle, statePreparation) {
+  try {
+    return new AlqQuantumCircuit(addon.alqGroverOperator(unwrap(oracle, AlqQuantumCircuit, 'oracle'), unwrap(statePreparation, AlqQuantumCircuit, 'statePreparation')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function groverOracle(markedStates) {
+  try {
+    return new AlqQuantumCircuit(addon.alqGroverOracle(markedStates));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function histogramOptionsNew() {
   try {
     return new AlqHistogramOptions(addon.alqHistogramOptionsNew());
@@ -289,6 +328,14 @@ function measuredBitsNew() {
 function measuredBitsSet(measured, name, values) {
   try {
     return addon.alqMeasuredBitsSet(unwrap(measured, AlqMeasuredBits, 'measured'), name, values);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function multiplier(numStateQubits) {
+  try {
+    return new AlqQuantumCircuit(addon.alqMultiplier(numStateQubits));
   } catch (error) {
     throw convert(error);
   }
@@ -353,6 +400,46 @@ function noiseModelSetReadout1As0(noise, chance) {
 function noiseModelSetRelaxation(noise, t1, t2, gateSeconds) {
   try {
     return addon.alqNoiseModelSetRelaxation(unwrap(noise, AlqNoiseModel, 'noise'), t1, t2, gateSeconds);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function optimalNumIterations(numSolutions, numQubits) {
+  try {
+    return addon.alqOptimalNumIterations(numSolutions, numQubits);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function phaseEstimation(numEvaluationQubits, unitary) {
+  try {
+    return new AlqQuantumCircuit(addon.alqPhaseEstimation(numEvaluationQubits, unwrap(unitary, AlqQuantumCircuit, 'unitary')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function prepareState(amplitudes) {
+  try {
+    return new AlqQuantumCircuit(addon.alqPrepareState(amplitudes));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function qaoaAnsatz(costOperator, reps) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQaoaAnsatz(unwrap(costOperator, AlqSparsePauliOp, 'costOperator'), reps));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function qft(numQubits) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQft(numQubits));
   } catch (error) {
     throw convert(error);
   }
@@ -585,6 +672,14 @@ function quantumCircuitSize(circuit) {
 function quantumCircuitToQasm(circuit) {
   try {
     return addon.alqQuantumCircuitToQasm(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function realAmplitudes(numQubits, entanglement, reps) {
+  try {
+    return new AlqQuantumCircuit(addon.alqRealAmplitudes(numQubits, entanglement, reps));
   } catch (error) {
     throw convert(error);
   }
@@ -857,6 +952,7 @@ function transpileOptionsSetShouldResetQubits(options, shouldResetQubits) {
 module.exports = {
   version,
   AlqHandle,
+  AlqEntanglement,
   AlqStatus,
   AlqTheme,
   AlqCounts,
@@ -873,6 +969,7 @@ module.exports = {
   AlqSvgOptions,
   AlqTarget,
   AlqTranspileOptions,
+  adder,
   convertQasm2,
   countsFromList,
   countsGet,
@@ -882,6 +979,7 @@ module.exports = {
   drawOptionsNew,
   drawOptionsSetFold,
   drawSvg,
+  efficientSu2,
   fittedCircuitGetCircuit,
   fittedCircuitGetFinalLayout,
   fittedCircuitGetInitialLayout,
@@ -889,11 +987,14 @@ module.exports = {
   getCountsOfShots,
   getExpectationValueOfCounts,
   getStatevector,
+  groverOperator,
+  groverOracle,
   histogramOptionsNew,
   histogramOptionsSetScale,
   histogramOptionsSetTheme,
   measuredBitsNew,
   measuredBitsSet,
+  multiplier,
   noiseModelNew,
   noiseModelSetBitFlip,
   noiseModelSetDepolarizing,
@@ -902,6 +1003,11 @@ module.exports = {
   noiseModelSetReadout0As1,
   noiseModelSetReadout1As0,
   noiseModelSetRelaxation,
+  optimalNumIterations,
+  phaseEstimation,
+  prepareState,
+  qaoaAnsatz,
+  qft,
   quantumCircuitAddClassicalRegister,
   quantumCircuitAddQuantumRegister,
   quantumCircuitAppend,
@@ -931,6 +1037,7 @@ module.exports = {
   quantumCircuitReset,
   quantumCircuitSize,
   quantumCircuitToQasm,
+  realAmplitudes,
   simulate,
   simulationOptionsNew,
   simulationOptionsSetMaxQubits,

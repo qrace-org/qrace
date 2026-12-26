@@ -28,6 +28,30 @@ export declare class AlqHandle {
 }
 
 /**
+ * Which qubits a layer of an ansatz ties together, each pair with a `cx`.
+ */
+export declare const AlqEntanglement: {
+  /**
+   * Each qubit with the next, the last pair first. It gives the same as
+   * `ALQ_ENTANGLEMENT_FULL`, with fewer gates.
+   */
+  readonly REVERSE_LINEAR: 0;
+  /**
+   * Each qubit with the next, the first pair first.
+   */
+  readonly LINEAR: 1;
+  /**
+   * The last qubit with the first, and then as `ALQ_ENTANGLEMENT_LINEAR`.
+   */
+  readonly CIRCULAR: 2;
+  /**
+   * Each qubit with every one after it.
+   */
+  readonly FULL: 3;
+};
+export type AlqEntanglement = (typeof AlqEntanglement)[keyof typeof AlqEntanglement];
+
+/**
  * What a call came to. Anything but `ALQ_OK` is a failure.
  *
  * The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
@@ -238,6 +262,20 @@ export interface AlqRegister {
 }
 
 /**
+ * Makes the circuit that adds a number to another: `b` becomes `a + b`, and `a` stays. Its
+ * inverse subtracts.
+ *
+ * The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+ * `carry`, one qubit that is flipped where the sum is too large for `b`, and `helper`, one
+ * qubit that has to be 0 and is 0 again after. More than 10,000 qubits a number are
+ * `ALQ_UNSUPPORTED`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function adder(numStateQubits: number): AlqQuantumCircuit;
+
+/**
  * Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
  * becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
  * lacks and the program uses.
@@ -313,6 +351,15 @@ export declare function drawOptionsSetFold(options: AlqDrawOptions | null, fold:
 export declare function drawSvg(circuit: AlqQuantumCircuit | null, options: AlqSvgOptions | null): string | null;
 
 /**
+ * Makes an ansatz as `alq_real_amplitudes` does, with an `rz` on each qubit after each layer
+ * of `ry`: `2 * (reps + 1)` parameters for each qubit.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function efficientSu2(numQubits: number, entanglement: AlqEntanglement, reps: number): AlqQuantumCircuit;
+
+/**
  * Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
  *
  * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it
@@ -373,6 +420,29 @@ export declare function getExpectationValueOfCounts(counts: AlqCounts | null, ob
 export declare function getStatevector(circuit: AlqQuantumCircuit | null): Promise<AlqStatevector>;
 
 /**
+ * Makes one step of a search: `oracle`, and then what turns the state about the one the search
+ * starts from. That is what `state_preparation` makes of qubits at 0, or every value alike if
+ * it is null.
+ *
+ * The search is the start, and then this step as many times as `alq_optimal_num_iterations`
+ * says. A circuit that is not of gates only is `ALQ_INVALID_INPUT`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function groverOperator(oracle: AlqQuantumCircuit | null, statePreparation: AlqQuantumCircuit | null): AlqQuantumCircuit;
+
+/**
+ * Makes the circuit that turns the sign of the amplitude of each marked value, and of no
+ * other: what `alq_grover_operator` looks for. A value is written as a key of counts is, qubit
+ * 0 last: `011`. More than 400,000 digits together are `ALQ_UNSUPPORTED`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function groverOracle(markedStates: (string | null)[]): AlqQuantumCircuit;
+
+/**
  * Makes the options a histogram has unless told otherwise: its own size, for a light page.
  *
  * On success `*options` is a handle to free with `alq_histogram_options_free`; on failure it
@@ -404,6 +474,19 @@ export declare function measuredBitsNew(): AlqMeasuredBits;
  * it, shot by shot, as rfqontrol gives it. The bits take a copy.
  */
 export declare function measuredBitsSet(measured: AlqMeasuredBits | null, name: string | null, values: number[]): void;
+
+/**
+ * Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
+ * stay.
+ *
+ * The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+ * `product`, twice as long, and `helper`, one qubit. The last two have to be 0, and `helper`
+ * is 0 again after. More than 128 qubits a number are `ALQ_UNSUPPORTED`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function multiplier(numStateQubits: number): AlqQuantumCircuit;
 
 /**
  * Makes a noise model without noise, to set the noise of.
@@ -452,6 +535,65 @@ export declare function noiseModelSetReadout1As0(noise: AlqNoiseModel | null, ch
  * long a gate lasts, 0 for gates that take no time. A qubit keeps its state unless this is set.
  */
 export declare function noiseModelSetRelaxation(noise: AlqNoiseModel | null, t1: number, t2: number, gateSeconds: number): void;
+
+/**
+ * Writes to `*num_iterations` how many steps of a search make a marked value most likely to be
+ * measured, where `num_solutions` of the values of `num_qubits` qubits are marked and the
+ * search starts from every value alike. More steps than this make it less likely again.
+ *
+ * More than 52 qubits are `ALQ_UNSUPPORTED`.
+ */
+export declare function optimalNumIterations(numSolutions: bigint, numQubits: number): number;
+
+/**
+ * Makes the circuit that estimates the phase of `unitary`, on qubits in a state that it turns
+ * by a part `φ` of a whole turn and changes in no other way.
+ *
+ * The first `num_evaluation_qubits` qubits are measured afterwards: the number they make,
+ * divided by `2^num_evaluation_qubits`, is `φ`, or most likely one of the two nearest to it.
+ * The qubits of `unitary` follow them. More than 30 evaluation qubits are `ALQ_INVALID_INPUT`,
+ * and so is a `unitary` that is not of gates only. More than 900,000 gates of it are
+ * `ALQ_UNSUPPORTED`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function phaseEstimation(numEvaluationQubits: number, unitary: AlqQuantumCircuit | null): AlqQuantumCircuit;
+
+/**
+ * Makes the circuit that gives qubits at 0 a state. `amplitudes` has an amplitude for each
+ * value of the qubits, as `alq_statevector_get_amplitudes` gives them.
+ *
+ * The squares of their sizes add up to 1, or they are `ALQ_INVALID_INPUT`. A state of more
+ * than 16 qubits is `ALQ_UNSUPPORTED`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function prepareState(amplitudes: AlqComplex[]): AlqQuantumCircuit;
+
+/**
+ * Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
+ * times the evolution under the cost, `e^(-i·gamma·C)`, and an `rx(2·beta)` on each qubit.
+ *
+ * Its parameters are `beta_0`, `beta_1` and on, and then `gamma_0` and on. The strings of a
+ * cost that do not commute are done one after the other. An ansatz of more than 100,000 gates
+ * is `ALQ_UNSUPPORTED`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function qaoaAnsatz(costOperator: AlqSparsePauliOp | null, reps: number): AlqQuantumCircuit;
+
+/**
+ * Makes the Fourier transform of a state of `num_qubits` qubits: the amplitude of each number
+ * `y` becomes the sum of `e^(2πi·x·y/N)/√N` times the amplitude of `x`, over all `N` numbers
+ * `x`. Its inverse undoes it. More than 1024 qubits are `ALQ_UNSUPPORTED`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function qft(numQubits: number): AlqQuantumCircuit;
 
 /**
  * Adds `size` bits under a name. They are numbered after the bits there are.
@@ -666,6 +808,18 @@ export declare function quantumCircuitSize(circuit: AlqQuantumCircuit | null): n
  * On success `*qasm` is text to free with `alq_free_string`; on failure it is null.
  */
 export declare function quantumCircuitToQasm(circuit: AlqQuantumCircuit | null): string | null;
+
+/**
+ * Makes an ansatz of `ry` on each qubit, `reps` times followed by a layer of `cx` and `ry`
+ * again. It has real amplitudes only.
+ *
+ * Its parameters are `theta_0`, `theta_1` and on, in the order of the gates: `reps + 1` for
+ * each qubit. An ansatz of more than 100,000 gates is `ALQ_UNSUPPORTED`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function realAmplitudes(numQubits: number, entanglement: AlqEntanglement, reps: number): AlqQuantumCircuit;
 
 /**
  * Runs a circuit shot by shot, with the noise of the options if they have any, and counts what

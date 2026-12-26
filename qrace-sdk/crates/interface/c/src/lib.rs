@@ -20,6 +20,7 @@
 //! the call. Text the library gives is freed with [`alq_free_string`]. No panic leaves the
 //! library.
 
+mod algorithms;
 mod arrays;
 mod circuit;
 mod combining;
@@ -41,6 +42,7 @@ mod target;
 mod text;
 mod transpile;
 
+pub use algorithms::*;
 pub use circuit::*;
 pub use combining::*;
 pub use counts::*;

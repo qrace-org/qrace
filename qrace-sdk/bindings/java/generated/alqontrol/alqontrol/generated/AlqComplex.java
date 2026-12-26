@@ -40,6 +40,12 @@ public record AlqComplex(double re, double im) {
     static final long SIZE = LAYOUT.byteSize();
     static final long ALIGNMENT = LAYOUT.byteAlignment();
 
+    /** Writes this where C reads it. What it points to lives as long as the arena. */
+    void write(MemorySegment memory, long offset, Arena arena) {
+        memory.set(JAVA_DOUBLE, offset + 0, this.re);
+        memory.set(JAVA_DOUBLE, offset + 8, this.im);
+    }
+
     /** Reads one from where C wrote it, with a copy of all it points to. */
     static AlqComplex read(MemorySegment memory, long offset) {
         double reNativeRead = memory.get(JAVA_DOUBLE, offset + 0);

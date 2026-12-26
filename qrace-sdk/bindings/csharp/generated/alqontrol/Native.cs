@@ -25,6 +25,9 @@ internal static unsafe class Native
     private const string Library = "alqontrol_ffi";
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_adder(nuint @num_state_qubits, nint* @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_convert_qasm2(byte* @qasm, byte** @converted);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -58,6 +61,9 @@ internal static unsafe class Native
     internal static extern int alq_draw_svg(nint @circuit, nint @options, byte** @svg);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_efficient_su2(nuint @num_qubits, int @entanglement, nuint @reps, nint* @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_fitted_circuit_free(nint @fitted);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -83,6 +89,12 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_get_statevector(nint @circuit, nint* @statevector);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_grover_operator(nint @oracle, nint @state_preparation, nint* @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_grover_oracle(byte** @marked_states, nuint @marked_state_count, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_histogram_options_free(nint @options);
@@ -115,6 +127,9 @@ internal static unsafe class Native
     internal static extern int alq_measured_bits_set(nint @measured, byte* @name, double* @values, nuint @value_count);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_multiplier(nuint @num_state_qubits, nint* @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_noise_model_free(nint @noise);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -140,6 +155,21 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_noise_model_set_relaxation(nint @noise, double @t1, double @t2, double @gate_seconds);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_optimal_num_iterations(ulong @num_solutions, nuint @num_qubits, uint* @num_iterations);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_phase_estimation(nuint @num_evaluation_qubits, nint @unitary, nint* @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_prepare_state(AlqComplexNative* @amplitudes, nuint @amplitude_count, nint* @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_qaoa_ansatz(nint @cost_operator, nuint @reps, nint* @circuit);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_qft(nuint @num_qubits, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_quantum_circuit_add_classical_register(nint @circuit, nuint @size, byte* @name);
@@ -230,6 +260,9 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_quantum_circuit_to_qasm(nint @circuit, byte** @qasm);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_real_amplitudes(nuint @num_qubits, int @entanglement, nuint @reps, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_simulate(nint @circuit, nint @options, nint* @result);
