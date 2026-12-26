@@ -188,7 +188,6 @@ fn convert_with(
     if !deferred_clocks.is_empty() {
         let needs = Needs {
             has_syncs: needs.has_syncs,
-            // `|` is the union of two sets.
             deferred_clocks: &needs.deferred_clocks | &deferred_clocks,
         };
         return convert_with(program, &get_unrolled(options), &needs);
@@ -524,7 +523,6 @@ impl<'a> Converter<'a> {
 
     /// Gives the schedule what was kept beside it while the statements were added.
     fn move_lists_into_schedule(&mut self) {
-        // `take` moves a list out and leaves an empty one behind.
         self.schedule.acquisitions = std::mem::take(&mut self.ruled.acquisitions);
         self.schedule.calibration_blocks = std::mem::take(&mut self.ruled.blocks);
         self.schedule.assigned_bits = std::mem::take(&mut self.assigned_bits);
@@ -814,9 +812,9 @@ impl<'a> Converter<'a> {
         let seconds = self.variables.get_duration(duration)?;
         // As a box is, it is a level: what the gate comes to is done inside its duration.
         self.enter_level(span)?;
-        let result = self.add_timed(span, "gate", seconds, |converter| {
-            converter.add_prepared(&gate)
-        });
+        let outer = self.open_timed(span, "gate", seconds);
+        let result = self.add_prepared(&gate);
+        let result = self.close_timed(outer, result);
         self.levels -= 1;
         result
     }

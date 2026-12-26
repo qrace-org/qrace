@@ -672,9 +672,9 @@ impl Converter<'_> {
         // A body that calls comes back here, so what there is to do before and after it is
         // in methods of its own, and the frame of this one small.
         let outer = self.enter_body(called, subroutine, given, bits);
-        let result = self.add_from_file(Some(span), subroutine.file.as_ref(), |converter| {
-            converter.add_body(&subroutine.body)
-        });
+        let outer_file = self.enter_file(subroutine.file.as_ref());
+        let result = self.add_body(&subroutine.body);
+        let result = self.leave_file(span, outer_file, result);
         let frame = self.leave_body(outer);
         result?;
         Ok(frame)
@@ -1024,6 +1024,7 @@ fn push_index<'e>(index: &'e IndexElement, steps: &mut Vec<Step<'e>>) {
 }
 
 /// The expressions of a range, in the order they are done.
+// `impl DoubleEndedIterator`: the parts can be taken from the last one, with `rev`.
 fn get_range_parts(range: &RangeDefinition) -> impl DoubleEndedIterator<Item = &Expression> {
     let parts = [&range.start, &range.step, &range.end];
     parts.into_iter().filter_map(Option::as_ref)

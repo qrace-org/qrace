@@ -428,7 +428,7 @@ pub(crate) fn get_number_not_finite(operation: &PulseOperation) -> Option<&'stat
         }
         return (!step.is_finite()).then_some("step");
     }
-    for (name, is_finite) in get_finite_numbers(operation) {
+    for (name, is_finite) in get_number_finiteness(operation) {
         if !is_finite {
             return Some(name);
         }
@@ -618,11 +618,10 @@ pub fn get_feedback_trigger_label(operation: &PulseOperation) -> Option<&str> {
 
 /// Each number of an operation, by name, and whether it is finite. Those of a
 /// `SteppedOperation` are not among them.
-fn get_finite_numbers(operation: &PulseOperation) -> Vec<(&'static str, bool)> {
+fn get_number_finiteness(operation: &PulseOperation) -> Vec<(&'static str, bool)> {
     let is_complex = |value: &Complex64| value.re.is_finite() && value.im.is_finite();
     let is_real = |value: &f64| value.is_finite();
     let is_optional = |value: &Option<f64>| value.is_none_or(f64::is_finite);
-    // `flatten` goes through the values that are there, none if there is no list.
     let are_real = |values: &Option<Vec<f64>>| values.iter().flatten().all(is_real);
     match operation {
         PulseOperation::IdlePulse { duration }

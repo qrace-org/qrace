@@ -29,7 +29,7 @@ use super::{Block, Constraint, Item, Node, Reference};
 use crate::device::{
     BasicTransmonElement, DeviceElement, PhaseDirection, QuantumDevice, SchedulingStrategy,
 };
-use crate::gate::{DeviceOverrides, GateOperation, QubitGate, QubitsGate, TwoQubitGate};
+use crate::gate::{DeviceOverrides, GateOperation, QubitGate, TwoQubitGate};
 use crate::pulse::{PulseOperation, get_numerical_pulse};
 use crate::schedule::{
     ConditionalOperation, LoopOperation, LoopStrategy, Operation, ReferencePoint, Schedulable,
@@ -297,10 +297,17 @@ fn get_gate_node(gate: &GateOperation, device: &QuantumDevice) -> Result<Node> {
         GateOperation::SDagger(gate) => get_fixed_phase_gate(name, gate, device, -90.0),
         GateOperation::T(gate) => get_fixed_phase_gate(name, gate, device, 45.0),
         GateOperation::TDagger(gate) => get_fixed_phase_gate(name, gate, device, -45.0),
-        GateOperation::H(gate) => get_hadamard_gate(name, gate, device),
+        GateOperation::H(gate) => get_on_each(name, &gate.qubits, |qubit| {
+            let target = get_target(name, qubit, &gate.device_overrides, device)?;
+            target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
+            get_hadamard(&target)
+        }),
         GateOperation::Cz(gate) => get_controlled_z(name, gate, device),
         GateOperation::Cnot(gate) => get_cnot(name, gate, device),
-        GateOperation::Reset(gate) => get_reset_gate(name, gate, device),
+        GateOperation::Reset(gate) => get_on_each(name, &gate.qubits, |qubit| {
+            let target = get_target(name, qubit, &gate.device_overrides, device)?;
+            get_reset(&target)
+        }),
         GateOperation::ConditionalReset {
             qubit,
             acq_label,
@@ -386,18 +393,6 @@ fn get_fixed_phase_gate(
     get_fixed_phase_shift(&target, theta)
 }
 
-fn get_hadamard_gate(
-    name: &'static str,
-    gate: &QubitsGate,
-    device: &QuantumDevice,
-) -> Result<Node> {
-    get_on_each(name, &gate.qubits, |qubit| {
-        let target = get_target(name, qubit, &gate.device_overrides, device)?;
-        target.check_overrides(FIXED_ROTATION_OVERRIDES)?;
-        get_hadamard(&target)
-    })
-}
-
 /// A CNOT is a controlled-Z between two Hadamards on the target.
 fn get_cnot(name: &'static str, gate: &TwoQubitGate, device: &QuantumDevice) -> Result<Node> {
     let controlled_z = get_controlled_z(name, gate, device)?;
@@ -405,13 +400,6 @@ fn get_cnot(name: &'static str, gate: &TwoQubitGate, device: &QuantumDevice) -> 
     let before = get_hadamard(&target)?;
     let after = get_hadamard(&target)?;
     Ok(get_sequence(name, vec![before, controlled_z, after]))
-}
-
-fn get_reset_gate(name: &'static str, gate: &QubitsGate, device: &QuantumDevice) -> Result<Node> {
-    get_on_each(name, &gate.qubits, |qubit| {
-        let target = get_target(name, qubit, &gate.device_overrides, device)?;
-        get_reset(&target)
-    })
 }
 
 fn get_reset(target: &Target) -> Result<Node> {
@@ -515,6 +503,7 @@ fn get_on_each(
     Ok(get_simultaneous(&name, nodes))
 }
 
+/// Refuses a gate that is on no qubit, or on one twice.
 fn check_qubits_differ(gate: &str, qubits: &[String]) -> Result<()> {
     if qubits.is_empty() {
         return Err(get_error(format!("{gate} is on no qubit")));
@@ -659,12 +648,14 @@ impl Target<'_> {
         }
     }
 
+    /// The port that drives the qubit, unless the gate overrides it.
     fn get_drive_port(&self) -> Result<String> {
         let microwave = self.element.ports.microwave.clone();
         let device_port = microwave.unwrap_or_else(|| format!("{}:mw", self.qubit));
         self.get_text("port", device_port)
     }
 
+    /// The clock of the qubit's drive, unless the gate overrides it.
     fn get_drive_clock(&self) -> Result<String> {
         self.get_text("clock", format!("{}.01", self.qubit))
     }

@@ -145,6 +145,7 @@ fn get_square_controlled_z(edge_target: &Target, edge: &CompositeSquareEdge) -> 
     Ok(Node::Block(get_block_of("SquarePulse", items)))
 }
 
+/// The square pulse of a `CZ`, on the flux line of the edge's parent.
 fn get_flux_square(edge_target: &Target, edge: &CompositeSquareEdge) -> Result<PulseOperation> {
     let flux_port = edge_target.element.ports.flux.clone();
     let amplitude = edge_target.get_number("square_amp", edge.cz.square_amp, "cz.square_amp")?;
@@ -234,11 +235,13 @@ fn add_phase_corrections(
     Ok(())
 }
 
+/// The phase that corrects one qubit after a `CZ`; 0 where the edge gives none.
 fn get_correction_phase(edge_target: &Target, key: &str, correction: Option<f64>) -> Result<f64> {
     let correction = Some(correction.unwrap_or(0.0));
     edge_target.get_number(&format!("{key}_phase"), correction, "")
 }
 
+/// The shift of a qubit's clock that corrects its phase after a `CZ`.
 fn get_correction_shift(
     edge_target: &Target,
     key: &str,
@@ -249,6 +252,7 @@ fn get_correction_shift(
     Ok(PulseOperation::ShiftClockPhase { phase_shift, clock })
 }
 
+/// A wait of `duration`; none if that is 0.
 fn get_idle(duration: f64) -> Option<PulseOperation> {
     (duration > 0.0).then_some(PulseOperation::IdlePulse { duration })
 }
@@ -270,6 +274,7 @@ fn get_joining_edges<'a>(
     joining
 }
 
+/// The error of a gate on two qubits that no edge joins, which says which edges there are.
 fn get_uncoupled_error(gate: &str, control: &str, target: &str, device: &QuantumDevice) -> Error {
     let edges: Vec<&str> = device.edges.keys().map(String::as_str).collect();
     get_error(format!(

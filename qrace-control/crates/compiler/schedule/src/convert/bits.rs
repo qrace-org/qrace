@@ -15,8 +15,7 @@
 
 use rfqontrol_error::{ErrorKind, Result};
 use rfqontrol_qasm::ast::{
-    AssignmentOperator, BinaryOperator, Expression, ExpressionKind, Identifier, IndexedIdentifier,
-    Operand, Span,
+    AssignmentOperator, Expression, ExpressionKind, Identifier, IndexedIdentifier, Operand, Span,
 };
 
 use super::values::{self, Value};
@@ -130,7 +129,23 @@ impl Converter<'_> {
             self.set_bit_states(&labels, states);
             return Ok(());
         }
-        self.combine_known_bits(span, target, operator, value, &labels)
+        let is_register = self.registers.is_register(target);
+        let given = if is_prepared {
+            self.check_is_known(value, "a value from")?;
+            self.variables.get_value(value)?
+        } else {
+            self.get_given(value)?
+        };
+        let Some(current) = self.get_bits_value(&labels, is_register) else {
+            let message = format!("'{name}' has no value yet");
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        };
+        let given = values::get_binary(operator, current, given)
+            .map_err(|(kind, message)| get_error(kind, span, &message))?;
+        let size = is_register.then_some(labels.len());
+        let flags = get_flags(&get_given_name(name), size, given, value.span)?;
+        self.set_bits(&labels, flags);
+        Ok(())
     }
 
     /// Whether an operator on bits and a value is to be worked out from what is measured:
@@ -144,35 +159,6 @@ impl Converter<'_> {
             && labels
                 .iter()
                 .all(|label| self.bit_values.contains_key(label) || is_computed(label))
-    }
-
-    /// Gives bits what an operator on their known value and another comes to.
-    fn combine_known_bits(
-        &mut self,
-        span: Span,
-        target: &Operand,
-        operator: BinaryOperator,
-        value: &Expression,
-        labels: &[String],
-    ) -> Result<()> {
-        let name = get_target_name(target);
-        let is_register = self.registers.is_register(target);
-        let given = if self.get_call(value).is_none() {
-            self.check_is_known(value, "a value from")?;
-            self.variables.get_value(value)?
-        } else {
-            self.get_given(value)?
-        };
-        let Some(current) = self.get_bits_value(labels, is_register) else {
-            let message = format!("'{name}' has no value yet");
-            return Err(get_error(ErrorKind::InvalidInput, span, &message));
-        };
-        let given = values::get_binary(operator, current, given)
-            .map_err(|(kind, message)| get_error(kind, span, &message))?;
-        let size = is_register.then_some(labels.len());
-        let flags = get_flags(&get_given_name(name), size, given, value.span)?;
-        self.set_bits(labels, flags);
-        Ok(())
     }
 
     /// What an expression gives to one bit, or to a register of `size` bits: for each, a

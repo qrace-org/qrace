@@ -25,12 +25,12 @@ use rfqontrol_qasm::ast::{
     Statement, StatementKind,
 };
 
+use super::definitions::check_qubits_are_distinct;
 use super::registers::Registers;
 use super::values::Variables;
 use super::values::{Number, Value};
 use super::{
-    Converter, Definition, get_arity_error, get_count, get_error, get_repeated, get_sizes_differ,
-    in_gate,
+    Converter, Definition, get_arity_error, get_count, get_error, get_sizes_differ, in_gate,
 };
 
 /// The most qubits one modifier has a gate with a `defcal` controlled by.
@@ -84,6 +84,12 @@ struct Pushed {
     is_inverse: bool,
     /// How many times the body is done.
     times: u64,
+}
+
+/// The angles and the qubits a gate that a `gate` defines takes, and those it is given.
+struct Arity {
+    takes: (usize, usize),
+    given: (usize, usize),
 }
 
 /// A definition that is to be done gate by gate.
@@ -561,17 +567,22 @@ impl Converter<'_> {
         pushed: &Pushed,
     ) -> Result<()> {
         let outside = self.open_turn(span, gate, done, turn, pushed)?;
-        let result = self.add_from_file(Some(span), done.definition.file.as_ref(), |converter| {
-            for _ in 0..pushed.times {
-                // A body that writes nothing takes its time all the same.
-                converter.work.spend(1, span)?;
-                converter.add_body(&done.body)?;
-            }
-            Ok(())
-        });
+        let outer_file = self.enter_file(done.definition.file.as_ref());
+        let result = self.add_repeated(span, &done.body, pushed.times);
+        let result = self.leave_file(span, outer_file, result);
         self.registers.close_block();
         self.variables = *outside;
         result
+    }
+
+    /// Adds the statements of a definition's body `times` times over.
+    fn add_repeated(&mut self, span: Span, body: &[Statement], times: u64) -> Result<()> {
+        for _ in 0..times {
+            // A body that writes nothing takes its time all the same.
+            self.work.spend(1, span)?;
+            self.add_body(body)?;
+        }
+        Ok(())
     }
 
     /// Makes the converter see what the body of a definition sees, and gives back what it
@@ -590,7 +601,7 @@ impl Converter<'_> {
             .iter()
             .map(|qubits| &qubits[turn % qubits.len()])
             .collect();
-        check_are_distinct(span, gate, &qubits)?;
+        check_qubits_are_distinct(span, gate, &qubits)?;
         let inside = self
             .variables
             .get_for_gate(done.angles.clone(), !self.pulses.bodies.is_empty());
@@ -620,13 +631,20 @@ impl Converter<'_> {
         let Some(definition) = found.cloned() else {
             return Ok(None);
         };
-        check_takes_values(span, gate, &definition, values, operands, pushed)?;
+        let arity = Arity {
+            takes: (
+                definition.angles.len(),
+                pushed.control_count + definition.qubits.len(),
+            ),
+            given: (values.len(), operands.len()),
+        };
+        check_takes_values(span, gate, &arity)?;
         let angles = get_angles(span, gate, &definition, values)?;
         let mut registers = Vec::with_capacity(operands.len());
         for operand in operands {
             registers.push(self.registers.get_qubits(operand, &self.variables)?);
         }
-        check_takes_qubits(span, gate, &definition, values, &registers, pushed)?;
+        check_takes_qubits(span, gate, &arity, pushed)?;
         let count = get_application_count(span, gate, &registers)?;
         let body = get_modified_body(span, gate, &definition, pushed)?;
         Ok(Some(Box::new(DoneBody {
@@ -640,68 +658,48 @@ impl Converter<'_> {
 }
 
 /// Refuses a gate that a `gate` defines if it is given another number of angles.
-fn check_takes_values(
-    span: Span,
-    gate: &str,
-    definition: &Definition,
-    values: &[Value],
-    operands: &[Operand],
-    pushed: &Pushed,
-) -> Result<()> {
-    if values.len() == definition.angles.len() {
+fn check_takes_values(span: Span, gate: &str, arity: &Arity) -> Result<()> {
+    let (angle_count, _) = arity.takes;
+    let (given_count, _) = arity.given;
+    if given_count == angle_count {
         return Ok(());
     }
     let message = format!(
-        "'{gate}' takes {}, not {}",
-        get_count(definition.angles.len(), "angle", "angles"),
-        values.len()
+        "'{gate}' takes {}, not {given_count}",
+        get_count(angle_count, "angle", "angles"),
     );
-    let takes = (
-        definition.angles.len(),
-        pushed.control_count + definition.qubits.len(),
-    );
-    let given = (values.len(), operands.len());
-    Err(get_arity_error(span, gate, takes, given, &message))
+    Err(get_arity_error(
+        span,
+        gate,
+        arity.takes,
+        arity.given,
+        &message,
+    ))
 }
 
 /// Refuses a gate that a `gate` defines if it is on another number of operands than it has
 /// qubits, the ones that control it included.
-fn check_takes_qubits(
-    span: Span,
-    gate: &str,
-    definition: &Definition,
-    values: &[Value],
-    registers: &[Vec<String>],
-    pushed: &Pushed,
-) -> Result<()> {
-    let qubit_count = pushed.control_count + definition.qubits.len();
-    if registers.len() == qubit_count {
+fn check_takes_qubits(span: Span, gate: &str, arity: &Arity, pushed: &Pushed) -> Result<()> {
+    let (_, qubit_count) = arity.takes;
+    let (_, operand_count) = arity.given;
+    if operand_count == qubit_count {
         return Ok(());
     }
     let message = format!(
-        "'{gate}' is on {}{}, not on {}",
+        "'{gate}' is on {}{}, not on {operand_count}",
         get_count(qubit_count, "qubit", "qubits"),
         match pushed.control_count {
             0 => "",
             _ => " with the ones that control it",
         },
-        registers.len()
     );
-    let takes = (definition.angles.len(), qubit_count);
-    let given = (values.len(), registers.len());
-    Err(get_arity_error(span, gate, takes, given, &message))
-}
-
-/// Refuses a gate that is on one qubit twice.
-fn check_are_distinct(span: Span, gate: &str, qubits: &[&String]) -> Result<()> {
-    for (index, qubit) in qubits.iter().enumerate() {
-        if qubits[..index].contains(qubit) {
-            let message = format!("'{gate}' is on one qubit twice: '{qubit}'");
-            let error = get_error(ErrorKind::InvalidInput, span, &message);
-            return Err(error.with_detail(get_repeated(gate, qubit)));
-        }
-    }
-    Ok(())
+    Err(get_arity_error(
+        span,
+        gate,
+        arity.takes,
+        arity.given,
+        &message,
+    ))
 }
 
 /// The angles a gate is given, by the names its definition has for them.

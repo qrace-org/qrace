@@ -51,6 +51,55 @@ struct Merged {
     places: BTreeMap<String, Vec<usize>>,
 }
 
+/// The same as `placed` does, in fewer gates where there are fewer.
+///
+/// `is_made` says of each gate whether the library made it. A run of gates on one qubit is
+/// made one rotation if any of them is, and two of the same gate on two qubits are left out if
+/// either is.
+pub(crate) fn merge(placed: Vec<Placed>, is_made: &[bool]) -> Vec<Placed> {
+    let mut gates: Vec<Gate> = placed.into_iter().zip(is_made.iter().copied()).collect();
+    if !gates.iter().any(|(_, is_made)| *is_made) {
+        return gates.into_iter().map(|(gate, _)| gate).collect();
+    }
+    for _ in 0..MAX_PASSES {
+        let count = gates.len();
+        gates = merge_once(gates);
+        if gates.len() == count {
+            break;
+        }
+    }
+    gates.into_iter().map(|(gate, _)| gate).collect()
+}
+
+/// The gates after one pass that merges runs on one qubit and drops pairs that undo.
+fn merge_once(gates: Vec<Gate>) -> Vec<Gate> {
+    let mut merged = Merged {
+        gates: Vec::with_capacity(gates.len()),
+        ..Merged::default()
+    };
+    let mut runs: BTreeMap<String, Run> = BTreeMap::new();
+    for gate in gates {
+        let ((operation, qubits), _) = &gate;
+        if let ([qubit], Some(matrix)) = (qubits.as_slice(), get_matrix(operation)) {
+            let run = runs.entry(qubit.clone()).or_insert_with(Run::new);
+            run.add(&matrix, gate);
+            continue;
+        }
+        for qubit in qubits {
+            if let Some(run) = runs.remove(qubit) {
+                merged.add_run(run, qubit);
+            }
+        }
+        if !merged.remove_undone(&gate) {
+            merged.add(gate);
+        }
+    }
+    for (qubit, run) in runs {
+        merged.add_run(run, &qubit);
+    }
+    merged.gates.into_iter().flatten().collect()
+}
+
 impl Run {
     /// A run with no gates yet, which does nothing.
     fn new() -> Self {
@@ -102,7 +151,8 @@ impl Merged {
 
     /// Takes away the gate that `gate` would undo, and says whether there was one: the same
     /// gate on the same two qubits, with nothing between the two.
-    fn remove_undone(&mut self, ((operation, qubits), is_made): &Gate) -> bool {
+    fn remove_undone(&mut self, gate: &Gate) -> bool {
+        let ((operation, qubits), is_made) = gate;
         if !is_self_inverse(operation) {
             return false;
         }
@@ -132,51 +182,6 @@ impl Merged {
     fn get_last_place(&self, qubit: &str) -> Option<usize> {
         self.places.get(qubit)?.last().copied()
     }
-}
-
-/// The same as `placed` does, in fewer gates where there are fewer.
-///
-/// `is_made` says of each gate whether the library made it. A run of gates on one qubit is
-/// made one rotation if any of them is, and two of the same gate on two qubits are left out if
-/// either is.
-pub(crate) fn merge(placed: Vec<Placed>, is_made: &[bool]) -> Vec<Placed> {
-    let mut gates: Vec<Gate> = placed.into_iter().zip(is_made.iter().copied()).collect();
-    if !gates.iter().any(|(_, is_made)| *is_made) {
-        return gates.into_iter().map(|(gate, _)| gate).collect();
-    }
-    for _ in 0..MAX_PASSES {
-        let count = gates.len();
-        gates = merge_once(gates);
-        if gates.len() == count {
-            break;
-        }
-    }
-    gates.into_iter().map(|(gate, _)| gate).collect()
-}
-
-fn merge_once(gates: Vec<Gate>) -> Vec<Gate> {
-    let mut merged = Merged::default();
-    let mut runs: BTreeMap<String, Run> = BTreeMap::new();
-    for gate in gates {
-        let ((operation, qubits), _) = &gate;
-        if let ([qubit], Some(matrix)) = (qubits.as_slice(), get_matrix(operation)) {
-            let run = runs.entry(qubit.clone()).or_insert_with(Run::new);
-            run.add(&matrix, gate);
-            continue;
-        }
-        for qubit in qubits {
-            if let Some(run) = runs.remove(qubit) {
-                merged.add_run(run, qubit);
-            }
-        }
-        if !merged.remove_undone(&gate) {
-            merged.add(gate);
-        }
-    }
-    for (qubit, run) in runs {
-        merged.add_run(run, &qubit);
-    }
-    merged.gates.into_iter().flatten().collect()
 }
 
 /// Whether a gate on two qubits undoes itself.

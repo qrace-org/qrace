@@ -274,7 +274,7 @@ pub(super) fn get_tree(trees: &Trees, filename: &str) -> Result<Rc<Program>> {
 }
 
 /// What is around what is given a duration.
-struct Untimed {
+pub(super) struct Untimed {
     schedule: Schedule,
     tracks: Tracks,
     id: u64,
@@ -364,27 +364,25 @@ impl Converter<'_> {
         Ok(())
     }
 
-    /// Does `add`, which is of the body of a subroutine or a calibration that is written in
-    /// `file`. An error of a body that is in another file than what uses it is at `span`,
-    /// where it is used, if that is known, and says where in the file.
-    pub(super) fn add_from_file<T>(
+    /// Makes what is converted next be of `file`, where a subroutine or a calibration is
+    /// written, and gives back the file it was of, for [`Converter::leave_file`].
+    pub(super) fn enter_file(&mut self, file: Option<&Rc<str>>) -> Option<Rc<str>> {
+        std::mem::replace(&mut self.file, file.cloned())
+    }
+
+    /// Comes back to the file `outer`. An error in `result` of a body that is in another file
+    /// than what uses it is then at `span`, where it is used, and says where in the file.
+    pub(super) fn leave_file(
         &mut self,
-        span: Option<Span>,
-        file: Option<&Rc<str>>,
-        add: impl FnOnce(&mut Self) -> Result<T>,
-    ) -> Result<T> {
-        let is_same_file = self.file.as_deref() == file.map(|file| &**file);
-        let outer = std::mem::replace(&mut self.file, file.cloned());
-        let result = add(self);
-        self.file = outer;
-        if is_same_file {
+        span: Span,
+        outer: Option<Rc<str>>,
+        result: Result<()>,
+    ) -> Result<()> {
+        let inner = std::mem::replace(&mut self.file, outer);
+        if inner == self.file {
             return result;
         }
-        let file = file.map(|file| &**file);
-        result.map_err(|error| match span {
-            Some(span) => get_error_in_file(error, file, span),
-            None => Error::new(error.kind, get_message_in_file(&error, file)),
-        })
+        result.map_err(|error| get_error_in_file(error, inner.as_deref(), span))
     }
 
     /// Refuses a statement of the top of a program that is in a block. The parser refuses it
@@ -425,26 +423,25 @@ impl Converter<'_> {
         }
     }
 
-    /// Does `add`, which is given a duration, as a schedule of that length inside the
-    /// schedule: it starts when every qubit it is on is free, and what follows on any of them
-    /// waits for all of it. `what` is what it is called.
-    pub(super) fn add_timed(
+    /// Adds the statements of a box that lasts `seconds`, as a schedule of that length.
+    pub(super) fn add_timed_block(
         &mut self,
         span: Span,
-        what: &str,
         seconds: f64,
-        add: impl FnOnce(&mut Self) -> Result<()>,
+        body: &[Statement],
     ) -> Result<()> {
         // A body that has a box in it comes back here, so what there is to do before and
         // after it is in methods of its own, and the frame of this one small.
-        let outer = self.open_timed(span, what, seconds);
-        let result = add(self);
+        let outer = self.open_timed(span, "box", seconds);
+        let result = self.add_block(body);
         self.close_timed(outer, result)
     }
 
-    /// Makes what is added go to a schedule of its own, of that length.
+    /// Makes what is added go to a schedule of its own, of that length: it starts when every
+    /// qubit it is on is free, and what follows on any of them waits for all of it. `what` is
+    /// what it is called. [`Converter::close_timed`] puts it in the schedule around it.
     #[inline(never)]
-    fn open_timed(&mut self, span: Span, what: &str, seconds: f64) -> Box<Untimed> {
+    pub(super) fn open_timed(&mut self, span: Span, what: &str, seconds: f64) -> Box<Untimed> {
         let name = self.get_timed_name(span, what);
         let mut inner = Schedule::new(&name, 1);
         inner.duration = Some(seconds);
@@ -492,7 +489,7 @@ impl Converter<'_> {
 
     /// Puts the schedule of its own, to which `result` was added, in the one around it.
     #[inline(never)]
-    fn close_timed(&mut self, outer: Box<Untimed>, result: Result<()>) -> Result<()> {
+    pub(super) fn close_timed(&mut self, outer: Box<Untimed>, result: Result<()>) -> Result<()> {
         let outer = *outer;
         let inner_id = std::mem::replace(&mut self.schedule_id, outer.id);
         self.timed_depth -= 1;

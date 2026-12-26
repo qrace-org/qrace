@@ -326,7 +326,7 @@ fn get_unknown_gate(called: &Identifier) -> Error {
 }
 
 /// The names that are written, one for each identifier.
-fn get_names(identifiers: &[Identifier]) -> Vec<String> {
+pub(super) fn get_names(identifiers: &[Identifier]) -> Vec<String> {
     let names = identifiers.iter().map(|identifier| identifier.name.clone());
     names.collect()
 }
@@ -553,9 +553,15 @@ fn check_call_fits(
 }
 
 /// Refuses a gate that is on one qubit twice.
-fn check_qubits_are_distinct(span: Span, gate: &str, qubits: &[String]) -> Result<()> {
+// `impl AsRef<str>`: the names may be owned or borrowed.
+pub(super) fn check_qubits_are_distinct(
+    span: Span,
+    gate: &str,
+    qubits: &[impl AsRef<str>],
+) -> Result<()> {
     for (index, qubit) in qubits.iter().enumerate() {
-        if qubits[..index].contains(qubit) {
+        let qubit = qubit.as_ref();
+        if qubits[..index].iter().any(|other| other.as_ref() == qubit) {
             let message = format!("'{gate}' is on one qubit twice: '{qubit}'");
             let error = get_error(ErrorKind::InvalidInput, span, &message);
             return Err(error.with_detail(get_repeated(gate, qubit)));

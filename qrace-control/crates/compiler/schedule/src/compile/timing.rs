@@ -85,6 +85,7 @@ fn set_pass_times(block: &mut Block) -> Result<f64> {
     Ok(length)
 }
 
+/// Refuses a schedule with no operations.
 fn check_has_operations(block: &Block) -> Result<()> {
     if block.items.is_empty() {
         return Err(get_error(format!(
@@ -450,6 +451,7 @@ fn get_label_positions(block: &Block) -> Result<BTreeMap<&str, usize>> {
     Ok(positions)
 }
 
+/// The index of the operation of the block that has the label.
 fn get_labelled_index(
     block: &Block,
     positions: &BTreeMap<&str, usize>,

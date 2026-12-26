@@ -657,7 +657,6 @@ impl Variables {
         };
         let index = get_single_index(name, span, indexes)?;
         let number = self.get_integer(index)?;
-        // A negative index counts from the end.
         let place = if number < 0 {
             number + i64::from(width)
         } else {

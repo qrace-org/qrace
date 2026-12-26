@@ -144,6 +144,7 @@ struct SteppedDelay {
     step: f64,
 }
 
+/// The delays of a loop's body that are longer in each pass.
 fn get_stepped_delays(operations: &[TimedOperation]) -> Vec<SteppedDelay> {
     let mut delays = Vec::new();
     for (index, timed) in operations.iter().enumerate() {

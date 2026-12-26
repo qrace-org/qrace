@@ -23,6 +23,7 @@ use rfqontrol_qasm::{get_highest_hardware_qubit, parse};
 use serde::Serialize;
 
 use super::calibrations::is_of_calibration;
+use super::definitions::get_names;
 use super::options::get_error_in_file;
 use super::options::{Trees, get_tree, parse_includes};
 use super::values::{Value, Variables};
@@ -446,12 +447,6 @@ impl<'a> Inspection<'a> {
         };
         get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail)
     }
-}
-
-/// The names that are written, one for each identifier.
-fn get_names(identifiers: &[Identifier]) -> Vec<String> {
-    let names = identifiers.iter().map(|identifier| identifier.name.clone());
-    names.collect()
 }
 
 /// The text of a program that a span is of, from its first character to its last.

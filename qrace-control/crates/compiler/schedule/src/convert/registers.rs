@@ -314,7 +314,7 @@ impl Registers {
         if let Some(unseen) = self.get_unseen(identifier) {
             return Err(unseen);
         }
-        let is_of_qubits = self.get_is_of_qubits(identifier)?;
+        let is_of_qubits = self.is_of_qubits(identifier)?;
         let is_register = self.is_named_register(operand, is_of_qubits);
         let members = if is_of_qubits {
             self.get_qubits(operand, variables)?
@@ -330,7 +330,7 @@ impl Registers {
     }
 
     /// Whether a name is of qubits, and not of bits.
-    fn get_is_of_qubits(&self, identifier: &Identifier) -> Result<bool> {
+    fn is_of_qubits(&self, identifier: &Identifier) -> Result<bool> {
         let name = &identifier.name;
         if let Some(alias) = self.get_alias(name) {
             return Ok(alias.is_of_qubits);
@@ -898,7 +898,6 @@ fn get_member(
     variables: &Variables,
 ) -> Result<u32> {
     let number = variables.get_integer(index)?;
-    // A negative index counts from the end.
     let member = if number < 0 {
         number + i64::from(size)
     } else {

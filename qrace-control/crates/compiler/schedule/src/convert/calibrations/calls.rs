@@ -34,6 +34,8 @@ impl Converter<'_> {
             .map_err(|error| in_function(error, &name.name))
     }
 
+    /// [`Converter::add_call`], with an error that does not say yet which function it is
+    /// in.
     pub(super) fn add_any_call(
         &mut self,
         span: Span,

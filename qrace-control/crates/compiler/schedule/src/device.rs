@@ -264,6 +264,8 @@ fn check_edge(device: &QuantumDevice, key: &str, edge: &CompositeSquareEdge) -> 
     Ok(())
 }
 
+/// Refuses a `flux_pulse` beside a square pulse, or one with a wait that is not 0 s or
+/// more.
 fn check_flux_pulse(key: &str, cz: &ControlledZ, flux: &FluxPulse) -> Result<()> {
     if cz.square_amp.is_some() || cz.square_duration.is_some() {
         return Err(Error::new(
@@ -364,6 +366,7 @@ fn get_without_tags(value: yaml_serde::Value) -> yaml_serde::Value {
     }
 }
 
+/// The error of a JSON text that is not a device configuration.
 fn get_json_error(error: &serde_json::Error) -> Error {
     if error.is_syntax() || error.is_eof() {
         get_syntax_error("JSON", error)

@@ -17,7 +17,7 @@ use rfqontrol_qasm::ast::{
     self, Expression, ExpressionKind, Operand, Span, Statement, StatementKind,
 };
 
-use super::{add_all_statements, get_argument_count, get_first_argument_name, with_frequency};
+use super::{add_all_statements, get_argument_count, with_frequency};
 use crate::convert::pulses::{Frame, get_real};
 use crate::convert::values::{FRAME_READS, Value};
 use crate::convert::{Converter, get_error, tracks};
@@ -259,4 +259,15 @@ fn get_named_in(body: &[Statement], with_barriers: bool) -> Vec<&str> {
         }
     }
     names
+}
+
+/// The name that is the first argument of a call, where a frame is given.
+fn get_first_argument_name(expression: &Expression) -> Option<&str> {
+    let ExpressionKind::FunctionCall { arguments, .. } = &expression.kind else {
+        return None;
+    };
+    match &arguments.first()?.kind {
+        ExpressionKind::Identifier { name } => Some(name),
+        _ => None,
+    }
 }

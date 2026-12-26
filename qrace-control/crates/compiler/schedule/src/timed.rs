@@ -401,6 +401,7 @@ fn get_error(message: &str) -> Error {
     )
 }
 
+/// The error of a text that is not a timed schedule, with a hint if it has no times.
 fn get_read_error(error: &serde_json::Error) -> Error {
     let error = error.to_string();
     // What a schedule of gates and pulses without times fails with.

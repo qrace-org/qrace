@@ -138,6 +138,16 @@ pub(super) struct Computation {
     declared: Vec<Declared>,
 }
 
+/// An assignment to a variable, or to a bit of one, where either is computed.
+struct Assigned {
+    span: Span,
+    kind: Type,
+    /// The operator of `op=`; none for `=`.
+    operator: Option<BinaryOperator>,
+    /// The node of the right side.
+    given: usize,
+}
+
 #[derive(Clone)]
 struct Declared {
     identifier: Identifier,
@@ -165,19 +175,11 @@ impl Computation {
 
     /// A value of the type that a node comes to. Fails for operands of types it does not take.
     fn get_sample(&self, node: &Node) -> std::result::Result<Value, Refusal> {
-        match node {
-            // A constant is known, so it stands for itself.
-            Node::Constant(value) => Ok(*value),
-            _ => Ok(generalize(self.apply_to_samples(node)?)),
-        }
-    }
-
-    /// What a node comes to from the samples of its operands.
-    fn apply_to_samples(&self, node: &Node) -> std::result::Result<Value, Refusal> {
         let get = |node: &usize| self.samples[*node];
         let invalid = |message: String| (ErrorKind::InvalidInput, message);
-        Ok(match node {
-            Node::Constant(value) => *value,
+        let sample = match node {
+            // A constant is known, so it stands for itself.
+            Node::Constant(value) => return Ok(*value),
             Node::Bit { .. } | Node::Flag(_) | Node::BitOf(..) => Value::Bit(false),
             Node::Register(_) | Node::SetBit { .. } | Node::Refused(_) => Value::Integer(1),
             Node::Unary(op, operand) => values::get_unary(*op, get(operand))?,
@@ -200,7 +202,8 @@ impl Computation {
                 None => Value::Bit(false),
                 Some(_) => Value::Integer(1),
             },
-        })
+        };
+        Ok(generalize(sample))
     }
 }
 
@@ -454,57 +457,53 @@ impl Converter<'_> {
         } else {
             self.defer(rvalue)?
         };
-        let operator = values::get_operator(op);
+        let assigned = Assigned {
+            span,
+            kind,
+            operator: values::get_operator(op),
+            given,
+        };
         let node = match indexed {
-            None => match operator {
-                None => given,
-                Some(operator) => {
-                    let current = self.defer_current(span, name)?;
-                    let node = Node::Binary(operator, current, given);
-                    self.computation.add(node, span)?
-                }
-            },
-            Some(indexed) => {
-                let [index] = indexed.indices.as_slice() else {
-                    return Err(get_not_deferred(span));
-                };
-                if !matches!(kind, Type::Int(_) | Type::Uint(_)) {
-                    let message = format!("'{name}' has no bits to index");
-                    return Err(get_error(ErrorKind::InvalidInput, span, &message));
-                }
-                let place = self.get_bit_index(span, index)?;
-                let number = self.defer_current(span, name)?;
-                self.defer_bit_assignment(span, kind, number, place, operator, given)?
-            }
+            None => self.defer_whole_assignment(&assigned, name)?,
+            Some(indexed) => self.defer_bit_assignment(&assigned, name, &indexed.indices)?,
         };
         let node = self.computation.add(Node::Typed(kind, node), span)?;
         self.variables.set_computed(name, node);
         Ok(true)
     }
 
-    /// The node of what a variable is before it is assigned to.
-    fn defer_current(&mut self, span: Span, name: &str) -> Result<usize> {
-        match self.variables.get_state(name) {
-            Some((_, Some(node))) => Ok(node),
-            Some((Some(value), None)) => self.computation.add(Node::Constant(value), span),
-            _ => {
-                let message = format!("'{name}' has no value yet");
-                Err(get_error(ErrorKind::InvalidInput, span, &message))
-            }
-        }
+    /// The node of a variable after `name = given;`, or `op=`.
+    fn defer_whole_assignment(&mut self, assigned: &Assigned, name: &str) -> Result<usize> {
+        let Some(operator) = assigned.operator else {
+            return Ok(assigned.given);
+        };
+        let current = self.defer_current(assigned.span, name)?;
+        let node = Node::Binary(operator, current, assigned.given);
+        self.computation.add(node, assigned.span)
     }
 
-    /// The node of a whole number after `number[place] = given;`, or `op=` where there is an
-    /// `operator`.
+    /// The node of a whole number after `name[index] = given;`, or `op=`.
     fn defer_bit_assignment(
         &mut self,
-        span: Span,
-        kind: Type,
-        number: usize,
-        place: u32,
-        operator: Option<BinaryOperator>,
-        given: usize,
+        assigned: &Assigned,
+        name: &str,
+        indices: &[IndexElement],
     ) -> Result<usize> {
+        let &Assigned {
+            span,
+            kind,
+            operator,
+            given,
+        } = assigned;
+        let [index] = indices else {
+            return Err(get_not_deferred(span));
+        };
+        if !matches!(kind, Type::Int(_) | Type::Uint(_)) {
+            let message = format!("'{name}' has no bits to index");
+            return Err(get_error(ErrorKind::InvalidInput, span, &message));
+        }
+        let place = self.get_bit_index(span, index)?;
+        let number = self.defer_current(span, name)?;
         let flag = match operator {
             None => given,
             Some(operator) => {
@@ -521,6 +520,18 @@ impl Converter<'_> {
             flag,
         };
         self.computation.add(node, span)
+    }
+
+    /// The node of what a variable is before it is assigned to.
+    fn defer_current(&mut self, span: Span, name: &str) -> Result<usize> {
+        match self.variables.get_state(name) {
+            Some((_, Some(node))) => Ok(node),
+            Some((Some(value), None)) => self.computation.add(Node::Constant(value), span),
+            _ => {
+                let message = format!("'{name}' has no value yet");
+                Err(get_error(ErrorKind::InvalidInput, span, &message))
+            }
+        }
     }
 
     /// Gives an element of an array a value that is worked out from what is measured.
@@ -592,6 +603,153 @@ impl Converter<'_> {
             outputs,
             acquisitions: std::mem::take(&mut self.computation.acquisitions),
         })
+    }
+}
+
+impl Outputs {
+    /// Whether the program has no `output`.
+    pub fn is_empty(&self) -> bool {
+        self.outputs.is_empty()
+    }
+
+    /// What each output is in each of `repetitions` shots, by its name.
+    ///
+    /// `get_bit(label, index, count, shot)` is what acquisition `index`, from 0, of the
+    /// `count` that a shot has of the label came to in that shot. It is asked only for what
+    /// an output depends on.
+    ///
+    /// Fails with what `get_bit` fails with, and with `InvalidInput` if a value cannot be
+    /// worked out in a shot: a division by zero, or a value that does not fit its type.
+    pub fn compute(
+        &self,
+        repetitions: u32,
+        // `impl FnMut`: any function that may change what it holds on to, such as a cache.
+        mut get_bit: impl FnMut(&str, u32, u32, u32) -> Result<bool>,
+    ) -> Result<BTreeMap<String, OutputResult>> {
+        self.check_value_count(repetitions)?;
+        let is_used = self.get_used();
+        let mut results = self.get_empty_results();
+        let mut values: Vec<Result<Value>> = Vec::with_capacity(self.nodes.len());
+        for shot in 0..repetitions {
+            self.evaluate_shot(shot, &is_used, &mut get_bit, &mut values)?;
+            self.push_shot(shot, &values, &mut results)?;
+        }
+        let names = self.outputs.iter().map(|output| output.name.clone());
+        Ok(names.zip(results).collect())
+    }
+
+    /// Refuses more repetitions than the values of the outputs can be kept of.
+    fn check_value_count(&self, repetitions: u32) -> Result<()> {
+        let elements = self.outputs.iter().map(|output| output.elements.len());
+        let count = (repetitions as usize).saturating_mul(elements.sum());
+        if count <= MAX_VALUES {
+            return Ok(());
+        }
+        let message = format!(
+            "the outputs of {repetitions} repetitions are {count} values, more than \
+             {MAX_VALUES}"
+        );
+        Err(Error::new(ErrorKind::InvalidInput, message))
+    }
+
+    /// A result for each output, with no value of any shot yet.
+    fn get_empty_results(&self) -> Vec<OutputResult> {
+        let get_result = |output: &Output| OutputResult {
+            kind: output.kind,
+            width: output.width,
+            shape: output.shape.clone(),
+            values: match output.kind {
+                OutputType::Bool | OutputType::Bit => OutputValues::Bool(Vec::new()),
+                OutputType::Int | OutputType::Uint => OutputValues::Int(Vec::new()),
+                OutputType::Float | OutputType::Angle => OutputValues::Float(Vec::new()),
+            },
+        };
+        self.outputs.iter().map(get_result).collect()
+    }
+
+    /// Fills `values` with what each node that is used comes to in a shot, in their order. An
+    /// error of a node is kept as its value: it matters only if an output is that node.
+    fn evaluate_shot(
+        &self,
+        shot: u32,
+        is_used: &[bool],
+        get_bit: &mut impl FnMut(&str, u32, u32, u32) -> Result<bool>,
+        values: &mut Vec<Result<Value>>,
+    ) -> Result<()> {
+        values.clear();
+        for ((node, span), is_used) in self.nodes.iter().zip(is_used) {
+            let value = match node {
+                _ if !is_used => Ok(Value::Bit(false)),
+                Node::Bit { label, index } => {
+                    let count = self.acquisitions.get(label).copied().unwrap_or(0);
+                    Ok(Value::Bit(get_bit(label, *index, count, shot)?))
+                }
+                node => evaluate(node, *span, values),
+            };
+            values.push(value);
+        }
+        Ok(())
+    }
+
+    /// Adds the value of each element of each output in a shot to its result.
+    fn push_shot(
+        &self,
+        shot: u32,
+        values: &[Result<Value>],
+        results: &mut [OutputResult],
+    ) -> Result<()> {
+        for (output, result) in self.outputs.iter().zip(results) {
+            for element in &output.elements {
+                match &values[*element] {
+                    Ok(value) => push(&mut result.values, *value),
+                    Err(error) => {
+                        let message = format!(
+                            "the output '{}' in shot {shot}: {}",
+                            output.name, error.message
+                        );
+                        let mut shot_error = error.clone();
+                        shot_error.message = message;
+                        return Err(shot_error);
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Which nodes an output depends on.
+    fn get_used(&self) -> Vec<bool> {
+        let mut is_used = vec![false; self.nodes.len()];
+        for output in &self.outputs {
+            for element in &output.elements {
+                is_used[*element] = true;
+            }
+        }
+        for index in (0..self.nodes.len()).rev() {
+            if !is_used[index] {
+                continue;
+            }
+            let mut mark = |node: &usize| is_used[*node] = true;
+            match &self.nodes[index].0 {
+                Node::Constant(_) | Node::Bit { .. } | Node::Refused(_) => {}
+                Node::Register(nodes) | Node::Function(_, nodes) => nodes.iter().for_each(mark),
+                Node::Unary(_, node)
+                | Node::Cast(_, node)
+                | Node::ToBits(_, node)
+                | Node::Typed(_, node)
+                | Node::Flag(node)
+                | Node::BitOf(node, _) => mark(node),
+                Node::Binary(_, lhs, rhs) => {
+                    mark(lhs);
+                    mark(rhs);
+                }
+                Node::SetBit { number, flag, .. } => {
+                    mark(number);
+                    mark(flag);
+                }
+            }
+        }
+        is_used
     }
 }
 
@@ -687,157 +845,21 @@ impl Converter<'_> {
     }
 }
 
+/// What a value of an operation on what is measured stands for: any value of its type, and 1
+/// for a number, which divides.
+fn generalize(value: Value) -> Value {
+    match value {
+        Value::Integer(_) => Value::Integer(1),
+        Value::Float(_) => Value::Float(1.0),
+        Value::Duration(_) => Value::Duration(1.0),
+        value => value,
+    }
+}
+
 fn get_not_deferred(span: Span) -> Error {
     let message = "this is not worked out from what is measured yet: operators, casts, the \
                    functions of the language, bits and elements are";
     get_error(ErrorKind::Unsupported, span, message)
-}
-
-impl Outputs {
-    /// Whether the program has no `output`.
-    pub fn is_empty(&self) -> bool {
-        self.outputs.is_empty()
-    }
-
-    /// What each output is in each of `repetitions` shots, by its name.
-    ///
-    /// `get_bit(label, index, count, shot)` is what acquisition `index`, from 0, of the
-    /// `count` that a shot has of the label came to in that shot. It is asked only for what
-    /// an output depends on.
-    ///
-    /// Fails with what `get_bit` fails with, and with `InvalidInput` if a value cannot be
-    /// worked out in a shot: a division by zero, or a value that does not fit its type.
-    pub fn compute(
-        &self,
-        repetitions: u32,
-        mut get_bit: impl FnMut(&str, u32, u32, u32) -> Result<bool>,
-    ) -> Result<BTreeMap<String, OutputResult>> {
-        self.check_value_count(repetitions)?;
-        let is_used = self.get_used();
-        let mut results = self.get_empty_results();
-        let mut values: Vec<Result<Value>> = Vec::with_capacity(self.nodes.len());
-        for shot in 0..repetitions {
-            self.evaluate_shot(shot, &is_used, &mut get_bit, &mut values)?;
-            self.push_shot(shot, &values, &mut results)?;
-        }
-        let names = self.outputs.iter().map(|output| output.name.clone());
-        Ok(names.zip(results).collect())
-    }
-
-    /// Refuses more repetitions than the values of the outputs can be kept of.
-    fn check_value_count(&self, repetitions: u32) -> Result<()> {
-        let elements = self.outputs.iter().map(|output| output.elements.len());
-        let count = (repetitions as usize).saturating_mul(elements.sum());
-        if count <= MAX_VALUES {
-            return Ok(());
-        }
-        let message = format!(
-            "the outputs of {repetitions} repetitions are {count} values, more than \
-             {MAX_VALUES}"
-        );
-        Err(Error::new(ErrorKind::InvalidInput, message))
-    }
-
-    /// A result for each output, with no value of any shot yet.
-    fn get_empty_results(&self) -> Vec<OutputResult> {
-        let get_result = |output: &Output| OutputResult {
-            kind: output.kind,
-            width: output.width,
-            shape: output.shape.clone(),
-            values: match output.kind {
-                OutputType::Bool | OutputType::Bit => OutputValues::Bool(Vec::new()),
-                OutputType::Int | OutputType::Uint => OutputValues::Int(Vec::new()),
-                OutputType::Float | OutputType::Angle => OutputValues::Float(Vec::new()),
-            },
-        };
-        self.outputs.iter().map(get_result).collect()
-    }
-
-    /// Fills `values` with what each node that is used comes to in a shot, in their order. An
-    /// error of a node is kept as its value: it matters only if an output is that node.
-    fn evaluate_shot(
-        &self,
-        shot: u32,
-        is_used: &[bool],
-        // Any function or closure of this signature, which may change what it has captured.
-        get_bit: &mut impl FnMut(&str, u32, u32, u32) -> Result<bool>,
-        values: &mut Vec<Result<Value>>,
-    ) -> Result<()> {
-        values.clear();
-        for ((node, span), is_used) in self.nodes.iter().zip(is_used) {
-            let value = match node {
-                _ if !is_used => Ok(Value::Bit(false)),
-                Node::Bit { label, index } => {
-                    let count = self.acquisitions.get(label).copied().unwrap_or(0);
-                    Ok(Value::Bit(get_bit(label, *index, count, shot)?))
-                }
-                node => evaluate(node, *span, values),
-            };
-            values.push(value);
-        }
-        Ok(())
-    }
-
-    /// Adds the value of each element of each output in a shot to its result.
-    fn push_shot(
-        &self,
-        shot: u32,
-        values: &[Result<Value>],
-        results: &mut [OutputResult],
-    ) -> Result<()> {
-        for (output, result) in self.outputs.iter().zip(results) {
-            for element in &output.elements {
-                match &values[*element] {
-                    Ok(value) => push(&mut result.values, *value),
-                    Err(error) => {
-                        let message = format!(
-                            "the output '{}' in shot {shot}: {}",
-                            output.name, error.message
-                        );
-                        let mut shot_error = error.clone();
-                        shot_error.message = message;
-                        return Err(shot_error);
-                    }
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// Which nodes an output depends on.
-    fn get_used(&self) -> Vec<bool> {
-        let mut is_used = vec![false; self.nodes.len()];
-        for output in &self.outputs {
-            for element in &output.elements {
-                is_used[*element] = true;
-            }
-        }
-        for index in (0..self.nodes.len()).rev() {
-            if !is_used[index] {
-                continue;
-            }
-            let mut mark = |node: &usize| is_used[*node] = true;
-            match &self.nodes[index].0 {
-                Node::Constant(_) | Node::Bit { .. } | Node::Refused(_) => {}
-                Node::Register(nodes) | Node::Function(_, nodes) => nodes.iter().for_each(mark),
-                Node::Unary(_, node)
-                | Node::Cast(_, node)
-                | Node::ToBits(_, node)
-                | Node::Typed(_, node)
-                | Node::Flag(node)
-                | Node::BitOf(node, _) => mark(node),
-                Node::Binary(_, lhs, rhs) => {
-                    mark(lhs);
-                    mark(rhs);
-                }
-                Node::SetBit { number, flag, .. } => {
-                    mark(number);
-                    mark(flag);
-                }
-            }
-        }
-        is_used
-    }
 }
 
 fn push(values: &mut OutputValues, value: Value) {
@@ -847,17 +869,6 @@ fn push(values: &mut OutputValues, value: Value) {
         (OutputValues::Float(values), Value::Float(number)) => values.push(number),
         // Each element is given as the type of the output is.
         (_, value) => unreachable!("an output holds {}", values::get_kind_name(value)),
-    }
-}
-
-/// What a value of an operation on what is measured stands for: any value of its type, and 1
-/// for a number, which divides.
-fn generalize(value: Value) -> Value {
-    match value {
-        Value::Integer(_) => Value::Integer(1),
-        Value::Float(_) => Value::Float(1.0),
-        Value::Duration(_) => Value::Duration(1.0),
-        value => value,
     }
 }
 
@@ -876,7 +887,6 @@ fn evaluate(node: &Node, span: Span, values: &[Result<Value>]) -> Result<Value> 
             Value::Integer(number)
         }
         Node::Unary(op, operand) => values::get_unary(*op, get(operand)?).map_err(refuse)?,
-        // As in C: the right side is not looked at when the left one decides.
         Node::Binary(op @ (BinaryOperator::And | BinaryOperator::Or), lhs, rhs) => {
             let is_and = *op == BinaryOperator::And;
             let is_decided = get_flag(span, get(lhs)?)? != is_and;

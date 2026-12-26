@@ -44,9 +44,7 @@ impl Converter<'_> {
         body: &[Statement],
     ) -> Result<()> {
         match seconds {
-            Some(seconds) => {
-                self.add_timed(span, "box", seconds, |converter| converter.add_block(body))
-            }
+            Some(seconds) => self.add_timed_block(span, seconds, body),
             None => self.add_block(body),
         }
     }
@@ -85,7 +83,7 @@ impl Converter<'_> {
         }
         let total = self.solve_box(span, seconds, entries)?;
         let was_filling = std::mem::replace(&mut self.stretches.is_filling, true);
-        let result = self.add_timed(span, "box", total, |converter| converter.add_block(body));
+        let result = self.add_timed_block(span, total, body);
         self.stretches.is_filling = was_filling;
         result
     }

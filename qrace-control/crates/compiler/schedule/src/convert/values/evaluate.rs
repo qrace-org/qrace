@@ -21,10 +21,9 @@ use rfqontrol_qasm::ast::{
     TimeUnit, UnaryOperator,
 };
 
-use super::operators::MAX_WHOLE;
 use super::{
-    FRAME_READS, Number, PHASE_USES, Type, Value, Variable, Variables, arrays, get_binary,
-    get_function, get_kind_name, get_not_known, get_real, get_typed, get_unary,
+    FRAME_READS, Number, PHASE_USES, Type, Value, Variable, Variables, WHOLE_LIMIT, arrays,
+    get_binary, get_function, get_kind_name, get_not_known, get_real, get_typed, get_unary,
 };
 use crate::convert::get_error;
 use crate::convert::options::Input;
@@ -371,7 +370,6 @@ impl Variables {
         lhs: &Expression,
         rhs: &Expression,
     ) -> Result<Value> {
-        // As in C: the right side is not looked at when the left one decides.
         let is_and = op == BinaryOperator::And;
         if (self.get_side(lhs)?) != is_and {
             return Ok(Value::Bool(!is_and));
@@ -442,7 +440,7 @@ pub(super) fn get_input_value(kind: Type, identifier: &Identifier, input: &Input
     let is_whole = matches!(kind, Type::Int(_) | Type::Uint(_));
     let value = match (kind, input) {
         (_, Input::Float(value)) if is_whole && value.is_finite() && value.fract() == 0.0 => {
-            if value.abs() >= MAX_WHOLE {
+            if value.abs() >= WHOLE_LIMIT {
                 let message = format!(
                     "the value of the input '{name}' is too large: a whole number is at most \
                      2^63 - 1"

@@ -264,131 +264,7 @@ pub(super) fn has_duration_of(expression: &Expression) -> bool {
     }
 }
 
-/// Refuses in a `durationof` what is not quantum: what is computed there would be lost.
-fn check_is_quantum(statements: &[Statement]) -> Result<()> {
-    for statement in statements {
-        match &statement.kind {
-            StatementKind::QuantumGate { .. }
-            | StatementKind::QuantumPhase { .. }
-            | StatementKind::DelayInstruction { .. }
-            | StatementKind::QuantumBarrier { .. }
-            | StatementKind::QuantumNop { .. }
-            | StatementKind::QuantumReset { .. }
-            | StatementKind::QuantumMeasurementStatement { .. }
-            | StatementKind::CalibrationStatement { .. }
-            | StatementKind::ExpressionStatement { .. } => {}
-            StatementKind::Box { body, .. }
-            | StatementKind::CompoundStatement { statements: body }
-            | StatementKind::ForInLoop { block: body, .. } => check_is_quantum(body)?,
-            _ => {
-                let message = "a 'durationof' has gates, delays, barriers, measurements, resets, \
-                               boxes and loops of them";
-                return Err(get_error(ErrorKind::Unsupported, statement.span, message));
-            }
-        }
-    }
-    Ok(())
-}
-
 impl Converter<'_> {
-    /// The steps a copy takes, which are more as what is copied grows.
-    fn get_fork_work(&self) -> u64 {
-        let copied = self.stretches.names.len() + self.measured.len() + self.bit_values.len();
-        16 + copied as u64
-    }
-
-    /// A copy that what is converted in changes nothing of this one: its schedule and what
-    /// is busy are empty.
-    fn fork(&mut self) -> Self {
-        let schedule = std::mem::replace(&mut self.schedule, Schedule::new("", 1));
-        let tracks = std::mem::take(&mut self.tracks);
-        // What is only added to, and grows with the program as it is unrolled, is not copied:
-        // what the copy adds is dropped with it.
-        let parents = std::mem::take(&mut self.parents);
-        let late_labels = std::mem::take(&mut self.late_labels);
-        let acquisitions = std::mem::take(&mut self.ruled.acquisitions);
-        let blocks = std::mem::take(&mut self.ruled.blocks);
-        let mut fork = self.clone();
-        self.parents = parents;
-        self.late_labels = late_labels;
-        self.ruled.acquisitions = acquisitions;
-        self.ruled.blocks = blocks;
-        self.schedule = schedule;
-        self.tracks = tracks;
-        fork.schedule.clocks = fork.pulses.frequencies.clone();
-        // No loop of the instrument is made of what is converted apart.
-        fork.timed_depth += 1;
-        fork
-    }
-
-    /// Keeps what was read in a copy, to be checked with what the program does.
-    fn keep_reads(&mut self, fork: &Self) {
-        for (clock, span) in &fork.phase_reads {
-            self.phase_reads.entry(clock.clone()).or_insert(*span);
-        }
-    }
-
-    /// How long statements take, and what they are on: converted apart, and compiled for
-    /// the device.
-    fn measure_statements(
-        &mut self,
-        span: Span,
-        statements: &[Statement],
-    ) -> Result<(f64, Option<Vec<String>>)> {
-        self.work.spend(self.get_fork_work(), span)?;
-        let mut fork = self.fork_to_measure();
-        fork.add_body(statements)?;
-        if fork.has_ended || fork.jump.is_some() {
-            let message = "a statement that leaves what it is in is not timed";
-            return Err(get_error(ErrorKind::Unsupported, span, message));
-        }
-        self.keep_reads(&fork);
-        let touched = fork.tracks.get_touched();
-        if fork.schedule.operations.is_empty() {
-            return Ok((0.0, touched));
-        }
-        let end = self.get_compiled_length(span, &fork.schedule)?;
-        Ok((end, touched))
-    }
-
-    /// A copy in which statements are converted to know how long they take.
-    #[inline(never)]
-    fn fork_to_measure(&mut self) -> Box<Self> {
-        let mut fork = Box::new(self.fork());
-        fork.recorder = None;
-        fork.stretches.is_filling = false;
-        fork.stretches.is_measuring = true;
-        fork.conditional_frames = None;
-        fork.conditions.clear();
-        fork.segment = None;
-        fork
-    }
-
-    /// How long a schedule takes once it is compiled, in seconds: for the device of the
-    /// options, or for none, where that says it already.
-    fn get_compiled_length(&self, span: Span, schedule: &Schedule) -> Result<f64> {
-        let timed = match &self.options.device {
-            Some(device) => compile_to_time(schedule, device).map_err(|error| {
-                let mut placed = get_error(error.kind, span, &error.message);
-                placed.detail = error.detail;
-                placed
-            })?,
-            None => compile_to_time(schedule, &get_empty_device()).map_err(|error| {
-                let message = format!(
-                    "how long this takes is not known without the device configuration \
-                     (compile the program, or set 'ConversionOptions::device'): {}",
-                    error.message
-                );
-                get_error(ErrorKind::Unsupported, span, &message)
-            })?,
-        };
-        let mut end = 0.0_f64;
-        for timed in &timed.operations {
-            end = end.max(timed.time + get_duration(&timed.operation));
-        }
-        Ok(get_rounded(end))
-    }
-
     /// `durationof({ statements })`, in seconds.
     pub(super) fn get_duration_of(&mut self, span: Span, statements: &[Statement]) -> Result<f64> {
         check_is_quantum(statements)?;
@@ -710,6 +586,132 @@ impl Converter<'_> {
             });
         }
     }
+
+    /// How long statements take, and what they are on: converted apart, and compiled for
+    /// the device.
+    fn measure_statements(
+        &mut self,
+        span: Span,
+        statements: &[Statement],
+    ) -> Result<(f64, Option<Vec<String>>)> {
+        self.work.spend(self.get_fork_work(), span)?;
+        let mut fork = self.fork_to_measure();
+        fork.add_body(statements)?;
+        if fork.has_ended || fork.jump.is_some() {
+            let message = "a statement that leaves what it is in is not timed";
+            return Err(get_error(ErrorKind::Unsupported, span, message));
+        }
+        self.keep_reads(&fork);
+        let touched = fork.tracks.get_touched();
+        if fork.schedule.operations.is_empty() {
+            return Ok((0.0, touched));
+        }
+        let end = self.get_compiled_length(span, &fork.schedule)?;
+        Ok((end, touched))
+    }
+
+    /// The steps a copy takes, which are more as what is copied grows.
+    fn get_fork_work(&self) -> u64 {
+        let copied = self.stretches.names.len() + self.measured.len() + self.bit_values.len();
+        16 + copied as u64
+    }
+
+    /// A copy in which statements are converted to know how long they take.
+    // A converter is large and timed statements nest: `Box` keeps the copy on the heap, and
+    // `inline(never)` keeps the room to make it off the caller's stack.
+    #[inline(never)]
+    fn fork_to_measure(&mut self) -> Box<Self> {
+        let mut fork = Box::new(self.fork());
+        fork.recorder = None;
+        fork.stretches.is_filling = false;
+        fork.stretches.is_measuring = true;
+        fork.conditional_frames = None;
+        fork.conditions.clear();
+        fork.segment = None;
+        fork
+    }
+
+    /// A copy that what is converted in changes nothing of this one: its schedule and what
+    /// is busy are empty.
+    fn fork(&mut self) -> Self {
+        let schedule = std::mem::replace(&mut self.schedule, Schedule::new("", 1));
+        let tracks = std::mem::take(&mut self.tracks);
+        // What is only added to, and grows with the program as it is unrolled, is not copied:
+        // what the copy adds is dropped with it.
+        let parents = std::mem::take(&mut self.parents);
+        let late_labels = std::mem::take(&mut self.late_labels);
+        let acquisitions = std::mem::take(&mut self.ruled.acquisitions);
+        let blocks = std::mem::take(&mut self.ruled.blocks);
+        let mut fork = self.clone();
+        self.parents = parents;
+        self.late_labels = late_labels;
+        self.ruled.acquisitions = acquisitions;
+        self.ruled.blocks = blocks;
+        self.schedule = schedule;
+        self.tracks = tracks;
+        fork.schedule.clocks = fork.pulses.frequencies.clone();
+        // No loop of the instrument is made of what is converted apart.
+        fork.timed_depth += 1;
+        fork
+    }
+
+    /// Keeps what was read in a copy, to be checked with what the program does.
+    fn keep_reads(&mut self, fork: &Self) {
+        for (clock, span) in &fork.phase_reads {
+            self.phase_reads.entry(clock.clone()).or_insert(*span);
+        }
+    }
+
+    /// How long a schedule takes once it is compiled, in seconds: for the device of the
+    /// options, or for none, where that says it already.
+    fn get_compiled_length(&self, span: Span, schedule: &Schedule) -> Result<f64> {
+        let timed = match &self.options.device {
+            Some(device) => compile_to_time(schedule, device).map_err(|error| {
+                let mut placed = get_error(error.kind, span, &error.message);
+                placed.detail = error.detail;
+                placed
+            })?,
+            None => compile_to_time(schedule, &get_empty_device()).map_err(|error| {
+                let message = format!(
+                    "how long this takes is not known without the device configuration \
+                     (compile the program, or set 'ConversionOptions::device'): {}",
+                    error.message
+                );
+                get_error(ErrorKind::Unsupported, span, &message)
+            })?,
+        };
+        let mut end = 0.0_f64;
+        for timed in &timed.operations {
+            end = end.max(timed.time + get_duration(&timed.operation));
+        }
+        Ok(get_rounded(end))
+    }
+}
+
+/// Refuses in a `durationof` what is not quantum: what is computed there would be lost.
+fn check_is_quantum(statements: &[Statement]) -> Result<()> {
+    for statement in statements {
+        match &statement.kind {
+            StatementKind::QuantumGate { .. }
+            | StatementKind::QuantumPhase { .. }
+            | StatementKind::DelayInstruction { .. }
+            | StatementKind::QuantumBarrier { .. }
+            | StatementKind::QuantumNop { .. }
+            | StatementKind::QuantumReset { .. }
+            | StatementKind::QuantumMeasurementStatement { .. }
+            | StatementKind::CalibrationStatement { .. }
+            | StatementKind::ExpressionStatement { .. } => {}
+            StatementKind::Box { body, .. }
+            | StatementKind::CompoundStatement { statements: body }
+            | StatementKind::ForInLoop { block: body, .. } => check_is_quantum(body)?,
+            _ => {
+                let message = "a 'durationof' has gates, delays, barriers, measurements, resets, \
+                               boxes and loops of them";
+                return Err(get_error(ErrorKind::Unsupported, statement.span, message));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The qubits of what a statement is on, and the frames and bits it is on besides.
@@ -729,15 +731,14 @@ fn fill_in_stretches(
     stretches: &mut BTreeMap<String, f64>,
     solved: &BTreeMap<String, f64>,
 ) -> Result<()> {
-    stretches.retain(|name, factor| {
-        let value = solved.get(name);
-        let added = match value {
-            Some(value) => *factor * value,
+    for (name, factor) in stretches.iter() {
+        let added = match solved.get(name) {
+            Some(value) => factor * value,
             None => 0.0,
         };
         *duration += added;
-        value.is_none()
-    });
+    }
+    stretches.retain(|name, _| !solved.contains_key(name));
     if !stretches.is_empty() {
         return Ok(());
     }

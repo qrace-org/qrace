@@ -545,7 +545,6 @@ impl Converter<'_> {
     /// to be 1 decides it.
     fn get_any_set(&self, condition: &Expression) -> Result<Condition> {
         let (bits, is_register) = self.get_measured_bits(condition)?;
-        // One that is known to be 1 decides it.
         if bits.iter().any(|bit| matches!(bit, Held::Known(true))) {
             return Ok(Condition::Known(true));
         }
@@ -663,7 +662,7 @@ fn combine(first: &Played, second: &Played) -> Option<Condition> {
     if bits.is_empty() {
         return Some(Condition::Known(hold_both(first, second, [0; 3])));
     }
-    let operator = find_operator(first, second, &counts, is_depended_on, bits.len())?;
+    let operator = find_operator(first, second, &counts, is_depended_on)?;
     Some(Condition::Played(Played::new(operator, bits)))
 }
 
@@ -695,15 +694,25 @@ fn hold_both(first: &Played, second: &Played, ones: [usize; 3]) -> bool {
     first.holds(ones[0] + ones[1]) && second.holds(ones[1] + ones[2])
 }
 
-/// The operator on the `size` bits of the groups depended on that holds just when both
-/// conditions do, if a cluster has one.
+/// The operator on the bits of the groups depended on that holds just when both conditions
+/// do, if a cluster has one. `counts` are [`get_all_counts`] of the groups.
 fn find_operator(
     first: &Played,
     second: &Played,
     counts: &[[usize; 3]],
     is_depended_on: [bool; 3],
-    size: usize,
 ) -> Option<TriggerOperator> {
+    let count_depended = |ones: [usize; 3]| {
+        let mut count = 0;
+        for group in 0..3 {
+            if is_depended_on[group] {
+                count += ones[group];
+            }
+        }
+        count
+    };
+    // The last count has every bit a 1, so this is how many bits are depended on.
+    let size = count_depended(*counts.last()?);
     let mut operators = vec![
         TriggerOperator::And,
         TriggerOperator::Nor,
@@ -716,13 +725,7 @@ fn find_operator(
     }
     operators.into_iter().find(|&operator| {
         counts.iter().all(|&ones| {
-            let mut count = 0;
-            for group in 0..3 {
-                if is_depended_on[group] {
-                    count += ones[group];
-                }
-            }
-            is_held(operator, count, size) == hold_both(first, second, ones)
+            is_held(operator, count_depended(ones), size) == hold_both(first, second, ones)
         })
     })
 }
@@ -834,7 +837,6 @@ fn get_register_compared(span: Span, bits: Vec<Held>, value: Value) -> Result<Co
 /// lowest bit is the first; none if a bit that is known is not the number's.
 fn get_wanted(bits: Vec<Held>, number: i64) -> Option<Vec<(String, bool)>> {
     let mut wanted = Vec::new();
-    // The first bit is the lowest of the number.
     for (index, bit) in bits.into_iter().enumerate() {
         let flag = index < 63 && (number >> index) & 1 == 1;
         match bit {

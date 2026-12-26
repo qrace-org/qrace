@@ -17,11 +17,12 @@ use rfqontrol_error::{Detail, Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{Expression, Identifier, Span};
 
 use super::calls::get_builtin_counts;
-use super::{SAMPLE_TIME, get_argument_count, get_positive, in_function};
+use super::{get_argument_count, in_function};
 use crate::convert::pulses::{Frame, Waveform, get_real};
 use crate::convert::{Converter, Measured, Place, get_error, rules, tracks};
 use crate::pulse::PulseOperation;
 
+const SAMPLE_TIME: f64 = 1e-9;
 pub(super) const IQ_CAPTURE: &str = "capture_v1";
 pub(super) const BIT_CAPTURE: &str = "capture_v2";
 pub(super) const TRACE_CAPTURE: &str = "capture_v3";
@@ -44,6 +45,8 @@ impl Converter<'_> {
             .map_err(|error| in_function(error, &name.name))
     }
 
+    /// [`Converter::add_capture`], with an error that does not say yet which function it is
+    /// in.
     pub(super) fn add_any_capture(
         &mut self,
         span: Span,
@@ -55,48 +58,16 @@ impl Converter<'_> {
     ) -> Result<()> {
         let function = name.name.as_str();
         let label = get_kept_label(span, function, label)?;
-        let wrong = |message: &str| get_wrong_arguments(span, function, arguments.len(), message);
         let [frame, length, others @ ..] = arguments else {
             let message = format!("'{function}' takes a frame and a duration or a filter");
-            return Err(wrong(&message));
+            let given = arguments.len();
+            return Err(get_wrong_arguments(span, function, given, &message));
         };
         let frame = self.get_frame(frame)?;
         let filter = self.add_filter_time(&frame, length)?;
-        let target = CaptureInto {
-            acq_label: self.get_capture_label(label),
-            port: frame.port.clone(),
-            clock: frame.clock.clone(),
-            is_averaged,
-        };
-        let acquisition = self.get_acquisition(span, function, filter, others, target)?;
-        // A capture that is a 0 or a 1 is what a cluster plays on.
-        let is_played_on = matches!(acquisition, PulseOperation::ThresholdedIqIntegration { .. });
-        let sender = format!("{}-{}", frame.port, frame.clock);
-        self.add_acquisition(&frame, bit, acquisition);
-        self.set_captured(label, &sender, is_played_on);
-        Ok(())
-    }
-
-    /// The acquisition that a capture is. `others` are its arguments after the filter.
-    fn get_acquisition(
-        &mut self,
-        span: Span,
-        function: &str,
-        filter: Filter,
-        others: &[Expression],
-        target: CaptureInto,
-    ) -> Result<PulseOperation> {
-        let CaptureInto {
-            acq_label,
-            port,
-            clock,
-            is_averaged,
-        } = target;
-        let wrong = |message: &str| {
-            // The frame and the filter come before the others.
-            get_wrong_arguments(span, function, others.len() + 2, message)
-        };
-        Ok(match (function, filter, others) {
+        let acq_label = self.get_capture_label(label);
+        let (port, clock) = (frame.port.clone(), frame.clock.clone());
+        let acquisition = match (function, filter, others) {
             (IQ_CAPTURE, Filter::Duration(duration), []) => PulseOperation::IqIntegration {
                 port,
                 clock,
@@ -134,25 +105,21 @@ impl Converter<'_> {
                 clock,
                 acq_label,
             },
-            (BIT_CAPTURE | TRACE_CAPTURE, Filter::Weights(_), _) => {
-                let message = format!(
-                    "'{function}' with a filter that is not constant(1.0, duration) is not \
-                     converted yet"
-                );
-                return Err(get_error(ErrorKind::Unsupported, span, &message));
+            (_, filter, _) => {
+                return Err(get_refused_capture(
+                    span,
+                    function,
+                    &filter,
+                    arguments.len(),
+                ));
             }
-            (BIT_CAPTURE, _, _) => {
-                let message = format!(
-                    "'{BIT_CAPTURE}' takes a frame and a duration, or those and both a rotation \
-                     and a threshold"
-                );
-                return Err(wrong(&message));
-            }
-            _ => {
-                let message = format!("'{function}' takes a frame and a duration or a filter");
-                return Err(wrong(&message));
-            }
-        })
+        };
+        // A capture that is a 0 or a 1 is what a cluster plays on.
+        let is_played_on = matches!(acquisition, PulseOperation::ThresholdedIqIntegration { .. });
+        let sender = format!("{}-{}", frame.port, frame.clock);
+        self.add_acquisition(&frame, bit, acquisition);
+        self.set_captured(label, &sender, is_played_on);
+        Ok(())
     }
 
     /// The filter of a capture, having noted the time it takes in the calibration.
@@ -291,14 +258,6 @@ impl Converter<'_> {
     }
 }
 
-/// Where what a capture acquires goes, and whether it is averaged.
-struct CaptureInto {
-    acq_label: String,
-    port: String,
-    clock: String,
-    is_averaged: bool,
-}
-
 /// What a capture integrates over.
 pub(super) enum Filter {
     Duration(f64),
@@ -329,6 +288,38 @@ fn get_kept_label<'a>(span: Span, function: &str, label: Option<&'a str>) -> Res
         return Err(get_error(ErrorKind::Unsupported, span, &message).with_detail(detail));
     }
     Ok(label)
+}
+
+fn get_positive(span: Span, duration: f64) -> Result<f64> {
+    if duration <= 0.0 {
+        let message = "a capture lasts longer than 0";
+        return Err(get_error(ErrorKind::InvalidInput, span, message));
+    }
+    Ok(duration)
+}
+
+/// The error of a capture whose filter and number of arguments are none that it takes.
+fn get_refused_capture(span: Span, function: &str, filter: &Filter, given: usize) -> Error {
+    match (function, filter) {
+        (BIT_CAPTURE | TRACE_CAPTURE, Filter::Weights(_)) => {
+            let message = format!(
+                "'{function}' with a filter that is not constant(1.0, duration) is not \
+                 converted yet"
+            );
+            get_error(ErrorKind::Unsupported, span, &message)
+        }
+        (BIT_CAPTURE, _) => {
+            let message = format!(
+                "'{BIT_CAPTURE}' takes a frame and a duration, or those and both a rotation \
+                 and a threshold"
+            );
+            get_wrong_arguments(span, function, given, &message)
+        }
+        _ => {
+            let message = format!("'{function}' takes a frame and a duration or a filter");
+            get_wrong_arguments(span, function, given, &message)
+        }
+    }
 }
 
 fn get_wrong_arguments(span: Span, function: &str, given: usize, message: &str) -> Error {

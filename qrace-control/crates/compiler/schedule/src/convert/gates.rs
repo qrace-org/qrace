@@ -74,7 +74,6 @@ pub(crate) fn get_two_qubit_gate(name: &str, control: &str, target: &str) -> Gat
 /// `angles` are in radians, and as many as [`get_angle_count`] says.
 pub(crate) fn get_gates(name: &str, angles: &[f64], qubit: &str) -> Vec<GateOperation> {
     let gate = QubitGate::new(qubit);
-    // A rotation by a whole number of turns is `None`, which `flatten` below leaves out.
     let gates = match (name, angles) {
         ("U" | "u3" | "u", &[theta, phi, lambda]) => get_u_gates(theta, phi, lambda, qubit),
         ("u2", &[phi, lambda]) => get_u_gates(std::f64::consts::FRAC_PI_2, phi, lambda, qubit),

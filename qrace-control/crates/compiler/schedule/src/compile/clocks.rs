@@ -114,6 +114,7 @@ fn add_device_clocks(
     Ok(())
 }
 
+/// Adds the clocks that a node and what is in it use, each with its frequency.
 fn add_node_clocks(
     node: &Node,
     device_clocks: &BTreeMap<String, DeviceClock>,

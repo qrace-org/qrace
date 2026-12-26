@@ -76,6 +76,7 @@ fn get_stretch_values(equations: &[Equation]) -> Result<BTreeMap<String, f64>> {
     Ok(values)
 }
 
+/// Refuses a stretch that comes to less than 0.
 fn check_is_not_negative(stretch: &str, nanoseconds: f64) -> Result<()> {
     if nanoseconds < -TOLERANCE_NS {
         let message = format!(

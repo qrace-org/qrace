@@ -17,9 +17,6 @@ use rfqontrol_qasm::ast::{AssignmentOperator, BinaryOperator, UnaryOperator};
 
 use super::{MAX_WIDTH, Refusal, Type, Value, WHOLE_LIMIT};
 
-/// 2^63: a whole number is below it.
-pub(super) const MAX_WHOLE: f64 = 9_223_372_036_854_775_808.0;
-
 /// The functions of the language, of which some are not evaluated yet.
 const FUNCTIONS: &[&str] = &[
     "sin", "cos", "tan", "arcsin", "arccos", "arctan", "exp", "log", "sqrt", "floor", "ceiling",
@@ -377,7 +374,7 @@ fn calculate_whole(op: BinaryOperator, lhs: i64, rhs: i64) -> std::result::Resul
     };
     use Value::{Float, Integer};
 
-    // Each `checked_` method gives none when the result does not fit.
+    // None where the result does not fit.
     let result = match op {
         BitAnd => Some(lhs & rhs),
         BitOr => Some(lhs | rhs),

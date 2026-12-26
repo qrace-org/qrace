@@ -98,6 +98,7 @@ pub(super) fn get_measurement(target: &Target, acquisition: &Acquisition) -> Res
     Ok(Node::Block(get_block_of("dispersive_measurement", items)))
 }
 
+/// Refuses a readout pulse of a type that is not supported.
 fn check_pulse_type(target: &Target) -> Result<()> {
     let pulse_type = &target.element.measure.pulse_type;
     if pulse_type != SUPPORTED_PULSE_TYPE {
@@ -113,6 +114,7 @@ fn check_pulse_type(target: &Target) -> Result<()> {
     Ok(())
 }
 
+/// The square pulse that reads the qubit out.
 fn get_readout_pulse(target: &Target, port: String, clock: String) -> Result<PulseOperation> {
     let measure = &target.element.measure;
     let amplitude = target.get_number("pulse_amp", measure.pulse_amp, "measure.pulse_amp")?;

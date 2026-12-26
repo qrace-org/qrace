@@ -192,7 +192,6 @@ fn check_repetitions(schedule: &Schedule) -> Result<()> {
 
 /// How many operations a block is with its loops written out; no more than fits a number.
 fn count_operations(block: &Block) -> u64 {
-    // Saturating: a sum that is too large stays at the largest number instead of wrapping.
     let mut pass = 0_u64;
     for item in &block.items {
         pass = pass.saturating_add(count_node_operations(&item.node));
@@ -229,7 +228,7 @@ fn check_operation_count(schedule: &Schedule, count: u64) -> Result<()> {
 fn get_placed_operations(block: &Block, count: u64) -> Result<Vec<PlacedOperation>> {
     let mut operations = Vec::with_capacity(count as usize);
     add_operations(block, 0.0, &mut operations)?;
-    // A stable sort: operations at the same nanosecond stay in the order they were written.
+    // Not `sort_unstable_by`: operations at one nanosecond stay in the order they were written.
     operations.sort_by(|first, second| {
         get_nanosecond(first.get_time()).total_cmp(&get_nanosecond(second.get_time()))
     });
@@ -269,6 +268,8 @@ fn get_block_stretch(block: &Block) -> f64 {
         .sum()
 }
 
+/// What a pass of a loop adds to the duration of a node for each pass before it, in
+/// seconds.
 fn get_node_stretch(node: &Node) -> f64 {
     match node {
         Node::Operation(operation) => get_delay_step(operation).unwrap_or(0.0),
@@ -648,7 +649,52 @@ struct PassPhases {
     unknown_clocks: BTreeSet<String>,
 }
 
+/// What one pass of a loop does to the phase of each clock it shifts: whether it resets it,
+/// and the shift since that, or over the whole pass.
+///
+/// A `SetClockPhase` in the loop is `Unsupported`: the shift it is differs from pass to pass.
+fn get_pass_phases(operations: &[TimedOperation]) -> Result<PassPhases> {
+    let mut pass = PassPhases::default();
+    for timed in operations {
+        match &timed.operation {
+            PulseOperation::ShiftClockPhase { phase_shift, clock } => {
+                pass.shifts.entry(clock.clone()).or_default().first += phase_shift;
+            }
+            PulseOperation::SteppedOperation { step, operation } => {
+                // `&**` looks through the pointer to the operation that steps.
+                if let PulseOperation::ShiftClockPhase { phase_shift, clock } = &**operation {
+                    let shift = pass.shifts.entry(clock.clone()).or_default();
+                    shift.first += phase_shift;
+                    shift.step += step;
+                }
+            }
+            PulseOperation::ResetClockPhase { clock } => pass.reset(clock),
+            PulseOperation::ConditionalOperation { operations, .. } => {
+                add_conditional_phases(operations, &mut pass.unknown_clocks)?;
+            }
+            PulseOperation::SetClockPhase { clock, .. } => {
+                return Err(Error::new(
+                    ErrorKind::Unsupported,
+                    format!(
+                        "a SetClockPhase of the clock '{clock}' in a loop with the strategy \
+                         'realtime' is not implemented; a ShiftClockPhase is, and so is the \
+                         loop without that strategy"
+                    ),
+                ));
+            }
+            PulseOperation::LoopOperation {
+                repetitions,
+                operations,
+                ..
+            } => pass.add_inner_loop(*repetitions, operations)?,
+            _ => {}
+        }
+    }
+    Ok(pass)
+}
+
 impl PassPhases {
+    /// Notes that the pass resets the phase of a clock.
     fn reset(&mut self, clock: &str) {
         self.unknown_clocks.remove(clock);
         let shift = PhaseShift {
@@ -701,50 +747,6 @@ impl PhaseShift {
             self.first * passes + self.step * (passes * (passes - 1.0) / 2.0)
         }
     }
-}
-
-/// What one pass of a loop does to the phase of each clock it shifts: whether it resets it,
-/// and the shift since that, or over the whole pass.
-///
-/// A `SetClockPhase` in the loop is `Unsupported`: the shift it is differs from pass to pass.
-fn get_pass_phases(operations: &[TimedOperation]) -> Result<PassPhases> {
-    let mut pass = PassPhases::default();
-    for timed in operations {
-        match &timed.operation {
-            PulseOperation::ShiftClockPhase { phase_shift, clock } => {
-                pass.shifts.entry(clock.clone()).or_default().first += phase_shift;
-            }
-            PulseOperation::SteppedOperation { step, operation } => {
-                // `&**` looks through the pointer to the operation that steps.
-                if let PulseOperation::ShiftClockPhase { phase_shift, clock } = &**operation {
-                    let shift = pass.shifts.entry(clock.clone()).or_default();
-                    shift.first += phase_shift;
-                    shift.step += step;
-                }
-            }
-            PulseOperation::ResetClockPhase { clock } => pass.reset(clock),
-            PulseOperation::ConditionalOperation { operations, .. } => {
-                add_conditional_phases(operations, &mut pass.unknown_clocks)?;
-            }
-            PulseOperation::SetClockPhase { clock, .. } => {
-                return Err(Error::new(
-                    ErrorKind::Unsupported,
-                    format!(
-                        "a SetClockPhase of the clock '{clock}' in a loop with the strategy \
-                         'realtime' is not implemented; a ShiftClockPhase is, and so is the \
-                         loop without that strategy"
-                    ),
-                ));
-            }
-            PulseOperation::LoopOperation {
-                repetitions,
-                operations,
-                ..
-            } => pass.add_inner_loop(*repetitions, operations)?,
-            _ => {}
-        }
-    }
-    Ok(pass)
 }
 
 /// The shift in (-180, 180] that is the same phase: a whole turn more or less is.

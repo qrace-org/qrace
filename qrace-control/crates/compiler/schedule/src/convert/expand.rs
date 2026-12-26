@@ -458,7 +458,28 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>, limit: usiz
             add_toffoli(first, second, target, basic.is_named("x"), placed);
         }
         [rest @ .., last] => {
-            return add_deeply_controlled_gate(basic, rest, last, target, placed, limit);
+            // With V the root of the gate: V if the last control is 1; flip the last control
+            // if the others are 1; undo V if the last is 1; flip it back; V if the others
+            // are 1.
+            let root = one_qubit::get_power(&basic.get_matrix(), 0.5);
+            let get_gate = |matrix: Matrix, controls: &[String]| Applied::Gate {
+                basic: Basic::Matrix(matrix),
+                controls: controls.to_vec(),
+                target: target.clone(),
+            };
+            let by_last = std::slice::from_ref(last);
+            // The target is in the way of neither flip, so they borrow it. What is between
+            // them only reads the last control, so a sign of the first is undone by the other.
+            let spare = std::slice::from_ref(target);
+            return add_gates(&get_gate(root, by_last), placed, limit)
+                && add_flip(rest, last, spare, true, placed, limit)
+                && add_gates(
+                    &get_gate(one_qubit::get_inverse(&root), by_last),
+                    placed,
+                    limit,
+                )
+                && add_flip(rest, last, spare, true, placed, limit)
+                && add_gates(&get_gate(root, rest), placed, limit);
         }
     }
     placed.len() <= limit
@@ -476,39 +497,6 @@ fn add_phase(angle: f64, controls: &[String], placed: &mut Vec<Placed>, limit: u
         target: target.clone(),
     };
     add_gates(&gate, placed, limit)
-}
-
-/// A gate on one qubit that is done if the qubits of `rest` and `last` are all 1.
-///
-/// With V the root of the gate: V if the last control is 1; flip the last control if the
-/// others are 1; undo V if the last is 1; flip it back; V if the others are 1.
-fn add_deeply_controlled_gate(
-    basic: &Basic,
-    rest: &[String],
-    last: &String,
-    target: &String,
-    placed: &mut Vec<Placed>,
-    limit: usize,
-) -> bool {
-    let root = one_qubit::get_power(&basic.get_matrix(), 0.5);
-    let get_gate = |matrix: Matrix, controls: &[String]| Applied::Gate {
-        basic: Basic::Matrix(matrix),
-        controls: controls.to_vec(),
-        target: target.clone(),
-    };
-    let by_last = std::slice::from_ref(last);
-    // The target is in the way of neither flip, so they borrow it. What is between them only
-    // reads the last control, so a sign of the first is undone by the other.
-    let spare = std::slice::from_ref(target);
-    add_gates(&get_gate(root, by_last), placed, limit)
-        && add_flip(rest, last, spare, true, placed, limit)
-        && add_gates(
-            &get_gate(one_qubit::get_inverse(&root), by_last),
-            placed,
-            limit,
-        )
-        && add_flip(rest, last, spare, true, placed, limit)
-        && add_gates(&get_gate(root, rest), placed, limit)
 }
 
 /// A matrix on two qubits: with no control, as at most three `CNOT` and gates on one qubit;

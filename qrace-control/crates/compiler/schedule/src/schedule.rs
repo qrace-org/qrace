@@ -424,6 +424,7 @@ impl Operation {
     }
 }
 
+/// What is wrong with a loop or its body, to follow what the operation is called.
 fn check_loop(operation: &LoopOperation) -> std::result::Result<(), String> {
     if operation.repetitions == 0 {
         return Err(
@@ -434,6 +435,7 @@ fn check_loop(operation: &LoopOperation) -> std::result::Result<(), String> {
     (operation.body.check()).map_err(|fault| format!("is a LoopOperation whose body {fault}"))
 }
 
+/// What is wrong with a `ConditionalOperation`, to follow what the operation is called.
 fn check_conditional(operation: &ConditionalOperation) -> std::result::Result<(), String> {
     if operation.feedback_trigger_label.is_empty() {
         return Err(
@@ -482,7 +484,6 @@ fn check_gate(gate: &GateOperation) -> std::result::Result<(), String> {
             ));
         }
     }
-    // `flatten` leaves out the labels that are not given.
     if get_gate_labels(gate)
         .into_iter()
         .flatten()
@@ -495,6 +496,7 @@ fn check_gate(gate: &GateOperation) -> std::result::Result<(), String> {
     Ok(())
 }
 
+/// The qubits a gate is on, as they are written.
 fn get_gate_qubits(gate: &GateOperation) -> Vec<&String> {
     match gate {
         GateOperation::Rxy { qubit, .. }
@@ -649,7 +651,12 @@ impl Serialize for Operation {
             Self::Gate(gate) => gate.serialize(serializer),
             Self::Pulse(pulse) => pulse.serialize(serializer),
             Self::Deferred(operation) => operation.serialize(serializer),
-            Self::Schedule(schedule) => serialize_schedule(schedule, serializer),
+            Self::Schedule(schedule) => {
+                let mut map = serializer.serialize_map(Some(2))?;
+                map.serialize_entry("name", NESTED_SCHEDULE)?;
+                map.serialize_entry("schedule", schedule)?;
+                map.end()
+            }
             Self::Loop(operation) => serialize_loop(operation, serializer),
             Self::Conditional(operation) => serialize_conditional(operation, serializer),
         }
@@ -673,26 +680,18 @@ impl<'de> Deserialize<'de> for Operation {
             }
             NESTED_SCHEDULE => {
                 fields.remove("name");
-                let nested: NestedSchedule = read_fields(fields, &name)?;
-                Ok(Self::Schedule(Box::new(nested.schedule)))
+                read_fields(fields, &name)
+                    .map(|nested: NestedSchedule| Self::Schedule(Box::new(nested.schedule)))
             }
             LOOP => read_with_body(fields, &name, "pass_duration").map(Self::Loop),
             CONDITIONAL => read_with_body(fields, &name, "duration").map(Self::Conditional),
             _ => read_pulse(fields, &name).map(Self::Pulse),
         }
+        .map_err(D::Error::custom)
     }
 }
 
-fn serialize_schedule<S: Serializer>(
-    schedule: &Schedule,
-    serializer: S,
-) -> std::result::Result<S::Ok, S::Error> {
-    let mut map = serializer.serialize_map(Some(2))?;
-    map.serialize_entry("name", NESTED_SCHEDULE)?;
-    map.serialize_entry("schedule", schedule)?;
-    map.end()
-}
-
+/// Writes a loop as an operation: its `name` and its fields.
 fn serialize_loop<S: Serializer>(
     operation: &LoopOperation,
     serializer: S,
@@ -707,6 +706,8 @@ fn serialize_loop<S: Serializer>(
     map.end()
 }
 
+/// Writes a conditional as an operation: its `name` and its fields, less those left as they
+/// are.
 fn serialize_conditional<S: Serializer>(
     operation: &ConditionalOperation,
     serializer: S,
@@ -728,23 +729,20 @@ fn serialize_conditional<S: Serializer>(
 }
 
 /// Reads the fields as a `T`; an error starts with the operation's name.
-///
-/// `E` is whatever error type the deserializer in use has.
-fn read_fields<T: DeserializeOwned, E: serde::de::Error>(
+fn read_fields<T: DeserializeOwned>(
     fields: Map<String, Value>,
     name: &str,
-) -> std::result::Result<T, E> {
-    serde_json::from_value(Value::Object(fields))
-        .map_err(|error| E::custom(format!("{name}: {error}")))
+) -> std::result::Result<T, String> {
+    serde_json::from_value(Value::Object(fields)).map_err(|error| format!("{name}: {error}"))
 }
 
 /// Reads a loop or a conditional. With `operations`, it is one of a timed schedule, and the
 /// error says so.
-fn read_with_body<T: DeserializeOwned, E: serde::de::Error>(
+fn read_with_body<T: DeserializeOwned>(
     mut fields: Map<String, Value>,
     name: &str,
     duration_field: &str,
-) -> std::result::Result<T, E> {
+) -> std::result::Result<T, String> {
     fields.remove("name");
     let hint = if fields.contains_key("operations") {
         format!(
@@ -754,21 +752,21 @@ fn read_with_body<T: DeserializeOwned, E: serde::de::Error>(
     } else {
         String::new()
     };
-    serde_json::from_value(Value::Object(fields))
-        .map_err(|error| E::custom(format!("{name}: {error}{hint}")))
+    serde_json::from_value(Value::Object(fields)).map_err(|error| format!("{name}: {error}{hint}"))
 }
 
-fn read_pulse<E: serde::de::Error>(
+/// Reads the fields as a pulse; an error names the operation.
+fn read_pulse(
     fields: Map<String, Value>,
     name: &str,
-) -> std::result::Result<PulseOperation, E> {
+) -> std::result::Result<PulseOperation, String> {
     serde_json::from_value(Value::Object(fields)).map_err(|error| {
         // A field may be of an unknown variant too: only that of the name is no operation.
         let message = error.to_string();
         if message.starts_with(&format!("unknown variant `{name}`")) {
-            E::custom(format!("there is no operation named '{name}'"))
+            format!("there is no operation named '{name}'")
         } else {
-            E::custom(format!("{name}: {message}"))
+            format!("{name}: {message}")
         }
     })
 }
@@ -788,10 +786,12 @@ pub(crate) fn get_schedule_name(name: &str) -> String {
     }
 }
 
+/// An `InvalidInput` error with the message.
 fn get_invalid(message: String) -> Error {
     Error::new(ErrorKind::InvalidInput, message)
 }
 
+/// The error of a text that is not a schedule, with a hint if it is a timed one.
 fn get_read_error(error: &serde_json::Error) -> Error {
     let error = error.to_string();
     let hint = if error.contains("unknown field `time`") {

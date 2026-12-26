@@ -491,7 +491,6 @@ impl Pulses {
         angles: &[f64],
         qubits: &[String],
     ) -> Option<usize> {
-        // Pairs compare by closeness first, and of two as close the later index is the larger.
         let mut best = None;
         for (index, calibration) in self.calibrations.iter().enumerate() {
             if let Some(closeness) = calibration.get_closeness(name, angles, qubits) {
@@ -686,9 +685,10 @@ impl Pulses {
         &self,
         span: Span,
         name: &str,
-        [first_of, second_of]: [&Expression; 2],
+        waveforms: [&Expression; 2],
         variables: &Variables,
     ) -> Result<Waveform> {
+        let [first_of, second_of] = waveforms;
         let first = self.get_waveform(first_of, variables)?;
         let (length, first) = (first.get_duration(), first.get_samples(first_of.span)?);
         let second = self.get_waveform(second_of, variables)?;
@@ -752,11 +752,8 @@ fn get_length(expression: &Expression, what: &str, variables: &Variables) -> Res
 }
 
 /// `sine(amplitude, duration, frequency, phase)`
-fn get_sine(
-    span: Span,
-    [amplitude, duration, frequency, phase]: [&Expression; 4],
-    variables: &Variables,
-) -> Result<Waveform> {
+fn get_sine(span: Span, arguments: [&Expression; 4], variables: &Variables) -> Result<Waveform> {
+    let [amplitude, duration, frequency, phase] = arguments;
     let amplitude = get_complex(amplitude, variables)?;
     let times = get_times(get_length(duration, "duration", variables)?, span)?;
     let frequency = get_real(frequency, variables)?;
@@ -766,11 +763,8 @@ fn get_sine(
 }
 
 /// `sech(amplitude, duration, sigma)`
-fn get_sech(
-    span: Span,
-    [amplitude, duration, sigma]: [&Expression; 3],
-    variables: &Variables,
-) -> Result<Waveform> {
+fn get_sech(span: Span, arguments: [&Expression; 3], variables: &Variables) -> Result<Waveform> {
+    let [amplitude, duration, sigma] = arguments;
     let amplitude = get_complex(amplitude, variables)?;
     let duration = get_length(duration, "duration", variables)?;
     let sigma = get_length(sigma, "sigma", variables)?;
@@ -783,9 +777,10 @@ fn get_sech(
 /// the width, and falls as it rose.
 fn get_gaussian_square(
     span: Span,
-    [amplitude, duration, width, sigma]: [&Expression; 4],
+    arguments: [&Expression; 4],
     variables: &Variables,
 ) -> Result<Waveform> {
+    let [amplitude, duration, width, sigma] = arguments;
     let amplitude = get_complex(amplitude, variables)?;
     let duration = get_length(duration, "duration", variables)?;
     let flat = variables.get_duration(width)?;
@@ -847,9 +842,11 @@ fn get_wrong_waveform(span: Span, name: &str, given: usize) -> Error {
 fn combine_samples(
     span: Span,
     name: &str,
-    (length, first): (f64, &[Complex64]),
-    (other_length, second): (f64, &[Complex64]),
+    timed_first: (f64, &[Complex64]),
+    timed_second: (f64, &[Complex64]),
 ) -> Result<Waveform> {
+    let (length, first) = timed_first;
+    let (other_length, second) = timed_second;
     if first.len() != second.len() {
         let message = format!(
             "'{name}' takes two waveforms of one length: these are {} ns and {} ns",
@@ -874,23 +871,26 @@ fn get_openpulse_waveform(
     arguments: &[Expression],
     variables: &Variables,
 ) -> Result<Option<Waveform>> {
-    let get_length = |expression| get_sampled_length(expression, variables);
-    let get_samples =
-        |duration, sample: &dyn Fn(f64) -> Complex64| sample_at_middles(duration, span, sample);
     let waveform = match (name, arguments) {
         ("gaussian", [amplitude, duration, sigma]) => {
             let amplitude = get_complex(amplitude, variables)?;
-            let (duration, sigma) = (get_length(duration)?, get_length(sigma)?);
-            get_samples(duration, &|time| {
+            let (duration, sigma) = (
+                get_sampled_length(duration, variables)?,
+                get_sampled_length(sigma, variables)?,
+            );
+            sample_at_middles(duration, span, |time| {
                 let exponent = -(time - duration / 2.0).powi(2) / (2.0 * sigma.powi(2));
                 amplitude * exponent.exp()
             })?
         }
         ("drag", [amplitude, duration, sigma, beta]) => {
             let amplitude = get_complex(amplitude, variables)?;
-            let (duration, sigma) = (get_length(duration)?, get_length(sigma)?);
+            let (duration, sigma) = (
+                get_sampled_length(duration, variables)?,
+                get_sampled_length(sigma, variables)?,
+            );
             let beta = get_real(beta, variables)?;
-            get_samples(duration, &|time| {
+            sample_at_middles(duration, span, |time| {
                 let from_middle = time - duration / 2.0;
                 let exponent = -from_middle.powi(2) / (2.0 * sigma.powi(2));
                 let slope = -beta * from_middle / sigma.powi(2);
@@ -899,29 +899,35 @@ fn get_openpulse_waveform(
         }
         ("sech", [amplitude, duration, sigma]) => {
             let amplitude = get_complex(amplitude, variables)?;
-            let (duration, sigma) = (get_length(duration)?, get_length(sigma)?);
-            get_samples(duration, &|time| {
+            let (duration, sigma) = (
+                get_sampled_length(duration, variables)?,
+                get_sampled_length(sigma, variables)?,
+            );
+            sample_at_middles(duration, span, |time| {
                 amplitude / ((time - duration / 2.0) / sigma).cosh()
             })?
         }
         ("gaussian_square", [amplitude, duration, width, sigma]) => {
             let amplitude = get_complex(amplitude, variables)?;
-            let (duration, width) = (get_length(duration)?, get_length(width)?);
-            let sigma = get_length(sigma)?;
+            let (duration, width) = (
+                get_sampled_length(duration, variables)?,
+                get_sampled_length(width, variables)?,
+            );
+            let sigma = get_sampled_length(sigma, variables)?;
             if width > duration {
                 return Ok(None);
             }
-            get_samples(duration, &|time| {
+            sample_at_middles(duration, span, |time| {
                 let from_flat = ((time - duration / 2.0).abs() - width / 2.0).max(0.0);
                 amplitude * (-from_flat.powi(2) / (2.0 * sigma.powi(2))).exp()
             })?
         }
         ("sine", [amplitude, duration, frequency, phase]) => {
             let amplitude = get_complex(amplitude, variables)?;
-            let duration = get_length(duration)?;
+            let duration = get_sampled_length(duration, variables)?;
             let frequency = get_real(frequency, variables)?;
             let phase = variables.get_angle(phase)?;
-            get_samples(duration, &|time| {
+            sample_at_middles(duration, span, |time| {
                 amplitude * (TAU * frequency * time + phase).sin()
             })?
         }
@@ -942,7 +948,7 @@ fn get_sampled_length(expression: &Expression, variables: &Variables) -> Result<
 fn sample_at_middles(
     duration: f64,
     span: Span,
-    // Any function of a time, a closure that has captured the shape of a pulse among them.
+    // `impl Fn`: compiled anew for each shape, so no sample is a call through a pointer.
     sample: impl Fn(f64) -> Complex64,
 ) -> Result<Waveform> {
     let count = get_sample_count(duration, span)?;
