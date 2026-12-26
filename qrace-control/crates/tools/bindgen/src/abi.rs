@@ -70,6 +70,8 @@ pub struct ErrorClasses {
     pub java: Option<String>,
     /// The module that `index.js` loads, a `#`, and the class: `../errors.js#AbcError`.
     pub javascript: Option<String>,
+    /// The type that makes what is thrown, with `make` and `makeInvalidArgument`: `AbcFailure`.
+    pub swift: Option<String>,
 }
 
 /// A whole number with a name, such as the size of an array.

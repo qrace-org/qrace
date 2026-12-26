@@ -16,7 +16,8 @@
     "cpp": "rfqontrol/error.hpp#rfqontrol::detail::TwinLibraryError",
     "csharp": "Rfqontrol.RfqontrolException",
     "java": "rfqontrol.RfqontrolException",
-    "javascript": "../../dist/errors.js#TwinLibraryError"
+    "javascript": "../../dist/errors.js#TwinLibraryError",
+    "swift": null
   },
   "free_text": "rfq_twin_free_string",
   "constants": [],

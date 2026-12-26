@@ -22,7 +22,7 @@ cargo run -p rfqontrol-bindgen -- generate crates/interface/c/abi.json \
     --language csharp --output bindings/csharp/generated/rfqontrol
 ```
 
-The languages are `cpp`, `csharp`, `java` and `javascript`.
+The languages are `cpp`, `csharp`, `java`, `javascript` and `swift`.
 
 ## What it reads
 
@@ -92,6 +92,7 @@ cpp = "abc/error.hpp#abc::Error"
 csharp = "Abc.AbcException"
 java = "abc.AbcException"
 javascript = "../errors.js#AbcError"
+swift = "AbcFailure"
 ```
 
 | Key | States |
@@ -108,9 +109,9 @@ An entry that names nothing is an error, so the file cannot keep saying what no 
 
 ### The error of a wrapper
 
-A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript or `Error` in C++, unless `errors`
-names a class of the wrapper: one that says what kind of failure it is in the wrapper's own words. The layer
-then has none of its own. The class is made of five values, in this order:
+A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript, `Error` in C++ or `Failure` in Swift,
+unless `errors` names a class of the wrapper: one that says what kind of failure it is in the wrapper's own words. The
+layer then has none of its own. The class is made of five values, in this order:
 
 | Language | Constructor |
 | --- | --- |
@@ -120,8 +121,10 @@ then has none of its own. The class is made of five values, in this order:
 | JavaScript | `(kind: number, message: string, line: number, column: number, detail: string \| null)` |
 
 In C++, `errors` names the header, as `#include <…>` finds it, a `#` and the class. In JavaScript, it names the
-module, a `#` and the class. `index.js` loads the module with `require`, from
-where `index.js` is, and does not export the class.
+module, a `#` and the class. `index.js` loads the module with `require`, from where `index.js` is, and does not export
+the class. In Swift, it names a type of the wrapper's module that makes what is thrown, which may be any `Error`, with
+two static functions: `make(status: Status, message: String, line: UInt32, column: UInt32, detail: String?)`, and
+`makeInvalidArgument(_ message: String)` for a value the library is not given.
 
 ## What it refuses
 
@@ -224,14 +227,14 @@ Every language keeps the same rules:
 - **A function** takes what the caller gives and returns what the function writes. Lengths are
   worked out from the arrays, so they are no parameters, and arrays that share a length must be
   as long as each other, or empty. A function with several results returns them in one record.
-- **A handle** is an object that frees itself in the language's own way when nobody holds it, and
-  can be closed early. Closing twice is safe, and using a closed one is the language's error, not a
-  crash. A handle in use by a call is not freed under it, and is used by one call at a time: the
-  library changes some through a pointer it takes for the only one. A call on another thread
-  waits its turn; in JavaScript, where the one thread must not wait, it is refused. A call that
-  takes several handles waits for them in the order they were made in, not the order it is given
-  them in, so two calls never each hold what the other waits for. In C++ a handle is not to be used by two
-  threads at once, as nothing of its standard library is: the program sees to that.
+- **A handle** is an object that frees itself in the language's own way when nobody holds it, and can be closed early,
+  in Swift by letting go of the last reference to it. Closing twice is safe, and using a closed one is the language's
+  error, not a crash. A handle in use by a call is not freed under it, and is used by one call at a time: the library
+  changes some through a pointer it takes for the only one. A call on another thread waits its turn; in JavaScript,
+  where the one thread must not wait, it is refused. A call that takes several handles waits for them in the order
+  they were made in, not the order it is given them in, so two calls never each hold what the other waits for. In C++
+  a handle is not to be used by two threads at once, as nothing of its standard library is: the program sees to that.
+  In Swift the compiler sees to it, as a handle is not `Sendable`.
 - **A failure** is the language's exception, with the message, the status as its kind, and the
   line, column and detail if the ABI has them. They are read on the thread that made the call,
   right after it, since the library keeps them by thread.
@@ -247,12 +250,12 @@ Every language keeps the same rules:
 - **A function that may take long**, as `bindings.toml` says, does not hold up a language that
   has one thread for everything: in JavaScript it returns a promise and runs on another thread.
 
-Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in Java,
-`qasmParse` in JavaScript and `qasm_parse` in C++; `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C#,
-`Status::invalid_input` in C++ and `RfqStatus.INVALID_INPUT` in the others. The variants of an enum lose the
-words they all start with. A name that the language keeps for itself, or that the layer has for something of
-its own, has a `_` after it: `abc_new` is `new_` in Java, JavaScript and C++. A parameter in C# has C#'s own
-mark instead, `@operator`.
+Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in Java, `qasmParse` in
+JavaScript and Swift and `qasm_parse` in C++; `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C#,
+`Status::invalid_input` in C++, `Status.invalidInput` in Swift and `RfqStatus.INVALID_INPUT` in the others. The
+variants of an enum lose the words they all start with. A name that the language keeps for itself, or that the layer
+has for something of its own, has a `_` after it: `abc_new` is `new_` in Java, JavaScript and C++. A parameter in C#
+has C#'s own mark instead, `@operator`.
 
 ### C++
 
@@ -383,6 +386,24 @@ npm test
 
 The Rust of the addon is not laid out by rustfmt, which would make it differ from what the
 generator writes; clippy checks it as it checks every crate.
+
+### Swift
+
+For Swift 6, compiled into the module of the wrapper over it: nothing of it is `public`, so a user of the wrapper does
+not see it. All of it is in an enum named after the ABI, `RfqontrolLayer`, which stands for the prefix of the types:
+`RfqSchedule` is `RfqontrolLayer.Schedule`. It imports the C header as a module, `CRfqontrol`, which the wrapper's
+package declares. A handle is a class that frees it when the last reference to it goes. A text or a value that may be
+left out is an optional, several results are a tuple, and a failure is thrown as `Failure`, or
+[the error of the wrapper](#the-error-of-a-wrapper).
+
+```swift
+let schedule = try RfqontrolLayer.convertToSchedule(qasm: program, options: nil)
+do {
+    _ = try RfqontrolLayer.qasmParse(qasm: "qubit q;\n\n  ¤")
+} catch let failure as RfqontrolLayer.Failure {
+    print("\(failure.line):\(failure.column): \(failure.message)")
+}
+```
 
 ### What a layer does not do yet
 

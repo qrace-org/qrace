@@ -41,8 +41,8 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 
 ## Wrappers in other languages
 
-The [wrapper generator](reference/bindgen.md) writes the low layer of C++, C#, Java, and JavaScript with
-TypeScript from the C ABI of rfqontrol and of the twin. A low layer is the C ABI in the language, not what a user of
+The [wrapper generator](reference/bindgen.md) writes the low layer of C++, C#, Java, Swift, and JavaScript
+with TypeScript from the C ABI of rfqontrol and of the twin. A low layer is the C ABI in the language, not what a user of
 the language is meant to call. [JavaScript](reference/javascript.md), [C++](reference/cpp.md),
 [C#](reference/csharp.md) and [Java](reference/java.md) have a wrapper over it, which compiles a program, runs it on
 a cluster and starts a twin.
@@ -73,7 +73,8 @@ a cluster and starts a twin.
   written, so a function that a macro writes is left out of the wrappers without a word.
 - An array of enums in C#, and a handle among several results in JavaScript: `abi.json` can say both, no ABI
   has either, and the generator refuses them for those languages.
-- Generate the low layer of R, Dart, Swift and Ruby, whose toolchains the image has.
+- A package for Swift over its low layer.
+- Generate the low layer of R, Dart and Ruby, whose toolchains the image has.
 - Feed the generator the C ABI of alqontrol and of `rfqontrol-tuner`, each from its own repository.
 
 ## Open questions

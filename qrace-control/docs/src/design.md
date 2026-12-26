@@ -203,7 +203,7 @@ void rfq_qblox_close(RfqQbloxCluster *cluster);
   generator](reference/bindgen.md) reads the source of a C ABI and writes what it is to `abi.json`, beside the
   crate's `Cargo.toml`: its functions, handles, structs and enums, and who frees what. From that it writes
   each language's low layer to `bindings/<language>/generated`: so far C++, in `bindings/cpp`, C#, in
-  `bindings/csharp`, Java, in `bindings/java`, and JavaScript with TypeScript, in `bindings/javascript`, whose
+  `bindings/csharp`, Java, in `bindings/java`, Swift, in `bindings/swift`, and JavaScript with TypeScript, in `bindings/javascript`, whose
   layer is an addon in Rust that links the C ABI. It serves any library whose C ABI keeps to the same
   conventions, which those of alqontrol and `rfqontrol-tuner` are to be given to it for.
 

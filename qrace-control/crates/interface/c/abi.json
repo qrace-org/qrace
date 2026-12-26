@@ -16,7 +16,8 @@
     "cpp": "rfqontrol/error.hpp#rfqontrol::detail::LibraryError",
     "csharp": "Rfqontrol.RfqontrolException",
     "java": "rfqontrol.RfqontrolException",
-    "javascript": "../../dist/errors.js#LibraryError"
+    "javascript": "../../dist/errors.js#LibraryError",
+    "swift": null
   },
   "free_text": "rfq_free_string",
   "constants": [
