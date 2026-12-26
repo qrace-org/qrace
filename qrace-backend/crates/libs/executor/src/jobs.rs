@@ -21,6 +21,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ExecutorError, ExperimentLogger, RfqontrolExecutor, create_exp_folder, generate_tuid};
 
+const MEMORY_SLOT_SIZE: i64 = 100;
+
 /// What a preprocessed job keeps for its run, in the preprocessed jobs' folder
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExperimentMetadata {
@@ -65,18 +67,25 @@ pub fn preprocess_circuits(
     logger.info(&format!(
         "Preprocessing gate-level job for tuid: {tuid} (not the same as job_id)"
     ));
-    // the outcome is logged in the experiment's own log, whichever it is
-    match compile_and_keep(
-        executor,
-        params,
-        job_id,
-        results_folder,
-        &tuid,
+    let metadata = ExperimentMetadata {
+        tuid: tuid.clone(),
+        params: params.clone(),
         native_config,
-    ) {
-        Ok((duration, file, count)) => {
+    };
+    // the outcome is logged in the experiment's own log, whichever it is
+    let compiled = executor
+        .compiler()
+        .preprocess(params)
+        .map_err(ExecutorError::from)
+        .and_then(|preprocessed| {
+            let file = write_metadata(&metadata, job_id, results_folder)?;
+            Ok((preprocessed, file))
+        });
+    match compiled {
+        Ok((preprocessed, file)) => {
+            let count = preprocessed.experiments.len();
             logger.info(&format!("Compiled {count} circuits."));
-            Ok((duration, file))
+            Ok((preprocessed.duration, file))
         }
         Err(error) => {
             logger.error(&format!("\nFailed job: {job_id}, tuid: {tuid}\n{error}"));
@@ -85,27 +94,17 @@ pub fn preprocess_circuits(
     }
 }
 
-/// Compiles the circuits and writes what the job's run needs, and gets the seconds they
-/// would take, the file written and how many experiments there are
-fn compile_and_keep(
-    executor: &RfqontrolExecutor,
-    params: &CircuitJobParams,
+/// Writes what the job's run needs in the folder, and gets the path of that file
+fn write_metadata(
+    metadata: &ExperimentMetadata,
     job_id: &str,
     results_folder: &Path,
-    tuid: &str,
-    native_config: NativeConfig,
-) -> Result<(f64, PathBuf, usize), ExecutorError> {
-    let preprocessed = executor.compiler().preprocess(params)?;
-    let metadata = ExperimentMetadata {
-        tuid: tuid.to_owned(),
-        params: params.clone(),
-        native_config,
-    };
+) -> Result<PathBuf, ExecutorError> {
     let file = get_expt_metadata_file(job_id, results_folder);
-    let text = serde_json::to_string(&metadata)
+    let text = serde_json::to_string(metadata)
         .map_err(|error| ExecutorError::Refused(error.to_string()))?;
     std::fs::write(&file, text).map_err(|error| ExecutorError::io(&file, error))?;
-    Ok((preprocessed.duration, file, preprocessed.experiments.len()))
+    Ok(file)
 }
 
 /// Runs the preprocessed job's experiments, and gets the path of their results file
@@ -115,24 +114,20 @@ pub fn run_job(
     inputs_folder: &Path,
 ) -> Result<PathBuf, ExecutorError> {
     let preprocessed = get_expt_metadata_file(job_id, inputs_folder);
-    let text = std::fs::read_to_string(&preprocessed)
-        .map_err(|error| ExecutorError::io(&preprocessed, error))?;
-    let metadata: ExperimentMetadata = serde_json::from_str(&text)
-        .map_err(|error| ExecutorError::Refused(format!("{}: {error}", preprocessed.display())))?;
+    let metadata = read_metadata(&preprocessed)?;
     let folder = create_exp_folder(executor.data_dir(), &metadata.tuid)?;
     let logger = ExperimentLogger::new(executor.data_dir(), &metadata.tuid)?;
     logger.info(&format!("Starting job: {}", metadata.tuid));
     logger.info(&format!("Running experiments for job id: {job_id}"));
 
-    match run_and_save(executor, job_id, &metadata, &preprocessed, &folder, &logger) {
+    let saved = run_experiments(executor, job_id, &metadata, &logger).and_then(|job| {
+        let file = write_results(&job, job_id, &folder)?;
+        remove_preprocessed(&preprocessed)?;
+        Ok(file)
+    });
+    match saved {
         Ok(file) => {
-            logger.info(&format!("Stored measurement data at {}", file.display()));
-            let name = if job_id.is_empty() {
-                "local job"
-            } else {
-                job_id
-            };
-            logger.info(&format!("Completed {name} with tuid {}.", metadata.tuid));
+            log_completion(&logger, job_id, &metadata.tuid, &file);
             Ok(file)
         }
         Err(error) => {
@@ -142,25 +137,11 @@ pub fn run_job(
     }
 }
 
-/// Runs the experiments, writes their results file and removes the preprocessed job's file
-fn run_and_save(
-    executor: &RfqontrolExecutor,
-    job_id: &str,
-    metadata: &ExperimentMetadata,
-    preprocessed: &Path,
-    folder: &Path,
-    logger: &ExperimentLogger,
-) -> Result<PathBuf, ExecutorError> {
-    let job = run_experiments(executor, job_id, metadata, logger)?;
-    let file = folder.join(format!("{job_id}.hdf5"));
-    save_job_in_hdf5(&job, &file)?;
-    match std::fs::remove_file(preprocessed) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-            return Err(ExecutorError::io(preprocessed, error));
-        }
-        _ => {}
-    }
-    Ok(file)
+/// Reads what the job's preprocessing kept for its run
+fn read_metadata(file: &Path) -> Result<ExperimentMetadata, ExecutorError> {
+    let text = std::fs::read_to_string(file).map_err(|error| ExecutorError::io(file, error))?;
+    serde_json::from_str(&text)
+        .map_err(|error| ExecutorError::Refused(format!("{}: {error}", file.display())))
 }
 
 /// Runs the job's experiments, compiled again, and gets the job with their results
@@ -177,20 +158,52 @@ fn run_experiments(
         let dataset = executor.run_native(experiment, native_config, logger)?;
         results.insert(experiment.name.clone(), dataset);
     }
-    let count = |value: u64| i64::try_from(value).unwrap_or(i64::MAX);
     Ok(QuantumJob {
         job_id: Some(job_id.to_owned()),
         tuid: metadata.tuid.clone(),
         meas_return: native_config.meas_return,
-        meas_return_cols: count(native_config.meas_return_cols),
+        meas_return_cols: to_count(native_config.meas_return_cols),
         meas_level: native_config.meas_level,
-        n_qubits: count(native_config.n_qubits),
-        memory_slot_size: 100,
+        n_qubits: to_count(native_config.n_qubits),
+        memory_slot_size: MEMORY_SLOT_SIZE,
         readouts: experiments
             .into_iter()
             .map(|experiment| experiment.readout)
             .collect(),
         results,
-        shots: Some(count(native_config.shots)),
+        shots: Some(to_count(native_config.shots)),
     })
+}
+
+/// The number as a results file holds it
+fn to_count(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+/// Writes the job's results file in the folder, and gets its path
+fn write_results(job: &QuantumJob, job_id: &str, folder: &Path) -> Result<PathBuf, ExecutorError> {
+    let file = folder.join(format!("{job_id}.hdf5"));
+    save_job_in_hdf5(job, &file)?;
+    Ok(file)
+}
+
+/// Removes the preprocessed job's file, if it is still there
+fn remove_preprocessed(file: &Path) -> Result<(), ExecutorError> {
+    match std::fs::remove_file(file) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(ExecutorError::io(file, error))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Logs where a job's results are, and that it is done
+fn log_completion(logger: &ExperimentLogger, job_id: &str, tuid: &str, file: &Path) {
+    logger.info(&format!("Stored measurement data at {}", file.display()));
+    let name = if job_id.is_empty() {
+        "local job"
+    } else {
+        job_id
+    };
+    logger.info(&format!("Completed {name} with tuid {tuid}."));
 }

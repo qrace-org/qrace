@@ -23,6 +23,7 @@ use bcc_results::ResultsError;
 /// What a failed job says of an error that is not of its own making
 pub const UNEXPECTED_ERROR: &str = "unexpected error during execution";
 
+/// Why the executor could not do what it was asked
 #[derive(Debug, thiserror::Error)]
 pub enum ExecutorError {
     /// A circuit the device does not take, or one that could not be worked on
@@ -63,6 +64,7 @@ impl ExecutorError {
         }
     }
 
+    /// The error of a file that could not be read or written
     pub(crate) fn io(file: impl Into<PathBuf>, error: std::io::Error) -> Self {
         Self::Io {
             file: file.into(),

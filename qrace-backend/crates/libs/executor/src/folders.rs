@@ -30,14 +30,14 @@ pub fn generate_tuid() -> String {
 
 /// Creates the folder of the experiment, if it does not exist yet
 pub fn create_exp_folder(data_dir: &Path, tuid: &str) -> Result<PathBuf, ExecutorError> {
-    let folder = day_folder(data_dir, tuid).join(tuid);
+    let folder = get_day_folder(data_dir, tuid).join(tuid);
     fs::create_dir_all(&folder).map_err(|error| ExecutorError::io(&folder, error))?;
     Ok(folder)
 }
 
 /// The folder of the experiment, whatever its name
 pub fn locate_experiment_folder(data_dir: &Path, tuid: &str) -> Result<PathBuf, ExecutorError> {
-    let day = day_folder(data_dir, tuid);
+    let day = get_day_folder(data_dir, tuid);
     let entries = fs::read_dir(&day).map_err(|error| ExecutorError::io(&day, error))?;
     for entry in entries {
         let entry = entry.map_err(|error| ExecutorError::io(&day, error))?;
@@ -48,16 +48,6 @@ pub fn locate_experiment_folder(data_dir: &Path, tuid: &str) -> Result<PathBuf, 
     Err(ExecutorError::Refused(format!(
         "File with tuid: {tuid} was not found."
     )))
-}
-
-fn day_folder(data_dir: &Path, tuid: &str) -> PathBuf {
-    data_dir.join(tuid.chars().take(8).collect::<String>())
-}
-
-/// Adds the text to the end of the file, creating it if need be
-fn append(file: &Path, text: &str) -> std::io::Result<()> {
-    let mut file = OpenOptions::new().create(true).append(true).open(file)?;
-    file.write_all(text.as_bytes())
 }
 
 /// Logs an experiment's messages to log.txt in its folder, as the Python backend's
@@ -74,10 +64,12 @@ impl ExperimentLogger {
         })
     }
 
+    /// Logs how the experiment goes
     pub fn info(&self, message: &str) {
         self.log("INFO", message);
     }
 
+    /// Logs why the experiment failed
     pub fn error(&self, message: &str) {
         self.log("ERROR", message);
     }
@@ -86,9 +78,20 @@ impl ExperimentLogger {
     fn log(&self, level: &str, message: &str) {
         let time = Local::now().format("%Y-%m-%d %H:%M:%S,%3f");
         let line = format!("{time} ▪ {level} ▪ {message}\n");
-        let written = append(&self.file, &line);
+        let written = append_text(&self.file, &line);
         if let Err(error) = written {
             tracing::warn!("{}: {error}", self.file.display());
         }
     }
+}
+
+/// The folder of the experiments of the TUID's day
+fn get_day_folder(data_dir: &Path, tuid: &str) -> PathBuf {
+    data_dir.join(tuid.chars().take(8).collect::<String>())
+}
+
+/// Adds the text to the end of the file, creating it if need be
+fn append_text(file: &Path, text: &str) -> std::io::Result<()> {
+    let mut file = OpenOptions::new().create(true).append(true).open(file)?;
+    file.write_all(text.as_bytes())
 }

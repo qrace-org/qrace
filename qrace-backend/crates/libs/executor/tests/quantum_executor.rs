@@ -28,6 +28,7 @@ use bcc_executor::{
 use bcc_results::{MeasLevel, get_job_result, read_job_from_hdf5};
 use common::{device, fixture, get_qasm, logger, on_large_stack};
 
+/// The backend config of the fixtures, with its seed calibration
 fn backend_config() -> BackendConfig {
     BackendConfig::from_toml(
         &fixture("backend_config.toml"),
@@ -55,6 +56,7 @@ fn options(folder: &Path) -> ExecutorOptions {
     }
 }
 
+/// Why no executor is made of the options
 fn refusal(options: ExecutorOptions) -> String {
     match RfqontrolExecutor::new(options) {
         Ok(_) => panic!("the executor was made"),
@@ -201,6 +203,7 @@ fn executor_adds_frames_and_defcals_only_where_the_device_has_pulse_limits() {
     }
 }
 
+/// The parameters of a job of two circuits of the statements
 fn params(body: &str) -> CircuitJobParams {
     serde_json::from_value(serde_json::json!({
         "circuits": [

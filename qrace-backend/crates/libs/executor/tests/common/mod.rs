@@ -89,6 +89,7 @@ pub fn chip_executor(folder: &Path) -> RfqontrolExecutor {
         .expect("an executor")
 }
 
+/// The logger of a new experiment's folder
 pub fn logger(executor: &RfqontrolExecutor) -> ExperimentLogger {
     let (tuid, _) = create_experiment_folder(executor.data_dir()).expect("a folder");
     ExperimentLogger::new(executor.data_dir(), &tuid).expect("a logger")
