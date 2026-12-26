@@ -11,10 +11,16 @@
 // that they have been altered from the originals.
 
 import type { AlqStatevector } from '../generated/alqontrol/index.js';
-import { checkInstance, checkOpen } from './arguments.js';
+import { checkCount, checkInstance, checkOpen } from './arguments.js';
 import { QuantumCircuit } from './circuit.js';
+import { AlqontrolError } from './errors.js';
 import { native } from './native.js';
 import { SparsePauliOp } from './observables.js';
+
+/** The most qubits a state may have to be given as an object for each value: about a million. */
+const MAX_LISTED_QUBITS = 20;
+/** How many probabilities are copied from the library at once. */
+const PART_SIZE = 2 ** 20;
 
 /** A complex number: its real and its imaginary part. */
 export interface Complex {
@@ -59,22 +65,36 @@ export class Statevector {
 
   /**
    * The amplitude of each value of the qubits, at the index the value is as a number: bit `q`
-   * of the index is qubit `q`.
+   * of the index is qubit `q`. For a state of 20 qubits at most.
    */
   amplitudes(): Complex[] {
+    this.#checkListed('amplitudes');
     return native.statevectorGetAmplitudes(this.handle);
   }
 
+  /** One amplitude: the one at `index` of `amplitudes`, for a state of any size. */
+  amplitude(index: number): Complex {
+    return native.statevectorGetAmplitude(this.handle, checkCount(index, 'index'));
+  }
+
   /** How likely each value of the qubits is to be measured, at the index its amplitude has. */
-  probabilities(): number[] {
-    return native.statevectorGetProbabilities(this.handle);
+  probabilities(): Float64Array {
+    const probabilities = new Float64Array(2 ** this.numQubits);
+    for (let first = 0; first < probabilities.length; first += PART_SIZE) {
+      const end = Math.min(first + PART_SIZE, probabilities.length);
+      const part = native.statevectorGetProbabilitiesBetween(this.handle, first, end);
+      probabilities.set(part, first);
+    }
+    return probabilities;
   }
 
   /**
    * How likely each value of the qubits is to be measured, by the value as a key of counts
-   * writes it: qubit 0 last. A value that is never measured is left out.
+   * writes it: qubit 0 last. A value that is never measured is left out. For a state of 20 qubits
+   * at most.
    */
   probabilitiesDict(): Map<string, number> {
+    this.#checkListed('probabilitiesDict');
     const numQubits = this.numQubits;
     const probabilities = new Map<string, number>();
     for (const [index, probability] of this.probabilities().entries()) {
@@ -89,6 +109,17 @@ export class Statevector {
   expectationValue(observable: SparsePauliOp): number {
     const terms = checkInstance(observable, SparsePauliOp, 'observable').handle;
     return native.statevectorExpectationValue(this.handle, terms);
+  }
+
+  /** Refuses a state whose values, each as an object, would not fit in Node's memory. */
+  #checkListed(method: string): void {
+    const numQubits = this.numQubits;
+    if (numQubits > MAX_LISTED_QUBITS) {
+      const message =
+        `unsupported: ${method}() is for ${MAX_LISTED_QUBITS} qubits at most, and the state has ` +
+        `${numQubits}: use probabilities(), or amplitude(index) for one`;
+      throw new AlqontrolError(message, 'unsupported');
+    }
   }
 
   /** Gives the memory of the state back now. */

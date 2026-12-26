@@ -211,7 +211,7 @@ async function describeState(circuit: QuantumCircuit, testCase: Case): Promise<O
   const state = await getStatevector(circuit);
   const outcome: Outcome = {
     amplitudes: state.amplitudes().map(({ re, im }) => [round(re), round(im)]),
-    probabilities: state.probabilities().map(round),
+    probabilities: Array.from(state.probabilities(), round),
   };
   if (testCase.observable) {
     const observable = SparsePauliOp.fromList(testCase.observable);

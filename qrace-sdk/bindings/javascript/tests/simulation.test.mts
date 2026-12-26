@@ -92,8 +92,29 @@ test('a state gives its amplitudes and probabilities', async () => {
 
   assert.equal(state.numQubits, 2);
   assert.deepEqual(state.amplitudes()[1], { re: 1, im: 0 });
-  assert.deepEqual(state.probabilities(), [0, 1, 0, 0]);
+  assert.deepEqual(state.amplitude(1), { re: 1, im: 0 });
+  assert.throws(() => state.amplitude(4), /there is no amplitude 4: the state has 4/);
+  assert.deepEqual(state.probabilities(), new Float64Array([0, 1, 0, 0]));
   assert.deepEqual(state.probabilitiesDict(), new Map([['01', 1]]));
+});
+
+test('a state of many qubits gives what fits in memory, and refuses the rest', async () => {
+  const circuit = new QuantumCircuit(21);
+  circuit.x(20);
+
+  using state = await getStatevector(circuit);
+
+  const refusal = {
+    name: 'AlqontrolError',
+    kind: 'unsupported',
+    message: /for 20 qubits at most, and the state has 21: use probabilities\(\), or amplitude/,
+  };
+  assert.throws(() => state.amplitudes(), refusal);
+  assert.throws(() => state.probabilitiesDict(), refusal);
+  const probabilities = state.probabilities();
+  assert.equal(probabilities.length, 2 ** 21);
+  assert.equal(probabilities.indexOf(1), 2 ** 20);
+  assert.deepEqual(state.amplitude(2 ** 20), { re: 1, im: 0 });
 });
 
 test('the memory of a state nobody closed is given back', async () => {
