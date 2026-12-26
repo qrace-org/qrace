@@ -51,7 +51,9 @@ pub fn adder(num_state_qubits: usize) -> Result<QuantumCircuit> {
     for column in &columns {
         carry(&mut circuit, column)?;
     }
-    circuit.cx(num_state_qubits - 1, 2 * num_state_qubits)?;
+    // `a` of the highest bit has the carry out of it by now.
+    let (highest_a, carry_out) = (num_state_qubits - 1, 2 * num_state_qubits);
+    circuit.cx(highest_a, carry_out)?;
     for column in columns.iter().rev() {
         uncarry_and_add(&mut circuit, column)?;
     }

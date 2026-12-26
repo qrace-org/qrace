@@ -27,7 +27,7 @@ const MAX_MARKED_DIGITS: usize = 400_000;
 
 /// The circuit that turns the sign of the amplitude of each marked value, and of no other: what
 /// [`grover_operator`] looks for. A value is written as a key of counts is, qubit 0 last:
-/// `011`.
+/// `011`. The values have at most 400,000 digits together.
 pub fn grover_oracle(marked_states: &[&str]) -> Result<QuantumCircuit> {
     let Some(first) = marked_states.first() else {
         return Err(get_invalid("an oracle marks 1 value or more"));
