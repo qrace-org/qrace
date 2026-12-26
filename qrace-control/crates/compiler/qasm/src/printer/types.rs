@@ -19,6 +19,7 @@ use crate::ast::{
 };
 
 impl Printer {
+    /// A type as a program writes it.
     pub(super) fn write_type(&mut self, classical_type: &ClassicalType) {
         match &classical_type.kind {
             ClassicalTypeKind::IntType { size } => self.write_sized_type("int", size),
@@ -76,6 +77,7 @@ impl Printer {
         self.write("]");
     }
 
+    /// `[expression]`, or nothing for None.
     pub(super) fn write_optional_designator(&mut self, expression: Option<&Expression>) {
         if let Some(expression) = expression {
             self.write_designator(expression);
@@ -98,16 +100,19 @@ impl Printer {
         self.write(&argument.name.name);
     }
 
+    /// The type of an argument of an `extern`, with `readonly` or `mutable` if it has one.
     pub(super) fn write_extern_argument(&mut self, argument: &ExternArgument) {
         self.write_access(argument.access);
         self.write_type(&argument.classical_type);
     }
 
+    /// `name` or `name[size]`.
     fn write_sized_type(&mut self, name: &str, size: &Option<Box<Expression>>) {
         self.write(name);
         self.write_optional_designator(size.as_deref());
     }
 
+    /// The word before the type of an array argument, and a space.
     fn write_access(&mut self, access: Option<AccessControl>) {
         match access {
             Some(AccessControl::Readonly) => self.write("readonly "),

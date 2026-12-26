@@ -44,6 +44,7 @@ impl Printer {
         self.write_block(body);
     }
 
+    /// A parameter with its type, or a value.
     fn write_calibration_argument(&mut self, argument: &CalibrationArgument) {
         match argument {
             CalibrationArgument::Classical(argument) => self.write_classical_argument(argument),

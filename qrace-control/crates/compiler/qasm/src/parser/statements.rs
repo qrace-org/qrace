@@ -65,12 +65,12 @@ impl Parser {
     /// The statements of the body of an `if` or a loop: those in its braces, or its one
     /// statement.
     fn parse_body(&mut self, is_loop: bool) -> Result<Vec<Statement>> {
-        let loops = usize::from(is_loop);
+        let added_loops = usize::from(is_loop);
         self.get_context().bodies += 1;
-        self.get_context().loops += loops;
+        self.get_context().loops += added_loops;
         let statement = self.parse_statement_or_scope()?;
         self.get_context().bodies -= 1;
-        self.get_context().loops -= loops;
+        self.get_context().loops -= added_loops;
         Ok(match statement.kind {
             StatementKind::CompoundStatement { statements } => statements,
             _ => vec![statement],
@@ -85,6 +85,7 @@ impl Parser {
         Ok(body)
     }
 
+    /// A statement with the annotations before it, or a pragma.
     fn parse_statement(&mut self) -> Result<Statement> {
         let start = self.index;
         if self.kind() == TokenKind::Pragma {
@@ -139,6 +140,7 @@ impl Parser {
     /// goes through, keeps a small frame on the stack.
     fn parse_statement_kind(&mut self, is_annotated: bool) -> Result<StatementKind> {
         self.check_is_for_calibration()?;
+        // `parse` holds one of the methods below, not yet called.
         let parse: fn(&mut Self) -> Result<StatementKind> = match self.kind() {
             TokenKind::Let => Self::parse_alias,
             TokenKind::Barrier => Self::parse_barrier,
@@ -181,6 +183,7 @@ impl Parser {
         parse(self)
     }
 
+    /// `expression;`
     fn parse_expression_statement(&mut self) -> Result<StatementKind> {
         let expression = self.parse_expression()?;
         self.end_statement("an expression")?;
@@ -206,10 +209,7 @@ impl Parser {
     /// `box[duration] { body }`
     fn parse_box(&mut self) -> Result<StatementKind> {
         self.take();
-        let duration = match self.kind() {
-            TokenKind::LBracket => Some(self.parse_designator()?),
-            _ => None,
-        };
+        let duration = self.parse_optional_designator()?;
         let body = self.parse_block()?;
         Ok(StatementKind::Box { duration, body })
     }
@@ -221,6 +221,7 @@ impl Parser {
         Ok(StatementKind::EndStatement)
     }
 
+    /// Takes the `;` that ends `what`.
     fn end_statement(&mut self, what: &str) -> Result<()> {
         self.expect(TokenKind::Semicolon, &format!("';' after {what}"))?;
         Ok(())
@@ -231,20 +232,7 @@ impl Parser {
     fn parse_assignment(&mut self) -> Result<StatementKind> {
         let start = self.index;
         let lvalue = self.parse_indexed_identifier()?;
-        let op = match self.take().text.as_str() {
-            "=" => AssignmentOperator::Assign,
-            "+=" => AssignmentOperator::Add,
-            "-=" => AssignmentOperator::Subtract,
-            "*=" => AssignmentOperator::Multiply,
-            "/=" => AssignmentOperator::Divide,
-            "&=" => AssignmentOperator::BitAnd,
-            "|=" => AssignmentOperator::BitOr,
-            "^=" => AssignmentOperator::BitXor,
-            "<<=" => AssignmentOperator::ShiftLeft,
-            ">>=" => AssignmentOperator::ShiftRight,
-            "%=" => AssignmentOperator::Modulo,
-            _ => AssignmentOperator::Power,
-        };
+        let op = get_assignment_operator(&self.take().text);
         if self.kind() == TokenKind::LBrace {
             return Err(self.get_unexpected("a value to assign"));
         }
@@ -265,6 +253,7 @@ impl Parser {
     /// Whether a name here, with any indices, has an assignment operator after it.
     fn is_assignment_ahead(&self) -> bool {
         let mut index = self.index + 1;
+        // A name can have several indices: `a[0][1]`.
         while self.tokens[index].kind == TokenKind::LBracket {
             index = self.skip_group(index);
         }
@@ -276,38 +265,37 @@ impl Parser {
 
     /// Whether a name here has qubits after its arguments and duration, as a gate has.
     fn is_gate_call_ahead(&self) -> bool {
-        let mut index = self.index + 1;
-        if self.tokens[index].kind == TokenKind::LParen {
-            index = self.skip_group(index);
-        }
-        if self.tokens[index].kind == TokenKind::LBracket {
-            index = self.skip_group(index);
-        }
+        let after_arguments = self.skip_optional_group(self.index + 1, TokenKind::LParen);
+        let after_duration = self.skip_optional_group(after_arguments, TokenKind::LBracket);
         matches!(
-            self.tokens[index].kind,
+            self.tokens[after_duration].kind,
             TokenKind::Identifier | TokenKind::HardwareQubit
         )
     }
 
     /// Whether a name here has qubits after its arguments, where a value is expected.
     fn is_quantum_call_ahead(&self) -> bool {
-        let mut index = self.index + 1;
-        if self.tokens[index].kind == TokenKind::LParen {
-            index = self.skip_group(index);
-        }
+        let after_arguments = self.skip_optional_group(self.index + 1, TokenKind::LParen);
         matches!(
-            self.tokens[index].kind,
+            self.tokens[after_arguments].kind,
             TokenKind::Identifier | TokenKind::HardwareQubit
         )
     }
 
     /// Whether the type here is the start of a cast, `int[8](x)`, not of a declaration.
     pub(super) fn is_cast_ahead(&self) -> bool {
-        let mut index = self.index + 1;
-        if self.tokens[index].kind == TokenKind::LBracket {
-            index = self.skip_group(index);
+        let after_size = self.skip_optional_group(self.index + 1, TokenKind::LBracket);
+        self.tokens[after_size].kind == TokenKind::LParen
+    }
+
+    /// The index after the group in brackets that `opening` starts at `index`, or `index` if
+    /// none starts there.
+    fn skip_optional_group(&self, index: usize, opening: TokenKind) -> usize {
+        if self.tokens[index].kind == opening {
+            self.skip_group(index)
+        } else {
+            index
         }
-        self.tokens[index].kind == TokenKind::LParen
     }
 
     /// Refuses `what` anywhere but at the top of the program. `start` is where it is.
@@ -321,5 +309,24 @@ impl Parser {
             ));
         }
         Ok(())
+    }
+}
+
+/// The operator of an assignment token, written as `text`.
+fn get_assignment_operator(text: &str) -> AssignmentOperator {
+    match text {
+        "=" => AssignmentOperator::Assign,
+        "+=" => AssignmentOperator::Add,
+        "-=" => AssignmentOperator::Subtract,
+        "*=" => AssignmentOperator::Multiply,
+        "/=" => AssignmentOperator::Divide,
+        "&=" => AssignmentOperator::BitAnd,
+        "|=" => AssignmentOperator::BitOr,
+        "^=" => AssignmentOperator::BitXor,
+        "<<=" => AssignmentOperator::ShiftLeft,
+        ">>=" => AssignmentOperator::ShiftRight,
+        "%=" => AssignmentOperator::Modulo,
+        // The only one left is `**=`.
+        _ => AssignmentOperator::Power,
     }
 }

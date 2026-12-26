@@ -223,6 +223,8 @@ pub struct Expression {
     pub kind: ExpressionKind,
 }
 
+// A `Box` is a pointer to a node: an expression cannot hold another of its own kind in place,
+// as it would have no size.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "node")]
 pub enum ExpressionKind {
@@ -614,6 +616,7 @@ impl Serialize for Statement {
     /// A statement is written flat, as the reference has it: its kind's name and fields beside
     /// its span and annotations. A pragma has no annotations to write.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // `'a` says that these borrow from the statement rather than copy it.
         #[derive(Serialize)]
         struct Annotated<'a> {
             span: Span,
@@ -642,6 +645,7 @@ impl Serialize for Statement {
 }
 
 impl Operand {
+    /// Where the operand is in the text.
     pub fn get_span(&self) -> Span {
         match self {
             Self::Identifier(identifier) => identifier.span,

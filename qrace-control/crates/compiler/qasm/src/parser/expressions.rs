@@ -25,8 +25,18 @@ use crate::operators::{UNARY_PRECEDENCE, get_precedence, is_right_associative};
 
 /// Lower than any operator's precedence.
 const LOWEST: u8 = 0;
+/// The units of a duration, as written; `s` last, as the others end in it too.
+const DURATION_UNITS: [(&str, TimeUnit); 6] = [
+    ("dt", TimeUnit::Dt),
+    ("ns", TimeUnit::Ns),
+    ("us", TimeUnit::Us),
+    ("µs", TimeUnit::Us),
+    ("ms", TimeUnit::Ms),
+    ("s", TimeUnit::S),
+];
 
 impl Parser {
+    /// An expression, as far as it goes.
     pub(super) fn parse_expression(&mut self) -> Result<Expression> {
         self.parse_expression_above(LOWEST)
     }
@@ -59,6 +69,7 @@ impl Parser {
         let mut links = 0;
         while self.accept(TokenKind::DoublePlus) {
             let right = self.parse_expression()?;
+            // A `Box` holds an expression inside an expression.
             left = Expression {
                 span: get_joined_span(left.span, right.span),
                 kind: ExpressionKind::Concatenation {
@@ -95,10 +106,11 @@ impl Parser {
         }
         let mut values = Vec::new();
         while self.kind() != TokenKind::RBrace {
-            values.push(match self.kind() {
+            let value = match self.kind() {
                 TokenKind::LBrace => self.parse_array_literal()?,
                 _ => self.parse_expression()?,
-            });
+            };
+            values.push(value);
             if !self.accept(TokenKind::Comma) {
                 break;
             }
@@ -127,6 +139,7 @@ impl Parser {
         Ok(element)
     }
 
+    /// One index or range between the brackets.
     fn parse_index_item(&mut self) -> Result<IndexItem> {
         let start = self.index;
         if self.kind() == TokenKind::Colon {
@@ -148,13 +161,16 @@ impl Parser {
         first: Option<Expression>,
     ) -> Result<RangeDefinition> {
         self.expect(TokenKind::Colon, "':'")?;
-        let second = match self.is_expression_start() {
-            true => Some(self.parse_expression()?),
-            false => None,
+        let second = if self.is_expression_start() {
+            Some(self.parse_expression()?)
+        } else {
+            None
         };
-        let (end, step) = match self.accept(TokenKind::Colon) {
-            true => (Some(self.parse_expression()?), second),
-            false => (second, None),
+        // With a second colon, what was between the two is the step and the end follows.
+        let (end, step) = if self.accept(TokenKind::Colon) {
+            (Some(self.parse_expression()?), second)
+        } else {
+            (second, None)
         };
         Ok(RangeDefinition {
             span: self.get_span_from(start),
@@ -210,14 +226,16 @@ impl Parser {
                     break;
                 }
                 self.take();
-                let above = match is_right_associative(op) {
-                    true => precedence,
-                    false => precedence + 1,
+                let right_minimum = if is_right_associative(op) {
+                    precedence
+                } else {
+                    precedence + 1
                 };
+                let right = self.parse_expression_above(right_minimum)?;
                 ExpressionKind::BinaryExpression {
                     op,
                     lhs: Box::new(left),
-                    rhs: Box::new(self.parse_expression_above(above)?),
+                    rhs: Box::new(right),
                 }
             };
             left = Expression {
@@ -237,44 +255,15 @@ impl Parser {
         let start = self.index;
         let kind = match self.kind() {
             TokenKind::Tilde | TokenKind::ExclamationPoint | TokenKind::Minus => {
-                let op = match self.take().kind {
-                    TokenKind::Tilde => UnaryOperator::BitNot,
-                    TokenKind::ExclamationPoint => UnaryOperator::Not,
-                    _ => UnaryOperator::Negate,
-                };
-                ExpressionKind::UnaryExpression {
-                    op,
-                    expression: Box::new(self.parse_expression_above(UNARY_PRECEDENCE)?),
-                }
+                self.parse_unary()?
             }
-            TokenKind::LParen => {
-                self.take();
-                let mut inner = self.parse_expression()?;
-                self.expect(TokenKind::RParen, "')'")?;
-                inner.span = self.get_span_from(start);
-                return Ok(inner);
-            }
-            TokenKind::Durationof => {
-                self.take();
-                self.expect(TokenKind::LParen, "'(' after 'durationof'")?;
-                let target = self.parse_block()?;
-                self.expect(TokenKind::RParen, "')'")?;
-                ExpressionKind::DurationOf { target }
-            }
+            TokenKind::LParen => return self.parse_parenthesised(),
+            TokenKind::Durationof => self.parse_duration_of()?,
             TokenKind::Identifier if self.kind_at(1) == TokenKind::LParen => self.parse_call()?,
             TokenKind::Identifier | TokenKind::HardwareQubit => ExpressionKind::Identifier {
                 name: self.take().text,
             },
-            kind if is_type_start(kind) => {
-                let classical_type = self.parse_type()?;
-                self.expect(TokenKind::LParen, "'(' and the value to cast")?;
-                let argument = self.parse_expression()?;
-                self.expect(TokenKind::RParen, "')'")?;
-                ExpressionKind::Cast {
-                    classical_type: Box::new(classical_type),
-                    argument: Box::new(argument),
-                }
-            }
+            kind if is_type_start(kind) => self.parse_cast()?,
             _ => self.parse_literal()?,
         };
         Ok(Expression {
@@ -283,27 +272,80 @@ impl Parser {
         })
     }
 
+    /// `-operand`, `!operand` or `~operand`.
+    fn parse_unary(&mut self) -> Result<ExpressionKind> {
+        let op = match self.take().kind {
+            TokenKind::Tilde => UnaryOperator::BitNot,
+            TokenKind::ExclamationPoint => UnaryOperator::Not,
+            _ => UnaryOperator::Negate,
+        };
+        let operand = self.parse_expression_above(UNARY_PRECEDENCE)?;
+        Ok(ExpressionKind::UnaryExpression {
+            op,
+            expression: Box::new(operand),
+        })
+    }
+
+    /// `(expression)`: the expression, with a span that takes in the parentheses.
+    fn parse_parenthesised(&mut self) -> Result<Expression> {
+        let start = self.index;
+        self.take();
+        let mut inner = self.parse_expression()?;
+        self.expect(TokenKind::RParen, "')'")?;
+        inner.span = self.get_span_from(start);
+        Ok(inner)
+    }
+
+    /// `durationof({ body })`
+    fn parse_duration_of(&mut self) -> Result<ExpressionKind> {
+        self.take();
+        self.expect(TokenKind::LParen, "'(' after 'durationof'")?;
+        let target = self.parse_block()?;
+        self.expect(TokenKind::RParen, "')'")?;
+        Ok(ExpressionKind::DurationOf { target })
+    }
+
+    /// `type(argument)`
+    fn parse_cast(&mut self) -> Result<ExpressionKind> {
+        let classical_type = self.parse_type()?;
+        self.expect(TokenKind::LParen, "'(' and the value to cast")?;
+        let argument = self.parse_expression()?;
+        self.expect(TokenKind::RParen, "')'")?;
+        Ok(ExpressionKind::Cast {
+            classical_type: Box::new(classical_type),
+            argument: Box::new(argument),
+        })
+    }
+
     /// `name(arguments)`. `sizeof` is a node of its own.
     fn parse_call(&mut self) -> Result<ExpressionKind> {
         let start = self.index;
         let name = self.parse_identifier("a name")?;
-        let mut arguments = self.parse_optional_arguments()?;
+        let arguments = self.parse_optional_arguments()?;
         if name.name != "sizeof" {
             return Ok(ExpressionKind::FunctionCall { name, arguments });
         }
+        self.get_size_of(start, arguments)
+    }
+
+    /// The `sizeof` that the arguments make. `start` is where it is.
+    fn get_size_of(&self, start: usize, mut arguments: Vec<Expression>) -> Result<ExpressionKind> {
         if !matches!(arguments.len(), 1 | 2) {
             return Err(self.get_error(
                 start,
                 "'sizeof' takes an array, and after it a dimension if wanted",
             ));
         }
-        let index = (arguments.len() == 2).then(|| Box::new(arguments.remove(1)));
-        Ok(ExpressionKind::SizeOf {
-            target: Box::new(arguments.remove(0)),
-            index,
-        })
+        let index = if arguments.len() == 2 {
+            Some(Box::new(arguments.remove(1)))
+        } else {
+            None
+        };
+        let target = Box::new(arguments.remove(0));
+        Ok(ExpressionKind::SizeOf { target, index })
     }
 
+    /// A number, a duration, `true`, `false` or a string of bits.
     fn parse_literal(&mut self) -> Result<ExpressionKind> {
         let token = &self.tokens[self.index];
         let text = token.text.replace('_', "");
@@ -343,6 +385,7 @@ impl Parser {
         Ok(ExpressionKind::IntegerLiteral { value })
     }
 
+    /// The finite number written as `text`.
     fn get_float(&self, text: &str) -> Result<f64> {
         match text.trim().parse::<f64>() {
             Ok(value) if value.is_finite() => Ok(value),
@@ -350,6 +393,7 @@ impl Parser {
         }
     }
 
+    /// The literal of a string of bits, without its quotes.
     fn get_bitstring(&self, bits: &str) -> Result<ExpressionKind> {
         match (u64::from_str_radix(bits, 2), u32::try_from(bits.len())) {
             (Ok(value), Ok(width)) if width <= u64::BITS => {
@@ -389,16 +433,10 @@ fn get_binary_operator(token: &Token) -> Option<BinaryOperator> {
 
 /// Splits a duration as written, `10 ns`, into its number and its unit.
 fn get_number_and_unit(text: &str) -> (&str, TimeUnit) {
-    let units = [
-        ("dt", TimeUnit::Dt),
-        ("ns", TimeUnit::Ns),
-        ("us", TimeUnit::Us),
-        ("µs", TimeUnit::Us),
-        ("ms", TimeUnit::Ms),
-        ("s", TimeUnit::S),
-    ];
-    units
-        .iter()
-        .find_map(|(suffix, unit)| Some((text.strip_suffix(suffix)?, *unit)))
-        .unwrap_or((text, TimeUnit::S))
+    for (suffix, unit) in DURATION_UNITS {
+        if let Some(number) = text.strip_suffix(suffix) {
+            return (number, unit);
+        }
+    }
+    (text, TimeUnit::S)
 }

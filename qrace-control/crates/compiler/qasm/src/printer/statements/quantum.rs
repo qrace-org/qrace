@@ -73,10 +73,7 @@ impl Printer {
     /// `keyword a, b;`, or `keyword;` on no operands.
     pub(in crate::printer) fn write_on_operands(&mut self, keyword: &str, operands: &[Operand]) {
         self.write(keyword);
-        for (index, operand) in operands.iter().enumerate() {
-            self.write(if index == 0 { " " } else { ", " });
-            self.write_operand(operand);
-        }
+        self.write_operands(operands);
         self.write(";");
     }
 
@@ -103,6 +100,7 @@ impl Printer {
         self.write(")");
     }
 
+    /// The modifiers of a gate, each with its `@`.
     fn write_modifiers(&mut self, modifiers: &[QuantumGateModifier]) {
         for modifier in modifiers {
             self.write(match modifier.modifier {
@@ -120,6 +118,7 @@ impl Printer {
         }
     }
 
+    /// `measure qubit`, or a call that measures.
     fn write_measurement(&mut self, measure: &Measurement) {
         match measure {
             Measurement::QuantumMeasurement(measurement) => {
@@ -129,11 +128,16 @@ impl Printer {
             Measurement::QuantumCallExpression(call) => {
                 self.write(&call.name.name);
                 self.write_optional_arguments(&call.arguments);
-                for (index, qubit) in call.qubits.iter().enumerate() {
-                    self.write(if index == 0 { " " } else { ", " });
-                    self.write_operand(qubit);
-                }
+                self.write_operands(&call.qubits);
             }
+        }
+    }
+
+    /// The operands of a statement, with a space before the first.
+    fn write_operands(&mut self, operands: &[Operand]) {
+        for (index, operand) in operands.iter().enumerate() {
+            self.write(if index == 0 { " " } else { ", " });
+            self.write_operand(operand);
         }
     }
 }

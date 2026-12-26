@@ -10,15 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Declarations: of variables, constants, inputs and outputs, registers, qubits, subroutines,\nexterns and gates.
+//! Declarations: of variables, constants, inputs and outputs, registers, qubits, subroutines,
+//! externs and gates.
 
 use rfqontrol_error::Result;
 
 use crate::ast::{
-    ClassicalArgument, ClassicalType, ClassicalTypeKind, Expression, ExternArgument, IOKeyword,
-    Identifier, QuantumArgument, StatementKind, SubroutineArgument,
+    AccessControl, ClassicalArgument, ClassicalType, ClassicalTypeKind, Expression, ExternArgument,
+    IOKeyword, Identifier, QuantumArgument, StatementKind, SubroutineArgument,
 };
-use crate::lexer::TokenKind;
+use crate::lexer::{Token, TokenKind};
 use crate::parser::{Base, Parser, get_span};
 
 impl Parser {
@@ -27,11 +28,22 @@ impl Parser {
         let start = self.index;
         let classical_type = self.parse_type()?;
         let identifier = self.parse_identifier("a name for the variable")?;
-        let init_expression = match self.accept(TokenKind::Equals) {
-            true => Some(self.parse_value()?),
-            false => None,
+        let init_expression = if self.accept(TokenKind::Equals) {
+            Some(self.parse_value()?)
+        } else {
+            None
         };
         self.end_statement("a declaration")?;
+        self.check_declaration_place(start, &classical_type)?;
+        Ok(StatementKind::ClassicalDeclaration {
+            classical_type,
+            identifier,
+            init_expression,
+        })
+    }
+
+    /// Refuses a variable in a gate, and an array anywhere but at the top of the program.
+    fn check_declaration_place(&self, start: usize, classical_type: &ClassicalType) -> Result<()> {
         if self.is_in(Base::Gate) {
             return Err(self.get_error(start, "a variable is declared in a gate"));
         }
@@ -42,11 +54,7 @@ impl Parser {
                 "an array is declared in a block; arrays are declared at the top of a program",
             ));
         }
-        Ok(StatementKind::ClassicalDeclaration {
-            classical_type,
-            identifier,
-            init_expression,
-        })
+        Ok(())
     }
 
     /// `const type name = value;`
@@ -72,11 +80,12 @@ impl Parser {
         let identifier = self.parse_identifier("a name for the variable")?;
         self.end_statement("a declaration")?;
         self.check_is_global(start, &format!("an '{}' declaration", keyword.text))?;
+        let io_identifier = match keyword.kind {
+            TokenKind::Input => IOKeyword::Input,
+            _ => IOKeyword::Output,
+        };
         Ok(StatementKind::IODeclaration {
-            io_identifier: match keyword.kind {
-                TokenKind::Input => IOKeyword::Input,
-                _ => IOKeyword::Output,
-            },
+            io_identifier,
             classical_type,
             identifier,
         })
@@ -88,10 +97,7 @@ impl Parser {
         let keyword = self.take();
         let identifier = self.parse_identifier("a name for the register")?;
         let size_start = self.index;
-        let size = match self.kind() {
-            TokenKind::LBracket => Some(self.parse_designator()?),
-            _ => None,
-        };
+        let size = self.parse_optional_designator()?;
         if let Some(size) = &size {
             self.check_size_is_positive(size, size_start, &keyword.text)?;
         }
@@ -114,10 +120,7 @@ impl Parser {
     pub(super) fn parse_qubit_declaration(&mut self) -> Result<StatementKind> {
         let start = self.index;
         self.take();
-        let size = match self.kind() {
-            TokenKind::LBracket => Some(self.parse_designator()?),
-            _ => None,
-        };
+        let size = self.parse_optional_designator()?;
         let qubit = self.parse_identifier("a name for the qubits")?;
         self.end_statement("a declaration")?;
         self.check_is_global(start, "a declaration of qubits")?;
@@ -130,13 +133,7 @@ impl Parser {
         self.take();
         let name = self.parse_identifier("a name for the subroutine")?;
         self.expect(TokenKind::LParen, "'('")?;
-        let mut arguments = Vec::new();
-        while self.kind() != TokenKind::RParen {
-            arguments.push(self.parse_argument()?);
-            if !self.accept(TokenKind::Comma) {
-                break;
-            }
-        }
+        let arguments = self.parse_subroutine_arguments()?;
         self.expect(TokenKind::RParen, "')'")?;
         let return_type = self.parse_return_signature()?;
         self.check_is_global(start, "the definition of a subroutine")?;
@@ -149,49 +146,63 @@ impl Parser {
         })
     }
 
+    /// The arguments between the parentheses of a subroutine.
+    fn parse_subroutine_arguments(&mut self) -> Result<Vec<SubroutineArgument>> {
+        let mut arguments = Vec::new();
+        while self.kind() != TokenKind::RParen {
+            arguments.push(self.parse_argument()?);
+            if !self.accept(TokenKind::Comma) {
+                break;
+            }
+        }
+        Ok(arguments)
+    }
+
     /// An argument in the definition of a subroutine: classical, or qubits.
     pub(super) fn parse_argument(&mut self) -> Result<SubroutineArgument> {
+        match self.kind() {
+            TokenKind::Qubit => self.parse_qubit_argument(),
+            TokenKind::Qreg | TokenKind::Creg => self.parse_register_argument(),
+            _ => self.parse_classical_argument(),
+        }
+    }
+
+    /// `qubit[size] name`
+    fn parse_qubit_argument(&mut self) -> Result<SubroutineArgument> {
         let start = self.index;
-        let (classical_type, access) = match self.kind() {
-            TokenKind::Qubit => {
-                self.take();
-                let size = match self.kind() {
-                    TokenKind::LBracket => Some(self.parse_designator()?),
-                    _ => None,
-                };
-                let name = self.parse_identifier("a name for the argument")?;
-                return Ok(SubroutineArgument::Quantum(QuantumArgument {
-                    span: self.get_span_from(start),
-                    name,
-                    size,
-                }));
-            }
-            TokenKind::Qreg | TokenKind::Creg => {
-                let keyword = self.take();
-                let name = self.parse_identifier("a name for the argument")?;
-                let size = match self.kind() {
-                    TokenKind::LBracket => Some(self.parse_designator()?),
-                    _ => None,
-                };
-                let span = self.get_span_from(start);
-                return Ok(match keyword.kind {
-                    TokenKind::Qreg => {
-                        SubroutineArgument::Quantum(QuantumArgument { span, name, size })
-                    }
-                    _ => SubroutineArgument::Classical(ClassicalArgument {
-                        span,
-                        classical_type: get_bits_of_register(&keyword, size),
-                        name,
-                        access: None,
-                    }),
-                });
-            }
-            TokenKind::Readonly | TokenKind::Mutable => {
-                let (array, access) = self.parse_array_reference_type()?;
-                (array, Some(access))
-            }
-            _ => (self.parse_scalar_type()?, None),
-        };
+        self.take();
+        let size = self.parse_optional_designator()?;
+        let name = self.parse_identifier("a name for the argument")?;
+        Ok(SubroutineArgument::Quantum(QuantumArgument {
+            span: self.get_span_from(start),
+            name,
+            size,
+        }))
+    }
+
+    /// `qreg name[size]` or `creg name[size]`, as OpenQASM 2 has them.
+    fn parse_register_argument(&mut self) -> Result<SubroutineArgument> {
+        let start = self.index;
+        let keyword = self.take();
+        let name = self.parse_identifier("a name for the argument")?;
+        let size = self.parse_optional_designator()?;
+        let span = self.get_span_from(start);
+        if keyword.kind == TokenKind::Qreg {
+            let argument = QuantumArgument { span, name, size };
+            return Ok(SubroutineArgument::Quantum(argument));
+        }
+        Ok(SubroutineArgument::Classical(ClassicalArgument {
+            span,
+            classical_type: get_bits_of_register(&keyword, size),
+            name,
+            access: None,
+        }))
+    }
+
+    /// `type name`
+    fn parse_classical_argument(&mut self) -> Result<SubroutineArgument> {
+        let start = self.index;
+        let (classical_type, access) = self.parse_argument_type()?;
         let name = self.parse_identifier("a name for the argument")?;
         Ok(SubroutineArgument::Classical(ClassicalArgument {
             span: self.get_span_from(start),
@@ -201,12 +212,21 @@ impl Parser {
         }))
     }
 
+    /// The type of a classical argument, and for an array what may be done with it.
+    fn parse_argument_type(&mut self) -> Result<(ClassicalType, Option<AccessControl>)> {
+        if matches!(self.kind(), TokenKind::Readonly | TokenKind::Mutable) {
+            let (array, access) = self.parse_array_reference_type()?;
+            return Ok((array, Some(access)));
+        }
+        Ok((self.parse_scalar_type()?, None))
+    }
+
     /// `-> type`, if it is there.
     pub(super) fn parse_return_signature(&mut self) -> Result<Option<ClassicalType>> {
-        match self.accept(TokenKind::Arrow) {
-            true => Ok(Some(self.parse_scalar_type()?)),
-            false => Ok(None),
+        if !self.accept(TokenKind::Arrow) {
+            return Ok(None);
         }
+        Ok(Some(self.parse_scalar_type()?))
     }
 
     /// `extern name(types) -> type;`
@@ -215,13 +235,7 @@ impl Parser {
         self.take();
         let name = self.parse_identifier("a name for the function")?;
         self.expect(TokenKind::LParen, "'('")?;
-        let mut arguments = Vec::new();
-        while self.kind() != TokenKind::RParen {
-            arguments.push(self.parse_extern_argument()?);
-            if !self.accept(TokenKind::Comma) {
-                break;
-            }
-        }
+        let arguments = self.parse_extern_arguments()?;
         self.expect(TokenKind::RParen, "')'")?;
         let return_type = self.parse_return_signature()?;
         self.end_statement("an 'extern'")?;
@@ -233,23 +247,27 @@ impl Parser {
         })
     }
 
+    /// The types between the parentheses of an `extern`.
+    fn parse_extern_arguments(&mut self) -> Result<Vec<ExternArgument>> {
+        let mut arguments = Vec::new();
+        while self.kind() != TokenKind::RParen {
+            arguments.push(self.parse_extern_argument()?);
+            if !self.accept(TokenKind::Comma) {
+                break;
+            }
+        }
+        Ok(arguments)
+    }
+
     /// The type of an argument of an `extern`.
     pub(super) fn parse_extern_argument(&mut self) -> Result<ExternArgument> {
         let start = self.index;
-        let (classical_type, access) = match self.kind() {
-            TokenKind::Creg => {
-                let keyword = self.take();
-                let size = match self.kind() {
-                    TokenKind::LBracket => Some(self.parse_designator()?),
-                    _ => None,
-                };
-                (get_bits_of_register(&keyword, size), None)
-            }
-            TokenKind::Readonly | TokenKind::Mutable => {
-                let (array, access) = self.parse_array_reference_type()?;
-                (array, Some(access))
-            }
-            _ => (self.parse_scalar_type()?, None),
+        let (classical_type, access) = if self.kind() == TokenKind::Creg {
+            let keyword = self.take();
+            let size = self.parse_optional_designator()?;
+            (get_bits_of_register(&keyword, size), None)
+        } else {
+            self.parse_argument_type()?
         };
         Ok(ExternArgument {
             span: self.get_span_from(start),
@@ -263,13 +281,7 @@ impl Parser {
         let start = self.index;
         self.take();
         let name = self.parse_identifier("a name for the gate")?;
-        let mut arguments = Vec::new();
-        if self.accept(TokenKind::LParen) {
-            if self.kind() != TokenKind::RParen {
-                arguments = self.parse_identifiers("a parameter of the gate")?;
-            }
-            self.expect(TokenKind::RParen, "')'")?;
-        }
+        let arguments = self.parse_gate_parameters()?;
         let qubits = self.parse_identifiers("a qubit of the gate")?;
         self.check_is_global(start, "the definition of a gate")?;
         let body = self.parse_definition_body(Base::Gate)?;
@@ -279,6 +291,18 @@ impl Parser {
             qubits,
             body,
         })
+    }
+
+    /// `(a, b)` if it is there; the names.
+    fn parse_gate_parameters(&mut self) -> Result<Vec<Identifier>> {
+        let mut parameters = Vec::new();
+        if self.accept(TokenKind::LParen) {
+            if self.kind() != TokenKind::RParen {
+                parameters = self.parse_identifiers("a parameter of the gate")?;
+            }
+            self.expect(TokenKind::RParen, "')'")?;
+        }
+        Ok(parameters)
     }
 
     /// One or more names with commas between them. A comma may follow the last.
@@ -302,10 +326,7 @@ impl Parser {
 }
 
 /// The type of `creg name[size]`: bits.
-pub(super) fn get_bits_of_register(
-    keyword: &crate::lexer::Token,
-    size: Option<Expression>,
-) -> ClassicalType {
+pub(super) fn get_bits_of_register(keyword: &Token, size: Option<Expression>) -> ClassicalType {
     let mut span = get_span(keyword, keyword);
     if let Some(size) = &size {
         span.end_line = size.span.end_line;

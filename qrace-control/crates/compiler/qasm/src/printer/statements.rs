@@ -22,6 +22,7 @@ use crate::ast::{Annotation, Statement, StatementKind};
 use crate::operators::get_assignment_text;
 
 impl Printer {
+    /// A statement and its annotations, each on a line of its own.
     pub(super) fn write_statement(&mut self, statement: &Statement) {
         for annotation in &statement.annotations {
             self.write_indent();
@@ -33,6 +34,7 @@ impl Printer {
         self.write("\n");
     }
 
+    /// `@keyword command`
     fn write_annotation(&mut self, annotation: &Annotation) {
         self.write("@");
         self.write(&annotation.keyword);
@@ -42,6 +44,7 @@ impl Printer {
         }
     }
 
+    /// The statement itself, without annotations, indent or line break.
     fn write_statement_kind(&mut self, kind: &StatementKind) {
         match kind {
             StatementKind::Pragma { command } => self.write(&format!("pragma {command}")),
@@ -186,10 +189,7 @@ impl Printer {
 
     /// `include "file";` or `defcalgrammar "name";`
     fn write_named_text(&mut self, keyword: &str, text: &str) {
-        let quote = match text.contains('"') {
-            true => '\'',
-            false => '"',
-        };
+        let quote = if text.contains('"') { '\'' } else { '"' };
         self.write(&format!("{keyword} {quote}{text}{quote};"));
     }
 }

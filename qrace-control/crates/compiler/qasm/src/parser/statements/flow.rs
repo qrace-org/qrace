@@ -14,7 +14,7 @@
 
 use rfqontrol_error::Result;
 
-use crate::ast::{CompoundStatement, Expression, SetDeclaration, StatementKind};
+use crate::ast::{CompoundStatement, Expression, RangeDefinition, SetDeclaration, StatementKind};
 use crate::lexer::TokenKind;
 use crate::parser::{Base, Parser};
 
@@ -40,9 +40,10 @@ impl Parser {
         self.take();
         let condition = self.parse_condition("if")?;
         let if_block = self.parse_body(false)?;
-        let else_block = match self.accept(TokenKind::Else) {
-            true => self.parse_body(false)?,
-            false => Vec::new(),
+        let else_block = if self.accept(TokenKind::Else) {
+            self.parse_body(false)?
+        } else {
+            Vec::new()
         };
         Ok(StatementKind::BranchingStatement {
             condition,
@@ -76,21 +77,7 @@ impl Parser {
         let classical_type = self.parse_scalar_type()?;
         let identifier = self.parse_identifier("a name for the loop's variable")?;
         self.expect(TokenKind::In, "'in'")?;
-        let set_declaration = match self.kind() {
-            TokenKind::LBrace => SetDeclaration::DiscreteSet(self.parse_discrete_set()?),
-            TokenKind::LBracket => {
-                self.take();
-                let start = self.index;
-                let first = match self.kind() {
-                    TokenKind::Colon => None,
-                    _ => Some(self.parse_expression()?),
-                };
-                let range = self.parse_range(start, first)?;
-                self.expect(TokenKind::RBracket, "']'")?;
-                SetDeclaration::RangeDefinition(range)
-            }
-            _ => SetDeclaration::Expression(self.parse_expression()?),
-        };
+        let set_declaration = self.parse_set_declaration()?;
         let block = self.parse_body(true)?;
         Ok(StatementKind::ForInLoop {
             classical_type,
@@ -98,6 +85,28 @@ impl Parser {
             set_declaration,
             block,
         })
+    }
+
+    /// What a `for` loop runs over: `{a, b}`, `[start:end]` or an expression.
+    fn parse_set_declaration(&mut self) -> Result<SetDeclaration> {
+        Ok(match self.kind() {
+            TokenKind::LBrace => SetDeclaration::DiscreteSet(self.parse_discrete_set()?),
+            TokenKind::LBracket => SetDeclaration::RangeDefinition(self.parse_bracketed_range()?),
+            _ => SetDeclaration::Expression(self.parse_expression()?),
+        })
+    }
+
+    /// `[start:end]` or `[start:step:end]`. The range's span leaves the brackets out.
+    fn parse_bracketed_range(&mut self) -> Result<RangeDefinition> {
+        self.take();
+        let start = self.index;
+        let first = match self.kind() {
+            TokenKind::Colon => None,
+            _ => Some(self.parse_expression()?),
+        };
+        let range = self.parse_range(start, first)?;
+        self.expect(TokenKind::RBracket, "']'")?;
+        Ok(range)
     }
 
     /// `switch (target) { case values { statements } default { statements } }`
@@ -116,7 +125,8 @@ impl Parser {
                 TokenKind::Case => {
                     self.take();
                     let values = self.parse_expressions()?;
-                    cases.push((values, self.parse_compound_statement()?));
+                    let body = self.parse_compound_statement()?;
+                    cases.push((values, body));
                 }
                 TokenKind::Default if default.is_some() => {
                     return Err(self.get_error(start, "a second 'default'"));
@@ -152,12 +162,12 @@ impl Parser {
     /// `break;` or `continue;`
     pub(super) fn parse_loop_exit(&mut self) -> Result<StatementKind> {
         let start = self.index;
-        let token = self.take();
-        self.end_statement(&format!("'{}'", token.text))?;
+        let keyword = self.take();
+        self.end_statement(&format!("'{}'", keyword.text))?;
         if !self.is_in_loop() {
-            return Err(self.get_error(start, &format!("'{}' outside a loop", token.text)));
+            return Err(self.get_error(start, &format!("'{}' outside a loop", keyword.text)));
         }
-        Ok(match token.kind {
+        Ok(match keyword.kind {
             TokenKind::Break => StatementKind::BreakStatement,
             _ => StatementKind::ContinueStatement,
         })

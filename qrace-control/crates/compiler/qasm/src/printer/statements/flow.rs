@@ -33,6 +33,7 @@ impl Printer {
         }
     }
 
+    /// `while (condition) { ... }`
     pub(super) fn write_while(&mut self, condition: &Expression, block: &[Statement]) {
         self.write_condition("while", condition);
         self.write_block(block);
@@ -91,6 +92,7 @@ impl Printer {
         self.write("}");
     }
 
+    /// `return;` or `return value;`
     pub(super) fn write_return(&mut self, value: Option<&Value>) {
         self.write("return");
         if let Some(value) = value {

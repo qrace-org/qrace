@@ -28,6 +28,8 @@ use crate::lexer::{Token, TokenKind, get_error_at, get_shown_position, get_token
 /// tree after it, within a small stack: a wrapper may call from a thread with 512 KiB, and at
 /// this depth a release build parses and writes a tree in under 200 KiB.
 const MAX_DEPTH: usize = 64;
+/// The most characters of a token that an error quotes.
+const LONGEST_QUOTE: usize = 24;
 
 /// Parses the text of an OpenQASM 3 program.
 ///
@@ -45,6 +47,7 @@ pub fn parse(text: &str) -> Result<Program> {
     parser.parse_program()
 }
 
+/// The tokens of a program, and where in them and in the tree the parser is.
 struct Parser {
     /// The last token is the end of the program.
     tokens: Vec<Token>,
@@ -66,6 +69,7 @@ struct Context {
     loops: usize,
 }
 
+/// What kind of thing a context is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Base {
     Program,
@@ -94,20 +98,24 @@ impl Parser {
         while self.kind() != TokenKind::Eof {
             statements.push(self.parse_statement_or_scope()?);
         }
-        let span = match self.index {
-            0 => Span {
-                start_line: 1,
-                start_column: 0,
-                end_line: 1,
-                end_column: 0,
-            },
-            _ => self.get_span_from(0),
-        };
         Ok(Program {
-            span,
+            span: self.get_program_span(),
             statements,
             version,
         })
+    }
+
+    /// From the first token to the last. A program without any is an empty span at its start.
+    fn get_program_span(&self) -> Span {
+        if self.index > 0 {
+            return self.get_span_from(0);
+        }
+        Span {
+            start_line: 1,
+            start_column: 0,
+            end_line: 1,
+            end_column: 0,
+        }
     }
 
     /// `OPENQASM 3.0;`, which only the start of a program can have.
@@ -117,11 +125,7 @@ impl Parser {
         }
         let version = self.expect(TokenKind::VersionSpecifier, "a version")?;
         self.expect(TokenKind::Semicolon, "';' after the version")?;
-        let mut parts = version.text.split('.').map(str::parse::<u32>);
-        let is_supported = parts.next() == Some(Ok(3))
-            && matches!(parts.next(), None | Some(Ok(0 | 1)))
-            && parts.next().is_none();
-        if !is_supported {
+        if !is_supported_version(&version.text) {
             return Err(Error::at(
                 ErrorKind::Unsupported,
                 get_shown_position(version.start),
@@ -134,6 +138,7 @@ impl Parser {
         Ok(Some(version.text))
     }
 
+    /// The kind of the token the parser is at.
     fn kind(&self) -> TokenKind {
         self.tokens[self.index].kind
     }
@@ -170,12 +175,10 @@ impl Parser {
         Ok(self.take())
     }
 
+    /// Takes a name. `what` names it in the error if something else is there.
     fn parse_identifier(&mut self, what: &str) -> Result<Identifier> {
         let token = self.expect(TokenKind::Identifier, what)?;
-        Ok(Identifier {
-            span: get_span(&token, &token),
-            name: token.text,
-        })
+        Ok(get_identifier(token))
     }
 
     /// The span from the token at `start` to the last one taken.
@@ -187,14 +190,20 @@ impl Parser {
     /// An error that says what was expected where this token is.
     fn get_unexpected(&self, what: &str) -> Error {
         let token = &self.tokens[self.index];
-        let found = match token.kind {
-            TokenKind::Eof => self.end.to_owned(),
-            _ if token.text.chars().count() > 24 => {
-                format!("'{}...'", token.text.chars().take(24).collect::<String>())
-            }
-            _ => format!("'{}'", token.text),
-        };
+        let found = self.quote_token(token);
         get_error_at(token.start, &format!("expected {what}, found {found}"))
+    }
+
+    /// A token as an error names it: in quotes, cut short if it is long.
+    fn quote_token(&self, token: &Token) -> String {
+        if token.kind == TokenKind::Eof {
+            return self.end.to_owned();
+        }
+        if token.text.chars().count() > LONGEST_QUOTE {
+            let start: String = token.text.chars().take(LONGEST_QUOTE).collect();
+            return format!("'{start}...'");
+        }
+        format!("'{}'", token.text)
     }
 
     /// An error at the start of the token at `index`.
@@ -208,6 +217,7 @@ impl Parser {
         self.check_depth(0)
     }
 
+    /// Comes back out of what [`Self::enter`] went into.
     fn leave(&mut self) {
         self.depth -= 1;
     }
@@ -224,6 +234,8 @@ impl Parser {
         Ok(())
     }
 
+    /// The innermost context, to change.
+    // `&mut Context` lends the context itself rather than a copy of it.
     fn get_context(&mut self) -> &mut Context {
         self.contexts
             .last_mut()
@@ -237,10 +249,11 @@ impl Parser {
 
     /// Refuses what the grammar of OpenPulse leaves out of the body of a calibration.
     fn check_is_for_calibration(&self) -> Result<()> {
-        if !matches!(
+        let is_calibration = matches!(
             self.contexts[0].base,
             Base::Calibration | Base::CalibrationDefinition
-        ) {
+        );
+        if !is_calibration {
             return Ok(());
         }
         let is_refused = match self.kind() {
@@ -252,18 +265,20 @@ impl Parser {
             }
             _ => false,
         };
-        match is_refused {
-            true => Err(self.get_unexpected("a statement of a calibration")),
-            false => Ok(()),
+        if is_refused {
+            return Err(self.get_unexpected("a statement of a calibration"));
         }
+        Ok(())
     }
 
+    /// Whether the innermost context is of this kind.
     fn is_in(&self, base: Base) -> bool {
         self.contexts
             .last()
             .is_some_and(|context| context.base == base)
     }
 
+    /// Whether a loop is around, inside the innermost context.
     fn is_in_loop(&self) -> bool {
         self.contexts
             .last()
@@ -290,6 +305,23 @@ impl Parser {
     }
 }
 
+/// Whether the parser reads this version of OpenQASM: 3, 3.0 or 3.1.
+fn is_supported_version(version: &str) -> bool {
+    let mut parts = version.split('.').map(str::parse::<u32>);
+    let major = parts.next();
+    let minor = parts.next();
+    major == Some(Ok(3)) && matches!(minor, None | Some(Ok(0 | 1))) && parts.next().is_none()
+}
+
+/// The name that a token is.
+fn get_identifier(token: Token) -> Identifier {
+    Identifier {
+        span: get_span(&token, &token),
+        name: token.text,
+    }
+}
+
+/// The span from the start of one token to the end of another.
 fn get_span(first: &Token, last: &Token) -> Span {
     Span {
         start_line: first.start.line,
@@ -304,6 +336,7 @@ fn get_joined_span(first: Span, last: Span) -> Span {
     Span {
         end_line: last.end_line,
         end_column: last.end_column,
+        // The other fields are those of `first`.
         ..first
     }
 }

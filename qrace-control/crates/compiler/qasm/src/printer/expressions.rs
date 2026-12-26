@@ -27,6 +27,7 @@ const PRIMARY: u8 = u8::MAX;
 const LARGEST_WHOLE_DURATION: f64 = 1e15;
 
 impl Printer {
+    /// An expression, with the parentheses it needs inside it.
     pub(super) fn write_expression(&mut self, expression: &Expression) {
         match &expression.kind {
             ExpressionKind::Identifier { name } => self.write(name),
@@ -143,24 +144,15 @@ impl Printer {
         }
     }
 
+    /// A sign or a negation, and what it acts on.
     fn write_unary(&mut self, op: UnaryOperator, operand: &Expression) {
         self.write(get_unary_text(op));
         self.write_operand_expression(operand, UNARY_PRECEDENCE);
     }
 
+    /// Two operands with an operator between them.
     fn write_binary(&mut self, op: BinaryOperator, lhs: &Expression, rhs: &Expression) {
-        let precedence = get_precedence(op);
-        // `(a - b) - c` is read without its parentheses and `a - (b - c)` is not; for `**`
-        // it is the other way round.
-        let (lhs_minimum, mut rhs_minimum) = match is_right_associative(op) {
-            true => (precedence + 1, precedence),
-            false => (precedence, precedence + 1),
-        };
-        // A sign after an operator is read as part of what follows it: `a ** -b`.
-        if matches!(rhs.kind, ExpressionKind::UnaryExpression { .. }) {
-            rhs_minimum = 0;
-        }
-
+        let (lhs_minimum, rhs_minimum) = get_operand_minimums(op, rhs);
         self.write_operand_expression(lhs, lhs_minimum);
         self.write(" ");
         self.write(get_binary_text(op));
@@ -181,6 +173,24 @@ impl Printer {
     }
 }
 
+/// How tightly the left and the right operand of `op` must bind to be written without
+/// parentheses.
+fn get_operand_minimums(op: BinaryOperator, rhs: &Expression) -> (u8, u8) {
+    let precedence = get_precedence(op);
+    // `(a - b) - c` is read without its parentheses and `a - (b - c)` is not; for `**` it is
+    // the other way round.
+    let (lhs_minimum, rhs_minimum) = if is_right_associative(op) {
+        (precedence + 1, precedence)
+    } else {
+        (precedence, precedence + 1)
+    };
+    // A sign after an operator is read as part of what follows it: `a ** -b`.
+    if matches!(rhs.kind, ExpressionKind::UnaryExpression { .. }) {
+        return (lhs_minimum, 0);
+    }
+    (lhs_minimum, rhs_minimum)
+}
+
 /// How tightly an expression holds together where another acts on it.
 fn get_binding(expression: &Expression) -> u8 {
     match &expression.kind {
@@ -190,6 +200,7 @@ fn get_binding(expression: &Expression) -> u8 {
     }
 }
 
+/// A duration as a program writes it: `10ns`.
 fn get_duration_text(value: f64, unit: TimeUnit) -> String {
     let unit = match unit {
         TimeUnit::Dt => "dt",
@@ -199,8 +210,10 @@ fn get_duration_text(value: f64, unit: TimeUnit) -> String {
         TimeUnit::S => "s",
     };
     let is_whole = value.fract() == 0.0 && value.abs() < LARGEST_WHOLE_DURATION;
-    match is_whole {
-        true => format!("{value:.0}{unit}"),
-        false => format!("{value:?}{unit}"),
+    if is_whole {
+        format!("{value:.0}{unit}")
+    } else {
+        // `{:?}` writes a float with all the digits it takes to read it back.
+        format!("{value:?}{unit}")
     }
 }

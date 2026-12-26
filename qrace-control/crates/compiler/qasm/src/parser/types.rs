@@ -50,23 +50,24 @@ impl Parser {
         }
     }
 
+    /// A type that is no array.
     pub(super) fn parse_scalar_type(&mut self) -> Result<ClassicalType> {
         let start = self.index;
         let kind = match self.take().kind {
             TokenKind::Bit => ClassicalTypeKind::BitType {
-                size: self.parse_size("")?,
+                size: self.parse_size(None)?,
             },
             TokenKind::Int => ClassicalTypeKind::IntType {
-                size: self.parse_size("int")?,
+                size: self.parse_size(Some("int"))?,
             },
             TokenKind::Uint => ClassicalTypeKind::UintType {
-                size: self.parse_size("uint")?,
+                size: self.parse_size(Some("uint"))?,
             },
             TokenKind::Angle => ClassicalTypeKind::AngleType {
-                size: self.parse_size("angle")?,
+                size: self.parse_size(Some("angle"))?,
             },
             TokenKind::Float => ClassicalTypeKind::FloatType {
-                size: self.parse_size("")?,
+                size: self.parse_size(None)?,
             },
             TokenKind::Bool => ClassicalTypeKind::BoolType,
             TokenKind::Duration => ClassicalTypeKind::DurationType,
@@ -78,6 +79,7 @@ impl Parser {
                 base_type: self.parse_complex_base()?,
             },
             _ => {
+                // Step back, for the error to name the token that was taken.
                 self.index = start;
                 return Err(self.get_unexpected("a type"));
             }
@@ -88,16 +90,16 @@ impl Parser {
         })
     }
 
-    /// The size in brackets after a type, if there is one. A type named in `positive` is
+    /// The size in brackets after a type, if there is one. A type named by `positive_name` is
     /// refused a size of zero or less, as the reference refuses it.
-    fn parse_size(&mut self, positive: &str) -> Result<Option<Box<Expression>>> {
+    fn parse_size(&mut self, positive_name: Option<&str>) -> Result<Option<Box<Expression>>> {
         if self.kind() != TokenKind::LBracket {
             return Ok(None);
         }
         let start = self.index;
         let size = self.parse_designator()?;
-        if !positive.is_empty() {
-            self.check_size_is_positive(&size, start, positive)?;
+        if let Some(name) = positive_name {
+            self.check_size_is_positive(&size, start, name)?;
         }
         Ok(Some(Box::new(size)))
     }
@@ -124,6 +126,21 @@ impl Parser {
         let start = self.index;
         self.take();
         self.expect(TokenKind::LBracket, "'[' after 'array'")?;
+        let base = self.parse_element_type()?;
+        self.expect(TokenKind::Comma, "',' and the size of the array")?;
+        let dimensions = self.parse_dimensions()?;
+        self.expect(TokenKind::RBracket, "']'")?;
+        Ok(ClassicalType {
+            span: self.get_span_from(start),
+            kind: ClassicalTypeKind::ArrayType {
+                base_type: Box::new(base),
+                dimensions,
+            },
+        })
+    }
+
+    /// The type of the values of an array.
+    fn parse_element_type(&mut self) -> Result<ClassicalType> {
         let base_start = self.index;
         let base = self.parse_scalar_type()?;
         if matches!(base.kind, ClassicalTypeKind::StretchType) {
@@ -140,7 +157,11 @@ impl Parser {
                 "an array cannot hold ports, frames or waveforms",
             ));
         }
-        self.expect(TokenKind::Comma, "',' and the size of the array")?;
+        Ok(base)
+    }
+
+    /// The sizes of an array, one for each of its dimensions.
+    fn parse_dimensions(&mut self) -> Result<Vec<Expression>> {
         let mut dimensions = Vec::new();
         loop {
             let dimension_start = self.index;
@@ -153,14 +174,7 @@ impl Parser {
                 break;
             }
         }
-        self.expect(TokenKind::RBracket, "']'")?;
-        Ok(ClassicalType {
-            span: self.get_span_from(start),
-            kind: ClassicalTypeKind::ArrayType {
-                base_type: Box::new(base),
-                dimensions,
-            },
-        })
+        Ok(dimensions)
     }
 
     /// `readonly array[type, size, ...]` or `mutable array[type, #dim = count]`, the type of an
@@ -200,6 +214,14 @@ impl Parser {
         self.expect(TokenKind::RBracket, "']'")?;
         expression.span = self.get_span_from(start);
         Ok(expression)
+    }
+
+    /// [`Self::parse_designator`], if a `[` is here.
+    pub(super) fn parse_optional_designator(&mut self) -> Result<Option<Expression>> {
+        if self.kind() != TokenKind::LBracket {
+            return Ok(None);
+        }
+        Ok(Some(self.parse_designator()?))
     }
 
     /// Refuses a size that is written as zero or with a sign. `start` is where the size is.

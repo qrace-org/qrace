@@ -44,6 +44,7 @@ pub(crate) fn is_right_associative(op: BinaryOperator) -> bool {
     op == BinaryOperator::Power
 }
 
+/// The operator as a program writes it.
 pub(crate) fn get_binary_text(op: BinaryOperator) -> &'static str {
     match op {
         BinaryOperator::Greater => ">",
@@ -68,6 +69,7 @@ pub(crate) fn get_binary_text(op: BinaryOperator) -> &'static str {
     }
 }
 
+/// The sign or negation as a program writes it.
 pub(crate) fn get_unary_text(op: UnaryOperator) -> &'static str {
     match op {
         UnaryOperator::BitNot => "~",
@@ -76,6 +78,7 @@ pub(crate) fn get_unary_text(op: UnaryOperator) -> &'static str {
     }
 }
 
+/// The assignment operator as a program writes it.
 pub(crate) fn get_assignment_text(op: AssignmentOperator) -> &'static str {
     match op {
         AssignmentOperator::Assign => "=",

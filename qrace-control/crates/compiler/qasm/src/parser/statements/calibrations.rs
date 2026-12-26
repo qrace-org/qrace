@@ -15,9 +15,9 @@
 use rfqontrol_error::Result;
 
 use crate::ast::{CalibrationArgument, Identifier, Statement, StatementKind, SubroutineArgument};
-use crate::lexer::TokenKind;
+use crate::lexer::{Token, TokenKind, get_calibration_tokens};
 use crate::parser::types::is_type_start;
-use crate::parser::{Base, Context, Parser, get_span};
+use crate::parser::{Base, Context, Parser, get_identifier};
 
 impl Parser {
     /// `cal { body }`
@@ -34,75 +34,39 @@ impl Parser {
         let mut statements = Vec::new();
         if self.kind() == TokenKind::CalibrationBlock {
             let block = self.take();
-            let mut body = Parser {
-                tokens: crate::lexer::get_calibration_tokens(&block.text, block.start)?,
-                index: 0,
-                contexts: vec![Context::new(base)],
-                depth: self.depth,
-                end: "the end of the calibration",
-                is_pulse: true,
-            };
-            while body.kind() != TokenKind::Eof {
-                if body.kind() == TokenKind::LBrace {
-                    return Err(body.get_unexpected("a statement of a calibration"));
-                }
-                statements.push(body.parse_statement()?);
-            }
+            statements = self.parse_calibration_block(&block, base)?;
         }
         self.expect(TokenKind::RBrace, "'}'")?;
+        Ok(statements)
+    }
+
+    /// The statements of a body kept as written, read by a parser of its own.
+    fn parse_calibration_block(&self, block: &Token, base: Base) -> Result<Vec<Statement>> {
+        let mut body = Parser {
+            tokens: get_calibration_tokens(&block.text, block.start)?,
+            index: 0,
+            contexts: vec![Context::new(base)],
+            // The depth carries on, for the limit to count what is around the body too.
+            depth: self.depth,
+            end: "the end of the calibration",
+            is_pulse: true,
+        };
+        let mut statements = Vec::new();
+        while body.kind() != TokenKind::Eof {
+            if body.kind() == TokenKind::LBrace {
+                return Err(body.get_unexpected("a statement of a calibration"));
+            }
+            statements.push(body.parse_statement()?);
+        }
         Ok(statements)
     }
 
     /// `defcal name(arguments) qubits -> type { body }`
     pub(super) fn parse_calibration_definition(&mut self) -> Result<StatementKind> {
         self.take();
-        let is_name = matches!(
-            self.kind(),
-            TokenKind::Identifier | TokenKind::Measure | TokenKind::Reset | TokenKind::Delay
-        );
-        if !is_name {
-            return Err(self.get_unexpected("the name of what the 'defcal' defines"));
-        }
-        let token = self.take();
-        let name = Identifier {
-            span: get_span(&token, &token),
-            name: token.text,
-        };
-
-        let mut arguments = Vec::new();
-        if self.accept(TokenKind::LParen) {
-            while self.kind() != TokenKind::RParen {
-                arguments.push(self.parse_calibration_argument()?);
-                if !self.accept(TokenKind::Comma) {
-                    break;
-                }
-            }
-            self.expect(TokenKind::RParen, "')'")?;
-        }
-
-        let mut qubits = Vec::new();
-        loop {
-            if !matches!(
-                self.kind(),
-                TokenKind::Identifier | TokenKind::HardwareQubit
-            ) {
-                return Err(self.get_unexpected("a qubit the 'defcal' is for"));
-            }
-            let token = self.take();
-            qubits.push(Identifier {
-                span: get_span(&token, &token),
-                name: token.text,
-            });
-            let is_more = self.accept(TokenKind::Comma)
-                && matches!(
-                    self.kind(),
-                    TokenKind::Identifier | TokenKind::HardwareQubit
-                );
-            if !is_more {
-                break;
-            }
-        }
-
+        let name = self.parse_calibration_name()?;
+        let arguments = self.parse_calibration_arguments()?;
+        let qubits = self.parse_calibration_qubits()?;
         let return_type = self.parse_return_signature()?;
         self.expect(TokenKind::LBrace, "'{' and the body of the 'defcal'")?;
         let body = self.parse_calibration_body(Base::CalibrationDefinition)?;
@@ -113,6 +77,48 @@ impl Parser {
             return_type,
             body,
         })
+    }
+
+    /// The name of a `defcal`, which may be `measure`, `reset` or `delay`.
+    fn parse_calibration_name(&mut self) -> Result<Identifier> {
+        let is_name = matches!(
+            self.kind(),
+            TokenKind::Identifier | TokenKind::Measure | TokenKind::Reset | TokenKind::Delay
+        );
+        if !is_name {
+            return Err(self.get_unexpected("the name of what the 'defcal' defines"));
+        }
+        Ok(get_identifier(self.take()))
+    }
+
+    /// `(a, b)` of a `defcal`, if it is there; its arguments.
+    fn parse_calibration_arguments(&mut self) -> Result<Vec<CalibrationArgument>> {
+        let mut arguments = Vec::new();
+        if self.accept(TokenKind::LParen) {
+            while self.kind() != TokenKind::RParen {
+                arguments.push(self.parse_calibration_argument()?);
+                if !self.accept(TokenKind::Comma) {
+                    break;
+                }
+            }
+            self.expect(TokenKind::RParen, "')'")?;
+        }
+        Ok(arguments)
+    }
+
+    /// The one or more qubits of a `defcal`. A comma may follow the last.
+    fn parse_calibration_qubits(&mut self) -> Result<Vec<Identifier>> {
+        let mut qubits = Vec::new();
+        loop {
+            if !self.is_operand_start() {
+                return Err(self.get_unexpected("a qubit the 'defcal' is for"));
+            }
+            qubits.push(get_identifier(self.take()));
+            let is_more = self.accept(TokenKind::Comma) && self.is_operand_start();
+            if !is_more {
+                return Ok(qubits);
+            }
+        }
     }
 
     /// An argument of a `defcal`: a parameter with its type, or a value.

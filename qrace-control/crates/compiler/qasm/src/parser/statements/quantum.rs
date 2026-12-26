@@ -10,16 +10,17 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Quantum statements: gate calls and their modifiers, measurements, resets, delays and their\noperands.
+//! Quantum statements: gate calls and their modifiers, measurements, resets, delays and their
+//! operands.
 
 use rfqontrol_error::Result;
 
 use crate::ast::{
-    GateModifierName, Identifier, IndexedIdentifier, Measurement, Operand, QuantumCallExpression,
+    Expression, GateModifierName, IndexedIdentifier, Measurement, Operand, QuantumCallExpression,
     QuantumGateModifier, QuantumMeasurement, StatementKind, Value,
 };
 use crate::lexer::TokenKind;
-use crate::parser::{Base, Parser, get_span};
+use crate::parser::{Base, Parser, get_identifier};
 
 impl Parser {
     /// `delay[duration] qubits;`
@@ -52,9 +53,10 @@ impl Parser {
     /// `measure qubit;` or `measure qubit -> bit;`
     pub(super) fn parse_measure_statement(&mut self) -> Result<StatementKind> {
         let measure = Measurement::QuantumMeasurement(self.parse_measurement()?);
-        let target = match self.accept(TokenKind::Arrow) {
-            true => Some(self.parse_indexed_identifier()?),
-            false => None,
+        let target = if self.accept(TokenKind::Arrow) {
+            Some(self.parse_indexed_identifier()?)
+        } else {
+            None
         };
         self.end_statement("a measurement")?;
         Ok(StatementKind::QuantumMeasurementStatement { measure, target })
@@ -92,6 +94,7 @@ impl Parser {
         })
     }
 
+    /// Refuses a call that measures in the body of a gate. `start` is where it is.
     pub(super) fn check_measures_outside_a_gate(&self, start: usize) -> Result<()> {
         if self.is_in(Base::Gate) {
             return Err(self.get_error(start, "a call that measures, in a gate"));
@@ -119,26 +122,13 @@ impl Parser {
         let start = self.index;
         let modifiers = self.parse_modifiers()?;
         if self.accept(TokenKind::Gphase) {
-            let mut arguments = self.parse_optional_arguments()?;
-            let qubits = self.parse_optional_operands()?;
-            self.end_statement("a 'gphase'")?;
-            if arguments.len() != 1 {
-                return Err(self.get_error(start, "'gphase' takes one argument, the phase"));
-            }
-            return Ok(StatementKind::QuantumPhase {
-                modifiers,
-                argument: arguments.remove(0),
-                qubits,
-            });
+            return self.parse_phase(start, modifiers);
         }
 
         let name_start = self.index;
         let name = self.parse_identifier("the name of a gate")?;
         let arguments = self.parse_optional_arguments()?;
-        let duration = match self.kind() {
-            TokenKind::LBracket => Some(self.parse_designator()?),
-            _ => None,
-        };
+        let duration = self.parse_optional_designator()?;
         if !self.is_operand_start() {
             return Err(self.get_unexpected(&format!("the qubits '{}' acts on", name.name)));
         }
@@ -157,16 +147,45 @@ impl Parser {
         if !modifiers.is_empty() || duration.is_some() {
             return Err(self.get_unexpected("';' after a gate"));
         }
-        let measure = Measurement::QuantumCallExpression(QuantumCallExpression {
+        let call = QuantumCallExpression {
             span: self.get_span_from(name_start),
             name,
             arguments,
             qubits,
-        });
+        };
+        self.parse_call_target(start, call)
+    }
+
+    /// `(angle) qubits;` after `gphase`. `start` is where the statement is.
+    fn parse_phase(
+        &mut self,
+        start: usize,
+        modifiers: Vec<QuantumGateModifier>,
+    ) -> Result<StatementKind> {
+        let mut arguments = self.parse_optional_arguments()?;
+        let qubits = self.parse_optional_operands()?;
+        self.end_statement("a 'gphase'")?;
+        if arguments.len() != 1 {
+            return Err(self.get_error(start, "'gphase' takes one argument, the phase"));
+        }
+        Ok(StatementKind::QuantumPhase {
+            modifiers,
+            argument: arguments.remove(0),
+            qubits,
+        })
+    }
+
+    /// `-> target;` after a call that measures. `start` is where the statement is.
+    fn parse_call_target(
+        &mut self,
+        start: usize,
+        call: QuantumCallExpression,
+    ) -> Result<StatementKind> {
         self.take();
         let target = Some(self.parse_indexed_identifier()?);
         self.end_statement("a measurement")?;
         self.check_measures_outside_a_gate(start)?;
+        let measure = Measurement::QuantumCallExpression(call);
         Ok(StatementKind::QuantumMeasurementStatement { measure, target })
     }
 
@@ -183,20 +202,7 @@ impl Parser {
                 _ => return Ok(modifiers),
             };
             let keyword = self.take().text;
-            let takes_argument = match modifier {
-                GateModifierName::Inv => false,
-                GateModifierName::Pow => true,
-                _ => self.kind() == TokenKind::LParen,
-            };
-            let argument = match takes_argument {
-                true => {
-                    self.expect(TokenKind::LParen, &format!("'(' after '{keyword}'"))?;
-                    let argument = self.parse_expression()?;
-                    self.expect(TokenKind::RParen, "')'")?;
-                    Some(argument)
-                }
-                false => None,
-            };
+            let argument = self.parse_modifier_argument(modifier, &keyword)?;
             self.expect(TokenKind::At, &format!("'@' after '{keyword}'"))?;
             modifiers.push(QuantumGateModifier {
                 span: self.get_span_from(start),
@@ -206,6 +212,28 @@ impl Parser {
         }
     }
 
+    /// `(argument)` of a modifier: `pow` needs one, `inv` takes none, and the others may
+    /// have one.
+    fn parse_modifier_argument(
+        &mut self,
+        modifier: GateModifierName,
+        keyword: &str,
+    ) -> Result<Option<Expression>> {
+        let takes_argument = match modifier {
+            GateModifierName::Inv => false,
+            GateModifierName::Pow => true,
+            _ => self.kind() == TokenKind::LParen,
+        };
+        if !takes_argument {
+            return Ok(None);
+        }
+        self.expect(TokenKind::LParen, &format!("'(' after '{keyword}'"))?;
+        let argument = self.parse_expression()?;
+        self.expect(TokenKind::RParen, "')'")?;
+        Ok(Some(argument))
+    }
+
+    /// Whether a qubit or a register can start here.
     pub(super) fn is_operand_start(&self) -> bool {
         matches!(
             self.kind(),
@@ -225,11 +253,12 @@ impl Parser {
         Ok(operands)
     }
 
+    /// [`Self::parse_operands`], or none if no qubit starts here.
     pub(super) fn parse_optional_operands(&mut self) -> Result<Vec<Operand>> {
-        match self.is_operand_start() {
-            true => self.parse_operands(),
-            false => Ok(Vec::new()),
+        if !self.is_operand_start() {
+            return Ok(Vec::new());
         }
+        self.parse_operands()
     }
 
     /// A qubit or a register of them: `q`, `q[0]` or `$0`.
@@ -238,10 +267,7 @@ impl Parser {
             return self.parse_indexed_identifier();
         }
         let token = self.take();
-        Ok(Operand::Identifier(Identifier {
-            span: get_span(&token, &token),
-            name: token.text,
-        }))
+        Ok(Operand::Identifier(get_identifier(token)))
     }
 
     /// A name, with its indices if it has any.

@@ -18,6 +18,7 @@
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
+/// What a token is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TokenKind {
     Openqasm,
@@ -136,6 +137,7 @@ pub(crate) struct Position {
     pub column: u32,
 }
 
+/// A word, number or sign of a program, and where it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Token {
     pub kind: TokenKind,
@@ -305,21 +307,32 @@ pub(crate) fn get_tokens(text: &str) -> Result<Vec<Token>> {
 pub fn get_highest_hardware_qubit(text: &str) -> Result<Option<u64>> {
     let mut highest = None;
     for token in get_tokens(text)? {
-        match token.kind {
-            TokenKind::HardwareQubit => highest = highest.max(Some(get_qubit_number(&token))),
-            TokenKind::CalibrationBlock => {
-                for inner in get_calibration_tokens(&token.text, token.start)? {
-                    if inner.kind == TokenKind::HardwareQubit {
-                        highest = highest.max(Some(get_qubit_number(&inner)));
-                    }
-                }
-            }
-            _ => {}
-        }
+        let number = match token.kind {
+            TokenKind::HardwareQubit => Some(get_qubit_number(&token)),
+            TokenKind::CalibrationBlock => get_highest_in_calibration(&token)?,
+            _ => None,
+        };
+        // `None` counts as lower than any number, so a token without one changes nothing.
+        highest = highest.max(number);
     }
     Ok(highest)
 }
 
+/// The tokens of the body of a calibration, which starts at `start` in its program.
+pub(crate) fn get_calibration_tokens(text: &str, start: Position) -> Result<Vec<Token>> {
+    read_tokens(text, start, true)
+}
+
+/// The highest number of a hardware qubit in the body of a calibration.
+fn get_highest_in_calibration(block: &Token) -> Result<Option<u64>> {
+    let tokens = get_calibration_tokens(&block.text, block.start)?;
+    let qubits = tokens
+        .iter()
+        .filter(|token| token.kind == TokenKind::HardwareQubit);
+    Ok(qubits.map(get_qubit_number).max())
+}
+
+/// The `i` of the token `$i`.
 fn get_qubit_number(token: &Token) -> u64 {
     token
         .text
@@ -328,11 +341,7 @@ fn get_qubit_number(token: &Token) -> u64 {
         .unwrap_or(u64::MAX)
 }
 
-/// The tokens of the body of a calibration, which starts at `start` in its program.
-pub(crate) fn get_calibration_tokens(text: &str, start: Position) -> Result<Vec<Token>> {
-    read_tokens(text, start, true)
-}
-
+/// The tokens of a whole program or of the body of a calibration, and an end.
 fn read_tokens(text: &str, start: Position, is_pulse: bool) -> Result<Vec<Token>> {
     let mut lexer = Lexer {
         characters: text.chars().collect(),
@@ -355,6 +364,7 @@ fn read_tokens(text: &str, start: Position, is_pulse: bool) -> Result<Vec<Token>
     Ok(lexer.tokens)
 }
 
+/// Where the lexer is in a text, and the tokens read so far.
 struct Lexer {
     characters: Vec<char>,
     index: usize,
@@ -383,24 +393,25 @@ impl Lexer {
         }
     }
 
+    /// Reads by the rules of a program, or of the header of a `defcal`.
     fn read_in_program(&mut self, is_header: bool) -> Result<()> {
+        if self.skip_blank() || self.skip_comment()? {
+            return Ok(());
+        }
         let character = self.characters[self.index];
-        if matches!(character, ' ' | '\t' | '\r' | '\n') {
-            self.advance(1);
-            return Ok(());
-        }
-        if self.skip_comment()? {
-            return Ok(());
-        }
         if is_identifier_start(character) {
             self.read_word(is_header);
-            return Ok(());
-        }
-        if character.is_ascii_digit() || (character == '.' && self.is_digit_at(1)) {
+        } else if character.is_ascii_digit() || (character == '.' && self.is_digit_at(1)) {
             self.read_number(is_header);
-            return Ok(());
+        } else {
+            self.read_symbol(is_header)?;
         }
-        match character {
+        Ok(())
+    }
+
+    /// Reads a token that is neither a word nor a number.
+    fn read_symbol(&mut self, is_header: bool) -> Result<()> {
+        match self.characters[self.index] {
             '$' if self.is_digit_at(1) => {
                 let length = 1 + self.count_while(1, |next| next.is_ascii_digit());
                 self.push(TokenKind::HardwareQubit, length);
@@ -415,6 +426,15 @@ impl Lexer {
             _ => self.read_operator(is_header)?,
         }
         Ok(())
+    }
+
+    /// Skips a space, a tab or a line break, if one is here.
+    fn skip_blank(&mut self) -> bool {
+        let is_blank = matches!(self.characters[self.index], ' ' | '\t' | '\r' | '\n');
+        if is_blank {
+            self.advance(1);
+        }
+        is_blank
     }
 
     /// Skips a comment, if one starts here.
@@ -442,16 +462,10 @@ impl Lexer {
             .collect();
         let kind = self.get_word_kind(&word, is_header);
         self.push(kind, length);
-
-        // Some keywords change the rules that the text after them is read by.
-        self.mode = match kind {
-            _ if is_header => Mode::DefcalHeader,
-            TokenKind::Openqasm => Mode::Version,
-            TokenKind::Include | TokenKind::Defcalgrammar => Mode::Text,
-            TokenKind::Pragma => Mode::RestOfLine,
-            TokenKind::Cal => Mode::CalHeader,
-            TokenKind::Defcal => Mode::DefcalHeader,
-            _ => Mode::Default,
+        self.mode = if is_header {
+            Mode::DefcalHeader
+        } else {
+            get_mode_after(kind)
         };
     }
 
@@ -464,10 +478,10 @@ impl Lexer {
         if is_header {
             return TokenKind::Identifier;
         }
-        let pulse_keyword = find_keyword(PULSE_KEYWORDS, word);
-        match pulse_keyword {
-            Some(kind) if self.is_pulse => return kind,
-            _ => {}
+        if self.is_pulse
+            && let Some(kind) = find_keyword(PULSE_KEYWORDS, word)
+        {
+            return kind;
         }
         match find_keyword(KEYWORDS, word) {
             // OpenPulse is older than `nop`, which is a name in a calibration.
@@ -564,6 +578,7 @@ impl Lexer {
         self.count_digits_of(offset, 10)
     }
 
+    /// As [`Self::count_digits`], for digits in the base `radix`.
     fn count_digits_of(&self, offset: usize, radix: u32) -> usize {
         let is_digit = |at: usize| self.peek(at).is_some_and(|digit| digit.is_digit(radix));
         let mut length = 0;
@@ -601,30 +616,42 @@ impl Lexer {
         Ok(())
     }
 
+    /// Reads an operator or a bracket. A `{` in the header of a `defcal` starts its body.
     fn read_operator(&mut self, is_header: bool) -> Result<()> {
-        let found = OPERATORS.iter().find(|(operator, _)| {
-            self.starts_with(operator) && (!is_header || HEADER_OPERATORS.contains(operator))
-        });
-        let Some((operator, kind)) = found else {
-            let character = self.characters[self.index];
-            let place = if is_header {
-                " in the header of a 'defcal'"
-            } else {
-                ""
-            };
-            let shown = get_shown(character);
-            return Err(self.get_error(&format!("unexpected character {shown}{place}")));
+        let Some((operator, kind)) = self.find_operator(is_header) else {
+            return Err(self.get_unexpected_character(is_header));
         };
-        self.push(*kind, operator.len());
-        if is_header && *kind == TokenKind::LBrace {
+        self.push(kind, operator.len());
+        if is_header && kind == TokenKind::LBrace {
             self.mode = Mode::CalBody;
         }
         Ok(())
     }
 
+    /// The first operator of the table, and so the longest, that starts here.
+    fn find_operator(&self, is_header: bool) -> Option<(&'static str, TokenKind)> {
+        for &(operator, kind) in OPERATORS {
+            let is_allowed = !is_header || HEADER_OPERATORS.contains(&operator);
+            if is_allowed && self.starts_with(operator) {
+                return Some((operator, kind));
+            }
+        }
+        None
+    }
+
+    fn get_unexpected_character(&self, is_header: bool) -> Error {
+        let character = get_shown_character(self.characters[self.index]);
+        let place = if is_header {
+            " in the header of a 'defcal'"
+        } else {
+            ""
+        };
+        self.get_error(&format!("unexpected character {character}{place}"))
+    }
+
+    /// Reads the version after `OPENQASM`.
     fn read_version(&mut self) -> Result<()> {
-        if matches!(self.characters[self.index], ' ' | '\t' | '\r' | '\n') {
-            self.advance(1);
+        if self.skip_blank() {
             return Ok(());
         }
         let mut length = self.count_while(0, |character| character.is_ascii_digit());
@@ -642,11 +669,10 @@ impl Lexer {
 
     /// Reads text in single or double quotes, on one line and not empty.
     fn read_text(&mut self) -> Result<()> {
-        let quote = self.characters[self.index];
-        if matches!(quote, ' ' | '\t' | '\r' | '\n') {
-            self.advance(1);
+        if self.skip_blank() {
             return Ok(());
         }
+        let quote = self.characters[self.index];
         if !matches!(quote, '"' | '\'') {
             return Err(self.get_error("expected text in quotes"));
         }
@@ -678,15 +704,12 @@ impl Lexer {
         }
     }
 
+    /// Reads up to the brace that opens the body of a `cal`.
     fn read_calibration_header(&mut self) -> Result<()> {
+        if self.skip_blank() || self.skip_comment()? {
+            return Ok(());
+        }
         let character = self.characters[self.index];
-        if matches!(character, ' ' | '\t' | '\r' | '\n') {
-            self.advance(1);
-            return Ok(());
-        }
-        if self.skip_comment()? {
-            return Ok(());
-        }
         if character != '{' {
             return Err(self.get_error(&format!("expected '{{' after 'cal', found '{character}'")));
         }
@@ -702,22 +725,27 @@ impl Lexer {
             self.mode = Mode::Default;
             return Ok(());
         }
+        let Some(length) = self.find_closing_brace() else {
+            return Err(self.get_error("this calibration has no '}' to end it"));
+        };
+        self.push(TokenKind::CalibrationBlock, length);
+        Ok(())
+    }
+
+    /// How far from here the brace is that closes the braces the lexer is inside.
+    fn find_closing_brace(&self) -> Option<usize> {
         let mut depth = 0_usize;
         let mut length = 0;
         while let Some(character) = self.peek(length) {
             match character {
                 '{' => depth += 1,
-                '}' if depth == 0 => break,
+                '}' if depth == 0 => return Some(length),
                 '}' => depth -= 1,
                 _ => {}
             }
             length += 1;
         }
-        if self.peek(length).is_none() {
-            return Err(self.get_error("this calibration has no '}' to end it"));
-        }
-        self.push(TokenKind::CalibrationBlock, length);
-        Ok(())
+        None
     }
 
     /// Adds the token of `length` characters that starts here, and moves past it.
@@ -772,6 +800,7 @@ impl Lexer {
     }
 
     /// How many characters from `offset` on pass the test, up to the first that does not.
+    // `impl Fn(char) -> bool` is any function or closure of that shape.
     fn count_while(&self, offset: usize, test: impl Fn(char) -> bool) -> usize {
         self.characters[self.index + offset..]
             .iter()
@@ -789,6 +818,18 @@ impl Lexer {
     }
 }
 
+/// The rules that the text after a keyword is read by: some keywords change them.
+fn get_mode_after(keyword: TokenKind) -> Mode {
+    match keyword {
+        TokenKind::Openqasm => Mode::Version,
+        TokenKind::Include | TokenKind::Defcalgrammar => Mode::Text,
+        TokenKind::Pragma => Mode::RestOfLine,
+        TokenKind::Cal => Mode::CalHeader,
+        TokenKind::Defcal => Mode::DefcalHeader,
+        _ => Mode::Default,
+    }
+}
+
 /// The keyword of a table that a word is, if it is one.
 fn find_keyword(keywords: &[(&str, TokenKind)], word: &str) -> Option<TokenKind> {
     for (keyword, kind) in keywords {
@@ -800,7 +841,7 @@ fn find_keyword(keywords: &[(&str, TokenKind)], word: &str) -> Option<TokenKind>
 }
 
 /// A character as an error names it: in quotes, or by its number if it would not show.
-fn get_shown(character: char) -> String {
+fn get_shown_character(character: char) -> String {
     let is_hidden = character.is_control()
         || matches!(character, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202f}' | '\u{2060}'..='\u{206f}' | BYTE_ORDER_MARK);
     if is_hidden {

@@ -26,6 +26,7 @@ use crate::ast::{Expression, Program, Statement};
 const INDENT: &str = "    ";
 
 /// The program as text: a statement a line, the statements of a block one level deeper.
+// `Display` is Rust's `__str__`: implementing it gives a type its `to_string`.
 impl fmt::Display for Program {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut printer = Printer::new();
@@ -58,6 +59,7 @@ struct Printer {
 }
 
 impl Printer {
+    /// A printer that has written nothing yet.
     fn new() -> Self {
         Self {
             text: String::new(),
@@ -65,6 +67,7 @@ impl Printer {
         }
     }
 
+    /// The version, if the program says one, and its statements.
     fn write_program(&mut self, program: &Program) {
         if let Some(version) = &program.version {
             self.write(&format!("OPENQASM {version};\n"));
@@ -72,6 +75,7 @@ impl Printer {
         self.write_statements(&program.statements);
     }
 
+    /// The statements, each on a line of its own.
     fn write_statements(&mut self, statements: &[Statement]) {
         for statement in statements {
             self.write_statement(statement);
@@ -88,6 +92,7 @@ impl Printer {
         self.write("}");
     }
 
+    /// The spaces a line starts with at the current depth.
     fn write_indent(&mut self) {
         for _ in 0..self.depth {
             self.text.push_str(INDENT);
