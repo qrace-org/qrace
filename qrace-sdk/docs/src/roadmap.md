@@ -14,12 +14,15 @@ prototypes grow into is in [the design](./design.md).
 
 - Arrays of more than one dimension, a slice of an array, an array given to a subroutine, and a member of
   bits a block declares: `b[0]`.
-- Durations in `dt`, `stretch`, `durationof`, a gate with a duration, and one duration divided by another.
+- Durations in `dt`, `stretch`, `durationof`, a gate with a duration, and durations compared, divided by one
+  another, in an array and looped over.
+- `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, and a
+  measurement given to an integer.
 - A program whose gates depend on what it measures, drawn.
 - Externs, an `end` in a subroutine, and a parameter added to a circuit that is built: `rx(theta, 0)`.
 - An `angle` kept within a turn, integers of 64 bits and more that wrap, and the size of an integer carried
   through an expression, which is now worked out in 64 bits and wraps when it is stored.
-- An `input` as the size of a register.
+- An `input` as the size of a register, and one that is a duration, an array or a `complex`.
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.
 - A range that ends below its start, as `q[0:-1]`, checked against the language: it now names nothing.

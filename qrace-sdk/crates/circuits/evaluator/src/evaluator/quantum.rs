@@ -614,6 +614,15 @@ impl Evaluator<'_> {
         let message = match (self.scopes.get(&name.name), kind) {
             (Some(Binding::Qubits(members)), Kind::Qubit) => return Ok(members),
             (Some(Binding::Clbits(members)), Kind::Clbit) => return Ok(members),
+            (
+                Some(Binding::Variable {
+                    value_type: ValueType::Bits { .. },
+                    ..
+                }),
+                Kind::Clbit,
+            ) => {
+                return refuse(name.span, "a member of the bits a block declares");
+            }
             (Some(_), _) => format!("'{}' is not a {}", name.name, describe(kind)),
             (None, _) => format!("there is no {} named '{}'", describe(kind), name.name),
         };

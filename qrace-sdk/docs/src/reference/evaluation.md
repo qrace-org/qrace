@@ -112,10 +112,16 @@ A program is `InvalidInput` for what the language does not allow, such as a gate
 A gate, a subroutine and what is declared outside every block share their names: one of them named as
 another is refused.
 
-Not evaluated yet, and listed in [the roadmap](../roadmap.md): arrays of more than one dimension, a slice of
-an array, an array given to a subroutine, a duration in `dt`, a `stretch`,
-`durationof`, a gate with a duration, externs, a member of bits a block declares, and an
-`end` in a subroutine.
+Not evaluated yet, and listed in [the roadmap](../roadmap.md):
+
+- Arrays of more than one dimension, a slice of an array, an array given to a subroutine, and a member of the
+  bits a block declares.
+- A duration in `dt`, a `stretch`, `durationof`, a gate with a duration, two durations compared or divided by
+  one another, and durations in an array or looped over.
+- `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, as
+  `x[0]`, and a measurement given to what is no bit: `int n = measure q;`.
+- An `input` that is a duration, an array or a `complex`.
+- Externs, and an `end` in a subroutine.
 
 An `include` of a file other than `stdgates.inc` is refused here, since a syntax tree does not say where its
 file is: [a circuit read from its file](circuit.md) has the included files in it.

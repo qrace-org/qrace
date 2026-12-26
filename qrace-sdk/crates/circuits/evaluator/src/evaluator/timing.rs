@@ -137,6 +137,7 @@ impl Evaluator<'_> {
             ExpressionKind::BinaryExpression { op, lhs, rhs } => {
                 self.combine_durations(span, *op, lhs, rhs)
             }
+            ExpressionKind::DurationOf { .. } => refuse(span, "durationof"),
             _ => Err(get_invalid(span, "a duration is needed here, as 100ns is")),
         }
     }
@@ -179,7 +180,7 @@ impl Evaluator<'_> {
     }
 
     /// Whether an expression is a length of time, from how it is written.
-    fn is_duration(&self, expression: &Expression) -> bool {
+    pub(super) fn is_duration(&self, expression: &Expression) -> bool {
         match &expression.kind {
             ExpressionKind::DurationLiteral { .. } => true,
             ExpressionKind::Identifier { name } => {

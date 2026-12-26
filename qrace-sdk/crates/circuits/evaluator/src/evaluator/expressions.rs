@@ -23,6 +23,9 @@ use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
 use crate::values::{self, MAX_BITS, Value, ValueType};
 
+/// The functions of the language that are not worked out yet.
+const FUNCTIONS_NOT_EVALUATED: [&str; 5] = ["popcount", "rotl", "rotr", "real", "imag"];
+
 /// The whole numbers of `start:step:end`, its end among them: `[0:2]` is 0, 1 and 2. They are
 /// counted and not listed, so that a range of a billion numbers takes no memory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +57,9 @@ impl Evaluator<'_> {
             }
             ExpressionKind::BitstringLiteral { value, .. } => get_integer_literal(*value),
             ExpressionKind::BinaryExpression { op, lhs, rhs } => {
+                if self.is_duration(lhs) && self.is_duration(rhs) {
+                    return refuse(span, "a comparison or a ratio of two durations");
+                }
                 let lhs = self.get_value(lhs)?;
                 match values::get_from_left_alone(*op, lhs) {
                     Some(decided) => decided,
@@ -130,6 +136,9 @@ impl Evaluator<'_> {
                     Err(get_invalid(span, message))
                 }
             };
+        }
+        if FUNCTIONS_NOT_EVALUATED.contains(&name.name.as_str()) {
+            return refuse(span, &format!("the function '{}'", name.name));
         }
         let values = self.get_values(arguments)?;
         values::call_function(&name.name, &values).map_err(|fault| get_invalid(span, fault))

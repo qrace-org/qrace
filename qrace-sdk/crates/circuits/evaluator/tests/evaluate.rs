@@ -503,6 +503,26 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "several members of an array at once is not evaluated yet",
         ),
         (
+            "int n = popcount(5);",
+            "the function 'popcount' is not evaluated yet",
+        ),
+        (
+            "duration a = 1ns; duration b = 2ns; bool c = a < b;",
+            "a comparison or a ratio of two durations is not evaluated yet",
+        ),
+        (
+            "duration a = 2ns; duration b = 1ns; float f = a / b;",
+            "a comparison or a ratio of two durations is not evaluated yet",
+        ),
+        (
+            "qubit q; duration d = durationof({x q;});",
+            "durationof is not evaluated yet",
+        ),
+        (
+            "qubit q; if (true) { bit[2] d; d[0] = measure q; }",
+            "a member of the bits a block declares is not evaluated yet",
+        ),
+        (
             "array[int, 70000] a;",
             "an array has 1 to 65536 values, and not 70000",
         ),
