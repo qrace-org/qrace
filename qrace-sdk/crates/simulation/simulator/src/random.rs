@@ -83,6 +83,31 @@ mod tests {
         assert_eq!(get_next_seed_part(&mut seeder), 0xE220_A839_7B1D_CDAF);
     }
 
+    /// The first numbers of xoshiro256++ from the state 1, 2, 3, 4, as its reference
+    /// implementation gives them.
+    #[test]
+    fn the_generator_is_xoshiro256_plus_plus_as_published() {
+        let mut random = Random {
+            state: [1, 2, 3, 4],
+        };
+
+        let numbers: Vec<u64> = (0..10).map(|_| random.get_integer()).collect();
+
+        let expected = [
+            41_943_041,
+            58_720_359,
+            3_588_806_011_781_223,
+            3_591_011_842_654_386,
+            9_228_616_714_210_784_205,
+            9_973_669_472_204_895_162,
+            14_011_001_112_246_962_877,
+            12_406_186_145_184_390_807,
+            15_849_039_046_786_891_736,
+            10_450_023_813_501_588_000,
+        ];
+        assert_eq!(numbers, expected);
+    }
+
     #[test]
     fn a_seed_gives_the_same_numbers_each_time_and_another_seed_others() {
         let get_numbers = |seed: u64| {

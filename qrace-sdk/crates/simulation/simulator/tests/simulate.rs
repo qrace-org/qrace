@@ -31,6 +31,13 @@ fn a_bell_pair_measures_its_qubits_alike() {
     assert!((420..=580).contains(&counts["00"]), "{counts:?}");
 }
 
+/// What a seed counts is kept from release to release: a change to it is a change for every
+/// caller that has pinned a seed.
+#[test]
+fn a_seed_counts_what_it_always_did() {
+    assert_eq!(list(&count(BELL, 1000, 7)), [("00", 506), ("11", 494)]);
+}
+
 #[test]
 fn the_first_bit_is_the_last_character_of_a_key() {
     let counts = count("qubit[3] q; bit[3] c; x q[0]; c = measure q;", 10, 1);
