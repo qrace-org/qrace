@@ -390,5 +390,23 @@
     "values": {"theta": 0.5},
     "observable": [["Z", 1.0]],
     "has_gradient": true
+  },
+  {
+    "name": "an expectation value of a circuit that has a state",
+    "qasm": "qubit[2] q; ry(0.7) q[0]; cx q[0], q[1];",
+    "observable": [["ZZ", 1.0], ["XX", 0.5], ["IZ", 0.25]],
+    "has_expectation_value": true
+  },
+  {
+    "name": "an expectation value of a circuit of 29 qubits, which has no state",
+    "qasm": "qubit[29] q; h q; cx q[0], q[28]; s q[28];",
+    "observable": [["YIIIIIIIIIIIIIIIIIIIIIIIIIIII", 2.0], ["IIIIIIIIIIIIIIIIIIIIIIIIIIIIX", 0.5]],
+    "has_expectation_value": true
+  },
+  {
+    "name": "an expectation value of an observable on fewer qubits than the circuit has",
+    "qasm": "qubit[2] q; h q[0];",
+    "observable": [["Z", 1.0]],
+    "has_expectation_value": true
   }
 ]

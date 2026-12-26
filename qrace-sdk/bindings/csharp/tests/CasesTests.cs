@@ -141,6 +141,11 @@ public class CasesTests
         {
             AddState(outcome, circuit, testCase);
         }
+        if (testCase.HasExpectationValue)
+        {
+            using var observable = GetObservable(testCase.Observable!);
+            outcome["expectation_value"] = Simulator.GetExpectationValue(circuit, observable);
+        }
         if (testCase.Measured is not null)
         {
             outcome["counts_of_shots"] = ToPairs(Counts.FromShots(circuit, testCase.Measured));

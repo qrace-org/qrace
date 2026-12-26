@@ -30,6 +30,7 @@ import {
   efficientSu2,
   formatQasm,
   getCountsOfShots,
+  getExpectationValue,
   getExpectationValueOfCounts,
   getGradient,
   getStatevector,
@@ -122,6 +123,12 @@ async function getOutcome(testCase: Case): Promise<Outcome> {
     ...measureSize(circuit),
     ...(testCase.run && (await runCircuit(circuit, testCase.run, testCase))),
     ...(testCase.has_state && (await describeState(circuit, testCase))),
+    ...(testCase.has_expectation_value && {
+      expectation_value: await getExpectationValue(
+        circuit,
+        SparsePauliOp.fromList(testCase.observable!),
+      ),
+    }),
     ...(testCase.measured && {
       counts_of_shots: [...getCountsOfShots(circuit, testCase.measured)],
     }),

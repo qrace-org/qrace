@@ -87,6 +87,7 @@ public final class Cases {
         List<List<JsonNode>> counts,
         Drawing histogram,
         boolean hasState,
+        boolean hasExpectationValue,
         boolean hasGradient,
         List<List<JsonNode>> observable) {
         public Case {

@@ -66,6 +66,9 @@ pub struct Case {
     pub histogram: Chart,
     #[serde(default)]
     pub has_state: bool,
+    /// Whether the circuit is asked for the expectation value of the observable, with no state.
+    #[serde(default)]
+    pub has_expectation_value: bool,
     /// Whether the gradient of the observable is asked for, at `values`.
     #[serde(default)]
     pub has_gradient: bool,

@@ -42,6 +42,7 @@ export interface Case {
   counts?: [string, number][];
   histogram?: HistogramOptions;
   has_state?: boolean;
+  has_expectation_value?: boolean;
   has_gradient?: boolean;
   observable?: [string, number][];
 }

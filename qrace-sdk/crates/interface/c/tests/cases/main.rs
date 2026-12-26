@@ -23,7 +23,7 @@ use alqontrol::{
     Complex64, Counts, DrawOptions, Entanglement, Error, ErrorKind, HistogramOptions, LatexOptions,
     NoiseModel, QuantumCircuit, Register, Relaxation, Result, SimulationOptions, SparsePauliOp,
     SvgOptions, Target, Theme, TranspileOptions, adder, convert_qasm2, draw, draw_histogram_svg,
-    draw_latex, draw_svg, efficient_su2, format_qasm, get_counts_of_shots,
+    draw_latex, draw_svg, efficient_su2, format_qasm, get_counts_of_shots, get_expectation_value,
     get_expectation_value_of_counts, get_gradient, get_statevector, grover_operator, grover_oracle,
     multiplier, optimal_num_iterations, phase_estimation, prepare_state, qaoa_ansatz, qft,
     real_amplitudes, simulate, transpile,
@@ -120,6 +120,10 @@ fn get_outcome(case: &Case) -> Result<Map<String, Value>> {
     }
     if case.has_state {
         describe_state(&circuit, case, &mut outcome)?;
+    }
+    if case.has_expectation_value {
+        let value = get_expectation_value(&circuit, &get_observable(&case.observable)?)?;
+        insert(&mut outcome, "expectation_value", json!(value));
     }
     if !case.measured.is_empty() {
         let counts = get_counts_of_shots(&circuit, &case.measured)?;

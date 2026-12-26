@@ -161,6 +161,11 @@ class CasesTests {
         if (testCase.hasState()) {
             addState(outcome, circuit, testCase);
         }
+        if (testCase.hasExpectationValue()) {
+            try (SparsePauliOp observable = getObservable(testCase.observable())) {
+                outcome.put("expectation_value", Simulator.getExpectationValue(circuit, observable));
+            }
+        }
         if (testCase.measured() != null) {
             outcome.put("counts_of_shots", toPairs(Counts.fromShots(circuit, testCase.measured())));
         }
