@@ -104,8 +104,8 @@ Where alqontrol departs:
   `getGradient` and `transpile`. Each works on the circuit as it was when it was called. The ready-made circuits are the
   exception: the call itself makes them, though a large one takes seconds.
 - **C# and Java have no function outside a class**, so each is in one named for its topic. In C# they are
-  `Simulator.Simulate`, `Simulator.GetStatevector`, `Transpiler.Transpile`, `Qasm.Format`, `Counts.FromShots` and
-  `Counts.GetExpectationValue`, and in Java the same with a small first letter. None in C# has
+  `Simulator.Simulate`, `Simulator.GetStatevector`, `Transpiler.Transpile`, `Algorithms.Qft`, `Qasm.Format`,
+  `Counts.FromShots` and `Counts.GetExpectationValue`, and in Java the same with a small first letter. None in C# has
   an `Async` form, which [.NET's guidance][tap] keeps for what waits, not for what computes: `Task.Run` puts a call
   on another thread, as `CompletableFuture` does in Java.
 

@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/java`: `Algorithms` makes the ready-made circuits, from `Algorithms.qft` to `Algorithms.prepareState`. Each
+  was written gate by gate, or as OpenQASM, before.
 - `bindings/csharp`: `Simulator.GetExpectationValue` gives what an observable is expected to measure of a circuit, even
   one of Clifford gates on 10,000 qubits. Only a state could be asked, which has at most 28.
 - `bindings/csharp`: `circuit.DrawLatex()` gives a circuit as LaTeX, for a paper. It was drawn as text and as SVG only.

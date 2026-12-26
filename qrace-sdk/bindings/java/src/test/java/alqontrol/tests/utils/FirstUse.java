@@ -12,6 +12,7 @@
 
 package alqontrol.tests.utils;
 
+import alqontrol.Algorithms;
 import alqontrol.Counts;
 import alqontrol.PauliTerm;
 import alqontrol.Qasm;
@@ -24,7 +25,8 @@ import java.util.Map;
 /** A program whose first use of the package is the class it is given the name of. */
 public final class FirstUse {
     /** The classes a program can start with: any other is given an object of one of them. */
-    public static final List<String> CLASSES = List.of("Counts", "Qasm", "QuantumCircuit", "SparsePauliOp", "Target");
+    public static final List<String> CLASSES =
+        List.of("Algorithms", "Counts", "Qasm", "QuantumCircuit", "SparsePauliOp", "Target");
 
     private FirstUse() {
     }
@@ -32,6 +34,7 @@ public final class FirstUse {
     /** Uses the class that the one argument names. */
     public static void main(String[] args) {
         switch (args[0]) {
+            case "Algorithms" -> Algorithms.qft(1).close();
             case "Counts" -> Counts.drawHistogramSvg(Map.of("0", 1L));
             case "Qasm" -> Qasm.format("qubit q;");
             case "QuantumCircuit" -> new QuantumCircuit(1).close();

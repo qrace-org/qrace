@@ -16,10 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import alqontrol.Algorithms;
 import alqontrol.AlqontrolException;
 import alqontrol.Counts;
 import alqontrol.Coupling;
 import alqontrol.DrawOptions;
+import alqontrol.Entanglement;
 import alqontrol.PauliTerm;
 import alqontrol.Qasm;
 import alqontrol.QuantumCircuit;
@@ -64,6 +66,12 @@ class ArgumentTests {
             assertRefused("couplingMap", () -> new Target(2, List.of(new Coupling(0, -1)), List.of()));
             assertRefused("numQubits", () -> new Target(-1, List.of(), List.of()));
             assertRefused("counts", () -> Counts.drawHistogramSvg(Map.of("0", -1L)));
+            assertRefused("numQubits", () -> Algorithms.qft(-1));
+            assertRefused("numEvaluationQubits", () -> Algorithms.phaseEstimation(-1, circuit));
+            assertRefused("numSolutions", () -> Algorithms.optimalNumIterations(-1, 2));
+            assertRefused("reps", () -> Algorithms.realAmplitudes(2, Entanglement.FULL, -1));
+            assertRefused("numStateQubits", () -> Algorithms.adder(-1));
+            assertRefused("numStateQubits", () -> Algorithms.multiplier(-1));
             assertEquals(0, circuit.size());
         }
     }
@@ -136,6 +144,15 @@ class ArgumentTests {
             assertNull("basisGates", () -> new Target(1, List.of(), null));
             assertNull("basisGates", () -> new Target(1, List.of(), Collections.singletonList(null)));
             assertNull("text", () -> Target.fromDeviceConfig(null));
+            assertNull("unitary", () -> Algorithms.phaseEstimation(1, null));
+            assertNull("markedStates", () -> Algorithms.groverOracle(null));
+            assertNull("markedStates", () -> Algorithms.groverOracle(Collections.singletonList(null)));
+            assertNull("oracle", () -> Algorithms.groverOperator(null));
+            assertNull("statePreparation", () -> Algorithms.groverOperator(circuit, null));
+            assertNull("entanglement", () -> Algorithms.efficientSu2(1, null, 1));
+            assertNull("costOperator", () -> Algorithms.qaoaAnsatz(null));
+            assertNull("amplitudes", () -> Algorithms.prepareState(null));
+            assertNull("amplitudes", () -> Algorithms.prepareState(Collections.singletonList(null)));
             assertNull("circuit", () -> Counts.fromShots(null, Map.of()));
             assertNull("measured", () -> Counts.fromShots(circuit, null));
             assertNull("measured", () -> Counts.fromShots(circuit, Collections.singletonMap("c[0]", null)));

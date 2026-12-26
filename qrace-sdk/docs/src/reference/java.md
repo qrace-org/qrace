@@ -170,6 +170,36 @@ try (QuantumCircuit circuit = new QuantumCircuit(2); SparsePauliOp observable = 
 | `state.probabilitiesDict()` | A map of the values that can be measured, for 20 qubits at most |
 | `state.expectationValue(observable)`, `Counts.getExpectationValue(counts, observable)` | What an observable is expected to measure |
 
+## Ready-made circuits
+
+[Ready-made circuits](algorithms.md) says what each is for. In Java they are the methods of `Algorithms`, and each gives
+a `QuantumCircuit`:
+
+```java
+int numSteps = Algorithms.optimalNumIterations(1, 5); // 1 value marked, of the 32 of 5 qubits
+try (QuantumCircuit start = new QuantumCircuit(5);
+    QuantumCircuit oracle = Algorithms.groverOracle(List.of("10110"));
+    QuantumCircuit step = Algorithms.groverOperator(oracle);
+    QuantumCircuit steps = step.power(numSteps)) {
+    for (int qubit = 0; qubit < 5; qubit++) {
+        start.h(qubit);
+    }
+    try (QuantumCircuit search = start.compose(steps); Statevector state = Simulator.getStatevector(search)) {
+        System.out.println(state.probabilitiesDict().get("10110"));
+    }
+}
+```
+
+| | |
+|---|---|
+| `qft(numQubits)`, `phaseEstimation(numEvaluationQubits, unitary)` | |
+| `groverOracle(markedStates)`, `groverOperator(oracle, statePreparation)` | The values are texts, as keys of counts. The search starts from every value alike if `statePreparation` is left out |
+| `optimalNumIterations(numSolutions, numQubits)` | An `int` |
+| `realAmplitudes(numQubits, entanglement, reps)`, `efficientSu2(numQubits, entanglement, reps)` | The entanglement is `Entanglement.REVERSE_LINEAR`, `LINEAR`, `CIRCULAR` or `FULL`. If it and `reps` are left out, they are `REVERSE_LINEAR` and 3 |
+| `qaoaAnsatz(costOperator, reps)` | The cost is a `SparsePauliOp`. There is 1 of `reps` if left out |
+| `adder(numStateQubits)`, `multiplier(numStateQubits)` | |
+| `prepareState(amplitudes)` | A list of `Complex`, such as what `state.amplitudes()` gives |
+
 ## Fitting a circuit to a device
 
 ```java
