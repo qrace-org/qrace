@@ -24,8 +24,8 @@ use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 
-use napi::bindgen_prelude::{AsyncTask, BigInt, ToNapiValue, TypeName};
-use napi::{Env, Error, Result, Status, Task};
+use napi::bindgen_prelude::{AsyncTask, BigInt, Float64ArraySlice, ToNapiValue, TypeName};
+use napi::{Env, Error, Result, Status, Task, ValueType, sys};
 use napi_derive::napi;
 
 // Links the library, whose functions are declared below as C has them.
@@ -415,6 +415,33 @@ fn check_size(name: &str, length: usize, size: usize, is_exact: bool) -> Result<
         return Err(get_usage_error(message));
     }
     Ok(())
+}
+
+/// The numbers of an array that a function gives, which JavaScript gets as a `Float64Array`.
+pub struct Floats(Vec<f64>);
+
+impl ToNapiValue for Floats {
+    /// Copies the numbers to memory of JavaScript's own. Memory of Rust's would be freed only
+    /// when the event loop turns, so a loop that reads many arrays would fill the computer's.
+    ///
+    /// # Safety
+    ///
+    /// `env` is the environment of the call that returns the numbers.
+    unsafe fn to_napi_value(env: sys::napi_env, floats: Self) -> Result<sys::napi_value> {
+        let copy = Float64ArraySlice::copy_from(&Env::from_raw(env), &floats.0)?;
+        // SAFETY: the environment is that of the call, as the caller promises.
+        unsafe { ToNapiValue::to_napi_value(env, copy) }
+    }
+}
+
+impl TypeName for Floats {
+    fn type_name() -> &'static str {
+        "Float64Array"
+    }
+
+    fn value_type() -> ValueType {
+        ValueType::Object
+    }
 }
 
 /// A copy of the text C keeps at a pointer, or none for null.
@@ -2167,12 +2194,12 @@ fn call_alq_statevector_get_amplitudes(statevector: Option<Arc<Handle>>, is_wait
 }
 
 #[napi(js_name = "alqStatevectorGetProbabilities")]
-pub fn alq_statevector_get_probabilities(statevector: Option<&NativeHandle>) -> Result<Vec<f64>> {
+pub fn alq_statevector_get_probabilities(statevector: Option<&NativeHandle>) -> Result<Floats> {
     let statevector = share(statevector);
     call_alq_statevector_get_probabilities(statevector, false)
 }
 
-fn call_alq_statevector_get_probabilities(statevector: Option<Arc<Handle>>, is_waiting: bool) -> Result<Vec<f64>> {
+fn call_alq_statevector_get_probabilities(statevector: Option<Arc<Handle>>, is_waiting: bool) -> Result<Floats> {
     let holds = Holds::new(&[(&statevector, "AlqStatevector")], is_waiting)?;
     let statevector_native = holds.get_pointer(&statevector);
     let mut probabilities_native: *const f64 = ptr::null();
@@ -2181,22 +2208,17 @@ fn call_alq_statevector_get_probabilities(statevector: Option<Arc<Handle>>, is_w
     let status = unsafe { library::alq_statevector_get_probabilities(statevector_native, &mut probabilities_native, &mut probabilities_count_native) };
     check(status)?;
     // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
-    let probabilities_read_native = unsafe { read_array(probabilities_native, probabilities_count_native) };
-    let mut probabilities_read = Vec::new();
-    for item in &probabilities_read_native {
-        let read = *item;
-        probabilities_read.push(read);
-    }
+    let probabilities_read = Floats(unsafe { read_array(probabilities_native, probabilities_count_native) });
     Ok(probabilities_read)
 }
 
 #[napi(js_name = "alqStatevectorGetProbabilitiesBetween")]
-pub fn alq_statevector_get_probabilities_between(statevector: Option<&NativeHandle>, first: f64, end: f64) -> Result<Vec<f64>> {
+pub fn alq_statevector_get_probabilities_between(statevector: Option<&NativeHandle>, first: f64, end: f64) -> Result<Floats> {
     let statevector = share(statevector);
     call_alq_statevector_get_probabilities_between(statevector, first, end, false)
 }
 
-fn call_alq_statevector_get_probabilities_between(statevector: Option<Arc<Handle>>, first: f64, end: f64, is_waiting: bool) -> Result<Vec<f64>> {
+fn call_alq_statevector_get_probabilities_between(statevector: Option<Arc<Handle>>, first: f64, end: f64, is_waiting: bool) -> Result<Floats> {
     let holds = Holds::new(&[(&statevector, "AlqStatevector")], is_waiting)?;
     let statevector_native = holds.get_pointer(&statevector);
     let first_native = to_usize("first", first)?;
@@ -2207,12 +2229,7 @@ fn call_alq_statevector_get_probabilities_between(statevector: Option<Arc<Handle
     let status = unsafe { library::alq_statevector_get_probabilities_between(statevector_native, first_native, end_native, &mut probabilities_native, &mut probabilities_count_native) };
     check(status)?;
     // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
-    let probabilities_read_native = unsafe { read_array(probabilities_native, probabilities_count_native) };
-    let mut probabilities_read = Vec::new();
-    for item in &probabilities_read_native {
-        let read = *item;
-        probabilities_read.push(read);
-    }
+    let probabilities_read = Floats(unsafe { read_array(probabilities_native, probabilities_count_native) });
     Ok(probabilities_read)
 }
 

@@ -17,6 +17,13 @@ export declare const version: string;
 
 /** A call the library refused or failed. */
 export declare class AlqError extends Error {
+  constructor(
+    kind: AlqStatus,
+    message: string,
+    line: number,
+    column: number,
+    detail: string | null,
+  );
   /** What kind of failure it is. */
   readonly kind: AlqStatus;
   /** The line of the program's text the failure is at, from 1, or 0 if it is at none. */
@@ -798,7 +805,7 @@ export declare function statevectorGetAmplitudes(statevector: AlqStatevector | n
  * freed. The first call works it out, and takes half as much memory again as the state does.
  * On a failure neither is written.
  */
-export declare function statevectorGetProbabilities(statevector: AlqStatevector | null): number[];
+export declare function statevectorGetProbabilities(statevector: AlqStatevector | null): Float64Array;
 
 /**
  * Writes to `*probabilities` a part of what `alq_statevector_get_probabilities` gives, from the
@@ -809,7 +816,7 @@ export declare function statevectorGetProbabilities(statevector: AlqStatevector 
  * is the state's, and valid until the state is freed. A part that is not within the
  * probabilities is `ALQ_INVALID_INPUT`. On a failure neither is written.
  */
-export declare function statevectorGetProbabilitiesBetween(statevector: AlqStatevector | null, first: number, end: number): number[];
+export declare function statevectorGetProbabilitiesBetween(statevector: AlqStatevector | null, first: number, end: number): Float64Array;
 
 /**
  * Writes to `*num_qubits` how many qubits the state is of.

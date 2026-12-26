@@ -18,16 +18,16 @@ alqontrol-observables = { path = "crates/simulation/observables", version = "202
 alqontrol-simulator = { path = "crates/simulation/simulator", version = "2026.12.0" }
 alqontrol-transpiler = { path = "crates/compiler/transpiler", version = "2026.12.0" }
 # One commit of rfqontrol, until it is published.
-rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
-rfqontrol-error = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
-rfqontrol-gates = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
-rfqontrol-qasm = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
-rfqontrol-emulator = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
-rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
-# The generator of wrappers, at a commit of its own: only a test uses it.
-rfqontrol-bindgen = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "d1b77b362396a55ff202b2c50daa9f9d190d6486" }
+rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "b34ab0d258bc39cdc2d3eda21934660bace38eae" }
+rfqontrol-error = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "b34ab0d258bc39cdc2d3eda21934660bace38eae" }
+rfqontrol-gates = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "b34ab0d258bc39cdc2d3eda21934660bace38eae" }
+rfqontrol-qasm = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "b34ab0d258bc39cdc2d3eda21934660bace38eae" }
+rfqontrol-emulator = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "b34ab0d258bc39cdc2d3eda21934660bace38eae" }
+rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "b34ab0d258bc39cdc2d3eda21934660bace38eae" }
 cbindgen = { version = "0.29", default-features = false }
-rfqontrol-schedule = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
+rfqontrol-schedule = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "b34ab0d258bc39cdc2d3eda21934660bace38eae" }
+# The generator of wrappers, which only a test uses.
+rfqontrol-bindgen = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "b34ab0d258bc39cdc2d3eda21934660bace38eae" }
 clap = { version = "4", features = ["derive"] }
 # Node-API, with the BigInt of its version 6: the generated addon for JavaScript.
 napi = { version = "3", features = ["napi6"] }

@@ -38,22 +38,11 @@ const ERROR_MARK = 'alqontrol-error:';
 /** Where a handle keeps what the addon gave for it. */
 const NATIVE = Symbol('native');
 
-/** A call the library refused or failed. */
-class AlqError extends Error {
-  constructor(fields) {
-    super(fields.message);
-    this.name = 'AlqError';
-    this.kind = fields.kind;
-    this.line = fields.line;
-    this.column = fields.column;
-    this.detail = fields.detail;
-  }
-}
-
 /** The error to throw for one the addon threw: the library's own, if it is one. */
 function convert(error) {
   if (error instanceof Error && error.message.startsWith(ERROR_MARK)) {
-    return new AlqError(JSON.parse(error.message.slice(ERROR_MARK.length)));
+    const fields = JSON.parse(error.message.slice(ERROR_MARK.length));
+    return new AlqError(fields.kind, fields.message, fields.line, fields.column, fields.detail);
   }
   return error;
 }
@@ -93,6 +82,18 @@ function unwrap(handle, type, name) {
     throw new TypeError(`${name} is not a ${type.name}`);
   }
   return handle[NATIVE];
+}
+
+/** A call the library refused or failed. */
+class AlqError extends Error {
+  constructor(kind, message, line, column, detail) {
+    super(message);
+    this.name = 'AlqError';
+    this.kind = kind;
+    this.line = line;
+    this.column = column;
+    this.detail = detail;
+  }
 }
 
 const AlqStatus = Object.freeze({
@@ -865,8 +866,8 @@ function transpileOptionsSetShouldResetQubits(options, shouldResetQubits) {
 
 module.exports = {
   version,
-  AlqError,
   AlqHandle,
+  AlqError,
   AlqStatus,
   AlqTheme,
   AlqCounts,

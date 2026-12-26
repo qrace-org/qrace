@@ -12,6 +12,11 @@
     "line": "alq_last_error_line",
     "column": "alq_last_error_column"
   },
+  "error_classes": {
+    "csharp": null,
+    "java": null,
+    "javascript": null
+  },
   "free_text": "alq_free_string",
   "constants": [],
   "enums": [
