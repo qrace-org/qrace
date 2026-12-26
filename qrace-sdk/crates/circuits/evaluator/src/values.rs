@@ -234,17 +234,34 @@ fn is_wrapping(value_type: ValueType) -> bool {
     }
 }
 
-/// A sum, a difference, a product or a shift up of two integers, with what 64 bits cannot
-/// hold dropped. None for another operator, which cannot pass 64 bits.
+/// A sum, a difference, a product, a whole power or a shift up of two integers, with what 64
+/// bits cannot hold dropped. None for another operator, which cannot pass 64 bits, and for a
+/// power or a shift below zero.
 fn calculate_wrapping(op: BinaryOperator, lhs: i64, rhs: i64) -> Option<i64> {
     match op {
         BinaryOperator::Add => Some(lhs.wrapping_add(rhs)),
         BinaryOperator::Subtract => Some(lhs.wrapping_sub(rhs)),
         BinaryOperator::Multiply => Some(lhs.wrapping_mul(rhs)),
+        BinaryOperator::Power if rhs >= 0 => Some(raise_wrapping(lhs, rhs)),
         BinaryOperator::ShiftLeft if rhs >= i64::from(i64::BITS) => Some(0),
         BinaryOperator::ShiftLeft => shift_left(lhs, rhs),
         _ => None,
     }
+}
+
+/// A number to a whole power of 0 or more, by squaring: `x^5` is `x^4 * x`.
+fn raise_wrapping(base: i64, exponent: i64) -> i64 {
+    let mut result: i64 = 1;
+    let mut square = base;
+    let mut exponent_left = exponent;
+    while exponent_left > 0 {
+        if exponent_left % 2 == 1 {
+            result = result.wrapping_mul(square);
+        }
+        square = square.wrapping_mul(square);
+        exponent_left /= 2;
+    }
+    result
 }
 
 /// A number with only the bits that bits of a type have. A sized integer is wrapped when it
@@ -355,6 +372,10 @@ fn combine_bits(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fau
     let (Value::Integer(lhs), Value::Integer(rhs)) = (lhs, rhs) else {
         return Err("an operator on bits is for integers".to_owned());
     };
+    let is_shift = matches!(op, BinaryOperator::ShiftLeft | BinaryOperator::ShiftRight);
+    if is_shift && rhs < 0 {
+        return Err(format!("a shift is by 0 places or more, and not {rhs}"));
+    }
     let result = match op {
         BinaryOperator::BitAnd => Some(lhs & rhs),
         BinaryOperator::BitOr => Some(lhs | rhs),

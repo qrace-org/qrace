@@ -441,6 +441,10 @@ fn what_a_program_may_not_say_is_invalid() {
         ("int f = 2; def f() { }", "'f' is declared already"),
         ("gate g a { } qubit g;", "'g' is a gate already"),
         (
+            "int[8] i = 1; i <<= -1;",
+            "a shift is by 0 places or more, and not -1",
+        ),
+        (
             "int n = 9223372036854775807; n += 1;",
             "the result is too large for an integer",
         ),
@@ -625,9 +629,12 @@ fn a_sized_integer_wraps_around_and_a_plain_one_does_not() {
         uint[63] largest = 9223372036854775807;
         largest += 1;
         if (largest == 0) { s q; }
+        uint[8] raised = 3;
+        raised **= 70;
+        if (raised == 217) { t q; }
     ";
 
-    assert_eq!(run(program), ["x 0", "y 0", "z 0", "h 0", "s 0"]);
+    assert_eq!(run(program), ["x 0", "y 0", "z 0", "h 0", "s 0", "t 0"]);
 }
 
 #[test]
