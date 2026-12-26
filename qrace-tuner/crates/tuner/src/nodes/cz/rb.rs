@@ -91,10 +91,17 @@ fn get_inputs(
     record: &Record,
     points: &[Vec<f64>],
 ) -> Result<Vec<(&'static str, Vec<f64>)>, Error> {
-    let is_control = matches!(
-        get_value(record, "coupler:control_qubit"),
-        Some(Value::String(control)) if control == qubit
-    );
+    let sequence = draw_run_sequence(qubit, record, points)?;
+    Ok(get_step_inputs(&sequence, is_control_qubit(qubit, record)))
+}
+
+/// The two-qubit Cliffords of the run's sequence. The sequence of every length is drawn from the run's seed,
+/// in order, so that each comes out the same in every run.
+fn draw_run_sequence(
+    qubit: &str,
+    record: &Record,
+    points: &[Vec<f64>],
+) -> Result<Vec<usize>, Error> {
     let interleaved = get_interleaved(points[1][0]);
     let lengths = get_lengths_at(
         qubit,
@@ -103,37 +110,52 @@ fn get_inputs(
         &DEFAULT_LENGTHS,
     )?;
     let mut random = Random::new(points[0][0] as u64);
-    let (mut thetas, mut phis, mut ends, mut kinds) =
-        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut drawn = Vec::new();
     for length in lengths {
         let sequence =
             two_qubit_clifford::get_sequence(length as usize, interleaved, true, &mut random);
-        if length != points[2][0] {
-            continue;
-        }
-        for element in sequence {
-            for step in two_qubit_clifford::get_steps(element) {
-                match *step {
-                    Step::Local(first, second) => {
-                        let own = if is_control { first } else { second };
-                        for (theta, phi) in clifford::get_turns(own) {
-                            thetas.push(theta);
-                            phis.push(phi);
-                        }
-                        kinds.push(0.0);
-                    }
-                    Step::Cz => kinds.push(1.0),
-                }
-                ends.push(thetas.len() as f64);
-            }
+        if length == points[2][0] {
+            drawn.extend(sequence);
         }
     }
-    Ok(vec![
+    Ok(drawn)
+}
+
+/// Whether the qubit is the coupler's control, the first of each step's two.
+fn is_control_qubit(qubit: &str, record: &Record) -> bool {
+    matches!(
+        get_value(record, "coupler:control_qubit"),
+        Some(Value::String(control)) if control == qubit
+    )
+}
+
+/// What the program plays of `sequence` on one qubit: the angles of its turns, and where each step's turns end
+/// and whether it is a CZ.
+fn get_step_inputs(sequence: &[usize], is_control: bool) -> Vec<(&'static str, Vec<f64>)> {
+    let (mut thetas, mut phis, mut ends, mut kinds) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for &element in sequence {
+        for step in two_qubit_clifford::get_steps(element) {
+            match *step {
+                Step::Local(first, second) => {
+                    let own = if is_control { first } else { second };
+                    for (theta, phi) in clifford::get_turns(own) {
+                        thetas.push(theta);
+                        phis.push(phi);
+                    }
+                    kinds.push(0.0);
+                }
+                Step::Cz => kinds.push(1.0),
+            }
+            ends.push(thetas.len() as f64);
+        }
+    }
+    vec![
         ("rxy_thetas", thetas),
         ("rxy_phis", phis),
         ("step_ends", ends),
         ("step_kinds", kinds),
-    ])
+    ]
 }
 
 /// `cz_fidelity`, from how much faster the sequences decay with the CZ interleaved; `p` and `interleaved_p`,
@@ -142,7 +164,35 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
     let (control_values, axes) = get_variable(dataset, &control)?;
     let (target_values, target_axes) = get_variable(dataset, &target)?;
-    let [currents, seeds, interleaved, lengths, shots] = axes.as_slice() else {
+    let swept = check_sweeps(&control, &target, &axes, &target_axes)?;
+    check_finite(coupler, control_values, target_values)?;
+    let sectors = [
+        get_sectors(dataset, &control)?,
+        get_sectors(dataset, &target)?,
+    ];
+    let shares = get_ground_shares(control_values, target_values, &sectors, &swept);
+    let (without_cz, with_cz) = shares.split_at(swept.lengths.len());
+    let p = fit_decay(&swept.lengths, without_cz, coupler, &control)?;
+    let interleaved_p = fit_decay(&swept.lengths, with_cz, coupler, &control)?;
+    Ok(get_fidelity_fits(p, interleaved_p))
+}
+
+/// What a run's shots are over, besides its one current and its two kinds of sequence.
+struct Swept {
+    seed_count: usize,
+    lengths: Vec<f64>,
+    shot_count: usize,
+}
+
+/// That both qubits' shots are over one current, seeds, sequences without and with the CZ, lengths a decay
+/// can be fitted over, and shots.
+fn check_sweeps(
+    control: &str,
+    target: &str,
+    axes: &[&[f64]],
+    target_axes: &[&[f64]],
+) -> Result<Swept, Error> {
+    let [currents, seeds, interleaved, lengths, shots] = axes else {
         return Err(Error::invalid_input(format!(
             "y{control} is not over a current, seeds, sequences, lengths and shots"
         )));
@@ -159,36 +209,43 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
             currents.len()
         )));
     }
-    check_lengths(lengths, &control)?;
-    let mut values = control_values.iter().chain(target_values.iter());
+    check_lengths(lengths, control)?;
+    Ok(Swept {
+        seed_count: seeds.len(),
+        lengths: lengths.to_vec(),
+        shot_count: shots.len(),
+    })
+}
+
+/// That every shot of both qubits is a finite number.
+fn check_finite(coupler: &str, control: &[Complex64], target: &[Complex64]) -> Result<(), Error> {
+    let mut values = control.iter().chain(target.iter());
     if !values.all(|value| value.is_finite()) {
         return Err(Error::analysis_failed(format!(
             "{coupler}'s qubits have a shot that is not finite"
         )));
     }
-    let sectors = [
-        get_sectors(dataset, &control)?,
-        get_sectors(dataset, &target)?,
-    ];
-    let (count, points) = (shots.len(), lengths.len());
-    // The shares of both in 0 at each length, without the CZ and then with it, over the seeds.
+    Ok(())
+}
+
+/// The shares of the shots that read both qubits in 0 at each length, over the seeds: without the CZ, and then
+/// with it.
+fn get_ground_shares(
+    control: &[Complex64],
+    target: &[Complex64],
+    sectors: &[Sectors; 2],
+    swept: &Swept,
+) -> Vec<f64> {
+    let (count, points) = (swept.shot_count, swept.lengths.len());
     let mut shares = vec![0.0; 2 * points];
-    for (index, (control, target)) in (control_values.chunks(count))
-        .zip(target_values.chunks(count))
+    for (index, (control, target)) in (control.chunks(count))
+        .zip(target.chunks(count))
         .enumerate()
     {
-        let both = count_both_ground(control, target, &sectors);
-        shares[index % (2 * points)] += both as f64 / (count * seeds.len()) as f64;
+        let both = count_both_ground(control, target, sectors);
+        shares[index % (2 * points)] += both as f64 / (count * swept.seed_count) as f64;
     }
-    let p = fit_decay(lengths, &shares[..points], coupler, &control)?;
-    let interleaved_p = fit_decay(lengths, &shares[points..], coupler, &control)?;
-    let fidelity = 0.25 + 0.75 * interleaved_p.value / p.value;
-    Ok([
-        ("p".to_string(), p),
-        ("interleaved_p".to_string(), interleaved_p),
-        ("cz_fidelity".to_string(), get_fit_without_error(fidelity)),
-    ]
-    .into())
+    shares
 }
 
 /// How many shots read both qubits in 0, each by its own boundaries.
@@ -205,6 +262,17 @@ fn fit_decay(lengths: &[f64], shares: &[f64], coupler: &str, control: &str) -> R
     let fitted = decay::fit_power_decay_from(lengths, shares, AMPLITUDE_GUESS, P_GUESS, None)
         .map_err(|error| Error::analysis_failed(format!("{coupler}: {}", error.message)))?;
     get_known_p(&fitted, lengths, control)
+}
+
+/// `p`, `interleaved_p` and the `cz_fidelity` their ratio gives.
+fn get_fidelity_fits(p: Fit, interleaved_p: Fit) -> Fits {
+    let fidelity = 0.25 + 0.75 * interleaved_p.value / p.value;
+    [
+        ("p".to_string(), p),
+        ("interleaved_p".to_string(), interleaved_p),
+        ("cz_fidelity".to_string(), get_fit_without_error(fidelity)),
+    ]
+    .into()
 }
 
 #[cfg(test)]

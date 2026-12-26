@@ -78,18 +78,7 @@ impl Round<'_> {
             .filter(|index| index % stride == 0 || *index == count - 1)
             .collect();
         self.measure_at(session, &coarse)?;
-        let mut strategy = self.plans[0].strategy;
-        let mut predicted = None;
-        if strategy == Strategy::Fit {
-            // After the prediction, the search goes on as `coarse` does, so that a crossing the fit does not
-            // predict is found where the levels move.
-            strategy = Strategy::Coarse;
-            predicted = self.get_predicted(search, stride);
-        }
-        let mut next = match predicted {
-            Some(predicted) => predicted,
-            None => self.get_flagged(search, strategy, count - 1)?,
-        };
+        let (strategy, mut next) = self.plan_second_pass(search, stride)?;
         let mut last = count - 1;
         while !next.is_empty() {
             if next[0].abs_diff(last) > next[next.len() - 1].abs_diff(last) {
@@ -100,6 +89,26 @@ impl Round<'_> {
             next = self.get_flagged(search, strategy, count - 1)?;
         }
         Ok(())
+    }
+
+    /// The points to measure after the first pass, and the strategy that flags the passes after them. `fit`
+    /// measures its prediction, or what `coarse` flags where it has none, and goes on as `coarse` does, so that
+    /// a crossing the fit does not predict is found where the levels move.
+    fn plan_second_pass(
+        &self,
+        search: Search,
+        stride: usize,
+    ) -> Result<(Strategy, Vec<usize>), Error> {
+        let limit = self.get_point_count() - 1;
+        let strategy = self.plans[0].strategy;
+        if strategy != Strategy::Fit {
+            return Ok((strategy, self.get_flagged(search, strategy, limit)?));
+        }
+        let next = match self.get_predicted(search, stride) {
+            Some(predicted) => predicted,
+            None => self.get_flagged(search, Strategy::Coarse, limit)?,
+        };
+        Ok((Strategy::Coarse, next))
     }
 
     /// Fills in the stride from the point at `previous` to the one at `position` if a level is flagged over it,

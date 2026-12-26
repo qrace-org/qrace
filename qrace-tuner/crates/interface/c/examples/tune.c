@@ -124,27 +124,41 @@ static int open_session(const char *folder, const char *qubit, const char *clust
     return 0;
 }
 
-/* Tunes to a node, then prints what the session knows and its device file, or gives the code to exit with. */
-static int tune_and_print(RfqTunerSession *session, const char *target) {
-    int events = 0;
-    RfqTunerDeviceState *state = NULL;
-    char *results = NULL;
-    char *device_file = NULL;
-    if (rfq_tuner_tune(session, target, on_progress, &events) != RFQ_TUNER_OK ||
-        rfq_tuner_get_device_state(session, &state) != RFQ_TUNER_OK ||
-        rfq_tuner_device_state_to_json(state, &results) != RFQ_TUNER_OK ||
-        rfq_tuner_get_device_file(session, &device_file) != RFQ_TUNER_OK) {
-        fprintf(stderr, "tune: %s\n", rfq_tuner_last_error_message());
-        rfq_tuner_device_state_free(state);
-        return 1;
-    }
+/* Prints how many events the tune sent, what the session knows and its device file. */
+static void print_outcome(int events, const char *results, const char *device_file) {
     printf("events %d\n", events);
     printf("results %s\n", results);
     printf("device file\n%s", device_file);
+}
+
+/* What the session knows of the device, as JSON, for the caller to free. */
+static RfqTunerStatus read_results(const RfqTunerSession *session, char **results) {
+    RfqTunerDeviceState *state = NULL;
+    RfqTunerStatus status = rfq_tuner_get_device_state(session, &state);
+    if (status == RFQ_TUNER_OK) {
+        status = rfq_tuner_device_state_to_json(state, results);
+    }
+    rfq_tuner_device_state_free(state);
+    return status;
+}
+
+/* Tunes to a node, then prints what the session knows and its device file, or gives the code to exit with. */
+static int tune_and_print(RfqTunerSession *session, const char *target) {
+    int events = 0;
+    char *results = NULL;
+    char *device_file = NULL;
+    int failure = 0;
+    if (rfq_tuner_tune(session, target, on_progress, &events) != RFQ_TUNER_OK ||
+        read_results(session, &results) != RFQ_TUNER_OK ||
+        rfq_tuner_get_device_file(session, &device_file) != RFQ_TUNER_OK) {
+        fprintf(stderr, "tune: %s\n", rfq_tuner_last_error_message());
+        failure = 1;
+    } else {
+        print_outcome(events, results, device_file);
+    }
     rfq_tuner_free_string(results);
     rfq_tuner_free_string(device_file);
-    rfq_tuner_device_state_free(state);
-    return 0;
+    return failure;
 }
 
 int main(int argc, char **argv) {

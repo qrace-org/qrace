@@ -40,7 +40,7 @@ impl Session {
         })
     }
 
-    /// Measures the node, writes what it found, parks the couplers it moved and keeps the new state.
+    /// Measures the node, writes what it found and keeps the new state, the couplers it moved parked.
     fn measure_and_keep(
         &mut self,
         node: &'static Node,
@@ -51,13 +51,7 @@ impl Session {
         let mut state = self.state.clone();
         store(&mut state, node, &run);
         self.write_run(node, &run, &device_file, &state)?;
-        // A coupler whose parking current the node found is parked at it, as `open` parks it.
-        let parked = self.get_newly_parked(node, &run, &state);
-        self.ramp_to_parking(node, &parked)?;
-        self.state = state;
-        for (coupler, _) in parked {
-            self.set_parked(node, &coupler)?;
-        }
+        self.park_and_keep(node, &run, state)?;
         Ok(run)
     }
 
@@ -95,6 +89,23 @@ impl Session {
         let dataset = get_dataset(node, node.sweeps, parts);
         let run = analyse_elements(node, qubits, dataset);
         Ok((run, measured.device_file))
+    }
+
+    /// Keeps `state` as the session's, each coupler whose parking current the run found parked at it, as
+    /// `open` parks it.
+    fn park_and_keep(
+        &mut self,
+        node: &'static Node,
+        run: &NodeRun,
+        state: DeviceState,
+    ) -> Result<(), Error> {
+        let parked = self.get_newly_parked(node, run, &state);
+        self.ramp_to_parking(node, &parked)?;
+        self.state = state;
+        for (coupler, _) in parked {
+            self.set_parked(node, &coupler)?;
+        }
+        Ok(())
     }
 
     /// The couplers whose parking current the run found to be a new one, each with that current.
