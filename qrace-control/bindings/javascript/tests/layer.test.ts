@@ -22,6 +22,8 @@ import * as twin from '../generated/rfqontrol_twin/index.js';
 
 const ABI_PATH = 'crates/interface/c/abi.json';
 const PROGRAM_PATH = 'crates/interface/rust/examples/data/program.qasm';
+const CHIP_PATH = 'crates/twin/twin/tests/data/pair_chip.toml';
+const WIRING_PATH = 'crates/twin/twin/tests/data/pair_wiring.toml';
 
 /** A program whose third line has a character no program has, at column 3. */
 const BROKEN_PROGRAM = 'qubit q;\n\n  ¤';
@@ -116,12 +118,21 @@ test('a call that waited for a handle closed meanwhile is refused', async () => 
   assert.equal(options.isClosed, true);
 });
 
-test('a handle nobody closes is freed by the collector', async () => {
+test('a handle nobody holds is let go of, for the collector to free', async () => {
+  const collect = (globalThis as { gc?: () => void }).gc;
+  assert.ok(collect, 'run with --expose-gc');
+  const handles: WeakRef<rfq.RfqConversionOptions>[] = [];
   for (let round = 0; round < 1000; round++) {
-    rfq.conversionOptionsNew();
+    handles.push(new WeakRef(rfq.conversionOptionsNew()));
   }
-  (globalThis as { gc?: () => void }).gc?.();
+
+  // What a WeakRef points to is kept until the turn of the event loop that made it ends.
   await new Promise((resolve) => setImmediate(resolve));
+  collect();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const kept = handles.filter((handle) => handle.deref() !== undefined);
+  assert.equal(kept.length, 0);
 });
 
 test('a handle of another type, or a value no enum has, is refused', () => {
@@ -180,6 +191,17 @@ test('structs cross both ways with their arrays', async () => {
   numbers.close();
 });
 
+test('arrays that share a length must be as long as each other', () => {
+  const stretched = rfq.operationStretchDelay(1e-7, ['a', 'b'], [0.5, 2.0]);
+  assert.ok(stretched instanceof rfq.RfqOperation);
+  stretched.close();
+
+  assert.throws(
+    () => rfq.operationStretchDelay(1e-7, ['a', 'b'], [0.5]),
+    /the arrays counted by count have 1 and 2 values/,
+  );
+});
+
 test('a struct is passed by value', () => {
   const builder = rfq.scheduleBuilderNew('pulse', 1);
   const pulse = rfq.operationSquarePulse({ re: 0.4375, im: -0.15625 }, 2e-8, 'q0:mw', null, 0.0);
@@ -234,4 +256,43 @@ test('the twin\'s chip is made of values and read back', () => {
       error.kind === twin.RfqTwinStatus.INVALID_INPUT &&
       error.message.includes('longer than twice its t1'),
   );
+});
+
+test('arrays in place cross both ways, and take as many values as they have room for', () => {
+  const chip = twin.chipRead(readFileSync(CHIP_PATH, 'utf8'), twin.RfqFormat.TOML);
+  const values = twin.chipGetValues(chip);
+  chip.close();
+  const coupler = values.couplers[0];
+  assert.ok(coupler);
+  assert.deepEqual(coupler.transmons, ['q0', 'q1']);
+  assert.deepEqual(coupler.couplings, [80e6, 80e6]);
+
+  const copy = twin.chipNew(values);
+  assert.deepEqual(twin.chipGetValues(copy).couplers, values.couplers);
+  copy.close();
+
+  const short = { ...values, couplers: [{ ...coupler, couplings: [80e6] }] };
+  assert.throws(() => twin.chipNew(short), /couplings takes exactly 2 values, not 1/);
+});
+
+test('a twin is started, and its rack answers with several results', async () => {
+  const chip = twin.chipRead(readFileSync(CHIP_PATH, 'utf8'), twin.RfqFormat.TOML);
+  const wiring = twin.wiringRead(readFileSync(WIRING_PATH, 'utf8'), twin.RfqFormat.TOML);
+  const running = await twin.start(chip, wiring, null);
+  chip.close();
+  wiring.close();
+
+  const addresses = twin.getAddresses(running);
+  assert.ok(addresses.cluster);
+  assert.deepEqual(addresses.racks.map((rack) => rack.name), ['spi']);
+  const rack = await rfq.spiRackConnect(addresses.racks[0]?.address ?? null, 5000);
+  const voltages = await rfq.spiRackGetBatteryVoltages(rack);
+  await rfq.spiRackAddSpiModule(rack, 1, rfq.RfqSpiModuleType.S4G);
+  const modules = await rfq.spiRackGetModules(rack);
+  rack.close();
+  running.close();
+
+  assert.deepEqual(Object.keys(voltages).sort(), ['negative', 'positive']);
+  assert.ok(voltages.positive > 0 && voltages.negative < 0, JSON.stringify(voltages));
+  assert.deepEqual(modules.modules, [{ address: 1, moduleType: rfq.RfqSpiModuleType.S4G }]);
 });

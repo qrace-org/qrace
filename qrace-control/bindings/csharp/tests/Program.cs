@@ -18,6 +18,7 @@ namespace Rfqontrol.Tests;
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading;
 using Rfqontrol.Generated;
@@ -27,6 +28,9 @@ internal static class Program
 {
     private const string AbiPath = "crates/interface/c/abi.json";
     private const string ProgramPath = "crates/interface/rust/examples/data/program.qasm";
+    private const string ChipPath = "crates/twin/twin/tests/data/pair_chip.toml";
+    private const string WiringPath = "crates/twin/twin/tests/data/pair_wiring.toml";
+    private const RfqontrolTwin.Generated.RfqFormat Toml = RfqontrolTwin.Generated.RfqFormat.Toml;
 
     /// <summary>A program whose third line has a character no program has, at column 3.</summary>
     private const string BrokenProgram = "qubit q;\n\n  ¤";
@@ -39,12 +43,15 @@ internal static class Program
             ("a syntax error is an exception with its line and column", ASyntaxErrorHasItsPlace),
             ("an error is read on the thread that failed", AnErrorIsReadOnItsThread),
             ("a handle is used, closed early, and refused after", AHandleIsClosedEarly),
-            ("a handle nobody closes is freed by the collector", AHandleIsFreedByTheCollector),
+            ("a handle nobody holds is let go of, for the collector to free", AHandleNobodyHoldsIsLetGoOf),
             ("a call waits for a handle another thread is using", ACallWaitsForAHandleInUse),
             ("a value no enum has is refused", AValueNoEnumHasIsRefused),
             ("structs cross both ways with their arrays", StructsCrossBothWays),
+            ("arrays that share a length must be as long as each other", ArraysShareALength),
             ("a struct is passed by value", AStructIsPassedByValue),
             ("the twin's chip is made of values and read back", TheTwinsChipIsReadBack),
+            ("arrays in place cross both ways, and take as many values as they have room for", ArraysInPlaceCross),
+            ("a twin is started, and its rack answers with several results", ATwinIsStarted),
         };
         var failures = 0;
         foreach (var (name, run) in tests)
@@ -81,14 +88,18 @@ internal static class Program
 
     private static void AnErrorIsReadOnItsThread()
     {
-        var places = new (uint, uint)[2];
         var programs = new[] { "¤", BrokenProgram };
+        var places = new[] { (1u, 1u), (3u, 3u) };
+        var misplaced = new int[2];
         var threads = programs.Select((program, index) => new Thread(() =>
         {
             for (var round = 0; round < 200; round++)
             {
                 var error = AssertThrows<RfqException>(() => RfqApi.QasmParse(program));
-                places[index] = (error.Line, error.Column);
+                if ((error.Line, error.Column) != places[index])
+                {
+                    misplaced[index]++;
+                }
             }
         })).ToArray();
         foreach (var thread in threads)
@@ -100,8 +111,7 @@ internal static class Program
             thread.Join();
         }
 
-        AssertEqual((1u, 1u), places[0]);
-        AssertEqual((3u, 3u), places[1]);
+        AssertEqual((0, 0), (misplaced[0], misplaced[1]));
     }
 
     private static void AHandleIsClosedEarly()
@@ -117,14 +127,27 @@ internal static class Program
         AssertThrows<ObjectDisposedException>(() => RfqApi.ScheduleToJson(schedule));
     }
 
-    private static void AHandleIsFreedByTheCollector()
+    private static void AHandleNobodyHoldsIsLetGoOf()
     {
-        for (var round = 0; round < 1000; round++)
-        {
-            RfqApi.ConversionOptionsNew();
-        }
+        var handles = MakeHandlesNobodyHolds();
+
         GC.Collect();
         GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        AssertEqual(0, handles.Count(handle => handle.IsAlive));
+    }
+
+    /// <summary>Made in a method of their own, so that no local of the test still holds one.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference[] MakeHandlesNobodyHolds()
+    {
+        var handles = new WeakReference[1000];
+        for (var round = 0; round < handles.Length; round++)
+        {
+            handles[round] = new WeakReference(RfqApi.ConversionOptionsNew());
+        }
+        return handles;
     }
 
     private static void ACallWaitsForAHandleInUse()
@@ -189,6 +212,50 @@ internal static class Program
 
         using var numbers = RfqApi.QbloxJoinBits([result], "c");
         Assert(RfqApi.NumbersGet(numbers).SequenceEqual(new ulong[] { 1, 0 }), "the bits of c");
+    }
+
+    private static void ArraysShareALength()
+    {
+        using var stretched = RfqApi.OperationStretchDelay(1e-7, ["a", "b"], [0.5, 2.0]);
+
+        Assert(!stretched.IsInvalid, "no operation was made");
+        AssertThrows<ArgumentException>(() => RfqApi.OperationStretchDelay(1e-7, ["a", "b"], [0.5]));
+    }
+
+    private static void ArraysInPlaceCross()
+    {
+        using var chip = RfqTwinApi.ChipRead(File.ReadAllText(ChipPath), Toml);
+        var values = RfqTwinApi.ChipGetValues(chip);
+        var coupler = values.Couplers[0];
+        Assert(coupler.Transmons.SequenceEqual(new string?[] { "q0", "q1" }), string.Join(",", coupler.Transmons));
+        Assert(coupler.Couplings.SequenceEqual(new[] { 80e6, 80e6 }), string.Join(",", coupler.Couplings));
+
+        using var copy = RfqTwinApi.ChipNew(values);
+        var copied = RfqTwinApi.ChipGetValues(copy).Couplers[0];
+        Assert(copied.Transmons.SequenceEqual(coupler.Transmons), string.Join(",", copied.Transmons));
+        Assert(copied.Couplings.SequenceEqual(coupler.Couplings), string.Join(",", copied.Couplings));
+
+        var withOneCoupling = values with { Couplers = [coupler with { Couplings = [80e6] }] };
+        AssertThrows<ArgumentException>(() => RfqTwinApi.ChipNew(withOneCoupling));
+    }
+
+    private static void ATwinIsStarted()
+    {
+        using var chip = RfqTwinApi.ChipRead(File.ReadAllText(ChipPath), Toml);
+        using var wiring = RfqTwinApi.WiringRead(File.ReadAllText(WiringPath), Toml);
+        using var running = RfqTwinApi.Start(chip, wiring, null);
+
+        var addresses = RfqTwinApi.GetAddresses(running);
+        Assert(addresses.Cluster is not null, "the twin's cluster has no address");
+        AssertEqual("spi", string.Join(",", addresses.Racks.Select(rack => rack.Name)));
+        using var rack = RfqApi.SpiRackConnect(addresses.Racks[0].Address, 5000);
+        var voltages = RfqApi.SpiRackGetBatteryVoltages(rack);
+        RfqApi.SpiRackAddSpiModule(rack, 1, RfqSpiModuleType.S4g);
+        var modules = RfqApi.SpiRackGetModules(rack).Modules;
+
+        Assert(voltages.Positive > 0 && voltages.Negative < 0, voltages.ToString());
+        AssertEqual(1, modules.Length);
+        AssertEqual(((byte)1, RfqSpiModuleType.S4g), (modules[0].Address, modules[0].ModuleType));
     }
 
     private static void AStructIsPassedByValue()
