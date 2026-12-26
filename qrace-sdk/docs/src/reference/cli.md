@@ -1,6 +1,6 @@
 # The alq command
 
-`alq` draws, runs and formats an OpenQASM 3 program from a terminal.
+`alq` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal.
 
 ```bash
 cargo install --path crates/interface/cli
@@ -82,6 +82,36 @@ Gates are exact unless [noise](simulator.md#noise) is asked for. A chance is fro
 ```bash
 alq run examples/bell.qasm --depolarizing-two-qubit 0.02 --readout-error 0.01
 ```
+
+## alq transpile
+
+Fits a program to the gates and the couplings of a device, as [`transpile`](transpiler.md) does, and prints the
+program it becomes.
+
+```bash
+alq transpile examples/bell.qasm --device examples/device.json
+```
+
+```text
+OPENQASM 3.0;
+include "stdgates.inc";
+bit[2] c;
+rz(3.141592653589793) $0;
+ry(1.5707963267948966) $0;
+rz(3.141592653589793) $1;
+ry(1.5707963267948966) $1;
+cz $0, $1;
+c[0] = measure $0;
+rz(3.141592653589793) $1;
+ry(1.5707963267948966) $1;
+c[1] = measure $1;
+```
+
+| Option | Default | |
+|---|---|---|
+| `--device <FILE>` | | The [device configuration](transpiler.md#the-target) of rfqontrol, in JSON or YAML. Needed |
+| `--optimization-level <LEVEL>` | 2 | [How much](transpiler.md#options) is done to make the program short, from 0 to 3 |
+| `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |
 
 ## alq fmt
 

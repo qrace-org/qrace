@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `alq transpile` fits a program to a device configuration of rfqontrol, and prints it. Only a
+  Rust program could before.
 - `alqontrol`: `Target::from_device_config` reads the qubits and couplings of a device configuration of
   rfqontrol, those that are calibrated. A target was typed in before.
 - `alqontrol`: `transpile` fits a circuit to the gates and couplings of a `Target`, with swaps where qubits that

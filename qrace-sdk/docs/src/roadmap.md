@@ -49,7 +49,7 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 4: from a circuit to hardware
 
-- `transpile` from C and from `alq`, and for circuits whose gates depend on what they measure.
+- `transpile` from C, and for circuits whose gates depend on what they measure.
 - What rfqontrol measured, as counts.
 - One circuit run on the simulator and on rfqontrol's twin, from Rust and from the three languages.
 

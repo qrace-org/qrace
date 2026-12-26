@@ -65,6 +65,8 @@ pub(crate) enum Command {
     Draw(DrawArguments),
     /// Simulates a program, and counts what it measures
     Run(RunArguments),
+    /// Fits a program to the gates and the couplings of a device
+    Transpile(TranspileArguments),
     /// Writes a program a statement a line. Comments are not kept
     Fmt {
         /// The program's file, or - to read what is piped in
@@ -116,6 +118,26 @@ pub(crate) struct RunArguments {
     // `flatten` puts the options of the noise among these, as if they were written here.
     #[command(flatten)]
     pub(crate) noise: NoiseArguments,
+}
+
+#[derive(Args)]
+pub(crate) struct TranspileArguments {
+    /// The program's file, or - to read what is piped in
+    pub(crate) file: String,
+    /// The device configuration of rfqontrol that the program is fitted to, in JSON or YAML
+    #[arg(long, value_name = "FILE")]
+    pub(crate) device: String,
+    /// How much is done to make the program short, from 0 to 3
+    #[arg(
+        long,
+        default_value_t = 2,
+        value_name = "LEVEL",
+        value_parser = clap::value_parser!(u8).range(0..=3)
+    )]
+    pub(crate) optimization_level: u8,
+    /// A value for an input of the program. Given once for each input
+    #[arg(long = "input", value_name = "NAME=VALUE", value_parser = parse_input)]
+    pub(crate) inputs: Vec<Input>,
 }
 
 /// What goes wrong with the qubits. A chance is from 0 to 1, and nothing goes wrong unless set.

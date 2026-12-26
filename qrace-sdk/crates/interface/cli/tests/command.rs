@@ -16,6 +16,7 @@ use std::io::Write;
 use std::process::{Command, Output, Stdio};
 
 const BELL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/bell.qasm");
+const DEVICE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/device.json");
 
 /// Runs `alq` with some arguments. Cargo builds the command before the tests, and says where.
 fn run_alq(arguments: &[&str]) -> Output {
@@ -339,4 +340,27 @@ fn a_t2_of_more_than_twice_t1_is_refused_with_how_run_is_used() {
     assert_eq!(output.status.code(), Some(2));
     assert!(said.contains("--t2 is at most twice --t1"), "{said}");
     assert!(said.contains("Usage: alq run"), "{said}");
+}
+
+#[test]
+fn transpile_writes_the_program_in_the_gates_of_a_device() {
+    let output = run_alq(&["transpile", BELL, "--device", DEVICE]);
+
+    let program = get_stdout(&output);
+    assert!(output.status.success(), "{}", get_stderr(&output));
+    assert_eq!(program.matches("cz $0, $1;").count(), 1);
+    assert!(program.ends_with("c[1] = measure $1;\n"), "{program}");
+}
+
+#[test]
+fn transpile_says_which_file_it_cannot_use() {
+    let missing = run_alq(&["transpile", BELL, "--device", "none.json"]);
+    let wrong = run_alq(&["transpile", BELL, "--device", BELL]);
+    let program = "qubit[3] q; h q;";
+    let too_large = pipe_into_alq(&["transpile", "-", "--device", DEVICE], program);
+
+    assert!(get_stderr(&missing).starts_with("error: none.json cannot be read"));
+    assert!(get_stderr(&wrong).starts_with(&format!("error: {BELL}:")));
+    let expected = "error: <stdin>: the circuit has 3 qubits, and the target 2\n";
+    assert_eq!(get_stderr(&too_large), expected);
 }

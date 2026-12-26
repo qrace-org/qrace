@@ -17,10 +17,10 @@ use std::path::Path;
 
 use alqontrol::{
     DrawOptions, Error, HistogramOptions, NoiseModel, QuantumCircuit, Relaxation,
-    SimulationOptions, SvgOptions, draw_histogram_svg,
+    SimulationOptions, SvgOptions, Target, TranspileOptions, draw_histogram_svg,
 };
 
-use crate::arguments::{Command, DrawArguments, NoiseArguments, RunArguments};
+use crate::arguments::{Command, DrawArguments, NoiseArguments, RunArguments, TranspileArguments};
 use crate::histogram::get_histogram;
 use crate::json::get_json;
 use crate::values::Input;
@@ -35,6 +35,7 @@ pub(crate) fn run(command: &Command) -> Result<String, String> {
     match command {
         Command::Draw(arguments) => draw(arguments),
         Command::Run(arguments) => simulate(arguments),
+        Command::Transpile(arguments) => transpile(arguments),
         Command::Fmt { file } => format(file),
     }
 }
@@ -65,6 +66,21 @@ fn simulate(arguments: &RunArguments) -> Result<String, String> {
     }
     let heading = format!("{} shots, seed {}\n", result.shots, result.seed);
     Ok(heading + &get_histogram(&result.counts))
+}
+
+fn transpile(arguments: &TranspileArguments) -> Result<String, String> {
+    let device = std::fs::read_to_string(&arguments.device)
+        .map_err(|error| format!("{} cannot be read: {error}", arguments.device))?;
+    let target =
+        Target::from_device_config(&device).map_err(|error| describe(&arguments.device, &error))?;
+    let circuit = read_circuit(&arguments.file, &arguments.inputs)?;
+    let options = TranspileOptions {
+        optimization_level: arguments.optimization_level,
+        ..TranspileOptions::default()
+    };
+    let fitted = alqontrol::transpile(&circuit, &target, &options)
+        .map_err(|error| describe(&arguments.file, &error))?;
+    Ok(fitted.circuit.to_qasm())
 }
 
 fn format(file: &str) -> Result<String, String> {
