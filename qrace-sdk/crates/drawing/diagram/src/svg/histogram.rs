@@ -329,7 +329,7 @@ fn write_in_full(count: u64) -> String {
     let mut text = String::new();
     for (place, digit) in digits.chars().enumerate() {
         let digits_left = digits.len() - place;
-        if place > 0 && digits_left % 3 == 0 {
+        if place > 0 && digits_left.is_multiple_of(3) {
             text.push(',');
         }
         text.push(digit);
