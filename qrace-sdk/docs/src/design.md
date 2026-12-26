@@ -89,6 +89,8 @@ Where alqontrol departs:
 - **A qubit is a number.** A circuit read from a program numbers its qubits in the order they are declared,
   its hardware qubits first. Registers are added by `add_quantum_register` and `add_classical_register` in
   Rust, which has one function a name.
+- **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG and `draw_histogram_svg` for
+  counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`.
 
 ## The simulator
 

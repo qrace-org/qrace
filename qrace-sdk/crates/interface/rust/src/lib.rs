@@ -13,8 +13,8 @@
 //! Quantum circuits as OpenQASM 3 programs: built, drawn and simulated.
 //!
 //! A [`QuantumCircuit`] is built with Qiskit's methods and is an OpenQASM 3 program underneath.
-//! [`draw`] draws it for a terminal and [`draw_svg`] for a page, and [`simulate`] runs it with
-//! exact gates and counts what it measures.
+//! [`draw`] draws it for a terminal and [`draw_svg`] for a page, [`simulate`] runs it with exact
+//! gates and counts what it measures, and [`draw_histogram_svg`] draws the counts.
 //!
 //! ```
 //! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
@@ -31,7 +31,7 @@
 //! ```
 
 pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2};
-pub use alqontrol_diagram::{DrawOptions, SvgOptions, Theme};
+pub use alqontrol_diagram::{DrawOptions, HistogramOptions, SvgOptions, Theme, draw_histogram_svg};
 pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
 pub use alqontrol_simulator::{
     Complex64, Counts, NoiseModel, Relaxation, SimulationOptions, SimulationResult, Statevector,

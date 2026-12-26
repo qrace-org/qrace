@@ -1,7 +1,8 @@
 # Drawing
 
 `draw` gives a circuit as text, for a terminal or a log. It looks as Qiskit's text drawing does.
-[`draw_svg`](#as-svg) gives it as SVG, for a page.
+[`draw_svg`](#as-svg) gives it as SVG, for a page, and [`draw_histogram_svg`](#a-histogram-of-counts) draws
+what a run counted.
 
 ```rust
 use alqontrol::{DrawOptions, QuantumCircuit, draw};
@@ -131,6 +132,54 @@ image. Its sizes are in the units of its `viewBox`. It paints its own background
 Its letters are in the monospace font of the reader's machine. Every character of such a font is as wide as
 the next, which is how a box is made to fit its label.
 
+## A histogram of counts
+
+`draw_histogram_svg` gives the counts of a run as an SVG chart: a bar for each value the bits had, as high as
+its count.
+
+```rust
+use alqontrol::{HistogramOptions, SimulationOptions, draw_histogram_svg, simulate};
+
+let result = simulate(&circuit, &SimulationOptions::default())?;
+let svg = draw_histogram_svg(&result.counts, &HistogramOptions::default());
+```
+
+{{#include ../../../crates/drawing/diagram/tests/snapshots/histogram.svg}}
+
+It draws any `BTreeMap<String, u64>`, so counts from elsewhere are drawn as well. A map of nothing is a chart
+with its axis and no bar.
+
+### What is drawn
+
+| Mark | |
+|---|---|
+| A bar | A key of the counts, in the order of the keys. A count of 0 has none. A browser shows the key and the count where the pointer rests on a bar |
+| The number above a bar | Its count |
+| What is written under a bar | Its key. A key too long for the room of its bar is turned, and ends under the bar |
+| The lines across, with a number before each | Round counts, up to the highest. From 10,000 on they are written short: `20K`, `1.5M` |
+
+### Options
+
+| Field | Default | |
+|---|---|---|
+| `scale` | `1.0` | How many times its own size the chart is shown at |
+| `theme` | `Theme::Light` | `Theme::Light` for a white chart, `Theme::Dark` for one of near black |
+
+### Many keys
+
+A chart of many keys is wider, and none of its keys is left out. Each bar of a few has 48 units of room. More
+bars have less each, down to 16, and beyond 30 bars the chart is 16 units wider for each: 64 keys are 1,024
+units of bars.
+
+Where the bars are too near for the counts above them, the counts are left out, and the lines across say how
+high a bar is.
+
+<div style="overflow-x: auto">
+{{#include ../../../crates/drawing/diagram/tests/snapshots/histogram_of_64_keys.svg}}
+</div>
+
+The file is as that of a circuit: one `<svg>` element that needs nothing else.
+
 ## Departures from Qiskit
 
 - A register of bits is always drawn as one line.
@@ -138,3 +187,4 @@ the next, which is how a box is made to fit its label.
 - A barrier on qubits that are not neighbours leaves the qubits between them free.
 - The SVG drawing has one colour for every gate, writes a name as `q_0` and not with its number set low, and
   draws `cz` as a `Z` with a control.
+- A histogram has counts and not probabilities, of one run, and is as wide as its keys need.

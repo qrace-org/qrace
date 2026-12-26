@@ -11,7 +11,8 @@
 // that they have been altered from the originals.
 
 //! Draws a circuit as text for a terminal, and as SVG for a page: a line a qubit, a double line a
-//! register of bits, and a column for what is done at one time, as Qiskit draws it.
+//! register of bits, and a column for what is done at one time, as Qiskit draws it. What a run
+//! counted is drawn as a chart of bars, as SVG.
 //!
 //! ```
 //! use alqontrol_diagram::{DrawOptions, SvgOptions, draw, draw_svg};
@@ -41,6 +42,8 @@ mod paint;
 mod svg;
 mod symbols;
 mod wires;
+
+use std::collections::BTreeMap;
 
 use alqontrol_evaluator::Evaluation;
 
@@ -90,6 +93,24 @@ impl Default for SvgOptions {
     }
 }
 
+/// How the counts of a run are drawn as SVG.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HistogramOptions {
+    /// How many times its own size the chart is shown at: 2 for twice as large. 1 unless set.
+    pub scale: f64,
+    /// Whether the chart is for a light page or a dark one. Light unless set.
+    pub theme: Theme,
+}
+
+impl Default for HistogramOptions {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            theme: Theme::Light,
+        }
+    }
+}
+
 /// A circuit as text. Each line ends with a line break.
 pub fn draw(evaluation: &Evaluation, options: &DrawOptions) -> String {
     let wires = Wires::new(evaluation);
@@ -109,4 +130,10 @@ pub fn draw_svg(evaluation: &Evaluation, options: &SvgOptions) -> String {
     let columns = layout::arrange(symbols, wires.get_count());
     let phase_line = labels::get_phase_line(&evaluation.instructions);
     svg::circuit::get_svg(&columns, &wires, phase_line.trim_end(), options)
+}
+
+/// What a run counted as the text of an SVG file: a bar for each key in the order of the keys,
+/// as high as its count. One `<svg>` element that needs no other file.
+pub fn draw_histogram_svg(counts: &BTreeMap<String, u64>, options: &HistogramOptions) -> String {
+    svg::histogram::get_svg(counts, options)
 }

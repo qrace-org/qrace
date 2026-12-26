@@ -15,6 +15,8 @@
 use crate::svg::palette::Palette;
 
 const NAMESPACE: &str = "http://www.w3.org/2000/svg";
+/// Monospace, so that the width of a text is known from how many characters it has.
+const FONT_FAMILY: &str = "ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace";
 /// The width of a character of a monospace font, as a part of the font's size.
 const CHARACTER_ASPECT: f64 = 0.6;
 /// From the middle of a line of text down to its baseline, as a part of the font's size.
@@ -115,20 +117,41 @@ impl Picture {
         self.add_element(&format!(r#"<path d="{path}" fill="{fill}"/>"#));
     }
 
+    /// Adds what a closed path holds, filled with a colour, and says a title for it: what a
+    /// browser shows when the pointer rests on it.
+    pub(crate) fn add_titled_shape(&mut self, path: &str, fill: &str, title: &str) {
+        let title = escape(title);
+        self.add_element(&format!(
+            r#"<path d="{path}" fill="{fill}"><title>{title}</title></path>"#
+        ));
+    }
+
     /// Adds a line of text, with its middle at the height of `y`.
     pub(crate) fn add_text(&mut self, x: f64, y: f64, text: &str, lettering: Lettering) {
-        let x = write_number(x);
-        let baseline = write_number(y + BASELINE_DROP * lettering.size);
-        let size = write_number(lettering.size);
-        let colour = lettering.colour;
-        let anchor = match lettering.anchor {
-            Anchor::Start => "start",
-            Anchor::Middle => "middle",
-            Anchor::End => "end",
-        };
+        let attributes = write_text_attributes(x, y, lettering);
+        let text = escape(text);
+        self.add_element(&format!("<text {attributes}>{text}</text>"));
+    }
+
+    /// Adds a line of text turned about the point its anchor is at, by degrees clockwise.
+    pub(crate) fn add_turned_text(
+        &mut self,
+        x: f64,
+        y: f64,
+        text: &str,
+        lettering: Lettering,
+        degrees: f64,
+    ) {
+        let attributes = write_text_attributes(x, y, lettering);
+        let turn = format!(
+            "rotate({} {} {})",
+            write_number(degrees),
+            write_number(x),
+            write_number(y)
+        );
         let text = escape(text);
         self.add_element(&format!(
-            r#"<text x="{x}" y="{baseline}" font-size="{size}" fill="{colour}" text-anchor="{anchor}">{text}</text>"#
+            r#"<text {attributes} transform="{turn}">{text}</text>"#
         ));
     }
 
@@ -139,14 +162,14 @@ impl Picture {
 
     /// The picture as the text of an SVG file, on a surface of the palette's colour. It is
     /// shown `scale` times as large as its own units make it.
-    pub(crate) fn finish(self, width: f64, height: f64, scale: f64, font_family: &str) -> String {
+    pub(crate) fn finish(self, width: f64, height: f64, scale: f64) -> String {
         let shown_width = write_number(width * scale);
         let shown_height = write_number(height * scale);
         let width = write_number(width);
         let height = write_number(height);
         let surface = self.palette.surface;
         let mut svg = format!(
-            r#"<svg xmlns="{NAMESPACE}" width="{shown_width}" height="{shown_height}" viewBox="0 0 {width} {height}" font-family="{font_family}">"#
+            r#"<svg xmlns="{NAMESPACE}" width="{shown_width}" height="{shown_height}" viewBox="0 0 {width} {height}" font-family="{FONT_FAMILY}">"#
         );
         svg.push('\n');
         svg.push_str(&format!(
@@ -197,6 +220,20 @@ fn write_line_points(x1: f64, y1: f64, x2: f64, y2: f64) -> String {
         write_number(x2),
         write_number(y2)
     )
+}
+
+/// The attributes of a text whose middle is at the height of `y`.
+fn write_text_attributes(x: f64, y: f64, lettering: Lettering) -> String {
+    let x = write_number(x);
+    let baseline = write_number(y + BASELINE_DROP * lettering.size);
+    let size = write_number(lettering.size);
+    let colour = lettering.colour;
+    let anchor = match lettering.anchor {
+        Anchor::Start => "start",
+        Anchor::Middle => "middle",
+        Anchor::End => "end",
+    };
+    format!(r#"x="{x}" y="{baseline}" font-size="{size}" fill="{colour}" text-anchor="{anchor}""#)
 }
 
 fn write_stroke(stroke: Stroke) -> String {

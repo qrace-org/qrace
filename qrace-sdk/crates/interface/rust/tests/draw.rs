@@ -12,7 +12,10 @@
 
 //! A circuit is drawn through the public API alone.
 
-use alqontrol::{DrawOptions, QuantumCircuit, SvgOptions, Theme, draw, draw_svg};
+use alqontrol::{
+    DrawOptions, HistogramOptions, QuantumCircuit, SimulationOptions, SvgOptions, Theme, draw,
+    draw_histogram_svg, draw_svg, simulate,
+};
 
 #[test]
 fn a_circuit_that_is_built_is_drawn() {
@@ -61,4 +64,21 @@ fn a_program_that_is_not_evaluated_yet_is_not_drawn() {
 
     assert!(draw(&circuit, &DrawOptions::default()).is_err());
     assert!(draw_svg(&circuit, &SvgOptions::default()).is_err());
+}
+
+#[test]
+fn the_counts_of_a_run_are_drawn_as_a_histogram() {
+    let mut circuit = QuantumCircuit::new(2, 2);
+    circuit.h(0).unwrap();
+    circuit.cx(0, 1).unwrap();
+    circuit.measure(0, 0).unwrap();
+    circuit.measure(1, 1).unwrap();
+    let result = simulate(&circuit, &SimulationOptions::default()).unwrap();
+
+    let chart = draw_histogram_svg(&result.counts, &HistogramOptions::default());
+
+    assert!(chart.starts_with("<svg "), "{chart}");
+    for key in result.counts.keys() {
+        assert!(chart.contains(&format!(">{key}<")), "{key} in {chart}");
+    }
 }

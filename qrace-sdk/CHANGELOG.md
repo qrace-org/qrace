@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `draw_histogram_svg` draws the counts of a run as an SVG chart, a bar for each key, wider for
+  more keys. Counts were a map to print only before.
 - `alqontrol`: `draw_svg` draws a circuit as SVG for a page, with in each column what the text drawing has in
   it, in rows of 25 columns, for a light page or a dark one. A circuit was drawn as text only before.
 - `alqontrol`: an OpenQASM 2 program is read wherever a program is, and `convert_qasm2` writes one as

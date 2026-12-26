@@ -10,9 +10,11 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Drawings as SVG, for a page: a circuit as its wires and marks.
+//! Drawings as SVG, for a page: a circuit as its wires and marks, and what a run counted as a
+//! chart of bars.
 
 pub(crate) mod circuit;
+pub(crate) mod histogram;
 mod marks;
 pub(crate) mod palette;
 mod picture;

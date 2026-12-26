@@ -21,8 +21,6 @@ use crate::svg::picture::{Anchor, Lettering, Picture, Stroke, get_text_width};
 use crate::symbols::Symbol;
 use crate::wires::Wires;
 
-/// Monospace, so that the width of a label is known from how many characters it has.
-const FONT_FAMILY: &str = "ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace";
 /// The space around the drawing.
 const PADDING: f64 = 12.0;
 /// From one wire down to the next.
@@ -89,7 +87,7 @@ pub(crate) fn get_svg(
     }
     let width = get_picture_width(wire_right, is_folded, phase_line);
     let height = top - ROW_GAP + PADDING;
-    picture.finish(width, height, options.scale, FONT_FAMILY)
+    picture.finish(width, height, options.scale)
 }
 
 impl Row {

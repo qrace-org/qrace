@@ -31,12 +31,16 @@ pub(crate) struct Palette {
     pub(crate) ink: &'static str,
     /// What is of the bits, and what is said beside the drawing.
     pub(crate) quiet_ink: &'static str,
-    /// The edges of gates, their controls and the lines that tie them.
+    /// The edges of gates, their controls and the lines that tie them, and the bars of a chart.
     pub(crate) accent: &'static str,
     /// The inside of the box of a gate.
     pub(crate) gate_fill: &'static str,
     /// The inside of the box of a measurement or a reset.
     pub(crate) plain_fill: &'static str,
+    /// The line a chart's bars stand on.
+    pub(crate) axis: &'static str,
+    /// The lines across a chart at the counts its axis names.
+    pub(crate) grid: &'static str,
 }
 
 const LIGHT: Palette = Palette {
@@ -46,6 +50,8 @@ const LIGHT: Palette = Palette {
     accent: "#257de0",
     gate_fill: "#cce3fd",
     plain_fill: "#efefef",
+    axis: "#c2c2c2",
+    grid: "#e7e7e7",
 };
 
 const DARK: Palette = Palette {
@@ -55,6 +61,8 @@ const DARK: Palette = Palette {
     accent: "#338ced",
     gate_fill: "#0e3d7e",
     plain_fill: "#383838",
+    axis: "#474747",
+    grid: "#303030",
 };
 
 pub(crate) fn get_palette(theme: Theme) -> Palette {
