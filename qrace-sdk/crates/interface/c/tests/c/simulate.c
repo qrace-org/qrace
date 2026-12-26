@@ -212,12 +212,10 @@ static void an_amplitude_has_an_imaginary_part(void) {
     alq_quantum_circuit_free(circuit);
 }
 
-static void a_part_of_a_state_is_read_by_itself(void) {
+static void an_amplitude_is_read_by_itself(void) {
     AlqQuantumCircuit *circuit = read_circuit("qubit[2] q; x q[1]; ry(pi / 3) q[0]; s q[1];");
     AlqStatevector *statevector = NULL;
     AlqComplex amplitude = {0, 0};
-    const double *probabilities = NULL;
-    size_t count = 0;
     CHECK(alq_get_statevector(circuit, &statevector) == ALQ_OK);
 
     CHECK(alq_statevector_get_amplitude(statevector, 3, &amplitude) == ALQ_OK);
@@ -225,20 +223,6 @@ static void a_part_of_a_state_is_read_by_itself(void) {
     CHECK(alq_statevector_get_amplitude(statevector, 4, &amplitude) == ALQ_INVALID_INPUT);
     const char *no_amplitude = "invalid input: there is no amplitude 4: the state has 4";
     CHECK(strcmp(alq_last_error_message(), no_amplitude) == 0);
-
-    CHECK(alq_statevector_get_probabilities_between(statevector, 2, 4, &probabilities, &count) ==
-          ALQ_OK);
-    CHECK(count == 2);
-    CHECK(is_near(probabilities[0], 0.75) && is_near(probabilities[1], 0.25));
-    CHECK(alq_statevector_get_probabilities_between(statevector, 4, 4, &probabilities, &count) ==
-          ALQ_OK);
-    CHECK(count == 0);
-    CHECK(alq_statevector_get_probabilities_between(statevector, 3, 2, &probabilities, &count) ==
-          ALQ_INVALID_INPUT);
-    CHECK(alq_statevector_get_probabilities_between(statevector, 0, 5, &probabilities, &count) ==
-          ALQ_INVALID_INPUT);
-    const char *no_part = "invalid input: 0 to 5 is no part of the 4 probabilities";
-    CHECK(strcmp(alq_last_error_message(), no_part) == 0);
     alq_statevector_free(statevector);
     alq_quantum_circuit_free(circuit);
 }
@@ -301,7 +285,7 @@ int main(void) {
     the_state_of_a_bell_pair_is_half_00_and_half_11();
     an_amplitude_has_an_imaginary_part();
     a_state_says_how_likely_each_value_is();
-    a_part_of_a_state_is_read_by_itself();
+    an_amplitude_is_read_by_itself();
     a_circuit_that_measures_leaves_no_one_state();
     the_state_of_more_than_28_qubits_is_unsupported();
     return 0;

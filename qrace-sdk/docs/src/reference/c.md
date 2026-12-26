@@ -175,7 +175,6 @@ reads both libraries.
 | `alq_statevector_get_amplitudes(statevector, &amplitudes, &amplitude_count)` | The amplitudes of the state, as `AlqComplex`es of a `re` and an `im`: the one at an index is that of the value whose number the index is, where bit `q` of the number is qubit `q`. |
 | `alq_statevector_get_probabilities(statevector, &probabilities, &probabilities_count)` | How likely each value of the qubits is to be measured, at the index its amplitude is at. |
 | `alq_statevector_get_amplitude(statevector, index, &amplitude)` | One amplitude of the state. |
-| `alq_statevector_get_probabilities_between(statevector, first, end, &probabilities, &probabilities_count)` | The probabilities from the index `first` up to, and not with, `end`: for a language that copies an array, and has no room for all of it at once. |
 | `alq_statevector_num_qubits(statevector, &num_qubits)` | How many qubits the state is of. |
 | `alq_statevector_free(statevector)` | Frees a state. |
 | `alq_sparse_pauli_op_from_list(labels, label_count, coefficients, coefficient_count, &observable)` | An [observable](./observables.md): the sum of Pauli strings, `labels[i]` times `coefficients[i]`. |

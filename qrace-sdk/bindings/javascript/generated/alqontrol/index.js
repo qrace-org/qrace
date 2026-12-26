@@ -726,14 +726,6 @@ function statevectorGetProbabilities(statevector) {
   }
 }
 
-function statevectorGetProbabilitiesBetween(statevector, first, end) {
-  try {
-    return addon.alqStatevectorGetProbabilitiesBetween(unwrap(statevector, AlqStatevector, 'statevector'), first, end);
-  } catch (error) {
-    throw convert(error);
-  }
-}
-
 function statevectorNumQubits(statevector) {
   try {
     return addon.alqStatevectorNumQubits(unwrap(statevector, AlqStatevector, 'statevector'));
@@ -948,7 +940,6 @@ module.exports = {
   statevectorGetAmplitude,
   statevectorGetAmplitudes,
   statevectorGetProbabilities,
-  statevectorGetProbabilitiesBetween,
   statevectorNumQubits,
   svgOptionsNew,
   svgOptionsSetFold,

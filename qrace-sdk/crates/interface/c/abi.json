@@ -2290,45 +2290,6 @@
       ]
     },
     {
-      "name": "alq_statevector_get_probabilities_between",
-      "docs": "Writes to `*probabilities` a part of what `alq_statevector_get_probabilities` gives, from the\nindex `first` up to, and not with, the index `end`, and to `*probabilities_count` how many\nthey are.\n\nIt is for a language that copies an array, and has no room for all of it at once. The array\nis the state's, and valid until the state is freed. A part that is not within the\nprobabilities is `ALQ_INVALID_INPUT`. On a failure neither is written.",
-      "is_long": false,
-      "returns": "status",
-      "parameters": [
-        {
-          "name": "statevector",
-          "type": {
-            "handle": "AlqStatevector"
-          },
-          "pass": "value"
-        },
-        {
-          "name": "first",
-          "type": "usize",
-          "pass": "value"
-        },
-        {
-          "name": "end",
-          "type": "usize",
-          "pass": "value"
-        },
-        {
-          "name": "probabilities",
-          "type": "f64",
-          "pass": {
-            "out_array": {
-              "length": "probabilities_count"
-            }
-          }
-        },
-        {
-          "name": "probabilities_count",
-          "type": "usize",
-          "pass": "out_length"
-        }
-      ]
-    },
-    {
       "name": "alq_statevector_num_qubits",
       "docs": "Writes to `*num_qubits` how many qubits the state is of.",
       "is_long": false,

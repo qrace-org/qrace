@@ -118,7 +118,7 @@ console.log(state.expectationValue(observable));
 | | |
 |---|---|
 | `getStatevector(circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
-| `state.probabilities()` | A `Float64Array`, for a state of any size. It is copied at once: one of 25 qubits takes seconds |
+| `state.probabilities()` | A `Float64Array`, for a state of any size. It is copied at once: one of 27 qubits takes about a second |
 | `state.amplitudes()`, `state.amplitude(index)` | An array of `{ re, im }`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilitiesDict()` | A `Map` of the values that can be measured, for 20 qubits at most |
 | `state.expectationValue(observable)`, `getExpectationValueOfCounts(counts, observable)` | What an observable is expected to measure |

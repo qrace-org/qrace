@@ -19,8 +19,6 @@ import { SparsePauliOp } from './observables.js';
 
 /** The most qubits a state may have to be given as an object for each value: about a million. */
 const MAX_LISTED_QUBITS = 20;
-/** How many probabilities are copied from the library at once. */
-const PART_SIZE = 2 ** 20;
 
 /** A complex number: its real and its imaginary part. */
 export interface Complex {
@@ -79,13 +77,7 @@ export class Statevector {
 
   /** How likely each value of the qubits is to be measured, at the index its amplitude has. */
   probabilities(): Float64Array {
-    const probabilities = new Float64Array(2 ** this.numQubits);
-    for (let first = 0; first < probabilities.length; first += PART_SIZE) {
-      const end = Math.min(first + PART_SIZE, probabilities.length);
-      const part = native.statevectorGetProbabilitiesBetween(this.handle, first, end);
-      probabilities.set(part, first);
-    }
-    return probabilities;
+    return native.statevectorGetProbabilities(this.handle);
   }
 
   /**

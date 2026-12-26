@@ -856,22 +856,6 @@ AlqStatus alq_statevector_get_probabilities(const struct AlqStatevector *stateve
                                             const double **probabilities,
                                             size_t *probabilities_count);
 
-// Writes to *probabilities a part of what alq_statevector_get_probabilities gives, from the
-// index first up to, and not with, the index end, and to *probabilities_count how many
-// they are.
-//
-// It is for a language that copies an array, and has no room for all of it at once. The array
-// is the state's, and valid until the state is freed. A part that is not within the
-// probabilities is ALQ_INVALID_INPUT. On a failure neither is written.
-//
-// statevector must be a handle of a state, and probabilities and probabilities_count must
-// point to memory a pointer and a size_t can be written to.
-AlqStatus alq_statevector_get_probabilities_between(const struct AlqStatevector *statevector,
-                                                    size_t first,
-                                                    size_t end,
-                                                    const double **probabilities,
-                                                    size_t *probabilities_count);
-
 // Frees a state. Passing null does nothing.
 //
 // statevector must be null or a handle of a state that was not freed before.

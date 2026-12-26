@@ -40,13 +40,6 @@ pub struct AlqStatevector {
     probabilities: OnceLock<Vec<f64>>,
 }
 
-impl AlqStatevector {
-    fn get_probabilities(&self) -> &[f64] {
-        self.probabilities
-            .get_or_init(|| self.statevector.probabilities())
-    }
-}
-
 /// Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
 ///
 /// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
@@ -178,7 +171,9 @@ pub unsafe extern "C" fn alq_statevector_get_probabilities(
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(statevector, "statevector") }?;
-        let values = handle.get_probabilities();
+        let values = handle
+            .probabilities
+            .get_or_init(|| handle.statevector.probabilities());
         let names = ["probabilities", "probabilities_count"];
         // SAFETY: as the caller guarantees.
         unsafe {
@@ -188,49 +183,6 @@ pub unsafe extern "C" fn alq_statevector_get_probabilities(
                 names,
                 values.as_ptr(),
                 values.len(),
-            )
-        }
-    })
-}
-
-/// Writes to `*probabilities` a part of what `alq_statevector_get_probabilities` gives, from the
-/// index `first` up to, and not with, the index `end`, and to `*probabilities_count` how many
-/// they are.
-///
-/// It is for a language that copies an array, and has no room for all of it at once. The array
-/// is the state's, and valid until the state is freed. A part that is not within the
-/// probabilities is `ALQ_INVALID_INPUT`. On a failure neither is written.
-///
-/// # Safety
-///
-/// `statevector` must be a handle of a state, and `probabilities` and `probabilities_count` must
-/// point to memory a pointer and a `size_t` can be written to.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn alq_statevector_get_probabilities_between(
-    statevector: *const AlqStatevector,
-    first: usize,
-    end: usize,
-    probabilities: *mut *const f64,
-    probabilities_count: *mut usize,
-) -> AlqStatus {
-    run(|| {
-        // SAFETY: as the caller guarantees.
-        let handle = unsafe { get(statevector, "statevector") }?;
-        let values = handle.get_probabilities();
-        let Some(part) = values.get(first..end) else {
-            let count = values.len();
-            let message = format!("{first} to {end} is no part of the {count} probabilities");
-            return Err(get_invalid(message));
-        };
-        let names = ["probabilities", "probabilities_count"];
-        // SAFETY: as the caller guarantees.
-        unsafe {
-            set_array(
-                probabilities,
-                probabilities_count,
-                names,
-                part.as_ptr(),
-                part.len(),
             )
         }
     })

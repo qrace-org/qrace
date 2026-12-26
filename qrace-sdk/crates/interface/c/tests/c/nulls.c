@@ -306,15 +306,6 @@ static void a_state_is_not_read_from_null_or_into_null(void) {
         "probabilities"));
     CHECK(is_refused_as_null(alq_statevector_get_probabilities(statevector, &probabilities, NULL),
                              "probabilities_count"));
-    CHECK(is_refused_as_null(alq_statevector_get_probabilities_between(
-                                 NULL, 0, 1, &probabilities, &probabilities_count),
-                             "statevector"));
-    CHECK(is_refused_as_null(alq_statevector_get_probabilities_between(
-                                 statevector, 0, 1, NULL, &probabilities_count),
-                             "probabilities"));
-    CHECK(is_refused_as_null(
-        alq_statevector_get_probabilities_between(statevector, 0, 1, &probabilities, NULL),
-        "probabilities_count"));
     CHECK(probabilities == NULL);
     CHECK(is_refused_as_null(alq_statevector_get_amplitude(NULL, 0, &amplitude), "statevector"));
     CHECK(is_refused_as_null(alq_statevector_get_amplitude(statevector, 0, NULL), "amplitude"));
