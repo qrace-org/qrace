@@ -28,7 +28,7 @@ use rfqontrol_twin::{
 };
 
 use crate::error::{get_invalid_input_err, get_twin_err, to_py_err};
-use crate::record::{Field, get_argument, record};
+use crate::record::{Field, get_argument, get_optional_argument, record};
 
 record! {
     /// A fixed-frequency transmon, as it is, not as its calibration finds it.
@@ -228,18 +228,20 @@ fn get_modules(
     py: Python<'_>,
     modules: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<BTreeMap<u32, String>> {
-    let modules: BTreeMap<u32, ModuleType> = modules
-        .map(|modules| get_argument(modules, "modules"))
-        .transpose()?
-        .unwrap_or_default();
-    (modules.iter())
-        .map(|(slot, module)| Ok((*slot, get_module_name(py, *module)?)))
-        .collect()
+    let modules: BTreeMap<u32, ModuleType> =
+        get_optional_argument(modules, "modules")?.unwrap_or_default();
+    let mut names = BTreeMap::new();
+    for (slot, module) in modules {
+        names.insert(slot, get_module_name(py, module)?);
+    }
+    Ok(names)
 }
 
 /// A twin that runs until it is stopped.
 #[pyclass(module = "rfqontrol.twin")]
 pub(crate) struct Twin {
+    // Python shares the object between threads, so the instruments are behind a `Mutex`, a
+    // lock that owns what it guards. None once they are stopped.
     emulators: Mutex<Option<Emulators>>,
 }
 
@@ -261,39 +263,12 @@ impl Twin {
         idn: Option<&Bound<'_, PyAny>>,
         other_clusters: Option<BTreeMap<String, PyRef<'_, OtherCluster>>>,
     ) -> PyResult<Self> {
-        let defaults = Options::default();
-        let other_clusters = other_clusters
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(name, other)| (name, other.inner.clone()))
-            .collect();
-        let options = Options {
-            cluster: (cluster.map(|cluster| get_argument(cluster, "cluster")))
-                .transpose()?
-                .unwrap_or(defaults.cluster),
-            port: get_port(port)?.unwrap_or(defaults.port),
-            seed: (seed.map(|seed| get_argument(seed, "seed")))
-                .transpose()?
-                .flatten(),
-            modules: get_modules(py, modules)?,
-            idn: (idn.map(|idn| get_argument(idn, "idn")))
-                .transpose()?
-                .unwrap_or(defaults.idn),
-            other_clusters,
-            ..defaults
-        };
+        let options = get_options(py, cluster, port, seed, modules, idn, other_clusters)?;
         let chip = chip.get().inner.clone();
         let wiring = wiring.get().inner.clone();
         let emulators = py
             .detach(|| RustTwin::start_with_options(chip, wiring, &options))
-            .map_err(|error| {
-                let kind = if error.is_listening() {
-                    ErrorKind::Connection
-                } else {
-                    ErrorKind::InvalidInput
-                };
-                to_py_err(&Error::new(kind, error.to_string()))
-            })?;
+            .map_err(|error| get_start_err(&error))?;
         Ok(Self {
             emulators: Mutex::new(Some(emulators)),
         })
@@ -309,10 +284,7 @@ impl Twin {
     #[getter]
     fn other_cluster_addresses(&self) -> PyResult<BTreeMap<String, String>> {
         let emulators = self.lock();
-        let emulators = emulators
-            .as_ref()
-            .ok_or_else(|| get_invalid_input_err("the twin is stopped"))?;
-        Ok(emulators.get_other_addresses())
+        Ok(get_running(&emulators)?.get_other_addresses())
     }
 
     /// Each SPI rack's port by name, `socket://HOST:PORT`, which `SpiRack.connect` takes.
@@ -353,9 +325,54 @@ impl Twin {
 
     fn get_addresses(&self) -> PyResult<(String, BTreeMap<String, String>)> {
         let emulators = self.lock();
-        let emulators = emulators
-            .as_ref()
-            .ok_or_else(|| get_invalid_input_err("the twin is stopped"))?;
-        Ok(emulators.get_addresses())
+        Ok(get_running(&emulators)?.get_addresses())
     }
+}
+
+/// The instruments of a twin that is not stopped.
+fn get_running(emulators: &Option<Emulators>) -> PyResult<&Emulators> {
+    match emulators {
+        Some(emulators) => Ok(emulators),
+        None => Err(get_invalid_input_err("the twin is stopped")),
+    }
+}
+
+/// The options of a twin, of the arguments of `Twin.start`.
+fn get_options(
+    py: Python<'_>,
+    cluster: Option<&Bound<'_, PyAny>>,
+    port: Option<&Bound<'_, PyAny>>,
+    seed: Option<&Bound<'_, PyAny>>,
+    modules: Option<&Bound<'_, PyAny>>,
+    idn: Option<&Bound<'_, PyAny>>,
+    other_clusters: Option<BTreeMap<String, PyRef<'_, OtherCluster>>>,
+) -> PyResult<Options> {
+    let mut options = Options::default();
+    if let Some(cluster) = cluster {
+        options.cluster = get_argument(cluster, "cluster")?;
+    }
+    if let Some(port) = get_port(port)? {
+        options.port = port;
+    }
+    if let Some(seed) = seed {
+        options.seed = get_argument(seed, "seed")?;
+    }
+    options.modules = get_modules(py, modules)?;
+    if let Some(idn) = idn {
+        options.idn = get_argument(idn, "idn")?;
+    }
+    for (name, other) in other_clusters.unwrap_or_default() {
+        options.other_clusters.insert(name, other.inner.clone());
+    }
+    Ok(options)
+}
+
+/// A twin that cannot listen is a failure of connecting, and any other of its input.
+fn get_start_err(error: &rfqontrol_twin::Error) -> PyErr {
+    let kind = if error.is_listening() {
+        ErrorKind::Connection
+    } else {
+        ErrorKind::InvalidInput
+    };
+    to_py_err(&Error::new(kind, error.to_string()))
 }

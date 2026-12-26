@@ -354,18 +354,17 @@ class UnthresholdedCondition(Detail):
 def _read(text: str) -> Detail | None:
     """Reads a detail from the JSON that Rust writes it as."""
     fields = json.loads(text)
-    kind = "".join(part.capitalize() for part in fields.pop("kind").split("_"))
+    class_name = "".join(part.capitalize() for part in fields.pop("kind").split("_"))
     if "fault" in fields:
         fields["fault"] = ValueFault(fields["fault"])
-    detail = _KINDS.get(kind)
-    if detail is None:
+    detail_class = _KINDS.get(class_name)
+    if detail_class is None:
         return None
-    return detail(
-        **{
-            name: tuple(value) if isinstance(value, list) else value
-            for name, value in fields.items()
-        }
-    )
+    arguments = {
+        name: tuple(value) if isinstance(value, list) else value
+        for name, value in fields.items()
+    }
+    return detail_class(**arguments)
 
 
 _KINDS: dict[str, type[Detail]] = {

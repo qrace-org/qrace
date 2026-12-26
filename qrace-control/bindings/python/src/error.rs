@@ -34,25 +34,8 @@ pub(crate) fn to_py_err(error: &Error) -> PyErr {
         .position
         .map(|position| (position.line, position.column));
     let exception = get_py_err(error.kind.into(), &error.to_string(), place);
-    Python::attach(|py| {
-        // As with the kind and the place, an exception without these is still the right one.
-        let value = exception.value(py);
-        let _ = value.setattr("reason", &error.message);
-        let detail = error.detail.as_deref();
-        let _ = value.setattr(
-            "detail",
-            detail.and_then(|detail| get_detail(py, detail).ok()),
-        );
-    });
+    set_reason_and_detail(&exception, error);
     exception
-}
-
-fn get_detail<'py>(py: Python<'py>, detail: &Detail) -> PyResult<Bound<'py, PyAny>> {
-    let text =
-        serde_json::to_string(detail).map_err(|error| PyException::new_err(error.to_string()))?;
-    py.import("rfqontrol.errors")?
-        .getattr("_read")?
-        .call1((text,))
 }
 
 pub(crate) fn get_invalid_input_err(message: &str) -> PyErr {
@@ -76,13 +59,38 @@ fn get_py_err(kind: ErrorKind, message: &str, place: Option<(u32, u32)>) -> PyEr
         if let Ok(kind) = to_member(py, kind) {
             let _ = value.setattr("kind", kind);
         }
-        let reason = message
-            .split_once(": ")
-            .map_or(message, |(_, reason)| reason);
+        // The message without its kind, which it starts with.
+        let mut reason = message;
+        if let Some((_, after_kind)) = message.split_once(": ") {
+            reason = after_kind;
+        }
         let _ = value.setattr("reason", reason);
         let _ = value.setattr("detail", py.None());
         let _ = value.setattr("line", place.map(|(line, _)| line));
         let _ = value.setattr("column", place.map(|(_, column)| column));
     });
     error
+}
+
+/// Gives the exception the error's own reason and detail, in place of what `get_py_err` set.
+fn set_reason_and_detail(exception: &PyErr, error: &Error) {
+    Python::attach(|py| {
+        // As with the kind and the place, an exception without these is still the right one:
+        // `let _` drops a failure to set them.
+        let value = exception.value(py);
+        let _ = value.setattr("reason", &error.message);
+        let detail = match error.detail.as_deref() {
+            Some(detail) => get_detail(py, detail).ok(),
+            None => None,
+        };
+        let _ = value.setattr("detail", detail);
+    });
+}
+
+/// The detail as the class of `rfqontrol.errors` that it is.
+fn get_detail<'py>(py: Python<'py>, detail: &Detail) -> PyResult<Bound<'py, PyAny>> {
+    let text =
+        serde_json::to_string(detail).map_err(|error| PyException::new_err(error.to_string()))?;
+    let read = py.import("rfqontrol.errors")?.getattr("_read")?;
+    read.call1((text,))
 }

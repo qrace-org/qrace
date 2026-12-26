@@ -74,13 +74,21 @@ impl Field for OutputValues {
 
 /// Puts the values of a result in the form its type has.
 fn read_values(result: &mut RustOutputResult) -> PyResult<()> {
+    // Takes the values out, leaving an empty list, so that they can be moved and not copied.
     let values = std::mem::replace(&mut result.values, OutputValues::Bool(Vec::new()));
+    result.values = fit_values(result.kind, values)?;
+    Ok(())
+}
+
+/// The values as an output of a type holds them: whole numbers become floats where the type
+/// is a float, and no values at all fit any number type.
+fn fit_values(kind: OutputType, values: OutputValues) -> PyResult<OutputValues> {
     let is_empty = match &values {
         OutputValues::Bool(values) => values.is_empty(),
         OutputValues::Int(values) => values.is_empty(),
         OutputValues::Float(values) => values.is_empty(),
     };
-    result.values = match (result.kind, values) {
+    Ok(match (kind, values) {
         (OutputType::Bool | OutputType::Bit, values @ OutputValues::Bool(_)) => values,
         (OutputType::Int | OutputType::Uint, values @ OutputValues::Int(_)) => values,
         (OutputType::Float | OutputType::Angle, values @ OutputValues::Float(_)) => values,
@@ -94,8 +102,7 @@ fn read_values(result: &mut RustOutputResult) -> PyResult<()> {
                 "the values of the output do not fit its type",
             ));
         }
-    };
-    Ok(())
+    })
 }
 
 record! {

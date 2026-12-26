@@ -27,7 +27,8 @@ pub(crate) fn compile_to_device(
     device_config: &Bound<'_, DeviceConfig>,
 ) -> PyResult<TimedSchedule> {
     let (schedule, device) = (&schedule.get().inner, &device_config.get().inner);
-    py.detach(|| compile_schedule(schedule, device))
-        .map(|inner| TimedSchedule { inner })
-        .map_err(|error| to_py_err(&error))
+    let inner = py
+        .detach(|| compile_schedule(schedule, device))
+        .map_err(|error| to_py_err(&error))?;
+    Ok(TimedSchedule { inner })
 }

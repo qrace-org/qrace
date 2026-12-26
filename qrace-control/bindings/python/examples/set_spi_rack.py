@@ -38,6 +38,7 @@ def main(arguments: list[str]) -> int:
 
 
 def run(arguments: list[str]) -> None:
+    """Does what the command line asks for."""
     if len(arguments) != 5:
         raise ValueError(USAGE)
     port, module_type = arguments[0], MODULE_TYPES.get(arguments[2])
@@ -54,15 +55,21 @@ def run(arguments: list[str]) -> None:
         is_current = rack.get_modules()[module] == SpiModuleType.S4G
         unit = "A" if is_current else "V"
         print(f"span {rack.get_span(module, dac)}, in steps of {rack.get_stepsize(module, dac)} {unit}")
-        if is_current:
-            before = rack.get_current(module, dac)
-            rack.set_current(module, dac, value)
-            after = rack.get_current(module, dac)
-        else:
-            before = rack.get_voltage(module, dac)
-            rack.set_voltage(module, dac, value)
-            after = rack.get_voltage(module, dac)
+        before, after = set_and_read_back(rack, module, dac, value, is_current)
         print(f"dac {dac} of module {module}: {before} {unit} -> {after} {unit}")
+
+
+def set_and_read_back(
+    rack: SpiRack, module: int, dac: int, value: float, is_current: bool
+) -> tuple[float, float]:
+    """Sets the current or the voltage of a DAC, and returns what it read before and after."""
+    if is_current:
+        get, set_value = rack.get_current, rack.set_current
+    else:
+        get, set_value = rack.get_voltage, rack.set_voltage
+    before = get(module, dac)
+    set_value(module, dac, value)
+    return before, get(module, dac)
 
 
 if __name__ == "__main__":

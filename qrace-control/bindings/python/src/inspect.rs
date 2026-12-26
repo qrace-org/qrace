@@ -18,7 +18,7 @@ use pyo3::prelude::*;
 use rfqontrol::schedule::{self, inspect_program as inspect};
 
 use crate::error::to_py_err;
-use crate::record::get_argument;
+use crate::record::get_optional_argument;
 
 /// Makes a frozen class that reads a Rust struct of a program's summary.
 macro_rules! summary {
@@ -87,14 +87,6 @@ summary! {
     }
 }
 
-fn get_register(register: schedule::RegisterSummary) -> RegisterSummary {
-    RegisterSummary {
-        name: register.name,
-        size: register.size,
-        is_global: register.is_global,
-    }
-}
-
 /// Reads what a program, and the files it includes, declare, without converting it.
 #[pyfunction]
 #[pyo3(signature = (program, *, includes=None))]
@@ -103,39 +95,53 @@ pub(crate) fn inspect_program(
     program: &str,
     includes: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<ProgramSummary> {
-    let includes: BTreeMap<String, String> = includes
-        .map(|includes| get_argument(includes, "includes"))
-        .transpose()?
-        .unwrap_or_default();
+    let includes: BTreeMap<String, String> =
+        get_optional_argument(includes, "includes")?.unwrap_or_default();
     let summary = py
         .detach(|| inspect(program, &includes))
         .map_err(|error| to_py_err(&error))?;
-    Ok(ProgramSummary {
-        qubit_registers: summary
-            .qubit_registers
-            .into_iter()
-            .map(get_register)
-            .collect(),
-        bit_registers: summary
-            .bit_registers
-            .into_iter()
-            .map(get_register)
-            .collect(),
+    Ok(get_program_summary(summary))
+}
+
+/// The class of a summary, of Rust's summary.
+fn get_program_summary(summary: schedule::ProgramSummary) -> ProgramSummary {
+    let qubit_registers = summary.qubit_registers.into_iter().map(get_register);
+    let bit_registers = summary.bit_registers.into_iter().map(get_register);
+    let calibrations = summary.calibrations.into_iter().map(get_calibration);
+    let externs = summary.externs.into_iter().map(get_extern);
+    ProgramSummary {
+        qubit_registers: qubit_registers.collect(),
+        bit_registers: bit_registers.collect(),
         highest_hardware_qubit: summary.highest_hardware_qubit,
         frames: summary.frames,
-        calibrations: (summary.calibrations.into_iter())
-            .map(|one| CalibrationSummary {
-                name: one.name,
-                qubits: one.qubits,
-                argument_count: one.argument_count,
-                has_result: one.has_result,
-            })
-            .collect(),
-        externs: (summary.externs.into_iter())
-            .map(|one| ExternSummary {
-                name: one.name,
-                argument_count: one.argument_count,
-            })
-            .collect(),
-    })
+        calibrations: calibrations.collect(),
+        externs: externs.collect(),
+    }
+}
+
+/// The class of a register's summary.
+fn get_register(register: schedule::RegisterSummary) -> RegisterSummary {
+    RegisterSummary {
+        name: register.name,
+        size: register.size,
+        is_global: register.is_global,
+    }
+}
+
+/// The class of a calibration's summary.
+fn get_calibration(calibration: schedule::CalibrationSummary) -> CalibrationSummary {
+    CalibrationSummary {
+        name: calibration.name,
+        qubits: calibration.qubits,
+        argument_count: calibration.argument_count,
+        has_result: calibration.has_result,
+    }
+}
+
+/// The class of an `extern`'s summary.
+fn get_extern(declaration: schedule::ExternSummary) -> ExternSummary {
+    ExternSummary {
+        name: declaration.name,
+        argument_count: declaration.argument_count,
+    }
 }

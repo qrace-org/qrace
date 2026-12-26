@@ -28,7 +28,13 @@ from pathlib import Path
 
 import rfqontrol
 from rfqontrol import DeviceConfig, RfqontrolError
-from rfqontrol.qblox import AcquisitionProtocol, Cluster, HardwareConfig
+from rfqontrol.qblox import (
+    AcquisitionProtocol,
+    AcquisitionResult,
+    Cluster,
+    ClusterInstructions,
+    HardwareConfig,
+)
 from rfqontrol.spirack import Ramp, SpiModuleType, SpiRack
 
 CLUSTER_TIMEOUT = 10.0
@@ -53,6 +59,7 @@ def main(arguments: list[str]) -> int:
 
 
 def run(arguments: list[str]) -> None:
+    """Does what the command line asks for."""
     if not 7 <= len(arguments) <= 6 + S4G_DAC_COUNT:
         raise ValueError(USAGE)
     address, port, module_text, program_path, device_path, hardware_path = arguments[:6]
@@ -63,6 +70,21 @@ def run(arguments: list[str]) -> None:
         raise ValueError(USAGE) from None
 
     # Compile first: a program that cannot run changes no bias.
+    name, instructions = compile_for_cluster(program_path, device_path, hardware_path)
+
+    # Reach the cluster next: one that is not there changes no bias either.
+    with Cluster.connect(address, CLUSTER_TIMEOUT) as cluster:
+        set_biases(port, module, currents)
+
+        print(f"{SHOTS} shots on {name}")
+        results = run_on_cluster(cluster, instructions)
+        print_bit_counts(results)
+
+
+def compile_for_cluster(
+    program_path: str, device_path: str, hardware_path: str
+) -> tuple[str, ClusterInstructions]:
+    """The name and the instructions of the one cluster the program uses."""
     compiled = rfqontrol.compile(
         Path(program_path).read_text(),
         DeviceConfig.from_file(device_path),
@@ -72,24 +94,30 @@ def run(arguments: list[str]) -> None:
     if len(compiled.clusters) != 1:
         raise ValueError("this example runs a program that uses exactly one cluster")
     ((name, instructions),) = compiled.clusters.items()
+    return name, instructions
 
-    # Reach the cluster next: one that is not there changes no bias either.
-    with Cluster.connect(address, CLUSTER_TIMEOUT) as cluster:
-        set_biases(port, module, currents)
 
-        print(f"{SHOTS} shots on {name}")
-        cluster.prepare(instructions)
-        cluster.start(instructions)
-        cluster.wait_done(instructions, CLUSTER_TIMEOUT)
-        for label, result in cluster.get_results(instructions).items():
-            if result.protocol != AcquisitionProtocol.THRESHOLDED_IQ_INTEGRATION:
-                print(f"{label}: not a bit")
-                continue
-            # A bit is 0 or 1 in each shot; a shot nothing was acquired in is NaN.
-            values = result.values
-            zeros, ones = values.count(0.0), values.count(1.0)
-            missing = len(values) - zeros - ones
-            print(f"{label}: {zeros} zeros, {ones} ones, {missing} not measured")
+def run_on_cluster(
+    cluster: Cluster, instructions: ClusterInstructions
+) -> dict[str, AcquisitionResult]:
+    """Runs the instructions, and returns what each label measured."""
+    cluster.prepare(instructions)
+    cluster.start(instructions)
+    cluster.wait_done(instructions, CLUSTER_TIMEOUT)
+    return cluster.get_results(instructions)
+
+
+def print_bit_counts(results: dict[str, AcquisitionResult]) -> None:
+    """Prints how often each bit was measured as 0 and as 1."""
+    for label, result in results.items():
+        if result.protocol != AcquisitionProtocol.THRESHOLDED_IQ_INTEGRATION:
+            print(f"{label}: not a bit")
+            continue
+        # A bit is 0 or 1 in each shot; a shot nothing was acquired in is NaN.
+        values = result.values
+        zeros, ones = values.count(0.0), values.count(1.0)
+        missing = len(values) - zeros - ones
+        print(f"{label}: {zeros} zeros, {ones} ones, {missing} not measured")
 
 
 def set_biases(port: str, module: int, currents: list[float]) -> None:
@@ -106,11 +134,16 @@ def set_biases(port: str, module: int, currents: list[float]) -> None:
             try:
                 rack.set_current(module, dac, current)
             except rfqontrol.RfqontrolError:
-                for earlier, bias in enumerate(previous):
-                    rack.set_current(module, earlier, bias)
+                restore_biases(rack, module, previous)
                 raise
         for dac in range(len(currents)):
             print(f"flux bias {dac}: {rack.get_current(module, dac)} A")
+
+
+def restore_biases(rack: SpiRack, module: int, biases: list[float]) -> None:
+    """Ramps each DAC from 0 up back to its bias."""
+    for dac, bias in enumerate(biases):
+        rack.set_current(module, dac, bias)
 
 
 if __name__ == "__main__":

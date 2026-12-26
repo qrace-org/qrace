@@ -20,7 +20,7 @@ import math
 import sys
 
 from rfqontrol import RfqontrolError
-from rfqontrol.qblox import Cluster, Sequence
+from rfqontrol.qblox import Cluster, Module, SequencerStatus, Sequence
 
 TIMEOUT = 10.0
 USAGE = "usage: run_sequence.py <address> <slot> <sequencer> <sequence file>"
@@ -36,6 +36,7 @@ def main(arguments: list[str]) -> int:
 
 
 def run(arguments: list[str]) -> None:
+    """Does what the command line asks for."""
     if len(arguments) != 4:
         raise ValueError(USAGE)
     address, slot, sequencer, path = arguments
@@ -43,30 +44,48 @@ def run(arguments: list[str]) -> None:
     sequence = Sequence.from_file(path)
 
     with Cluster.connect(address, TIMEOUT) as cluster:
-        identity = cluster.get_identity()
-        modules = cluster.get_modules()
-        print(
-            f"Connected to {identity.manufacturer} {identity.model} "
-            f"(firmware {identity.firmware_version})"
-        )
-        for module in modules.values():
-            print(f"  slot {module.slot}: {module.model}")
-
-        cluster.upload_sequence(slot, sequencer, sequence)
-        cluster.arm_sequencer(slot, sequencer)
-        cluster.start_sequencer(slot, sequencer)
-        status = cluster.wait_for_sequencer(slot, sequencer, TIMEOUT)
-        flags = status.info_flags + status.warn_flags + status.err_flags
-        print(
-            f"Sequencer {sequencer} in slot {slot}: {status.state.name} ({status.status.name}), "
-            f"flags: {', '.join(flags)}"
-        )
-
+        modules = print_cluster(cluster)
+        status = run_sequence(cluster, slot, sequencer, sequence)
+        print_status(slot, sequencer, status)
         if modules[slot].model == "cluster_qrm":
-            acquisitions = replace_nan(
-                {name: acquisition.to_dict() for name, acquisition in cluster.get_acquisitions(slot, sequencer).items()}
-            )
-            print(json.dumps(acquisitions, indent=2))
+            print_acquisitions(cluster, slot, sequencer)
+
+
+def print_cluster(cluster: Cluster) -> dict[int, Module]:
+    """Prints what the cluster is and holds, and returns its modules by slot."""
+    identity = cluster.get_identity()
+    modules = cluster.get_modules()
+    print(
+        f"Connected to {identity.manufacturer} {identity.model} "
+        f"(firmware {identity.firmware_version})"
+    )
+    for module in modules.values():
+        print(f"  slot {module.slot}: {module.model}")
+    return modules
+
+
+def run_sequence(cluster: Cluster, slot: int, sequencer: int, sequence: Sequence) -> SequencerStatus:
+    """Runs a sequence on one sequencer, and returns its status once it has stopped."""
+    cluster.upload_sequence(slot, sequencer, sequence)
+    cluster.arm_sequencer(slot, sequencer)
+    cluster.start_sequencer(slot, sequencer)
+    return cluster.wait_for_sequencer(slot, sequencer, TIMEOUT)
+
+
+def print_status(slot: int, sequencer: int, status: SequencerStatus) -> None:
+    """Prints a sequencer's state and flags."""
+    flags = status.info_flags + status.warn_flags + status.err_flags
+    print(
+        f"Sequencer {sequencer} in slot {slot}: {status.state.name} ({status.status.name}), "
+        f"flags: {', '.join(flags)}"
+    )
+
+
+def print_acquisitions(cluster: Cluster, slot: int, sequencer: int) -> None:
+    """Prints what a sequencer acquired, as JSON."""
+    acquisitions = cluster.get_acquisitions(slot, sequencer)
+    plain = {name: acquisition.to_dict() for name, acquisition in acquisitions.items()}
+    print(json.dumps(replace_nan(plain), indent=2))
 
 
 def replace_nan(value):

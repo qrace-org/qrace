@@ -18,11 +18,13 @@ use std::hash::{DefaultHasher, Hash};
 use pyo3::prelude::*;
 use pyo3::types::{PyBool, PyFloat, PyInt, PyList};
 use rfqontrol::qasm::parse;
-use rfqontrol::schedule::{ConversionOptions, Input, convert_to_schedule_with};
+use rfqontrol::schedule::{
+    ConversionOptions, Input, Schedule as RustSchedule, convert_to_schedule_with,
+};
 
 use crate::documents::{CompiledInstructions, DeviceConfig, HardwareConfig, Schedule};
 use crate::error::to_py_err;
-use crate::record::{Field, Place, get_argument};
+use crate::record::{Field, Place, get_argument, get_optional_argument};
 
 /// The value of an input: a bool, an int, a float, or a list of these for an array.
 impl Field for Input {
@@ -94,15 +96,9 @@ pub(crate) fn get_options(
     if let Some(includes) = includes {
         options.includes = get_argument(includes, "includes")?;
     }
-    options.time_step = time_step
-        .map(|time_step| get_argument(time_step, "time_step"))
-        .transpose()?;
-    options.loop_strategy = loop_strategy
-        .map(|strategy| get_argument(strategy, "loop_strategy"))
-        .transpose()?;
-    options.max_operations = max_operations
-        .map(|max| get_argument(max, "max_operations"))
-        .transpose()?;
+    options.time_step = get_optional_argument(time_step, "time_step")?;
+    options.loop_strategy = get_optional_argument(loop_strategy, "loop_strategy")?;
+    options.max_operations = get_optional_argument(max_operations, "max_operations")?;
     Ok(options)
 }
 
@@ -138,19 +134,11 @@ pub(crate) fn convert_to_schedule(
         device,
         max_operations,
     )?;
-    let repetitions: Option<u32> = (repetitions)
-        .map(|repetitions| get_argument(repetitions, "repetitions"))
-        .transpose()?;
-    py.detach(|| {
-        let mut schedule = convert_to_schedule_with(&parse(program)?, &options)?;
-        if let Some(repetitions) = repetitions {
-            schedule.repetitions = repetitions;
-            schedule.check()?;
-        }
-        Ok(schedule)
-    })
-    .map(|inner| Schedule { inner })
-    .map_err(|error| to_py_err(&error))
+    let repetitions: Option<u32> = get_optional_argument(repetitions, "repetitions")?;
+    let inner = py
+        .detach(|| convert_program(program, &options, repetitions))
+        .map_err(|error| to_py_err(&error))?;
+    Ok(Schedule { inner })
 }
 
 /// Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times, for the
@@ -173,10 +161,7 @@ pub(crate) fn compile(
     max_operations: Option<&Bound<'_, PyAny>>,
 ) -> PyResult<CompiledInstructions> {
     let (device, hardware) = (&device_config.get().inner, &hardware_config.get().inner);
-    let repetitions: u32 = (repetitions)
-        .map(|repetitions| get_argument(repetitions, "repetitions"))
-        .transpose()?
-        .unwrap_or(1);
+    let repetitions: u32 = get_optional_argument(repetitions, "repetitions")?.unwrap_or(1);
     // `compile_with` times the gates on the device it compiles for.
     let options = get_options(
         inputs,
@@ -190,4 +175,19 @@ pub(crate) fn compile(
         .detach(|| rfqontrol::compile_with(program, repetitions, device, hardware, &options))
         .map_err(|error| to_py_err(&error))?;
     CompiledInstructions::new(py, compiled)
+}
+
+/// The schedule of a program's text, run `repetitions` times if that is given.
+fn convert_program(
+    program: &str,
+    options: &ConversionOptions,
+    repetitions: Option<u32>,
+) -> rfqontrol::Result<RustSchedule> {
+    let tree = parse(program)?;
+    let mut schedule = convert_to_schedule_with(&tree, options)?;
+    if let Some(repetitions) = repetitions {
+        schedule.repetitions = repetitions;
+        schedule.check()?;
+    }
+    Ok(schedule)
 }

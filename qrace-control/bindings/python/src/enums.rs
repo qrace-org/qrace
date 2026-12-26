@@ -36,7 +36,8 @@ use serde::Serialize;
 
 use crate::record::{Field, Place};
 
-/// A Rust enum that is an `enum.Enum` in Python.
+/// A Rust enum that is an `enum.Enum` in Python. A trait, which `py_enum!` below implements
+/// for each such enum.
 pub(crate) trait PyEnum: Copy + PartialEq + 'static {
     const NAME: &'static str;
     const MODULE: &'static str;
@@ -52,34 +53,43 @@ pub(crate) trait PyEnum: Copy + PartialEq + 'static {
 
 /// The Python class of an enum.
 pub(crate) fn get_class<T: PyEnum>(py: Python<'_>) -> PyResult<&Bound<'_, PyType>> {
-    let class = T::get_cell().get_or_try_init(py, || {
-        let members: Vec<(&str, String)> = (T::MEMBERS.iter())
-            .map(|(name, variant)| (*name, variant.get_value(name)))
-            .collect();
-        let options = PyDict::new(py);
-        options.set_item("module", T::MODULE)?;
-        options.set_item("qualname", T::NAME)?;
-        let class =
-            (py.import("enum")?.getattr("Enum")?).call((T::NAME, members), Some(&options))?;
-        let doc: Vec<&str> = T::DOC.lines().map(str::trim).collect();
-        class.setattr("__doc__", doc.join("\n").trim())?;
-        Ok::<_, PyErr>(class.cast_into::<PyType>()?.unbind())
-    })?;
+    // The cell is empty until the first call makes the class, and keeps it from then on.
+    let class = T::get_cell().get_or_try_init(py, || make_class::<T>(py))?;
     Ok(class.bind(py))
 }
 
+/// Makes the `enum.Enum` of an enum. `Py` is the form of a class that can be kept after the
+/// interpreter lock is let go of.
+fn make_class<T: PyEnum>(py: Python<'_>) -> PyResult<Py<PyType>> {
+    let members: Vec<(&str, String)> = (T::MEMBERS.iter())
+        .map(|(name, variant)| (*name, variant.get_value(name)))
+        .collect();
+    let options = PyDict::new(py);
+    options.set_item("module", T::MODULE)?;
+    options.set_item("qualname", T::NAME)?;
+    let enum_class = py.import("enum")?.getattr("Enum")?;
+    let class = enum_class.call((T::NAME, members), Some(&options))?;
+    let doc: Vec<&str> = T::DOC.lines().map(str::trim).collect();
+    class.setattr("__doc__", doc.join("\n").trim())?;
+    Ok(class.cast_into::<PyType>()?.unbind())
+}
+
+/// The name of a variant's member.
 fn get_name<T: PyEnum>(variant: T) -> &'static str {
-    (T::MEMBERS.iter())
-        .find(|(_, member)| *member == variant)
-        .map_or("", |(name, _)| name)
+    for (name, member) in T::MEMBERS {
+        if *member == variant {
+            return name;
+        }
+    }
+    ""
 }
 
 /// The value of a variant that serde names.
 fn get_serde_value<T: Serialize>(variant: T, _name: &str) -> String {
-    serde_json::to_value(variant)
-        .ok()
-        .and_then(|value| value.as_str().map(str::to_owned))
-        .unwrap_or_default()
+    match serde_json::to_value(variant) {
+        Ok(serde_json::Value::String(value)) => value,
+        _ => String::new(),
+    }
 }
 
 fn get_lowercase_value<T>(_variant: T, name: &str) -> String {
@@ -94,22 +104,29 @@ pub(crate) fn extract_member<T: PyEnum>(value: &Bound<'_, PyAny>, place: &Place)
             return Ok(*variant);
         }
     }
+    // A document names a member by its value.
     if place.is_read()
         && let Ok(text) = value.cast::<PyString>()
     {
-        let text = text.to_str()?;
-        let found = (T::MEMBERS.iter()).find(|(name, variant)| variant.get_value(name) == text);
-        return found.map(|(_, variant)| *variant).ok_or_else(|| {
-            let values: Vec<String> = (T::MEMBERS.iter())
-                .map(|(name, variant)| format!("'{}'", variant.get_value(name)))
-                .collect();
-            place.get_value_err(&format!(
-                "is '{text}', and must be one of {}",
-                values.join(", ")
-            ))
-        });
+        return find_by_value(text.to_str()?, place);
     }
     Err(place.get_type_err(T::NAME, value))
+}
+
+/// The variant whose member has a value.
+fn find_by_value<T: PyEnum>(text: &str, place: &Place) -> PyResult<T> {
+    for (name, variant) in T::MEMBERS {
+        if variant.get_value(name) == text {
+            return Ok(*variant);
+        }
+    }
+    let values: Vec<String> = (T::MEMBERS.iter())
+        .map(|(name, variant)| format!("'{}'", variant.get_value(name)))
+        .collect();
+    Err(place.get_value_err(&format!(
+        "is '{text}', and must be one of {}",
+        values.join(", ")
+    )))
 }
 
 pub(crate) fn to_member<T: PyEnum>(py: Python<'_>, variant: T) -> PyResult<Bound<'_, PyAny>> {

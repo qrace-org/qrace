@@ -212,11 +212,7 @@ impl Field for AcquisitionValues {
             Self::Distribution {
                 counts,
                 occurrences,
-            } => Counts {
-                counts: counts.clone(),
-                occurrences: occurrences.clone(),
-            }
-            .to_object(py),
+            } => copy_counts(counts, occurrences).to_object(py),
         }
     }
 
@@ -230,11 +226,7 @@ impl Field for AcquisitionValues {
             Self::Distribution {
                 counts,
                 occurrences,
-            } => Counts {
-                counts: counts.clone(),
-                occurrences: occurrences.clone(),
-            }
-            .to_plain(py),
+            } => copy_counts(counts, occurrences).to_plain(py),
         }
     }
 
@@ -278,6 +270,14 @@ impl Field for AcquisitionValues {
     }
 }
 
+/// The class's struct of a distribution that a result holds.
+fn copy_counts(counts: &[u32], occurrences: &[u32]) -> Counts {
+    Counts {
+        counts: counts.to_vec(),
+        occurrences: occurrences.to_vec(),
+    }
+}
+
 /// Puts the values of a result in the form Rust reads them in for its protocol, as from JSON.
 fn read_values(result: &mut RustAcquisitionResult) -> PyResult<()> {
     let get_error = |error: serde_json::Error| {
@@ -307,6 +307,8 @@ record! {
 /// statement.
 #[pyclass(module = "rfqontrol.qblox")]
 pub(crate) struct Cluster {
+    // Python shares the object between threads, so the connection is behind a `Mutex`, a lock
+    // that owns what it guards. None once it is closed.
     cluster: Mutex<Option<RustCluster>>,
 }
 
@@ -763,15 +765,17 @@ impl Cluster {
         py: Python<'_>,
         action: impl FnOnce(&mut RustCluster) -> Result<T> + Send,
     ) -> PyResult<T> {
-        py.detach(|| {
+        // None if the cluster is closed, else what the action came to.
+        let outcome = py.detach(|| {
             let mut cluster = self.lock();
-            let cluster = cluster.as_mut().ok_or(None)?;
-            action(cluster).map_err(Some)
-        })
-        .map_err(|error| match error {
-            Some(error) => to_py_err(&error),
-            None => get_invalid_input_err("the cluster is closed"),
-        })
+            let cluster = cluster.as_mut()?;
+            Some(action(cluster))
+        });
+        match outcome {
+            Some(Ok(value)) => Ok(value),
+            Some(Err(error)) => Err(to_py_err(&error)),
+            None => Err(get_invalid_input_err("the cluster is closed")),
+        }
     }
 
     /// A call that panicked mid-exchange leaves the connection usable or broken, not locked.

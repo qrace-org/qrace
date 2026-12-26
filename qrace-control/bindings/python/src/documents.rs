@@ -41,7 +41,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::error::{get_invalid_input_err, to_py_err};
-use crate::record::{Field, get_argument};
+use crate::record::{Field, get_argument, get_optional_argument};
 
 /// A dict as JSON text, as Python writes it. A NaN is `NaN`, where `allows_nan`.
 fn get_json(value: &Bound<'_, PyAny>, class: &str, allows_nan: bool) -> PyResult<String> {
@@ -51,15 +51,22 @@ fn get_json(value: &Bound<'_, PyAny>, class: &str, allows_nan: bool) -> PyResult
             "{class}.from_dict takes a dict, not {found}"
         )));
     }
-    let py = value.py();
-    let options = PyDict::new(py);
+    let json = value.py().import("json")?;
+    dump_json(&json, value, allows_nan).map_err(|error| {
+        get_invalid_input_err(&format!("the {class} cannot be written as JSON: {error}"))
+    })
+}
+
+/// A value as JSON text, by the `json` module of Python.
+fn dump_json(
+    json: &Bound<'_, PyModule>,
+    value: &Bound<'_, PyAny>,
+    allows_nan: bool,
+) -> PyResult<String> {
+    let options = PyDict::new(value.py());
     options.set_item("allow_nan", allows_nan)?;
-    py.import("json")?
-        .call_method("dumps", (value,), Some(&options))
-        .and_then(|text| text.extract())
-        .map_err(|error| {
-            get_invalid_input_err(&format!("the {class} cannot be written as JSON: {error}"))
-        })
+    let text = json.call_method("dumps", (value,), Some(&options))?;
+    text.extract()
 }
 
 /// Reads text, which must hold no zero byte: nothing after one would be read.
@@ -77,17 +84,32 @@ fn read_file<T: Send>(
     from_yaml: Option<fn(&str) -> Result<T>>,
 ) -> PyResult<T> {
     let py = path.py();
-    let path: String = py
-        .import("os")?
-        .call_method1("fspath", (path,))?
-        .cast::<PyString>()
-        .map_err(|_| PyTypeError::new_err("'path' must be a str or a path"))?
-        .to_string();
-    let extension = (Path::new(&path).extension())
-        .and_then(|extension| extension.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let reader = match (extension.as_str(), from_yaml) {
+    let path = get_path(path)?;
+    let reader = get_reader(&path, from_json, from_yaml)?;
+    let text = std::fs::read_to_string(&path)
+        .map_err(|error| get_invalid_input_err(&format!("{path}: {error}")))?;
+    read(py, reader, &text)
+}
+
+/// The text of a path given as a str or a path-like object.
+fn get_path(path: &Bound<'_, PyAny>) -> PyResult<String> {
+    let os = path.py().import("os")?;
+    let text = os.call_method1("fspath", (path,))?;
+    let Ok(text) = text.cast::<PyString>() else {
+        return Err(PyTypeError::new_err("'path' must be a str or a path"));
+    };
+    Ok(text.to_string())
+}
+
+/// The reader for a file, by its extension.
+fn get_reader<T>(
+    path: &str,
+    from_json: fn(&str) -> Result<T>,
+    from_yaml: Option<fn(&str) -> Result<T>>,
+) -> PyResult<fn(&str) -> Result<T>> {
+    let extension = Path::new(path).extension().unwrap_or_default();
+    let extension = extension.to_str().unwrap_or("").to_ascii_lowercase();
+    Ok(match (extension.as_str(), from_yaml) {
         ("json", _) => from_json,
         ("yaml" | "yml", Some(from_yaml)) => from_yaml,
         _ => {
@@ -100,10 +122,7 @@ fn read_file<T: Send>(
                 "{path}: the file must end in {formats}"
             )));
         }
-    };
-    let text = std::fs::read_to_string(&path)
-        .map_err(|error| get_invalid_input_err(&format!("{path}: {error}")))?;
-    read(py, reader, &text)
+    })
 }
 
 /// Reads JSON of a type that has no reader of its own.
@@ -114,20 +133,22 @@ fn from_json<T: DeserializeOwned>(text: &str, what: &str) -> Result<T> {
 
 /// What is written of a value, with the fields that are null left out and -0.0 as 0.0.
 fn get_canonical<T: Serialize>(value: &T) -> Value {
-    fn clean(value: Value) -> Value {
-        match value {
-            Value::Object(map) => (map.into_iter())
-                .filter(|(_, value)| !value.is_null())
-                .map(|(key, value)| (key, clean(value)))
-                .collect(),
-            Value::Array(values) => values.into_iter().map(clean).collect(),
-            Value::Number(number) if number.as_f64() == Some(0.0) && number.is_f64() => {
-                Value::from(0.0)
-            }
-            value => value,
+    canonicalize(serde_json::to_value(value).unwrap_or(Value::Null))
+}
+
+/// JSON without the object fields that are null, and with -0.0 as 0.0, at every depth.
+fn canonicalize(value: Value) -> Value {
+    match value {
+        Value::Object(map) => (map.into_iter())
+            .filter(|(_, value)| !value.is_null())
+            .map(|(key, value)| (key, canonicalize(value)))
+            .collect(),
+        Value::Array(values) => values.into_iter().map(canonicalize).collect(),
+        Value::Number(number) if number.as_f64() == Some(0.0) && number.is_f64() => {
+            Value::from(0.0)
         }
+        value => value,
     }
-    clean(serde_json::to_value(value).unwrap_or(Value::Null))
 }
 
 fn get_canonical_hash<T: Serialize>(value: &T) -> u64 {
@@ -184,6 +205,7 @@ macro_rules! document {
             /// Reads a file by its extension.
             #[classmethod]
             fn from_file(_class: &Bound<'_, PyType>, path: &Bound<'_, PyAny>) -> PyResult<Self> {
+                // None, unless the class was given a reader of YAML.
                 let from_yaml: Option<fn(&str) -> Result<$rust>> = None $(.or(Some($yaml)))?;
                 read_file(path, $json, from_yaml).map(|inner| Self { inner })
             }
@@ -250,10 +272,8 @@ document!(
             name: Option<&Bound<'_, PyAny>>,
             scheduling_strategy: Option<&Bound<'_, PyAny>>,
         ) -> PyResult<Self> {
-            let name = name.map(|name| get_argument(name, "name")).transpose()?;
-            let strategy = (scheduling_strategy)
-                .map(|strategy| get_argument(strategy, "scheduling_strategy"))
-                .transpose()?;
+            let name = get_optional_argument(name, "name")?;
+            let strategy = get_optional_argument(scheduling_strategy, "scheduling_strategy")?;
             Ok(Self {
                 inner: QuantumDevice {
                     name: name.unwrap_or_default(),
@@ -410,9 +430,12 @@ document!(
         /// Seconds from the start of a repetition until its last operation ends.
         #[getter]
         fn duration(&self) -> f64 {
-            (self.inner.operations.iter())
-                .map(|timed| timed.time + get_duration(&timed.operation))
-                .fold(0.0, f64::max)
+            let mut duration = 0.0;
+            for timed in &self.inner.operations {
+                let end = timed.time + get_duration(&timed.operation);
+                duration = f64::max(duration, end);
+            }
+            duration
         }
 
         /// Its operations, in the order it has them; made on each access.
@@ -490,17 +513,21 @@ document!(
 /// instruments rfqontrol does not drive.
 #[pyclass(module = "rfqontrol.qblox", frozen)]
 pub(crate) struct CompiledInstructions {
+    // `Py` holds a Python object, so that `clusters` gives the same ones each time.
     clusters: BTreeMap<String, Py<ClusterInstructions>>,
     generic: BTreeMap<String, f64>,
 }
 
 impl CompiledInstructions {
     pub(crate) fn new(py: Python<'_>, compiled: RustCompiled) -> PyResult<Self> {
-        let RustCompiled { clusters, generic } = compiled;
-        let clusters = (clusters.into_iter())
-            .map(|(name, inner)| Ok((name, Py::new(py, ClusterInstructions { inner })?)))
-            .collect::<PyResult<_>>()?;
-        Ok(Self { clusters, generic })
+        let mut clusters = BTreeMap::new();
+        for (name, inner) in compiled.clusters {
+            clusters.insert(name, Py::new(py, ClusterInstructions { inner })?);
+        }
+        Ok(Self {
+            clusters,
+            generic: compiled.generic,
+        })
     }
 
     fn read(py: Python<'_>, text: &str) -> PyResult<Self> {

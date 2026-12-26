@@ -69,10 +69,10 @@ impl Place {
 
     /// A value of the wrong type: a `TypeError`, or an invalid input in a document.
     pub(crate) fn get_type_err(&self, expected: &str, value: &Bound<'_, PyAny>) -> PyErr {
-        let found = value
-            .get_type()
-            .name()
-            .map_or_else(|_| "?".to_owned(), |name| name.to_string());
+        let found = match value.get_type().name() {
+            Ok(name) => name.to_string(),
+            Err(_) => "?".to_owned(),
+        };
         let message = format!("{} must be {expected}, not {found}", self.name);
         if self.is_read {
             get_invalid_input_err(&message)
@@ -88,6 +88,8 @@ impl Place {
 }
 
 /// A value that is a field of a class: how it is read from Python, and given to it.
+///
+/// A trait: each type that can be a field says below how it does these.
 pub(crate) trait Field: Sized {
     fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self>;
 
@@ -109,6 +111,17 @@ pub(crate) fn get_argument<T: Field>(value: &Bound<'_, PyAny>, name: &str) -> Py
     T::from_py(value, &Place::argument(name))
 }
 
+/// As `get_argument`, of an argument that may be left out: None if it is.
+pub(crate) fn get_optional_argument<T: Field>(
+    value: Option<&Bound<'_, PyAny>>,
+    name: &str,
+) -> PyResult<Option<T>> {
+    match value {
+        Some(value) => Ok(Some(get_argument(value, name)?)),
+        None => Ok(None),
+    }
+}
+
 pub(crate) fn get_hash<T: Field>(value: &T) -> u64 {
     let mut state = DefaultHasher::new();
     value.hash_into(&mut state);
@@ -118,11 +131,12 @@ pub(crate) fn get_hash<T: Field>(value: &T) -> u64 {
 /// `Name(field=value, ...)`, of the attributes of a class.
 pub(crate) fn get_repr(record: &Bound<'_, PyAny>, fields: &[&str]) -> PyResult<String> {
     let name = record.get_type().name()?;
-    let fields = fields
-        .iter()
-        .map(|field| Ok(format!("{field}={}", record.getattr(*field)?.repr()?)))
-        .collect::<PyResult<Vec<_>>>()?;
-    Ok(format!("{name}({})", fields.join(", ")))
+    let mut parts = Vec::new();
+    for field in fields {
+        let value = record.getattr(*field)?.repr()?;
+        parts.push(format!("{field}={value}"));
+    }
+    Ok(format!("{name}({})", parts.join(", ")))
 }
 
 /// The keywords a class is made with, or the fields of a document, which refuses one it does
@@ -138,27 +152,12 @@ impl<'py> Fields<'py> {
         place: &Place,
         names: &[&str],
     ) -> PyResult<Self> {
-        let values = values
-            .map(|values| {
-                values
-                    .cast::<PyMapping>()
-                    .cloned()
-                    .map_err(|_| place.get_type_err("a mapping", values))
-            })
-            .transpose()?;
-        let keys = values.as_ref().map(|values| values.keys()).transpose()?;
-        for key in keys.iter().flatten() {
-            let key = key.extract::<String>().unwrap_or_else(|_| key.to_string());
-            if !names.contains(&key.as_str()) {
-                return Err(if place.is_read {
-                    place.get_value_err(&format!("has no '{key}'; it has {}", names.join(", ")))
-                } else {
-                    PyTypeError::new_err(format!(
-                        "{}() got an unexpected keyword argument '{key}'",
-                        place.name
-                    ))
-                });
-            }
+        let values = match values {
+            Some(values) => Some(get_mapping(values, place)?),
+            None => None,
+        };
+        if let Some(values) = &values {
+            check_keys(values, place, names)?;
         }
         Ok(Self {
             values,
@@ -172,22 +171,32 @@ impl<'py> Fields<'py> {
         name: &str,
         fallback: impl FnOnce() -> Option<T>,
     ) -> PyResult<T> {
-        let value = match &self.values {
-            Some(values) if values.contains(name)? => Some(values.get_item(name)?),
-            _ => None,
-        };
-        match value {
-            Some(value) => T::from_py(&value, &self.place.field(name)),
-            None => fallback().ok_or_else(|| {
-                if self.place.is_read {
-                    self.place.get_value_err(&format!("lacks '{name}'"))
-                } else {
-                    PyTypeError::new_err(format!(
-                        "{}() missing required keyword argument '{name}'",
-                        self.place.name
-                    ))
-                }
-            }),
+        if let Some(value) = self.find(name)? {
+            return T::from_py(&value, &self.place.field(name));
+        }
+        match fallback() {
+            Some(value) => Ok(value),
+            None => Err(self.get_missing_err(name)),
+        }
+    }
+
+    /// The value given for a name, if one is.
+    fn find(&self, name: &str) -> PyResult<Option<Bound<'py, PyAny>>> {
+        match &self.values {
+            Some(values) if values.contains(name)? => Ok(Some(values.get_item(name)?)),
+            _ => Ok(None),
+        }
+    }
+
+    /// The error for a field that was not given.
+    fn get_missing_err(&self, name: &str) -> PyErr {
+        if self.place.is_read {
+            self.place.get_value_err(&format!("lacks '{name}'"))
+        } else {
+            PyTypeError::new_err(format!(
+                "{}() missing required keyword argument '{name}'",
+                self.place.name
+            ))
         }
     }
 }
@@ -404,6 +413,33 @@ pub(crate) fn check_mapping(data: &Bound<'_, PyAny>, class: &str) -> PyResult<()
     )))
 }
 
+/// The mapping that the keywords or the fields of a document are.
+fn get_mapping<'py>(values: &Bound<'py, PyAny>, place: &Place) -> PyResult<Bound<'py, PyMapping>> {
+    match values.cast::<PyMapping>() {
+        Ok(mapping) => Ok(mapping.clone()),
+        Err(_) => Err(place.get_type_err("a mapping", values)),
+    }
+}
+
+/// Refuses a key that is not one of the names.
+fn check_keys(values: &Bound<'_, PyMapping>, place: &Place, names: &[&str]) -> PyResult<()> {
+    for key in values.keys()?.iter() {
+        let key = key.extract::<String>().unwrap_or_else(|_| key.to_string());
+        if names.contains(&key.as_str()) {
+            continue;
+        }
+        return Err(if place.is_read {
+            place.get_value_err(&format!("has no '{key}'; it has {}", names.join(", ")))
+        } else {
+            PyTypeError::new_err(format!(
+                "{}() got an unexpected keyword argument '{key}'",
+                place.name
+            ))
+        });
+    }
+    Ok(())
+}
+
 fn hash_float(value: f64, state: &mut DefaultHasher) {
     let bits = if value.is_nan() {
         f64::NAN.to_bits()
@@ -586,10 +622,10 @@ fn get_items<'py>(value: &Bound<'py, PyAny>, place: &Place) -> PyResult<Vec<Boun
     let is_sequence = !(value.is_instance_of::<PyString>()
         || value.is_instance_of::<PyBytes>()
         || value.is_instance_of::<PyMapping>());
-    let items = is_sequence.then(|| value.try_iter().ok()).flatten();
-    items
-        .ok_or_else(|| place.get_type_err("a sequence", value))?
-        .collect()
+    if is_sequence && let Ok(items) = value.try_iter() {
+        return items.collect();
+    }
+    Err(place.get_type_err("a sequence", value))
 }
 
 impl<T: Field> Field for Vec<T> {
@@ -689,8 +725,16 @@ impl<K: Field + Ord, V: Field> Field for BTreeMap<K, V> {
     }
 
     fn is_same(&self, other: &Self) -> bool {
-        self.len() == other.len()
-            && (self.iter().zip(other)).all(|((k, v), (ok, ov))| k.is_same(ok) && v.is_same(ov))
+        if self.len() != other.len() {
+            return false;
+        }
+        // Both are sorted by key, so equal maps meet key by key.
+        for ((key, value), (other_key, other_value)) in self.iter().zip(other) {
+            if !(key.is_same(other_key) && value.is_same(other_value)) {
+                return false;
+            }
+        }
+        true
     }
 
     fn hash_into(&self, state: &mut DefaultHasher) {
@@ -702,6 +746,8 @@ impl<K: Field + Ord, V: Field> Field for BTreeMap<K, V> {
     }
 }
 
+/// A `Box` is a pointer that owns what it points to, which Rust needs where a type holds one
+/// of its own kind, as an operation that is a loop of an operation does.
 impl<T: Field> Field for Box<T> {
     fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self> {
         T::from_py(value, place).map(Box::new)
@@ -741,9 +787,10 @@ impl Field for Value {
             return Ok(Self::String(text.to_str()?.to_owned()));
         }
         let number = f64::from_py(value, place).map_err(|_| place.get_type_err(expected, value))?;
-        Number::from_f64(number)
-            .map(Self::Number)
-            .ok_or_else(|| place.get_value_err(&format!("is {number}, and must be a number")))
+        let Some(finite) = Number::from_f64(number) else {
+            return Err(place.get_value_err(&format!("is {number}, and must be a number")));
+        };
+        Ok(Self::Number(finite))
     }
 
     fn to_object<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {

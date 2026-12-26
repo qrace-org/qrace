@@ -13,7 +13,7 @@
 //! Qblox SPI racks, as the class `rfqontrol.spirack.SpiRack`.
 
 use std::collections::BTreeMap;
-use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread;
 use std::time::Duration;
@@ -58,6 +58,8 @@ record! {
 /// An open connection to an SPI rack.
 #[pyclass(module = "rfqontrol.spirack")]
 pub(crate) struct SpiRack {
+    // Python shares the object between threads, so the connection is behind a `Mutex`, a lock
+    // that owns what it guards. None once it is closed.
     rack: Mutex<Option<RustSpiRack>>,
     /// Beside the rack: a ramp holds the rack until it is done.
     ramp_control: RampControl,
@@ -84,11 +86,10 @@ impl SpiRack {
 
     fn close(&self, py: Python<'_>) -> PyResult<()> {
         py.detach(|| {
-            let rack = self.wait().map_err(Failure::Interrupt)?.take();
+            let rack = self.wait_for_rack()?.take();
             drop(rack);
-            Ok::<(), Failure>(())
-        })?;
-        Ok(())
+            Ok(())
+        })
     }
 
     fn __enter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
@@ -216,7 +217,7 @@ impl SpiRack {
         action: impl FnOnce(&mut RustSpiRack) -> Result<T> + Send,
     ) -> PyResult<T> {
         let outcome = py.detach(|| {
-            let mut rack = self.wait().map_err(Failure::Interrupt)?;
+            let mut rack = self.wait_for_rack().map_err(Failure::Interrupt)?;
             let rack = rack.as_mut().ok_or(Failure::Closed)?;
             action(rack).map_err(Failure::Rack)
         });
@@ -226,7 +227,7 @@ impl SpiRack {
     /// Waits for the rack, which a ramp that another thread asked for holds until it is done,
     /// and looks for an interrupt of Python meanwhile, as by Ctrl-C: the ramp is then stopped,
     /// and the interrupt is what the call fails with.
-    fn wait(&self) -> std::result::Result<MutexGuard<'_, Option<RustSpiRack>>, PyErr> {
+    fn wait_for_rack(&self) -> PyResult<MutexGuard<'_, Option<RustSpiRack>>> {
         let mut waited = Duration::ZERO;
         loop {
             match self.rack.try_lock() {
@@ -257,47 +258,61 @@ impl SpiRack {
         py: Python<'_>,
         action: impl FnOnce(&mut RustSpiRack) -> Result<()> + Send,
     ) -> PyResult<()> {
-        let outcome = py.detach(|| {
+        let (result, interrupt) = py.detach(|| {
+            // A scope waits for its thread before it ends, so the thread may borrow `self`.
             thread::scope(|scope| {
+                // A channel hands the thread's result back to this one.
                 let (sender, receiver) = mpsc::channel();
                 scope.spawn(move || {
-                    let mut rack = self.lock();
-                    let result = match rack.as_mut() {
-                        Some(rack) => action(rack).map_err(Some),
-                        None => Err(None),
-                    };
                     // The receiver waits until this is sent.
-                    let _ = sender.send(result);
+                    let _ = sender.send(self.run_locked(action));
                 });
-                let mut interrupt = None;
-                loop {
-                    match receiver.recv_timeout(SIGNAL_INTERVAL) {
-                        Ok(result) => return (result, interrupt),
-                        Err(RecvTimeoutError::Disconnected) => return (Ok(()), interrupt),
-                        Err(RecvTimeoutError::Timeout) => {}
-                    }
-                    if interrupt.is_none()
-                        && let Err(error) = Python::attach(|py| py.check_signals())
-                    {
-                        interrupt = Some(error);
-                    }
-                    if interrupt.is_some() {
-                        // Again each time: the ramp may not have started when the first came.
-                        self.ramp_control.stop();
-                    }
-                }
+                self.stop_on_interrupt(&receiver)
             })
         });
-        match outcome {
-            (_, Some(interrupt)) => Err(interrupt),
-            (Ok(()), None) => Ok(()),
-            (Err(Some(error)), None) => Err(to_py_err(&error)),
-            (Err(None), None) => Err(get_invalid_input_err("the SPI rack is closed")),
+        if let Some(interrupt) = interrupt {
+            return Err(interrupt);
+        }
+        Ok(result?)
+    }
+
+    /// Runs a call on the rack once no other call holds it.
+    fn run_locked(
+        &self,
+        action: impl FnOnce(&mut RustSpiRack) -> Result<()>,
+    ) -> std::result::Result<(), Failure> {
+        let mut rack = self.lock();
+        let rack = rack.as_mut().ok_or(Failure::Closed)?;
+        action(rack).map_err(Failure::Rack)
+    }
+
+    /// Waits for the result of a ramp on another thread, and stops the ramp if Python is
+    /// interrupted meanwhile. Returns the result, and the interrupt if one came.
+    fn stop_on_interrupt(
+        &self,
+        receiver: &Receiver<std::result::Result<(), Failure>>,
+    ) -> (std::result::Result<(), Failure>, Option<PyErr>) {
+        let mut interrupt = None;
+        loop {
+            match receiver.recv_timeout(SIGNAL_INTERVAL) {
+                Ok(result) => return (result, interrupt),
+                Err(RecvTimeoutError::Disconnected) => return (Ok(()), interrupt),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+            if interrupt.is_none()
+                && let Err(error) = Python::attach(|py| py.check_signals())
+            {
+                interrupt = Some(error);
+            }
+            if interrupt.is_some() {
+                // Again each time: the ramp may not have started when the first came.
+                self.ramp_control.stop();
+            }
         }
     }
 
     /// A call that panicked mid-exchange leaves the connection usable or broken, not locked.
-    fn lock(&self) -> std::sync::MutexGuard<'_, Option<RustSpiRack>> {
+    fn lock(&self) -> MutexGuard<'_, Option<RustSpiRack>> {
         self.rack.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

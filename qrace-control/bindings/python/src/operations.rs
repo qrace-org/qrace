@@ -34,12 +34,14 @@ use rfqontrol::schedule::{
 
 use crate::documents::Schedule;
 use crate::error::{get_invalid_input_err, to_py_err};
-use crate::record::{Field, Place, get_argument, record};
+use crate::record::{Field, Place, get_argument, get_optional_argument, record};
 
 /// Refuses an operation Rust refuses.
 fn check_operation(operation: &Operation) -> PyResult<()> {
     (operation.check()).map_err(|fault| get_invalid_input_err(&format!("the operation {fault}")))
 }
+
+// A macro writes code from a pattern when the crate is compiled: here, a class for each operation.
 
 /// Makes the frozen class of an operation: a struct of its fields, which is the operation's,
 /// and the class that holds it. The struct's fields are those of the Rust operation, and so are
@@ -591,7 +593,8 @@ fn check_constraint(constraint: &RustTimingConstraint) -> PyResult<()> {
 /// back.
 macro_rules! classes {
     ($($class:ident($fields:ident)),* $(,)?) => {
-        fn extract(value: &Bound<'_, PyAny>) -> Option<Operation> {
+        /// The operation of an instance of one of the classes.
+        fn from_instance(value: &Bound<'_, PyAny>) -> Option<Operation> {
             $(
                 if let Ok(operation) = value.cast::<$class>() {
                     return Some(operation.get().inner.to_operation());
@@ -600,7 +603,8 @@ macro_rules! classes {
             None
         }
 
-        fn get_class<'py>(
+        /// An operation as an instance of its class, if a class is for it.
+        fn to_instance<'py>(
             py: Python<'py>,
             operation: &Operation,
         ) -> PyResult<Option<Bound<'py, PyAny>>> {
@@ -676,7 +680,7 @@ classes! {
 /// An operation is one of the classes of this module, or a `Schedule`, which is done as one.
 impl Field for Operation {
     fn from_py(value: &Bound<'_, PyAny>, place: &Place) -> PyResult<Self> {
-        if let Some(operation) = extract(value) {
+        if let Some(operation) = from_instance(value) {
             return Ok(operation);
         }
         if let Ok(schedule) = value.cast::<Schedule>() {
@@ -700,7 +704,7 @@ impl Field for Operation {
             };
             return Ok(Bound::new(py, schedule)?.into_any());
         }
-        get_class(py, self)?.ok_or_else(|| {
+        to_instance(py, self)?.ok_or_else(|| {
             get_invalid_input_err("the operation is of a timed schedule, not of a schedule")
         })
     }
@@ -766,10 +770,8 @@ impl ScheduleBuilder {
         clocks: Option<&Bound<'_, PyAny>>,
         duration: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
-        let name: Option<String> = name.map(|name| get_argument(name, "name")).transpose()?;
-        let repetitions = (repetitions)
-            .map(|repetitions| get_argument(repetitions, "repetitions"))
-            .transpose()?;
+        let name: Option<String> = get_optional_argument(name, "name")?;
+        let repetitions = get_optional_argument(repetitions, "repetitions")?;
         let mut inner = RustSchedule::new(&name.unwrap_or_default(), repetitions.unwrap_or(1));
         if let Some(clocks) = clocks {
             inner.clocks = get_argument::<BTreeMap<String, f64>>(clocks, "clocks")?;
@@ -802,33 +804,18 @@ impl ScheduleBuilder {
         ref_pt_new: Option<&Bound<'_, PyAny>>,
         timing_constraints: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<()> {
-        let get = |value: Option<&Bound<'_, PyAny>>, name: &str| {
-            value.map(|value| get_argument::<Option<String>>(value, name))
-        };
-        let mut schedulable = Schedulable::new(get_argument::<Operation>(operation, "operation")?);
-        schedulable.label = get(label, "label").transpose()?.flatten();
-        schedulable.ref_op = get(ref_op, "ref_op").transpose()?.flatten();
-        if let Some(rel_time) = rel_time {
-            schedulable.rel_time = get_argument(rel_time, "rel_time")?;
-        }
-        if let Some(ref_pt) = ref_pt {
-            schedulable.ref_pt = get_argument::<Option<ReferencePoint>>(ref_pt, "ref_pt")?;
-        }
-        if let Some(ref_pt_new) = ref_pt_new {
-            schedulable.ref_pt_new = get_argument(ref_pt_new, "ref_pt_new")?;
-        }
-        if let Some(constraints) = timing_constraints {
-            schedulable.timing_constraints = get_argument(constraints, "timing_constraints")?;
-        }
+        let schedulable = get_schedulable(
+            operation,
+            label,
+            rel_time,
+            ref_op,
+            ref_pt,
+            ref_pt_new,
+            timing_constraints,
+        )?;
         (schedulable.check())
             .map_err(|fault| get_invalid_input_err(&format!("the operation {fault}")))?;
-        if let Some(label) = &schedulable.label
-            && (self.inner.operations.iter()).any(|other| other.label.as_ref() == Some(label))
-        {
-            return Err(get_invalid_input_err(&format!(
-                "an operation of the schedule has the label '{label}' already"
-            )));
-        }
+        self.check_label_is_free(&schedulable)?;
         self.inner.operations.push(schedulable);
         Ok(())
     }
@@ -837,9 +824,9 @@ impl ScheduleBuilder {
     /// against must be one of them.
     fn build(&self, py: Python<'_>) -> PyResult<Schedule> {
         let inner = self.inner.clone();
-        py.detach(|| inner.check().map(|()| inner))
-            .map(|inner| Schedule { inner })
-            .map_err(|error| to_py_err(&error))
+        py.detach(|| inner.check())
+            .map_err(|error| to_py_err(&error))?;
+        Ok(Schedule { inner })
     }
 
     /// How many operations were added.
@@ -854,4 +841,47 @@ impl ScheduleBuilder {
             self.inner.operations.len()
         )
     }
+}
+
+impl ScheduleBuilder {
+    /// Refuses an operation whose label another operation of the schedule has.
+    fn check_label_is_free(&self, schedulable: &Schedulable) -> PyResult<()> {
+        let Some(label) = &schedulable.label else {
+            return Ok(());
+        };
+        if (self.inner.operations.iter()).any(|other| other.label.as_ref() == Some(label)) {
+            return Err(get_invalid_input_err(&format!(
+                "an operation of the schedule has the label '{label}' already"
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// An operation and where it goes, of the arguments of `ScheduleBuilder.add`.
+fn get_schedulable(
+    operation: &Bound<'_, PyAny>,
+    label: Option<&Bound<'_, PyAny>>,
+    rel_time: Option<&Bound<'_, PyAny>>,
+    ref_op: Option<&Bound<'_, PyAny>>,
+    ref_pt: Option<&Bound<'_, PyAny>>,
+    ref_pt_new: Option<&Bound<'_, PyAny>>,
+    timing_constraints: Option<&Bound<'_, PyAny>>,
+) -> PyResult<Schedulable> {
+    let mut schedulable = Schedulable::new(get_argument::<Operation>(operation, "operation")?);
+    schedulable.label = get_optional_argument(label, "label")?;
+    schedulable.ref_op = get_optional_argument(ref_op, "ref_op")?;
+    if let Some(rel_time) = rel_time {
+        schedulable.rel_time = get_argument(rel_time, "rel_time")?;
+    }
+    if let Some(ref_pt) = ref_pt {
+        schedulable.ref_pt = get_argument::<Option<ReferencePoint>>(ref_pt, "ref_pt")?;
+    }
+    if let Some(ref_pt_new) = ref_pt_new {
+        schedulable.ref_pt_new = get_argument(ref_pt_new, "ref_pt_new")?;
+    }
+    if let Some(constraints) = timing_constraints {
+        schedulable.timing_constraints = get_argument(constraints, "timing_constraints")?;
+    }
+    Ok(schedulable)
 }
