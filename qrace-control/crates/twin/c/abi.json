@@ -13,7 +13,7 @@
     "column": null
   },
   "error_classes": {
-    "csharp": null,
+    "csharp": "Rfqontrol.RfqontrolException",
     "java": null,
     "javascript": "../../dist/errors.js#TwinLibraryError"
   },

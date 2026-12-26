@@ -18,6 +18,7 @@
   - [Python](reference/python.md)
   - [Go](reference/go.md)
   - [JavaScript and TypeScript](reference/javascript.md)
+  - [C#](reference/csharp.md)
   - [C ABI](reference/c-abi.md)
   - [Wrapper generator](reference/bindgen.md)
 - [Contributing](CONTRIBUTING.md)

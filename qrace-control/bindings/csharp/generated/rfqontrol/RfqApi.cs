@@ -1892,7 +1892,7 @@ public static unsafe class RfqApi
         uint line = Native.rfq_last_error_line();
         uint column = Native.rfq_last_error_column();
         string? detail = Arena.ReadText(Native.rfq_last_error_detail());
-        throw new RfqException((RfqStatus)status, message, line, column, detail);
+        throw new global::Rfqontrol.RfqontrolException((RfqStatus)status, message, line, column, detail);
     }
 
     private static string? TakeText(byte* text)

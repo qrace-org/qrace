@@ -255,9 +255,9 @@ instead, `@operator`.
 For .NET 8 or later, with no package but the runtime's own. `Native.cs` declares the functions for
 P/Invoke and the structs as C lays them out; over them, `Structs.cs` has a record for each struct,
 `Handles.cs` a `SafeHandle` for each handle, `Enums.cs` the enums, and `<Prefix>Api.cs` a static
-class of the functions, which throw `<Prefix>Exception`. A handle is closed with `Dispose`, so
-`using` closes it. The layer needs `AllowUnsafeBlocks`, and the library where the system looks for
-one.
+class of the functions, which throw `<Prefix>Exception`, or
+[the error of the wrapper](#the-error-of-a-wrapper). A handle is closed with `Dispose`, so `using`
+closes it. The layer needs `AllowUnsafeBlocks`, and the library where the system looks for one.
 
 ```csharp
 using var schedule = RfqApi.ConvertToSchedule(program, null);
@@ -265,17 +265,17 @@ try
 {
     RfqApi.QasmParse("qubit q;\n\n  ¤");
 }
-catch (RfqException error)
+catch (RfqontrolException error)
 {
     Console.WriteLine($"{error.Kind} at {error.Line}:{error.Column}: {error.Message}");
 }
 ```
 
-Its test is `bindings/csharp/tests`, run in the [toolchain image](../CONTRIBUTING.md#checks):
+Its test is `LayerTests.cs` among those of [the package](./csharp.md), run in the
+[toolchain image](../CONTRIBUTING.md#checks):
 
 ```sh
-tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
-tools/toolchains/image.sh run dotnet run --project bindings/csharp/tests
+tools/toolchains/image.sh run sh -c 'cd bindings/csharp && scripts/build-libraries.sh && dotnet test tests'
 ```
 
 ### Java

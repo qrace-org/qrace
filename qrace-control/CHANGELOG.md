@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - A package for JavaScript and TypeScript, in `bindings/javascript`: it compiles a program, runs it on a cluster,
   reads the results and starts a twin. Before, Node had only the generated layer, which is the C ABI as it is.
+- A package for C#, in `bindings/csharp`: it compiles a program, runs it on a cluster, reads the results and starts a
+  twin. Before, .NET had only the generated layer, which is the C ABI as it is.
 - A chip of two qubits on the twin with its calibrated gates, in `crates/twin/twin/examples/data`, that runs
   `bell.qasm`. Before, no configuration in the repository read a 1 for a qubit in 1.
 - A generator of wrappers for other languages, `rfqontrol-bindgen` in `crates/tools/bindgen`: its first stage

@@ -10,3 +10,7 @@ __pycache__/
 /bindings/javascript/node_modules/
 /bindings/javascript/*.tgz
 /bindings/javascript/LICENSE
+/bindings/csharp/*/bin/
+/bindings/csharp/*/obj/
+/bindings/csharp/packages/
+/bindings/csharp/runtimes/

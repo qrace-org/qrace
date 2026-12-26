@@ -10,21 +10,16 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Checks the generated layer against the built library. Run it from the root of the
-// repository, with the library where the system looks for one.
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using Rfqontrol.Generated;
+using Rfqontrol.Tests.Utils;
+using RfqontrolTwin.Generated;
 
 namespace Rfqontrol.Tests;
 
-using System;
-using System.IO;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Text.Json;
-using System.Threading;
-using Rfqontrol.Generated;
-using RfqontrolTwin.Generated;
-
-internal static class Program
+/// <summary>The generated layers, called as the package's own code calls them.</summary>
+public class LayerTests
 {
     private const string AbiPath = "crates/interface/c/abi.json";
     private const string ProgramPath = "crates/interface/rust/examples/data/program.qasm";
@@ -39,69 +34,34 @@ internal static class Program
     /// <summary>A program whose third line has a character no program has, at column 3.</summary>
     private const string BrokenProgram = "qubit q;\n\n  ¤";
 
-    private static int Main()
+    [Fact]
+    public void The_version_is_that_of_the_librarys_source()
     {
-        var tests = new (string Name, Action Run)[]
-        {
-            ("the version is that of the library's source", TheVersionIsThatOfTheSource),
-            ("a syntax error is an exception with its line and column", ASyntaxErrorHasItsPlace),
-            ("an error is read on the thread that failed", AnErrorIsReadOnItsThread),
-            ("a handle is used, closed early, and refused after", AHandleIsClosedEarly),
-            ("a handle nobody holds is let go of, for the collector to free", AHandleNobodyHoldsIsLetGoOf),
-            ("a call waits for a handle another thread is using", ACallWaitsForAHandleInUse),
-            ("calls that take two handles in opposite orders do not wait for each other", OppositeOrdersDoNotDeadlock),
-            ("a refused call lets go of the handles it took", ARefusedCallLetsGoOfItsHandles),
-            ("a value no enum has is refused", AValueNoEnumHasIsRefused),
-            ("structs cross both ways with their arrays", StructsCrossBothWays),
-            ("arrays that share a length must be as long as each other", ArraysShareALength),
-            ("a struct is passed by value", AStructIsPassedByValue),
-            ("the twin's chip is made of values and read back", TheTwinsChipIsReadBack),
-            ("arrays in place cross both ways, and take as many values as they have room for", ArraysInPlaceCross),
-            ("a twin is started, and its rack answers with several results", ATwinIsStarted),
-        };
-        var failures = 0;
-        foreach (var (name, run) in tests)
-        {
-            try
-            {
-                run();
-                Console.WriteLine($"ok   {name}");
-            }
-            catch (Exception error)
-            {
-                failures++;
-                Console.WriteLine($"FAIL {name}: {error}");
-            }
-        }
-        Console.WriteLine($"{tests.Length - failures} passed, {failures} failed");
-        return failures == 0 ? 0 : 1;
+        using var abi = JsonDocument.Parse(Repository.ReadFile(AbiPath));
+        Assert.Equal(RfqApi.Version, abi.RootElement.GetProperty("version").GetString());
     }
 
-    private static void TheVersionIsThatOfTheSource()
+    [Fact]
+    public void A_syntax_error_is_an_exception_with_its_line_and_column()
     {
-        using var abi = JsonDocument.Parse(File.ReadAllText(AbiPath));
-        AssertEqual(abi.RootElement.GetProperty("version").GetString(), RfqApi.Version);
+        var error = Assert.Throws<RfqontrolException>(() => RfqApi.QasmParse(BrokenProgram));
+
+        Assert.Equal(ErrorKind.InvalidInput, error.Kind);
+        Assert.Equal((3, 3), (error.Line, error.Column));
+        Assert.True(error.Message.Contains("line 3, column 3"), error.Message);
     }
 
-    private static void ASyntaxErrorHasItsPlace()
-    {
-        var error = AssertThrows<RfqException>(() => RfqApi.QasmParse(BrokenProgram));
-
-        AssertEqual(RfqStatus.InvalidInput, error.Kind);
-        AssertEqual((3u, 3u), (error.Line, error.Column));
-        Assert(error.Message.Contains("line 3, column 3"), error.Message);
-    }
-
-    private static void AnErrorIsReadOnItsThread()
+    [Fact]
+    public void An_error_is_read_on_the_thread_that_failed()
     {
         var programs = new[] { "¤", BrokenProgram };
-        var places = new[] { (1u, 1u), (3u, 3u) };
+        var places = new[] { (1, 1), (3, 3) };
         var misplaced = new int[2];
         var threads = programs.Select((program, index) => new Thread(() =>
         {
             for (var round = 0; round < 200; round++)
             {
-                var error = AssertThrows<RfqException>(() => RfqApi.QasmParse(program));
+                var error = Assert.Throws<RfqontrolException>(() => RfqApi.QasmParse(program));
                 if ((error.Line, error.Column) != places[index])
                 {
                     misplaced[index]++;
@@ -117,23 +77,25 @@ internal static class Program
             thread.Join();
         }
 
-        AssertEqual((0, 0), (misplaced[0], misplaced[1]));
+        Assert.Equal((0, 0), (misplaced[0], misplaced[1]));
     }
 
-    private static void AHandleIsClosedEarly()
+    [Fact]
+    public void A_handle_is_used_closed_early_and_refused_after()
     {
-        var schedule = RfqApi.ConvertToSchedule(File.ReadAllText(ProgramPath), null);
+        var schedule = RfqApi.ConvertToSchedule(Repository.ReadFile(ProgramPath), null);
         var json = RfqApi.ScheduleToJson(schedule);
-        Assert(json is not null && json.StartsWith('{'), json ?? "null");
+        Assert.True(json is not null && json.StartsWith('{'), json ?? "null");
 
         schedule.Dispose();
         schedule.Dispose();
 
-        Assert(schedule.IsClosed, "the schedule is still open");
-        AssertThrows<ObjectDisposedException>(() => RfqApi.ScheduleToJson(schedule));
+        Assert.True(schedule.IsClosed, "the schedule is still open");
+        Assert.Throws<ObjectDisposedException>(() => RfqApi.ScheduleToJson(schedule));
     }
 
-    private static void AHandleNobodyHoldsIsLetGoOf()
+    [Fact]
+    public void A_handle_nobody_holds_is_let_go_of_for_the_collector_to_free()
     {
         var handles = MakeHandlesNobodyHolds();
 
@@ -141,7 +103,7 @@ internal static class Program
         GC.WaitForPendingFinalizers();
         GC.Collect();
 
-        AssertEqual(0, handles.Count(handle => handle.IsAlive));
+        Assert.Equal(0, handles.Count(handle => handle.IsAlive));
     }
 
     /// <summary>Made in a method of their own, so that no local of the test still holds one.</summary>
@@ -156,7 +118,8 @@ internal static class Program
         return handles;
     }
 
-    private static void ACallWaitsForAHandleInUse()
+    [Fact]
+    public void A_call_waits_for_a_handle_another_thread_is_using()
     {
         var program = "qubit q;\n" + string.Concat(Enumerable.Repeat("x q;\n", 1_000_000));
         using var options = RfqApi.ConversionOptionsNew();
@@ -175,10 +138,11 @@ internal static class Program
         var wasInspected = Volatile.Read(ref isInspected);
         inspecting.Join();
 
-        Assert(wasInspected, "the options were changed while a call was reading them");
+        Assert.True(wasInspected, "the options were changed while a call was reading them");
     }
 
-    private static void OppositeOrdersDoNotDeadlock()
+    [Fact]
+    public void Calls_that_take_two_handles_in_opposite_orders_do_not_wait_for_each_other()
     {
         const int rounds = 100_000;
         using var device = ReadDevice();
@@ -187,27 +151,30 @@ internal static class Program
         var haveEnded = RunTogether(
             () => Repeat(rounds, () => RfqApi.ConversionOptionsSetDevice(options, device)),
             // Refused for want of a hardware configuration, once it holds the device and the options.
-            () => Repeat(rounds, () => AssertThrows<RfqException>(() => RfqApi.Compile("", device, null, 1, options))));
+            () => Repeat(
+                rounds,
+                () => Assert.Throws<RfqontrolException>(() => RfqApi.Compile("", device, null, 1, options))));
 
-        Assert(haveEnded, "the two threads wait for each other");
+        Assert.True(haveEnded, "the two threads wait for each other");
     }
 
-    private static void ARefusedCallLetsGoOfItsHandles()
+    [Fact]
+    public void A_refused_call_lets_go_of_the_handles_it_took()
     {
         using var device = ReadDevice();
         using var options = RfqApi.ConversionOptionsNew();
         var closed = RfqApi.ConversionOptionsNew();
         closed.Dispose();
 
-        AssertThrows<ObjectDisposedException>(() => RfqApi.Compile("", device, null, 1, closed));
+        Assert.Throws<ObjectDisposedException>(() => RfqApi.Compile("", device, null, 1, closed));
         var haveEnded = RunTogether(() => RfqApi.ConversionOptionsSetDevice(options, device));
 
-        Assert(haveEnded, "the device is still held");
+        Assert.True(haveEnded, "the device is still held");
     }
 
     private static RfqDeviceConfig ReadDevice()
     {
-        return RfqApi.DeviceConfigRead(File.ReadAllText(DevicePath), Rfqontrol.Generated.RfqFormat.Json);
+        return RfqApi.DeviceConfigRead(Repository.ReadFile(DevicePath), Rfqontrol.Generated.RfqFormat.Json);
     }
 
     private static void Repeat(int rounds, Action run)
@@ -232,15 +199,17 @@ internal static class Program
         return threads.All(thread => thread.Join(Patience));
     }
 
-    private static void AValueNoEnumHasIsRefused()
+    [Fact]
+    public void A_value_no_enum_has_is_refused()
     {
         var result = new RfqAcquisitionResult { Label = "c", Protocol = (RfqAcquisitionProtocol)99 };
 
-        AssertThrows<ArgumentOutOfRangeException>(() => RfqApi.ScheduleRead("{}", (Rfqontrol.Generated.RfqFormat)99));
-        AssertThrows<ArgumentOutOfRangeException>(() => RfqApi.QbloxJoinBits([result], "c"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RfqApi.ScheduleRead("{}", (Rfqontrol.Generated.RfqFormat)99));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RfqApi.QbloxJoinBits([result], "c"));
     }
 
-    private static void StructsCrossBothWays()
+    [Fact]
+    public void Structs_cross_both_ways_with_their_arrays()
     {
         const string program =
             "qubit q; bit c; c = measure q; output int[8] sign; sign = 1 - 2 * int(c); "
@@ -256,69 +225,73 @@ internal static class Program
         };
 
         using var outputs = RfqApi.ComputeOutputs(program, null, [result], 2);
-        AssertEqual((nuint)2, RfqApi.OutputsGetCount(outputs));
+        Assert.Equal((nuint)2, RfqApi.OutputsGetCount(outputs));
         var flags = RfqApi.OutputsGet(outputs, 0);
         var sign = RfqApi.OutputsGet(outputs, 1);
 
-        AssertEqual("flags", flags.Name);
-        AssertEqual(RfqOutputType.Bool, flags.OutputType);
-        Assert(flags.Shape.SequenceEqual(new nuint[] { 2 }), string.Join(",", flags.Shape));
-        Assert(flags.Bools.SequenceEqual(new[] { true, true, false, true }), string.Join(",", flags.Bools));
-        AssertEqual("sign", sign.Name);
-        AssertEqual(RfqOutputType.Int, sign.OutputType);
-        AssertEqual(8u, sign.Width);
-        Assert(sign.Integers.SequenceEqual(new long[] { -1, 1 }), string.Join(",", sign.Integers));
-        AssertEqual(0, sign.Bools.Length);
+        Assert.Equal("flags", flags.Name);
+        Assert.Equal(RfqOutputType.Bool, flags.OutputType);
+        Assert.Equal([2], flags.Shape);
+        Assert.Equal([true, true, false, true], flags.Bools);
+        Assert.Equal("sign", sign.Name);
+        Assert.Equal(RfqOutputType.Int, sign.OutputType);
+        Assert.Equal(8u, sign.Width);
+        Assert.Equal([-1, 1], sign.Integers);
+        Assert.Empty(sign.Bools);
 
         using var numbers = RfqApi.QbloxJoinBits([result], "c");
-        Assert(RfqApi.NumbersGet(numbers).SequenceEqual(new ulong[] { 1, 0 }), "the bits of c");
+        Assert.Equal([1ul, 0ul], RfqApi.NumbersGet(numbers));
     }
 
-    private static void ArraysShareALength()
+    [Fact]
+    public void Arrays_that_share_a_length_must_be_as_long_as_each_other()
     {
         using var stretched = RfqApi.OperationStretchDelay(1e-7, ["a", "b"], [0.5, 2.0]);
 
-        Assert(!stretched.IsInvalid, "no operation was made");
-        AssertThrows<ArgumentException>(() => RfqApi.OperationStretchDelay(1e-7, ["a", "b"], [0.5]));
+        Assert.True(!stretched.IsInvalid, "no operation was made");
+        Assert.Throws<ArgumentException>(() => RfqApi.OperationStretchDelay(1e-7, ["a", "b"], [0.5]));
     }
 
-    private static void ArraysInPlaceCross()
+    [Fact]
+    public void Arrays_in_place_cross_both_ways_and_take_as_many_values_as_they_have_room_for()
     {
-        using var chip = RfqTwinApi.ChipRead(File.ReadAllText(ChipPath), Toml);
+        using var chip = RfqTwinApi.ChipRead(Repository.ReadFile(ChipPath), Toml);
         var values = RfqTwinApi.ChipGetValues(chip);
         var coupler = values.Couplers[0];
-        Assert(coupler.Transmons.SequenceEqual(new string?[] { "q0", "q1" }), string.Join(",", coupler.Transmons));
-        Assert(coupler.Couplings.SequenceEqual(new[] { 80e6, 80e6 }), string.Join(",", coupler.Couplings));
+        Assert.Equal(["q0", "q1"], coupler.Transmons);
+        Assert.Equal([80e6, 80e6], coupler.Couplings);
 
         using var copy = RfqTwinApi.ChipNew(values);
         var copied = RfqTwinApi.ChipGetValues(copy).Couplers[0];
-        Assert(copied.Transmons.SequenceEqual(coupler.Transmons), string.Join(",", copied.Transmons));
-        Assert(copied.Couplings.SequenceEqual(coupler.Couplings), string.Join(",", copied.Couplings));
+        Assert.Equal(coupler.Transmons, copied.Transmons);
+        Assert.Equal(coupler.Couplings, copied.Couplings);
 
         var withOneCoupling = values with { Couplers = [coupler with { Couplings = [80e6] }] };
-        AssertThrows<ArgumentException>(() => RfqTwinApi.ChipNew(withOneCoupling));
+        Assert.Throws<ArgumentException>(() => RfqTwinApi.ChipNew(withOneCoupling));
     }
 
-    private static void ATwinIsStarted()
+    [Fact]
+    public void A_twin_is_started_and_its_rack_answers_with_several_results()
     {
-        using var chip = RfqTwinApi.ChipRead(File.ReadAllText(ChipPath), Toml);
-        using var wiring = RfqTwinApi.WiringRead(File.ReadAllText(WiringPath), Toml);
+        using var chip = RfqTwinApi.ChipRead(Repository.ReadFile(ChipPath), Toml);
+        using var wiring = RfqTwinApi.WiringRead(Repository.ReadFile(WiringPath), Toml);
         using var running = RfqTwinApi.Start(chip, wiring, null);
 
         var addresses = RfqTwinApi.GetAddresses(running);
-        Assert(addresses.Cluster is not null, "the twin's cluster has no address");
-        AssertEqual("spi", string.Join(",", addresses.Racks.Select(rack => rack.Name)));
+        Assert.True(addresses.Cluster is not null, "the twin's cluster has no address");
+        Assert.Equal("spi", string.Join(",", addresses.Racks.Select(rack => rack.Name)));
         using var rack = RfqApi.SpiRackConnect(addresses.Racks[0].Address, 5000);
         var voltages = RfqApi.SpiRackGetBatteryVoltages(rack);
         RfqApi.SpiRackAddSpiModule(rack, 1, RfqSpiModuleType.S4g);
         var modules = RfqApi.SpiRackGetModules(rack).Modules;
 
-        Assert(voltages.Positive > 0 && voltages.Negative < 0, voltages.ToString());
-        AssertEqual(1, modules.Length);
-        AssertEqual(((byte)1, RfqSpiModuleType.S4g), (modules[0].Address, modules[0].ModuleType));
+        Assert.True(voltages.Positive > 0 && voltages.Negative < 0, voltages.ToString());
+        Assert.Single(modules);
+        Assert.Equal(((byte)1, RfqSpiModuleType.S4g), (modules[0].Address, modules[0].ModuleType));
     }
 
-    private static void AStructIsPassedByValue()
+    [Fact]
+    public void A_struct_is_passed_by_value()
     {
         var amplitude = new RfqComplex { Re = 0.4375, Im = -0.15625 };
         using var builder = RfqApi.ScheduleBuilderNew("pulse", 1);
@@ -327,10 +300,11 @@ internal static class Program
         using var schedule = RfqApi.ScheduleBuilderBuild(builder);
 
         var json = RfqApi.ScheduleToJson(schedule) ?? "";
-        Assert(json.Contains("0.4375") && json.Contains("-0.15625"), json);
+        Assert.True(json.Contains("0.4375") && json.Contains("-0.15625"), json);
     }
 
-    private static void TheTwinsChipIsReadBack()
+    [Fact]
+    public void The_twins_chip_is_made_of_values_and_read_back()
     {
         var transmon = new RfqTwinTransmon
         {
@@ -359,42 +333,15 @@ internal static class Program
         using var chip = RfqTwinApi.ChipNew(values);
         var read = RfqTwinApi.ChipGetValues(chip);
 
-        AssertEqual(transmon, read.Transmons.Single());
-        AssertEqual(resonator, read.Resonators.Single());
-        AssertEqual(0, read.Couplers.Length);
-        AssertEqual(true, read.StaticZz);
-        AssertEqual(null, read.NoiseSeed);
+        Assert.Equal(transmon, read.Transmons.Single());
+        Assert.Equal(resonator, read.Resonators.Single());
+        Assert.Empty(read.Couplers);
+        Assert.Equal(true, read.StaticZz);
+        Assert.Null(read.NoiseSeed);
 
         var slow = values with { Transmons = [transmon with { T2 = 1.0 }] };
-        var error = AssertThrows<RfqTwinException>(() => RfqTwinApi.ChipNew(slow));
-        AssertEqual(RfqTwinStatus.InvalidInput, error.Kind);
-        Assert(error.Message.Contains("longer than twice its t1"), error.Message);
-    }
-
-    private static void Assert(bool isTrue, string message)
-    {
-        if (!isTrue)
-        {
-            throw new InvalidOperationException(message);
-        }
-    }
-
-    private static void AssertEqual<T>(T expected, T actual)
-    {
-        Assert(Equals(expected, actual), $"expected {expected}, got {actual}");
-    }
-
-    private static TError AssertThrows<TError>(Action action)
-        where TError : Exception
-    {
-        try
-        {
-            action();
-        }
-        catch (TError error)
-        {
-            return error;
-        }
-        throw new InvalidOperationException($"no {typeof(TError).Name} was thrown");
+        var error = Assert.Throws<RfqontrolException>(() => RfqTwinApi.ChipNew(slow));
+        Assert.Equal(ErrorKind.InvalidInput, error.Kind);
+        Assert.True(error.Message.Contains("longer than twice its t1"), error.Message);
     }
 }

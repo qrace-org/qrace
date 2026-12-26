@@ -1,17 +1,45 @@
-# C\#
+# rfqontrol for C\#
 
-The low layer of rfqontrol and of its twin for C#, on .NET 8 or later.
+OpenQASM 3 programs compiled for Qblox clusters and run on them, in .NET, with no Python. A twin of a chip stands
+in where there is no hardware.
 
-- `generated/` is written by the [wrapper generator](../../docs/src/reference/bindgen.md) from the `abi.json`
-  of each C ABI. Do not edit it: change the generator, then run
-  `RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated`.
-- `tests/` is a program that loads the built libraries and checks the layer end to end.
+> `Placeholder.Rfqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
 
-The wrapper a C# user is meant to call, written by hand over this layer, is still to come.
+```csharp
+using Rfqontrol;
 
-Run the test in the toolchain image, at the root of the repository:
+using var device = DeviceConfig.FromFile("device.json");
+using var hardware = HardwareConfig.FromFile("hardware.json");
+var program = File.ReadAllText("bell.qasm");
+var options = new CompileOptions { Repetitions = 100 };
+using var compiled = Compiler.Compile(program, device, hardware, options);
+
+using var chip = Chip.FromFile("chip.toml");
+using var wiring = Wiring.FromFile("wiring.toml");
+using var twin = Twin.Start(chip, wiring);
+using var cluster = Cluster.Connect(twin.ClusterAddress);
+var results = cluster.Run(compiled.Clusters["cluster"]);
+if (results["c[0]"] is ThresholdedResult bits)
+{
+    Console.WriteLine(string.Join(" ", bits.Values)); // a 0 or a 1 for each repetition
+}
+```
+
+The files are in [`crates/twin/twin/examples/data`](../../crates/twin/twin/examples/data). It needs .NET 8 or
+later, on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64).
+[The reference](../../docs/src/reference/csharp.md) has the rest.
+
+| Folder | What it is |
+| --- | --- |
+| `src/` | The package, written by hand over the low layers |
+| `generated/` | The low layers of the library and of its twin, from the [wrapper generator](../../docs/src/reference/bindgen.md). Do not edit them: change the generator |
+| `runtimes/` | The libraries built for each system, by `scripts/build-libraries.sh` |
+
+Build and test it here, with the .NET 8 SDK, or at the root of the repository in the
+[toolchain image](../../CONTRIBUTING.md):
 
 ```sh
-tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
-tools/toolchains/image.sh run dotnet run --project bindings/csharp/tests
+scripts/build-libraries.sh
+dotnet test tests
+scripts/test-package.sh
 ```

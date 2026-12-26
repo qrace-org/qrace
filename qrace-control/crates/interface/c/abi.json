@@ -13,7 +13,7 @@
     "column": "rfq_last_error_column"
   },
   "error_classes": {
-    "csharp": null,
+    "csharp": "Rfqontrol.RfqontrolException",
     "java": null,
     "javascript": "../../dist/errors.js#LibraryError"
   },

@@ -170,7 +170,7 @@ public static unsafe class RfqTwinApi
         uint line = 0;
         uint column = 0;
         string? detail = null;
-        throw new RfqTwinException((RfqTwinStatus)status, message, line, column, detail);
+        throw new global::Rfqontrol.RfqontrolException((RfqTwinStatus)status, message, line, column, detail);
     }
 
     private static string? TakeText(byte* text)

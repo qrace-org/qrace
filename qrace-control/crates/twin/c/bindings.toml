@@ -19,6 +19,7 @@ that they have been altered from the originals.
 # Starting a twin opens ports and starts threads.
 long = ["rfq_twin_start"]
 
-# The class of a wrapper that a failure is thrown as, from where the package has the layer.
+# The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
 [errors]
+csharp = "Rfqontrol.RfqontrolException"
 javascript = "../../dist/errors.js#TwinLibraryError"
