@@ -219,6 +219,7 @@ dependencies = [
 [[package]]
 name = "rfqontrol-error"
 version = "2026.12.0"
+source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=c3e5ed3364cca989f1f56d3d0edce051a3742072#c3e5ed3364cca989f1f56d3d0edce051a3742072"
 dependencies = [
  "serde",
 ]
@@ -226,6 +227,7 @@ dependencies = [
 [[package]]
 name = "rfqontrol-gates"
 version = "2026.12.0"
+source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=c3e5ed3364cca989f1f56d3d0edce051a3742072#c3e5ed3364cca989f1f56d3d0edce051a3742072"
 dependencies = [
  "num-complex",
 ]
@@ -233,6 +235,7 @@ dependencies = [
 [[package]]
 name = "rfqontrol-qasm"
 version = "2026.12.0"
+source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=c3e5ed3364cca989f1f56d3d0edce051a3742072#c3e5ed3364cca989f1f56d3d0edce051a3742072"
 dependencies = [
  "rfqontrol-error",
  "serde",

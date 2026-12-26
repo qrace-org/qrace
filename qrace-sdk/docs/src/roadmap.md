@@ -8,8 +8,6 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 1: a Bell pair in Rust and the terminal
 
-- rfqontrol's crates pinned to a commit in place of the checkout beside this one, once that commit is pushed:
-  until then the checks run on a developer's machine only.
 - The documentation built with mdBook in the checks.
 
 ## Prototype 2: the whole language

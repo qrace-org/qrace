@@ -38,8 +38,6 @@ cargo run -p alqontrol-cli -- run examples/bell.qasm --shots 1000 --seed 7
 11  494  ███████████████████████████████████████
 ```
 
-Until rfqontrol's crates are pinned to a commit, building needs a checkout of rfqontrol beside this one.
-
 ## Documentation
 
 - [Getting started](./docs/src/getting-started.md): a Bell pair from a terminal and from Rust.

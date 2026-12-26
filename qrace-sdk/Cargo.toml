@@ -13,10 +13,10 @@ alqontrol-circuit = { path = "crates/circuits/circuit", version = "2026.12.0" }
 alqontrol-diagram = { path = "crates/drawing/diagram", version = "2026.12.0" }
 alqontrol-evaluator = { path = "crates/circuits/evaluator", version = "2026.12.0" }
 alqontrol-simulator = { path = "crates/simulation/simulator", version = "2026.12.0" }
-# rfqontrol's checkout beside this one, until the commit these need is pushed and can be pinned.
-rfqontrol-error = { path = "../rfqontrol/crates/libs/error" }
-rfqontrol-gates = { path = "../rfqontrol/crates/libs/gates" }
-rfqontrol-qasm = { path = "../rfqontrol/crates/compiler/qasm" }
+# One commit of rfqontrol, until it is published.
+rfqontrol-error = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
+rfqontrol-gates = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
+rfqontrol-qasm = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
 clap = { version = "4", features = ["derive"] }
 num-complex = "0.4"
 
