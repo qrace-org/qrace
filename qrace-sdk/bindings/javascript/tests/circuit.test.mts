@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { AlqontrolError, QuantumCircuit } from '@placeholder/alqontrol';
 
@@ -41,7 +42,7 @@ test('registers are added to a circuit of none', () => {
 });
 
 test('a circuit is read from a file', () => {
-  const path = new URL('../../../examples/bell.qasm', import.meta.url).pathname;
+  const path = fileURLToPath(new URL('../../../examples/bell.qasm', import.meta.url));
 
   assert.deepEqual(QuantumCircuit.fromQasmFile(path).countOps(), newBellPair().countOps());
 });
