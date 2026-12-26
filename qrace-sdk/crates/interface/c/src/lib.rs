@@ -20,6 +20,7 @@
 //! the call. Text the library gives is freed with [`alq_free_string`]. No panic leaves the
 //! library.
 
+mod arrays;
 mod circuit;
 mod counts;
 mod draw;

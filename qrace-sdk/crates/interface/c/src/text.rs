@@ -16,9 +16,9 @@
 use std::ffi::{CStr, CString, c_char};
 use std::ptr;
 
-use alqontrol::{Error, ErrorKind, Result};
+use alqontrol::Result;
 
-use crate::error::{AlqStatus, run};
+use crate::error::{AlqStatus, get_invalid, get_null_error, run};
 
 /// Frees text this library gave through an output argument. Passing null does nothing.
 ///
@@ -54,26 +54,6 @@ pub(crate) unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a
     }
 }
 
-/// Borrows an array the caller passed in. An array of none may be null.
-///
-/// # Safety
-///
-/// `values` must be null or point to `count` values that outlive `'a`.
-pub(crate) unsafe fn get_array<'a, T>(
-    values: *const T,
-    count: usize,
-    name: &str,
-) -> Result<&'a [T]> {
-    if count == 0 {
-        return Ok(&[]);
-    }
-    if values.is_null() {
-        return Err(get_null_error(name));
-    }
-    // SAFETY: `values` is not null, and the caller guarantees it points to `count` values.
-    Ok(unsafe { std::slice::from_raw_parts(values, count) })
-}
-
 /// Makes text and gives it to the caller through `*output`, to free with `alq_free_string`.
 /// `*output` is null if it fails.
 ///
@@ -105,12 +85,4 @@ pub(crate) fn get_c_string(text: &str) -> Result<CString> {
         Ok(text) => Ok(text),
         Err(_) => Err(get_invalid(format!("{text:?} holds a zero byte"))),
     }
-}
-
-pub(crate) fn get_null_error(name: &str) -> Error {
-    get_invalid(format!("'{name}' is null"))
-}
-
-pub(crate) fn get_invalid(message: String) -> Error {
-    Error::new(ErrorKind::InvalidInput, message)
 }

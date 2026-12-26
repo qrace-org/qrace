@@ -16,9 +16,9 @@ use std::ffi::{CString, c_char};
 
 use alqontrol::{Counts, Result};
 
-use crate::error::{AlqStatus, run};
+use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, set};
-use crate::text::{get_c_string, get_invalid};
+use crate::text::get_c_string;
 
 /// How many shots measured each value of the bits, in the order of the values as text.
 pub struct AlqCounts {

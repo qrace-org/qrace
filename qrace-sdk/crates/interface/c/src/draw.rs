@@ -17,9 +17,9 @@ use std::ffi::c_char;
 use alqontrol::{DrawOptions, Result};
 
 use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, run};
+use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, get_mut, put};
-use crate::text::{get_invalid, put_text};
+use crate::text::put_text;
 
 /// The fold that is for lines as long as the circuit, as in Qiskit.
 const NO_FOLD: i32 = -1;

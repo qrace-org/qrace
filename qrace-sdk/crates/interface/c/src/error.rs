@@ -122,6 +122,14 @@ impl LastError {
     }
 }
 
+pub(crate) fn get_null_error(name: &str) -> Error {
+    get_invalid(format!("'{name}' is null"))
+}
+
+pub(crate) fn get_invalid(message: String) -> Error {
+    Error::new(ErrorKind::InvalidInput, message)
+}
+
 fn get_status(kind: ErrorKind) -> AlqStatus {
     match kind {
         ErrorKind::Unsupported => AlqStatus::ALQ_UNSUPPORTED,

@@ -16,9 +16,10 @@ use std::ffi::{CString, c_char};
 
 use alqontrol::{QuantumCircuit, Register, Result};
 
+use crate::arrays::get_array;
 use crate::error::{AlqStatus, run};
 use crate::handles::{free, get, get_mut, put, set};
-use crate::text::{get_array, get_c_string, get_text, put_text};
+use crate::text::{get_c_string, get_text, put_text};
 
 /// A quantum circuit: an OpenQASM 3 program, and what is added to it.
 ///

@@ -17,9 +17,8 @@ use std::ffi::{CString, c_char};
 use alqontrol::{Register, Result};
 
 use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, run};
+use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{get, set};
-use crate::text::get_invalid;
 
 /// Qubits or bits declared under one name.
 #[repr(C)]

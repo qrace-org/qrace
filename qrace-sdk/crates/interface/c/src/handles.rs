@@ -16,8 +16,7 @@ use std::ptr;
 
 use alqontrol::Result;
 
-use crate::error::{AlqStatus, run};
-use crate::text::get_null_error;
+use crate::error::{AlqStatus, get_null_error, run};
 
 /// Makes a value and gives it to the caller through `*output`, as a handle to free with the
 /// `_free` of its type. `*output` is null if it fails.
