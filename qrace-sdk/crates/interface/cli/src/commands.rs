@@ -21,6 +21,8 @@ use crate::histogram::get_histogram;
 
 /// The name that stands for what is piped in, in place of a file.
 const PIPED_IN: &str = "-";
+/// What is between the name of an input and its value: `theta=0.5`.
+const INPUT_SEPARATOR: char = '=';
 /// What an error calls it.
 const PIPED_IN_NAME: &str = "<stdin>";
 
@@ -31,34 +33,36 @@ pub(crate) fn run(command: &Command) -> Result<String, String> {
             file,
             fold,
             no_fold,
+            inputs,
         } => {
             let fold = if *no_fold { None } else { Some(*fold) };
-            draw(file, &DrawOptions { fold })
+            draw(file, inputs, &DrawOptions { fold })
         }
         Command::Run {
             file,
             shots,
             seed,
             max_qubits,
+            inputs,
         } => {
             let options = SimulationOptions {
                 shots: *shots,
                 seed: *seed,
                 max_qubits: *max_qubits,
             };
-            simulate(file, &options)
+            simulate(file, inputs, &options)
         }
         Command::Fmt { file } => format(file),
     }
 }
 
-fn draw(file: &str, options: &DrawOptions) -> Result<String, String> {
-    let circuit = read_circuit(file)?;
+fn draw(file: &str, inputs: &[String], options: &DrawOptions) -> Result<String, String> {
+    let circuit = read_circuit(file, inputs)?;
     alqontrol::draw(&circuit, options).map_err(|error| describe(file, &error))
 }
 
-fn simulate(file: &str, options: &SimulationOptions) -> Result<String, String> {
-    let circuit = read_circuit(file)?;
+fn simulate(file: &str, inputs: &[String], options: &SimulationOptions) -> Result<String, String> {
+    let circuit = read_circuit(file, inputs)?;
     let result = alqontrol::simulate(&circuit, options).map_err(|error| describe(file, &error))?;
     let heading = format!("{} shots, seed {}\n", result.shots, result.seed);
     Ok(heading + &get_histogram(&result.counts))
@@ -69,9 +73,29 @@ fn format(file: &str) -> Result<String, String> {
     alqontrol::format_qasm(&text).map_err(|error| describe(file, &error))
 }
 
-fn read_circuit(file: &str) -> Result<QuantumCircuit, String> {
+/// The circuit of a file, with the inputs of its program given the values of `--input`.
+fn read_circuit(file: &str, inputs: &[String]) -> Result<QuantumCircuit, String> {
     let text = read_text(file)?;
-    QuantumCircuit::from_qasm(&text).map_err(|error| describe(file, &error))
+    let circuit = QuantumCircuit::from_qasm(&text).map_err(|error| describe(file, &error))?;
+    let mut values = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        values.push(split_input(input)?);
+    }
+    circuit
+        .assign_parameters(&values)
+        .map_err(|error| describe(file, &error))
+}
+
+/// The name and the value of `name=value`.
+fn split_input(input: &str) -> Result<(&str, f64), String> {
+    let wanted = format!("--input takes a name and a number, as theta=0.5, and not '{input}'");
+    let Some((name, value)) = input.split_once(INPUT_SEPARATOR) else {
+        return Err(wanted);
+    };
+    match value.trim().parse() {
+        Ok(number) => Ok((name.trim(), number)),
+        Err(_) => Err(wanted),
+    }
 }
 
 fn read_text(file: &str) -> Result<String, String> {

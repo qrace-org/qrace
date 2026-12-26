@@ -25,7 +25,7 @@ use std::rc::Rc;
 
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
-    ClassicalType, Program, Span, Statement, StatementKind, SubroutineArgument,
+    ClassicalType, IOKeyword, Program, Span, Statement, StatementKind, SubroutineArgument,
 };
 use rfqontrol_qasm::get_highest_hardware_qubit;
 
@@ -339,7 +339,11 @@ impl<'device> Evaluator<'device> {
             | StatementKind::CalibrationStatement { .. }
             | StatementKind::CalibrationDefinition { .. } => {}
             StatementKind::ExternDeclaration { .. } => return refuse(span, "an extern"),
-            StatementKind::IODeclaration { .. } => return refuse(span, "an input or an output"),
+            StatementKind::IODeclaration {
+                io_identifier,
+                classical_type,
+                identifier,
+            } => self.declare_input_or_output(*io_identifier, classical_type, identifier)?,
             StatementKind::SubroutineDefinition {
                 name,
                 arguments,
@@ -367,6 +371,11 @@ impl<'device> Evaluator<'device> {
                 classical_type,
                 identifier,
                 ..
+            } => self.declare_if_clbits(classical_type, identifier),
+            StatementKind::IODeclaration {
+                io_identifier: IOKeyword::Output,
+                classical_type,
+                identifier,
             } => self.declare_if_clbits(classical_type, identifier),
             StatementKind::ConstantDeclaration {
                 classical_type,

@@ -14,7 +14,9 @@
 
 mod gates;
 
-use alqontrol_evaluator::{Register, get_registers, get_size, get_standard_gate};
+use alqontrol_evaluator::{
+    Register, bind_inputs, get_input_names, get_registers, get_size, get_standard_gate,
+};
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{Operand, Program, Statement};
 
@@ -66,6 +68,23 @@ impl QuantumCircuit {
             program,
             qregs: registers.qregs,
             cregs: registers.cregs,
+        })
+    }
+
+    /// The names of the circuit's parameters: the inputs of its program that are yet to be
+    /// given a value, as `input float theta;`.
+    pub fn parameters(&self) -> Vec<String> {
+        get_input_names(&self.program)
+    }
+
+    /// The circuit with parameters given values, by their names. The parameters it is not
+    /// given stay parameters.
+    pub fn assign_parameters(&self, values: &[(&str, f64)]) -> Result<Self> {
+        let program = bind_inputs(&self.program, values)?;
+        Ok(Self {
+            program,
+            qregs: self.qregs.clone(),
+            cregs: self.cregs.clone(),
         })
     }
 

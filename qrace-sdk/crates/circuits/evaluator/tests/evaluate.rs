@@ -471,10 +471,6 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "an argument of this type is not evaluated yet",
         ),
         (
-            "input float theta;",
-            "an input or an output is not evaluated yet",
-        ),
-        (
             "qubit q; delay[10dt] q;",
             "a duration in steps of a device, dt, is not evaluated yet",
         ),
@@ -727,4 +723,16 @@ fn an_array_keeps_a_value_at_each_index() {
 
     let expected = ["rx(0.5) 0", "rx(4) 0", "rx(3.5) 0", "rz(1) 1", "ry(3) 1"];
     assert_eq!(run(program), expected);
+}
+
+#[test]
+fn an_output_is_a_variable_or_bits_of_the_program() {
+    let program = "qubit q; output bit[2] c; output int count; count = 2; c[1] = measure q;";
+
+    let evaluation = evaluate_text(program);
+
+    assert_eq!(evaluation.cregs, [get_register("c", 2, true)]);
+    assert_eq!(list(&evaluation), ["measure 0 -> 1"]);
+    let parsed = rfqontrol_qasm::parse(program).expect("a program that parses");
+    assert_eq!(get_registers(&parsed).unwrap().cregs, evaluation.cregs);
 }

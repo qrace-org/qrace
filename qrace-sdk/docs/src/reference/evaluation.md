@@ -45,6 +45,19 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
   and no other name. It may call itself.
 - **A gate on registers is applied to each member**: `cx q, r;` is a `cx` for each pair.
 
+## Inputs and outputs
+
+An `output` is a variable, or bits, like any other. An `input` is a value the program is given before it is
+run: `bind_inputs` gives a program with `input float theta;` written as `const float theta = 0.5;`, and
+`get_input_names` lists the inputs still without a value. A program with such an input is refused.
+
+```rust
+let bound = alqontrol_evaluator::bind_inputs(&program, &[("theta", 0.5)])?;
+let evaluation = alqontrol_evaluator::evaluate(&bound)?;
+```
+
+An integer is given as a whole number, and a `bool` or a `bit` as 0 or 1.
+
 ## Gates
 
 `U` and the gates of `stdgates.inc` are known without the file being included, each with the matrix and the
@@ -93,7 +106,7 @@ A program is `InvalidInput` for what the language does not allow, such as a gate
 
 Not evaluated yet, and listed in [the roadmap](../roadmap.md): arrays of more than one dimension, a slice of
 an array, an array given to a subroutine, a duration in `dt`, a `stretch`,
-`durationof`, a gate with a duration, externs, `input` and `output`, a member of bits a block declares, an
+`durationof`, a gate with a duration, externs, a member of bits a block declares, an
 `end` in a subroutine, and files other than `stdgates.inc`.
 
 `cal` and `defcal` blocks, `pragma`, `nop` and `defcalgrammar` are passed over: they say how a gate is played,

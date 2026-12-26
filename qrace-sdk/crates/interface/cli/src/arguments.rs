@@ -38,6 +38,9 @@ pub(crate) enum Command {
         /// Draws lines as long as the circuit
         #[arg(long, conflicts_with = "fold")]
         no_fold: bool,
+        /// A value for an input of the program. Given once for each input
+        #[arg(long = "input", value_name = "NAME=VALUE")]
+        inputs: Vec<String>,
     },
     /// Simulates a program with exact gates, and counts what it measures
     Run {
@@ -52,6 +55,9 @@ pub(crate) enum Command {
         /// The most qubits simulated: each one more doubles the memory, and 28 take 4 GiB
         #[arg(long, default_value_t = 28)]
         max_qubits: usize,
+        /// A value for an input of the program. Given once for each input
+        #[arg(long = "input", value_name = "NAME=VALUE")]
+        inputs: Vec<String>,
     },
     /// Writes a program a statement a line. Comments are not kept
     Fmt {

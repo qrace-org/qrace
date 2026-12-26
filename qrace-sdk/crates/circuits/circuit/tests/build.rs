@@ -263,3 +263,57 @@ fn a_name_the_language_keeps_or_the_program_uses_is_refused() {
     assert_eq!(circuit, before);
     assert!(QuantumCircuit::from_qasm(&circuit.to_qasm()).is_ok());
 }
+
+#[test]
+fn the_inputs_of_a_program_are_parameters_that_are_given_values() {
+    let text = "input float theta; input int turns; qubit q; \
+                for int i in [1:turns] { rx(theta) q; }";
+    let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+
+    let half_bound = circuit.assign_parameters(&[("turns", 2.0)]).unwrap();
+    let bound = half_bound.assign_parameters(&[("theta", -0.5)]).unwrap();
+
+    assert_eq!(circuit.parameters(), ["theta", "turns"]);
+    assert_eq!(half_bound.parameters(), ["theta"]);
+    assert!(bound.parameters().is_empty());
+    assert!(bound.to_qasm().contains("const float theta = -0.5;"));
+    assert!(bound.to_qasm().contains("const int turns = 2;"));
+    let instructions = evaluate(bound.get_program()).unwrap().instructions;
+    assert_eq!(instructions.len(), 2);
+}
+
+#[test]
+fn a_parameter_is_given_a_value_of_its_type_before_the_circuit_is_evaluated() {
+    let text = "input float theta; input int turns; input bool is_on; qubit q; rx(theta) q;";
+    let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+
+    let refusals = [
+        evaluate(circuit.get_program()).unwrap_err(),
+        circuit.assign_parameters(&[("phi", 1.0)]).unwrap_err(),
+        circuit.assign_parameters(&[("turns", 1.5)]).unwrap_err(),
+        circuit
+            .assign_parameters(&[("theta", f64::NAN)])
+            .unwrap_err(),
+    ];
+
+    let messages: Vec<&str> = refusals
+        .iter()
+        .map(|error| error.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "the input 'theta' has no value: it is given one before the program is run",
+            "the program has no input named 'phi' to give a value",
+            "the input 'turns' takes a whole number, and is given 1.5",
+            "the input 'theta' is given NaN, which is no number",
+        ]
+    );
+    assert!(
+        refusals
+            .iter()
+            .all(|error| error.kind == ErrorKind::InvalidInput)
+    );
+    let bound = circuit.assign_parameters(&[("is_on", 1.0)]).unwrap();
+    assert!(bound.to_qasm().contains("const bool is_on = true;"));
+}

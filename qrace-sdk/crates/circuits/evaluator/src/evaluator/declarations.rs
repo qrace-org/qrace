@@ -17,7 +17,7 @@ use std::rc::Rc;
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     self, AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
-    Identifier, Measurement, Operand, Span, Statement,
+    IOKeyword, Identifier, Measurement, Operand, Span, Statement,
 };
 
 use crate::errors::{NOWHERE, get_invalid, get_unsupported};
@@ -102,6 +102,26 @@ impl Evaluator<'_> {
         match &classical_type.kind {
             ClassicalTypeKind::BitType { size } => self.declare_clbits(name, size.as_deref()),
             _ => Ok(()),
+        }
+    }
+
+    /// `output int name;` is a variable, or bits, that a run gives back. `input int name;` is
+    /// a constant that is given a value before the program is run, with `bind_inputs`.
+    pub(super) fn declare_input_or_output(
+        &mut self,
+        keyword: IOKeyword,
+        classical_type: &ClassicalType,
+        name: &Identifier,
+    ) -> Result<()> {
+        match keyword {
+            IOKeyword::Output => self.declare_variable(classical_type, name, None),
+            IOKeyword::Input => {
+                let message = format!(
+                    "the input '{}' has no value: it is given one before the program is run",
+                    name.name
+                );
+                Err(get_invalid(name.span, message))
+            }
         }
     }
 

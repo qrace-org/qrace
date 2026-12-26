@@ -34,6 +34,7 @@ c: 2/═══════════╩══╩═
 |---|---|---|
 | `--fold <CHARACTERS>` | 80 | The most characters a line has, before the drawing goes on below |
 | `--no-fold` | | Lines as long as the circuit |
+| `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |
 
 ## alq run
 
@@ -55,6 +56,7 @@ alq run examples/bell.qasm --shots 1000 --seed 7
 | `--shots <SHOTS>` | 1024 | How many times the program is run |
 | `--seed <SEED>` | a new one each run | What the random numbers start from. The same seed counts the same |
 | `--max-qubits <QUBITS>` | 28 | The most qubits simulated. Each one more doubles the memory |
+| `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |
 
 ## alq fmt
 

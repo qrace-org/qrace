@@ -143,3 +143,27 @@ fn a_file_that_is_not_there_and_a_circuit_with_no_bits_are_refused() {
     assert_eq!(no_bits.status.code(), Some(1));
     assert!(get_stderr(&no_bits).starts_with("error: <stdin>: the circuit has no bits to count"));
 }
+
+#[test]
+fn an_input_of_a_program_is_given_its_value_on_the_command_line() {
+    let program = "input float theta; input int turns; qubit q; \
+                   for int i in [1:turns] { rx(theta) q; }";
+
+    let drawn = pipe_into_alq(
+        &["draw", "-", "--input", "theta=0.5", "--input", "turns=2"],
+        program,
+    );
+    let unbound = pipe_into_alq(&["draw", "-", "--input", "turns=2"], program);
+    let mistyped = pipe_into_alq(&["draw", "-", "--input", "theta"], program);
+
+    assert!(drawn.status.success());
+    assert_eq!(get_stdout(&drawn).matches("Rx(0.5)").count(), 2);
+    assert_eq!(
+        get_stderr(&unbound),
+        "error: <stdin>:1:13: the input 'theta' has no value: it is given one before the program is run\n"
+    );
+    assert_eq!(
+        get_stderr(&mistyped),
+        "error: --input takes a name and a number, as theta=0.5, and not 'theta'\n"
+    );
+}

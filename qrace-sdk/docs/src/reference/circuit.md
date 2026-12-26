@@ -74,6 +74,23 @@ it.
 | `reset(qubit)` | Puts a qubit back to 0 |
 | `barrier(qubits)` | A barrier on these qubits, or on all of them if none is given |
 
+## Parameters
+
+The inputs of a circuit's program are its parameters, as a `Parameter` is in Qiskit.
+
+```rust
+let circuit = QuantumCircuit::from_qasm("input float theta; qubit q; rx(theta) q;")?;
+let names = circuit.parameters();                         // ["theta"]
+let bound = circuit.assign_parameters(&[("theta", 0.5)])?;
+```
+
+| | |
+|---|---|
+| `parameters()` | The names of the parameters still without a value |
+| `assign_parameters(values)` | A new circuit with these parameters given values. The others stay parameters |
+
+A circuit is evaluated, simulated and drawn once every parameter has a value.
+
 ## Refused
 
 A method that cannot add what it is asked returns an `InvalidInput` error and leaves the circuit as it was: a

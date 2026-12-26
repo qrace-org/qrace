@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: the `input`s of a program are the parameters of its circuit: `QuantumCircuit::parameters` and
+  `assign_parameters`, and `alq draw` and `alq run` take `--input name=value`. An `output` is evaluated. A
+  program with either was refused before.
 - `alqontrol`: arrays of one dimension are evaluated: declared, read and given at an index, looped over, and
   counted by `sizeof`. An array was refused before.
 - `alqontrol`: aliases (`let`), durations and `delay` are evaluated, and a delay is drawn as a box. They were
