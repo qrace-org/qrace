@@ -112,7 +112,7 @@ fn what_cannot_be_simulated_is_refused() {
         shots: 0,
         ..SimulationOptions::default()
     };
-    let too_large = parse("qubit[29] q; bit c; h q; c = measure q[0];");
+    let too_large = parse("qubit[29] q; bit c; t q; c = measure q[0];");
 
     let refusal = no_bits.unwrap_err();
     assert_eq!(refusal.kind, ErrorKind::InvalidInput);
@@ -141,14 +141,14 @@ fn more_qubits_are_simulated_only_if_allowed() {
 
     assert!(
         simulate(
-            &parse("qubit[3] q; bit c; h q; c = measure q[0];"),
+            &parse("qubit[3] q; bit c; t q; c = measure q[0];"),
             &options
         )
         .is_ok()
     );
     assert!(
         simulate(
-            &parse("qubit[4] q; bit c; h q; c = measure q[0];"),
+            &parse("qubit[4] q; bit c; t q; c = measure q[0];"),
             &options
         )
         .is_err()

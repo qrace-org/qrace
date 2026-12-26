@@ -62,7 +62,7 @@ alq run examples/bell.qasm --shots 1000 --seed 7
 |---|---|---|
 | `--shots <SHOTS>` | 1024 | How many times the program is run |
 | `--seed <SEED>` | a new one each run | What the random numbers start from. The same seed counts the same |
-| `--max-qubits <QUBITS>` | 28 | The most qubits simulated. Each one more doubles the memory |
+| `--max-qubits <QUBITS>` | 28 | The most qubits simulated, unless it is a [Clifford circuit](./simulator.md#clifford-circuits-on-many-qubits). Each one more doubles the memory |
 | `--json` | | One line of JSON in place of the bars: `{"shots": 1000, "seed": 7, "counts": {"00": 506, "11": 494}}` |
 | `--svg` | | The counts as an [SVG histogram](drawing.md), in place of the bars |
 | `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |

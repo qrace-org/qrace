@@ -103,7 +103,8 @@ pub(crate) struct RunArguments {
     /// What the random numbers start from: the same seed counts the same
     #[arg(long)]
     pub(crate) seed: Option<u64>,
-    /// The most qubits simulated: each one more doubles the memory, and 28 take 4 GiB
+    /// The most qubits simulated, unless all gates are Clifford gates: each one more doubles the
+    /// memory, and 28 take 4 GiB
     #[arg(long, default_value_t = 28)]
     pub(crate) max_qubits: usize,
     /// A value for an input of the program. Given once for each input

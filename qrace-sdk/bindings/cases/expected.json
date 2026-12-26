@@ -310,7 +310,7 @@
       "column": 0,
       "kind": "unsupported",
       "line": 0,
-      "message": "unsupported: the circuit needs a state of 3 qubits, and at most 2 are simulated: a state takes 16 bytes times 2 to the power of its qubits"
+      "message": "unsupported: the circuit needs a state of 3 qubits, and at most 2 are simulated: a state takes 16 bytes times 2 to the power of its qubits. Shots, and no state, are had of up to 10000 qubits where every gate is a Clifford gate, as h, s and cx are, nothing relaxes, and no loop, angle or variable depends on what is measured"
     }
   },
   "a circuit put on a qubit twice": {

@@ -35,7 +35,10 @@ export interface SimulationOptions {
    * past 2^53 is a `bigint`.
    */
   seed?: number | bigint;
-  /** The most qubits a circuit may have: 28 if left out, whose state takes 4 GiB. */
+  /**
+   * The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out,
+   * whose state takes 4 GiB.
+   */
   maxQubits?: number;
   /** How noisy the qubits are. Without it, gates and measurements are exact. */
   noise?: NoiseModel;

@@ -1878,7 +1878,7 @@
     },
     {
       "name": "alq_simulation_options_set_max_qubits",
-      "docs": "Sets the most qubits a circuit may have. A state takes 16 bytes times 2 to the power of its\nqubits, so each qubit more doubles it: the 28 it is unless set are 4 GiB.",
+      "docs": "Sets the most qubits a circuit may use, unless its gates are Clifford gates alone. A state\ntakes 16 bytes times 2 to the power of its qubits, so each qubit more doubles it: the 28 it\nis unless set are 4 GiB.",
       "is_long": false,
       "returns": "status",
       "parameters": [

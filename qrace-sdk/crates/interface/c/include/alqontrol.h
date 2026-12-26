@@ -710,8 +710,9 @@ AlqStatus alq_simulation_options_set_shots(struct AlqSimulationOptions *options,
 // options must be a handle of simulation options that nothing else is using.
 AlqStatus alq_simulation_options_set_seed(struct AlqSimulationOptions *options, uint64_t seed);
 
-// Sets the most qubits a circuit may have. A state takes 16 bytes times 2 to the power of its
-// qubits, so each qubit more doubles it: the 28 it is unless set are 4 GiB.
+// Sets the most qubits a circuit may use, unless its gates are Clifford gates alone. A state
+// takes 16 bytes times 2 to the power of its qubits, so each qubit more doubles it: the 28 it
+// is unless set are 4 GiB.
 //
 // options must be a handle of simulation options that nothing else is using.
 AlqStatus alq_simulation_options_set_max_qubits(struct AlqSimulationOptions *options,

@@ -64,7 +64,7 @@ prototypes grow into is in [the design](./design.md).
 - Gradients in one pass forth and one back, for a circuit with many parameters: the parameter shift rule runs a circuit
   twice or more for each gate a parameter turns.
 - The loops over a state on several threads.
-- A stabilizer simulator, for circuits of Clifford gates on many qubits.
+- What an operator is expected to measure of a Clifford circuit on many qubits.
 - Circuits as LaTeX.
 
 ## Prototype 6: a public release

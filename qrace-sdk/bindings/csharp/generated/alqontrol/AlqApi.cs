@@ -874,8 +874,9 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
-    /// Sets the most qubits a circuit may have. A state takes 16 bytes times 2 to the power of its
-    /// qubits, so each qubit more doubles it: the 28 it is unless set are 4 GiB.
+    /// Sets the most qubits a circuit may use, unless its gates are Clifford gates alone. A state
+    /// takes 16 bytes times 2 to the power of its qubits, so each qubit more doubles it: the 28 it
+    /// is unless set are 4 GiB.
     /// </summary>
     public static void SimulationOptionsSetMaxQubits(AlqSimulationOptions? options, nuint maxQubits)
     {

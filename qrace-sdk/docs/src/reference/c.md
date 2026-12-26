@@ -160,7 +160,7 @@ reads both libraries.
 | `alq_simulation_options_new(&options)`, `alq_simulation_options_free(options)` | The options of a simulation: 1024 shots, a seed of its own for each run, and at most 28 qubits. |
 | `alq_simulation_options_set_shots(options, shots)` | How many times the circuit is run. |
 | `alq_simulation_options_set_seed(options, seed)` | What the random numbers start from: the same seed gives the same counts. |
-| `alq_simulation_options_set_max_qubits(options, max_qubits)` | The most qubits a circuit may use. One with more is `ALQ_UNSUPPORTED`. |
+| `alq_simulation_options_set_max_qubits(options, max_qubits)` | The most qubits a circuit may use. One with more is `ALQ_UNSUPPORTED`, unless it is a [Clifford circuit](./simulator.md#clifford-circuits-on-many-qubits). |
 | `alq_simulation_options_set_noise(options, noise)` | How noisy the qubits are. The options take a copy of the noise model. |
 | `alq_noise_model_new(&noise)`, `alq_noise_model_free(noise)` | A [noise model](./simulator.md#noise), without noise until some is set. |
 | `alq_noise_model_set_bit_flip`, `_set_phase_flip`, `_set_depolarizing`, `_set_depolarizing_two_qubit`, `_set_readout_0_as_1`, `_set_readout_1_as_0` `(noise, chance)` | The chance of each error, from 0 to 1. It is checked when a circuit is simulated. |

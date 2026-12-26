@@ -109,7 +109,7 @@ Console.WriteLine(result.GetCounts()["00"]);
 |---|---|
 | `Shots` | How many times the circuit is run: 1024 if left out |
 | `Seed` | What the random numbers start from. `result.Seed` is the one a run had |
-| `MaxQubits` | The most qubits a circuit may have: 28 if left out |
+| `MaxQubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out |
 | `Noise` | A [noise model](simulator.md#noise): `BitFlip`, `PhaseFlip`, `Depolarizing`, `DepolarizingTwoQubit`, `Readout0As1`, `Readout1As0`, `Relaxation` |
 
 Counts are an `IReadOnlyDictionary<string, long>`, in the order of their keys. `Counts.DrawHistogramSvg(counts,

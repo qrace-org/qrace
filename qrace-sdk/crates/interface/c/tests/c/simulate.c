@@ -157,6 +157,9 @@ static void a_circuit_of_more_qubits_than_allowed_is_unsupported(void) {
     AlqQuantumCircuit *circuit = new_bell_pair();
     AlqSimulationOptions *options = new_options(10, 1);
     AlqSimulationResult *result = NULL;
+    // Clifford gates alone would be simulated on any number of qubits.
+    const size_t first = 0;
+    CHECK(alq_quantum_circuit_append(circuit, "t", NULL, 0, &first, 1) == ALQ_OK);
     CHECK(alq_simulation_options_set_max_qubits(options, 1) == ALQ_OK);
 
     CHECK(alq_simulate(circuit, options, &result) == ALQ_UNSUPPORTED);

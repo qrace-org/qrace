@@ -23,7 +23,7 @@ let result = simulate(&circuit, &options)?;
 |---|---|---|
 | `shots` | 1024 | How many times the circuit is run |
 | `seed` | none | What the random numbers start from. The same seed gives the same counts |
-| `max_qubits` | 28 | The most qubits a circuit may use. More than 58 are never simulated |
+| `max_qubits` | 28 | The most qubits a circuit may use, unless it is a [Clifford circuit](#clifford-circuits-on-many-qubits). At most 58 |
 | `noise` | none | What goes wrong with the qubits: a [`NoiseModel`](#noise) |
 
 Without a seed, each run has a seed of its own. The result names it in `seed`, so a run can be had again.
@@ -132,12 +132,43 @@ A state has 2ⁿ amplitudes of 16 bytes for n qubits, so each qubit more doubles
 | 28 | 4 GiB |
 | 30 | 16 GiB |
 
-A circuit that uses more qubits than `max_qubits` is refused as `Unsupported` before anything is allocated.
+A circuit that uses more qubits than `max_qubits` is refused as `Unsupported` before anything is allocated, unless it
+is a [Clifford circuit](#clifford-circuits-on-many-qubits).
 
 - **`simulate` counts the qubits in use**: those that a gate, a measurement or a reset is on. So a circuit on five
   qubits of a device of a hundred, as `transpile` gives, takes the memory of five.
 - **Every qubit is counted where the state itself is given**, by `get_statevector`, and in a program that is
   [run anew for each shot](#how-shots-are-run), whose qubits are not known before.
+
+## Clifford circuits on many qubits
+
+A circuit that uses more qubits than `max_qubits` runs all the same if its gates are Clifford gates: `x`, `y`, `z`,
+`h`, `s`, `sdg`, `sx`, `cx`, `cy`, `cz`, `swap`, and turns by a multiple of 90 degrees such as `rx(pi / 2)`, or of 180
+degrees with a control. Its state is kept as its stabilizers, the Pauli strings it agrees with, and not as amplitudes.
+Error correcting codes and entangled states of hundreds of qubits are such circuits.
+
+```rust
+use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
+
+let mut circuit = QuantumCircuit::new(500, 0)?;
+circuit.h(0)?;
+for qubit in 0..499 {
+    circuit.cx(qubit, qubit + 1)?;
+}
+circuit.measure_all()?;
+
+let counts = simulate(&circuit, &SimulationOptions::default())?.counts;
+assert_eq!(counts.len(), 2); // all 0, or all 1
+```
+
+- **Nothing has to be asked for.** A circuit that fits in amplitudes is simulated with them, and counts the same for
+  a seed as it always did.
+- **Measurements, resets, an `if` on a measured bit and noise work as they do otherwise**, but for a `relaxation`. A
+  loop, an angle or a variable that depends on what is measured does not.
+- **It is for up to 10,000 qubits.** 1,000 qubits with 30,000 gates take about a second where the circuit measures at
+  its end only. One that is played shot by shot takes about as long for each shot.
+  On 10,000 qubits the same gates take about 20 seconds.
+- **Any other gate**, such as a `t` or a `ccx`, makes the circuit `Unsupported`.
 
 ## Random numbers
 

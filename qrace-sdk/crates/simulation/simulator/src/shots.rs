@@ -25,6 +25,7 @@ use rfqontrol_qasm::ast::Program;
 use crate::counts::{Counts, add_shot, get_key};
 use crate::device::SimulatedDevice;
 use crate::random::Random;
+use crate::stabilizers::StabilizerState;
 use crate::state::State;
 
 /// Where the value of a bit comes from at the end of a circuit.
@@ -74,10 +75,34 @@ pub(crate) fn sample_final_state(
     let mut counts = Counts::new();
     for _ in 0..shots {
         let value = pick(&running_totals, random);
-        let bits = read_bits(value, &sources);
+        // Bit `q` of the number is what qubit `q` is.
+        let bits = read_bits(|qubit| value >> qubit & 1 == 1, &sources);
         add_shot(&mut counts, get_key(&bits, &evaluation.cregs));
     }
     Ok(counts)
+}
+
+/// Does as [`sample_final_state`] for a circuit of Clifford gates alone.
+pub(crate) fn sample_final_stabilizers(
+    evaluation: &Evaluation,
+    shots: u64,
+    random: &mut Random,
+) -> Counts {
+    let mut state = StabilizerState::new(get_size(&evaluation.qregs));
+    for instruction in &evaluation.instructions {
+        if let Instruction::Gate(gate) = instruction {
+            state.apply(gate);
+        }
+    }
+    let sources = get_sources(&evaluation.instructions, get_size(&evaluation.cregs));
+    let sampler = state.into_sampler(random);
+    let mut counts = Counts::new();
+    for _ in 0..shots {
+        let values = sampler.draw(random);
+        let bits = read_bits(|qubit| values[qubit], &sources);
+        add_shot(&mut counts, get_key(&bits, &evaluation.cregs));
+    }
+    counts
 }
 
 /// Plays a circuit from its start for each shot, measuring and resetting as it goes.
@@ -220,13 +245,13 @@ fn get_sources(instructions: &[Instruction], num_clbits: usize) -> Vec<Source> {
     sources
 }
 
-/// The bits after a shot in which the qubits had `value`: bit `q` of it is qubit `q`.
-fn read_bits(value: usize, sources: &[Source]) -> Vec<bool> {
+/// The bits after a shot in which `is_one` says what each qubit was.
+fn read_bits(is_one: impl Fn(usize) -> bool, sources: &[Source]) -> Vec<bool> {
     let mut bits = Vec::with_capacity(sources.len());
     for source in sources {
         bits.push(match source {
-            Source::Fixed(is_one) => *is_one,
-            Source::Qubit(qubit) => value >> qubit & 1 == 1,
+            Source::Fixed(value) => *value,
+            Source::Qubit(qubit) => is_one(*qubit),
         });
     }
     bits
@@ -236,6 +261,7 @@ fn read_bits(value: usize, sources: &[Source]) -> Vec<bool> {
 mod tests {
     use super::*;
     use crate::noise::NoiseModel;
+    use crate::qubits::Qubits;
 
     const SHOTS: u64 = 4000;
 
@@ -283,7 +309,8 @@ mod tests {
             evaluate("qubit[2] q; bit[2] c; ry(1.0) q[0]; cx q[0], q[1]; h q[1]; c = measure q;");
 
         let sampled = sample_final_state(&evaluation, SHOTS, &mut Random::new(3)).unwrap();
-        let mut device = SimulatedDevice::new(2, Random::new(4), NoiseModel::default()).unwrap();
+        let qubits = Qubits::Amplitudes(State::new(2).unwrap());
+        let mut device = SimulatedDevice::new(qubits, Random::new(4), NoiseModel::default());
         let played = run_every_shot(&evaluation, SHOTS, &mut device).unwrap();
 
         assert_eq!(sampled.len(), 4);

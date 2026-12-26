@@ -97,13 +97,6 @@ impl State {
         is_one
     }
 
-    /// Puts a qubit back to 0: measures it, and flips it if it was 1.
-    pub(crate) fn reset(&mut self, qubit: usize, random: &mut Random) {
-        if self.measure(qubit, random) {
-            self.apply_matrix(&X, qubit);
-        }
-    }
-
     /// Lets a qubit lose its energy: one at 1 falls to 0 with `decay_chance`. A qubit that is
     /// seen not to fall is less likely to have been at 1, so the state changes then too.
     pub(crate) fn decay(&mut self, qubit: usize, decay_chance: f64, random: &mut Random) {

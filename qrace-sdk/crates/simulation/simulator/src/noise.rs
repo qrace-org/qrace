@@ -18,8 +18,8 @@
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_gates::one_qubit::{X, Z};
 
+use crate::qubits::Qubits;
 use crate::random::Random;
-use crate::state::State;
 
 /// How noisy the qubits of a simulation are. A chance is from 0 to 1, and all are 0 unless
 /// set: no noise.
@@ -85,16 +85,16 @@ pub(crate) fn is_quiet(noise: &NoiseModel) -> bool {
 /// qubits the gate is on.
 pub(crate) fn disturb(
     noise: &NoiseModel,
-    state: &mut State,
+    qubits: &mut Qubits,
     qubit: usize,
     gate_size: usize,
     random: &mut Random,
 ) {
     if should_happen(noise.bit_flip, random) {
-        state.apply_matrix(&X, qubit);
+        qubits.apply_matrix(&X, qubit);
     }
     if should_happen(noise.phase_flip, random) {
-        state.apply_matrix(&Z, qubit);
+        qubits.apply_matrix(&Z, qubit);
     }
     let depolarizing = if gate_size == 1 {
         noise.depolarizing
@@ -102,23 +102,23 @@ pub(crate) fn disturb(
         noise.depolarizing_two_qubit
     };
     if should_happen(depolarizing, random) {
-        apply_random_pauli(state, qubit, random);
+        apply_random_pauli(qubits, qubit, random);
     }
     if let Some(relaxation) = &noise.relaxation {
-        relax_for(relaxation, state, qubit, relaxation.gate_seconds, random);
+        relax_for(relaxation, qubits, qubit, relaxation.gate_seconds, random);
     }
 }
 
 /// What goes wrong with a qubit that waits for some seconds.
 pub(crate) fn relax(
     noise: &NoiseModel,
-    state: &mut State,
+    qubits: &mut Qubits,
     qubit: usize,
     seconds: f64,
     random: &mut Random,
 ) {
     if let Some(relaxation) = &noise.relaxation {
-        relax_for(relaxation, state, qubit, seconds, random);
+        relax_for(relaxation, qubits, qubit, seconds, random);
     }
 }
 
@@ -155,7 +155,7 @@ fn check_relaxation(relaxation: &Relaxation) -> Result<()> {
 /// Lets a qubit fall towards 0 and lose its phase, as it does in some seconds.
 fn relax_for(
     relaxation: &Relaxation,
-    state: &mut State,
+    qubits: &mut Qubits,
     qubit: usize,
     seconds: f64,
     random: &mut Random,
@@ -164,9 +164,9 @@ fn relax_for(
         return;
     }
     let decay_chance = 1.0 - (-seconds / relaxation.t1).exp();
-    state.decay(qubit, decay_chance, random);
+    qubits.decay(qubit, decay_chance, random);
     if should_happen(get_phase_flip_chance(relaxation, seconds), random) {
-        state.apply_matrix(&Z, qubit);
+        qubits.apply_matrix(&Z, qubit);
     }
 }
 
@@ -184,16 +184,16 @@ fn should_happen(chance: f64, random: &mut Random) -> bool {
 }
 
 /// An X, a Y or a Z, each as likely.
-fn apply_random_pauli(state: &mut State, qubit: usize, random: &mut Random) {
+fn apply_random_pauli(qubits: &mut Qubits, qubit: usize, random: &mut Random) {
     let third = random.get_fraction() * 3.0;
     if third < 1.0 {
-        state.apply_matrix(&X, qubit);
+        qubits.apply_matrix(&X, qubit);
     } else if third < 2.0 {
         // A Y is a Z then an X, up to a phase of the whole state, which no measurement sees.
-        state.apply_matrix(&Z, qubit);
-        state.apply_matrix(&X, qubit);
+        qubits.apply_matrix(&Z, qubit);
+        qubits.apply_matrix(&X, qubit);
     } else {
-        state.apply_matrix(&Z, qubit);
+        qubits.apply_matrix(&Z, qubit);
     }
 }
 

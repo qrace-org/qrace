@@ -268,7 +268,7 @@ fn simulate_a_circuit() {
     let mut noise: *mut AlqNoiseModel = ptr::null_mut();
     let mut result: *mut AlqSimulationResult = ptr::null_mut();
     let mut counts: *mut AlqCounts = ptr::null_mut();
-    let program = c"qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
+    let program = c"qubit[2] q; bit[2] c; h q[0]; t q[0]; cx q[0], q[1]; c = measure q;";
     // SAFETY: the text is zero-terminated, each output can be written to, and each handle is
     // freed once.
     unsafe {

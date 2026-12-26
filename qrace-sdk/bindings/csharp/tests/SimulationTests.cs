@@ -180,6 +180,8 @@ public class SimulationTests
     private static void AssertRefused(SimulationOptions options, ErrorKind kind, string message)
     {
         using var circuit = Circuits.NewBellPair();
+        // A circuit of Clifford gates alone may have any number of qubits.
+        circuit.T(0);
         var refusal = Assert.Throws<AlqontrolException>(() => Simulator.Simulate(circuit, options));
         Assert.Equal(kind, refusal.Kind);
         Assert.Contains(message, refusal.Message);

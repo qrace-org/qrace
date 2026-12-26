@@ -21,7 +21,10 @@ public sealed record SimulationOptions
     /// <summary>What the random numbers start from: the same seed gives the same counts.</summary>
     public ulong? Seed { get; init; }
 
-    /// <summary>The most qubits a circuit may have: 28 if left out, whose state takes 4 GiB.</summary>
+    /// <summary>
+    /// The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out, whose state
+    /// takes 4 GiB.
+    /// </summary>
     public int? MaxQubits { get; init; }
 
     /// <summary>How noisy the qubits are. Without it, gates and measurements are exact.</summary>

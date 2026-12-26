@@ -23,8 +23,11 @@ use crate::counts::Counts;
 use crate::device::SimulatedDevice;
 use crate::idle::drop_idle_qubits;
 use crate::noise::{NoiseModel, check_noise, is_quiet};
+use crate::qubits::Qubits;
 use crate::random::{Random, get_fresh_seed};
 use crate::shots;
+use crate::stabilizers::{StabilizerState, has_clifford_gates_only};
+use crate::state::State;
 use crate::statevector::Statevector;
 
 const DEFAULT_SHOTS: u64 = 1024;
@@ -41,6 +44,8 @@ const MAX_INSTRUCTIONS: usize = 100_000;
 const MAX_FEW_QUBITS: usize = 12;
 /// How long such a circuit may be on more qubits, whose state takes more memory too.
 const MAX_INSTRUCTIONS_ON_MANY_QUBITS: usize = 1_000_000;
+/// Stabilizers of this many qubits take 50 MB.
+const MAX_STABILIZER_QUBITS: usize = 10_000;
 
 /// What is asked of a simulation.
 ///
@@ -56,8 +61,9 @@ pub struct SimulationOptions {
     /// What the random numbers start from: the same seed gives the same counts. With `None`,
     /// each run has a seed of its own, which its result names.
     pub seed: Option<u64>,
-    /// The most qubits a circuit may use. A state takes 16 bytes times 2 to the power of its
-    /// qubits, so each qubit more doubles it. 28 unless set, which is 4 GiB.
+    /// The most qubits a circuit may use, unless its gates are Clifford gates alone. A state takes
+    /// 16 bytes times 2 to the power of its qubits, so each qubit more doubles it. 28 unless set,
+    /// which is 4 GiB.
     pub max_qubits: usize,
     /// What goes wrong with the qubits. Nothing unless set: gates are exact.
     pub noise: NoiseModel,
@@ -159,15 +165,36 @@ fn count_circuit(
     mut random: Random,
 ) -> Result<Counts> {
     check_has_clbits(&evaluation.cregs)?;
-    check_fits(&evaluation.qregs, options.max_qubits)?;
     let has_one_state =
         is_quiet(&options.noise) && shots::is_measured_only_at_end(&evaluation.instructions);
+    let num_qubits = get_size(&evaluation.qregs);
+    let is_kept_as_stabilizers = is_for_stabilizers(evaluation, options);
+    if !is_kept_as_stabilizers {
+        check_fits(&evaluation.qregs, options.max_qubits)?;
+    }
+    if has_one_state && is_kept_as_stabilizers {
+        let counts = shots::sample_final_stabilizers(evaluation, options.shots, &mut random);
+        return Ok(counts);
+    }
     if has_one_state {
         return shots::sample_final_state(evaluation, options.shots, &mut random);
     }
-    let num_qubits = get_size(&evaluation.qregs);
-    let mut device = SimulatedDevice::new(num_qubits, random, options.noise)?;
+    let qubits = if is_kept_as_stabilizers {
+        Qubits::Stabilizers(StabilizerState::new(num_qubits))
+    } else {
+        Qubits::Amplitudes(State::new(num_qubits)?)
+    };
+    let mut device = SimulatedDevice::new(qubits, random, options.noise);
     shots::run_every_shot(evaluation, options.shots, &mut device)
+}
+
+/// Whether a circuit has too many qubits for amplitudes, and only what stabilizers can do.
+fn is_for_stabilizers(evaluation: &Evaluation, options: &SimulationOptions) -> bool {
+    let num_qubits = get_size(&evaluation.qregs);
+    num_qubits > options.max_qubits.min(MAX_ADDRESSABLE_QUBITS)
+        && num_qubits <= MAX_STABILIZER_QUBITS
+        && options.noise.relaxation.is_none()
+        && has_clifford_gates_only(&evaluation.instructions)
 }
 
 /// Counts the shots of a program whose gates depend on what it measures.
@@ -176,7 +203,8 @@ fn count_program(program: &Program, options: &SimulationOptions, random: Random)
     check_has_clbits(&registers.cregs)?;
     check_fits(&registers.qregs, options.max_qubits)?;
     let num_qubits = get_size(&registers.qregs);
-    let mut device = SimulatedDevice::new(num_qubits, random, options.noise)?;
+    let qubits = Qubits::Amplitudes(State::new(num_qubits)?);
+    let mut device = SimulatedDevice::new(qubits, random, options.noise);
     shots::run_program_every_shot(program, &registers, options.shots, &mut device)
 }
 
@@ -206,7 +234,9 @@ fn check_fits(qregs: &[Register], max_qubits: usize) -> Result<()> {
     }
     let message = format!(
         "the circuit needs a state of {num_qubits} qubits, and at most {allowed} are simulated: a \
-         state takes 16 bytes times 2 to the power of its qubits"
+         state takes 16 bytes times 2 to the power of its qubits. Shots, and no state, are had of up \
+         to {MAX_STABILIZER_QUBITS} qubits where every gate is a Clifford gate, as h, s and cx are, \
+         nothing relaxes, and no loop, angle or variable depends on what is measured"
     );
     Err(Error::new(ErrorKind::Unsupported, message))
 }

@@ -67,6 +67,8 @@ test('what a simulation refuses is thrown by its promise', async () => {
 
   await assert.rejects(simulate(circuit, { shots: 0 }), /needs 1 shot or more/);
   await assert.rejects(simulate(circuit, { noise: { bitFlip: 2 } }), /from 0 to 1, and not 2/);
+  // Clifford gates alone would be simulated on any number of qubits.
+  circuit.t(0);
   await assert.rejects(simulate(circuit, { maxQubits: 1 }), (error) => {
     return error instanceof AlqontrolError && error.kind === 'unsupported';
   });

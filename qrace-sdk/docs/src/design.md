@@ -114,6 +114,8 @@ each gate, measurement and reset is done on the state as the program reaches it.
   plays what its sequencers can, and a simulator has no such limit.
 - **A state is a vector of 2ⁿ complex numbers**, 16 bytes each: 28 qubits take 4 GiB. A circuit that would not
   fit in memory is refused before it is run. Qubits that `simulate` finds unused are left out.
+- **A Clifford circuit too large for a vector is kept as its stabilizers**, with no option to ask for it: what it counts
+  is the same, and only the memory differs.
 - **Random numbers come from a seed** the caller gives, so a test counts the same each time.
 - **A circuit that measures only at its end is played once**, and every shot is drawn from the state it leaves.
 
@@ -134,7 +136,7 @@ that needs it:
 | `circuits/circuit` | `alqontrol-circuit` | A circuit, its registers and parameters, and the methods that build it |
 | `circuits/evaluator` | `alqontrol-evaluator` | What a program comes to: its instructions on numbered qubits |
 | `circuits/algorithms` | `alqontrol-algorithms` | Ready-made circuits |
-| `simulation/simulator` | `alqontrol-simulator` | States, gates on them, noise, counts, and gradients |
+| `simulation/simulator` | `alqontrol-simulator` | States as vectors and as stabilizers, gates on them, noise, counts, and gradients |
 | `simulation/observables` | `alqontrol-observables` | Pauli operators and what they are expected to measure |
 | `compiler/transpiler` | `alqontrol-transpiler` | A circuit fitted to a device |
 | `drawing/diagram` | `alqontrol-diagram` | Circuits and results as text, SVG and LaTeX |
