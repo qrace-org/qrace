@@ -18,10 +18,10 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use alqontrol::{Error, ErrorKind, Result};
 
-const PANIC_MESSAGE: &str = "internal error: alqontrol panicked; please report this";
 /// What the message of a fault of the library starts with, as that of another starts with its
 /// kind.
 const INTERNAL_LABEL: &str = "internal error";
+const PANIC_REASON: &str = "alqontrol panicked; please report this";
 /// What a thread with no last error reads as its message.
 const NO_MESSAGE: &CStr = c"";
 
@@ -119,7 +119,7 @@ impl LastError {
             None => (0, 0),
         };
         let message = match get_status(error.kind) {
-            AlqStatus::ALQ_INTERNAL_ERROR => format!("{INTERNAL_LABEL}: {}", error.message),
+            AlqStatus::ALQ_INTERNAL_ERROR => get_fault_message(&error.message),
             _ => error.to_string(),
         };
         Self {
@@ -131,7 +131,7 @@ impl LastError {
 
     fn from_panic() -> Self {
         Self {
-            message: get_message(PANIC_MESSAGE),
+            message: get_message(&get_fault_message(PANIC_REASON)),
             line: 0,
             column: 0,
         }
@@ -165,6 +165,10 @@ fn get_status(kind: ErrorKind) -> AlqStatus {
     }
 }
 
+fn get_fault_message(reason: &str) -> String {
+    format!("{INTERNAL_LABEL}: {reason}")
+}
+
 /// C reads text up to its first zero byte, so a message is written without any.
 fn get_message(message: &str) -> CString {
     CString::new(message.replace('\0', " ")).unwrap_or_default()
@@ -190,7 +194,8 @@ mod tests {
         let status = run(|| panic!("a fault of the library"));
 
         assert_eq!(status, AlqStatus::ALQ_INTERNAL_ERROR);
-        assert_eq!(get_last_message(), PANIC_MESSAGE);
+        let expected = "internal error: alqontrol panicked; please report this";
+        assert_eq!(get_last_message(), expected);
         assert_eq!((alq_last_error_line(), alq_last_error_column()), (0, 0));
     }
 }
