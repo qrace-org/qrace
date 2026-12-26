@@ -9,8 +9,8 @@ It works in two stages:
 
 1. **From source to `abi.json`.** It reads a crate's `extern "C"` functions and the types they use,
    says what each parameter and field is, and writes that beside the crate's `Cargo.toml`.
-2. **From `abi.json` to a language.** It writes the files of a language's low layer. This stage
-   reads `abi.json` only, never Rust.
+2. **From `abi.json` to a language.** It writes the files of a language's
+   [low layer](#what-it-writes-for-a-language). This stage reads `abi.json` only, never Rust.
 
 It is a tool of this repository, in `crates/tools/bindgen`, and no part of the library. Any library
 whose C ABI keeps to the conventions [below](#what-it-infers) can use it: it takes the crate's
@@ -18,7 +18,8 @@ folder and the prefix of its functions, and knows nothing else of rfqontrol.
 
 ```sh
 cargo run -p rfqontrol-bindgen -- abi crates/interface/c --prefix rfq_
-cargo run -p rfqontrol-bindgen -- abi crates/twin/c --prefix rfq_twin_
+cargo run -p rfqontrol-bindgen -- generate crates/interface/c/abi.json \
+    --language csharp --output bindings/csharp/generated/rfqontrol
 ```
 
 ## What it reads
@@ -80,6 +81,7 @@ RfqScopePath = { data = "length" }
 | Key | States |
 | --- | --- |
 | `name` | What wrappers are named after, if not the library's name without its `_ffi`. |
+| `header` | The notice every generated file starts with, as a comment: the licence. |
 | `long` | The functions that may take long, by name: those that talk to an instrument, parse or compile. A `*` stands for any run of characters. A wrapper for a language with an event loop runs these off it. |
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 
@@ -110,6 +112,7 @@ One object, with everything sorted by name:
 | Key | Holds |
 | --- | --- |
 | `name`, `library`, `package`, `version`, `prefix` | What wrappers are named after; the shared library, without `lib` and its extension; the Cargo package; its version; the prefix of the functions. |
+| `header` | The notice every generated file starts with. |
 | `status` | The name of the status enum. |
 | `errors` | The functions that give the `message`, `detail`, `line` and `column` of the last failure; null for one the ABI lacks. |
 | `free_text` | The function that frees a text given away, or null. |
@@ -148,15 +151,96 @@ A function, with its `docs` and two of its parameters left out here:
 }
 ```
 
+## What it writes for a language
+
+A language's low layer is the whole C ABI in that language and nothing more: a function for each
+function, a record for each struct, an enum for each enum, a class for each handle. It is what a
+wrapper written by hand is built on, not what a user of the language is meant to call. It goes to
+`bindings/<language>/generated/<name>`, a folder that holds generated files only, each starting
+with the `header` and a line that says it is generated.
+
+Every language keeps the same rules:
+
+- **A function** takes what the caller gives and returns what the function writes. Lengths are
+  worked out from the arrays, so they are no parameters, and arrays that share a length must be
+  as long as each other, or empty. A function with several results returns them in one record.
+- **A handle** is an object that frees itself in the language's own way when nobody holds it, and
+  can be closed early. Closing twice is safe, and using a closed one is the language's error, not a
+  crash. A handle in use by a call is not freed under it.
+- **A failure** is the language's exception, with the message, the status as its kind, and the
+  line, column and detail if the ABI has them. They are read on the thread that made the call,
+  right after it, since the library keeps them by thread.
+- **A struct** is copied, both ways. What the library keeps and points to is copied out before
+  the function returns, so nothing the caller holds points into the library.
+- **Text** is UTF-8 in the library and the language's own string outside; text the library gives
+  away is freed once read.
+- **The version** of the library the layer was generated from is a constant, as the C ABIs have no
+  function for it.
+
+Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RFQ_INVALID_INPUT` is
+`RfqStatus.InvalidInput`. The variants of an enum lose the words they all start with.
+
+### C\#
+
+For .NET 8 or later, with no package but the runtime's own. `Native.cs` declares the functions for
+P/Invoke and the structs as C lays them out; over them, `Structs.cs` has a record for each struct,
+`Handles.cs` a `SafeHandle` for each handle, `Enums.cs` the enums, and `<Prefix>Api.cs` a static
+class of the functions, which throw `<Prefix>Exception`. A handle is closed with `Dispose`, so
+`using` closes it. The layer needs `AllowUnsafeBlocks`, and the library where the system looks for
+one.
+
+```csharp
+using var schedule = RfqApi.ConvertToSchedule(program, null);
+try
+{
+    RfqApi.QasmParse("qubit q;\n\n  ¤");
+}
+catch (RfqException error)
+{
+    Console.WriteLine($"{error.Kind} at {error.Line}:{error.Column}: {error.Message}");
+}
+```
+
+Its test is `bindings/csharp/tests`, run in the [toolchain image](../CONTRIBUTING.md#checks):
+
+```sh
+tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
+tools/toolchains/image.sh run dotnet run --project bindings/csharp/tests
+```
+
+### What a layer does not do yet
+
+A parameter that is an enum's value passed as a `uint32_t`, as the gate of `rfq_operation_gate`,
+stays a number: the source does not say which enum it is. An array of enums or of handles is
+refused when a language is written, as no ABI has one yet.
+
+## Adding a language
+
+A language is a folder in `crates/tools/bindgen/src/languages`, with one function that takes the
+`Abi` and returns the files:
+
+1. Add the folder, with `pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>>` in its
+   `mod.rs`. `names.rs` has the words of a name in each case, `plan.rs` what a function takes and
+   returns, `code.rs` the indenting of what is written. What the language's runtime needs and no
+   ABI changes, such as the base class of handles, is a file of that language beside the Rust,
+   included as text.
+2. Add the language to `Language` and `LANGUAGES` in `languages/mod.rs`, with the name of its
+   folder under `bindings/`.
+3. Test what it writes on the small ABI of `languages/tests.rs`.
+4. Write `bindings/<language>/tests` by hand: it loads the built library and reads the version, a
+   syntax error with its line and column, and a handle that it closes. Run it in the toolchain
+   image, and add the commands to this page and to CONTRIBUTING's checks.
+
 ## Keeping it up to date
 
-`crates/interface/c/abi.json` and `crates/twin/c/abi.json` are checked in, and `cargo test` fails if
-one is not what the generator writes from the source now. After changing a C ABI, write them
-again:
+The `abi.json` of each C ABI and what each language is given from it are checked in, and
+`cargo test` fails if one is not what the generator writes from the source now, or if a generated
+folder holds a file the generator no longer writes. After changing a C ABI, write them again:
 
 ```sh
 RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated
 ```
 
-`rfqontrol-bindgen abi <crate> --prefix <prefix> --check` does the same check for one crate, for a
-library outside this repository.
+`rfqontrol-bindgen abi <crate> --prefix <prefix> --check` and
+`rfqontrol-bindgen generate <abi.json> --language <language> --output <folder> --check` do the
+same checks for one crate and one language, for a library outside this repository.

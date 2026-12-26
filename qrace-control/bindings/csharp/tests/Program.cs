@@ -1,0 +1,228 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+// Checks the generated layer against the built library. Run it from the root of the
+// repository, with the library where the system looks for one.
+
+namespace Rfqontrol.Tests;
+
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using Rfqontrol.Generated;
+using RfqontrolTwin.Generated;
+
+internal static class Program
+{
+    private const string AbiPath = "crates/interface/c/abi.json";
+    private const string ProgramPath = "crates/interface/rust/examples/data/program.qasm";
+
+    /// <summary>A program whose third line has a character no program has, at column 3.</summary>
+    private const string BrokenProgram = "qubit q;\n\n  ¤";
+
+    private static int Main()
+    {
+        var tests = new (string Name, Action Run)[]
+        {
+            ("the version is that of the library's source", TheVersionIsThatOfTheSource),
+            ("a syntax error is an exception with its line and column", ASyntaxErrorHasItsPlace),
+            ("an error is read on the thread that failed", AnErrorIsReadOnItsThread),
+            ("a handle is used, closed early, and refused after", AHandleIsClosedEarly),
+            ("a handle nobody closes is freed by the collector", AHandleIsFreedByTheCollector),
+            ("structs cross both ways with their arrays", StructsCrossBothWays),
+            ("the twin's chip is made of values and read back", TheTwinsChipIsReadBack),
+        };
+        var failures = 0;
+        foreach (var (name, run) in tests)
+        {
+            try
+            {
+                run();
+                Console.WriteLine($"ok   {name}");
+            }
+            catch (Exception error)
+            {
+                failures++;
+                Console.WriteLine($"FAIL {name}: {error}");
+            }
+        }
+        Console.WriteLine($"{tests.Length - failures} passed, {failures} failed");
+        return failures == 0 ? 0 : 1;
+    }
+
+    private static void TheVersionIsThatOfTheSource()
+    {
+        using var abi = JsonDocument.Parse(File.ReadAllText(AbiPath));
+        AssertEqual(abi.RootElement.GetProperty("version").GetString(), RfqApi.Version);
+    }
+
+    private static void ASyntaxErrorHasItsPlace()
+    {
+        var error = AssertThrows<RfqException>(() => RfqApi.QasmParse(BrokenProgram));
+
+        AssertEqual(RfqStatus.InvalidInput, error.Kind);
+        AssertEqual((3u, 3u), (error.Line, error.Column));
+        Assert(error.Message.Contains("line 3, column 3"), error.Message);
+    }
+
+    private static void AnErrorIsReadOnItsThread()
+    {
+        var places = new (uint, uint)[2];
+        var programs = new[] { "¤", BrokenProgram };
+        var threads = programs.Select((program, index) => new Thread(() =>
+        {
+            for (var round = 0; round < 200; round++)
+            {
+                var error = AssertThrows<RfqException>(() => RfqApi.QasmParse(program));
+                places[index] = (error.Line, error.Column);
+            }
+        })).ToArray();
+        foreach (var thread in threads)
+        {
+            thread.Start();
+        }
+        foreach (var thread in threads)
+        {
+            thread.Join();
+        }
+
+        AssertEqual((1u, 1u), places[0]);
+        AssertEqual((3u, 3u), places[1]);
+    }
+
+    private static void AHandleIsClosedEarly()
+    {
+        var schedule = RfqApi.ConvertToSchedule(File.ReadAllText(ProgramPath), null);
+        var json = RfqApi.ScheduleToJson(schedule);
+        Assert(json is not null && json.StartsWith('{'), json ?? "null");
+
+        schedule.Dispose();
+        schedule.Dispose();
+
+        Assert(schedule.IsClosed, "the schedule is still open");
+        AssertThrows<ObjectDisposedException>(() => RfqApi.ScheduleToJson(schedule));
+    }
+
+    private static void AHandleIsFreedByTheCollector()
+    {
+        for (var round = 0; round < 1000; round++)
+        {
+            RfqApi.ConversionOptionsNew();
+        }
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+    }
+
+    private static void StructsCrossBothWays()
+    {
+        const string program =
+            "qubit q; bit c; c = measure q; output int[8] sign; sign = 1 - 2 * int(c); "
+            + "output array[bool, 2] flags; flags[0] = bool(c); flags[1] = true;";
+        var result = new RfqAcquisitionResult
+        {
+            Label = "c",
+            Protocol = RfqAcquisitionProtocol.ThresholdedIqIntegration,
+            BinMode = RfqBinMode.Append,
+            Repetitions = 2,
+            Kind = RfqValuesKind.Thresholded,
+            Values = [1.0, 0.0],
+        };
+
+        using var outputs = RfqApi.ComputeOutputs(program, null, [result], 2);
+        AssertEqual((nuint)2, RfqApi.OutputsGetCount(outputs));
+        var flags = RfqApi.OutputsGet(outputs, 0);
+        var sign = RfqApi.OutputsGet(outputs, 1);
+
+        AssertEqual("flags", flags.Name);
+        AssertEqual(RfqOutputType.Bool, flags.OutputType);
+        Assert(flags.Shape.SequenceEqual(new nuint[] { 2 }), string.Join(",", flags.Shape));
+        Assert(flags.Bools.SequenceEqual(new[] { true, true, false, true }), string.Join(",", flags.Bools));
+        AssertEqual("sign", sign.Name);
+        AssertEqual(RfqOutputType.Int, sign.OutputType);
+        AssertEqual(8u, sign.Width);
+        Assert(sign.Integers.SequenceEqual(new long[] { -1, 1 }), string.Join(",", sign.Integers));
+        AssertEqual(0, sign.Bools.Length);
+
+        using var numbers = RfqApi.QbloxJoinBits([result], "c");
+        Assert(RfqApi.NumbersGet(numbers).SequenceEqual(new ulong[] { 1, 0 }), "the bits of c");
+    }
+
+    private static void TheTwinsChipIsReadBack()
+    {
+        var transmon = new RfqTwinTransmon
+        {
+            Name = "q0",
+            Frequency = 4.8e9,
+            Anharmonicity = -230e6,
+            RabiFrequency = 25e6,
+            T1 = 60e-6,
+            T2 = 50e-6,
+            PhaseDirection = RfqTwinPhaseDirection.Ahead,
+            ResidualPopulation = 0.02,
+            FrequencyDrift = 1e3,
+        };
+        var resonator = new RfqTwinResonator
+        {
+            Name = "q0",
+            Frequency = 6.5e9,
+            DispersiveShift = -1e6,
+            BareFrequency = 6.502e9,
+            CriticalAmplitude = 0.5,
+            InternalQuality = 1e6,
+            CouplingQuality = 2e4,
+        };
+        var values = new RfqTwinChipValues { Transmons = [transmon], Resonators = [resonator] };
+
+        using var chip = RfqTwinApi.ChipNew(values);
+        var read = RfqTwinApi.ChipGetValues(chip);
+
+        AssertEqual(transmon, read.Transmons.Single());
+        AssertEqual(resonator, read.Resonators.Single());
+        AssertEqual(0, read.Couplers.Length);
+        AssertEqual(true, read.StaticZz);
+        AssertEqual(null, read.NoiseSeed);
+
+        var slow = values with { Transmons = [transmon with { T2 = 1.0 }] };
+        var error = AssertThrows<RfqTwinException>(() => RfqTwinApi.ChipNew(slow));
+        AssertEqual(RfqTwinStatus.InvalidInput, error.Kind);
+        Assert(error.Message.Contains("longer than twice its t1"), error.Message);
+    }
+
+    private static void Assert(bool isTrue, string message)
+    {
+        if (!isTrue)
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    private static void AssertEqual<T>(T expected, T actual)
+    {
+        Assert(Equals(expected, actual), $"expected {expected}, got {actual}");
+    }
+
+    private static TError AssertThrows<TError>(Action action)
+        where TError : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (TError error)
+        {
+            return error;
+        }
+        throw new InvalidOperationException($"no {typeof(TError).Name} was thrown");
+    }
+}

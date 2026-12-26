@@ -21,6 +21,7 @@ pub mod abi;
 pub mod classify;
 pub mod error;
 pub mod files;
+pub mod languages;
 pub mod source;
 
 use std::fs;

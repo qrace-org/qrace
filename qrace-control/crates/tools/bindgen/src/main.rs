@@ -10,15 +10,18 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Writes a C ABI crate's `abi.json`, or checks that the one on disk is up to date.
+//! Writes a C ABI crate's `abi.json` and the low layer of a wrapper from it, or checks that
+//! those on disk are up to date.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use rfqontrol_bindgen::error::{Error, Result};
-use rfqontrol_bindgen::files::{GeneratedFile, find_changed_files, write_files};
-use rfqontrol_bindgen::{get_abi_file, read_abi};
+use rfqontrol_bindgen::files::{GeneratedFile, find_changed_files, find_leftover_files};
+use rfqontrol_bindgen::files::{remove_leftover_files, write_files};
+use rfqontrol_bindgen::languages::{LANGUAGES, find_language, generate};
+use rfqontrol_bindgen::{get_abi_file, read_abi, read_abi_file};
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -41,6 +44,21 @@ enum Command {
         #[arg(long)]
         check: bool,
     },
+    /// Write the low layer of a wrapper in one language from an `abi.json`.
+    Generate {
+        /// The `abi.json` to write it from.
+        abi: PathBuf,
+        /// The language, by the name of its folder under `bindings/`, such as `csharp`.
+        #[arg(long)]
+        language: String,
+        /// The folder to write into, which holds nothing else: a file there that is not
+        /// generated any more is removed.
+        #[arg(long)]
+        output: PathBuf,
+        /// Write nothing, and fail if the folder is not what would be written.
+        #[arg(long)]
+        check: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -51,6 +69,12 @@ fn main() -> ExitCode {
             prefix,
             check,
         } => write_abi(&crate_dir, &prefix, check),
+        Command::Generate {
+            abi,
+            language,
+            output,
+            check,
+        } => write_language(&abi, &language, &output, check),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
@@ -65,6 +89,31 @@ fn write_abi(crate_dir: &Path, prefix: &str, is_check: bool) -> Result<()> {
     let abi = read_abi(crate_dir, prefix)?;
     let files = [get_abi_file(&abi)?];
     write_or_check(crate_dir, &files, is_check)
+}
+
+fn write_language(abi: &Path, language: &str, output: &Path, is_check: bool) -> Result<()> {
+    let Some(language) = find_language(language) else {
+        let known: Vec<&str> = LANGUAGES.iter().map(|(_, name)| *name).collect();
+        return Err(Error::new(format!(
+            "`{language}` is no language the generator writes: it writes {}",
+            known.join(", ")
+        )));
+    };
+    let abi = read_abi_file(abi)?;
+    let files = generate(&abi, language)?;
+    let leftovers = find_leftover_files(output, &files)?;
+    if is_check && !leftovers.is_empty() {
+        return Err(Error::new(format!(
+            "{}: no longer generated: {}",
+            output.display(),
+            leftovers.join(", ")
+        )));
+    }
+    write_or_check(output, &files, is_check)?;
+    if !is_check {
+        remove_leftover_files(output, &files)?;
+    }
+    Ok(())
 }
 
 fn write_or_check(folder: &Path, files: &[GeneratedFile], is_check: bool) -> Result<()> {

@@ -59,6 +59,7 @@ pub fn classify(
         package: manifest.package.clone(),
         version: manifest.version.clone(),
         prefix: prefix.to_owned(),
+        header: settings.header.trim().to_owned(),
         status,
         errors,
         free_text,

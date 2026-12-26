@@ -29,6 +29,8 @@ pub struct Abi {
     pub version: String,
     /// What the name of every function starts with.
     pub prefix: String,
+    /// What every generated file starts with, such as a licence notice, without comment marks.
+    pub header: String,
     /// The enum a function that can fail returns; its variant of value 0 is success.
     pub status: String,
     pub errors: ErrorFunctions,

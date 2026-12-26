@@ -25,6 +25,9 @@ use crate::error::{Error, Result};
 pub struct Settings {
     /// What wrappers are named after, if not the library's name without its `_ffi`.
     pub name: Option<String>,
+    /// What every generated file starts with, such as a licence notice, without comment marks.
+    #[serde(default)]
+    pub header: String,
     /// The functions that may take long, by name; a `*` stands for any run of characters.
     #[serde(default)]
     pub long: Vec<String>,

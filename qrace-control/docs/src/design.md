@@ -135,7 +135,7 @@ listed above it:
 | `twin/emulator` | `rfqontrol-emulator` | Emulated instruments for tests; not part of the library | Schedules, every crate above |
 | `twin/twin` | `rfqontrol-twin` | A chip and its wiring behind the emulated instruments | Schedules, every crate above the emulator |
 | `twin/c` | `rfqontrol-twin-ffi` | The twin's C ABI and its generated header | |
-| `tools/bindgen` | `rfqontrol-bindgen` | Reads the Rust source of a C ABI and writes `abi.json`, which the wrappers of other languages are generated from; not part of the library | Every crate above: it reads source, and links none |
+| `tools/bindgen` | `rfqontrol-bindgen` | Reads the Rust source of a C ABI and writes `abi.json`, and from it the low layer of each wrapper in another language; not part of the library | Every crate above: it reads source, and links none |
 
 - **`interface/`** is how a caller reaches the library: the Rust API and the C ABI. The wrappers in
   `bindings/` are the same for Python and Go.
@@ -197,11 +197,12 @@ void rfq_qblox_close(RfqQbloxCluster *cluster);
 
 - **Python** binds the Rust API directly with PyO3, in `bindings/python`.
 - **Go** binds the C ABI with cgo, in `bindings/go`.
-- **Other languages** are to bind the C ABI through a low layer that is generated, under a layer written
-  by hand in the language's own idiom. The [wrapper generator](reference/bindgen.md) reads the source of a C
+- **Other languages** bind the C ABI through a low layer that is generated, under a layer to be written by
+  hand in the language's own idiom. The [wrapper generator](reference/bindgen.md) reads the source of a C
   ABI and writes what it is to `abi.json`, beside the crate's `Cargo.toml`: its functions, handles, structs
-  and enums, and who frees what. It serves any library whose C ABI keeps to the same conventions, so
-  alqontrol and `rfqontrol-tuner` use it too.
+  and enums, and who frees what. From that it writes each language's low layer to
+  `bindings/<language>/generated`: so far C#, in `bindings/csharp`. It serves any library whose C ABI keeps
+  to the same conventions, so alqontrol and `rfqontrol-tuner` use it too.
 
 A wrapper adds its language's idioms (exceptions or error values, native arrays) and no behaviour.
 

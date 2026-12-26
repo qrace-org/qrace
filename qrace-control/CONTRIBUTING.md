@@ -49,7 +49,8 @@ it, at the root of the repository:
 ```shell
 tools/toolchains/image.sh build
 tools/toolchains/image.sh run toolchain-versions
-tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi
+tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
+tools/toolchains/image.sh run dotnet run --project bindings/csharp/tests
 ```
 
 A command runs as you, with the repository mounted. Cargo builds into `target/toolchains` there, apart from
@@ -86,8 +87,9 @@ generated. After changing a C ABI, rewrite its header with
 `RFQONTROL_UPDATE_HEADER=1 cargo test -p rfqontrol-ffi --test header`, or `-p rfqontrol-twin-ffi`.
 
 `abi.json`, beside the `Cargo.toml` of each C ABI, is generated too: it is what the
-[wrapper generator](./docs/src/reference/bindgen.md) read from the source, and what the wrappers of other
-languages are written from. After changing a C ABI, rewrite both with
+[wrapper generator](./docs/src/reference/bindgen.md) read from the source. So is every folder named
+`generated` under `bindings/`: the low layer of a language, written from `abi.json`. After changing a C ABI,
+rewrite them all with
 `RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated`. If the generator stops at a
 function it cannot classify, name its parameters by the conventions, or state what they are in the crate's
 `bindings.toml`.

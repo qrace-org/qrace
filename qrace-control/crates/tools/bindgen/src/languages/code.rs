@@ -1,0 +1,73 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Lines of code being written, each indented as deep as the block it is in.
+
+pub struct Code {
+    text: String,
+    indent: &'static str,
+    depth: usize,
+}
+
+impl Code {
+    /// `indent` is what one level of a block is indented by.
+    pub fn new(indent: &'static str) -> Self {
+        Self {
+            text: String::new(),
+            indent,
+            depth: 0,
+        }
+    }
+
+    /// Adds a line at the depth of the block being written. An empty one stays empty.
+    pub fn line(&mut self, line: &str) {
+        if !line.is_empty() {
+            for _ in 0..self.depth {
+                self.text.push_str(self.indent);
+            }
+            self.text.push_str(line);
+        }
+        self.text.push('\n');
+    }
+
+    /// Adds a line that opens a block: what follows is one level deeper.
+    pub fn open(&mut self, line: &str) {
+        self.line(line);
+        self.depth += 1;
+    }
+
+    /// Adds a line that closes a block, at the depth of the line that opened it.
+    pub fn close(&mut self, line: &str) {
+        self.depth = self.depth.saturating_sub(1);
+        self.line(line);
+    }
+
+    pub fn finish(self) -> String {
+        self.text
+    }
+}
+
+/// Every generated file's first lines: the ABI's header and a note that the file is
+/// generated, each line after `mark`, the language's mark for a comment.
+pub fn get_file_header(header: &str, abi_name: &str, mark: &str) -> String {
+    let mut code = Code::new("");
+    for line in header.lines() {
+        code.line(format!("{mark} {line}").trim_end());
+    }
+    if !header.is_empty() {
+        code.line(mark);
+    }
+    code.line(&format!(
+        "{mark} Generated from the abi.json of {abi_name} by rfqontrol-bindgen. Do not edit."
+    ));
+    code.finish()
+}

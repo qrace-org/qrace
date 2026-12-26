@@ -1,0 +1,117 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+use crate::abi::Abi;
+use crate::classify::{Settings, classify};
+use crate::source::{Manifest, Source, add_source_text};
+
+/// An ABI with one of each thing a language writes differently: a handle, a struct that
+/// crosses both ways with arrays in it, a text given away, several results, a long call.
+const SMALL_SOURCE: &str = r#"
+    pub const ABC_MAX_TAGS: usize = 2;
+
+    /// What a call came to.
+    #[repr(i32)]
+    pub enum AbcStatus {
+        ABC_OK = 0,
+        /// The caller passed a value that cannot be used.
+        ABC_INVALID_INPUT = 1,
+    }
+
+    #[repr(C)]
+    pub enum AbcColor { ABC_COLOR_RED = 0, ABC_COLOR_BLUE = 1 }
+
+    /// A point of a line.
+    #[repr(C)]
+    pub struct AbcPoint {
+        pub x: f64,
+        pub label: *const c_char,
+        pub weight: *const f64,
+    }
+
+    #[repr(C)]
+    pub struct AbcLine {
+        pub points: *const AbcPoint,
+        pub point_count: usize,
+        pub color: AbcColor,
+        pub tags: [u8; ABC_MAX_TAGS],
+        pub is_closed: bool,
+    }
+
+    /// A drawing.
+    pub struct AbcDrawing(Vec<u8>);
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn abc_last_error_message() -> *const c_char { todo!() }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn abc_last_error_line() -> u32 { 0 }
+    #[unsafe(no_mangle)]
+    pub extern "C" fn abc_last_error_column() -> u32 { 0 }
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_free_string(text: *mut c_char) {}
+
+    /// Makes a drawing of lines.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_new(
+        name: *const c_char,
+        lines: *const AbcLine,
+        line_count: usize,
+        scale: *const f64,
+        drawing: *mut *mut AbcDrawing,
+    ) -> AbcStatus { todo!() }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_get_line(
+        drawing: *const AbcDrawing,
+        index: usize,
+        line: *mut AbcLine,
+    ) -> AbcStatus { todo!() }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_get_size(
+        drawing: *const AbcDrawing,
+        width: *mut f64,
+        height: *mut f64,
+    ) -> AbcStatus { todo!() }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_get_weights(
+        drawing: *const AbcDrawing,
+        weights: *mut *const f64,
+        weight_count: *mut usize,
+    ) -> AbcStatus { todo!() }
+
+    /// Renders a drawing, which may take long.
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_render(
+        drawing: *mut AbcDrawing,
+        is_dark: bool,
+        svg: *mut *mut c_char,
+    ) -> AbcStatus { todo!() }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_free(drawing: *mut AbcDrawing) {}
+"#;
+
+/// The ABI of `SMALL_SOURCE`, with a header on its files.
+pub fn get_small_abi() -> Abi {
+    let mut source = Source::default();
+    add_source_text(&mut source, "src/lib.rs", SMALL_SOURCE).unwrap();
+    let manifest = Manifest {
+        package: "abc-ffi".to_owned(),
+        library: "abc_ffi".to_owned(),
+        version: "1.2.3".to_owned(),
+    };
+    let settings: Settings =
+        toml::from_str("header = \"Part of abc.\"\nlong = [\"abc_drawing_render\"]").unwrap();
+    classify(&source, &manifest, "abc_", &settings).unwrap()
+}

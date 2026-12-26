@@ -1,0 +1,10 @@
+<Project>
+
+  <!-- What is built goes under target/, beside what cargo builds, and never into this folder. -->
+  <PropertyGroup>
+    <TargetDirectory>$(CARGO_TARGET_DIR)</TargetDirectory>
+    <TargetDirectory Condition="'$(TargetDirectory)' == ''">$(MSBuildThisFileDirectory)../../target</TargetDirectory>
+    <ArtifactsPath>$(TargetDirectory)/csharp</ArtifactsPath>
+  </PropertyGroup>
+
+</Project>
