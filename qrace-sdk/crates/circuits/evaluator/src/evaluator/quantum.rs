@@ -12,6 +12,7 @@
 
 //! Gates, measurements, resets and barriers: what a program does to its qubits.
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use rfqontrol_error::{Error, Result};
@@ -295,6 +296,14 @@ impl Evaluator<'_> {
         self.check_is_outside_gates(name.span, "an alias is declared")?;
         let kind = self.get_aliased_kind(value);
         let selection = self.select_aliased(value, kind)?;
+        if has_repeated(&selection.indices) {
+            let message = format!(
+                "the alias '{}' has the same {} twice",
+                name.name,
+                describe(kind)
+            );
+            return Err(get_invalid(value.span, message));
+        }
         let members = Members {
             indices: selection.indices,
             is_indexed: !selection.is_single,
@@ -816,6 +825,13 @@ fn get_place(name: &Identifier, position: i64, size: usize) -> Result<usize> {
             Err(get_invalid(name.span, message))
         }
     }
+}
+
+/// Whether a qubit or a bit is among others more than once.
+fn has_repeated(indices: &[usize]) -> bool {
+    let mut seen = BTreeSet::new();
+    // `insert` says no if the set has the number already.
+    indices.iter().any(|index| !seen.insert(index))
 }
 
 fn describe(kind: Kind) -> &'static str {

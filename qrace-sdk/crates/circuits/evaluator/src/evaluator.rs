@@ -143,6 +143,9 @@ struct Evaluator<'device> {
     subroutines: BTreeMap<String, Rc<Subroutine>>,
     /// The names a `defcal` gives pulses to.
     calibrated: BTreeSet<String>,
+    /// The inputs that are seen while only the qubits and bits are read. They have no value
+    /// then, and a size that needs one is refused in words that say so.
+    inputs_without_value: BTreeSet<String>,
     instructions: Vec<Instruction>,
     /// What gates under modifiers come to before their modifiers change it: one list for
     /// each such gate being worked out, the innermost last.
@@ -219,6 +222,7 @@ impl<'device> Evaluator<'device> {
             definitions: BTreeMap::new(),
             subroutines: BTreeMap::new(),
             calibrated: BTreeSet::new(),
+            inputs_without_value: BTreeSet::new(),
             instructions: Vec::new(),
             recordings: Vec::new(),
             has_standard_library: false,
@@ -382,6 +386,14 @@ impl<'device> Evaluator<'device> {
                 classical_type,
                 identifier,
             } => self.declare_if_clbits(classical_type, identifier),
+            StatementKind::IODeclaration {
+                io_identifier: IOKeyword::Input,
+                identifier,
+                ..
+            } => {
+                self.inputs_without_value.insert(identifier.name.clone());
+                Ok(())
+            }
             StatementKind::ConstantDeclaration {
                 classical_type,
                 identifier,

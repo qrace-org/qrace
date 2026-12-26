@@ -326,10 +326,6 @@ fn what_a_program_may_not_say_is_invalid() {
             "a delay is in the body of a gate, which only applies gates",
         ),
         (
-            "qubit[2] q; let pair = q ++ q; cx pair[0], pair[2];",
-            "the gate 'cx' is on 'q[0]' twice",
-        ),
-        (
             "qubit q; let other = 1;",
             "an alias is of qubits or bits by their names: let pair = q[0:1];",
         ),
@@ -435,6 +431,15 @@ fn what_a_program_may_not_say_is_invalid() {
             "duration d = 10ns; d &= 2;",
             "this operator is not for durations",
         ),
+        (
+            "qubit[2] q; let pair = q[0] ++ q[0];",
+            "the alias 'pair' has the same qubit twice",
+        ),
+        ("gate g a { } def g() { }", "'g' is a gate already"),
+        ("def f() { } gate f a { }", "'f' is a subroutine already"),
+        ("def f() { } int f = 2;", "'f' is a subroutine already"),
+        ("int f = 2; def f() { }", "'f' is declared already"),
+        ("gate g a { } qubit g;", "'g' is a gate already"),
         (
             "int n = 9223372036854775807; n += 1;",
             "the result is too large for an integer",

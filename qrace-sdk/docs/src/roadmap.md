@@ -19,6 +19,7 @@ prototypes grow into is in [the design](./design.md).
 - Externs, an `end` in a subroutine, and a parameter added to a circuit that is built: `rx(theta, 0)`.
 - An `angle` kept within a turn, integers of 64 bits and more that wrap, and the size of an integer carried
   through an expression, which is now worked out in 64 bits and wraps when it is stored.
+- An `input` as the size of a register.
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.
 - A range that ends below its start, as `q[0:-1]`, checked against the language: it now names nothing.

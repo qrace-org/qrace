@@ -19,7 +19,7 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
 - Bits a block declares are a value of that block, as an `int` is, and no part of what the program measures
   out. A qubit is measured into them only in a run: see [below](#what-depends-on-a-measurement).
 - An alias is another name for qubits or bits the program has: `let ends = q[{0, 2}];`, or several joined,
-  `let all = q ++ a;`.
+  `let all = q ++ a;`. It has each of them once.
 - `get_registers` reads the declarations alone, and so works on a program that `evaluate` refuses.
 
 ## What is done to get there
@@ -59,7 +59,8 @@ let bound = alqontrol_evaluator::bind_inputs(&program, &[("theta", 0.5)])?;
 let evaluation = alqontrol_evaluator::evaluate(&bound)?;
 ```
 
-An integer is given as a whole number, and a `bool` or a `bit` as 0 or 1.
+An integer is given as a whole number, and a `bool` or a `bit` as 0 or 1. The size of a register is not an
+input: the qubits and bits of a program are read before its inputs have values.
 
 ## Gates
 
@@ -106,6 +107,9 @@ let bits = runner.run(&mut device)?;
 
 A program is `InvalidInput` for what the language does not allow, such as a gate on one qubit twice, and
 `Unsupported` for what is not evaluated yet. Both say the line and the column.
+
+A gate, a subroutine and what is declared outside every block share their names: one of them named as
+another is refused.
 
 Not evaluated yet, and listed in [the roadmap](../roadmap.md): arrays of more than one dimension, a slice of
 an array, an array given to a subroutine, a duration in `dt`, a `stretch`,

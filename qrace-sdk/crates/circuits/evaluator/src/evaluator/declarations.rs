@@ -206,10 +206,26 @@ impl Evaluator<'_> {
 
     /// Gives a name its meaning where the program is, unless it has one there.
     pub(super) fn declare(&mut self, name: &Identifier, binding: Binding) -> Result<()> {
+        if self.scopes.is_outermost() {
+            self.check_is_no_gate_or_subroutine(name)?;
+        }
         if self.scopes.declare(&name.name, binding) {
             return Ok(());
         }
         let message = format!("'{}' is declared already", name.name);
+        Err(get_invalid(name.span, message))
+    }
+
+    /// Refuses a name that a gate or a subroutine of the program has. A name inside a block
+    /// may hide one, as it may hide a variable.
+    pub(super) fn check_is_no_gate_or_subroutine(&self, name: &Identifier) -> Result<()> {
+        let message = if self.definitions.contains_key(&name.name) {
+            format!("'{}' is a gate already", name.name)
+        } else if self.subroutines.contains_key(&name.name) {
+            format!("'{}' is a subroutine already", name.name)
+        } else {
+            return Ok(());
+        };
         Err(get_invalid(name.span, message))
     }
 
@@ -346,6 +362,10 @@ impl Evaluator<'_> {
             format!("'{gate}' is built in and cannot be defined")
         } else if self.definitions.contains_key(gate) {
             format!("the gate '{gate}' is defined already")
+        } else if self.subroutines.contains_key(gate) {
+            format!("'{gate}' is a subroutine already")
+        } else if self.scopes.get(gate).is_some() {
+            format!("'{gate}' is declared already")
         } else if is_of_library {
             format!("'{gate}' is a gate of \"{STANDARD_LIBRARY}\", which the program includes")
         } else {

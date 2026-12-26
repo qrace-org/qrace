@@ -43,6 +43,14 @@ impl Evaluator<'_> {
             let message = format!("the subroutine '{}' is defined already", name.name);
             return Err(get_invalid(name.span, message));
         }
+        if self.definitions.contains_key(&name.name) {
+            let message = format!("'{}' is a gate already", name.name);
+            return Err(get_invalid(name.span, message));
+        }
+        if self.scopes.get(&name.name).is_some() {
+            let message = format!("'{}' is declared already", name.name);
+            return Err(get_invalid(name.span, message));
+        }
         let subroutine = Subroutine {
             arguments: arguments.to_vec(),
             return_type: return_type.cloned(),

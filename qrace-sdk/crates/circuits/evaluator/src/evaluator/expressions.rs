@@ -161,6 +161,10 @@ impl Evaluator<'_> {
             Some(Binding::Array { .. }) => {
                 format!("'{name}' is an array, and has a value at each index")
             }
+            None if self.inputs_without_value.contains(name) => format!(
+                "the input '{name}' has no value here: the qubits and bits of a program are \
+                 read before its inputs are given values"
+            ),
             None => match values::get_constant(name) {
                 Some(number) => return Ok(Value::Float(number)),
                 None => format!("there is no variable named '{name}'"),
