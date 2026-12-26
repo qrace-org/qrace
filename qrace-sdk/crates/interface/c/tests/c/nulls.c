@@ -78,6 +78,8 @@ static void what_is_added_to_a_circuit_is_not_null_or_what_is_not_utf8(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_add_classical_register(circuit, 1, NULL), "name"));
     CHECK(is_refused_as_not_utf8(alq_quantum_circuit_add_quantum_register(circuit, 1, NOT_UTF8),
                                  "name"));
+    CHECK(is_refused_as_not_utf8(alq_quantum_circuit_add_classical_register(circuit, 1, NOT_UTF8),
+                                 "name"));
     CHECK(is_refused_as_null(alq_quantum_circuit_append(circuit, NULL, NULL, 0, &qubit, 1), "name"));
     CHECK(is_refused_as_not_utf8(alq_quantum_circuit_append(circuit, NOT_UTF8, NULL, 0, &qubit, 1),
                                  "name"));

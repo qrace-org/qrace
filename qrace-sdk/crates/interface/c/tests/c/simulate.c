@@ -222,6 +222,17 @@ static void a_circuit_that_measures_leaves_no_one_state(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void the_state_of_more_than_28_qubits_is_unsupported(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    AlqStatevector *statevector = NULL;
+    CHECK(alq_quantum_circuit_new(29, 0, &circuit) == ALQ_OK);
+
+    CHECK(alq_get_statevector(circuit, &statevector) == ALQ_UNSUPPORTED);
+
+    CHECK(statevector == NULL);
+    alq_quantum_circuit_free(circuit);
+}
+
 int main(void) {
     a_bell_pair_with_a_seed_counts_only_00_and_11();
     a_result_names_its_shots_and_its_seed();
@@ -233,5 +244,6 @@ int main(void) {
     the_state_of_a_bell_pair_is_half_00_and_half_11();
     an_amplitude_has_an_imaginary_part();
     a_circuit_that_measures_leaves_no_one_state();
+    the_state_of_more_than_28_qubits_is_unsupported();
     return 0;
 }

@@ -86,6 +86,25 @@ static void a_fold_of_minus_one_is_for_lines_as_long_as_the_circuit(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void a_fold_of_zero_draws_a_column_a_page(void) {
+    AlqQuantumCircuit *circuit = read_circuit("qubit q; h q; x q;");
+    AlqDrawOptions *options = new_options(0);
+    char *drawing = NULL;
+
+    CHECK(alq_draw(circuit, options, &drawing) == ALQ_OK);
+
+    const char *expected = "   ┌───┐»\n"
+                           "q: ┤ H ├»\n"
+                           "   └───┘»\n"
+                           "«   ┌───┐\n"
+                           "«q: ┤ X ├\n"
+                           "«   └───┘\n";
+    CHECK(strcmp(drawing, expected) == 0);
+    alq_free_string(drawing);
+    alq_draw_options_free(options);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void a_fold_below_minus_one_is_refused(void) {
     AlqDrawOptions *options = new_options(80);
 
@@ -100,6 +119,7 @@ int main(void) {
     a_bell_pair_is_drawn_as_qiskit_draws_it();
     a_wide_circuit_is_folded_at_the_width_it_is_given();
     a_fold_of_minus_one_is_for_lines_as_long_as_the_circuit();
+    a_fold_of_zero_draws_a_column_a_page();
     a_fold_below_minus_one_is_refused();
     return 0;
 }
