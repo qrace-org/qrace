@@ -237,10 +237,11 @@ public final class Tests {
     }
 
     private static void aRefusedCallLetsGoOfItsHandles() throws Exception {
-        RfqConversionOptions closed = RfqApi.conversionOptionsNew();
-        closed.close();
         AtomicBoolean isSet = new AtomicBoolean(false);
         try (RfqDeviceConfig device = readDevice(); RfqConversionOptions options = RfqApi.conversionOptionsNew()) {
+            // Made after the device, so that the call holds the device when it is refused.
+            RfqConversionOptions closed = RfqApi.conversionOptionsNew();
+            closed.close();
             boolean isRefused = false;
             try {
                 RfqApi.compile("", device, null, 1, closed);
