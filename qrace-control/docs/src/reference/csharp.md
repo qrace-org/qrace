@@ -91,7 +91,7 @@ seconds if left out.
 | `WaitDone(instructions, timeout)` | Nothing, once every sequencer has stopped. |
 | `GetResults(instructions)` | The [results](#results). |
 | `Run(instructions, timeout)` | The results, after the four steps above with no other call between them. The timeout is that of `WaitDone`. |
-| `Dispose()` | Nothing. Closes the connection. |
+| `Dispose()` | Nothing. Closes the connection. A run under way on another thread fails at its next step. |
 
 ## Results
 

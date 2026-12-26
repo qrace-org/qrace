@@ -139,7 +139,10 @@ public sealed class Cluster : IDisposable
         }
     }
 
-    /// <summary>Closes the connection.</summary>
+    /// <summary>
+    /// Closes the connection. A run that is under way on another thread fails at its next step, and what the
+    /// cluster was playing by then, it plays to its end.
+    /// </summary>
     public void Dispose()
     {
         handle.Dispose();
