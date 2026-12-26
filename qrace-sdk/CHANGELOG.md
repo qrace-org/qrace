@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `alq draw --svg` draws an SVG, and `alq run` prints JSON with `--json`, an SVG histogram with
+  `--svg`, and takes noise as options. The command printed text only, with exact gates, before.
 - `alqontrol`: a circuit has `delay`, and `depth`, `size` and `count_ops` of what its program comes to. Before,
   a delay was added only by reading a program, and nothing gave the size of a circuit.
 - `alqontrol`: `draw_histogram_svg` draws the counts of a run as an SVG chart, a bar for each key, wider for

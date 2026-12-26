@@ -214,3 +214,65 @@ fn a_file_a_program_includes_is_read_from_beside_it() {
         get_stderr(&missing)
     );
 }
+
+#[test]
+fn run_prints_json_or_an_svg_histogram_when_asked() {
+    let json = run_alq(&["run", BELL, "--shots", "1000", "--seed", "7", "--json"]);
+    let svg = run_alq(&["run", BELL, "--shots", "1000", "--seed", "7", "--svg"]);
+    let both = run_alq(&["run", BELL, "--json", "--svg"]);
+
+    assert_eq!(
+        get_stdout(&json),
+        "{\"shots\": 1000, \"seed\": 7, \"counts\": {\"00\": 506, \"11\": 494}}\n"
+    );
+    assert!(get_stdout(&svg).starts_with("<svg "));
+    assert!(get_stdout(&svg).contains(">506<"));
+    assert_eq!(both.status.code(), Some(2));
+}
+
+#[test]
+fn draw_draws_an_svg_when_asked() {
+    let svg = run_alq(&["draw", BELL, "--svg"]);
+
+    assert!(svg.status.success());
+    assert!(get_stdout(&svg).starts_with("<svg "));
+    assert!(get_stdout(&svg).trim_end().ends_with("</svg>"));
+}
+
+#[test]
+fn run_takes_noise_from_the_command_line() {
+    let flipped = "qubit q; bit c; x q; c = measure q;";
+    let shots = ["--shots", "10", "--seed", "1", "--json"];
+    let all_zero = "{\"shots\": 10, \"seed\": 1, \"counts\": {\"0\": 10}}\n";
+
+    let bit_flip = pipe_into_alq(
+        &[&["run", "-", "--bit-flip", "1"], &shots[..]].concat(),
+        flipped,
+    );
+    let misread = pipe_into_alq(
+        &[&["run", "-", "--readout-error", "1"], &shots[..]].concat(),
+        flipped,
+    );
+    let relaxing = [
+        "run",
+        "-",
+        "--t1",
+        "1e-9",
+        "--t2",
+        "2e-9",
+        "--gate-seconds",
+        "1",
+    ];
+    let relaxed = pipe_into_alq(&[&relaxing[..], &shots[..]].concat(), flipped);
+    let half_given = pipe_into_alq(&["run", "-", "--t1", "1e-6"], flipped);
+    let no_chance = pipe_into_alq(&["run", "-", "--depolarizing", "2"], flipped);
+
+    assert_eq!(get_stdout(&bit_flip), all_zero);
+    assert_eq!(get_stdout(&misread), all_zero);
+    assert_eq!(get_stdout(&relaxed), all_zero);
+    assert_eq!(half_given.status.code(), Some(2));
+    assert_eq!(
+        get_stderr(&no_chance),
+        "error: <stdin>: the chance of depolarizing is from 0 to 1, and not 2\n"
+    );
+}

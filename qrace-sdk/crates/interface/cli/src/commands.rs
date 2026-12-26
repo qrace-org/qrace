@@ -15,10 +15,14 @@
 use std::io::Read;
 use std::path::Path;
 
-use alqontrol::{DrawOptions, Error, QuantumCircuit, SimulationOptions};
+use alqontrol::{
+    DrawOptions, Error, HistogramOptions, NoiseModel, QuantumCircuit, Relaxation,
+    SimulationOptions, SvgOptions, draw_histogram_svg,
+};
 
-use crate::arguments::Command;
+use crate::arguments::{Command, DrawArguments, NoiseArguments, RunArguments};
 use crate::histogram::get_histogram;
+use crate::json::get_json;
 
 /// The name that stands for what is piped in, in place of a file.
 const PIPED_IN: &str = "-";
@@ -30,42 +34,36 @@ const PIPED_IN_NAME: &str = "<stdin>";
 /// Runs a command. The error is what to tell the user, with the file and the place in it.
 pub(crate) fn run(command: &Command) -> Result<String, String> {
     match command {
-        Command::Draw {
-            file,
-            fold,
-            no_fold,
-            inputs,
-        } => {
-            let fold = if *no_fold { None } else { Some(*fold) };
-            draw(file, inputs, &DrawOptions { fold })
-        }
-        Command::Run {
-            file,
-            shots,
-            seed,
-            max_qubits,
-            inputs,
-        } => {
-            let options = SimulationOptions {
-                shots: *shots,
-                seed: *seed,
-                max_qubits: *max_qubits,
-                ..SimulationOptions::default()
-            };
-            simulate(file, inputs, &options)
-        }
+        Command::Draw(arguments) => draw(arguments),
+        Command::Run(arguments) => simulate(arguments),
         Command::Fmt { file } => format(file),
     }
 }
 
-fn draw(file: &str, inputs: &[String], options: &DrawOptions) -> Result<String, String> {
-    let circuit = read_circuit(file, inputs)?;
-    alqontrol::draw(&circuit, options).map_err(|error| describe(file, &error))
+fn draw(arguments: &DrawArguments) -> Result<String, String> {
+    let circuit = read_circuit(&arguments.file, &arguments.inputs)?;
+    let drawing = if arguments.svg {
+        alqontrol::draw_svg(&circuit, &get_svg_options(arguments))
+    } else {
+        alqontrol::draw(&circuit, &get_draw_options(arguments))
+    };
+    drawing.map_err(|error| describe(&arguments.file, &error))
 }
 
-fn simulate(file: &str, inputs: &[String], options: &SimulationOptions) -> Result<String, String> {
-    let circuit = read_circuit(file, inputs)?;
-    let result = alqontrol::simulate(&circuit, options).map_err(|error| describe(file, &error))?;
+fn simulate(arguments: &RunArguments) -> Result<String, String> {
+    let circuit = read_circuit(&arguments.file, &arguments.inputs)?;
+    let options = get_simulation_options(arguments);
+    let result = alqontrol::simulate(&circuit, &options)
+        .map_err(|error| describe(&arguments.file, &error))?;
+    if arguments.json {
+        return Ok(get_json(&result));
+    }
+    if arguments.svg {
+        return Ok(draw_histogram_svg(
+            &result.counts,
+            &HistogramOptions::default(),
+        ));
+    }
     let heading = format!("{} shots, seed {}\n", result.shots, result.seed);
     Ok(heading + &get_histogram(&result.counts))
 }
@@ -73,6 +71,58 @@ fn simulate(file: &str, inputs: &[String], options: &SimulationOptions) -> Resul
 fn format(file: &str) -> Result<String, String> {
     let text = read_text(file)?;
     alqontrol::format_qasm(&text).map_err(|error| describe(file, &error))
+}
+
+/// How a text drawing folds: at the width asked for, at 80 characters, or not at all.
+fn get_draw_options(arguments: &DrawArguments) -> DrawOptions {
+    let default = DrawOptions::default();
+    let fold = if arguments.no_fold {
+        None
+    } else {
+        arguments.fold.or(default.fold)
+    };
+    DrawOptions { fold }
+}
+
+/// How an SVG drawing folds: at the columns asked for, at 25, or not at all.
+fn get_svg_options(arguments: &DrawArguments) -> SvgOptions {
+    let default = SvgOptions::default();
+    let fold = if arguments.no_fold {
+        None
+    } else {
+        arguments.fold.or(default.fold)
+    };
+    SvgOptions { fold, ..default }
+}
+
+fn get_simulation_options(arguments: &RunArguments) -> SimulationOptions {
+    SimulationOptions {
+        shots: arguments.shots,
+        seed: arguments.seed,
+        max_qubits: arguments.max_qubits,
+        noise: get_noise(&arguments.noise),
+    }
+}
+
+fn get_noise(arguments: &NoiseArguments) -> NoiseModel {
+    // The command takes T1 and T2 together or neither, so both are here or none is.
+    let relaxation = match (arguments.t1, arguments.t2) {
+        (Some(t1), Some(t2)) => Some(Relaxation {
+            t1,
+            t2,
+            gate_seconds: arguments.gate_seconds,
+        }),
+        _ => None,
+    };
+    NoiseModel {
+        bit_flip: arguments.bit_flip,
+        phase_flip: arguments.phase_flip,
+        depolarizing: arguments.depolarizing,
+        depolarizing_two_qubit: arguments.depolarizing_two_qubit,
+        relaxation,
+        readout_0_as_1: arguments.readout_error,
+        readout_1_as_0: arguments.readout_error,
+    }
 }
 
 /// The circuit of a file, with the inputs of its program given the values of `--input`.

@@ -23,12 +23,10 @@ prototypes grow into is in [the design](./design.md).
 - A range that ends below its start, as `q[0:-1]`, checked against the language: it now names nothing.
 - A circuit as a gate of another: `compose`, `inverse`, `control` and `power`, by the modifiers of OpenQASM 3.
 - What a noisy circuit is expected to measure of an X or a Y, by turning its qubits before they are measured.
-- Noise that differs from qubit to qubit and from gate to gate, an error on both qubits of a gate at once,
-  and noise from the `alq` command.
+- Noise that differs from qubit to qubit and from gate to gate, and an error on both qubits of a gate at once.
 - The simulator compared with Qiskit Aer on fixtures, which Python writes.
 - A `Statevector` with Qiskit's methods, in place of a list of amplitudes.
 - Comments kept by the parser and the printer, and `alq fmt --write` and `--check` with them.
-- `alq run --json`, for a program that reads the counts.
 
 ## Prototype 3: JavaScript, C# and Java
 

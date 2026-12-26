@@ -15,6 +15,7 @@
 mod arguments;
 mod commands;
 mod histogram;
+mod json;
 
 use std::io::Write;
 use std::process::ExitCode;

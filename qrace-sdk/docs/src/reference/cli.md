@@ -38,8 +38,9 @@ c: 2/═══════════╩══╩═
 
 | Option | Default | |
 |---|---|---|
-| `--fold <CHARACTERS>` | 80 | The most characters a line has, before the drawing goes on below |
+| `--fold <WIDTH>` | 80, or 25 with `--svg` | The most a line has before the drawing goes on below: characters of text, or columns of an SVG |
 | `--no-fold` | | Lines as long as the circuit |
+| `--svg` | | An [SVG](drawing.md) for a page, in place of text: `alq draw bell.qasm --svg > bell.svg` |
 | `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |
 
 ## alq run
@@ -62,7 +63,25 @@ alq run examples/bell.qasm --shots 1000 --seed 7
 | `--shots <SHOTS>` | 1024 | How many times the program is run |
 | `--seed <SEED>` | a new one each run | What the random numbers start from. The same seed counts the same |
 | `--max-qubits <QUBITS>` | 28 | The most qubits simulated. Each one more doubles the memory |
+| `--json` | | One line of JSON in place of the bars: `{"shots": 1000, "seed": 7, "counts": {"00": 506, "11": 494}}` |
+| `--svg` | | The counts as an [SVG histogram](drawing.md), in place of the bars |
 | `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |
+
+Gates are exact unless [noise](simulator.md#noise) is asked for. A chance is from 0 to 1:
+
+| Option | |
+|---|---|
+| `--bit-flip <CHANCE>` | The chance that a gate flips a qubit it is on |
+| `--phase-flip <CHANCE>` | The chance that a gate flips the phase of a qubit it is on |
+| `--depolarizing <CHANCE>` | The chance that a gate on one qubit is followed by an X, a Y or a Z |
+| `--depolarizing-two-qubit <CHANCE>` | The same chance for each qubit of a gate on two qubits or more |
+| `--readout-error <CHANCE>` | The chance that a qubit is read as what it is not |
+| `--t1 <SECONDS>`, `--t2 <SECONDS>` | How fast a qubit at 1 falls to 0, and how fast its phase fades. Given together |
+| `--gate-seconds <SECONDS>` | How long a gate lasts, for a qubit to relax in. With `--t1` and `--t2` |
+
+```bash
+alq run examples/bell.qasm --depolarizing-two-qubit 0.02 --readout-error 0.01
+```
 
 ## alq fmt
 
