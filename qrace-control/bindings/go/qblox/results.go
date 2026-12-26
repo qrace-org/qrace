@@ -96,32 +96,39 @@ type CountDistribution struct {
 }
 
 // newResult is a result as the library gave it.
-func newResult(read ffi.Result) AcquisitionResult {
+func newResult(measured ffi.Result) AcquisitionResult {
 	result := AcquisitionResult{
-		Protocol:    AcquisitionProtocol(read.Protocol),
-		BinMode:     BinMode(read.BinMode),
-		Repetitions: read.Repetitions,
+		Protocol:    AcquisitionProtocol(measured.Protocol),
+		BinMode:     BinMode(measured.BinMode),
+		Repetitions: measured.Repetitions,
 	}
-	switch read.Kind {
+	switch measured.Kind {
 	case ffi.ValuesIQ:
-		result.IQ = read.IQ
+		result.IQ = measured.IQ
 	case ffi.ValuesThresholded:
-		result.Thresholded = read.Values
+		result.Thresholded = measured.Values
 	case ffi.ValuesCounts:
-		result.Counts = read.Values
+		result.Counts = measured.Values
 	case ffi.ValuesTimes:
-		result.Times = read.Values
+		result.Times = measured.Values
 	case ffi.ValuesDistribution:
-		result.Distribution = &CountDistribution{Counts: read.Counts, Occurrences: read.Occurrences}
+		result.Distribution = &CountDistribution{Counts: measured.Counts, Occurrences: measured.Occurrences}
 	case ffi.ValuesTimeTraces:
-		result.TimeTraces = make([][]float64, len(read.TraceEnds))
-		start := 0
-		for index, end := range read.TraceEnds {
-			result.TimeTraces[index] = read.Values[start:end:end]
-			start = end
-		}
+		result.TimeTraces = splitTraces(measured.Values, measured.TraceEnds)
 	}
 	return result
+}
+
+// splitTraces cuts the times of all windows into those of each, without copying them.
+func splitTraces(values []float64, ends []int) [][]float64 {
+	traces := make([][]float64, len(ends))
+	start := 0
+	for index, end := range ends {
+		// The third number caps the slice, so an append to it cannot write into the next.
+		traces[index] = values[start:end:end]
+		start = end
+	}
+	return traces
 }
 
 // hasNumbers tells whether the values are one number per acquisition, not a point.
@@ -148,42 +155,62 @@ func (r *AcquisitionResult) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*r = AcquisitionResult{Protocol: fields.Protocol, BinMode: fields.BinMode, Repetitions: fields.Repetitions}
-	if fields.BinMode == BinModeDistribution {
-		var distribution CountDistribution
-		if err := json.Unmarshal(fields.Values, &distribution); err != nil {
-			return err
-		}
-		r.Distribution = &distribution
-		return nil
+	switch {
+	case fields.BinMode == BinModeDistribution:
+		return r.unmarshalDistribution(fields.Values)
+	case r.hasNumbers():
+		return r.unmarshalNumbers(fields.Values)
+	case fields.Protocol == TimetagTrace:
+		return r.unmarshalTraces(fields.Values)
+	default:
+		return r.unmarshalPoints(fields.Values)
 	}
-	if r.hasNumbers() {
-		var values Samples
-		if err := json.Unmarshal(fields.Values, &values); err != nil {
-			return err
-		}
-		switch fields.Protocol {
-		case TriggerCount:
-			r.Counts = values
-		case Timetag:
-			r.Times = values
-		default:
-			r.Thresholded = values
-		}
-		return nil
+}
+
+// unmarshalDistribution reads a distribution of counts.
+func (r *AcquisitionResult) unmarshalDistribution(data json.RawMessage) error {
+	var distribution CountDistribution
+	if err := json.Unmarshal(data, &distribution); err != nil {
+		return err
 	}
-	if fields.Protocol == TimetagTrace {
-		var traces []Samples
-		if err := json.Unmarshal(fields.Values, &traces); err != nil {
-			return err
-		}
-		r.TimeTraces = make([][]float64, len(traces))
-		for i, trace := range traces {
-			r.TimeTraces[i] = trace
-		}
-		return nil
+	r.Distribution = &distribution
+	return nil
+}
+
+// unmarshalNumbers reads one number per acquisition into the field of the protocol.
+func (r *AcquisitionResult) unmarshalNumbers(data json.RawMessage) error {
+	var values Samples
+	if err := json.Unmarshal(data, &values); err != nil {
+		return err
 	}
+	switch r.Protocol {
+	case TriggerCount:
+		r.Counts = values
+	case Timetag:
+		r.Times = values
+	default:
+		r.Thresholded = values
+	}
+	return nil
+}
+
+// unmarshalTraces reads a list of time tags for each window.
+func (r *AcquisitionResult) unmarshalTraces(data json.RawMessage) error {
+	var traces []Samples
+	if err := json.Unmarshal(data, &traces); err != nil {
+		return err
+	}
+	r.TimeTraces = make([][]float64, len(traces))
+	for i, trace := range traces {
+		r.TimeTraces[i] = trace
+	}
+	return nil
+}
+
+// unmarshalPoints reads points in the IQ plane.
+func (r *AcquisitionResult) unmarshalPoints(data json.RawMessage) error {
 	var points [][2]*float64
-	if err := json.Unmarshal(fields.Values, &points); err != nil {
+	if err := json.Unmarshal(data, &points); err != nil {
 		return err
 	}
 	r.IQ = make([]complex128, len(points))
@@ -195,41 +222,50 @@ func (r *AcquisitionResult) UnmarshalJSON(data []byte) error {
 
 // MarshalJSON writes the layout the library reads: the one UnmarshalJSON reads.
 func (r AcquisitionResult) MarshalJSON() ([]byte, error) {
-	var values any
-	if r.BinMode == BinModeDistribution {
-		distribution := CountDistribution{Counts: []uint32{}, Occurrences: []uint32{}}
-		if r.Distribution != nil {
-			distribution = *r.Distribution
-		}
-		values = distribution
-	} else if r.hasNumbers() {
-		source := r.Thresholded
-		switch r.Protocol {
-		case TriggerCount:
-			source = r.Counts
-		case Timetag:
-			source = r.Times
-		}
-		values = getPointers(source)
-	} else if r.Protocol == TimetagTrace {
-		traces := make([][]*float64, len(r.TimeTraces))
-		for i, trace := range r.TimeTraces {
-			traces[i] = getPointers(trace)
-		}
-		values = traces
-	} else {
-		points := make([][2]*float64, len(r.IQ))
-		for i, point := range r.IQ {
-			points[i] = [2]*float64{getPointer(real(point)), getPointer(imag(point))}
-		}
-		values = points
-	}
 	return json.Marshal(struct {
 		Protocol    AcquisitionProtocol `json:"protocol"`
 		BinMode     BinMode             `json:"bin_mode"`
 		Repetitions uint32              `json:"repetitions"`
 		Values      any                 `json:"values"`
-	}{r.Protocol, r.BinMode, r.Repetitions, values})
+	}{r.Protocol, r.BinMode, r.Repetitions, r.getJSONValues()})
+}
+
+// getJSONValues gives the values in the form JSON has them: an empty list, never null, for
+// none.
+func (r *AcquisitionResult) getJSONValues() any {
+	switch {
+	case r.BinMode == BinModeDistribution:
+		if r.Distribution == nil {
+			return CountDistribution{Counts: []uint32{}, Occurrences: []uint32{}}
+		}
+		return *r.Distribution
+	case r.hasNumbers():
+		return getPointers(r.getNumbers())
+	case r.Protocol == TimetagTrace:
+		traces := make([][]*float64, len(r.TimeTraces))
+		for i, trace := range r.TimeTraces {
+			traces[i] = getPointers(trace)
+		}
+		return traces
+	default:
+		points := make([][2]*float64, len(r.IQ))
+		for i, point := range r.IQ {
+			points[i] = [2]*float64{getPointer(real(point)), getPointer(imag(point))}
+		}
+		return points
+	}
+}
+
+// getNumbers returns the field of the protocol that holds one number per acquisition.
+func (r *AcquisitionResult) getNumbers() []float64 {
+	switch r.Protocol {
+	case TriggerCount:
+		return r.Counts
+	case Timetag:
+		return r.Times
+	default:
+		return r.Thresholded
+	}
 }
 
 // getPointers gives the numbers as JSON has them: null for a NaN.
@@ -248,11 +284,16 @@ func getPointers(numbers []float64) []*float64 {
 // results is what GetResults returned. register is the name of a register of bits, or of one
 // bit.
 func JoinBits(results map[string]AcquisitionResult, register string) ([]uint64, error) {
-	given := make([]ffi.Result, 0, len(results))
+	return ffi.QbloxJoinBits(writeResults(results), register)
+}
+
+// writeResults are results as the library takes them, in the order of their labels.
+func writeResults(results map[string]AcquisitionResult) []ffi.Result {
+	written := make([]ffi.Result, 0, len(results))
 	for _, label := range slices.Sorted(maps.Keys(results)) {
-		given = append(given, writeResult(label, results[label]))
+		written = append(written, writeResult(label, results[label]))
 	}
-	return ffi.QbloxJoinBits(given, register)
+	return written
 }
 
 // writeResult is a result as the library takes it: the values are those of the field its

@@ -62,39 +62,64 @@ func run(arguments []string) error {
 		return err
 	}
 	defer cluster.Close()
-	identity, err := cluster.GetIdentity()
+	modules, err := printCluster(cluster)
 	if err != nil {
 		return err
 	}
-	modules, err := cluster.GetModules()
+	status, err := runSequence(cluster, slot, sequencer, sequence)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("Connected to %s %s (firmware %s)\n", identity.Manufacturer, identity.Model, identity.FirmwareVersion)
-	for _, moduleSlot := range slices.Sorted(maps.Keys(modules)) {
-		fmt.Printf("  slot %d: %s\n", moduleSlot, modules[moduleSlot].Model)
-	}
-
-	if err := cluster.UploadSequence(slot, sequencer, sequence); err != nil {
-		return err
-	}
-	if err := cluster.ArmSequencer(slot, sequencer); err != nil {
-		return err
-	}
-	if err := cluster.StartSequencer(slot, sequencer); err != nil {
-		return err
-	}
-	status, err := cluster.WaitForSequencer(slot, sequencer, timeout)
-	if err != nil {
-		return err
-	}
-	flags := append(append(status.InfoFlags, status.WarnFlags...), status.ErrFlags...)
-	fmt.Printf("Sequencer %d in slot %d: %s (%s), flags: %s\n",
-		sequencer, slot, status.State, status.Status, strings.Join(flags, ", "))
-
+	printStatus(slot, sequencer, status)
 	if modules[slot].Model != "cluster_qrm" {
 		return nil
 	}
+	return printAcquisitions(cluster, slot, sequencer)
+}
+
+// printCluster prints what the cluster is and holds, and returns its modules by slot.
+func printCluster(cluster *qblox.Cluster) (map[uint32]qblox.Module, error) {
+	identity, err := cluster.GetIdentity()
+	if err != nil {
+		return nil, err
+	}
+	modules, err := cluster.GetModules()
+	if err != nil {
+		return nil, err
+	}
+	fmt.Printf("Connected to %s %s (firmware %s)\n", identity.Manufacturer, identity.Model, identity.FirmwareVersion)
+	for _, slot := range slices.Sorted(maps.Keys(modules)) {
+		fmt.Printf("  slot %d: %s\n", slot, modules[slot].Model)
+	}
+	return modules, nil
+}
+
+// runSequence runs a sequence on one sequencer, and returns its status once it has stopped.
+func runSequence(
+	cluster *qblox.Cluster, slot, sequencer uint32, sequence qblox.Sequence,
+) (qblox.SequencerStatus, error) {
+	var none qblox.SequencerStatus
+	if err := cluster.UploadSequence(slot, sequencer, sequence); err != nil {
+		return none, err
+	}
+	if err := cluster.ArmSequencer(slot, sequencer); err != nil {
+		return none, err
+	}
+	if err := cluster.StartSequencer(slot, sequencer); err != nil {
+		return none, err
+	}
+	return cluster.WaitForSequencer(slot, sequencer, timeout)
+}
+
+// printStatus prints a sequencer's state and flags.
+func printStatus(slot, sequencer uint32, status qblox.SequencerStatus) {
+	flags := slices.Concat(status.InfoFlags, status.WarnFlags, status.ErrFlags)
+	fmt.Printf("Sequencer %d in slot %d: %s (%s), flags: %s\n",
+		sequencer, slot, status.State, status.Status, strings.Join(flags, ", "))
+}
+
+// printAcquisitions prints the integrated bins of what a sequencer acquired.
+func printAcquisitions(cluster *qblox.Cluster, slot, sequencer uint32) error {
 	acquisitions, err := cluster.GetAcquisitions(slot, sequencer)
 	if err != nil {
 		return err

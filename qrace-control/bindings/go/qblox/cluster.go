@@ -14,6 +14,7 @@
 package qblox
 
 import (
+	"math"
 	"sync"
 	"time"
 
@@ -53,27 +54,27 @@ func (c *Cluster) Close() {
 
 // GetIdentity returns what the cluster said it is when it was connected to.
 func (c *Cluster) GetIdentity() (Identity, error) {
-	read, err := get(c, (*ffi.QbloxCluster).GetIdentity)
+	identity, err := get(c, (*ffi.QbloxCluster).GetIdentity)
 	if err != nil {
 		return Identity{}, err
 	}
 	return Identity{
-		Manufacturer:    read.Manufacturer,
-		Model:           read.Model,
-		Serial:          read.Serial,
-		FirmwareVersion: read.FirmwareVersion,
-		ScpiVersion:     ScpiVersion{Major: read.ScpiMajor, Minor: read.ScpiMinor},
+		Manufacturer:    identity.Manufacturer,
+		Model:           identity.Model,
+		Serial:          identity.Serial,
+		FirmwareVersion: identity.FirmwareVersion,
+		ScpiVersion:     ScpiVersion{Major: identity.ScpiMajor, Minor: identity.ScpiMinor},
 	}, nil
 }
 
 // GetModules returns the modules that were in the cluster when it was connected to, by slot.
 func (c *Cluster) GetModules() (map[uint32]Module, error) {
-	read, err := get(c, (*ffi.QbloxCluster).GetModules)
+	listed, err := get(c, (*ffi.QbloxCluster).GetModules)
 	if err != nil {
 		return nil, err
 	}
-	modules := make(map[uint32]Module, len(read))
-	for _, module := range read {
+	modules := make(map[uint32]Module, len(listed))
+	for _, module := range listed {
 		modules[module.Slot] = Module{Slot: module.Slot, Model: module.Model, IsRF: module.IsRF}
 	}
 	return modules, nil
@@ -134,77 +135,82 @@ func (c *Cluster) StoreScopeAcquisition(slot, sequencer uint32, name string) err
 
 // GetSequencerStatus returns a sequencer's status, state and flags.
 func (c *Cluster) GetSequencerStatus(slot, sequencer uint32) (SequencerStatus, error) {
-	return newStatus(get(c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
+	status, err := get(c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
 		return handle.GetSequencerStatus(slot, sequencer)
-	}))
+	})
+	return newStatus(status), err
 }
 
 // WaitForSequencer waits until a sequencer is no longer running, and returns its status then.
 // It fails with rfqontrol.Timeout if the sequencer is still running after timeout.
 func (c *Cluster) WaitForSequencer(slot, sequencer uint32, timeout time.Duration) (SequencerStatus, error) {
-	return newStatus(get(c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
+	status, err := get(c, func(handle *ffi.QbloxCluster) (ffi.SequencerStatus, error) {
 		return handle.WaitForSequencer(slot, sequencer, toMilliseconds(timeout))
-	}))
+	})
+	return newStatus(status), err
 }
 
 // newStatus is a status as the library gave it.
-func newStatus(read ffi.SequencerStatus, err error) (SequencerStatus, error) {
+func newStatus(status ffi.SequencerStatus) SequencerStatus {
 	return SequencerStatus{
-		Status:    SequencerStatuses(read.Status),
-		State:     SequencerStates(read.State),
-		ExitCode:  read.ExitCode,
-		InfoFlags: read.InfoFlags,
-		WarnFlags: read.WarnFlags,
-		ErrFlags:  read.ErrFlags,
-		Log:       read.Log,
-	}, err
+		Status:    SequencerStatuses(status.Status),
+		State:     SequencerStates(status.State),
+		ExitCode:  status.ExitCode,
+		InfoFlags: status.InfoFlags,
+		WarnFlags: status.WarnFlags,
+		ErrFlags:  status.ErrFlags,
+		Log:       status.Log,
+	}
 }
 
 // GetAcquisitions fetches everything a sequencer acquired, by acquisition name.
 func (c *Cluster) GetAcquisitions(slot, sequencer uint32) (map[string]Acquisition, error) {
-	read, err := get(c, func(handle *ffi.QbloxCluster) ([]ffi.Acquisition, error) {
+	entries, err := get(c, func(handle *ffi.QbloxCluster) ([]ffi.Acquisition, error) {
 		return handle.GetAcquisitions(slot, sequencer)
 	})
 	if err != nil {
 		return nil, err
 	}
-	acquisitions := make(map[string]Acquisition, len(read))
-	for _, entry := range read {
+	acquisitions := make(map[string]Acquisition, len(entries))
+	for _, entry := range entries {
 		acquisitions[entry.Name] = newAcquisition(entry)
 	}
 	return acquisitions, nil
 }
 
-func newAcquisition(read ffi.Acquisition) Acquisition {
-	getPath := func(path ffi.ScopePath) ScopePath {
-		return ScopePath{Data: path.Data, IsOutOfRange: path.IsOutOfRange, AvgCnt: path.AvgCnt}
-	}
+// newAcquisition is an acquisition as the library gave it.
+func newAcquisition(entry ffi.Acquisition) Acquisition {
 	return Acquisition{
-		Index: read.Index,
+		Index: entry.Index,
 		Acquisition: AcquisitionData{
-			Scope: Scope{Path0: getPath(read.ScopePath0), Path1: getPath(read.ScopePath1)},
+			Scope: Scope{Path0: newScopePath(entry.ScopePath0), Path1: newScopePath(entry.ScopePath1)},
 			Bins: Bins{
-				Integration: Integration{Path0: read.IntegrationPath0, Path1: read.IntegrationPath1},
-				Threshold:   read.Threshold,
-				AvgCnt:      read.AvgCnt,
+				Integration: Integration{Path0: entry.IntegrationPath0, Path1: entry.IntegrationPath1},
+				Threshold:   entry.Threshold,
+				AvgCnt:      entry.AvgCnt,
 			},
 		},
 	}
+}
+
+// newScopePath is one path of a scope as the library gave it.
+func newScopePath(path ffi.ScopePath) ScopePath {
+	return ScopePath{Data: path.Data, IsOutOfRange: path.IsOutOfRange, AvgCnt: path.AvgCnt}
 }
 
 // Prepare sets the cluster up to run instructions: its settings, and each sequencer's program,
 // waveforms, weights and acquisitions. It fails with rfqontrol.InvalidInput if the cluster does
 // not have the modules the instructions were compiled for.
 func (c *Cluster) Prepare(instructions ClusterInstructions) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error {
-		return handle.Prepare(read)
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
+		return handle.Prepare(document)
 	})
 }
 
 // Start starts the sequencers of prepared instructions together: Arm, then StartAllSequencers.
 func (c *Cluster) Start(instructions ClusterInstructions) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error {
-		return handle.Start(read)
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
+		return handle.Start(document)
 	})
 }
 
@@ -213,8 +219,8 @@ func (c *Cluster) Start(instructions ClusterInstructions) error {
 // before is cleared. Clusters joined by SYNQ play together when each is armed before any is
 // started.
 func (c *Cluster) Arm(instructions ClusterInstructions) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error {
-		return handle.Arm(read)
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
+		return handle.Arm(document)
 	})
 }
 
@@ -222,25 +228,25 @@ func (c *Cluster) Arm(instructions ClusterInstructions) error {
 // rfqontrol.Timeout if one is still running after timeout, and with rfqontrol.Instrument if one
 // stopped on an error.
 func (c *Cluster) WaitDone(instructions ClusterInstructions, timeout time.Duration) error {
-	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error {
-		return handle.WaitDone(read, toMilliseconds(timeout))
+	return c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
+		return handle.WaitDone(document, toMilliseconds(timeout))
 	})
 }
 
 // GetResults fetches what a run of the instructions measured, by acquisition label. Call it
 // after WaitDone.
 func (c *Cluster) GetResults(instructions ClusterInstructions) (map[string]AcquisitionResult, error) {
-	var read []ffi.Result
+	var measured []ffi.Result
 	err := c.runInstructions(instructions, func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error {
 		var err error
-		read, err = handle.GetResults(document)
+		measured, err = handle.GetResults(document)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	results := make(map[string]AcquisitionResult, len(read))
-	for _, result := range read {
+	results := make(map[string]AcquisitionResult, len(measured))
+	for _, result := range measured {
 		results[result.Label] = newResult(result)
 	}
 	return results, nil
@@ -249,13 +255,14 @@ func (c *Cluster) GetResults(instructions ClusterInstructions) (map[string]Acqui
 // runInstructions runs a call that takes the library's instructions.
 func (c *Cluster) runInstructions(
 	instructions ClusterInstructions,
-	action func(handle *ffi.QbloxCluster, read ffi.Document[ffi.ClusterInstructions]) error,
+	action func(handle *ffi.QbloxCluster, document ffi.Document[ffi.ClusterInstructions]) error,
 ) error {
 	return c.run(func(handle *ffi.QbloxCluster) error { return action(handle, instructions.document()) })
 }
 
 func (c *Cluster) run(action func(handle *ffi.QbloxCluster) error) error {
 	c.mutex.Lock()
+	// Deferred, so the lock is held until action has returned.
 	defer c.mutex.Unlock()
 	if c.handle == nil {
 		return closedError()
@@ -291,13 +298,6 @@ func closedError() error {
 
 // toMilliseconds clamps a duration to what the C ABI's 32-bit milliseconds can hold.
 func toMilliseconds(duration time.Duration) uint32 {
-	const maxMilliseconds = int64(^uint32(0))
-	milliseconds := duration.Milliseconds()
-	if milliseconds < 0 {
-		return 0
-	}
-	if milliseconds > maxMilliseconds {
-		return uint32(maxMilliseconds)
-	}
-	return uint32(milliseconds)
+	milliseconds := max(duration.Milliseconds(), 0)
+	return uint32(min(milliseconds, math.MaxUint32))
 }

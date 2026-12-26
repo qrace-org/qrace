@@ -56,7 +56,11 @@ func ReadHardwareConfig(path string) (HardwareConfig, error) {
 // either is the zero value, and with rfqontrol.Unsupported if it needs what rfqontrol does not
 // do yet.
 func Compile(timed schedule.TimedSchedule, hardwareConfig HardwareConfig) (CompiledInstructions, error) {
-	return readCompiled(ffi.QbloxCompile(timed.Document(), hardwareConfig.Document()))
+	compiled, err := ffi.QbloxCompile(timed.Document(), hardwareConfig.Document())
+	if err != nil {
+		return CompiledInstructions{}, err
+	}
+	return readCompiled(compiled)
 }
 
 // CompileProgram compiles an OpenQASM 3 program for the Qblox clusters of a hardware
@@ -86,22 +90,23 @@ func CompileProgramWith(
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
-	return readCompiled(ffi.Compile(
+	compiled, err := ffi.Compile(
 		program, deviceConfig.Document(), hardwareConfig.Document(), repetitions, given,
-	))
-}
-
-// readCompiled has each cluster's instructions held by the library, as compiled.
-func readCompiled(compiled ffi.Document[ffi.CompiledInstructions], err error) (CompiledInstructions, error) {
+	)
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
+	return readCompiled(compiled)
+}
+
+// readCompiled has each cluster's instructions held by the library, as compiled.
+func readCompiled(compiled ffi.Document[ffi.CompiledInstructions]) (CompiledInstructions, error) {
 	names, err := ffi.ClusterNames(compiled)
 	if err != nil {
 		return CompiledInstructions{}, err
 	}
-	read := CompiledInstructions{Clusters: make(map[string]ClusterInstructions, len(names))}
-	if read.Generic, err = ffi.Generic(compiled); err != nil {
+	instructions := CompiledInstructions{Clusters: make(map[string]ClusterInstructions, len(names))}
+	if instructions.Generic, err = ffi.Generic(compiled); err != nil {
 		return CompiledInstructions{}, err
 	}
 	for _, name := range names {
@@ -109,9 +114,9 @@ func readCompiled(compiled ffi.Document[ffi.CompiledInstructions], err error) (C
 		if err != nil {
 			return CompiledInstructions{}, err
 		}
-		read.Clusters[name] = newInstructions(document)
+		instructions.Clusters[name] = newInstructions(document)
 	}
-	return read, nil
+	return instructions, nil
 }
 
 // CompiledInstructions is everything needed to run a schedule.
@@ -174,11 +179,14 @@ func (compiled *CompiledInstructions) UnmarshalJSON(text []byte) error {
 // which check it. It cannot change; View shows what it holds. The zero value holds none.
 type ClusterInstructions struct{ state *instructionsState }
 
+// instructionsState is behind a pointer, so that copies of the instructions share it.
 type instructionsState struct {
 	document ffi.Document[ffi.ClusterInstructions]
-	once     sync.Once
-	view     ClusterView
-	err      error
+	// once reads the view, and err of reading it, the first time one is asked for, and makes
+	// other goroutines that ask meanwhile wait.
+	once sync.Once
+	view ClusterView
+	err  error
 }
 
 func newInstructions(document ffi.Document[ffi.ClusterInstructions]) ClusterInstructions {

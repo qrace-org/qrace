@@ -56,43 +56,68 @@ func run(arguments []string) error {
 	if len(arguments) != 3 && len(arguments) != 4 {
 		return errors.New(usage)
 	}
-	address := arguments[0]
 	var timed schedule.TimedSchedule
+	var err error
 	if len(arguments) == 4 {
-		gates, err := schedule.ReadSchedule(arguments[1])
-		if err != nil {
-			return err
-		}
-		device, err := schedule.ReadDeviceConfig(arguments[3])
-		if err != nil {
-			return err
-		}
-		if timed, err = schedule.CompileToDevice(gates, device); err != nil {
+		if timed, err = compileGates(arguments[1], arguments[3]); err != nil {
 			return err
 		}
 		if err := printOperations(timed); err != nil {
 			return err
 		}
-	} else {
-		var err error
-		if timed, err = schedule.ReadTimedSchedule(arguments[1]); err != nil {
-			return err
-		}
+	} else if timed, err = schedule.ReadTimedSchedule(arguments[1]); err != nil {
+		return err
 	}
-	config, err := qblox.ReadHardwareConfig(arguments[2])
+	name, instructions, err := compileForCluster(timed, arguments[2])
 	if err != nil {
 		return err
 	}
+	if err := printSequencers(name, instructions); err != nil {
+		return err
+	}
+	results, err := runOnCluster(arguments[0], instructions)
+	if err != nil {
+		return err
+	}
+	printValues(results)
+	return nil
+}
 
+// compileGates compiles a schedule of gates for a device.
+func compileGates(schedulePath, devicePath string) (schedule.TimedSchedule, error) {
+	var none schedule.TimedSchedule
+	gates, err := schedule.ReadSchedule(schedulePath)
+	if err != nil {
+		return none, err
+	}
+	device, err := schedule.ReadDeviceConfig(devicePath)
+	if err != nil {
+		return none, err
+	}
+	return schedule.CompileToDevice(gates, device)
+}
+
+// compileForCluster returns the name and the instructions of the one cluster the schedule
+// uses.
+func compileForCluster(timed schedule.TimedSchedule, configPath string) (string, qblox.ClusterInstructions, error) {
+	var none qblox.ClusterInstructions
+	config, err := qblox.ReadHardwareConfig(configPath)
+	if err != nil {
+		return "", none, err
+	}
 	compiled, err := qblox.Compile(timed, config)
 	if err != nil {
-		return err
+		return "", none, err
 	}
 	if len(compiled.Clusters) != 1 {
-		return errors.New("this example runs a schedule that uses exactly one cluster")
+		return "", none, errors.New("this example runs a schedule that uses exactly one cluster")
 	}
 	name := slices.Collect(maps.Keys(compiled.Clusters))[0]
-	instructions := compiled.Clusters[name]
+	return name, compiled.Clusters[name], nil
+}
+
+// printSequencers prints where each sequencer plays, and how long its program is.
+func printSequencers(name string, instructions qblox.ClusterInstructions) error {
 	view, err := instructions.View()
 	if err != nil {
 		return err
@@ -106,25 +131,30 @@ func run(arguments []string) error {
 				len(strings.Split(strings.TrimRight(sequencer.Sequence.Program, "\n"), "\n")))
 		}
 	}
+	return nil
+}
 
+// runOnCluster runs the instructions, and returns what each label measured.
+func runOnCluster(address string, instructions qblox.ClusterInstructions) (map[string]qblox.AcquisitionResult, error) {
 	cluster, err := qblox.Connect(address, timeout)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer cluster.Close()
 	if err := cluster.Prepare(instructions); err != nil {
-		return err
+		return nil, err
 	}
 	if err := cluster.Start(instructions); err != nil {
-		return err
+		return nil, err
 	}
 	if err := cluster.WaitDone(instructions, timeout); err != nil {
-		return err
+		return nil, err
 	}
-	results, err := cluster.GetResults(instructions)
-	if err != nil {
-		return err
-	}
+	return cluster.GetResults(instructions)
+}
+
+// printValues prints what each label measured.
+func printValues(results map[string]qblox.AcquisitionResult) {
 	// A value nothing was acquired for is NaN.
 	for _, label := range slices.Sorted(maps.Keys(results)) {
 		if results[label].Protocol == qblox.ThresholdedIQIntegration {
@@ -133,22 +163,21 @@ func run(arguments []string) error {
 			fmt.Printf("%s: %v\n", label, results[label].IQ)
 		}
 	}
-	return nil
 }
 
 // printOperations prints each operation of a timed schedule with its time.
-func printOperations(schedule schedule.TimedSchedule) error {
-	var timed struct {
+func printOperations(timed schedule.TimedSchedule) error {
+	var fields struct {
 		Operations []map[string]any `json:"operations"`
 	}
-	text, err := schedule.JSON()
+	text, err := timed.JSON()
 	if err != nil {
 		return err
 	}
-	if err := json.Unmarshal([]byte(text), &timed); err != nil {
+	if err := json.Unmarshal([]byte(text), &fields); err != nil {
 		return err
 	}
-	for _, operation := range timed.Operations {
+	for _, operation := range fields.Operations {
 		seconds, _ := operation["time"].(float64)
 		delete(operation, "time")
 		fields, err := json.Marshal(operation)

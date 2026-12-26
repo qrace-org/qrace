@@ -45,55 +45,58 @@ func ComputeOutputs(program string, options *ConversionOptions, results []Result
 	if err != nil {
 		return nil, err
 	}
-	written := newArray[C.RfqAcquisitionResult](&memory, len(results))
-	for index, result := range results {
-		if written[index], err = newResult(&memory, result); err != nil {
-			return nil, err
-		}
+	written, err := newResults(&memory, results)
+	if err != nil {
+		return nil, err
 	}
 	defer runtime.KeepAlive(options)
-	var outputs *C.RfqOutputs
+	var cOutputs *C.RfqOutputs
 	err = call(func() C.RfqStatus {
 		return C.rfq_compute_outputs(cProgram, options.get(), unsafe.SliceData(written),
-			C.size_t(len(written)), C.uint32_t(repetitions), &outputs)
+			C.size_t(len(written)), C.uint32_t(repetitions), &cOutputs)
 	})
 	if err != nil {
 		return nil, err
 	}
-	defer C.rfq_outputs_free(outputs)
+	defer C.rfq_outputs_free(cOutputs)
+	return getOutputs(cOutputs)
+}
+
+// getOutputs copies the library's outputs into Go.
+func getOutputs(cOutputs *C.RfqOutputs) ([]Output, error) {
 	var count C.size_t
-	if err := call(func() C.RfqStatus { return C.rfq_outputs_get_count(outputs, &count) }); err != nil {
+	if err := call(func() C.RfqStatus { return C.rfq_outputs_get_count(cOutputs, &count) }); err != nil {
 		return nil, err
 	}
-	read := make([]Output, count)
-	for index := range read {
+	outputs := make([]Output, count)
+	for index := range outputs {
 		var output C.RfqOutput
-		if err := call(func() C.RfqStatus { return C.rfq_outputs_get(outputs, C.size_t(index), &output) }); err != nil {
+		if err := call(func() C.RfqStatus { return C.rfq_outputs_get(cOutputs, C.size_t(index), &output) }); err != nil {
 			return nil, err
 		}
-		read[index] = getOutput(&output)
+		outputs[index] = getOutput(&output)
 	}
-	return read, nil
+	return outputs, nil
 }
 
 func getOutput(output *C.RfqOutput) Output {
-	read := Output{
+	copied := Output{
 		Name:  C.GoString(output.name),
 		Type:  uint32(output.output_type),
 		Width: uint32(output.width),
 		Shape: make([]int, output.dimension_count),
 	}
-	for index, size := range getSlice[C.size_t](output.shape, len(read.Shape)) {
-		read.Shape[index] = int(size)
+	for index, size := range getSlice[C.size_t](output.shape, len(copied.Shape)) {
+		copied.Shape[index] = int(size)
 	}
 	length := int(output.length)
 	switch output.output_type {
 	case C.RFQ_OUTPUT_BOOL, C.RFQ_OUTPUT_BIT:
-		read.Bools = slices.Clone(getSlice[bool](output.bools, length))
+		copied.Bools = slices.Clone(getSlice[bool](output.bools, length))
 	case C.RFQ_OUTPUT_INT, C.RFQ_OUTPUT_UINT:
-		read.Integers = slices.Clone(getSlice[int64](output.integers, length))
+		copied.Integers = slices.Clone(getSlice[int64](output.integers, length))
 	default:
-		read.Floats = slices.Clone(getSlice[float64](output.floats, length))
+		copied.Floats = slices.Clone(getSlice[float64](output.floats, length))
 	}
-	return read
+	return copied
 }

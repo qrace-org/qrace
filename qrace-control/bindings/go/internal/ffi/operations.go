@@ -135,13 +135,13 @@ func (a *args) overrides(overrides []Override) (*C.RfqDeviceOverride, C.size_t) 
 	return unsafe.SliceData(array), C.size_t(len(overrides))
 }
 
-// makeOperation has the library make and check an operation of what make lays out and passes
+// makeOperation has the library make and check an operation of what create lays out and passes
 // to it. The call is made only if everything could be laid out.
-func makeOperation(make func(a *args, operation **C.RfqOperation) C.RfqStatus) (Operation, error) {
+func makeOperation(create func(a *args, operation **C.RfqOperation) C.RfqStatus) (Operation, error) {
 	var a args
 	defer a.memory.free()
 	var pointer *C.RfqOperation
-	err := call(func() C.RfqStatus { return make(&a, &pointer) })
+	err := call(func() C.RfqStatus { return create(&a, &pointer) })
 	if a.err != nil {
 		C.rfq_operation_free(pointer)
 		return Operation{}, a.err
@@ -216,14 +216,14 @@ func NewScheduleBuilder(name string, repetitions uint32) (*ScheduleBuilder, erro
 // SetClock gives a clock the frequency the schedule runs it at.
 func (b *ScheduleBuilder) SetClock(clock string, frequency float64) error {
 	var name *C.char
-	return b.prepared(func(a *args) { name = a.text("clock", clock) }, func(builder *C.RfqScheduleBuilder) C.RfqStatus {
+	return b.callPrepared(func(a *args) { name = a.text("clock", clock) }, func(builder *C.RfqScheduleBuilder) C.RfqStatus {
 		return C.rfq_schedule_builder_set_clock(builder, name, C.double(frequency))
 	})
 }
 
 // SetDuration gives the schedule a length.
 func (b *ScheduleBuilder) SetDuration(duration float64) error {
-	return b.prepared(func(*args) {}, func(builder *C.RfqScheduleBuilder) C.RfqStatus {
+	return b.callPrepared(func(*args) {}, func(builder *C.RfqScheduleBuilder) C.RfqStatus {
 		return C.rfq_schedule_builder_set_duration(builder, C.double(duration))
 	})
 }
@@ -253,29 +253,34 @@ func (b *ScheduleBuilder) Add(operation Operation, placement *Placement) error {
 	defer runtime.KeepAlive(h)
 	var cPlacement *C.RfqPlacement
 	var constraints []C.RfqTimingConstraint
-	return b.prepared(func(a *args) {
-		if placement == nil {
-			return
-		}
-		cPlacement = &newArray[C.RfqPlacement](&a.memory, 1)[0]
-		*cPlacement = C.RfqPlacement{
-			label: a.optionalText("label", placement.Label), rel_time: C.double(placement.RelTime),
-			ref_op: a.optionalText("ref_op", placement.RefOp),
-			ref_pt: C.uint32_t(placement.RefPt), ref_pt_new: C.uint32_t(placement.RefPtNew),
-		}
-		constraints = newArray[C.RfqTimingConstraint](&a.memory, len(placement.Constraints))
-		for index, constraint := range placement.Constraints {
-			constraints[index] = C.RfqTimingConstraint{
-				rel_time:        C.double(constraint.RelTime),
-				ref_schedulable: a.optionalText("ref_schedulable", constraint.RefSchedulable),
-				ref_pt:          C.uint32_t(constraint.RefPt), ref_pt_new: C.uint32_t(constraint.RefPtNew),
-			}
+	return b.callPrepared(func(a *args) {
+		if placement != nil {
+			cPlacement, constraints = a.placement(placement)
 		}
 	}, func(builder *C.RfqScheduleBuilder) C.RfqStatus {
 		return C.rfq_schedule_builder_add(
 			builder, h.pointer, cPlacement, unsafe.SliceData(constraints), C.size_t(len(constraints)),
 		)
 	})
+}
+
+// placement is a placement and its timing constraints for C.
+func (a *args) placement(placement *Placement) (*C.RfqPlacement, []C.RfqTimingConstraint) {
+	cPlacement := &newArray[C.RfqPlacement](&a.memory, 1)[0]
+	*cPlacement = C.RfqPlacement{
+		label: a.optionalText("label", placement.Label), rel_time: C.double(placement.RelTime),
+		ref_op: a.optionalText("ref_op", placement.RefOp),
+		ref_pt: C.uint32_t(placement.RefPt), ref_pt_new: C.uint32_t(placement.RefPtNew),
+	}
+	constraints := newArray[C.RfqTimingConstraint](&a.memory, len(placement.Constraints))
+	for index, constraint := range placement.Constraints {
+		constraints[index] = C.RfqTimingConstraint{
+			rel_time:        C.double(constraint.RelTime),
+			ref_schedulable: a.optionalText("ref_schedulable", constraint.RefSchedulable),
+			ref_pt:          C.uint32_t(constraint.RefPt), ref_pt_new: C.uint32_t(constraint.RefPtNew),
+		}
+	}
+	return cPlacement, constraints
 }
 
 // Build is the schedule of the operations added so far, checked.
@@ -288,8 +293,8 @@ func (b *ScheduleBuilder) Build() (Document[Schedule], error) {
 	})
 }
 
-// prepared lays the arguments out, and makes the call only if they all could be.
-func (b *ScheduleBuilder) prepared(prepare func(a *args), action func(builder *C.RfqScheduleBuilder) C.RfqStatus) error {
+// callPrepared has prepare lay the arguments out, and makes the call only if they all could be.
+func (b *ScheduleBuilder) callPrepared(prepare func(a *args), action func(builder *C.RfqScheduleBuilder) C.RfqStatus) error {
 	b.mutex.Lock()
 	defer b.mutex.Unlock()
 	defer runtime.KeepAlive(b)
@@ -314,47 +319,51 @@ func (a *args) optionalText(name, text string) *C.char {
 type Gate uint32
 
 const (
-	GateX            Gate = C.RFQ_GATE_X
-	GateY            Gate = C.RFQ_GATE_Y
-	GateX90          Gate = C.RFQ_GATE_X90
-	GateY90          Gate = C.RFQ_GATE_Y90
-	GateZ            Gate = C.RFQ_GATE_Z
-	GateZ90          Gate = C.RFQ_GATE_Z90
-	GateS            Gate = C.RFQ_GATE_S
-	GateSDagger      Gate = C.RFQ_GATE_S_DAGGER
-	GateT            Gate = C.RFQ_GATE_T
-	GateTDagger      Gate = C.RFQ_GATE_T_DAGGER
-	GateH            Gate = C.RFQ_GATE_H
-	GateReset        Gate = C.RFQ_GATE_RESET
-	GateCZ           Gate = C.RFQ_GATE_CZ
-	GateCNOT         Gate = C.RFQ_GATE_CNOT
-	PointStart            = uint32(C.RFQ_REFERENCE_POINT_START)
-	PointCenter           = uint32(C.RFQ_REFERENCE_POINT_CENTER)
-	PointEnd              = uint32(C.RFQ_REFERENCE_POINT_END)
-	LoopRealtime          = uint32(C.RFQ_LOOP_STRATEGY_REALTIME)
-	LoopUnrolled          = uint32(C.RFQ_LOOP_STRATEGY_UNROLLED)
-	TriggerOr             = uint32(C.RFQ_TRIGGER_OPERATOR_OR)
-	TriggerNor            = uint32(C.RFQ_TRIGGER_OPERATOR_NOR)
-	TriggerAnd            = uint32(C.RFQ_TRIGGER_OPERATOR_AND)
-	TriggerNand           = uint32(C.RFQ_TRIGGER_OPERATOR_NAND)
-	TriggerXor            = uint32(C.RFQ_TRIGGER_OPERATOR_XOR)
-	TriggerXnor           = uint32(C.RFQ_TRIGGER_OPERATOR_XNOR)
-	LessThan              = uint32(C.RFQ_TRIGGER_CONDITION_LESS_THAN)
-	GreaterThanEqual      = uint32(C.RFQ_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO)
-	SourceFirst           = uint32(C.RFQ_TIME_SOURCE_FIRST)
-	SourceSecond          = uint32(C.RFQ_TIME_SOURCE_SECOND)
-	SourceLast            = uint32(C.RFQ_TIME_SOURCE_LAST)
-	RefStart              = uint32(C.RFQ_TIME_REF_START)
-	RefEnd                = uint32(C.RFQ_TIME_REF_END)
-	RefFirst              = uint32(C.RFQ_TIME_REF_FIRST)
-	RefTimestamp          = uint32(C.RFQ_TIME_REF_TIMESTAMP)
-	RefPort               = uint32(C.RFQ_TIME_REF_PORT)
-	InterpLinear          = uint32(C.RFQ_INTERPOLATION_LINEAR)
-	InterpNearest         = uint32(C.RFQ_INTERPOLATION_NEAREST)
-	InterpZero            = uint32(C.RFQ_INTERPOLATION_ZERO)
-	InterpSlinear         = uint32(C.RFQ_INTERPOLATION_SLINEAR)
-	InterpQuadratic       = uint32(C.RFQ_INTERPOLATION_QUADRATIC)
-	InterpCubic           = uint32(C.RFQ_INTERPOLATION_CUBIC)
+	GateX       Gate = C.RFQ_GATE_X
+	GateY       Gate = C.RFQ_GATE_Y
+	GateX90     Gate = C.RFQ_GATE_X90
+	GateY90     Gate = C.RFQ_GATE_Y90
+	GateZ       Gate = C.RFQ_GATE_Z
+	GateZ90     Gate = C.RFQ_GATE_Z90
+	GateS       Gate = C.RFQ_GATE_S
+	GateSDagger Gate = C.RFQ_GATE_S_DAGGER
+	GateT       Gate = C.RFQ_GATE_T
+	GateTDagger Gate = C.RFQ_GATE_T_DAGGER
+	GateH       Gate = C.RFQ_GATE_H
+	GateReset   Gate = C.RFQ_GATE_RESET
+	GateCZ      Gate = C.RFQ_GATE_CZ
+	GateCNOT    Gate = C.RFQ_GATE_CNOT
+)
+
+// The library's numbers of the choices an operation has.
+const (
+	PointStart       = uint32(C.RFQ_REFERENCE_POINT_START)
+	PointCenter      = uint32(C.RFQ_REFERENCE_POINT_CENTER)
+	PointEnd         = uint32(C.RFQ_REFERENCE_POINT_END)
+	LoopRealtime     = uint32(C.RFQ_LOOP_STRATEGY_REALTIME)
+	LoopUnrolled     = uint32(C.RFQ_LOOP_STRATEGY_UNROLLED)
+	TriggerOr        = uint32(C.RFQ_TRIGGER_OPERATOR_OR)
+	TriggerNor       = uint32(C.RFQ_TRIGGER_OPERATOR_NOR)
+	TriggerAnd       = uint32(C.RFQ_TRIGGER_OPERATOR_AND)
+	TriggerNand      = uint32(C.RFQ_TRIGGER_OPERATOR_NAND)
+	TriggerXor       = uint32(C.RFQ_TRIGGER_OPERATOR_XOR)
+	TriggerXnor      = uint32(C.RFQ_TRIGGER_OPERATOR_XNOR)
+	LessThan         = uint32(C.RFQ_TRIGGER_CONDITION_LESS_THAN)
+	GreaterThanEqual = uint32(C.RFQ_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO)
+	SourceFirst      = uint32(C.RFQ_TIME_SOURCE_FIRST)
+	SourceSecond     = uint32(C.RFQ_TIME_SOURCE_SECOND)
+	SourceLast       = uint32(C.RFQ_TIME_SOURCE_LAST)
+	RefStart         = uint32(C.RFQ_TIME_REF_START)
+	RefEnd           = uint32(C.RFQ_TIME_REF_END)
+	RefFirst         = uint32(C.RFQ_TIME_REF_FIRST)
+	RefTimestamp     = uint32(C.RFQ_TIME_REF_TIMESTAMP)
+	RefPort          = uint32(C.RFQ_TIME_REF_PORT)
+	InterpLinear     = uint32(C.RFQ_INTERPOLATION_LINEAR)
+	InterpNearest    = uint32(C.RFQ_INTERPOLATION_NEAREST)
+	InterpZero       = uint32(C.RFQ_INTERPOLATION_ZERO)
+	InterpSlinear    = uint32(C.RFQ_INTERPOLATION_SLINEAR)
+	InterpQuadratic  = uint32(C.RFQ_INTERPOLATION_QUADRATIC)
+	InterpCubic      = uint32(C.RFQ_INTERPOLATION_CUBIC)
 )
 
 // GateOperation makes a gate that is no more than its qubits.

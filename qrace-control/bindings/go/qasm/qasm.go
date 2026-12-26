@@ -115,40 +115,14 @@ func (options Options) Build() (*ffi.ConversionOptions, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, name := range slices.Sorted(maps.Keys(options.Inputs)) {
-		switch value := options.Inputs[name]; value.kind {
-		case boolInput:
-			err = built.AddBools(name, value.bools, value.dimensions)
-		case intInput:
-			err = built.AddIntegers(name, value.integers, value.dimensions)
-		case floatInput:
-			err = built.AddFloats(name, value.floats, value.dimensions)
-		default:
-			err = input.Invalid("the input '%s' holds no value: make one with qasm.Bool, Int or Float", name)
-		}
-		if err != nil {
-			return nil, err
-		}
+	if err := options.addInputs(built); err != nil {
+		return nil, err
 	}
-	for _, name := range slices.Sorted(maps.Keys(options.Includes)) {
-		if err := built.AddInclude(name, options.Includes[name]); err != nil {
-			return nil, err
-		}
+	if err := options.addIncludes(built); err != nil {
+		return nil, err
 	}
-	if options.LoopStrategy != 0 {
-		if err := built.SetLoopStrategy(uint32(options.LoopStrategy)); err != nil {
-			return nil, err
-		}
-	}
-	if options.TimeStep != 0 {
-		if err := built.SetTimeStep(options.TimeStep); err != nil {
-			return nil, err
-		}
-	}
-	if options.MaxOperations != 0 {
-		if err := built.SetMaxOperations(options.MaxOperations); err != nil {
-			return nil, err
-		}
+	if err := options.addSettings(built); err != nil {
+		return nil, err
 	}
 	if hasDevice {
 		if err := built.SetDevice(options.Device.Document()); err != nil {
@@ -156,6 +130,59 @@ func (options Options) Build() (*ffi.ConversionOptions, error) {
 		}
 	}
 	return built, nil
+}
+
+// addInputs gives the library the inputs, in the order of their names, so that which one is
+// refused is the same each time.
+func (options Options) addInputs(built *ffi.ConversionOptions) error {
+	for _, name := range slices.Sorted(maps.Keys(options.Inputs)) {
+		if err := addInput(built, name, options.Inputs[name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// addInput gives the library one input, as the type it holds.
+func addInput(built *ffi.ConversionOptions, name string, value Input) error {
+	switch value.kind {
+	case boolInput:
+		return built.AddBools(name, value.bools, value.dimensions)
+	case intInput:
+		return built.AddIntegers(name, value.integers, value.dimensions)
+	case floatInput:
+		return built.AddFloats(name, value.floats, value.dimensions)
+	default:
+		return input.Invalid("the input '%s' holds no value: make one with qasm.Bool, Int or Float", name)
+	}
+}
+
+// addIncludes gives the library the files a program may include.
+func (options Options) addIncludes(built *ffi.ConversionOptions) error {
+	for _, name := range slices.Sorted(maps.Keys(options.Includes)) {
+		if err := built.AddInclude(name, options.Includes[name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// addSettings gives the library the settings that are not at their zero value.
+func (options Options) addSettings(built *ffi.ConversionOptions) error {
+	if options.LoopStrategy != 0 {
+		if err := built.SetLoopStrategy(uint32(options.LoopStrategy)); err != nil {
+			return err
+		}
+	}
+	if options.TimeStep != 0 {
+		if err := built.SetTimeStep(options.TimeStep); err != nil {
+			return err
+		}
+	}
+	if options.MaxOperations != 0 {
+		return built.SetMaxOperations(options.MaxOperations)
+	}
+	return nil
 }
 
 // ProgramSummary is what a program declares.

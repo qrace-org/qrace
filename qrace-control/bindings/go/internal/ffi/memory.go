@@ -18,7 +18,13 @@ package ffi
 */
 import "C"
 
-import "unsafe"
+import (
+	"slices"
+	"strings"
+	"unsafe"
+
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
+)
 
 // arena is C memory for what a call takes that holds pointers of its own, which C cannot be
 // given in Go memory. Free it once the call is done.
@@ -57,4 +63,43 @@ func newCopy[C_ any, T any](a *arena, values []T) *C_ {
 	copied := newArray[T](a, len(values))
 	copy(copied, values)
 	return (*C_)(unsafe.Pointer(unsafe.SliceData(copied)))
+}
+
+// newText copies text for C, refusing a zero byte, where C would end it early.
+func newText(name, text string) (*C.char, error) {
+	if strings.ContainsRune(text, 0) {
+		return nil, input.Invalid("'%s' holds a zero byte", name)
+	}
+	return C.CString(text), nil
+}
+
+// getSlice is the library's array in place, never nil: copy what is kept.
+func getSlice[T any, P any](start *P, length int) []T {
+	if length == 0 {
+		return []T{}
+	}
+	return unsafe.Slice((*T)(unsafe.Pointer(start)), length)
+}
+
+// getCopy copies the library's array, never nil.
+func getCopy[T any, P any](start *P, length C.size_t) []T {
+	return slices.Clone(getSlice[T](start, int(length)))
+}
+
+// getString is the library's string, or empty for none.
+func getString(text *C.char) string {
+	if text == nil {
+		return ""
+	}
+	return C.GoString(text)
+}
+
+// getStrings copies the library's strings, never nil.
+func getStrings(start **C.char, length C.size_t) []string {
+	texts := getSlice[*C.char](start, int(length))
+	copied := make([]string, len(texts))
+	for index, text := range texts {
+		copied[index] = C.GoString(text)
+	}
+	return copied
 }

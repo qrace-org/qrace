@@ -58,49 +58,72 @@ func run(arguments []string) error {
 			return errors.New(usage)
 		}
 	}
-	address := arguments[0]
-	program, err := os.ReadFile(arguments[1])
+	compiled, err := compileProgram(arguments[1], arguments[2], arguments[3], uint32(shots))
 	if err != nil {
 		return err
 	}
-	device, err := schedule.ReadDeviceConfig(arguments[2])
+	name, instructions, err := getOnlyCluster(compiled)
 	if err != nil {
 		return err
 	}
-	hardware, err := qblox.ReadHardwareConfig(arguments[3])
+	fmt.Printf("%d shots on %s\n", shots, name)
+	results, err := runOnCluster(arguments[0], instructions)
 	if err != nil {
 		return err
 	}
+	printBitCounts(results)
+	return nil
+}
 
-	compiled, err := qblox.CompileProgram(string(program), device, hardware, uint32(shots))
+// compileProgram reads the three files and compiles the program.
+func compileProgram(programPath, devicePath, hardwarePath string, shots uint32) (qblox.CompiledInstructions, error) {
+	var none qblox.CompiledInstructions
+	program, err := os.ReadFile(programPath)
 	if err != nil {
-		return err
+		return none, err
 	}
+	device, err := schedule.ReadDeviceConfig(devicePath)
+	if err != nil {
+		return none, err
+	}
+	hardware, err := qblox.ReadHardwareConfig(hardwarePath)
+	if err != nil {
+		return none, err
+	}
+	return qblox.CompileProgram(string(program), device, hardware, shots)
+}
+
+// getOnlyCluster returns the name and the instructions of the one cluster the program uses.
+func getOnlyCluster(compiled qblox.CompiledInstructions) (string, qblox.ClusterInstructions, error) {
 	if len(compiled.Clusters) != 1 {
-		return errors.New("this example runs a program that uses exactly one cluster")
+		var none qblox.ClusterInstructions
+		return "", none, errors.New("this example runs a program that uses exactly one cluster")
 	}
 	name := slices.Collect(maps.Keys(compiled.Clusters))[0]
-	instructions := compiled.Clusters[name]
-	fmt.Printf("%d shots on %s\n", shots, name)
+	return name, compiled.Clusters[name], nil
+}
 
+// runOnCluster runs the instructions, and returns what each label measured.
+func runOnCluster(address string, instructions qblox.ClusterInstructions) (map[string]qblox.AcquisitionResult, error) {
 	cluster, err := qblox.Connect(address, timeout)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer cluster.Close()
 	if err := cluster.Prepare(instructions); err != nil {
-		return err
+		return nil, err
 	}
 	if err := cluster.Start(instructions); err != nil {
-		return err
+		return nil, err
 	}
 	if err := cluster.WaitDone(instructions, timeout); err != nil {
-		return err
+		return nil, err
 	}
-	results, err := cluster.GetResults(instructions)
-	if err != nil {
-		return err
-	}
+	return cluster.GetResults(instructions)
+}
+
+// printBitCounts prints how often each bit was measured as 0 and as 1.
+func printBitCounts(results map[string]qblox.AcquisitionResult) {
 	for _, label := range slices.Sorted(maps.Keys(results)) {
 		result := results[label]
 		if result.Protocol != qblox.ThresholdedIQIntegration {
@@ -120,5 +143,4 @@ func run(arguments []string) error {
 		missing := len(result.Thresholded) - zeros - ones
 		fmt.Printf("%s: %d zeros, %d ones, %d not measured\n", label, zeros, ones, missing)
 	}
-	return nil
 }

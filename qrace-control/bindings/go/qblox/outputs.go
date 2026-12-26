@@ -13,9 +13,6 @@
 package qblox
 
 import (
-	"maps"
-	"slices"
-
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm"
 )
@@ -71,16 +68,17 @@ func ComputeOutputs(
 	if err != nil {
 		return nil, err
 	}
-	given := make([]ffi.Result, 0, len(results))
-	for _, label := range slices.Sorted(maps.Keys(results)) {
-		given = append(given, writeResult(label, results[label]))
-	}
-	read, err := ffi.ComputeOutputs(program, built, given, repetitions)
+	computed, err := ffi.ComputeOutputs(program, built, writeResults(results), repetitions)
 	if err != nil {
 		return nil, err
 	}
-	outputs := make(map[string]Output, len(read))
-	for _, output := range read {
+	return newOutputs(computed), nil
+}
+
+// newOutputs are outputs as the library gave them, by name.
+func newOutputs(computed []ffi.Output) map[string]Output {
+	outputs := make(map[string]Output, len(computed))
+	for _, output := range computed {
 		outputs[output.Name] = Output{
 			Type:   OutputType(output.Type),
 			Width:  output.Width,
@@ -90,5 +88,5 @@ func ComputeOutputs(
 			Floats: output.Floats,
 		}
 	}
-	return outputs, nil
+	return outputs
 }

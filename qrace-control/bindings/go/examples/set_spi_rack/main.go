@@ -51,13 +51,37 @@ func run(arguments []string) error {
 	if moduleErr != nil || dacErr != nil || valueErr != nil {
 		return errors.New(usage)
 	}
-	address, number := uint8(module), uint8(dac)
+	address, channel := uint8(module), uint8(dac)
 
 	rack, err := spirack.Connect(arguments[0], timeout)
 	if err != nil {
 		return err
 	}
 	defer rack.Close()
+	if err := printRack(rack); err != nil {
+		return err
+	}
+	if err := rack.AddSpiModule(address, spirack.ModuleType(arguments[2])); err != nil {
+		return err
+	}
+	isCurrent := strings.EqualFold(arguments[2], string(spirack.S4g))
+	unit := "V"
+	if isCurrent {
+		unit = "A"
+	}
+	if err := printSpan(rack, address, channel, unit); err != nil {
+		return err
+	}
+	before, after, err := setAndReadBack(rack, address, channel, value, isCurrent)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("dac %d of module %d: %v %s -> %v %s\n", channel, address, before, unit, after, unit)
+	return nil
+}
+
+// printRack prints the firmware and the temperature of the rack.
+func printRack(rack *spirack.SpiRack) error {
 	version, err := rack.GetFirmwareVersion()
 	if err != nil {
 		return err
@@ -67,34 +91,39 @@ func run(arguments []string) error {
 		return err
 	}
 	fmt.Printf("firmware %s, %v °C\n", version, temperature)
-	if err := rack.AddSpiModule(address, spirack.ModuleType(arguments[2])); err != nil {
-		return err
-	}
-	isCurrent := strings.EqualFold(arguments[2], string(spirack.S4g))
-	get, set, unit := rack.GetVoltage, rack.SetVoltage, "V"
-	if isCurrent {
-		get, set, unit = rack.GetCurrent, rack.SetCurrent, "A"
-	}
-	span, err := rack.GetSpan(address, number)
+	return nil
+}
+
+// printSpan prints the range and the step size of a DAC.
+func printSpan(rack *spirack.SpiRack, address, channel uint8, unit string) error {
+	span, err := rack.GetSpan(address, channel)
 	if err != nil {
 		return err
 	}
-	stepsize, err := rack.GetStepsize(address, number)
+	stepsize, err := rack.GetStepsize(address, channel)
 	if err != nil {
 		return err
 	}
 	fmt.Printf("span %s, in steps of %v %s\n", span, stepsize, unit)
-	before, err := get(address, number)
-	if err != nil {
-		return err
-	}
-	if err := set(address, number, value); err != nil {
-		return err
-	}
-	after, err := get(address, number)
-	if err != nil {
-		return err
-	}
-	fmt.Printf("dac %d of module %d: %v %s -> %v %s\n", number, address, before, unit, after, unit)
 	return nil
+}
+
+// setAndReadBack sets the current or the voltage of a DAC, and returns what it read before and
+// after.
+func setAndReadBack(
+	rack *spirack.SpiRack, address, channel uint8, value float64, isCurrent bool,
+) (float64, float64, error) {
+	get, set := rack.GetVoltage, rack.SetVoltage
+	if isCurrent {
+		get, set = rack.GetCurrent, rack.SetCurrent
+	}
+	before, err := get(address, channel)
+	if err != nil {
+		return 0, 0, err
+	}
+	if err := set(address, channel, value); err != nil {
+		return 0, 0, err
+	}
+	after, err := get(address, channel)
+	return before, after, err
 }

@@ -15,6 +15,7 @@
 package spirack
 
 import (
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -82,7 +83,8 @@ type Ramp struct {
 type SpiRack struct {
 	mutex  sync.Mutex
 	handle *ffi.SpiRack
-	// A ramp holds mutex until it is done, so what stops it has a lock of its own.
+	// A ramp holds mutex until it is done, so what stops it has a lock of its own: one that
+	// any number of goroutines may read-lock at once, and only Close locks for itself.
 	controlMutex sync.RWMutex
 	control      *ffi.RampControl
 }
@@ -312,13 +314,6 @@ func query[T any](r *SpiRack, action func(handle *ffi.SpiRack) (T, error)) (T, e
 
 // toMilliseconds clamps a duration to what the C ABI takes: 0 to 2^32-1 ms.
 func toMilliseconds(duration time.Duration) uint32 {
-	const maxMilliseconds = int64(^uint32(0))
-	milliseconds := duration.Milliseconds()
-	if milliseconds < 0 {
-		return 0
-	}
-	if milliseconds > maxMilliseconds {
-		return uint32(maxMilliseconds)
-	}
-	return uint32(milliseconds)
+	milliseconds := max(duration.Milliseconds(), 0)
+	return uint32(min(milliseconds, math.MaxUint32))
 }

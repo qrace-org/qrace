@@ -134,44 +134,79 @@ func freeWiring(wiring *C.RfqTwinWiring) {
 // each time.
 func (m *cMemory) chip(chip Chip) (*C.RfqTwinChipValues, error) {
 	values := (*C.RfqTwinChipValues)(m.allocate(C.sizeof_RfqTwinChipValues))
-	transmons := newArray[C.RfqTwinTransmon](m, len(chip.Transmons))
-	for index, name := range slices.Sorted(maps.Keys(chip.Transmons)) {
-		transmon := chip.Transmons[name]
-		var direction C.RfqTwinPhaseDirection
-		switch transmon.PhaseDirection {
-		case "", PhaseBehind:
-			direction = C.RFQ_TWIN_PHASE_BEHIND
-		case PhaseAhead:
-			direction = C.RFQ_TWIN_PHASE_AHEAD
-		default:
-			return nil, input.Invalid("the phase_direction of transmon %s is %q, and must be %q or %q",
-				name, transmon.PhaseDirection, PhaseAhead, PhaseBehind)
-		}
-		cName, err := m.text("name", name)
-		if err != nil {
-			return nil, err
-		}
-		transmons[index] = C.RfqTwinTransmon{
-			name:            cName,
-			frequency:       C.double(transmon.Frequency),
-			anharmonicity:   C.double(transmon.Anharmonicity),
-			rabi_frequency:  C.double(transmon.RabiFrequency),
-			t1:              C.double(transmon.T1),
-			t2:              C.double(transmon.T2),
-			phase_direction: uint32(direction),
+	transmons, err := m.transmons(chip.Transmons)
+	if err != nil {
+		return nil, err
+	}
+	resonators, err := m.resonators(chip.Resonators)
+	if err != nil {
+		return nil, err
+	}
+	couplers, err := m.couplers(chip.Couplers)
+	if err != nil {
+		return nil, err
+	}
+	values.transmons, values.transmon_count = unsafe.SliceData(transmons), C.size_t(len(transmons))
+	values.resonators, values.resonator_count = unsafe.SliceData(resonators), C.size_t(len(resonators))
+	values.couplers, values.coupler_count = unsafe.SliceData(couplers), C.size_t(len(couplers))
+	values.static_zz = m.bool(chip.StaticZZ)
+	values.noise_seed = m.uint64(chip.NoiseSeed)
+	values.flux_phase_bins = m.uint32(chip.FluxPhaseBins)
+	return values, nil
+}
 
-			residual_population: C.double(transmon.ResidualPopulation),
-			frequency_drift:     C.double(transmon.FrequencyDrift),
+// transmons lays out transmons, in the order of their names.
+func (m *cMemory) transmons(transmons map[string]Transmon) ([]C.RfqTwinTransmon, error) {
+	written := newArray[C.RfqTwinTransmon](m, len(transmons))
+	for index, name := range slices.Sorted(maps.Keys(transmons)) {
+		var err error
+		if written[index], err = m.transmon(name, transmons[name]); err != nil {
+			return nil, err
 		}
 	}
-	resonators := newArray[C.RfqTwinResonator](m, len(chip.Resonators))
-	for index, name := range slices.Sorted(maps.Keys(chip.Resonators)) {
-		resonator := chip.Resonators[name]
+	return written, nil
+}
+
+// transmon lays out one transmon.
+func (m *cMemory) transmon(name string, transmon Transmon) (C.RfqTwinTransmon, error) {
+	var direction C.RfqTwinPhaseDirection
+	switch transmon.PhaseDirection {
+	case "", PhaseBehind:
+		direction = C.RFQ_TWIN_PHASE_BEHIND
+	case PhaseAhead:
+		direction = C.RFQ_TWIN_PHASE_AHEAD
+	default:
+		return C.RfqTwinTransmon{}, input.Invalid("the phase_direction of transmon %s is %q, and must be %q or %q",
+			name, transmon.PhaseDirection, PhaseAhead, PhaseBehind)
+	}
+	cName, err := m.text("name", name)
+	if err != nil {
+		return C.RfqTwinTransmon{}, err
+	}
+	return C.RfqTwinTransmon{
+		name:            cName,
+		frequency:       C.double(transmon.Frequency),
+		anharmonicity:   C.double(transmon.Anharmonicity),
+		rabi_frequency:  C.double(transmon.RabiFrequency),
+		t1:              C.double(transmon.T1),
+		t2:              C.double(transmon.T2),
+		phase_direction: uint32(direction),
+
+		residual_population: C.double(transmon.ResidualPopulation),
+		frequency_drift:     C.double(transmon.FrequencyDrift),
+	}, nil
+}
+
+// resonators lays out resonators, in the order of their names.
+func (m *cMemory) resonators(resonators map[string]Resonator) ([]C.RfqTwinResonator, error) {
+	written := newArray[C.RfqTwinResonator](m, len(resonators))
+	for index, name := range slices.Sorted(maps.Keys(resonators)) {
+		resonator := resonators[name]
 		cName, err := m.text("name", name)
 		if err != nil {
 			return nil, err
 		}
-		resonators[index] = C.RfqTwinResonator{
+		written[index] = C.RfqTwinResonator{
 			name:               cName,
 			frequency:          C.double(resonator.Frequency),
 			dispersive_shift:   C.double(resonator.DispersiveShift),
@@ -181,42 +216,42 @@ func (m *cMemory) chip(chip Chip) (*C.RfqTwinChipValues, error) {
 			coupling_quality:   C.double(resonator.CouplingQuality),
 		}
 	}
-	couplers := newArray[C.RfqTwinCoupler](m, len(chip.Couplers))
-	for index, name := range slices.Sorted(maps.Keys(chip.Couplers)) {
-		coupler := chip.Couplers[name]
-		made := &couplers[index]
-		for _, text := range []struct {
-			name, value string
-			target      **C.char
-		}{
-			{"name", name, &made.name},
-			{"transmons", coupler.Transmons[0], &made.transmons[0]},
-			{"transmons", coupler.Transmons[1], &made.transmons[1]},
-		} {
-			cText, err := m.text(text.name, text.value)
-			if err != nil {
-				return nil, err
-			}
-			*text.target = cText
+	return written, nil
+}
+
+// couplers lays out couplers, in the order of their names.
+func (m *cMemory) couplers(couplers map[string]Coupler) ([]C.RfqTwinCoupler, error) {
+	written := newArray[C.RfqTwinCoupler](m, len(couplers))
+	for index, name := range slices.Sorted(maps.Keys(couplers)) {
+		if err := m.coupler(&written[index], name, couplers[name]); err != nil {
+			return nil, err
 		}
-		made.max_frequency = C.double(coupler.MaxFrequency)
-		made.asymmetry = C.double(coupler.Asymmetry)
-		made.anharmonicity = C.double(coupler.Anharmonicity)
-		made.couplings = [2]C.double{C.double(coupler.Couplings[0]), C.double(coupler.Couplings[1])}
-		made.direct_coupling = C.double(coupler.DirectCoupling)
-		made.t1 = m.double(coupler.T1)
-		made.t2 = m.double(coupler.T2)
-		made.flux_offset = C.double(coupler.FluxOffset)
-		made.flux_per_current = C.double(coupler.FluxPerCurrent)
-		made.flux_per_amplitude = C.double(coupler.FluxPerAmplitude)
 	}
-	values.transmons, values.transmon_count = unsafe.SliceData(transmons), C.size_t(len(transmons))
-	values.resonators, values.resonator_count = unsafe.SliceData(resonators), C.size_t(len(resonators))
-	values.couplers, values.coupler_count = unsafe.SliceData(couplers), C.size_t(len(couplers))
-	values.static_zz = m.bool(chip.StaticZZ)
-	values.noise_seed = m.uint64(chip.NoiseSeed)
-	values.flux_phase_bins = m.uint32(chip.FluxPhaseBins)
-	return values, nil
+	return written, nil
+}
+
+// coupler writes a coupler where target points, in C memory.
+func (m *cMemory) coupler(target *C.RfqTwinCoupler, name string, coupler Coupler) error {
+	var err error
+	if target.name, err = m.text("name", name); err != nil {
+		return err
+	}
+	for side, transmon := range coupler.Transmons {
+		if target.transmons[side], err = m.text("transmons", transmon); err != nil {
+			return err
+		}
+	}
+	target.max_frequency = C.double(coupler.MaxFrequency)
+	target.asymmetry = C.double(coupler.Asymmetry)
+	target.anharmonicity = C.double(coupler.Anharmonicity)
+	target.couplings = [2]C.double{C.double(coupler.Couplings[0]), C.double(coupler.Couplings[1])}
+	target.direct_coupling = C.double(coupler.DirectCoupling)
+	target.t1 = m.double(coupler.T1)
+	target.t2 = m.double(coupler.T2)
+	target.flux_offset = C.double(coupler.FluxOffset)
+	target.flux_per_current = C.double(coupler.FluxPerCurrent)
+	target.flux_per_amplitude = C.double(coupler.FluxPerAmplitude)
+	return nil
 }
 
 func (m *cMemory) connector(connector Connector) (C.RfqTwinConnector, error) {
@@ -235,83 +270,139 @@ func (m *cMemory) connector(connector Connector) (C.RfqTwinConnector, error) {
 // wiring lays out the values of a wiring, as chip does those of a chip.
 func (m *cMemory) wiring(wiring Wiring) (*C.RfqTwinWiringValues, error) {
 	values := (*C.RfqTwinWiringValues)(m.allocate(C.sizeof_RfqTwinWiringValues))
-	var err error
-	drives := newArray[C.RfqTwinDrive](m, len(wiring.Drives))
-	for index, transmon := range slices.Sorted(maps.Keys(wiring.Drives)) {
-		if drives[index].transmon, err = m.text("transmon", transmon); err != nil {
-			return nil, err
-		}
-		if drives[index].connector, err = m.connector(wiring.Drives[transmon]); err != nil {
-			return nil, err
-		}
+	drives, err := m.drives(wiring.Drives)
+	if err != nil {
+		return nil, err
 	}
-	feedlines := newArray[C.RfqTwinFeedline](m, len(wiring.Feedlines))
-	for index, line := range wiring.Feedlines {
-		made := &feedlines[index]
-		transmons := newArray[*C.char](m, len(line.Transmons))
-		for hung, transmon := range line.Transmons {
-			if transmons[hung], err = m.text("transmons", transmon); err != nil {
-				return nil, err
-			}
-		}
-		made.transmons, made.transmon_count = unsafe.SliceData(transmons), C.size_t(len(transmons))
-		if made.source, err = m.connector(line.Source); err != nil {
-			return nil, err
-		}
-		if made.sink, err = m.connector(line.Sink); err != nil {
-			return nil, err
-		}
-		made.noise = C.double(line.Noise)
-		made.delay = C.int64_t(line.Delay)
+	feedlines, err := m.feedlines(wiring.Feedlines)
+	if err != nil {
+		return nil, err
 	}
-	fluxes := newArray[C.RfqTwinFluxLine](m, len(wiring.Fluxes))
-	for index, coupler := range slices.Sorted(maps.Keys(wiring.Fluxes)) {
-		line := wiring.Fluxes[coupler]
-		if fluxes[index].coupler, err = m.text("coupler", coupler); err != nil {
-			return nil, err
-		}
-		if fluxes[index].port, err = m.connector(line.Port); err != nil {
-			return nil, err
-		}
-		fluxes[index].mixer_frequency = m.double(line.MixerFrequency)
+	fluxes, err := m.fluxes(wiring.Fluxes)
+	if err != nil {
+		return nil, err
 	}
-	biases := newArray[C.RfqTwinBiasLine](m, len(wiring.Biases))
-	for index, coupler := range slices.Sorted(maps.Keys(wiring.Biases)) {
-		line := wiring.Biases[coupler]
-		if biases[index].coupler, err = m.text("coupler", coupler); err != nil {
-			return nil, err
-		}
-		if biases[index].component, err = m.text("component", line.Component); err != nil {
-			return nil, err
-		}
-		biases[index].module = C.uint8_t(line.Module)
-		biases[index].dac = C.uint8_t(line.Dac)
-		biases[index].resistance = m.double(line.Resistance)
+	biases, err := m.biases(wiring.Biases)
+	if err != nil {
+		return nil, err
+	}
+	crosstalk, err := m.crosstalk(wiring.Crosstalk)
+	if err != nil {
+		return nil, err
+	}
+	synq, err := m.texts("synq", wiring.SYNQ)
+	if err != nil {
+		return nil, err
 	}
 	values.drives, values.drive_count = unsafe.SliceData(drives), C.size_t(len(drives))
 	values.feedlines, values.feedline_count = unsafe.SliceData(feedlines), C.size_t(len(feedlines))
 	values.fluxes, values.flux_count = unsafe.SliceData(fluxes), C.size_t(len(fluxes))
 	values.biases, values.bias_count = unsafe.SliceData(biases), C.size_t(len(biases))
-	crosstalk := newArray[C.RfqTwinCrosstalk](m, len(wiring.Crosstalk))
-	for index, value := range wiring.Crosstalk {
-		if crosstalk[index].line, err = m.text("line", value.Line); err != nil {
-			return nil, err
-		}
-		if crosstalk[index].transmon, err = m.text("transmon", value.Transmon); err != nil {
-			return nil, err
-		}
-		crosstalk[index].gain = C.double(value.Gain)
-		crosstalk[index].phase = C.double(value.Phase)
-	}
 	values.crosstalk, values.crosstalk_count = unsafe.SliceData(crosstalk), C.size_t(len(crosstalk))
-	synq := newArray[*C.char](m, len(wiring.SYNQ))
-	for index, cluster := range wiring.SYNQ {
-		if synq[index], err = m.text("synq", cluster); err != nil {
-			return nil, err
-		}
-	}
 	values.synq, values.synq_count = unsafe.SliceData(synq), C.size_t(len(synq))
 	return values, nil
+}
+
+// drives lays out drive lines, in the order of their transmons.
+func (m *cMemory) drives(drives map[string]Connector) ([]C.RfqTwinDrive, error) {
+	written := newArray[C.RfqTwinDrive](m, len(drives))
+	for index, transmon := range slices.Sorted(maps.Keys(drives)) {
+		var err error
+		if written[index].transmon, err = m.text("transmon", transmon); err != nil {
+			return nil, err
+		}
+		if written[index].connector, err = m.connector(drives[transmon]); err != nil {
+			return nil, err
+		}
+	}
+	return written, nil
+}
+
+// feedlines lays out feedlines, in their order.
+func (m *cMemory) feedlines(feedlines []Feedline) ([]C.RfqTwinFeedline, error) {
+	written := newArray[C.RfqTwinFeedline](m, len(feedlines))
+	for index, line := range feedlines {
+		target := &written[index]
+		transmons, err := m.texts("transmons", line.Transmons)
+		if err != nil {
+			return nil, err
+		}
+		target.transmons, target.transmon_count = unsafe.SliceData(transmons), C.size_t(len(transmons))
+		if target.source, err = m.connector(line.Source); err != nil {
+			return nil, err
+		}
+		if target.sink, err = m.connector(line.Sink); err != nil {
+			return nil, err
+		}
+		target.noise = C.double(line.Noise)
+		target.delay = C.int64_t(line.Delay)
+	}
+	return written, nil
+}
+
+// fluxes lays out flux lines, in the order of their couplers.
+func (m *cMemory) fluxes(fluxes map[string]FluxLine) ([]C.RfqTwinFluxLine, error) {
+	written := newArray[C.RfqTwinFluxLine](m, len(fluxes))
+	for index, coupler := range slices.Sorted(maps.Keys(fluxes)) {
+		line := fluxes[coupler]
+		var err error
+		if written[index].coupler, err = m.text("coupler", coupler); err != nil {
+			return nil, err
+		}
+		if written[index].port, err = m.connector(line.Port); err != nil {
+			return nil, err
+		}
+		written[index].mixer_frequency = m.double(line.MixerFrequency)
+	}
+	return written, nil
+}
+
+// biases lays out bias lines, in the order of their couplers.
+func (m *cMemory) biases(biases map[string]BiasLine) ([]C.RfqTwinBiasLine, error) {
+	written := newArray[C.RfqTwinBiasLine](m, len(biases))
+	for index, coupler := range slices.Sorted(maps.Keys(biases)) {
+		line := biases[coupler]
+		var err error
+		if written[index].coupler, err = m.text("coupler", coupler); err != nil {
+			return nil, err
+		}
+		if written[index].component, err = m.text("component", line.Component); err != nil {
+			return nil, err
+		}
+		written[index].module = C.uint8_t(line.Module)
+		written[index].dac = C.uint8_t(line.Dac)
+		written[index].resistance = m.double(line.Resistance)
+	}
+	return written, nil
+}
+
+// crosstalk lays out crosstalk, in its order.
+func (m *cMemory) crosstalk(crosstalk []Crosstalk) ([]C.RfqTwinCrosstalk, error) {
+	written := newArray[C.RfqTwinCrosstalk](m, len(crosstalk))
+	for index, value := range crosstalk {
+		var err error
+		if written[index].line, err = m.text("line", value.Line); err != nil {
+			return nil, err
+		}
+		if written[index].transmon, err = m.text("transmon", value.Transmon); err != nil {
+			return nil, err
+		}
+		written[index].gain = C.double(value.Gain)
+		written[index].phase = C.double(value.Phase)
+	}
+	return written, nil
+}
+
+// texts copies strings to an array of C strings.
+func (m *cMemory) texts(name string, values []string) ([]*C.char, error) {
+	written := newArray[*C.char](m, len(values))
+	for index, value := range values {
+		var err error
+		if written[index], err = m.text(name, value); err != nil {
+			return nil, err
+		}
+	}
+	return written, nil
 }
 
 // getChip copies the values of a chip of the library's, which point into it.
@@ -320,7 +411,7 @@ func getChip(chip *C.RfqTwinChip) (Chip, error) {
 	if err := call(func() C.RfqTwinStatus { return C.rfq_twin_chip_get_values(chip, &values) }); err != nil {
 		return Chip{}, err
 	}
-	read := Chip{
+	copied := Chip{
 		Transmons:     map[string]Transmon{},
 		Resonators:    map[string]Resonator{},
 		Couplers:      map[string]Coupler{},
@@ -329,48 +420,63 @@ func getChip(chip *C.RfqTwinChip) (Chip, error) {
 		FluxPhaseBins: copyNumber[uint32](values.flux_phase_bins),
 	}
 	for _, transmon := range unsafe.Slice(values.transmons, values.transmon_count) {
-		direction := PhaseBehind
-		if transmon.phase_direction == C.RFQ_TWIN_PHASE_AHEAD {
-			direction = PhaseAhead
-		}
-		read.Transmons[C.GoString(transmon.name)] = Transmon{
-			Frequency:      float64(transmon.frequency),
-			Anharmonicity:  float64(transmon.anharmonicity),
-			RabiFrequency:  float64(transmon.rabi_frequency),
-			T1:             float64(transmon.t1),
-			T2:             float64(transmon.t2),
-			PhaseDirection: direction,
-
-			ResidualPopulation: float64(transmon.residual_population),
-			FrequencyDrift:     float64(transmon.frequency_drift),
-		}
+		copied.Transmons[C.GoString(transmon.name)] = getTransmon(transmon)
 	}
 	for _, resonator := range unsafe.Slice(values.resonators, values.resonator_count) {
-		read.Resonators[C.GoString(resonator.name)] = Resonator{
-			Frequency:         float64(resonator.frequency),
-			DispersiveShift:   float64(resonator.dispersive_shift),
-			BareFrequency:     float64(resonator.bare_frequency),
-			CriticalAmplitude: float64(resonator.critical_amplitude),
-			InternalQuality:   float64(resonator.internal_quality),
-			CouplingQuality:   float64(resonator.coupling_quality),
-		}
+		copied.Resonators[C.GoString(resonator.name)] = getResonator(resonator)
 	}
 	for _, coupler := range unsafe.Slice(values.couplers, values.coupler_count) {
-		read.Couplers[C.GoString(coupler.name)] = Coupler{
-			Transmons:        [2]string{C.GoString(coupler.transmons[0]), C.GoString(coupler.transmons[1])},
-			MaxFrequency:     float64(coupler.max_frequency),
-			Asymmetry:        float64(coupler.asymmetry),
-			Anharmonicity:    float64(coupler.anharmonicity),
-			Couplings:        [2]float64{float64(coupler.couplings[0]), float64(coupler.couplings[1])},
-			DirectCoupling:   float64(coupler.direct_coupling),
-			T1:               copyNumber[float64](coupler.t1),
-			T2:               copyNumber[float64](coupler.t2),
-			FluxOffset:       float64(coupler.flux_offset),
-			FluxPerCurrent:   float64(coupler.flux_per_current),
-			FluxPerAmplitude: float64(coupler.flux_per_amplitude),
-		}
+		copied.Couplers[C.GoString(coupler.name)] = getCoupler(coupler)
 	}
-	return read, nil
+	return copied, nil
+}
+
+// getTransmon copies a transmon of the library's.
+func getTransmon(transmon C.RfqTwinTransmon) Transmon {
+	direction := PhaseBehind
+	if transmon.phase_direction == C.RFQ_TWIN_PHASE_AHEAD {
+		direction = PhaseAhead
+	}
+	return Transmon{
+		Frequency:      float64(transmon.frequency),
+		Anharmonicity:  float64(transmon.anharmonicity),
+		RabiFrequency:  float64(transmon.rabi_frequency),
+		T1:             float64(transmon.t1),
+		T2:             float64(transmon.t2),
+		PhaseDirection: direction,
+
+		ResidualPopulation: float64(transmon.residual_population),
+		FrequencyDrift:     float64(transmon.frequency_drift),
+	}
+}
+
+// getResonator copies a resonator of the library's.
+func getResonator(resonator C.RfqTwinResonator) Resonator {
+	return Resonator{
+		Frequency:         float64(resonator.frequency),
+		DispersiveShift:   float64(resonator.dispersive_shift),
+		BareFrequency:     float64(resonator.bare_frequency),
+		CriticalAmplitude: float64(resonator.critical_amplitude),
+		InternalQuality:   float64(resonator.internal_quality),
+		CouplingQuality:   float64(resonator.coupling_quality),
+	}
+}
+
+// getCoupler copies a coupler of the library's.
+func getCoupler(coupler C.RfqTwinCoupler) Coupler {
+	return Coupler{
+		Transmons:        [2]string{C.GoString(coupler.transmons[0]), C.GoString(coupler.transmons[1])},
+		MaxFrequency:     float64(coupler.max_frequency),
+		Asymmetry:        float64(coupler.asymmetry),
+		Anharmonicity:    float64(coupler.anharmonicity),
+		Couplings:        [2]float64{float64(coupler.couplings[0]), float64(coupler.couplings[1])},
+		DirectCoupling:   float64(coupler.direct_coupling),
+		T1:               copyNumber[float64](coupler.t1),
+		T2:               copyNumber[float64](coupler.t2),
+		FluxOffset:       float64(coupler.flux_offset),
+		FluxPerCurrent:   float64(coupler.flux_per_current),
+		FluxPerAmplitude: float64(coupler.flux_per_amplitude),
+	}
 }
 
 func getConnector(connector C.RfqTwinConnector) Connector {
@@ -388,54 +494,74 @@ func getWiring(wiring *C.RfqTwinWiring) (Wiring, error) {
 	if err := call(func() C.RfqTwinStatus { return C.rfq_twin_wiring_get_values(wiring, &values) }); err != nil {
 		return Wiring{}, err
 	}
-	read := Wiring{
+	copied := Wiring{
 		Drives:    map[string]Connector{},
 		Feedlines: []Feedline{},
 		Fluxes:    map[string]FluxLine{},
 		Biases:    map[string]BiasLine{},
 	}
 	for _, drive := range unsafe.Slice(values.drives, values.drive_count) {
-		read.Drives[C.GoString(drive.transmon)] = getConnector(drive.connector)
+		copied.Drives[C.GoString(drive.transmon)] = getConnector(drive.connector)
 	}
 	for _, line := range unsafe.Slice(values.feedlines, values.feedline_count) {
-		transmons := []string{}
-		for _, transmon := range unsafe.Slice(line.transmons, line.transmon_count) {
-			transmons = append(transmons, C.GoString(transmon))
-		}
-		read.Feedlines = append(read.Feedlines, Feedline{
-			Transmons: transmons,
-			Source:    getConnector(line.source),
-			Sink:      getConnector(line.sink),
-			Noise:     float64(line.noise),
-			Delay:     int64(line.delay),
-		})
+		copied.Feedlines = append(copied.Feedlines, getFeedline(line))
 	}
 	for _, line := range unsafe.Slice(values.fluxes, values.flux_count) {
-		read.Fluxes[C.GoString(line.coupler)] = FluxLine{
-			Port:           getConnector(line.port),
-			MixerFrequency: copyNumber[float64](line.mixer_frequency),
-		}
+		copied.Fluxes[C.GoString(line.coupler)] = getFluxLine(line)
 	}
 	for _, line := range unsafe.Slice(values.biases, values.bias_count) {
-		read.Biases[C.GoString(line.coupler)] = BiasLine{
-			Component:  C.GoString(line.component),
-			Module:     uint8(line.module),
-			Dac:        uint8(line.dac),
-			Resistance: copyNumber[float64](line.resistance),
-		}
+		copied.Biases[C.GoString(line.coupler)] = getBiasLine(line)
 	}
 	for _, value := range unsafe.Slice(values.crosstalk, values.crosstalk_count) {
-		read.Crosstalk = append(read.Crosstalk, Crosstalk{
-			Line:     C.GoString(value.line),
-			Transmon: C.GoString(value.transmon),
-			Gain:     float64(value.gain),
-			Phase:    float64(value.phase),
-		})
+		copied.Crosstalk = append(copied.Crosstalk, getCrosstalk(value))
 	}
 	for _, cluster := range unsafe.Slice(values.synq, values.synq_count) {
-		read.SYNQ = append(read.SYNQ, C.GoString(cluster))
+		copied.SYNQ = append(copied.SYNQ, C.GoString(cluster))
 	}
-	return read, nil
+	return copied, nil
+}
+
+// getFeedline copies a feedline of the library's.
+func getFeedline(line C.RfqTwinFeedline) Feedline {
+	transmons := []string{}
+	for _, transmon := range unsafe.Slice(line.transmons, line.transmon_count) {
+		transmons = append(transmons, C.GoString(transmon))
+	}
+	return Feedline{
+		Transmons: transmons,
+		Source:    getConnector(line.source),
+		Sink:      getConnector(line.sink),
+		Noise:     float64(line.noise),
+		Delay:     int64(line.delay),
+	}
+}
+
+// getFluxLine copies a flux line of the library's.
+func getFluxLine(line C.RfqTwinFluxLine) FluxLine {
+	return FluxLine{
+		Port:           getConnector(line.port),
+		MixerFrequency: copyNumber[float64](line.mixer_frequency),
+	}
+}
+
+// getBiasLine copies a bias line of the library's.
+func getBiasLine(line C.RfqTwinBiasLine) BiasLine {
+	return BiasLine{
+		Component:  C.GoString(line.component),
+		Module:     uint8(line.module),
+		Dac:        uint8(line.dac),
+		Resistance: copyNumber[float64](line.resistance),
+	}
+}
+
+// getCrosstalk copies a crosstalk of the library's.
+func getCrosstalk(value C.RfqTwinCrosstalk) Crosstalk {
+	return Crosstalk{
+		Line:     C.GoString(value.line),
+		Transmon: C.GoString(value.transmon),
+		Gain:     float64(value.gain),
+		Phase:    float64(value.phase),
+	}
 }
 
 // copyNumber copies what a pointer of the library's points to into Go; nil stays nil. G and T

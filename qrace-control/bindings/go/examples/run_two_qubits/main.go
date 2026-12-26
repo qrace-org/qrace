@@ -73,29 +73,11 @@ func run(arguments []string) error {
 		}
 		currents = append(currents, current)
 	}
-	program, err := os.ReadFile(arguments[3])
-	if err != nil {
-		return err
-	}
-	device, err := schedule.ReadDeviceConfig(arguments[4])
-	if err != nil {
-		return err
-	}
-	hardware, err := qblox.ReadHardwareConfig(arguments[5])
-	if err != nil {
-		return err
-	}
-
 	// Compile first: a program that cannot run changes no bias.
-	compiled, err := qblox.CompileProgram(string(program), device, hardware, shots)
+	name, instructions, err := compileForCluster(arguments[3], arguments[4], arguments[5])
 	if err != nil {
 		return err
 	}
-	if len(compiled.Clusters) != 1 {
-		return errors.New("this example runs a program that uses exactly one cluster")
-	}
-	name := slices.Collect(maps.Keys(compiled.Clusters))[0]
-	instructions := compiled.Clusters[name]
 
 	// Reach the cluster next: one that is not there changes no bias either.
 	cluster, err := qblox.Connect(address, clusterTimeout)
@@ -108,19 +90,58 @@ func run(arguments []string) error {
 	}
 
 	fmt.Printf("%d shots on %s\n", shots, name)
-	if err := cluster.Prepare(instructions); err != nil {
-		return err
-	}
-	if err := cluster.Start(instructions); err != nil {
-		return err
-	}
-	if err := cluster.WaitDone(instructions, clusterTimeout); err != nil {
-		return err
-	}
-	results, err := cluster.GetResults(instructions)
+	results, err := runOnCluster(cluster, instructions)
 	if err != nil {
 		return err
 	}
+	printBitCounts(results)
+	return nil
+}
+
+// compileForCluster returns the name and the instructions of the one cluster the program uses.
+func compileForCluster(programPath, devicePath, hardwarePath string) (string, qblox.ClusterInstructions, error) {
+	var none qblox.ClusterInstructions
+	program, err := os.ReadFile(programPath)
+	if err != nil {
+		return "", none, err
+	}
+	device, err := schedule.ReadDeviceConfig(devicePath)
+	if err != nil {
+		return "", none, err
+	}
+	hardware, err := qblox.ReadHardwareConfig(hardwarePath)
+	if err != nil {
+		return "", none, err
+	}
+	compiled, err := qblox.CompileProgram(string(program), device, hardware, shots)
+	if err != nil {
+		return "", none, err
+	}
+	if len(compiled.Clusters) != 1 {
+		return "", none, errors.New("this example runs a program that uses exactly one cluster")
+	}
+	name := slices.Collect(maps.Keys(compiled.Clusters))[0]
+	return name, compiled.Clusters[name], nil
+}
+
+// runOnCluster runs the instructions, and returns what each label measured.
+func runOnCluster(
+	cluster *qblox.Cluster, instructions qblox.ClusterInstructions,
+) (map[string]qblox.AcquisitionResult, error) {
+	if err := cluster.Prepare(instructions); err != nil {
+		return nil, err
+	}
+	if err := cluster.Start(instructions); err != nil {
+		return nil, err
+	}
+	if err := cluster.WaitDone(instructions, clusterTimeout); err != nil {
+		return nil, err
+	}
+	return cluster.GetResults(instructions)
+}
+
+// printBitCounts prints how often each bit was measured as 0 and as 1.
+func printBitCounts(results map[string]qblox.AcquisitionResult) {
 	for _, label := range slices.Sorted(maps.Keys(results)) {
 		result := results[label]
 		if result.Protocol != qblox.ThresholdedIQIntegration {
@@ -140,7 +161,6 @@ func run(arguments []string) error {
 		missing := len(result.Thresholded) - zeros - ones
 		fmt.Printf("%s: %d zeros, %d ones, %d not measured\n", label, zeros, ones, missing)
 	}
-	return nil
 }
 
 // setBiases ramps each DAC of an S4g to its current and prints what it reads back. If one
@@ -166,10 +186,8 @@ func setBiases(port string, module uint8, currents []float64) error {
 		}
 		previous = append(previous, bias)
 		if err := rack.SetCurrent(module, dac, current); err != nil {
-			for earlier, bias := range previous {
-				if err := rack.SetCurrent(module, uint8(earlier), bias); err != nil {
-					return err
-				}
+			if restoreErr := restoreBiases(rack, module, previous); restoreErr != nil {
+				return restoreErr
 			}
 			return err
 		}
@@ -180,6 +198,16 @@ func setBiases(port string, module uint8, currents []float64) error {
 			return err
 		}
 		fmt.Printf("flux bias %d: %v A\n", index, bias)
+	}
+	return nil
+}
+
+// restoreBiases ramps each DAC from 0 up back to its bias.
+func restoreBiases(rack *spirack.SpiRack, module uint8, biases []float64) error {
+	for index, bias := range biases {
+		if err := rack.SetCurrent(module, uint8(index), bias); err != nil {
+			return err
+		}
 	}
 	return nil
 }
