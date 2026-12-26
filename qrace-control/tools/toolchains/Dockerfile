@@ -33,7 +33,14 @@ FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 FROM swift:${SWIFT_VERSION}-noble
 
 ARG RUST_VERSION=1.100.1
+# What installs Rust, and Node's archive, are fetched and checked against these: each sum is
+# the one its site publishes for the version, and changes with it.
+ARG RUSTUP_VERSION=1.29.4
+ARG RUSTUP_SHA256_AMD64=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
+ARG RUSTUP_SHA256_ARM64=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125
 ARG NODE_VERSION=26.15.1
+ARG NODE_SHA256_AMD64=382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae
+ARG NODE_SHA256_ARM64=47740c479c839dec174bfffccda8207540211c4d33031759fa168472f2fa6420
 ARG TYPESCRIPT_VERSION=7.1.2
 ARG NODE_TYPES_VERSION=26.6.12
 ARG PYTHON_VERSION=3.12
@@ -62,31 +69,44 @@ COPY --from=dotnet /usr/share/dotnet /usr/share/dotnet
 COPY --from=dart /usr/lib/dart /usr/lib/dart
 COPY --from=uv /uv /uvx /usr/local/bin/
 
-RUN case "${TARGETARCH}" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; *) exit 1 ;; esac \
-    && curl --fail --silent --show-error --location \
+RUN case "${TARGETARCH}" in \
+        amd64) node_arch=x64 node_sha256="${NODE_SHA256_AMD64}" ;; \
+        arm64) node_arch=arm64 node_sha256="${NODE_SHA256_ARM64}" ;; \
+        *) exit 1 ;; \
+    esac \
+    && curl --fail --silent --show-error --location --output /tmp/node.tar.xz \
         "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.xz" \
-        | tar --extract --xz --directory /usr/local --strip-components 1 --no-same-owner \
+    && echo "${node_sha256}  /tmp/node.tar.xz" | sha256sum --check --strict - \
+    && tar --extract --xz --file /tmp/node.tar.xz --directory /usr/local --strip-components 1 \
+        --no-same-owner \
+    && rm /tmp/node.tar.xz \
     && npm install --global "typescript@${TYPESCRIPT_VERSION}" "@types/node@${NODE_TYPES_VERSION}" \
     && npm cache clean --force
 
 # Any user may write to Cargo's home: image.sh runs commands as the user of the host. The
 # registry is made here so that the volume image.sh mounts on it starts as writable as it is.
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo
-RUN curl --proto '=https' --tlsv1.2 --fail --silent --show-error https://sh.rustup.rs \
-        | sh -s -- -y --profile minimal --default-toolchain "${RUST_VERSION}" \
-            --component rustfmt --component clippy \
+RUN case "${TARGETARCH}" in \
+        amd64) rust_arch=x86_64 rustup_sha256="${RUSTUP_SHA256_AMD64}" ;; \
+        arm64) rust_arch=aarch64 rustup_sha256="${RUSTUP_SHA256_ARM64}" ;; \
+        *) exit 1 ;; \
+    esac \
+    && curl --proto '=https' --tlsv1.2 --fail --silent --show-error --output /tmp/rustup-init \
+        "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${rust_arch}-unknown-linux-gnu/rustup-init" \
+    && echo "${rustup_sha256}  /tmp/rustup-init" | sha256sum --check --strict - \
+    && chmod +x /tmp/rustup-init \
+    && /tmp/rustup-init -y --profile minimal --default-toolchain "${RUST_VERSION}" \
+        --component rustfmt --component clippy \
+    && rm /tmp/rustup-init \
     && mkdir --parents /usr/local/cargo/registry \
     && chmod --recursive a+rwX /usr/local/cargo /usr/local/rustup
 
-# A home any user may write to, and a list of users any user may add themselves to: see
-# entry.sh.
-RUN mkdir --mode 1777 /home/toolchains && chmod a+w /etc/passwd
+# A home any user may write to. image.sh gives the user of the host a name to go with it.
+RUN mkdir --mode 1777 /home/toolchains
 
 ENV HOME=/home/toolchains \
     JAVA_HOME=/opt/java/openjdk \
     DOTNET_ROOT=/usr/share/dotnet \
-    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
-    DOTNET_NOLOGO=1 \
     DOTNET_NOLOGO=true \
     DOTNET_CLI_TELEMETRY_OPTOUT=true \
     DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK=true \
@@ -95,6 +115,4 @@ ENV HOME=/home/toolchains \
     PATH=/usr/local/cargo/bin:/usr/local/go/bin:/opt/java/openjdk/bin:/usr/share/dotnet:/usr/lib/dart/bin:${PATH}
 
 COPY versions.sh /usr/local/bin/toolchain-versions
-COPY entry.sh /usr/local/bin/toolchain-entry
 RUN toolchain-versions && rm -rf /home/toolchains/* /home/toolchains/.[!.]* /tmp/*
-ENTRYPOINT ["toolchain-entry"]

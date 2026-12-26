@@ -24,12 +24,14 @@ set -eu
 
 toolchains_dir=$(cd "$(dirname "$0")" && pwd)
 repository_dir=$(cd "$toolchains_dir/../.." && pwd)
-# The image is named for its Dockerfile, so that a changed Dockerfile is never run as the old one.
-image_files="$toolchains_dir/Dockerfile $toolchains_dir/versions.sh $toolchains_dir/entry.sh"
-# shellcheck disable=SC2086
-dockerfile_hash=$(cat $image_files | cksum | cut -d ' ' -f 1)
-image="rfqontrol-toolchains:$dockerfile_hash"
+# The image is named for its files, so that a changed Dockerfile is never run as the old one.
+# They are read apart from the sum: a file that cannot be read then stops the script.
+image_text=$(cat "$toolchains_dir/Dockerfile" "$toolchains_dir/versions.sh")
+image_hash=$(printf '%s' "$image_text" | cksum | cut -d ' ' -f 1)
+image="rfqontrol-toolchains:$image_hash"
 target_dir=/work/target/toolchains
+# The image's list of users with the user of the host added: see `run`.
+passwd_file="$repository_dir/target/toolchains/passwd-$image_hash-$(id -u)"
 
 case "${1:-}" in
 build)
@@ -41,9 +43,21 @@ run)
         echo "The toolchain image is not built: run '$0 build' first." >&2
         exit 1
     fi
+    # The command runs as the user of the host, whom the image has no name for, and .NET does
+    # not start for a user without one. The image's list of users is mounted, not to be
+    # written to, with that user in it.
+    if [ ! -f "$passwd_file" ]; then
+        mkdir -p "$(dirname "$passwd_file")"
+        docker run --rm "$image" cat /etc/passwd > "$passwd_file.$$"
+        if ! grep -q "^[^:]*:[^:]*:$(id -u):" "$passwd_file.$$"; then
+            echo "toolchains:x:$(id -u):$(id -g)::/home/toolchains:/bin/sh" >> "$passwd_file.$$"
+        fi
+        mv "$passwd_file.$$" "$passwd_file"
+    fi
     docker run --rm \
         --user "$(id -u):$(id -g)" \
         --volume "$repository_dir:/work" \
+        --volume "$passwd_file:/etc/passwd:ro" \
         --volume rfqontrol-toolchains-cargo:/usr/local/cargo/registry \
         --workdir /work \
         --env CARGO_TARGET_DIR="$target_dir" \
