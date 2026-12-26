@@ -20,6 +20,7 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_gates::one_qubit::X;
 
 use crate::random::Random;
+use crate::state::kernels::Controls;
 
 pub(crate) struct State {
     amplitudes: Vec<Complex64>,
@@ -47,13 +48,17 @@ impl State {
     }
 
     pub(crate) fn apply(&mut self, gate: &Gate) {
-        let control_mask = get_mask(&gate.controls);
+        let ones = get_mask(&gate.controls);
+        let controls = Controls {
+            mask: ones | get_mask(&gate.open_controls),
+            ones,
+        };
         match (gate.operation, gate.targets.as_slice()) {
             (Operation::Unitary(matrix), &[target]) => {
-                kernels::apply_matrix(&mut self.amplitudes, &matrix, target, control_mask);
+                kernels::apply_matrix(&mut self.amplitudes, &matrix, target, controls);
             }
             (Operation::Swap, &[first, second]) => {
-                kernels::swap(&mut self.amplitudes, first, second, control_mask);
+                kernels::swap(&mut self.amplitudes, first, second, controls);
             }
             // The evaluator gives a matrix one target and a swap two.
             _ => {}
@@ -82,7 +87,7 @@ impl State {
     /// Puts a qubit back to 0: measures it, and flips it if it was 1.
     pub(crate) fn reset(&mut self, qubit: usize, random: &mut Random) {
         if self.measure(qubit, random) {
-            kernels::apply_matrix(&mut self.amplitudes, &X, qubit, 0);
+            kernels::apply_matrix(&mut self.amplitudes, &X, qubit, Controls::NONE);
         }
     }
 

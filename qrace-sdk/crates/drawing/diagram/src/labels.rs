@@ -67,15 +67,20 @@ pub(crate) fn get_angle_text(angle: f64) -> String {
 fn get_base_label(base: &str) -> String {
     let label = match base {
         "sx" => "√X",
+        "sxdg" => "√Xdg",
         "id" => "I",
-        "sdg" => "Sdg",
-        "tdg" => "Tdg",
-        "rx" => "Rx",
-        "ry" => "Ry",
-        "rz" => "Rz",
-        other => return other.to_uppercase(),
+        other => return capitalise(other),
     };
     label.to_owned()
+}
+
+/// A name with its first letter a capital: `Rz`, `Sdg`, `U_dg`.
+fn capitalise(name: &str) -> String {
+    let mut letters = name.chars();
+    match letters.next() {
+        Some(first) => first.to_uppercase().chain(letters).collect(),
+        None => String::new(),
+    }
 }
 
 /// How many parts of π an angle is, for parts of `π / denominator`, if it is a whole number of

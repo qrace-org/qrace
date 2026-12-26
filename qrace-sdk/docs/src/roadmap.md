@@ -12,7 +12,6 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 2: the whole language
 
-- Gate modifiers: `ctrl`, `negctrl`, `inv` and `pow`.
 - `delay`, aliases, arrays, durations, and bits declared in a block.
 - A program whose gates depend on what it measures, drawn.
 - Subroutines, externs, and the `input`s of a program as the parameters of a circuit.

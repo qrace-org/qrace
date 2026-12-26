@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{Program, QuantumGateModifier, Span, Statement, StatementKind};
+use rfqontrol_qasm::ast::{Program, Span, Statement, StatementKind};
 use rfqontrol_qasm::get_highest_hardware_qubit;
 
 use crate::device::Device;
@@ -131,6 +131,9 @@ struct Evaluator<'device> {
     /// second pointer to the same definition, and not a copy of the gate's body.
     definitions: BTreeMap<String, Rc<Definition>>,
     instructions: Vec<Instruction>,
+    /// What gates under modifiers come to before their modifiers change it: one list for
+    /// each such gate being worked out, the innermost last.
+    recordings: Vec<Vec<Instruction>>,
     has_standard_library: bool,
     /// How many gate definitions are being applied, one inside the other.
     gate_depth: usize,
@@ -185,6 +188,7 @@ impl<'device> Evaluator<'device> {
             reads_measured_bits: false,
             definitions: BTreeMap::new(),
             instructions: Vec::new(),
+            recordings: Vec::new(),
             has_standard_library: false,
             gate_depth: 0,
             loop_depth: 0,
@@ -253,20 +257,16 @@ impl<'device> Evaluator<'device> {
                 qubits,
                 duration,
             } => {
-                check_has_no_modifiers(span, modifiers)?;
                 if duration.is_some() {
                     return refuse(span, "a gate with a duration");
                 }
-                self.apply_gate(span, name, arguments, qubits)?;
+                self.apply_gate(span, modifiers, name, arguments, qubits)?;
             }
             StatementKind::QuantumPhase {
                 modifiers,
                 argument,
-                ..
-            } => {
-                check_has_no_modifiers(span, modifiers)?;
-                self.add_global_phase(span, argument)?;
-            }
+                qubits,
+            } => self.add_global_phase(span, modifiers, argument, qubits)?,
             StatementKind::QuantumMeasurementStatement { measure, target } => {
                 self.measure(span, measure, target.as_ref())?;
             }
@@ -355,6 +355,10 @@ impl<'device> Evaluator<'device> {
     /// Does an instruction on the device, or writes it down as the next the program does if
     /// there is none. A measurement is not done here: see `measure_qubit`.
     fn add(&mut self, span: Span, instruction: Instruction) -> Result<()> {
+        // A gate under modifiers is being worked out: its modifiers change this first.
+        if let Some(recording) = self.recordings.last_mut() {
+            return push_within(recording, self.limits.instructions, span, instruction);
+        }
         let Some(device) = self.device.as_mut() else {
             return self.write_down(span, instruction);
         };
@@ -370,16 +374,24 @@ impl<'device> Evaluator<'device> {
     }
 
     fn write_down(&mut self, span: Span, instruction: Instruction) -> Result<()> {
-        if self.instructions.len() == self.limits.instructions {
-            let message = format!(
-                "the program comes to more than {} instructions",
-                self.limits.instructions
-            );
-            return Err(get_unsupported(span, message));
-        }
-        self.instructions.push(instruction);
-        Ok(())
+        let limit = self.limits.instructions;
+        push_within(&mut self.instructions, limit, span, instruction)
     }
+}
+
+/// Adds an instruction to a list that may have `limit` of them.
+fn push_within(
+    instructions: &mut Vec<Instruction>,
+    limit: usize,
+    span: Span,
+    instruction: Instruction,
+) -> Result<()> {
+    if instructions.len() == limit {
+        let message = format!("the program comes to more than {limit} instructions");
+        return Err(get_unsupported(span, message));
+    }
+    instructions.push(instruction);
+    Ok(())
 }
 
 /// How many hardware qubits a program has: one more than the highest it names, so that `$3`
@@ -395,13 +407,6 @@ fn count_hardware_qubits(program: &Program) -> Result<usize> {
         Ok(highest) => Ok(highest.saturating_add(1)),
         Err(_) => Ok(usize::MAX),
     }
-}
-
-fn check_has_no_modifiers(span: Span, modifiers: &[QuantumGateModifier]) -> Result<()> {
-    if modifiers.is_empty() {
-        return Ok(());
-    }
-    refuse(span, "a gate with a modifier")
 }
 
 /// The error for a statement of the language that this evaluator does not run yet.

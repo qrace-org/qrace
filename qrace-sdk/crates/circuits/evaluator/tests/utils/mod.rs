@@ -37,7 +37,8 @@ pub fn get_refusal(text: &str) -> Error {
     }
 }
 
-/// What a program does, an instruction a line: `cx 0 1` is a gate with qubit 0 before qubit 1.
+/// What a program does, an instruction a line: `cx 0 1` is a gate with qubit 0 before qubit 1,
+/// and `cx o0 1` one whose control is open.
 pub fn run(text: &str) -> Vec<String> {
     list(&evaluate_text(text))
 }
@@ -68,8 +69,13 @@ fn describe_gate(gate: &Gate) -> String {
     } else {
         format!("({})", params.join(", "))
     };
+    let open_controls: String = gate
+        .open_controls
+        .iter()
+        .map(|qubit| format!(" o{qubit}"))
+        .collect();
     format!(
-        "{}{angles}{}{}",
+        "{}{angles}{}{open_controls}{}",
         gate.name,
         join(&gate.controls),
         join(&gate.targets)

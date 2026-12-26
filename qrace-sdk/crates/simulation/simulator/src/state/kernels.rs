@@ -19,19 +19,37 @@
 use alqontrol_evaluator::Matrix;
 use num_complex::Complex64;
 
-/// Applies a matrix to one qubit, where every control is 1.
+/// The qubits that decide whether a gate is applied.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Controls {
+    /// The bit of every control.
+    pub(super) mask: usize,
+    /// The bit of every control that must be 1. The others must be 0.
+    pub(super) ones: usize,
+}
+
+impl Controls {
+    pub(super) const NONE: Controls = Controls { mask: 0, ones: 0 };
+
+    /// Whether the gate is applied to the basis state at an index.
+    fn allow(self, index: usize) -> bool {
+        index & self.mask == self.ones
+    }
+}
+
+/// Applies a matrix to one qubit, where the controls allow it.
 pub(super) fn apply_matrix(
     amplitudes: &mut [Complex64],
     matrix: &Matrix,
     target: usize,
-    control_mask: usize,
+    controls: Controls,
 ) {
     let target_bit = 1 << target;
     // Blocks of twice the target's bit: in each, the first half has the target at 0, and the
     // amplitude with the target at 1 is `target_bit` further on.
     for block in (0..amplitudes.len()).step_by(2 * target_bit) {
         for zero in block..block + target_bit {
-            if zero & control_mask != control_mask {
+            if !controls.allow(zero) {
                 continue;
             }
             let one = zero | target_bit;
@@ -42,12 +60,12 @@ pub(super) fn apply_matrix(
     }
 }
 
-/// Makes two qubits change places, where every control is 1.
-pub(super) fn swap(amplitudes: &mut [Complex64], first: usize, second: usize, control_mask: usize) {
+/// Makes two qubits change places, where the controls allow it.
+pub(super) fn swap(amplitudes: &mut [Complex64], first: usize, second: usize, controls: Controls) {
     let (first_bit, second_bit) = (1 << first, 1 << second);
     for index in 0..amplitudes.len() {
         let is_first_alone_set = index & first_bit != 0 && index & second_bit == 0;
-        if is_first_alone_set && index & control_mask == control_mask {
+        if is_first_alone_set && controls.allow(index) {
             amplitudes.swap(index, index ^ first_bit ^ second_bit);
         }
     }

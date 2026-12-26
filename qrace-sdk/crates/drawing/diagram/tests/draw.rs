@@ -161,3 +161,21 @@ fn a_line_is_no_longer_than_the_fold_unless_one_column_is() {
     // A page has one column at least, however narrow the fold: 12 boxes of 3 lines.
     assert_eq!(narrow.lines().count(), 36);
 }
+
+#[test]
+fn an_open_control_is_a_ring_and_a_modified_gate_has_the_name_of_what_it_became() {
+    let drawing = draw_whole(
+        "qubit[3] q; negctrl @ ctrl @ x q[0], q[2], q[1]; ctrl @ inv @ s q[0], q[1]; \
+         pow(0.5) @ x q[2]; negctrl @ swap q[1], q[0], q[2]; inv @ U(pi, 0, pi) q[2];",
+    );
+
+    let expected = [
+        "q_0: ──o──────■─────X────────────────",
+        "     ┌─┴─┐ ┌──┴──┐  │",
+        "q_1: ┤ X ├─┤ Sdg ├──o────────────────",
+        "     └─┬─┘┌┴─────┴┐ │ ┌─────────────┐",
+        "q_2: ──■──┤ X^0.5 ├─X─┤ U_dg(π,0,π) ├",
+        "          └───────┘   └─────────────┘",
+    ];
+    assert_eq!(drawing, join(&expected));
+}

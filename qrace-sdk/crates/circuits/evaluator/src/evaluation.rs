@@ -79,6 +79,8 @@ pub struct Gate {
     pub params: Vec<f64>,
     /// The qubits that must be 1 for the targets to change.
     pub controls: Vec<usize>,
+    /// The qubits that must be 0 for the targets to change: those of `negctrl`.
+    pub open_controls: Vec<usize>,
     /// The qubits it changes: one, or the two of a swap.
     pub targets: Vec<usize>,
     pub operation: Operation,

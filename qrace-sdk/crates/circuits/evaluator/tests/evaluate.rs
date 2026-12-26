@@ -288,6 +288,22 @@ fn what_a_program_may_not_say_is_invalid() {
         ),
         ("qubit[2] q; x q[2];", "'q' has 2 members, and none at 2"),
         (
+            "qubit[2] q; ctrl @ x q[0];",
+            "the gate 'x' takes 0 angles and 2 qubits, 1 of them for its modifiers to control, and is given 0 and 1",
+        ),
+        (
+            "qubit[2] q; ctrl @ x q[0], q[0];",
+            "the gate 'x' is on 'q[0]' twice",
+        ),
+        (
+            "qubit[2] q; ctrl(0) @ x q[0];",
+            "a gate is controlled by 1 qubit or more, and not 0",
+        ),
+        (
+            "qubit q; ctrl @ gphase(1);",
+            "'gphase' takes the 1 qubits its modifiers control, and is given 0",
+        ),
+        (
             "qubit[2] q; x q[0:99999999999];",
             "'q' has 2 members, and the index names 100000000000",
         ),
@@ -347,8 +363,16 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "this reads a bit that is measured as the program runs, so what depends on it is known only in a run",
         ),
         (
-            "qubit[2] q; ctrl @ x q[0], q[1];",
-            "a gate with a modifier is not evaluated yet",
+            "qubit[2] q; pow(0.5) @ swap q[0], q[1];",
+            "a swap is raised to whole powers only, and not to 0.5",
+        ),
+        (
+            "qubit[2] q; gate g a, b { h a; cx a, b; } pow(0.5) @ g q[0], q[1];",
+            "the power 0.5 is not a whole number, and is taken of a gate made of 2 gates: only one gate has such a power",
+        ),
+        (
+            "qubit q; pow(1000000000) @ x q;",
+            "a power comes to more than 1000000 instructions",
         ),
         ("def f() { }", "a subroutine is not evaluated yet"),
         (
@@ -405,4 +429,42 @@ fn the_registers_of_a_program_are_read_without_running_it() {
         ["$0", "$1", "q[0]", "q[1]", "q[2]"]
     );
     assert_eq!(registers.cregs, [get_register("c", 2, true)]);
+}
+
+#[test]
+fn a_gate_under_modifiers_is_named_for_what_it_became() {
+    let cases = [
+        ("ctrl @ x q[0], q[1];", vec!["cx 0 1"]),
+        ("ctrl(2) @ x q[0], q[1], q[2];", vec!["ccx 0 1 2"]),
+        ("negctrl @ x q[0], q[1];", vec!["cx o0 1"]),
+        ("negctrl @ ctrl @ x q[0], q[1], q[2];", vec!["ccx 1 o0 2"]),
+        ("ctrl @ x q, r;", vec!["cx 0 3", "cx 1 4", "cx 2 5"]),
+        ("inv @ s q[0];", vec!["sdg 0"]),
+        ("inv @ h q[0];", vec!["h 0"]),
+        ("inv @ cx q[0], q[1];", vec!["cx 0 1"]),
+        ("inv @ rx(0.5) q[0];", vec!["rx(-0.5) 0"]),
+        ("inv @ U(1, 2, 3) q[0];", vec!["U_dg(1, 2, 3) 0"]),
+        ("inv @ inv @ U(1, 2, 3) q[0];", vec!["U(1, 2, 3) 0"]),
+        ("ctrl @ inv @ s q[0], q[1];", vec!["csdg 0 1"]),
+        ("pow(2) @ x q[0];", vec!["x 0", "x 0"]),
+        ("pow(-2) @ s q[0];", vec!["sdg 0", "sdg 0"]),
+        ("pow(0.5) @ x q[0];", vec!["x^0.5 0"]),
+        ("ctrl @ gphase(0.5) q[0];", vec!["p(0.5) 0"]),
+        ("ctrl(2) @ gphase(0.5) q[0], q[1];", vec!["cp(0.5) 0 1"]),
+        (
+            "negctrl @ gphase(0.5) q[0];",
+            vec!["x 0", "p(0.5) 0", "x 0"],
+        ),
+        (
+            "pair q[0], q[1]; inv @ pair q[0], q[1];",
+            vec!["h 0", "cx 0 1", "cx 0 1", "h 0"],
+        ),
+    ];
+
+    for (statement, instructions) in cases {
+        let program =
+            format!("qubit[3] q; qubit[3] r; gate pair a, b {{ h a; cx a, b; }} {statement}");
+
+        assert_eq!(run(&program), instructions, "{statement}");
+    }
 }

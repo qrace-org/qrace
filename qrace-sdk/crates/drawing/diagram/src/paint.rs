@@ -20,6 +20,8 @@ use crate::symbols::{RESET_TEXT, Symbol, get_width};
 use crate::wires::{Clbit, Wires, get_row, get_row_count, get_wire};
 
 const CONTROL_MARK: char = '■';
+/// A control that must be 0, as Qiskit draws it.
+const OPEN_CONTROL_MARK: char = 'o';
 const SWAP_MARK: char = 'X';
 const BARRIER_MARK: char = '░';
 const MEASURE_TEXT: &str = "M";
@@ -80,17 +82,24 @@ fn paint_symbol(canvas: &mut Canvas, symbol: &Symbol, left: usize, wires: &Wires
         Symbol::Gate {
             label,
             controls,
+            open_controls,
             target,
         } => {
             paint_box(canvas, get_row(*target), left, &format!(" {label} "));
-            let tied = [controls.as_slice(), &[*target]].concat();
+            let tied = [controls.as_slice(), open_controls, &[*target]].concat();
             tie(canvas, centre, &tied, Some(*target));
             mark(canvas, centre, controls, CONTROL_MARK);
+            mark(canvas, centre, open_controls, OPEN_CONTROL_MARK);
         }
-        Symbol::Swap { controls, targets } => {
-            let tied = [controls.as_slice(), targets].concat();
+        Symbol::Swap {
+            controls,
+            open_controls,
+            targets,
+        } => {
+            let tied = [controls.as_slice(), open_controls, targets].concat();
             tie(canvas, centre, &tied, None);
             mark(canvas, centre, controls, CONTROL_MARK);
+            mark(canvas, centre, open_controls, OPEN_CONTROL_MARK);
             mark(canvas, centre, targets, SWAP_MARK);
         }
         Symbol::Measure { qubit, clbit } => {

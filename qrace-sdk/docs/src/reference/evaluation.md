@@ -38,6 +38,24 @@ phase the file gives it. A program may define a gate of that name itself, unless
 A gate is its controls, its targets and what it does to the targets: a matrix on one qubit, or a swap of two.
 `cx` is the matrix of `x` on its second qubit, controlled by its first.
 
+### Modifiers
+
+A gate under modifiers is worked out without them first, as the gates and phases it is made of. Each modifier
+then changes those, the one written nearest the gate first: `ctrl @ inv @ s a, b;` controls the inverse of `s`.
+
+| Modifier | What the gates become |
+|---|---|
+| `inv @` | The inverse of each, the last first |
+| `pow(n) @`, `n` whole | The gates `n` times, or their inverses for an `n` below 0 |
+| `pow(x) @`, any other `x` | The principal power of the matrix, for one gate. A gate made of several is refused, and so is a swap |
+| `ctrl @`, `ctrl(n) @` | Each gate with `n` more controls: the first qubits the statement names |
+| `negctrl @`, `negctrl(n) @` | The same, with open controls: the gate is applied where they are 0 |
+
+A phase of the whole state under a control is a phase gate: `ctrl @ gphase(a) q;` is `p(a) q;`.
+
+A gate is named for what it became, as Qiskit names it: `sdg` for the inverse of `s`, `rx(-a)` for that of
+`rx(a)`, `U_dg` for that of `U`, `x^0.5` for a power, and `cx` for a controlled `x`.
+
 ## What depends on a measurement
 
 A program that reads a bit it has measured, as `if (c) { x q; }` does, comes to no one list: what it does is
@@ -57,7 +75,7 @@ let bits = runner.run(&mut device)?;
 A program is `InvalidInput` for what the language does not allow, such as a gate on one qubit twice, and
 `Unsupported` for what is not evaluated yet. Both say the line and the column.
 
-Not evaluated yet, and listed in [the roadmap](../roadmap.md): gate modifiers, `delay`, aliases, arrays,
+Not evaluated yet, and listed in [the roadmap](../roadmap.md): `delay`, aliases, arrays,
 durations, subroutines, externs, `input` and `output`, bits declared in a block, and files other than
 `stdgates.inc`.
 

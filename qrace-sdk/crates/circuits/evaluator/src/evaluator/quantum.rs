@@ -16,17 +16,20 @@ use std::rc::Rc;
 
 use rfqontrol_error::{Error, Result};
 use rfqontrol_qasm::ast::{
-    Expression, Identifier, IndexElement, IndexItem, Measurement, Operand, Span,
+    Expression, GateModifierName, Identifier, IndexElement, IndexItem, Measurement, Operand,
+    QuantumGateModifier, Span,
 };
 
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluation::{Gate, Instruction, get_names, get_size};
 use crate::evaluator::expressions::Range;
 use crate::evaluator::{Definition, Evaluator, Flow, MAX_GATE_DEPTH, refuse};
+use crate::modifiers::{Modifier, count_controls, modify};
 use crate::scopes::{Binding, Members};
 use crate::standard_gates::{StandardGate, get_operation, get_standard_gate};
 use crate::values::Value;
 
+const PHASE_NAME: &str = "gphase";
 /// The most bits that are read as one number: an integer has 64, and one is its sign.
 const MAX_BITS_IN_NUMBER: usize = 63;
 
@@ -54,28 +57,54 @@ enum Kind {
 impl Evaluator<'_> {
     /// `name(arguments) operands;`, once, or once for each member of the registers among
     /// its operands.
+    ///
+    /// Under modifiers, as `ctrl @ name(arguments) operands;`, the first operands are the
+    /// qubits the modifiers take as controls.
     pub(super) fn apply_gate(
         &mut self,
         span: Span,
+        modifiers: &[QuantumGateModifier],
         name: &Identifier,
         arguments: &[Expression],
         operands: &[Operand],
     ) -> Result<()> {
         let params = self.get_params(arguments)?;
+        let modifiers = self.get_modifiers(modifiers)?;
         let selections = self.select_all(operands, Kind::Qubit)?;
         let callee = self.find_gate(name)?;
-        check_counts(name, &callee, params.len(), selections.len())?;
+        let control_count = count_controls(&modifiers);
+        check_counts(name, &callee, params.len(), selections.len(), control_count)?;
         for qubits in spread(span, &selections)? {
             self.check_are_distinct(span, &name.name, &qubits)?;
-            self.apply_to_qubits(span, &callee, &params, &qubits)?;
+            if modifiers.is_empty() {
+                self.apply_to_qubits(span, &callee, &params, &qubits)?;
+                continue;
+            }
+            let (controls, gate_qubits) = qubits.split_at(control_count);
+            let gate = self.record_gate(span, &callee, &params, gate_qubits)?;
+            self.add_modified(span, gate, &modifiers, controls)?;
         }
         Ok(())
     }
 
-    /// `gphase(angle);`
-    pub(super) fn add_global_phase(&mut self, span: Span, angle: &Expression) -> Result<()> {
+    /// `gphase(angle);`, or under modifiers `ctrl @ gphase(angle) operands;`
+    pub(super) fn add_global_phase(
+        &mut self,
+        span: Span,
+        modifiers: &[QuantumGateModifier],
+        angle: &Expression,
+        operands: &[Operand],
+    ) -> Result<()> {
         let angle = self.get_float(angle)?;
-        self.add(span, Instruction::GlobalPhase { angle })
+        let modifiers = self.get_modifiers(modifiers)?;
+        let selections = self.select_all(operands, Kind::Qubit)?;
+        check_phase_qubits(span, count_controls(&modifiers), selections.len())?;
+        for controls in spread(span, &selections)? {
+            self.check_are_distinct(span, PHASE_NAME, &controls)?;
+            let phase = vec![Instruction::GlobalPhase { angle }];
+            self.add_modified(span, phase, &modifiers, &controls)?;
+        }
+        Ok(())
     }
 
     /// `measure qubits -> target;`, or without a target.
@@ -197,6 +226,86 @@ impl Evaluator<'_> {
         self.add(span, Instruction::Barrier { qubits })
     }
 
+    fn get_modifiers(&mut self, modifiers: &[QuantumGateModifier]) -> Result<Vec<Modifier>> {
+        let mut evaluated = Vec::with_capacity(modifiers.len());
+        for modifier in modifiers {
+            evaluated.push(self.get_modifier(modifier)?);
+        }
+        Ok(evaluated)
+    }
+
+    fn get_modifier(&mut self, modifier: &QuantumGateModifier) -> Result<Modifier> {
+        match modifier.modifier {
+            GateModifierName::Inv => Ok(Modifier::Inverse),
+            GateModifierName::Pow => Ok(Modifier::Power(self.get_exponent(modifier)?)),
+            GateModifierName::Ctrl => Ok(Modifier::Control {
+                count: self.get_control_count(modifier)?,
+                is_open: false,
+            }),
+            GateModifierName::Negctrl => Ok(Modifier::Control {
+                count: self.get_control_count(modifier)?,
+                is_open: true,
+            }),
+        }
+    }
+
+    /// The power of `pow(power) @`.
+    fn get_exponent(&mut self, modifier: &QuantumGateModifier) -> Result<f64> {
+        let Some(argument) = &modifier.argument else {
+            let message = "pow takes the power a gate is raised to: pow(2)";
+            return Err(get_invalid(modifier.span, message));
+        };
+        self.get_float(argument)
+    }
+
+    /// How many qubits `ctrl(count) @` takes: one where no count is written.
+    fn get_control_count(&mut self, modifier: &QuantumGateModifier) -> Result<usize> {
+        let Some(argument) = &modifier.argument else {
+            return Ok(1);
+        };
+        let count = self.get_integer(argument)?;
+        match usize::try_from(count) {
+            Ok(count) if count > 0 => Ok(count),
+            _ => {
+                let message = format!("a gate is controlled by 1 qubit or more, and not {count}");
+                Err(get_invalid(modifier.span, message))
+            }
+        }
+    }
+
+    /// What a gate comes to on its own, kept in a list and not yet done: its modifiers are
+    /// to change it first.
+    fn record_gate(
+        &mut self,
+        span: Span,
+        callee: &Callee,
+        params: &[f64],
+        qubits: &[usize],
+    ) -> Result<Vec<Instruction>> {
+        self.recordings.push(Vec::new());
+        let applied = self.apply_to_qubits(span, callee, params, qubits);
+        let recorded = self.recordings.pop().unwrap_or_default();
+        applied?;
+        Ok(recorded)
+    }
+
+    /// Does what instructions come to under modifiers.
+    fn add_modified(
+        &mut self,
+        span: Span,
+        instructions: Vec<Instruction>,
+        modifiers: &[Modifier],
+        controls: &[usize],
+    ) -> Result<()> {
+        let limit = self.limits.instructions;
+        let modified = modify(instructions, modifiers, controls, limit)
+            .map_err(|fault| get_unsupported(span, fault))?;
+        for instruction in modified {
+            self.add(span, instruction)?;
+        }
+        Ok(())
+    }
+
     fn get_params(&mut self, arguments: &[Expression]) -> Result<Vec<f64>> {
         let mut params = Vec::with_capacity(arguments.len());
         for argument in arguments {
@@ -248,6 +357,7 @@ impl Evaluator<'_> {
             base: gate.base.to_owned(),
             params: params.to_vec(),
             controls: controls.to_vec(),
+            open_controls: Vec::new(),
             targets: targets.to_vec(),
             operation,
         };
@@ -463,25 +573,45 @@ fn split_operand(operand: &Operand) -> (&Identifier, &[IndexElement]) {
     }
 }
 
+/// Checks that a gate is given the angles it takes, and its qubits after those its modifiers
+/// take as controls.
 fn check_counts(
     name: &Identifier,
     callee: &Callee,
     param_count: usize,
     qubit_count: usize,
+    control_count: usize,
 ) -> Result<()> {
-    let (num_params, num_qubits) = match callee {
+    let (num_params, gate_qubits) = match callee {
         Callee::Defined(definition) => (definition.params.len(), definition.qubits.len()),
         Callee::Standard(gate) => (gate.num_params, gate.num_qubits),
     };
+    let num_qubits = gate_qubits + control_count;
     if param_count == num_params && qubit_count == num_qubits {
         return Ok(());
     }
+    let controlled = match control_count {
+        0 => String::new(),
+        _ => format!(", {control_count} of them for its modifiers to control"),
+    };
     let message = format!(
-        "the gate '{}' takes {num_params} angles and {num_qubits} qubits, and is given \
-         {param_count} and {qubit_count}",
+        "the gate '{}' takes {num_params} angles and {num_qubits} qubits{controlled}, and is \
+         given {param_count} and {qubit_count}",
         name.name
     );
     Err(get_invalid(name.span, message))
+}
+
+/// Checks that a phase is given the qubits its modifiers control, and no other.
+fn check_phase_qubits(span: Span, control_count: usize, qubit_count: usize) -> Result<()> {
+    if qubit_count == control_count {
+        return Ok(());
+    }
+    let message = format!(
+        "'{PHASE_NAME}' takes the {control_count} qubits its modifiers control, and is given \
+         {qubit_count}"
+    );
+    Err(get_invalid(span, message))
 }
 
 /// The qubits of each time a gate is applied. A gate on single qubits is applied once. One on

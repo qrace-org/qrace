@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: gates under `inv`, `pow`, `ctrl` and `negctrl` are evaluated, simulated and drawn, an open
+  control as `o`. A gate with a modifier was refused before.
 - `alqontrol::simulate` runs programs whose gates depend on what they measure: an `if`, a `while` or a `switch`
   on a measured bit, which were refused before. Bits can be given values (`c[0] = 1;`), and `switch` is
   evaluated.

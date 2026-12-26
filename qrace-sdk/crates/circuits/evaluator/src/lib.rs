@@ -34,6 +34,7 @@ mod device;
 mod errors;
 mod evaluation;
 mod evaluator;
+mod modifiers;
 mod scopes;
 mod standard_gates;
 mod values;

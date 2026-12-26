@@ -26,15 +26,17 @@ pub(crate) const RESET_TEXT: &str = "|0>";
 /// What is drawn for one instruction. A qubit is the wire of its number.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Symbol {
-    /// A box on the target, and a dot on each control.
+    /// A box on the target, a dot on each control, and a ring on each open control.
     Gate {
         label: String,
         controls: Vec<usize>,
+        open_controls: Vec<usize>,
         target: usize,
     },
-    /// A cross on each of two qubits, and a dot on each control.
+    /// A cross on each of two qubits, a dot on each control, and a ring on each open control.
     Swap {
         controls: Vec<usize>,
+        open_controls: Vec<usize>,
         targets: [usize; 2],
     },
     /// A box on the qubit, and a double line down to the register its bit is in.
@@ -99,11 +101,13 @@ fn get_gate_symbol(gate: &Gate) -> Symbol {
     match (gate.operation, gate.targets.as_slice()) {
         (Operation::Swap, &[first, second]) => Symbol::Swap {
             controls: gate.controls.clone(),
+            open_controls: gate.open_controls.clone(),
             targets: [first, second],
         },
         _ => Symbol::Gate {
             label: get_gate_label(gate),
             controls: gate.controls.clone(),
+            open_controls: gate.open_controls.clone(),
             target: gate.targets.first().copied().unwrap_or(0),
         },
     }
@@ -112,17 +116,16 @@ fn get_gate_symbol(gate: &Gate) -> Symbol {
 fn get_wires_touched(symbol: &Symbol) -> Vec<usize> {
     match symbol {
         Symbol::Gate {
-            controls, target, ..
-        } => {
-            let mut wires = controls.clone();
-            wires.push(*target);
-            wires
-        }
-        Symbol::Swap { controls, targets } => {
-            let mut wires = controls.clone();
-            wires.extend(targets);
-            wires
-        }
+            controls,
+            open_controls,
+            target,
+            ..
+        } => [controls.as_slice(), open_controls, &[*target]].concat(),
+        Symbol::Swap {
+            controls,
+            open_controls,
+            targets,
+        } => [controls.as_slice(), open_controls, targets].concat(),
         Symbol::Measure { qubit, clbit } => match clbit {
             Some(clbit) => vec![*qubit, clbit.wire],
             None => vec![*qubit],

@@ -50,6 +50,7 @@ mod tests {
         Symbol::Gate {
             label: "X".to_owned(),
             controls: controls.to_vec(),
+            open_controls: Vec::new(),
             target,
         }
     }
