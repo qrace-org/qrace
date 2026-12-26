@@ -574,6 +574,7 @@ mod library {
         pub fn alq_svg_options_set_fold(options: *mut c_void, fold: i32) -> i32;
         pub fn alq_svg_options_set_scale(options: *mut c_void, scale: f64) -> i32;
         pub fn alq_svg_options_set_theme(options: *mut c_void, theme: i32) -> i32;
+        pub fn alq_target_copy(target: *mut c_void, copy: *mut *mut c_void) -> i32;
         pub fn alq_target_free(target: *mut c_void);
         pub fn alq_target_from_device_config(text: *const c_char, target: *mut *mut c_void) -> i32;
         pub fn alq_target_get_coupling(target: *mut c_void, index: usize, coupling: *mut AlqCouplingNative) -> i32;
@@ -2288,6 +2289,23 @@ fn call_alq_svg_options_set_theme(options: Option<Arc<Handle>>, theme: f64, is_w
     let status = unsafe { library::alq_svg_options_set_theme(options_native, theme_native) };
     check(status)?;
     Ok(())
+}
+
+#[napi(js_name = "alqTargetCopy")]
+pub fn alq_target_copy(target: Option<&NativeHandle>) -> Result<NativeHandle> {
+    let target = share(target);
+    call_alq_target_copy(target, false)
+}
+
+fn call_alq_target_copy(target: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&target, "AlqTarget")], is_waiting)?;
+    let target_native = holds.get_pointer(&target);
+    let mut copy_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_target_copy(target_native, &mut copy_native) };
+    check(status)?;
+    let copy_read = make_handle(copy_native, library::alq_target_free, "AlqTarget");
+    Ok(copy_read)
 }
 
 #[napi(js_name = "alqTargetFromDeviceConfig")]

@@ -385,6 +385,7 @@ fn fit_a_circuit() {
     let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
     let mut target: *mut AlqTarget = ptr::null_mut();
     let mut options: *mut AlqTranspileOptions = ptr::null_mut();
+    let mut copy: *mut AlqTarget = ptr::null_mut();
     let mut fitted: *mut AlqFittedCircuit = ptr::null_mut();
     let mut fitted_circuit: *mut AlqQuantumCircuit = ptr::null_mut();
     let coupling = AlqCoupling {
@@ -399,6 +400,8 @@ fn fit_a_circuit() {
     unsafe {
         alq_quantum_circuit_from_qasm(program.as_ptr(), &mut circuit);
         alq_target_new(2, &coupling, 1, gates.as_ptr(), 2, &mut target);
+        alq_target_copy(target, &mut copy);
+        alq_target_free(copy);
         alq_transpile_options_new(&mut options);
         alq_transpile_options_set_initial_layout(options, layout.as_ptr(), 2);
         assert_eq!(

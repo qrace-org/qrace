@@ -2402,6 +2402,28 @@
       ]
     },
     {
+      "name": "alq_target_copy",
+      "docs": "Makes a device that is the same as another, and apart from it: a circuit may be fitted to one\non a thread while the other is used, or freed.\n\nOn success `*copy` is a handle to free with `alq_target_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "copy",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_target_free",
       "docs": "Frees a target. Passing null does nothing.",
       "is_long": false,

@@ -94,6 +94,29 @@ pub unsafe extern "C" fn alq_target_from_device_config(
     }
 }
 
+/// Makes a device that is the same as another, and apart from it: a circuit may be fitted to one
+/// on a thread while the other is used, or freed.
+///
+/// On success `*copy` is a handle to free with `alq_target_free`; on failure it is null.
+///
+/// # Safety
+///
+/// `target` must be a handle of a target, and `copy` must point to memory a pointer can be written
+/// to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_target_copy(
+    target: *const AlqTarget,
+    copy: *mut *mut AlqTarget,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(copy, "copy", || {
+            let handle = get(target, "target")?;
+            Ok(AlqTarget(handle.0.clone()))
+        })
+    }
+}
+
 /// Writes to `*qubits` the numbers of the device's qubits, and to `*qubit_count` how many there
 /// are. The array is the target's, and valid until the target is freed. On a failure neither is
 /// written.

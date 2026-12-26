@@ -186,6 +186,7 @@ reads both libraries.
 | `alq_target_new(num_qubits, couplings, coupling_count, basis_gates, basis_gate_count, &target)` | A [device](./transpiler.md#the-target) of qubits counted from 0, with `AlqCoupling`s of a `qubit1` and a `qubit2`, and gates by name. |
 | `alq_target_from_device_config(text, &target)` | The device a device configuration of rfqontrol describes, from the text of its file. |
 | `alq_target_get_qubits(target, &qubits, &qubit_count)`, `alq_target_get_coupling_count(target, &count)`, `alq_target_get_coupling(target, index, &coupling)` | The numbers of its qubits, and its couplings. |
+| `alq_target_copy(target, &copy)` | A device of its own that is the same: a circuit may be fitted to one while the other is used or freed. |
 | `alq_target_free(target)` | Frees a target. |
 | `alq_transpile(circuit, target, options, &fitted)` | The circuit [fitted](./transpiler.md) to a device. `options` may be null. |
 | `alq_transpile_options_new(&options)`, `alq_transpile_options_free(options)` | The options of a fitting: level 2, a layout that is chosen, and qubits reset at the start. |

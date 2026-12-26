@@ -766,6 +766,14 @@ function svgOptionsSetTheme(options, theme) {
   }
 }
 
+function targetCopy(target) {
+  try {
+    return new AlqTarget(addon.alqTargetCopy(unwrap(target, AlqTarget, 'target')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function targetFromDeviceConfig(text) {
   try {
     return new AlqTarget(addon.alqTargetFromDeviceConfig(text));
@@ -945,6 +953,7 @@ module.exports = {
   svgOptionsSetFold,
   svgOptionsSetScale,
   svgOptionsSetTheme,
+  targetCopy,
   targetFromDeviceConfig,
   targetGetCoupling,
   targetGetCouplingCount,

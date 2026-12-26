@@ -967,6 +967,15 @@ AlqStatus alq_target_new(size_t num_qubits,
 // to.
 AlqStatus alq_target_from_device_config(const char *text, struct AlqTarget **target);
 
+// Makes a device that is the same as another, and apart from it: a circuit may be fitted to one
+// on a thread while the other is used, or freed.
+//
+// On success *copy is a handle to free with alq_target_free; on failure it is null.
+//
+// target must be a handle of a target, and copy must point to memory a pointer can be written
+// to.
+AlqStatus alq_target_copy(const struct AlqTarget *target, struct AlqTarget **copy);
+
 // Writes to *qubits the numbers of the device's qubits, and to *qubit_count how many there
 // are. The array is the target's, and valid until the target is freed. On a failure neither is
 // written.

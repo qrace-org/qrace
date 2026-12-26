@@ -820,6 +820,14 @@ export declare function svgOptionsSetScale(options: AlqSvgOptions | null, scale:
 export declare function svgOptionsSetTheme(options: AlqSvgOptions | null, theme: AlqTheme): void;
 
 /**
+ * Makes a device that is the same as another, and apart from it: a circuit may be fitted to one
+ * on a thread while the other is used, or freed.
+ *
+ * On success `*copy` is a handle to free with `alq_target_free`; on failure it is null.
+ */
+export declare function targetCopy(target: AlqTarget | null): AlqTarget;
+
+/**
  * Makes the device a device configuration of rfqontrol describes, from the text of its JSON or
  * YAML file. Qubits and couplings that are not calibrated are left out.
  *

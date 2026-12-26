@@ -104,6 +104,19 @@ static void the_options_say_how(void) {
     alq_target_free(target);
 }
 
+static void a_copy_of_a_target_outlives_it(void) {
+    AlqTarget *target = new_row();
+    AlqTarget *copy = NULL;
+    size_t count = 0;
+
+    CHECK(alq_target_copy(target, &copy) == ALQ_OK);
+    alq_target_free(target);
+
+    CHECK(alq_target_get_coupling_count(copy, &count) == ALQ_OK);
+    CHECK(count == 2);
+    alq_target_free(copy);
+}
+
 static void a_device_configuration_is_a_target(void) {
     AlqTarget *target = NULL;
     AlqCoupling coupling;
@@ -158,6 +171,7 @@ static void what_a_device_measured_is_counted(void) {
 int main(void) {
     a_circuit_is_fitted_to_a_device();
     the_options_say_how();
+    a_copy_of_a_target_outlives_it();
     a_device_configuration_is_a_target();
     a_target_of_too_many_qubits_is_refused();
     what_a_device_measured_is_counted();

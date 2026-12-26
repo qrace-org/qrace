@@ -402,6 +402,7 @@ static void circuits_are_not_combined_with_null_or_into_null(void) {
 
 static void a_target_is_not_made_of_null_or_read_into_null(void) {
     AlqTarget *target = NULL;
+    AlqTarget *copy = NULL;
     AlqCoupling coupling;
     const size_t *qubits = NULL;
     size_t count = 0;
@@ -418,6 +419,8 @@ static void a_target_is_not_made_of_null_or_read_into_null(void) {
     CHECK(is_refused_as_null(alq_target_get_coupling_count(NULL, &count), "target"));
     CHECK(is_refused_as_null(alq_target_get_coupling_count(target, NULL), "count"));
     CHECK(is_refused_as_null(alq_target_get_coupling(NULL, 0, &coupling), "target"));
+    CHECK(is_refused_as_null(alq_target_copy(NULL, &copy), "target"));
+    CHECK(is_refused_as_null(alq_target_copy(target, NULL), "copy"));
     alq_target_free(target);
     alq_target_free(NULL);
 }
