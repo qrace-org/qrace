@@ -119,8 +119,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- The code of every crate and wrapper is its own tutorial for a reader who knows Python: a function does one
-  thing and its name says which. Before, long functions had to be read whole.
 - The crates are grouped by what they are for: `crates/interface` (the Rust API and the C ABI),
   `crates/compiler` (the parser and the schedule), `crates/instruments` (Qblox, the SPI rack),
   `crates/libs` (the error type) and `crates/twin` (the emulator, the twin and its C ABI). The
