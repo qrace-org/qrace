@@ -1,0 +1,19 @@
+\documentclass[border=4pt, varwidth=\maxdimen]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{quantikz2}
+\tikzset{
+  barrier/.style={draw=none, inner xsep=2pt, path picture={
+    \draw[dashed] (path picture bounding box.north) -- (path picture bounding box.south);
+  }},
+  bit number/.style={pos=1, above right, font=\scriptsize},
+}
+\begin{document}
+global phase: $\pi$/4
+
+\begin{quantikz}
+\lstick{$q_{0}$} &  & \gate{R_z(\pi /2)} & \gate{\sqrt{X}} & \gategroup[2, style=barrier]{} & \gate{\ket{0}} & \meter{}\wire[d][3]["11"{bit number}]{c} &  & \\
+\lstick{$q_{1}$} &  & \gate{H} & \gate{U(0.1,-\pi ,2)} &  & \meter{} &  & \meter{}\wire[d][1]["1"{bit number}]{c} & \\
+\lstick{$c$}\setwiretype{c} & \qwbundle{2} &  &  &  &  &  &  & \\
+\lstick{$m$}\setwiretype{c} & \qwbundle{12} &  &  &  &  &  &  &
+\end{quantikz}
+\end{document}

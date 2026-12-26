@@ -10,9 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Draws a circuit as text for a terminal, and as SVG for a page: a line a qubit, a double line a
-//! register of bits, and a column for what is done at one time, as Qiskit draws it. What a run
-//! counted is drawn as a chart of bars, as SVG.
+//! Draws a circuit as text for a terminal, as SVG for a page, and as LaTeX for a paper: a line a
+//! qubit, a double line a register of bits, and a column for what is done at one time, as Qiskit
+//! draws it. What a run counted is drawn as a chart of bars, as SVG.
 //!
 //! ```
 //! use alqontrol_diagram::{DrawOptions, SvgOptions, draw, draw_svg};
@@ -37,6 +37,7 @@
 mod canvas;
 mod conditions;
 mod labels;
+mod latex;
 mod layout;
 mod page;
 mod paint;
@@ -53,8 +54,8 @@ use crate::wires::Wires;
 
 /// How wide a drawing is before it goes on below, unless set: the width of a terminal.
 const DEFAULT_FOLD: usize = 80;
-/// How many columns a row of an SVG drawing has before it goes on below, unless set: Qiskit's.
-const DEFAULT_SVG_FOLD: usize = 25;
+/// How many columns a row of an SVG or LaTeX drawing has before it goes on below, unless set: Qiskit's.
+const DEFAULT_PAGE_FOLD: usize = 25;
 
 /// How a circuit is drawn.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,9 +88,25 @@ pub struct SvgOptions {
 impl Default for SvgOptions {
     fn default() -> Self {
         Self {
-            fold: Some(DEFAULT_SVG_FOLD),
+            fold: Some(DEFAULT_PAGE_FOLD),
             scale: 1.0,
             theme: Theme::Light,
+        }
+    }
+}
+
+/// How a circuit is drawn as LaTeX.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LatexOptions {
+    /// The most columns of the circuit a row has: a longer drawing goes on in a row below,
+    /// marked with `…`. `None` for one row as long as the circuit. 25 unless set.
+    pub fold: Option<usize>,
+}
+
+impl Default for LatexOptions {
+    fn default() -> Self {
+        Self {
+            fold: Some(DEFAULT_PAGE_FOLD),
         }
     }
 }
@@ -131,6 +148,16 @@ pub fn draw_svg(evaluation: &Evaluation, options: &SvgOptions) -> String {
     let columns = layout::arrange(symbols, wires.get_count());
     let phase_line = labels::get_phase_line(&evaluation.instructions);
     svg::circuit::get_svg(&columns, &wires, phase_line.trim_end(), options)
+}
+
+/// A circuit as the text of a LaTeX file, which the package quantikz draws. What is in each
+/// column is what [`draw`] has in it.
+pub fn draw_latex(evaluation: &Evaluation, options: &LatexOptions) -> String {
+    let wires = Wires::new(evaluation);
+    let symbols = symbols::get_symbols(&evaluation.instructions, &wires);
+    let columns = layout::arrange(symbols, wires.get_count());
+    let phase_line = labels::get_phase_line(&evaluation.instructions);
+    latex::get_latex(&columns, &wires, phase_line.trim_end(), options)
 }
 
 /// What a run counted as the text of an SVG file: a bar for each key in the order of the keys,

@@ -16,24 +16,13 @@ mod utils;
 
 use alqontrol_diagram::{SvgOptions, Theme, draw_svg};
 
-use crate::utils::circuits::evaluate;
+use crate::utils::circuits::{
+    BELL, BRANCHES, CONTROLS, HARDWARE_QUBITS, LONG, SWAP_BARRIER_RESET_DELAY, TWO_REGISTERS,
+    evaluate,
+};
 use crate::utils::snapshots::assert_matches_snapshot;
 use crate::utils::xml::{Element, get_texts, read_drawing};
 
-const BELL: &str = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
-const CONTROLS: &str = "qubit[3] q; negctrl @ ctrl @ x q[0], q[2], q[1]; ctrl @ inv @ s q[0], q[1]; \
-    pow(0.5) @ x q[2]; negctrl @ swap q[1], q[0], q[2]; inv @ U(pi, 0, pi) q[2]; rx(pi/2) q[0]; \
-    cz q[0], q[2];";
-const SWAP_BARRIER_RESET_DELAY: &str = "qubit[3] q; h q[1]; swap q[0], q[2]; barrier q[0], q[2]; \
-    reset q[0]; delay[100ns] q[1]; barrier q; cswap q[0], q[1], q[2];";
-const TWO_REGISTERS: &str = "qubit[2] q; bit[2] c; bit[12] m; gphase(pi/4); rz(pi/2) q[0]; \
-    h q[1]; sx q[0]; U(0.1, -pi, 2) q[1]; barrier q; reset q[0]; measure q[1]; \
-    m[11] = measure q[0]; c[1] = measure q[1];";
-const LONG: &str = "qubit[2] q; for int i in [0:3] { h q[0]; cx q[0], q[1]; rx(0.5) q[1]; }";
-const HARDWARE_QUBITS: &str = "qubit a; qubit[2] r; bit flag; x $1; cx r[1], $0; \
-    barrier $0, r[0]; x a; flag = measure a;";
-const BRANCHES: &str = "qubit[3] q; bit[2] c; bit d; c = measure q[0:1]; d = measure q[2]; \
-    if (c[1] && d) { x q[0]; if (c != 0) { cx q[0], q[2]; } } else { reset q[1]; }";
 /// The ink of a light drawing, which the wires of its qubits are drawn in.
 const LIGHT_INK: &str = "#191919";
 /// The elements a drawing is made of: none runs a script or reads another file.

@@ -22,7 +22,8 @@ The first version covers:
   kept as they are.
 - **Simulating**: every shot of a program, with what it measures mid-circuit and branches on, exactly or with
   noise.
-- **Drawing**: a circuit, and what a run counted, as text for a terminal and as SVG for a page.
+- **Drawing**: a circuit, and what a run counted, as text for a terminal and as SVG for a page. A circuit also
+  as LaTeX for a paper.
 - **Fitting a circuit to a device**: its gates, and which qubits are coupled.
 
 It leaves out:
@@ -88,9 +89,12 @@ Where alqontrol departs:
 - **A qubit is a number.** A circuit read from a program numbers its qubits in the order they are declared,
   its hardware qubits first. Registers are added by `add_quantum_register` and `add_classical_register` in
   Rust, which has one function a name.
-- **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG and `draw_histogram_svg` for
-  counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In JavaScript `draw`
-  takes an `output` too: `'text'` or `'svg'`. In C# they are the methods `Draw` and `DrawSvg` of a circuit.
+- **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG, `draw_latex` for LaTeX and
+  `draw_histogram_svg` for counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In
+  JavaScript `draw` takes an `output` too: `'text'` or `'svg'`. In C# they are the methods `Draw` and `DrawSvg` of a
+  circuit.
+- **LaTeX is drawn by the package quantikz**, where Qiskit writes qcircuit: its source is short enough to edit by hand
+  in a paper.
 - **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes
   and methods. How an ansatz ties its qubits is an `Entanglement`, not a text.
 - **The parameters of an ansatz are `theta_0`, `beta_0` and `gamma_0`**, as an input of a program is named, where

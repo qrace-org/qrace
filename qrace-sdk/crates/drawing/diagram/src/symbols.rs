@@ -23,6 +23,8 @@ const MARK_WIDTH: usize = 3;
 /// The sides and the spaces of a box around its label: `┤ H ├`.
 const BOX_PADDING: usize = 4;
 pub(crate) const RESET_TEXT: &str = "|0>";
+/// The label of the gate that, controlled, is drawn as ⊕.
+const X_LABEL: &str = "X";
 
 /// What is drawn for one instruction. A qubit is the wire of its number.
 #[derive(Debug, Clone, PartialEq)]
@@ -110,6 +112,34 @@ pub(crate) fn get_wires_taken(symbol: &Symbol) -> Vec<usize> {
     let top = touched.iter().copied().min().unwrap_or(0);
     let bottom = touched.iter().copied().max().unwrap_or(0);
     (top..=bottom).collect()
+}
+
+/// A controlled X has ⊕ on its target, as a textbook draws it, and not a box.
+pub(crate) fn is_target_mark(symbol: &Symbol) -> bool {
+    match symbol {
+        Symbol::Gate {
+            label,
+            controls,
+            open_controls,
+            ..
+        } => label == X_LABEL && !(controls.is_empty() && open_controls.is_empty()),
+        _ => false,
+    }
+}
+
+/// The first and the last of each run of numbers that follow one another: `[0, 1, 3]` is the
+/// runs `(0, 1)` and `(3, 3)`.
+pub(crate) fn get_runs(numbers: &[usize]) -> Vec<(usize, usize)> {
+    let mut sorted = numbers.to_vec();
+    sorted.sort_unstable();
+    let mut runs: Vec<(usize, usize)> = Vec::new();
+    for number in sorted {
+        match runs.last_mut() {
+            Some((_, last)) if *last + 1 >= number => *last = number,
+            _ => runs.push((number, number)),
+        }
+    }
+    runs
 }
 
 /// A delay is a box on each of its qubits, with how long it lasts.
@@ -217,5 +247,17 @@ fn get_wires_touched(symbol: &Symbol) -> Vec<usize> {
             registers,
             ..
         } => [&[*top, *bottom], registers.as_slice()].concat(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_that_follow_one_another_are_one_run() {
+        assert_eq!(get_runs(&[3, 0, 1]), [(0, 1), (3, 3)]);
+        assert_eq!(get_runs(&[2, 2, 3, 4]), [(2, 4)]);
+        assert_eq!(get_runs(&[]), []);
     }
 }

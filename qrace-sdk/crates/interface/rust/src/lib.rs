@@ -13,9 +13,9 @@
 //! Quantum circuits as OpenQASM 3 programs: built, drawn and simulated.
 //!
 //! A [`QuantumCircuit`] is built with Qiskit's methods and is an OpenQASM 3 program underneath.
-//! [`draw`] draws it for a terminal and [`draw_svg`] for a page, [`simulate`] runs it, with
-//! noise if asked, and counts what it measures, and [`draw_histogram_svg`] draws the counts.
-//! [`transpile`] fits it to a device.
+//! [`draw`] draws it for a terminal, [`draw_svg`] for a page and [`draw_latex`] for a paper,
+//! [`simulate`] runs it, with noise if asked, and counts what it measures, and
+//! [`draw_histogram_svg`] draws the counts. [`transpile`] fits it to a device.
 //!
 //! ```
 //! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
@@ -38,7 +38,9 @@ pub use alqontrol_algorithms::{
     optimal_num_iterations, phase_estimation, prepare_state, qft, real_amplitudes,
 };
 pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2};
-pub use alqontrol_diagram::{DrawOptions, HistogramOptions, SvgOptions, Theme, draw_histogram_svg};
+pub use alqontrol_diagram::{
+    DrawOptions, HistogramOptions, LatexOptions, SvgOptions, Theme, draw_histogram_svg,
+};
 pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
 pub use alqontrol_simulator::{
     Complex64, Counts, NoiseModel, Relaxation, SimulationOptions, SimulationResult, Statevector,
@@ -66,6 +68,13 @@ pub fn draw(circuit: &QuantumCircuit, options: &DrawOptions) -> Result<String> {
 pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String> {
     let evaluation = circuit.evaluate()?;
     Ok(alqontrol_diagram::draw_svg(&evaluation, options))
+}
+
+/// A circuit as the text of a LaTeX file, for a paper, with in each column what [`draw`] has in
+/// it. It uses the package quantikz, of version 1 or later.
+pub fn draw_latex(circuit: &QuantumCircuit, options: &LatexOptions) -> Result<String> {
+    let evaluation = circuit.evaluate()?;
+    Ok(alqontrol_diagram::draw_latex(&evaluation, options))
 }
 
 /// Runs a circuit `shots` times, with the noise of the options if they have any, and counts

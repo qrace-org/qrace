@@ -13,7 +13,7 @@
 //! The mark of each symbol of a circuit: how wide it is, and how it is drawn on its wires.
 
 use crate::svg::picture::{Anchor, Lettering, Picture, Stroke, get_text_width, write_number};
-use crate::symbols::Symbol;
+use crate::symbols::{Symbol, get_runs, is_target_mark};
 use crate::wires::Clbit;
 
 pub(crate) const FONT_SIZE: f64 = 14.0;
@@ -46,8 +46,6 @@ const BARRIER_WIDTH: f64 = 12.0;
 /// How far a barrier reaches above its topmost qubit and below its lowest.
 const BARRIER_REACH: f64 = 18.0;
 const RESET_TEXT: &str = "|0⟩";
-/// The label of the gate that, controlled, is drawn as ⊕.
-const X_LABEL: &str = "X";
 
 /// How wide the mark of a symbol is.
 pub(crate) fn get_width(symbol: &Symbol) -> f64 {
@@ -107,19 +105,6 @@ pub(crate) fn paint_symbol(picture: &mut Picture, symbol: &Symbol, x: f64, ys: &
             paint_reading(picture, x, ys[*bottom], registers, ys);
             paint_branch_box(picture, x, (ys[*top], ys[*bottom]), label);
         }
-    }
-}
-
-/// A controlled X has ⊕ on its target, as a textbook draws it, and not a box.
-fn is_target_mark(symbol: &Symbol) -> bool {
-    match symbol {
-        Symbol::Gate {
-            label,
-            controls,
-            open_controls,
-            ..
-        } => label == X_LABEL && !(controls.is_empty() && open_controls.is_empty()),
-        _ => false,
     }
 }
 
@@ -292,21 +277,6 @@ fn paint_barrier(picture: &mut Picture, x: f64, qubits: &[usize], ys: &[f64]) {
     }
 }
 
-/// The first and the last of each run of numbers that follow one another: `[0, 1, 3]` is the
-/// runs `(0, 1)` and `(3, 3)`.
-fn get_runs(numbers: &[usize]) -> Vec<(usize, usize)> {
-    let mut sorted = numbers.to_vec();
-    sorted.sort_unstable();
-    let mut runs: Vec<(usize, usize)> = Vec::new();
-    for number in sorted {
-        match runs.last_mut() {
-            Some((_, last)) if *last + 1 >= number => *last = number,
-            _ => runs.push((number, number)),
-        }
-    }
-    runs
-}
-
 fn paint_plain_box(picture: &mut Picture, x: f64, y: f64, width: f64) {
     let edge = get_quiet_stroke(picture);
     paint_box(picture, x, y, width, picture.palette.plain_fill, edge);
@@ -339,17 +309,5 @@ fn get_tie_stroke(picture: &Picture) -> Stroke {
     Stroke {
         colour: picture.palette.accent,
         width: TIE_WIDTH,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn numbers_that_follow_one_another_are_one_run() {
-        assert_eq!(get_runs(&[3, 0, 1]), [(0, 1), (3, 3)]);
-        assert_eq!(get_runs(&[2, 2, 3, 4]), [(2, 4)]);
-        assert_eq!(get_runs(&[]), []);
     }
 }

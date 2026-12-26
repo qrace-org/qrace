@@ -16,7 +16,7 @@ use std::io::Read;
 use std::path::Path;
 
 use alqontrol::{
-    DrawOptions, Error, HistogramOptions, NoiseModel, QuantumCircuit, Relaxation,
+    DrawOptions, Error, HistogramOptions, LatexOptions, NoiseModel, QuantumCircuit, Relaxation,
     SimulationOptions, SvgOptions, Target, TranspileOptions, draw_histogram_svg,
 };
 
@@ -44,6 +44,8 @@ fn draw(arguments: &DrawArguments) -> Result<String, String> {
     let circuit = read_circuit(&arguments.file, &arguments.inputs)?;
     let drawing = if arguments.svg {
         alqontrol::draw_svg(&circuit, &get_svg_options(arguments))
+    } else if arguments.latex {
+        alqontrol::draw_latex(&circuit, &get_latex_options(arguments))
     } else {
         alqontrol::draw(&circuit, &get_draw_options(arguments))
     };
@@ -136,26 +138,36 @@ fn describe(file: &str, error: &Error) -> String {
     }
 }
 
-/// How a text drawing folds: at the width asked for, at 80 characters, or not at all.
+/// The options of a text drawing.
 fn get_draw_options(arguments: &DrawArguments) -> DrawOptions {
     let default = DrawOptions::default();
-    let fold = if arguments.no_fold {
-        None
-    } else {
-        arguments.fold.or(default.fold)
-    };
-    DrawOptions { fold }
+    DrawOptions {
+        fold: get_fold(arguments, default.fold),
+    }
 }
 
-/// How an SVG drawing folds: at the columns asked for, at 25, or not at all.
+/// The options of an SVG drawing.
 fn get_svg_options(arguments: &DrawArguments) -> SvgOptions {
     let default = SvgOptions::default();
-    let fold = if arguments.no_fold {
+    let fold = get_fold(arguments, default.fold);
+    SvgOptions { fold, ..default }
+}
+
+/// The options of a LaTeX drawing.
+fn get_latex_options(arguments: &DrawArguments) -> LatexOptions {
+    let default = LatexOptions::default();
+    LatexOptions {
+        fold: get_fold(arguments, default.fold),
+    }
+}
+
+/// Where a drawing folds: at what is asked for, at what is usual for it, or not at all.
+fn get_fold(arguments: &DrawArguments, usual: Option<usize>) -> Option<usize> {
+    if arguments.no_fold {
         None
     } else {
-        arguments.fold.or(default.fold)
-    };
-    SvgOptions { fold, ..default }
+        arguments.fold.or(usual)
+    }
 }
 
 fn get_simulation_options(arguments: &RunArguments) -> SimulationOptions {

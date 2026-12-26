@@ -65,7 +65,7 @@ prototypes grow into is in [the design](./design.md).
   twice or more for each gate a parameter turns.
 - The loops over a state on several threads.
 - What an operator is expected to measure of a Clifford circuit on many qubits.
-- Circuits as LaTeX.
+- Circuits as LaTeX in the C ABI and in the languages with a package.
 
 ## Prototype 6: a public release
 

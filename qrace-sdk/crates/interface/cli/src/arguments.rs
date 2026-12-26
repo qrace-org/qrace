@@ -61,7 +61,7 @@ fn refuse_run(message: String) -> ! {
 
 #[derive(Subcommand)]
 pub(crate) enum Command {
-    /// Draws the circuit of a program, as text or as SVG
+    /// Draws the circuit of a program, as text, SVG or LaTeX
     Draw(DrawArguments),
     /// Simulates a program, and counts what it measures
     Run(RunArguments),
@@ -79,15 +79,18 @@ pub(crate) struct DrawArguments {
     /// The program's file, or - to read what is piped in
     pub(crate) file: String,
     /// The most a line has before the drawing goes on below: 80 characters of text, or 25
-    /// columns of an SVG
+    /// columns of an SVG or of LaTeX
     #[arg(long, value_name = "WIDTH")]
     pub(crate) fold: Option<usize>,
     /// Draws lines as long as the circuit
     #[arg(long, conflicts_with = "fold")]
     pub(crate) no_fold: bool,
     /// Draws an SVG, for a page, in place of text
-    #[arg(long)]
+    #[arg(long, conflicts_with = "latex")]
     pub(crate) svg: bool,
+    /// Draws LaTeX, for a paper, in place of text
+    #[arg(long)]
+    pub(crate) latex: bool,
     /// A value for an input of the program. Given once for each input
     #[arg(long = "input", value_name = "NAME=VALUE", value_parser = parse_input)]
     pub(crate) inputs: Vec<Input>,

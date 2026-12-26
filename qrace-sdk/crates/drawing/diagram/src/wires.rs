@@ -19,6 +19,8 @@ pub(crate) struct Wires {
     pub(crate) labels: Vec<String>,
     /// The name of each wire alone: `q_0`, and `c` for a register of bits.
     pub(crate) names: Vec<String>,
+    /// Whether the name of each wire ends in its number in a register, as `q_0` does.
+    pub(crate) are_numbered: Vec<bool>,
     num_qubits: usize,
     /// How many bits each register has, the first register first.
     register_sizes: Vec<usize>,
@@ -39,13 +41,16 @@ impl Wires {
         let num_qubits = get_size(&evaluation.qregs);
         let mut names = get_qubit_names(&evaluation.qregs);
         let mut labels = get_qubit_labels(&names);
+        let mut are_numbered = get_are_numbered(&evaluation.qregs);
         for register in &evaluation.cregs {
             names.push(register.name.clone());
             labels.push(format!("{}: {}/", register.name, register.size));
+            are_numbered.push(false);
         }
         Self {
             labels,
             names,
+            are_numbered,
             num_qubits,
             register_sizes: get_sizes(&evaluation.cregs),
             clbits: get_clbits(&evaluation.cregs, num_qubits),
@@ -98,6 +103,15 @@ fn get_qubit_labels(names: &[String]) -> Vec<String> {
         labels.push(format!("{name}: "));
     }
     labels
+}
+
+/// Whether each qubit is one of a register, and not one declared alone.
+fn get_are_numbered(qregs: &[Register]) -> Vec<bool> {
+    let mut are_numbered = Vec::with_capacity(get_size(qregs));
+    for register in qregs {
+        are_numbered.extend(vec![register.is_indexed; register.size]);
+    }
+    are_numbered
 }
 
 fn get_sizes(registers: &[Register]) -> Vec<usize> {

@@ -278,6 +278,19 @@ fn draw_draws_an_svg_when_asked() {
 }
 
 #[test]
+fn draw_draws_latex_when_asked_and_folds_it_as_asked() {
+    let latex = run_alq(&["draw", BELL, "--latex"]);
+    let folded = run_alq(&["draw", BELL, "--latex", "--fold", "2"]);
+    let both = run_alq(&["draw", BELL, "--latex", "--svg"]);
+
+    assert!(latex.status.success());
+    assert!(get_stdout(&latex).starts_with(r"\documentclass"));
+    assert_eq!(get_stdout(&latex).matches(r"\begin{quantikz}").count(), 1);
+    assert_eq!(get_stdout(&folded).matches(r"\begin{quantikz}").count(), 2);
+    assert_eq!(both.status.code(), Some(2));
+}
+
+#[test]
 fn run_takes_noise_from_the_command_line() {
     let flipped = "qubit q; bit c; x q; c = measure q;";
     let shots = ["--shots", "10", "--seed", "1", "--json"];

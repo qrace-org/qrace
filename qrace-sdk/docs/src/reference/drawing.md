@@ -1,8 +1,8 @@
 # Drawing
 
 `draw` gives a circuit as text, for a terminal or a log. It looks as Qiskit's text drawing does.
-[`draw_svg`](#as-svg) gives it as SVG, for a page, and [`draw_histogram_svg`](#a-histogram-of-counts) draws
-what a run counted.
+[`draw_svg`](#as-svg) gives it as SVG, for a page, [`draw_latex`](#as-latex) as LaTeX, for a paper, and
+[`draw_histogram_svg`](#a-histogram-of-counts) draws what a run counted.
 
 ```rust
 use alqontrol::{DrawOptions, QuantumCircuit, draw};
@@ -99,7 +99,7 @@ q: ┤ H ├┤ H ├┤ H ├»
 
 ## As SVG
 
-`draw_svg` gives a circuit as the text of an SVG file, for a page, a notebook or a paper. It looks as Qiskit's
+`draw_svg` gives a circuit as the text of an SVG file, for a page or a notebook. It looks as Qiskit's
 `mpl` drawing does.
 
 ```rust
@@ -161,6 +161,47 @@ image. Its sizes are in the units of its `viewBox`. It paints its own background
 
 Its letters are in the monospace font of the reader's machine. Every character of such a font is as wide as
 the next, which is how a box is made to fit its label.
+
+## As LaTeX
+
+`draw_latex` gives a circuit as the text of a LaTeX file, for a paper. It looks as the SVG drawing does, in the fonts of
+the paper and without colours.
+
+```rust
+use alqontrol::{LatexOptions, QuantumCircuit, draw_latex};
+
+let mut circuit = QuantumCircuit::new(2, 2)?;
+circuit.h(0)?;
+circuit.cx(0, 1)?;
+circuit.measure(0, 0)?;
+circuit.measure(1, 1)?;
+let latex = draw_latex(&circuit, &LatexOptions::default())?;
+// Write `latex` to a file, bell.tex, and compile it: pdflatex bell.tex
+```
+
+```latex
+{{#include ../../../crates/drawing/diagram/tests/snapshots/bell.tex}}
+```
+
+- **The file compiles as it is**, to a PDF as large as the drawing, which a paper includes as a figure.
+- **`pdflatex` has room for about a thousand cells**, a cell being one qubit in one column. 200 columns on 5 qubits take
+  it 16 seconds, and a chain of gates on 50 qubits stops it with `TeX capacity exceeded`. `lualatex` has room for more.
+- **To edit it in a paper**, copy what is from `\begin{quantikz}` to `\end{quantikz}` into the paper, and what is
+  between `\documentclass` and `\begin{document}` into its preamble.
+- **It needs the package quantikz, of version 1 or later**, which TeX Live has from 2024 on.
+- **A gate has the sign papers give it**: `Rz(π/2)` is *R*<sub>z</sub>(*π*/2), and `Sdg` is *S*<sup>†</sup>. Any other
+  is written as in the text drawing.
+- **A Greek letter that LaTeX has a command for is written with it.** Any other letter beyond the Latin ones needs
+  `lualatex`, and a font that has it.
+
+### Options
+
+| Field | Default | |
+|---|---|---|
+| `fold` | `Some(25)` | The most columns of the circuit a row has. `None` for one row as long as the circuit |
+
+A circuit of more columns than the fold goes on in a row below, and `…` is on each wire where it does. A column of a
+paper has room for about 6.
 
 ## A histogram of counts
 

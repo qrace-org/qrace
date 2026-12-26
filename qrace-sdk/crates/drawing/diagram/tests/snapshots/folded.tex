@@ -1,0 +1,25 @@
+\documentclass[border=4pt, varwidth=\maxdimen]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{quantikz2}
+\tikzset{
+  barrier/.style={draw=none, inner xsep=2pt, path picture={
+    \draw[dashed] (path picture bounding box.north) -- (path picture bounding box.south);
+  }},
+  bit number/.style={pos=1, above right, font=\scriptsize},
+}
+\begin{document}
+\begin{quantikz}
+\lstick{$q_{0}$} &  & \gate{H} & \control{}\wire[d][1]{q} & \gate{H} & \ \ldots\ \\
+\lstick{$q_{1}$} &  &  & \targ{} & \gate{R_x(0.5)} & \ \ldots\
+\end{quantikz}
+
+\begin{quantikz}
+\lstick{$q_{0}$} & \ \ldots\  &  & \control{}\wire[d][1]{q} & \gate{H} & \control{}\wire[d][1]{q} & \ \ldots\ \\
+\lstick{$q_{1}$} & \ \ldots\  &  & \targ{} & \gate{R_x(0.5)} & \targ{} & \ \ldots\
+\end{quantikz}
+
+\begin{quantikz}
+\lstick{$q_{0}$} & \ \ldots\  &  & \gate{H} & \control{}\wire[d][1]{q} &  & \\
+\lstick{$q_{1}$} & \ \ldots\  &  & \gate{R_x(0.5)} & \targ{} & \gate{R_x(0.5)} &
+\end{quantikz}
+\end{document}

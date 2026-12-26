@@ -38,9 +38,10 @@ c: 2/═══════════╩══╩═
 
 | Option | Default | |
 |---|---|---|
-| `--fold <WIDTH>` | 80, or 25 with `--svg` | The most a line has before the drawing goes on below: characters of text, or columns of an SVG |
+| `--fold <WIDTH>` | 80, or 25 with `--svg` or `--latex` | The most a line has before the drawing goes on below: characters of text, or columns of an SVG or of LaTeX |
 | `--no-fold` | | Lines as long as the circuit |
 | `--svg` | | An [SVG](drawing.md) for a page, in place of text: `alq draw bell.qasm --svg > bell.svg` |
+| `--latex` | | [LaTeX](drawing.md#as-latex) for a paper, in place of text: `alq draw bell.qasm --latex > bell.tex` |
 | `--input <NAME=VALUE>` | | A value for an input of the program: `--input theta=0.5`. Once for each input |
 
 ## alq run

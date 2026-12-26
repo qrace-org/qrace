@@ -11,7 +11,7 @@ wherever Qiskit has one, so what is known from there carries over. A circuit run
 ## Status
 
 The first two prototypes work, in Rust, in C, in JavaScript, in C# and in a terminal: a circuit is built or read
-from OpenQASM 3 or 2, drawn as text or SVG, and simulated, exactly or with noise, with what it measures and
+from OpenQASM 3 or 2, drawn as text, SVG or LaTeX, and simulated, exactly or with noise, with what it measures and
 branches on. It is fitted to a device's gates and couplings, and what the device measures is counted as a
 simulation is. The packages for JavaScript and C# are built from this repository and not published yet. One for
 Java is on the [roadmap](./docs/src/roadmap.md).
