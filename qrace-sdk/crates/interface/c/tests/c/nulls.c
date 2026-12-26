@@ -264,6 +264,7 @@ static void counts_are_not_read_from_null_or_into_null(void) {
     size_t count = 0;
     AlqCount entry;
 
+    CHECK(is_refused_as_null(alq_counts_from_list(NULL, 0, NULL, 0, NULL), "counts"));
     CHECK(is_refused_as_null(alq_counts_get_count(NULL, &count), "counts"));
     CHECK(is_refused_as_null(alq_counts_get_count(counts, NULL), "count"));
     CHECK(is_refused_as_null(alq_counts_get(NULL, 0, &entry), "counts"));

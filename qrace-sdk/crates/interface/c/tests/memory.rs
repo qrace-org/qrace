@@ -239,7 +239,7 @@ fn draw_a_circuit_and_counts_as_svg() {
     unsafe {
         alq_quantum_circuit_new(2, 2, &mut circuit);
         alq_quantum_circuit_measure_all(circuit);
-        alq_quantum_circuit_count_ops(circuit, &mut counts);
+        alq_counts_from_list([c"0".as_ptr()].as_ptr(), 1, [5].as_ptr(), 1, &mut counts);
         alq_svg_options_new(&mut svg_options);
         alq_histogram_options_new(&mut histogram_options);
         assert_eq!(

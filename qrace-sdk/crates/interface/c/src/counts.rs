@@ -17,9 +17,10 @@ use std::ffi::{CString, c_char};
 
 use alqontrol::{Counts, Result};
 
+use crate::arrays::{get_array, pair};
 use crate::error::{AlqStatus, get_invalid, run};
-use crate::handles::{free, get, set};
-use crate::text::get_c_string;
+use crate::handles::{free, get, put, set};
+use crate::text::{get_c_string, get_texts};
 
 /// A count for each key, in the order of the keys as text: how many shots measured each value
 /// of the bits, or how many of each operation a circuit has.
@@ -39,6 +40,35 @@ pub struct AlqCount {
     /// Zero-terminated text the counts own, valid until the counts are freed.
     pub key: *const c_char,
     pub count: u64,
+}
+
+/// Makes counts of keys from elsewhere, as those a device measured: `values[i]` is the count of
+/// `keys[i]`. They are drawn and asked of an observable as those of a simulation are.
+///
+/// On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. Keys
+/// and values that are not as many are `ALQ_INVALID_INPUT`, and so is a key given twice.
+///
+/// # Safety
+///
+/// `keys` must point to `key_count` pointers to zero-terminated text, `values` to `value_count`
+/// numbers, and `counts` to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_counts_from_list(
+    keys: *const *const c_char,
+    key_count: usize,
+    values: *const u64,
+    value_count: usize,
+    counts: *mut *mut AlqCounts,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(counts, "counts", || {
+            let keys = get_texts(keys, key_count, "keys")?;
+            let values = get_array(values, value_count, "values")?;
+            let entries = pair(&keys, values, ["keys", "values"])?;
+            AlqCounts::new(get_counts(&entries)?)
+        })
+    }
 }
 
 /// Writes to `*count` how many keys the counts have: how many values of the bits were
@@ -111,4 +141,14 @@ impl AlqCounts {
         }
         Ok(Self { counts, entries })
     }
+}
+
+fn get_counts(entries: &[(&str, u64)]) -> Result<Counts> {
+    let mut counts = Counts::new();
+    for (key, count) in entries {
+        if counts.insert((*key).to_owned(), *count).is_some() {
+            return Err(get_invalid(format!("the key '{key}' is given twice")));
+        }
+    }
+    Ok(counts)
 }

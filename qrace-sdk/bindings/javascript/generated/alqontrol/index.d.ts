@@ -261,6 +261,15 @@ export interface AlqRegister {
 export declare function convertQasm2(qasm: string | null): string | null;
 
 /**
+ * Makes counts of keys from elsewhere, as those a device measured: `values[i]` is the count of
+ * `keys[i]`. They are drawn and asked of an observable as those of a simulation are.
+ *
+ * On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. Keys
+ * and values that are not as many are `ALQ_INVALID_INPUT`, and so is a key given twice.
+ */
+export declare function countsFromList(keys: (string | null)[], values: bigint[]): AlqCounts;
+
+/**
  * Writes to `*entry` the key at `index`, from 0, and its count. The keys are in their order
  * as text: `00` before `01`.
  */

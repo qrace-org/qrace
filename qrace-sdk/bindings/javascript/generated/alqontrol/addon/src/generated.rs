@@ -453,6 +453,7 @@ mod library {
     unsafe extern "C" {
         pub fn alq_convert_qasm2(qasm: *const c_char, converted: *mut *mut c_char) -> i32;
         pub fn alq_counts_free(counts: *mut c_void);
+        pub fn alq_counts_from_list(keys: *const *const c_char, key_count: usize, values: *const u64, value_count: usize, counts: *mut *mut c_void) -> i32;
         pub fn alq_counts_get(counts: *mut c_void, index: usize, entry: *mut AlqCountNative) -> i32;
         pub fn alq_counts_get_count(counts: *mut c_void, count: *mut usize) -> i32;
         pub fn alq_draw(circuit: *mut c_void, options: *mut c_void, drawing: *mut *mut c_char) -> i32;
@@ -817,6 +818,33 @@ fn call_alq_convert_qasm2(qasm: Option<String>) -> Result<Option<String>> {
     // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
     let converted_read = unsafe { take_text(converted_native) };
     Ok(converted_read)
+}
+
+#[napi(js_name = "alqCountsFromList")]
+pub fn alq_counts_from_list(keys: Vec<Option<String>>, values: Vec<BigInt>) -> Result<NativeHandle> {
+    call_alq_counts_from_list(keys, values)
+}
+
+fn call_alq_counts_from_list(keys: Vec<Option<String>>, values: Vec<BigInt>) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let mut keys_native = Vec::new();
+    for item in &keys {
+        keys_native.push(arena.text(item)?);
+    }
+    let keys_native = arena.array(keys_native);
+    let key_count_native = get_length("key_count", &[keys.len()])?;
+    let mut values_native = Vec::new();
+    for item in &values {
+        values_native.push(to_u64("values", item)?);
+    }
+    let values_native = arena.array(values_native);
+    let value_count_native = get_length("value_count", &[values.len()])?;
+    let mut counts_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_counts_from_list(keys_native, key_count_native, values_native, value_count_native, &mut counts_native) };
+    check(status)?;
+    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts");
+    Ok(counts_read)
 }
 
 #[napi(js_name = "alqCountsGet")]

@@ -351,6 +351,20 @@ AlqStatus alq_quantum_circuit_power(const struct AlqQuantumCircuit *circuit,
                                     int32_t exponent,
                                     struct AlqQuantumCircuit **power);
 
+// Makes counts of keys from elsewhere, as those a device measured: values[i] is the count of
+// keys[i]. They are drawn and asked of an observable as those of a simulation are.
+//
+// On success *counts is a handle to free with alq_counts_free; on failure it is null. Keys
+// and values that are not as many are ALQ_INVALID_INPUT, and so is a key given twice.
+//
+// keys must point to key_count pointers to zero-terminated text, values to value_count
+// numbers, and counts to memory a pointer can be written to.
+AlqStatus alq_counts_from_list(const char *const *keys,
+                               size_t key_count,
+                               const uint64_t *values,
+                               size_t value_count,
+                               struct AlqCounts **counts);
+
 // Writes to *count how many keys the counts have: how many values of the bits were
 // measured, or how many operations of different names a circuit has.
 //

@@ -135,6 +135,35 @@ static void the_last_letter_is_qubit_0(void) {
     alq_statevector_free(statevector);
 }
 
+static void counts_from_elsewhere_have_an_expectation_value(void) {
+    AlqSparsePauliOp *observable = new_observable("ZZ");
+    AlqCounts *counts = NULL;
+    AlqCount entry;
+    const char *keys[] = {"11", "00", "01"};
+    uint64_t values[] = {30, 60, 10};
+    double value = 0;
+
+    CHECK(alq_counts_from_list(keys, 3, values, 3, &counts) == ALQ_OK);
+
+    CHECK(alq_counts_get(counts, 0, &entry) == ALQ_OK);
+    CHECK(strcmp(entry.key, "00") == 0 && entry.count == 60);
+    CHECK(alq_get_expectation_value_of_counts(counts, observable, &value) == ALQ_OK);
+    CHECK(is_near(value, 0.8));
+    alq_counts_free(counts);
+    alq_sparse_pauli_op_free(observable);
+}
+
+static void a_key_given_twice_or_without_a_count_is_refused(void) {
+    AlqCounts *counts = NULL;
+    const char *keys[] = {"0", "0"};
+    uint64_t values[] = {1, 2};
+
+    CHECK(alq_counts_from_list(keys, 2, values, 2, &counts) == ALQ_INVALID_INPUT);
+    CHECK(strcmp(alq_last_error_message(), "invalid input: the key '0' is given twice") == 0);
+    CHECK(alq_counts_from_list(keys, 2, values, 1, &counts) == ALQ_INVALID_INPUT);
+    CHECK(counts == NULL);
+}
+
 static void an_observable_on_other_qubits_is_refused(void) {
     AlqStatevector *statevector = get_state(BELL);
     AlqCounts *counts = count_shots("qubit[2] q; bit[2] c; c = measure q;");
@@ -186,6 +215,8 @@ int main(void) {
     what_is_no_observable_is_refused();
     the_qubits_of_a_bell_pair_agree_in_z_and_in_x();
     the_last_letter_is_qubit_0();
+    counts_from_elsewhere_have_an_expectation_value();
+    a_key_given_twice_or_without_a_count_is_refused();
     an_observable_on_other_qubits_is_refused();
     counts_say_nothing_of_an_x();
     counts_of_operations_have_no_expectation_value();

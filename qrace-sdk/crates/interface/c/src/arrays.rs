@@ -46,11 +46,11 @@ pub(crate) unsafe fn get_array<'a, T>(
 
 /// Each text with the number at its place, where a caller passes the two as arrays that go
 /// together. `names` are what the caller knows the arrays by.
-pub(crate) fn pair<'a>(
+pub(crate) fn pair<'a, T: Copy>(
     texts: &[&'a str],
-    numbers: &[f64],
+    numbers: &[T],
     names: [&str; 2],
-) -> Result<Vec<(&'a str, f64)>> {
+) -> Result<Vec<(&'a str, T)>> {
     if texts.len() != numbers.len() {
         let [texts_name, numbers_name] = names;
         let message = format!(

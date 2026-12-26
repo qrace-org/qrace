@@ -143,6 +143,14 @@ function convertQasm2(qasm) {
   }
 }
 
+function countsFromList(keys, values) {
+  try {
+    return new AlqCounts(addon.alqCountsFromList(keys, values));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function countsGet(counts, index) {
   try {
     return addon.alqCountsGet(unwrap(counts, AlqCounts, 'counts'), index);
@@ -852,6 +860,7 @@ module.exports = {
   AlqTarget,
   AlqTranspileOptions,
   convertQasm2,
+  countsFromList,
   countsGet,
   countsGetCount,
   draw,

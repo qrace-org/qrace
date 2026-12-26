@@ -273,6 +273,49 @@
       ]
     },
     {
+      "name": "alq_counts_from_list",
+      "docs": "Makes counts of keys from elsewhere, as those a device measured: `values[i]` is the count of\n`keys[i]`. They are drawn and asked of an observable as those of a simulation are.\n\nOn success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. Keys\nand values that are not as many are `ALQ_INVALID_INPUT`, and so is a key given twice.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "keys",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "key_count"
+            }
+          }
+        },
+        {
+          "name": "key_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "values",
+          "type": "u64",
+          "pass": {
+            "array": {
+              "length": "value_count"
+            }
+          }
+        },
+        {
+          "name": "value_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_counts_get",
       "docs": "Writes to `*entry` the key at `index`, from 0, and its count. The keys are in their order\nas text: `00` before `01`.",
       "is_long": false,
