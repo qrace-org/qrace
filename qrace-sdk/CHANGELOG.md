@@ -25,6 +25,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   relaxation by T1 and T2 during gates and delays, and readout errors. A simulation was exact only before.
 - `alqontrol`: a gate that only a `defcal` defines is refused in words that say so. It was refused as a gate
   with no name before.
+- `alqontrol`: `QuantumCircuit::evaluate` gives what a circuit's program comes to, and `place_error` places
+  a mistake in the text the circuit was read from. A caller evaluated the program itself before.
 - `alqontrol`: `QuantumCircuit::from_qasm_file` reads a program with the files it includes, and `alq` reads
   its file so, with a mistake in an included file told by its file, line and column. An `include` of a file
   other than `stdgates.inc` was refused before.
@@ -68,5 +70,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- `alqontrol`: a circuit refuses more than 65536 qubits or bits, and `QuantumCircuit::new` gives a result to
-  say so. A register of any size was taken before, and the count of qubits could wrap round.
+- `alqontrol`: a circuit refuses more than 65536 qubits or bits, `alqontrol_evaluator::MAX_REGISTER_MEMBERS`,
+  and `QuantumCircuit::new` gives a result to say so. A register of any size was taken before, and the count
+  of qubits could wrap round.
