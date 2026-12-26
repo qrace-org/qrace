@@ -97,14 +97,38 @@ fn classify_function(
         });
     }
     check_results_come_last(&parameters)?;
+    let returns = classify_return(function.returns.as_ref(), types)?;
+    check_value_is_the_only_result(&returns, &parameters)?;
     let is_long = (settings.long.iter()).any(|pattern| matches_pattern(pattern, &function.name));
     Ok(Function {
         name: function.name.clone(),
         docs: function.docs.clone(),
         is_long,
-        returns: classify_return(function.returns.as_ref(), types)?,
+        returns,
         parameters,
     })
+}
+
+/// A function gives its results by returning one value or by writing them, and a layer
+/// returns the one or the others: of both, it would drop what is written.
+fn check_value_is_the_only_result(returns: &Returns, parameters: &[Parameter]) -> Result<()> {
+    if !matches!(returns, Returns::Value(_)) {
+        return Ok(());
+    }
+    for parameter in parameters {
+        if is_result(&parameter.pass) {
+            return Err(Error::new(format!(
+                "`{}`: the function writes it and returns a value too: return a status, and \
+                 write the value as one more result",
+                parameter.name
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn is_result(pass: &Pass) -> bool {
+    matches!(pass, Pass::Out | Pass::OutArray { .. } | Pass::OutLength)
 }
 
 /// The ABI gives its results through its last parameters. A pointer that may be written and
@@ -112,11 +136,7 @@ fn classify_function(
 fn check_results_come_last(parameters: &[Parameter]) -> Result<()> {
     let mut last_result = None;
     for parameter in parameters {
-        let is_result = matches!(
-            parameter.pass,
-            Pass::Out | Pass::OutArray { .. } | Pass::OutLength
-        );
-        match (is_result, last_result) {
+        match (is_result(&parameter.pass), last_result) {
             (true, _) => last_result = Some(&parameter.name),
             (false, Some(result)) => {
                 return Err(Error::new(format!(

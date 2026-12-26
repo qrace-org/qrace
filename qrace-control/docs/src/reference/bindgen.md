@@ -119,7 +119,10 @@ than write a wrapper that may be wrong:
 - A pointer to `uint8_t` that nothing counts, which is a text or a buffer more often than one
   byte, until `values` lists it.
 - An array of texts, or an array the function gives, with no length.
-- A result with a parameter that is not a result after it.
+- A result with a parameter that is not a result after it, and a function that both returns a
+  value and writes a result: a layer returns the one or the others.
+- A function named `<prefix>version`, which is what every layer names the version of the source
+  it was generated from.
 - A handle nothing frees, or two functions that could. One that frees and returns a status is
   not one the layers can call when a handle is collected.
 - A text given away with no `<prefix>free_string`, or an ABI with no `<prefix>last_error_message`.

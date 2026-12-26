@@ -596,6 +596,38 @@ fn what_frees_a_handle_is_told_by_its_name_or_stated() {
 }
 
 #[test]
+fn a_function_that_returns_a_value_and_writes_a_result_is_refused() {
+    let message = get_message(classify_text(
+        r#"
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_count(scale: f64, mean: *mut f64) -> usize { todo!() }
+        "#,
+        "",
+    ));
+
+    assert!(
+        message.starts_with("src/lib.rs: abc_count: `mean`: the function writes it and returns"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_function_named_as_the_version_of_the_layers_is_refused() {
+    let message = get_message(classify_text(
+        r#"
+        #[unsafe(no_mangle)]
+        pub extern "C" fn abc_version() -> *const c_char { todo!() }
+        "#,
+        "",
+    ));
+
+    assert!(
+        message.starts_with("src/lib.rs: abc_version: every layer has a constant of this name"),
+        "{message}"
+    );
+}
+
+#[test]
 fn a_result_before_an_input_is_refused() {
     let message = get_message(classify_text(
         r#"

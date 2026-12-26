@@ -28,6 +28,9 @@ use crate::source::{Manifest, Source};
 
 /// What the name of a library ends with, which a wrapper's name leaves out.
 const LIBRARY_ENDING: &str = "_ffi";
+/// The name, after the prefix, that every layer gives the version of the source it was
+/// generated from.
+const VERSION_NAME: &str = "version";
 
 /// Classifies every function, struct, enum and handle of a crate's source.
 ///
@@ -39,6 +42,7 @@ pub fn classify(
     settings: &Settings,
 ) -> Result<Abi> {
     check_functions_start_with_prefix(source, prefix)?;
+    check_no_function_is_named_as_the_version(source, prefix)?;
     check_settings_name_what_exists(source, settings)?;
     let types = types::get_types(source);
 
@@ -77,6 +81,23 @@ fn check_functions_start_with_prefix(source: &Source, prefix: &str) -> Result<()
             return Err(Error::new(format!(
                 "{}: {}: its name does not start with `{prefix}`",
                 function.file, function.name
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// `<prefix>version` would have, in every layer, the name of the constant that is the
+/// version of the source the layer was generated from.
+fn check_no_function_is_named_as_the_version(source: &Source, prefix: &str) -> Result<()> {
+    let version_name = format!("{prefix}{VERSION_NAME}");
+    for function in &source.functions {
+        if function.name == version_name {
+            return Err(Error::new(format!(
+                "{}: {version_name}: every layer has a constant of this name, the version of \
+                 the source it was generated from, and the generator knows no function for the \
+                 version of the library that is loaded: name it otherwise until it does",
+                function.file
             )));
         }
     }

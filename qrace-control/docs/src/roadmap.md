@@ -52,8 +52,9 @@ language is meant to call.
 - Run the tests of the three low layers in CI, in the toolchain image. They are run by hand, and on
   linux/arm64 only: the image builds for linux/amd64 too, and no test has run in it there.
 - Run the JavaScript layer on Bun and on Deno, which load Node-API addons. Neither is in the image.
-- Give each C ABI a function that returns its version. A low layer has the version of the source it was
-  generated from as a constant, and cannot tell that it was given another library.
+- A way to ask the loaded library its version, in the generator and the C ABIs together. A low layer has
+  the version of the source it was generated from as a constant, and cannot tell that it was given another
+  library; the generator refuses a function named `<prefix>version`, whose name the constant has.
 - Declare a parameter that takes an enum's value as that enum in the C ABI, where it is a `uint32_t` today,
   as the gate of `rfq_operation_gate` is: the layers then take the enum and not a number.
 - Generate the low layer of C++, R, Dart, Swift and Ruby, whose toolchains the image has.
