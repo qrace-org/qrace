@@ -101,9 +101,24 @@ javascript = "../errors.js#AbcError"
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 | `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. `index` above is one number that may be left out, beside `num_bins`. |
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
-| `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. It has a constructor of the status, message, line, column and detail, in this order, and says what kind each status is in its own words. In JavaScript it is the module that `index.js` loads, a `#` and the class. |
+| `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. See [the error of a wrapper](#the-error-of-a-wrapper). |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
+
+### The error of a wrapper
+
+A failure is thrown as `<Prefix>Exception`, or `<Prefix>Error` in JavaScript, unless `errors` names a class of
+the wrapper: one that says what kind of failure it is in the wrapper's own words. The layer then has none of its
+own. The class is made of five values, in this order:
+
+| Language | Constructor |
+| --- | --- |
+| C# | `(<Status> kind, string message, uint line, uint column, string? detail)`, which may be `internal` |
+| Java | `(<Status> kind, String message, long line, long column, String detail)`, `public`, with a detail that may be null |
+| JavaScript | `(kind: number, message: string, line: number, column: number, detail: string \| null)` |
+
+In JavaScript, `errors` names the module, a `#` and the class. `index.js` loads the module with `require`, from
+where `index.js` is, and does not export the class.
 
 ## What it refuses
 

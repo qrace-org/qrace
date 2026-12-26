@@ -42,6 +42,9 @@ const LIBRARY_ROOT: &str = "\
 mod generated;
 ";
 
+/// What `index.js` calls the class of the wrapper that a failure is thrown as.
+const WRAPPER_ERROR: &str = "WrapperError";
+
 /// The names the files of the layer share, with the ABI they are written from: `'a` is how
 /// long the ABI is there, which is longer than this.
 pub struct Context<'a> {
@@ -50,10 +53,11 @@ pub struct Context<'a> {
     pub prefix: String,
     /// The environment variable that names the addon's file: `RFQONTROL_ADDON`.
     pub addon_variable: String,
-    /// The class a failure is thrown as: `RfqError`, or that of the wrapper.
+    /// What `index.js` calls the class a failure is thrown as: `RfqError`, the layer's own, or
+    /// `WrapperError` whatever the wrapper calls its class, so that it hides no other name.
     pub error: String,
-    /// The module the class is loaded from, if it is the wrapper's.
-    pub error_module: Option<String>,
+    /// The module and the name of the wrapper's own class for failures, if it has one.
+    pub wrapper_error: Option<(&'a str, &'a str)>,
 }
 
 /// The files of the layer for JavaScript and TypeScript: the crate of the addon, `index.js`
@@ -61,16 +65,17 @@ pub struct Context<'a> {
 pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
     let prefix = to_pascal_case(&get_prefix_words(abi));
     let words = split_words(&abi.name);
-    let (error_module, error) = match split_error_class(abi) {
-        Some((module, class_name)) => (Some(module.to_owned()), class_name.to_owned()),
-        None => (None, format!("{prefix}Error")),
+    let wrapper_error = split_error_class(abi);
+    let error = match wrapper_error {
+        Some(_) => WRAPPER_ERROR.to_owned(),
+        None => format!("{prefix}Error"),
     };
     let context = Context {
         abi,
         prefix: prefix.clone(),
         addon_variable: format!("{}_ADDON", to_upper_snake_case(&words)),
         error,
-        error_module,
+        wrapper_error,
     };
     let own_names = [
         context.error.clone(),

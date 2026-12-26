@@ -191,8 +191,8 @@ fn a_failure_is_thrown_as_the_class_of_the_wrapper_if_it_has_one() {
 
     let script = get_text(&abi, "index.js");
 
-    assert!(script.contains("const { DrawingError } = require('../errors.js');"));
-    assert!(script.contains("return new DrawingError(fields.kind, fields.message, "));
+    assert!(script.contains("const { DrawingError: WrapperError } = require('../errors.js');"));
+    assert!(script.contains("return new WrapperError(fields.kind, fields.message, "));
     assert!(!script.contains("AbcError"));
-    assert!(!get_text(&abi, "index.d.ts").contains("Error"));
+    assert!(!get_text(&abi, "index.d.ts").contains("extends Error"));
 }

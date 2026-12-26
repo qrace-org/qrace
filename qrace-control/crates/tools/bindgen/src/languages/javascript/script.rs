@@ -60,9 +60,9 @@ fn write_runtime(code: &mut Code, context: &Context) {
 /// The class of a failure: loaded from the wrapper, or else one of the layer's own.
 fn write_error(code: &mut Code, context: &Context, exports: &mut Vec<String>) {
     code.line("");
-    if let Some(module) = &context.error_module {
+    if let Some((module, class_name)) = &context.wrapper_error {
         code.line(&format!(
-            "const {{ {} }} = require('{module}');",
+            "const {{ {class_name}: {} }} = require('{module}');",
             context.error
         ));
         return;
@@ -190,7 +190,7 @@ pub fn write_declarations(context: &Context) -> String {
     let abi = context.abi;
     let mut code = Code::new(INDENT);
     declare_constants(&mut code, abi);
-    if context.error_module.is_none() {
+    if context.wrapper_error.is_none() {
         declare_error(&mut code, context);
     }
     declare_handle_base(&mut code, &context.prefix);
