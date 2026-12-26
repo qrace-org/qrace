@@ -15,8 +15,9 @@
 use std::f64::consts::{PI, TAU};
 
 use alqontrol::{
-    Complex64, ErrorKind, QuantumCircuit, get_statevector, grover_operator, grover_oracle,
-    optimal_num_iterations, phase_estimation, qft,
+    Complex64, Entanglement, ErrorKind, QuantumCircuit, SparsePauliOp, efficient_su2,
+    get_statevector, grover_operator, grover_oracle, optimal_num_iterations, phase_estimation,
+    qaoa_ansatz, qft, real_amplitudes,
 };
 
 /// A circuit that leaves its qubits as the number `value`, qubit 0 its lowest bit.
@@ -222,4 +223,157 @@ fn a_search_that_makes_no_sense_is_refused() {
     }
     let refusal = optimal_num_iterations(1, 200).unwrap_err();
     assert_eq!(refusal.kind, ErrorKind::Unsupported);
+}
+
+/// The circuit with a value for each parameter, no two the same.
+fn give_values(circuit: &QuantumCircuit) -> (QuantumCircuit, Vec<f64>) {
+    let names = circuit.parameters();
+    let values: Vec<f64> = (0..names.len())
+        .map(|index| 0.3 + 0.7 * index as f64)
+        .collect();
+    let pairs: Vec<(&str, f64)> = names
+        .iter()
+        .map(String::as_str)
+        .zip(values.iter().copied())
+        .collect();
+    (circuit.assign_parameters(&pairs).unwrap(), values)
+}
+
+/// Adds a gate of one name to each qubit, each with an angle of its own.
+fn add_layer(circuit: &mut QuantumCircuit, gate: &str, angles: &[f64]) {
+    for (qubit, angle) in angles.iter().enumerate() {
+        circuit.append(gate, &[*angle], &[qubit]).unwrap();
+    }
+}
+
+#[test]
+fn an_ansatz_is_layers_of_turns_with_the_qubits_tied_between_them() {
+    let ansatz = efficient_su2(3, Entanglement::ReverseLinear, 1).unwrap();
+    let mut expected = QuantumCircuit::new(3, 0).unwrap();
+    let (bound, values) = give_values(&ansatz);
+    add_layer(&mut expected, "ry", &values[0..3]);
+    add_layer(&mut expected, "rz", &values[3..6]);
+    expected.cx(1, 2).unwrap();
+    expected.cx(0, 1).unwrap();
+    add_layer(&mut expected, "ry", &values[6..9]);
+    add_layer(&mut expected, "rz", &values[9..12]);
+
+    assert_eq!(ansatz.parameters()[..2], ["theta_0", "theta_1"]);
+    assert_eq!(
+        bound.evaluate().unwrap().instructions,
+        expected.evaluate().unwrap().instructions
+    );
+}
+
+#[test]
+fn real_amplitudes_are_real_and_tied_from_the_last_pair_they_are_as_tied_in_full() {
+    let get_amplitudes = |entanglement| {
+        let ansatz = real_amplitudes(4, entanglement, 2).unwrap();
+        assert_eq!(ansatz.parameters().len(), 12);
+        get_statevector(&give_values(&ansatz).0)
+            .unwrap()
+            .into_amplitudes()
+    };
+
+    let full = get_amplitudes(Entanglement::Full);
+    let reverse = get_amplitudes(Entanglement::ReverseLinear);
+
+    for (first, second) in full.iter().zip(&reverse) {
+        assert!(first.im.abs() < 1e-12);
+        assert!((first - second).norm() < 1e-12);
+    }
+}
+
+#[test]
+fn a_ring_of_two_qubits_is_one_pair() {
+    let get_ties = |num_qubits| {
+        let ansatz = real_amplitudes(num_qubits, Entanglement::Circular, 1).unwrap();
+        let ops = give_values(&ansatz).0.count_ops().unwrap();
+        ops.get("cx").copied().unwrap_or(0)
+    };
+
+    assert_eq!([get_ties(1), get_ties(2), get_ties(3)], [0, 1, 3]);
+}
+
+/// What a Pauli string, qubit 0 last, makes of a state.
+fn apply_pauli(label: &str, state: &[Complex64]) -> Vec<Complex64> {
+    let mut applied = vec![Complex64::ZERO; state.len()];
+    for (value, amplitude) in state.iter().enumerate() {
+        let mut target = value;
+        let mut factor = Complex64::ONE;
+        for (qubit, letter) in label.chars().rev().enumerate() {
+            let sign = if value >> qubit & 1 == 1 { -1.0 } else { 1.0 };
+            match letter {
+                'X' => target ^= 1 << qubit,
+                'Y' => {
+                    target ^= 1 << qubit;
+                    factor *= Complex64::I * sign;
+                }
+                'Z' => factor *= sign,
+                _ => {}
+            }
+        }
+        applied[target] += factor * amplitude;
+    }
+    applied
+}
+
+/// `e^(-i·angle·P)` on a state, which is `cos(angle) - i·sin(angle)·P`.
+fn evolve(label: &str, angle: f64, state: &[Complex64]) -> Vec<Complex64> {
+    let applied = apply_pauli(label, state);
+    let mix = |(before, after): (&Complex64, &Complex64)| {
+        before * angle.cos() - Complex64::I * after * angle.sin()
+    };
+    state.iter().zip(&applied).map(mix).collect()
+}
+
+#[test]
+fn a_qaoa_ansatz_evolves_under_its_cost_and_its_mixer_in_turn() {
+    let terms = [
+        ("ZZI", 1.0),
+        ("IZZ", -0.5),
+        ("XIY", 0.25),
+        ("YXZ", 1e-3),
+        ("III", 2.0),
+        ("IZI", -1.5),
+    ];
+    let cost = SparsePauliOp::from_list(&terms).unwrap();
+    let ansatz = qaoa_ansatz(&cost, 2).unwrap();
+    assert_eq!(
+        ansatz.parameters(),
+        ["beta_0", "beta_1", "gamma_0", "gamma_1"]
+    );
+    let (bound, values) = give_values(&ansatz);
+
+    let state = get_statevector(&bound).unwrap().into_amplitudes();
+
+    let mut expected = vec![Complex64::from(1.0 / 8_f64.sqrt()); 8];
+    for layer in 0..2 {
+        for (label, coefficient) in terms {
+            expected = evolve(label, values[2 + layer] * coefficient, &expected);
+        }
+        for label in ["IIX", "IXI", "XII"] {
+            expected = evolve(label, values[layer], &expected);
+        }
+    }
+    for (amplitude, expected) in state.iter().zip(&expected) {
+        assert!((amplitude - expected).norm() < 1e-12);
+    }
+}
+
+#[test]
+fn an_ansatz_on_no_qubit_or_with_too_many_gates_is_refused() {
+    let cost = SparsePauliOp::from_list(&[("ZZ", 1.0)]).unwrap();
+    let get_kind = |ansatz: alqontrol::Result<QuantumCircuit>| ansatz.unwrap_err().kind;
+
+    let none = real_amplitudes(0, Entanglement::Linear, 1);
+    assert_eq!(get_kind(none), ErrorKind::InvalidInput);
+    for refused in [
+        real_amplitudes(2, Entanglement::Linear, usize::MAX),
+        efficient_su2(50_000, Entanglement::Full, 1),
+        real_amplitudes(usize::MAX, Entanglement::Linear, 0),
+        qaoa_ansatz(&cost, usize::MAX),
+    ] {
+        assert_eq!(get_kind(refused), ErrorKind::Unsupported);
+    }
 }

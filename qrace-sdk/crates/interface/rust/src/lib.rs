@@ -34,7 +34,8 @@
 use std::collections::BTreeMap;
 
 pub use alqontrol_algorithms::{
-    grover_operator, grover_oracle, optimal_num_iterations, phase_estimation, qft,
+    Entanglement, efficient_su2, grover_operator, grover_oracle, optimal_num_iterations,
+    phase_estimation, qft, real_amplitudes,
 };
 pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2};
 pub use alqontrol_diagram::{DrawOptions, HistogramOptions, SvgOptions, Theme, draw_histogram_svg};
@@ -89,6 +90,15 @@ pub fn get_counts_of_shots(
 ) -> Result<Counts> {
     let evaluation = circuit.evaluate()?;
     alqontrol_simulator::get_counts_of_shots(&evaluation, measured)
+}
+
+/// The ansatz of QAOA for a cost to make the least: every value alike, and then `reps` times the
+/// evolution under the cost, `e^(-i·gamma·C)`, and an `rx(2·beta)` on each qubit.
+///
+/// Its parameters are `beta_0`, `beta_1` and on, and then `gamma_0` and on. The strings of a
+/// cost that do not commute are done one after the other.
+pub fn qaoa_ansatz(cost_operator: &SparsePauliOp, reps: usize) -> Result<QuantumCircuit> {
+    alqontrol_algorithms::qaoa_ansatz(&cost_operator.to_list(), reps)
 }
 
 /// The state a circuit leaves, with exact gates: its amplitudes, how likely each value of the

@@ -21,10 +21,12 @@
 //! # Ok::<(), rfqontrol_error::Error>(())
 //! ```
 
+mod ansatz;
 mod fourier;
 mod grover;
 mod phase;
 
+pub use ansatz::{Entanglement, efficient_su2, qaoa_ansatz, real_amplitudes};
 pub use fourier::qft;
 pub use grover::{grover_operator, grover_oracle, optimal_num_iterations};
 pub use phase::phase_estimation;

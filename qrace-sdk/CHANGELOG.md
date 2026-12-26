@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `real_amplitudes`, `efficient_su2` and `qaoa_ansatz` give the circuits that VQE and QAOA vary, with
+  their angles as parameters. Each was written gate by gate, or as OpenQASM, before.
 - `alqontrol`: `grover_oracle`, `grover_operator` and `optimal_num_iterations` give the circuits of Grover's search
   and how often to repeat them. Each was written gate by gate before.
 - `alqontrol`: `qft` and `phase_estimation` give the circuits of the Fourier transform and of phase estimation. Each

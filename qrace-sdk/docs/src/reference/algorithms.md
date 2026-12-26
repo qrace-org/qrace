@@ -9,6 +9,8 @@ gives is a circuit as any other: `compose` puts it into yours, and `inverse`, `c
 | `phase_estimation(num_evaluation_qubits, unitary)` | How far a circuit turns the phase of a state |
 | `grover_oracle(marked_states)` | What marks the values a search looks for |
 | `grover_operator(oracle, state_preparation)` | One step of Grover's search |
+| `real_amplitudes(num_qubits, entanglement, reps)`, `efficient_su2(…)` | An ansatz for VQE |
+| `qaoa_ansatz(cost_operator, reps)` | The ansatz of QAOA |
 
 Numbers are read as everywhere in alqontrol: qubit 0 is the lowest bit.
 
@@ -99,3 +101,43 @@ assert!(counts["10110"] > 950); // of 1,024
 - **More steps are not better.** Each turns the state on by the same angle, past the marked values if it is done too
   often. `optimal_num_iterations(num_solutions, num_qubits)` is the number that comes nearest.
 - **The step has the sign of the textbook**, so `phase_estimation` of it counts how many values are marked.
+
+## Ansatzes: VQE and QAOA
+
+VQE and QAOA vary the angles of a circuit until an operator is expected to measure the least. The circuit is an
+ansatz, and its angles are [parameters](circuit.md#parameters): `assign_parameters` gives them values.
+
+```rust
+use std::f64::consts::PI;
+
+use alqontrol::{SparsePauliOp, get_statevector, qaoa_ansatz};
+
+// Four nodes in a ring, cut in two so that the most edges are between the halves: each edge
+// that is cut gives -1, and each that is not gives 1.
+let cost = SparsePauliOp::from_list(&[("IIZZ", 1.0), ("IZZI", 1.0), ("ZZII", 1.0), ("ZIIZ", 1.0)])?;
+
+let ansatz = qaoa_ansatz(&cost, 1)?;
+assert_eq!(ansatz.parameters(), ["beta_0", "gamma_0"]);
+
+let circuit = ansatz.assign_parameters(&[("beta_0", 3.0 * PI / 8.0), ("gamma_0", PI / 8.0)])?;
+let expected = get_statevector(&circuit)?.expectation_value(&cost)?;
+assert!((expected + 2.0).abs() < 1e-9); // 3 of the 4 edges are cut on average
+```
+
+| Ansatz | Gates | Parameters |
+|---|---|---|
+| `real_amplitudes` | A layer of `ry`, and then `reps` times a layer of `cx` and one of `ry` | `theta_0` and on, `reps + 1` a qubit |
+| `efficient_su2` | The same, with an `rz` after each `ry` | `theta_0` and on, `2 * (reps + 1)` a qubit |
+| `qaoa_ansatz` | An `h` on each qubit, and then `reps` times `e^(-i·gamma·C)` and `rx(2·beta)` on each | `beta_0` and on, then `gamma_0` and on, `reps` of each |
+
+`entanglement` says which qubits a layer of `cx` ties:
+
+| | |
+|---|---|
+| `Entanglement::ReverseLinear` | Each qubit with the next, the last pair first. It gives what `Full` gives, with fewer gates, and is the default |
+| `Entanglement::Linear` | Each qubit with the next, the first pair first |
+| `Entanglement::Circular` | The last qubit with the first, and then as `Linear` |
+| `Entanglement::Full` | Each qubit with every one after it |
+
+A cost whose Pauli strings do not commute is done string by string, in their order. An ansatz of more than
+100,000 gates is `Unsupported`.
