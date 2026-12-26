@@ -1,0 +1,111 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What a device measured, bit by bit, as counts.
+
+use std::collections::BTreeMap;
+use std::ffi::c_char;
+
+use crate::arrays::get_array;
+use crate::circuit::AlqQuantumCircuit;
+use crate::counts::AlqCounts;
+use crate::error::{AlqStatus, run};
+use crate::handles::{free, get, get_mut, put};
+use crate::text::get_text;
+
+/// What each bit of a circuit was measured as in every shot, by the name of the bit.
+pub struct AlqMeasuredBits(BTreeMap<String, Vec<f64>>);
+
+/// Makes measured bits with no bit in them.
+///
+/// On success `*measured` is a handle to free with `alq_measured_bits_free`; on failure it
+/// is null.
+///
+/// # Safety
+///
+/// `measured` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_measured_bits_new(measured: *mut *mut AlqMeasuredBits) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(measured, "measured", || {
+            Ok(AlqMeasuredBits(BTreeMap::new()))
+        })
+    }
+}
+
+/// Sets what a bit was measured as: under its name, `c[0]`, a 0 or a 1 for every measurement into it,
+/// shot by shot, as rfqontrol gives it. The bits take a copy.
+///
+/// # Safety
+///
+/// `measured` must be a handle of measured bits that nothing else is using, `name` zero-terminated
+/// text, and `values` must point to `value_count` numbers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_measured_bits_set(
+    measured: *mut AlqMeasuredBits,
+    name: *const c_char,
+    values: *const f64,
+    value_count: usize,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let bits = unsafe { get_mut(measured, "measured") }?;
+        // SAFETY: as the caller guarantees.
+        let name = unsafe { get_text(name, "name") }?;
+        // SAFETY: as the caller guarantees.
+        let values = unsafe { get_array(values, value_count, "values") }?;
+        bits.0.insert(name.to_owned(), values.to_vec());
+        Ok(())
+    })
+}
+
+/// Counts what the bits of a circuit were at the end of each shot, under the keys a simulation counts
+/// them under. The circuit is the one that ran: that of a fitted circuit.
+///
+/// On success `*counts` is a handle to free with `alq_counts_free`; on failure it
+/// is null. A bit that is measured into and has no values, or not as many as the others, is
+/// `ALQ_INVALID_INPUT`.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit, `measured` one of measured bits, and `counts` must point
+/// to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_get_counts_of_shots(
+    circuit: *const AlqQuantumCircuit,
+    measured: *const AlqMeasuredBits,
+    counts: *mut *mut AlqCounts,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(counts, "counts", || {
+            let handle = get(circuit, "circuit")?;
+            let measured = get(measured, "measured")?;
+            AlqCounts::new(alqontrol::get_counts_of_shots(
+                &handle.circuit,
+                &measured.0,
+            )?)
+        })
+    }
+}
+
+/// Frees measured bits. Passing null does nothing.
+///
+/// # Safety
+///
+/// `measured` must be null or a handle of measured bits that was not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_measured_bits_free(measured: *mut AlqMeasuredBits) {
+    // SAFETY: as the caller guarantees.
+    unsafe { free(measured) }
+}

@@ -76,8 +76,14 @@ typedef struct AlqCounts AlqCounts;
 // function, and a caller of the ones there are is not changed.
 typedef struct AlqDrawOptions AlqDrawOptions;
 
+// A circuit fitted to a device, and where its qubits are.
+typedef struct AlqFittedCircuit AlqFittedCircuit;
+
 // How counts are drawn as SVG. Each option is set by a function of its own.
 typedef struct AlqHistogramOptions AlqHistogramOptions;
+
+// What each bit of a circuit was measured as in every shot, by the name of the bit.
+typedef struct AlqMeasuredBits AlqMeasuredBits;
 
 // How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
 // own.
@@ -112,6 +118,12 @@ typedef struct AlqStatevector AlqStatevector;
 // How a circuit is drawn as SVG. Each option is set by a function of its own.
 typedef struct AlqSvgOptions AlqSvgOptions;
 
+// A device, as the transpiler sees it.
+typedef struct AlqTarget AlqTarget;
+
+// How a circuit is fitted to a device. Each option is set by a function of its own.
+typedef struct AlqTranspileOptions AlqTranspileOptions;
+
 // One key and its count: a value of the bits and how many shots measured it, or the name of
 // an operation and how many of it a circuit has.
 typedef struct AlqCount {
@@ -144,6 +156,12 @@ typedef struct AlqComplex {
   double re;
   double im;
 } AlqComplex;
+
+// Two qubits of a device that a gate can be on, whichever is the first.
+typedef struct AlqCoupling {
+  size_t qubit1;
+  size_t qubit2;
+} AlqCoupling;
 
 #ifdef __cplusplus
 extern "C" {
@@ -278,6 +296,59 @@ AlqStatus alq_quantum_circuit_to_qasm(const struct AlqQuantumCircuit *circuit, c
 // circuit must be null or a handle of a circuit that was not freed before.
 void alq_quantum_circuit_free(struct AlqQuantumCircuit *circuit);
 
+// Makes a circuit with another after it: qubit n of other is qubits[n] of circuit, and bit
+// n is clbits[n]. With no qubits given they are the first of circuit, and so with the bits.
+//
+// circuit keeps its program and its parameters. other is written as the instructions it comes
+// to, so its parameters need values. On success *composed is a handle to free with alq_quantum_circuit_free; on failure it
+// is null.
+//
+// circuit and other must be handles of circuits, qubits must point to qubit_count numbers
+// and clbits to clbit_count, and composed to memory a pointer can be written to.
+AlqStatus alq_quantum_circuit_compose(const struct AlqQuantumCircuit *circuit,
+                                      const struct AlqQuantumCircuit *other,
+                                      const size_t *qubits,
+                                      size_t qubit_count,
+                                      const size_t *clbits,
+                                      size_t clbit_count,
+                                      struct AlqQuantumCircuit **composed);
+
+// Makes the circuit that undoes another: the inverse of each gate, the last first. A circuit that
+// measures, resets or sets a bit is ALQ_INVALID_INPUT.
+//
+// On success *inverse is a handle to free with alq_quantum_circuit_free; on failure it
+// is null.
+//
+// circuit must be a handle of a circuit, and inverse must point to memory a pointer can be
+// written to.
+AlqStatus alq_quantum_circuit_inverse(const struct AlqQuantumCircuit *circuit,
+                                      struct AlqQuantumCircuit **inverse);
+
+// Makes the circuit that does what another does where num_ctrl_qubits more qubits are all 1. They
+// are its first qubits, in a register control. A circuit that measures, resets or sets a bit is
+// ALQ_INVALID_INPUT.
+//
+// On success *controlled is a handle to free with alq_quantum_circuit_free; on failure it
+// is null.
+//
+// circuit must be a handle of a circuit, and controlled must point to memory a pointer can be
+// written to.
+AlqStatus alq_quantum_circuit_control(const struct AlqQuantumCircuit *circuit,
+                                      size_t num_ctrl_qubits,
+                                      struct AlqQuantumCircuit **controlled);
+
+// Makes the circuit that does another exponent times, or its inverse if that is below 0. One of
+// more than 1,000,000 instructions is ALQ_UNSUPPORTED.
+//
+// On success *power is a handle to free with alq_quantum_circuit_free; on failure it
+// is null.
+//
+// circuit must be a handle of a circuit, and power must point to memory a pointer can be
+// written to.
+AlqStatus alq_quantum_circuit_power(const struct AlqQuantumCircuit *circuit,
+                                    int32_t exponent,
+                                    struct AlqQuantumCircuit **power);
+
 // Writes to *count how many keys the counts have: how many values of the bits were
 // measured, or how many operations of different names a circuit has.
 //
@@ -342,6 +413,42 @@ uint32_t alq_last_error_line(void);
 // The column of the program that the last failure on the calling thread is at, from 1 and in
 // characters, or 0 as alq_last_error_line is.
 uint32_t alq_last_error_column(void);
+
+// Makes measured bits with no bit in them.
+//
+// On success *measured is a handle to free with alq_measured_bits_free; on failure it
+// is null.
+//
+// measured must point to memory a pointer can be written to.
+AlqStatus alq_measured_bits_new(struct AlqMeasuredBits **measured);
+
+// Sets what a bit was measured as: under its name, c[0], a 0 or a 1 for every measurement into it,
+// shot by shot, as rfqontrol gives it. The bits take a copy.
+//
+// measured must be a handle of measured bits that nothing else is using, name zero-terminated
+// text, and values must point to value_count numbers.
+AlqStatus alq_measured_bits_set(struct AlqMeasuredBits *measured,
+                                const char *name,
+                                const double *values,
+                                size_t value_count);
+
+// Counts what the bits of a circuit were at the end of each shot, under the keys a simulation counts
+// them under. The circuit is the one that ran: that of a fitted circuit.
+//
+// On success *counts is a handle to free with alq_counts_free; on failure it
+// is null. A bit that is measured into and has no values, or not as many as the others, is
+// ALQ_INVALID_INPUT.
+//
+// circuit must be a handle of a circuit, measured one of measured bits, and counts must point
+// to memory a pointer can be written to.
+AlqStatus alq_get_counts_of_shots(const struct AlqQuantumCircuit *circuit,
+                                  const struct AlqMeasuredBits *measured,
+                                  struct AlqCounts **counts);
+
+// Frees measured bits. Passing null does nothing.
+//
+// measured must be null or a handle of measured bits that was not freed before.
+void alq_measured_bits_free(struct AlqMeasuredBits *measured);
 
 // Makes a noise model without noise, to set the noise of.
 //
@@ -795,12 +902,151 @@ AlqStatus alq_draw_histogram_svg(const struct AlqCounts *counts,
 // options must be null or a handle of histogram options that was not freed before.
 void alq_histogram_options_free(struct AlqHistogramOptions *options);
 
+// Makes a device of num_qubits qubits, counted from 0, with these couplings and gates. A gate has
+// its name in stdgates.inc, or is U.
+//
+// On success *target is a handle to free with alq_target_free; on failure it
+// is null.
+//
+// couplings must point to coupling_count couplings, basis_gates to basis_gate_count pointers
+// to zero-terminated text, and target to memory a pointer can be written to.
+AlqStatus alq_target_new(size_t num_qubits,
+                         const struct AlqCoupling *couplings,
+                         size_t coupling_count,
+                         const char *const *basis_gates,
+                         size_t basis_gate_count,
+                         struct AlqTarget **target);
+
+// Makes the device a device configuration of rfqontrol describes, from the text of its JSON or YAML
+// file. Qubits and couplings that are not calibrated are left out.
+//
+// On success *target is a handle to free with alq_target_free; on failure it
+// is null.
+//
+// text must be zero-terminated text, and target must point to memory a pointer can be written
+// to.
+AlqStatus alq_target_from_device_config(const char *text, struct AlqTarget **target);
+
+// Writes to *qubits the numbers of the device's qubits, and to *qubit_count how many there are.
+// The array is the target's, and valid until the target is freed. On a failure neither is
+// written.
+//
+// target must be a handle of a target, and qubits and qubit_count must point to memory a
+// pointer and a size_t can be written to.
+AlqStatus alq_target_get_qubits(const struct AlqTarget *target,
+                                const size_t **qubits,
+                                size_t *qubit_count);
+
+// Writes to *count how many couplings the device has.
+//
+// target must be a handle of a target, and count must point to memory a size_t can be written
+// to.
+AlqStatus alq_target_get_coupling_count(const struct AlqTarget *target, size_t *count);
+
+// Writes to *coupling the coupling at an index.
+//
+// target must be a handle of a target, and coupling must point to memory an AlqCoupling can be
+// written to.
+AlqStatus alq_target_get_coupling(const struct AlqTarget *target,
+                                  size_t index,
+                                  struct AlqCoupling *coupling);
+
+// Frees a target. Passing null does nothing.
+//
+// target must be null or a handle of a target that was not freed before.
+void alq_target_free(struct AlqTarget *target);
+
 // Frees text this library gave through a char ** argument. Passing null does nothing. A
 // name given through a const char ** is not freed: it belongs to the handle it is of.
 //
 // text must be null or text this library gave through a char ** argument, and not freed
 // before.
 void alq_free_string(char *text);
+
+// Makes the options a circuit is fitted with unless told otherwise: optimization level 2, a layout
+// that is chosen, and a reset of the qubits it uses at its start.
+//
+// On success *options is a handle to free with alq_transpile_options_free; on failure it
+// is null.
+//
+// options must point to memory a pointer can be written to.
+AlqStatus alq_transpile_options_new(struct AlqTranspileOptions **options);
+
+// Sets how much is done to make the circuit short, from 0 to 3. alq_transpile refuses another
+// level.
+//
+// options must be a handle of transpile options that nothing else is using.
+AlqStatus alq_transpile_options_set_optimization_level(struct AlqTranspileOptions *options,
+                                                       uint8_t level);
+
+// Sets the qubit of the device that each qubit of the circuit starts on. The options take a copy.
+//
+// options must be a handle of transpile options that nothing else is using, and
+// qubits must point to qubit_count numbers.
+AlqStatus alq_transpile_options_set_initial_layout(struct AlqTranspileOptions *options,
+                                                   const size_t *qubits,
+                                                   size_t qubit_count);
+
+// Sets whether the circuit starts by resetting the qubits it uses. A device starts a shot with them
+// as its last one left them.
+//
+// options must be a handle of transpile options that nothing else is using.
+AlqStatus alq_transpile_options_set_should_reset_qubits(struct AlqTranspileOptions *options,
+                                                        bool should_reset_qubits);
+
+// Frees transpile options. Passing null does nothing.
+//
+// options must be null or a handle of transpile options that was not freed before.
+void alq_transpile_options_free(struct AlqTranspileOptions *options);
+
+// Fits a circuit to a device: gives one that does the same, but for a phase of the whole state, with
+// the gates of the device only, on qubits it couples.
+//
+// options is null, or how it is fitted. On success *fitted is a handle to free with alq_fitted_circuit_free; on failure it
+// is null. A circuit whose gates depend on what it measures is ALQ_UNSUPPORTED, and
+// one the device has no room for is ALQ_INVALID_INPUT.
+//
+// circuit must be a handle of a circuit, target one of a target, options null or a handle of
+// transpile options, and fitted must point to memory a pointer can be written to.
+AlqStatus alq_transpile(const struct AlqQuantumCircuit *circuit,
+                        const struct AlqTarget *target,
+                        const struct AlqTranspileOptions *options,
+                        struct AlqFittedCircuit **fitted);
+
+// Gives the circuit on the qubits of the device, which it names as hardware qubits: $3.
+//
+// On success *circuit is a handle to free with alq_quantum_circuit_free; on failure it
+// is null. It may outlive the fitted circuit.
+//
+// fitted must be a handle of a fitted circuit, and circuit must point to memory a pointer can be
+// written to.
+AlqStatus alq_fitted_circuit_get_circuit(const struct AlqFittedCircuit *fitted,
+                                         struct AlqQuantumCircuit **circuit);
+
+// Writes to *qubits the qubit of the device that each qubit of the circuit starts on, and to
+// *qubit_count how many there are. The array is the fitted circuit's, and valid until it is
+// freed. On a failure neither is written.
+//
+// fitted must be a handle of a fitted circuit, and qubits and qubit_count must point to memory
+// a pointer and a size_t can be written to.
+AlqStatus alq_fitted_circuit_get_initial_layout(const struct AlqFittedCircuit *fitted,
+                                                const size_t **qubits,
+                                                size_t *qubit_count);
+
+// Writes to *qubits the qubit of the device that each qubit of the circuit is on at the end, and to
+// *qubit_count how many there are. The array is the fitted circuit's, and valid until it is
+// freed. On a failure neither is written.
+//
+// fitted must be a handle of a fitted circuit, and qubits and qubit_count must point to memory
+// a pointer and a size_t can be written to.
+AlqStatus alq_fitted_circuit_get_final_layout(const struct AlqFittedCircuit *fitted,
+                                              const size_t **qubits,
+                                              size_t *qubit_count);
+
+// Frees a fitted circuit. Passing null does nothing.
+//
+// fitted must be null or a handle of a fitted circuit that was not freed before.
+void alq_fitted_circuit_free(struct AlqFittedCircuit *fitted);
 
 #ifdef __cplusplus
 }  // extern "C"

@@ -141,6 +141,8 @@ reads both libraries.
 | `alq_quantum_circuit_get_creg_count(circuit, &count)`, `alq_quantum_circuit_get_creg(circuit, index, &creg)` | The classical registers, in the order of their bits. |
 | `alq_quantum_circuit_get_parameter_count(circuit, &count)`, `alq_quantum_circuit_get_parameter(circuit, index, &name)` | The [parameters](./circuit.md#parameters) of the circuit, the inputs of its program that have no value yet, by name, in the order they are declared. |
 | `alq_quantum_circuit_assign_parameters(circuit, names, name_count, values, value_count, &assigned)` | A new circuit with these parameters given values, `values[i]` for `names[i]`. The others stay parameters. |
+| `alq_quantum_circuit_compose(circuit, other, qubits, qubit_count, clbits, clbit_count, &composed)` | A new circuit with `other` [after](./circuit.md#circuits-of-circuits) `circuit`, on these of its qubits and bits, or on the first of them if there are none. |
+| `alq_quantum_circuit_inverse(circuit, &inverse)`, `alq_quantum_circuit_control(circuit, num_ctrl_qubits, &controlled)`, `alq_quantum_circuit_power(circuit, exponent, &power)` | A new circuit that undoes this one, does it where more qubits are 1, or does it a number of times. |
 | `alq_quantum_circuit_to_qasm(circuit, &qasm)` | The circuit as the text of an OpenQASM 3 program. |
 | `alq_quantum_circuit_free(circuit)` | Frees a circuit. |
 | `alq_draw(circuit, options, &drawing)` | The circuit [drawn](./drawing.md) as text for a terminal. `options` may be null. |
@@ -178,6 +180,19 @@ reads both libraries.
 | `alq_sparse_pauli_op_free(observable)` | Frees an observable. |
 | `alq_statevector_expectation_value(statevector, observable, &value)` | What a state is expected to measure of an observable. |
 | `alq_get_expectation_value_of_counts(counts, observable, &value)` | The mean of an observable of `I` and `Z` over the shots that were counted. |
+| `alq_target_new(num_qubits, couplings, coupling_count, basis_gates, basis_gate_count, &target)` | A [device](./transpiler.md#the-target) of qubits counted from 0, with `AlqCoupling`s of a `qubit1` and a `qubit2`, and gates by name. |
+| `alq_target_from_device_config(text, &target)` | The device a device configuration of rfqontrol describes, from the text of its file. |
+| `alq_target_get_qubits(target, &qubits, &qubit_count)`, `alq_target_get_coupling_count(target, &count)`, `alq_target_get_coupling(target, index, &coupling)` | The numbers of its qubits, and its couplings. |
+| `alq_target_free(target)` | Frees a target. |
+| `alq_transpile(circuit, target, options, &fitted)` | The circuit [fitted](./transpiler.md) to a device. `options` may be null. |
+| `alq_transpile_options_new(&options)`, `alq_transpile_options_free(options)` | The options of a fitting: level 2, a layout that is chosen, and qubits reset at the start. |
+| `alq_transpile_options_set_optimization_level(options, level)`, `_set_initial_layout(options, qubits, qubit_count)`, `_set_should_reset_qubits(options, should_reset_qubits)` | As those [in Rust](./transpiler.md#options). |
+| `alq_fitted_circuit_get_circuit(fitted, &circuit)` | The circuit on the device's qubits, to free with `alq_quantum_circuit_free`. |
+| `alq_fitted_circuit_get_initial_layout`, `_get_final_layout` `(fitted, &qubits, &qubit_count)` | The device's qubit that each qubit of the circuit starts on, and the one it is on at the end. |
+| `alq_fitted_circuit_free(fitted)` | Frees a fitted circuit. |
+| `alq_measured_bits_new(&measured)`, `alq_measured_bits_free(measured)` | What a device measured, with no bit in it yet. |
+| `alq_measured_bits_set(measured, name, values, value_count)` | What a bit was measured as, by its name, `c[0]`: a 0 or a 1 for every shot. |
+| `alq_get_counts_of_shots(circuit, measured, &counts)` | The [counts](../running-on-hardware.md) of what a device measured, as an `AlqCounts`. `circuit` is the one that ran. |
 | `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3. Comments are not kept. |
 | `alq_convert_qasm2(qasm, &converted)` | An OpenQASM 2 program [as OpenQASM 3](./circuit.md#openqasm-2), each statement on the line it was on. |
 | `alq_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |

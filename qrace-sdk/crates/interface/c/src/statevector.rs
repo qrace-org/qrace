@@ -14,10 +14,11 @@
 
 use std::sync::OnceLock;
 
-use alqontrol::{Complex64, Result, Statevector};
+use alqontrol::{Complex64, Statevector};
 
+use crate::arrays::set_array;
 use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, get_null_error, run};
+use crate::error::{AlqStatus, run};
 use crate::handles::{free, get, put, set};
 
 /// `AlqComplex` is read from the memory of a `Complex64`, so the two must be as large.
@@ -163,34 +164,4 @@ pub unsafe extern "C" fn alq_statevector_get_probabilities(
 pub unsafe extern "C" fn alq_statevector_free(statevector: *mut AlqStatevector) {
     // SAFETY: as the caller guarantees.
     unsafe { free(statevector) }
-}
-
-/// Writes where an array of the library's starts and how many values it has to where the
-/// caller asked for them, or neither if one of the two is null. `names` are what the caller
-/// knows the two by.
-///
-/// # Safety
-///
-/// `array` must be null or point to memory a pointer can be written to, and `count` null or
-/// point to memory a `size_t` can be written to.
-unsafe fn set_array<T>(
-    array: *mut *const T,
-    count: *mut usize,
-    names: [&str; 2],
-    first: *const T,
-    length: usize,
-) -> Result<()> {
-    let [array_name, count_name] = names;
-    if array.is_null() {
-        return Err(get_null_error(array_name));
-    }
-    if count.is_null() {
-        return Err(get_null_error(count_name));
-    }
-    // SAFETY: neither is null, and the caller guarantees both can be written to.
-    unsafe {
-        array.write(first);
-        count.write(length);
-    }
-    Ok(())
 }

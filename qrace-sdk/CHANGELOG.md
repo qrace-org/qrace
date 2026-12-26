@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: the C ABI composes, undoes, controls and repeats circuits, fits them to a device, and counts
+  what the device measured. They could be reached from Rust only before.
 - `alqontrol`: `compose`, `inverse`, `control` and `power` make a circuit of others. Each was written gate by gate
   before.
 - `alqontrol`: `get_counts_of_shots` counts what rfqontrol measured, with the keys a simulation counts under.

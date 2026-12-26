@@ -29,7 +29,6 @@ prototypes grow into is in [the design](./design.md).
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.
 - A range that ends below its start, as `q[0:-1]`, checked against the language: it now names nothing.
-- A circuit as a gate of another: `compose`, `inverse`, `control` and `power`, by the modifiers of OpenQASM 3.
 - What a noisy circuit is expected to measure of an X or a Y, by turning its qubits before they are measured.
 - Noise that differs from qubit to qubit and from gate to gate, and an error on both qubits of a gate at once.
 - The simulator compared with Qiskit Aer on fixtures, which Python writes.
@@ -49,7 +48,7 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 4: from a circuit to hardware
 
-- `transpile` from C, and for circuits whose gates depend on what they measure.
+- `transpile` for circuits whose gates depend on what they measure.
 - One circuit run on the simulator and on rfqontrol's twin from the three languages, as it is from Rust.
 
 ## Prototype 5: algorithms and scale

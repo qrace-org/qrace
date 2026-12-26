@@ -76,6 +76,9 @@ fn use_the_library() {
     simulate_a_circuit();
     read_the_state_of_a_circuit();
     make_an_observable();
+    combine_circuits();
+    fit_a_circuit();
+    count_the_shots_of_a_device();
 }
 
 fn format_a_program() {
@@ -349,5 +352,85 @@ fn make_an_observable() {
             ),
             AlqStatus::ALQ_INVALID_INPUT
         );
+    }
+}
+
+fn combine_circuits() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut made: *mut AlqQuantumCircuit = ptr::null_mut();
+    let (none, program) = (ptr::null(), c"qubit[2] q; h q[0]; cx q[0], q[1];");
+    // SAFETY: the text is zero-terminated, an array of none may be null, each output can be
+    // written to, and each handle is freed once.
+    unsafe {
+        alq_quantum_circuit_from_qasm(program.as_ptr(), &mut circuit);
+        alq_quantum_circuit_compose(circuit, circuit, none, 0, none, 0, &mut made);
+        alq_quantum_circuit_free(made);
+        alq_quantum_circuit_inverse(circuit, &mut made);
+        alq_quantum_circuit_free(made);
+        alq_quantum_circuit_control(circuit, 1, &mut made);
+        alq_quantum_circuit_free(made);
+        assert_eq!(
+            alq_quantum_circuit_power(circuit, 2, &mut made),
+            AlqStatus::ALQ_OK
+        );
+        alq_quantum_circuit_free(made);
+        alq_quantum_circuit_free(circuit);
+    }
+}
+
+fn fit_a_circuit() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut target: *mut AlqTarget = ptr::null_mut();
+    let mut options: *mut AlqTranspileOptions = ptr::null_mut();
+    let mut fitted: *mut AlqFittedCircuit = ptr::null_mut();
+    let mut fitted_circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let coupling = AlqCoupling {
+        qubit1: 0,
+        qubit2: 1,
+    };
+    let gates = [c"U".as_ptr(), c"cx".as_ptr()];
+    let layout = [1, 0];
+    let program = c"qubit[2] q; h q[0]; cx q[0], q[1];";
+    // SAFETY: each text is zero-terminated, each array has the length it is passed with, each
+    // output can be written to, and each handle is freed once.
+    unsafe {
+        alq_quantum_circuit_from_qasm(program.as_ptr(), &mut circuit);
+        alq_target_new(2, &coupling, 1, gates.as_ptr(), 2, &mut target);
+        alq_transpile_options_new(&mut options);
+        alq_transpile_options_set_initial_layout(options, layout.as_ptr(), 2);
+        assert_eq!(
+            alq_transpile(circuit, target, options, &mut fitted),
+            AlqStatus::ALQ_OK
+        );
+        assert_eq!(
+            alq_fitted_circuit_get_circuit(fitted, &mut fitted_circuit),
+            AlqStatus::ALQ_OK
+        );
+        alq_quantum_circuit_free(fitted_circuit);
+        alq_fitted_circuit_free(fitted);
+        alq_transpile_options_free(options);
+        alq_target_free(target);
+        alq_quantum_circuit_free(circuit);
+    }
+}
+
+fn count_the_shots_of_a_device() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut measured: *mut AlqMeasuredBits = ptr::null_mut();
+    let mut counts: *mut AlqCounts = ptr::null_mut();
+    let values = [0.0, 1.0];
+    // SAFETY: each text is zero-terminated, `values` has the length it is passed with, each
+    // output can be written to, and each handle is freed once.
+    unsafe {
+        alq_quantum_circuit_from_qasm(c"bit c; c = measure $0;".as_ptr(), &mut circuit);
+        alq_measured_bits_new(&mut measured);
+        alq_measured_bits_set(measured, c"c".as_ptr(), values.as_ptr(), 2);
+        assert_eq!(
+            alq_get_counts_of_shots(circuit, measured, &mut counts),
+            AlqStatus::ALQ_OK
+        );
+        alq_counts_free(counts);
+        alq_measured_bits_free(measured);
+        alq_quantum_circuit_free(circuit);
     }
 }

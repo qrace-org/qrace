@@ -64,3 +64,33 @@ pub(crate) fn pair<'a>(
     // itself where the lists hold borrowed ones.
     Ok(texts.iter().copied().zip(numbers.iter().copied()).collect())
 }
+
+/// Writes where an array of the library's starts and how many values it has to where the
+/// caller asked for them, or neither if one of the two is null. `names` are what the caller
+/// knows the two by.
+///
+/// # Safety
+///
+/// `array` must be null or point to memory a pointer can be written to, and `count` null or
+/// point to memory a `size_t` can be written to.
+pub(crate) unsafe fn set_array<T>(
+    array: *mut *const T,
+    count: *mut usize,
+    names: [&str; 2],
+    first: *const T,
+    length: usize,
+) -> Result<()> {
+    let [array_name, count_name] = names;
+    if array.is_null() {
+        return Err(get_null_error(array_name));
+    }
+    if count.is_null() {
+        return Err(get_null_error(count_name));
+    }
+    // SAFETY: neither is null, and the caller guarantees both can be written to.
+    unsafe {
+        array.write(first);
+        count.write(length);
+    }
+    Ok(())
+}

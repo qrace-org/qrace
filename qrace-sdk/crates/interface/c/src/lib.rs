@@ -22,10 +22,12 @@
 
 mod arrays;
 mod circuit;
+mod combining;
 mod counts;
 mod draw;
 mod error;
 mod handles;
+mod measured;
 mod noise;
 mod observables;
 mod parameters;
@@ -35,12 +37,16 @@ mod simulate;
 mod size;
 mod statevector;
 mod svg;
+mod target;
 mod text;
+mod transpile;
 
 pub use circuit::*;
+pub use combining::*;
 pub use counts::*;
 pub use draw::*;
 pub use error::{AlqStatus, alq_last_error_column, alq_last_error_line, alq_last_error_message};
+pub use measured::*;
 pub use noise::*;
 pub use observables::*;
 pub use parameters::*;
@@ -50,4 +56,6 @@ pub use simulate::*;
 pub use size::*;
 pub use statevector::*;
 pub use svg::*;
+pub use target::*;
 pub use text::alq_free_string;
+pub use transpile::*;

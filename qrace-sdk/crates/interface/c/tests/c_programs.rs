@@ -64,6 +64,16 @@ fn the_parameters_of_a_circuit_are_read_and_given_values() {
 }
 
 #[test]
+fn circuits_are_made_of_others() {
+    run_program("combine");
+}
+
+#[test]
+fn a_circuit_is_fitted_to_a_device_and_its_shots_counted() {
+    run_program("transpile");
+}
+
+#[test]
 fn a_circuit_waits_and_says_how_large_it_is() {
     run_program("size");
 }

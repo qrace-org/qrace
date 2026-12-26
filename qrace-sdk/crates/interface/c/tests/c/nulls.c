@@ -370,6 +370,98 @@ static void an_expectation_value_is_not_of_null_or_written_to_null(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void circuits_are_not_combined_with_null_or_into_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    AlqQuantumCircuit *made = NULL;
+    CHECK(alq_quantum_circuit_new(1, 0, &circuit) == ALQ_OK);
+
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_compose(NULL, circuit, NULL, 0, NULL, 0, &made), "circuit"));
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_compose(circuit, NULL, NULL, 0, NULL, 0, &made), "other"));
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_compose(circuit, circuit, NULL, 1, NULL, 0, &made), "qubits"));
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_compose(circuit, circuit, NULL, 0, NULL, 1, &made), "clbits"));
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_compose(circuit, circuit, NULL, 0, NULL, 0, NULL), "composed"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_inverse(NULL, &made), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_inverse(circuit, NULL), "inverse"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_control(NULL, 1, &made), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_control(circuit, 1, NULL), "controlled"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_power(NULL, 1, &made), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_power(circuit, 1, NULL), "power"));
+    alq_quantum_circuit_free(circuit);
+}
+
+static void a_target_is_not_made_of_null_or_read_into_null(void) {
+    AlqTarget *target = NULL;
+    AlqCoupling coupling;
+    const size_t *qubits = NULL;
+    size_t count = 0;
+
+    CHECK(is_refused_as_null(alq_target_new(1, NULL, 1, NULL, 0, &target), "couplings"));
+    CHECK(is_refused_as_null(alq_target_new(1, NULL, 0, NULL, 1, &target), "basis_gates"));
+    CHECK(is_refused_as_null(alq_target_new(1, NULL, 0, NULL, 0, NULL), "target"));
+    CHECK(is_refused_as_null(alq_target_from_device_config(NULL, &target), "text"));
+    CHECK(is_refused_as_null(alq_target_from_device_config("{}", NULL), "target"));
+    CHECK(alq_target_new(1, NULL, 0, NULL, 0, &target) == ALQ_OK);
+    CHECK(is_refused_as_null(alq_target_get_qubits(NULL, &qubits, &count), "target"));
+    CHECK(is_refused_as_null(alq_target_get_qubits(target, NULL, &count), "qubits"));
+    CHECK(is_refused_as_null(alq_target_get_qubits(target, &qubits, NULL), "qubit_count"));
+    CHECK(is_refused_as_null(alq_target_get_coupling_count(NULL, &count), "target"));
+    CHECK(is_refused_as_null(alq_target_get_coupling_count(target, NULL), "count"));
+    CHECK(is_refused_as_null(alq_target_get_coupling(NULL, 0, &coupling), "target"));
+    alq_target_free(target);
+    alq_target_free(NULL);
+}
+
+static void a_circuit_is_not_fitted_to_null_or_into_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    AlqTarget *target = NULL;
+    AlqFittedCircuit *fitted = NULL;
+    const size_t *qubits = NULL;
+    size_t count = 0;
+    CHECK(alq_quantum_circuit_new(1, 0, &circuit) == ALQ_OK);
+    CHECK(alq_target_new(1, NULL, 0, (const char *[]){"U"}, 1, &target) == ALQ_OK);
+
+    CHECK(is_refused_as_null(alq_transpile_options_new(NULL), "options"));
+    CHECK(is_refused_as_null(alq_transpile_options_set_optimization_level(NULL, 1), "options"));
+    CHECK(is_refused_as_null(alq_transpile_options_set_initial_layout(NULL, NULL, 0), "options"));
+    CHECK(is_refused_as_null(alq_transpile_options_set_should_reset_qubits(NULL, true), "options"));
+    CHECK(is_refused_as_null(alq_transpile(NULL, target, NULL, &fitted), "circuit"));
+    CHECK(is_refused_as_null(alq_transpile(circuit, NULL, NULL, &fitted), "target"));
+    CHECK(is_refused_as_null(alq_transpile(circuit, target, NULL, NULL), "fitted"));
+    CHECK(is_refused_as_null(alq_fitted_circuit_get_circuit(NULL, &circuit), "fitted"));
+    CHECK(circuit == NULL);
+    CHECK(is_refused_as_null(alq_fitted_circuit_get_initial_layout(NULL, &qubits, &count),
+                             "fitted"));
+    CHECK(is_refused_as_null(alq_fitted_circuit_get_final_layout(NULL, &qubits, &count), "fitted"));
+    alq_transpile_options_free(NULL);
+    alq_fitted_circuit_free(NULL);
+    alq_target_free(target);
+}
+
+static void shots_are_not_counted_from_null_or_into_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    AlqMeasuredBits *measured = NULL;
+    AlqCounts *counts = NULL;
+    CHECK(alq_quantum_circuit_new(1, 1, &circuit) == ALQ_OK);
+
+    CHECK(is_refused_as_null(alq_measured_bits_new(NULL), "measured"));
+    CHECK(alq_measured_bits_new(&measured) == ALQ_OK);
+    CHECK(is_refused_as_null(alq_measured_bits_set(NULL, "c", NULL, 0), "measured"));
+    CHECK(is_refused_as_null(alq_measured_bits_set(measured, NULL, NULL, 0), "name"));
+    CHECK(is_refused_as_not_utf8(alq_measured_bits_set(measured, NOT_UTF8, NULL, 0), "name"));
+    CHECK(is_refused_as_null(alq_measured_bits_set(measured, "c", NULL, 1), "values"));
+    CHECK(is_refused_as_null(alq_get_counts_of_shots(NULL, measured, &counts), "circuit"));
+    CHECK(is_refused_as_null(alq_get_counts_of_shots(circuit, NULL, &counts), "measured"));
+    CHECK(is_refused_as_null(alq_get_counts_of_shots(circuit, measured, NULL), "counts"));
+    alq_measured_bits_free(measured);
+    alq_measured_bits_free(NULL);
+    alq_quantum_circuit_free(circuit);
+}
+
 int main(void) {
     a_program_is_not_converted_from_null_or_into_null();
     a_circuit_is_not_made_into_null();
@@ -387,5 +479,9 @@ int main(void) {
     a_state_is_not_read_from_null_or_into_null();
     an_observable_is_not_made_of_null_or_read_into_null();
     an_expectation_value_is_not_of_null_or_written_to_null();
+    circuits_are_not_combined_with_null_or_into_null();
+    a_target_is_not_made_of_null_or_read_into_null();
+    a_circuit_is_not_fitted_to_null_or_into_null();
+    shots_are_not_counted_from_null_or_into_null();
     return 0;
 }
