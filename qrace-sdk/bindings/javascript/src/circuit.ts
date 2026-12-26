@@ -16,10 +16,10 @@ import {
   checkCounts,
   checkExponent,
   checkInstance,
+  checkNamedNumbers,
   checkNumber,
   checkNumbers,
   checkOpen,
-  checkPlainObject,
   checkText,
   refuse,
 } from './arguments.js';
@@ -335,12 +335,7 @@ export class QuantumCircuit {
    * others stay parameters, and this circuit is not changed.
    */
   assignParameters(values: Record<string, number>): QuantumCircuit {
-    const names: string[] = [];
-    const numbers: number[] = [];
-    for (const [name, value] of Object.entries(checkPlainObject(values, 'values'))) {
-      names.push(name);
-      numbers.push(checkNumber(value, `the value of '${name}'`));
-    }
+    const { names, numbers } = checkNamedNumbers(values, 'values');
     const assigned = native.quantumCircuitAssignParameters(this.handle, names, numbers);
     return new QuantumCircuit(assigned);
   }

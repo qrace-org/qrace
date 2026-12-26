@@ -121,6 +121,20 @@ export function checkPlainObject(value: unknown, name: string): Record<string, u
   return value;
 }
 
+/** The names and the numbers of a plain object, such as the values of parameters. */
+export function checkNamedNumbers(
+  value: unknown,
+  name: string,
+): { names: string[]; numbers: number[] } {
+  const names: string[] = [];
+  const numbers: number[] = [];
+  for (const [itemName, item] of Object.entries(checkPlainObject(value, name))) {
+    names.push(checkText(itemName, `a name of ${name}`));
+    numbers.push(checkNumber(item, `the value of '${itemName}'`));
+  }
+  return { names, numbers };
+}
+
 /** A plain object that has no other names than these. */
 export function checkOptions(
   value: unknown,

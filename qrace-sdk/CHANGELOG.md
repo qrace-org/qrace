@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/javascript`: `getGradient` gives how fast an expectation value grows with each parameter of a circuit, on
+  another thread. A program had to work out a rough slope from values close together.
 - `bindings/javascript`: `qft`, `groverOperator`, `realAmplitudes`, `prepareState` and the other ready-made circuits.
   Each was written gate by gate, or as OpenQASM, before.
 - `alqontrol-ffi`: `alq_get_expectation_value` gives what an observable is expected to measure of a circuit, even one of

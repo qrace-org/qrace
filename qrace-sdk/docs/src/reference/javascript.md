@@ -39,15 +39,15 @@ npm pack
 
 ## What gives a promise
 
-`simulate`, `getStatevector` and `transpile` may take long, so each gives a promise and runs on another thread: a
-server goes on answering meanwhile. Everything else gives its result at once.
+`simulate`, `getStatevector`, `getGradient` and `transpile` may take long, so each gives a promise and runs on another
+thread: a server goes on answering meanwhile. Everything else gives its result at once.
 
 They run on the threads Node keeps for work of this kind, which reading a file uses too: there are 4, or as many as
 the environment variable `UV_THREADPOOL_SIZE` says when Node starts. While as many simulations run, a file read
 waits for one of them to end. A simulation cannot be stopped once it runs.
 
 A circuit is taken as it is when the function is called. It may be added to, or closed, before the
-promise is kept.
+promise is kept. An observable and a target may be closed too.
 
 ## Circuits
 
@@ -123,6 +123,32 @@ console.log(state.expectationValue(observable));
 | `state.amplitudes()`, `state.amplitude(index)` | An array of `{ re, im }`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilitiesDict()` | A `Map` of the values that can be measured, for 20 qubits at most |
 | `state.expectationValue(observable)`, `getExpectationValueOfCounts(counts, observable)` | What an observable is expected to measure |
+
+### Gradients
+
+`getGradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes downhill:
+
+```js
+import { getGradient, realAmplitudes, SparsePauliOp } from '@placeholder/alqontrol';
+
+const energy = SparsePauliOp.fromList([['ZZ', 1], ['XI', 0.5], ['IX', 0.5]]);
+const ansatz = realAmplitudes(2, 'linear', 1);
+
+const angles = {};
+for (const name of ansatz.parameters) {
+  angles[name] = 0.1;
+}
+for (let step = 0; step < 200; step++) {
+  const gradient = await getGradient(ansatz, angles, energy);
+  for (const [index, name] of ansatz.parameters.entries()) {
+    angles[name] -= 0.2 * gradient[index];
+  }
+}
+console.log(angles);
+```
+
+It is a `Float64Array` with a number a parameter, in the order of `circuit.parameters`. Every parameter is given a
+value. [Gradients](observables.md#gradients) says which circuits have one.
 
 ## Ready-made circuits
 

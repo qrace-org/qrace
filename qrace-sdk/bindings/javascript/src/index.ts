@@ -34,6 +34,7 @@ export { simulate, SimulationResult, type SimulationOptions } from './simulation
 export type { NoiseModel, Relaxation } from './noise.js';
 export type { Counts } from './counts.js';
 export { getStatevector, Statevector, type Complex } from './statevector.js';
+export { getGradient } from './gradient.js';
 export { Target, transpile } from './transpile.js';
 export type { FittedCircuit, TranspileOptions } from './transpile.js';
 export { getCountsOfShots, type MeasuredBits } from './measured.js';
