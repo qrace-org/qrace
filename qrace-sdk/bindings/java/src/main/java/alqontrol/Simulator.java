@@ -54,6 +54,22 @@ public final class Simulator {
     }
 
     /**
+     * Works out what an observable is expected to measure of the state a circuit leaves: its mean over many
+     * shots, exactly.
+     *
+     * <p>The circuit neither measures nor resets, and uses 28 qubits at most, or 10,000 if its gates are
+     * Clifford gates alone, as {@code h}, {@code s} and {@code cx} are.
+     */
+    public static double getExpectationValue(QuantumCircuit circuit, SparsePauliOp observable) {
+        Objects.requireNonNull(circuit, "circuit");
+        Objects.requireNonNull(observable, "observable");
+        try (QuantumCircuit copy = circuit.copy();
+            AlqSparsePauliOp copyOfObservable = AlqApi.sparsePauliOpCopy(observable.getHandle())) {
+            return AlqApi.getExpectationValue(copy.getHandle(), copyOfObservable);
+        }
+    }
+
+    /**
      * Works out how fast the value of an observable that a circuit is expected to measure grows with each of
      * its parameters, where they have these values: a number a parameter, in the order of
      * {@link QuantumCircuit#parameters}.

@@ -50,10 +50,6 @@ prototypes grow into is in [the design](./design.md).
 - The memory of a state told to JavaScript's garbage collector, which frees one that nobody closed later than it
   would.
 
-## Prototype 5: algorithms and scale
-
-- `get_expectation_value` in Java. It is in Rust, C, JavaScript and C#.
-
 ## Prototype 6: a public release
 
 - Package names, registries and signed releases.

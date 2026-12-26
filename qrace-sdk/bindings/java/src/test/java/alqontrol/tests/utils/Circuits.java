@@ -28,4 +28,16 @@ public final class Circuits {
         circuit.measure(List.of(0, 1), List.of(0, 1));
         return circuit;
     }
+
+    /** Layers of an {@code h} and a {@code t} on each qubit: a circuit whose state takes long to work out. */
+    public static QuantumCircuit newLayers(int numQubits, int numLayers) {
+        QuantumCircuit circuit = new QuantumCircuit(numQubits);
+        for (int layer = 0; layer < numLayers; layer++) {
+            for (int qubit = 0; qubit < numQubits; qubit++) {
+                circuit.h(qubit);
+                circuit.t(qubit);
+            }
+        }
+        return circuit;
+    }
 }

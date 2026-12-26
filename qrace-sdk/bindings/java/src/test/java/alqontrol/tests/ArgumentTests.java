@@ -132,6 +132,8 @@ class ArgumentTests {
             assertNull("circuit", () -> Simulator.simulate(null));
             assertNull("options", () -> Simulator.simulate(circuit, null));
             assertNull("circuit", () -> Simulator.getStatevector(null));
+            assertNull("circuit", () -> Simulator.getExpectationValue(null, observable));
+            assertNull("observable", () -> Simulator.getExpectationValue(circuit, null));
             assertNull("circuit", () -> Simulator.getGradient(null, Map.of(), observable));
             assertNull("values", () -> Simulator.getGradient(circuit, null, observable));
             assertNull("observable", () -> Simulator.getGradient(circuit, Map.of(), null));

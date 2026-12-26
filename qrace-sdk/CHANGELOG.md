@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/java`: `Simulator.getExpectationValue` gives what an observable is expected to measure of a circuit, even
+  one of Clifford gates on 10,000 qubits. Only a state could be asked, which has at most 28.
 - `bindings/java`: `circuit.drawLatex()` gives a circuit as LaTeX, for a paper. It was drawn as text and as SVG only.
 - `bindings/java`: `Simulator.getGradient` gives how fast an expectation value grows with each parameter of a circuit. A
   program had to work out a rough slope from values close together.

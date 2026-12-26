@@ -31,6 +31,7 @@ import alqontrol.Simulator;
 import alqontrol.SparsePauliOp;
 import alqontrol.Statevector;
 import alqontrol.tests.utils.Circuits;
+import alqontrol.tests.utils.Threads;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -192,6 +193,37 @@ class SimulationTests {
             assertEquals(2, observable.numQubits());
             assertEquals(terms, observable.toList());
             assertEquals(0.8, Counts.getExpectationValue(measured, parity), 1e-12);
+        }
+    }
+
+    @Test
+    void a_circuit_of_500_qubits_has_an_expectation_value_though_no_state() {
+        List<PauliTerm> terms = List.of(new PauliTerm("X".repeat(500), 2));
+        try (QuantumCircuit circuit = new QuantumCircuit(500); SparsePauliOp parity = SparsePauliOp.fromList(terms)) {
+            circuit.h(0);
+            for (int qubit = 0; qubit < 499; qubit++) {
+                circuit.cx(qubit, qubit + 1);
+            }
+
+            assertEquals(2, Simulator.getExpectationValue(circuit, parity));
+
+            // A state of 500 qubits fits in no memory, and a t needs one.
+            circuit.t(0);
+            AlqontrolException refusal =
+                assertThrows(AlqontrolException.class, () -> Simulator.getExpectationValue(circuit, parity));
+            assertEquals(ErrorKind.UNSUPPORTED, refusal.getKind());
+        }
+    }
+
+    @Test
+    void another_thread_can_use_what_an_expectation_value_is_worked_out_of() throws InterruptedException {
+        List<PauliTerm> terms = List.of(new PauliTerm("Z".repeat(20), 1));
+        try (QuantumCircuit circuit = Circuits.newLayers(20, 20);
+            SparsePauliOp observable = SparsePauliOp.fromList(terms)) {
+            Threads.assertUsableDuring(() -> Simulator.getExpectationValue(circuit, observable), () -> {
+                assertEquals(20, circuit.numQubits());
+                assertEquals(20, observable.numQubits());
+            });
         }
     }
 
