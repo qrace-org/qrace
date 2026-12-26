@@ -30,7 +30,7 @@
   ],
   "scripts": {
     "build": "scripts/build-addon.sh && tsc --project tsconfig.build.json",
-    "test": "tsc && node --expose-gc --test \"tests/*.test.mts\"",
+    "test": "tsc --project tsconfig.build.json && tsc && node --expose-gc --test \"tests/*.test.mts\"",
     "test:package": "scripts/test-package.sh"
   },
   "devDependencies": {

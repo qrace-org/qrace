@@ -1,0 +1,151 @@
+[
+  {
+    "name": "a Bell pair",
+    "circuit": {"qubits": 2, "clbits": 2},
+    "calls": [
+      {"method": "h", "qubits": [0]},
+      {"method": "cx", "qubits": [0, 1]},
+      {"method": "measure", "qubits": [0, 1], "clbits": [0, 1]}
+    ],
+    "run": {"shots": 1000, "seed": 7}
+  },
+  {
+    "name": "every gate, with its arguments in order",
+    "circuit": {"qubits": 3, "clbits": 0},
+    "calls": [
+      {"method": "h", "qubits": [1]},
+      {"method": "h", "qubits": [2]},
+      {"method": "h", "qubits": [0]},
+      {"method": "x", "qubits": [1]},
+      {"method": "y", "qubits": [2]},
+      {"method": "z", "qubits": [0]},
+      {"method": "s", "qubits": [1]},
+      {"method": "sdg", "qubits": [2]},
+      {"method": "t", "qubits": [0]},
+      {"method": "tdg", "qubits": [1]},
+      {"method": "sx", "qubits": [2]},
+      {"method": "id", "qubits": [0]},
+      {"method": "p", "params": [0.1], "qubits": [0]},
+      {"method": "rx", "params": [0.2], "qubits": [1]},
+      {"method": "ry", "params": [0.3], "qubits": [2]},
+      {"method": "rz", "params": [0.4], "qubits": [0]},
+      {"method": "u", "params": [0.5, 0.6, 0.7], "qubits": [1]},
+      {"method": "cx", "qubits": [0, 1]},
+      {"method": "cy", "qubits": [1, 2]},
+      {"method": "cz", "qubits": [2, 0]},
+      {"method": "ch", "qubits": [1, 0]},
+      {"method": "cp", "params": [0.8], "qubits": [0, 2]},
+      {"method": "crx", "params": [0.9], "qubits": [2, 1]},
+      {"method": "cry", "params": [1.0], "qubits": [0, 1]},
+      {"method": "crz", "params": [1.1], "qubits": [1, 2]},
+      {"method": "cu", "params": [1.2, 1.3, 1.4, 1.5], "qubits": [2, 0]},
+      {"method": "swap", "qubits": [0, 2]},
+      {"method": "ccx", "qubits": [2, 0, 1]},
+      {"method": "cswap", "qubits": [1, 2, 0]}
+    ],
+    "has_state": true
+  },
+  {
+    "name": "every method that is no gate",
+    "circuit": {"qubits": 2, "clbits": 1},
+    "calls": [
+      {"method": "add_quantum_register", "size": 1, "name": "ancilla"},
+      {"method": "add_classical_register", "size": 2, "name": "flags"},
+      {"method": "x", "qubits": [2]},
+      {"method": "barrier", "qubits": [0, 2]},
+      {"method": "delay", "params": [100], "qubits": [1], "unit": "ns"},
+      {"method": "barrier", "qubits": []},
+      {"method": "measure", "qubits": [2, 1], "clbits": [2, 1]},
+      {"method": "reset", "qubits": [2]},
+      {"method": "measure_all"}
+    ],
+    "run": {"shots": 100, "seed": 1}
+  },
+  {
+    "name": "a program that acts on what it measures",
+    "qasm": "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[2] q;\nbit[2] c;\nh q[0];\nc[0] = measure q[0];\nif (c[0]) {\n    x q[1];\n}\nc[1] = measure q[1];\n",
+    "calls": [],
+    "is_drawn": false,
+    "run": {"shots": 500, "seed": 3}
+  },
+  {
+    "name": "a program of OpenQASM 2",
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\ncreg c[2];\nh q[0];\ncu1(pi/2) q[0], q[1];\nmeasure q -> c;\n",
+    "calls": [],
+    "run": {"shots": 100, "seed": 2}
+  },
+  {
+    "name": "a parameter that is given a value",
+    "qasm": "input float theta;\ninput float phi;\nqubit q;\nrx(theta) q;\nrz(phi) q;\n",
+    "calls": [
+      {"method": "h", "qubits": [0]}
+    ],
+    "values": {"theta": 0.5, "phi": 0.25},
+    "has_state": true
+  },
+  {
+    "name": "noise of every kind",
+    "circuit": {"qubits": 2, "clbits": 2},
+    "calls": [
+      {"method": "h", "qubits": [0]},
+      {"method": "cx", "qubits": [0, 1]},
+      {"method": "delay", "params": [5], "qubits": [0, 1], "unit": "us"},
+      {"method": "measure", "qubits": [0, 1], "clbits": [0, 1]}
+    ],
+    "run": {"shots": 2000, "seed": 11, "noise": {"bit_flip": 0.01, "phase_flip": 0.02, "depolarizing": 0.03, "depolarizing_two_qubit": 0.04, "readout_0_as_1": 0.05, "readout_1_as_0": 0.06, "relaxation": {"t1": 5e-05, "t2": 7e-05, "gate_seconds": 2e-08}}}
+  },
+  {
+    "name": "an observable of a state",
+    "circuit": {"qubits": 2, "clbits": 0},
+    "calls": [
+      {"method": "h", "qubits": [0]},
+      {"method": "cx", "qubits": [0, 1]},
+      {"method": "ry", "params": [0.3], "qubits": [1]}
+    ],
+    "has_state": true,
+    "observable": [["ZZ", 1.0], ["XX", 0.5], ["IY", 0.25], ["ZI", 2.0]]
+  },
+  {
+    "name": "an observable of counts",
+    "circuit": {"qubits": 2, "clbits": 0},
+    "calls": [
+      {"method": "ry", "params": [1.0], "qubits": [0]},
+      {"method": "measure_all"}
+    ],
+    "run": {"shots": 1000, "seed": 5},
+    "observable": [["ZZ", 1.0], ["IZ", 0.5]]
+  },
+  {
+    "name": "a program with a mistake in it",
+    "qasm": "qubit q;\n\n  h ¤;",
+    "calls": []
+  },
+  {
+    "name": "a gate on a qubit the circuit lacks",
+    "circuit": {"qubits": 2, "clbits": 0},
+    "calls": [
+      {"method": "h", "qubits": [2]}
+    ]
+  },
+  {
+    "name": "a parameter that has no value",
+    "qasm": "input float theta;\nqubit q;\nrx(theta) q;\n",
+    "calls": []
+  },
+  {
+    "name": "a circuit of more qubits than are allowed",
+    "circuit": {"qubits": 3, "clbits": 1},
+    "calls": [
+      {"method": "measure", "qubits": [0], "clbits": [0]}
+    ],
+    "run": {"shots": 1, "seed": 1, "max_qubits": 2}
+  },
+  {
+    "name": "a chance above 1",
+    "circuit": {"qubits": 1, "clbits": 1},
+    "calls": [
+      {"method": "measure", "qubits": [0], "clbits": [0]}
+    ],
+    "run": {"shots": 1, "seed": 1, "noise": {"bit_flip": 1.5}}
+  }
+]

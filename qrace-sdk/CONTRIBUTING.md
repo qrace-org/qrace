@@ -38,6 +38,10 @@ generator of wrappers in rfqontrol's repository. After changing the C ABI, rewri
 `ALQONTROL_UPDATE_BINDINGS=1 cargo test -p alqontrol-ffi --test bindings`. A function that may take long is
 listed in `crates/interface/c/bindings.toml`.
 
+Every wrapper runs the cases of `bindings/cases/cases.json`: circuits, and what is asked of them. What each must
+give is what Rust gives, in `expected.json` beside them, which
+`ALQONTROL_UPDATE_CASES=1 cargo test -p alqontrol-ffi --test cases` rewrites.
+
 A change to the C ABI or to `bindings/javascript` passes the tests of the JavaScript package too, with Node 24:
 
 ```shell

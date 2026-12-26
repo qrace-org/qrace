@@ -62,6 +62,8 @@ dependencies = [
  "alqontrol",
  "cbindgen",
  "rfqontrol-bindgen",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
