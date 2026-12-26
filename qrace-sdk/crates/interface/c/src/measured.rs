@@ -43,8 +43,8 @@ pub unsafe extern "C" fn alq_measured_bits_new(measured: *mut *mut AlqMeasuredBi
     }
 }
 
-/// Sets what a bit was measured as: under its name, `c[0]`, a 0 or a 1 for every measurement into it,
-/// shot by shot, as rfqontrol gives it. The bits take a copy.
+/// Sets what a bit was measured as: under its name, `c[0]`, a 0 or a 1 for every measurement into
+/// it, shot by shot, as rfqontrol gives it. The bits take a copy.
 ///
 /// # Safety
 ///
@@ -69,8 +69,8 @@ pub unsafe extern "C" fn alq_measured_bits_set(
     })
 }
 
-/// Counts what the bits of a circuit were at the end of each shot, under the keys a simulation counts
-/// them under. The circuit is the one that ran: that of a fitted circuit.
+/// Counts what the bits of a circuit were at the end of each shot, under the keys a simulation
+/// counts them under. The circuit is the one that ran: that of a fitted circuit.
 ///
 /// On success `*counts` is a handle to free with `alq_counts_free`; on failure it
 /// is null. A bit that is measured into and has no values, or not as many as the others, is
@@ -78,8 +78,8 @@ pub unsafe extern "C" fn alq_measured_bits_set(
 ///
 /// # Safety
 ///
-/// `circuit` must be a handle of a circuit, `measured` one of measured bits, and `counts` must point
-/// to memory a pointer can be written to.
+/// `circuit` must be a handle of a circuit, `measured` one of measured bits, and `counts` must
+/// point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn alq_get_counts_of_shots(
     circuit: *const AlqQuantumCircuit,

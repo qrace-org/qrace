@@ -32,16 +32,16 @@ pub struct AlqCoupling {
     pub qubit2: usize,
 }
 
-/// Makes a device of `num_qubits` qubits, counted from 0, with these couplings and gates. A gate has
-/// its name in `stdgates.inc`, or is `U`.
+/// Makes a device of `num_qubits` qubits, counted from 0, with these couplings and gates. A gate
+/// has its name in `stdgates.inc`, or is `U`.
 ///
 /// On success `*target` is a handle to free with `alq_target_free`; on failure it
 /// is null.
 ///
 /// # Safety
 ///
-/// `couplings` must point to `coupling_count` couplings, `basis_gates` to `basis_gate_count` pointers
-/// to zero-terminated text, and `target` to memory a pointer can be written to.
+/// `couplings` must point to `coupling_count` couplings, `basis_gates` to `basis_gate_count`
+/// pointers to zero-terminated text, and `target` to memory a pointer can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn alq_target_new(
     num_qubits: usize,
@@ -64,8 +64,8 @@ pub unsafe extern "C" fn alq_target_new(
     }
 }
 
-/// Makes the device a device configuration of rfqontrol describes, from the text of its JSON or YAML
-/// file. Qubits and couplings that are not calibrated are left out.
+/// Makes the device a device configuration of rfqontrol describes, from the text of its JSON or
+/// YAML file. Qubits and couplings that are not calibrated are left out.
 ///
 /// On success `*target` is a handle to free with `alq_target_free`; on failure it
 /// is null.
@@ -89,8 +89,8 @@ pub unsafe extern "C" fn alq_target_from_device_config(
     }
 }
 
-/// Writes to `*qubits` the numbers of the device's qubits, and to `*qubit_count` how many there are.
-/// The array is the target's, and valid until the target is freed. On a failure neither is
+/// Writes to `*qubits` the numbers of the device's qubits, and to `*qubit_count` how many there
+/// are. The array is the target's, and valid until the target is freed. On a failure neither is
 /// written.
 ///
 /// # Safety
@@ -117,8 +117,8 @@ pub unsafe extern "C" fn alq_target_get_qubits(
 ///
 /// # Safety
 ///
-/// `target` must be a handle of a target, and `count` must point to memory a `size_t` can be written
-/// to.
+/// `target` must be a handle of a target, and `count` must point to memory a `size_t` can be
+/// written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn alq_target_get_coupling_count(
     target: *const AlqTarget,
@@ -136,8 +136,8 @@ pub unsafe extern "C" fn alq_target_get_coupling_count(
 ///
 /// # Safety
 ///
-/// `target` must be a handle of a target, and `coupling` must point to memory an `AlqCoupling` can be
-/// written to.
+/// `target` must be a handle of a target, and `coupling` must point to memory an `AlqCoupling` can
+/// be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn alq_target_get_coupling(
     target: *const AlqTarget,

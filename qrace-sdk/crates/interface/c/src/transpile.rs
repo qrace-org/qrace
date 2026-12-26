@@ -26,8 +26,8 @@ pub struct AlqTranspileOptions(TranspileOptions);
 /// A circuit fitted to a device, and where its qubits are.
 pub struct AlqFittedCircuit(FittedCircuit);
 
-/// Makes the options a circuit is fitted with unless told otherwise: optimization level 2, a layout
-/// that is chosen, and a reset of the qubits it uses at its start.
+/// Makes the options a circuit is fitted with unless told otherwise: optimization level 2, a
+/// layout that is chosen, and a reset of the qubits it uses at its start.
 ///
 /// On success `*options` is a handle to free with `alq_transpile_options_free`; on failure it
 /// is null.
@@ -84,8 +84,8 @@ pub unsafe extern "C" fn alq_transpile_options_set_initial_layout(
     })
 }
 
-/// Sets whether the circuit starts by resetting the qubits it uses. A device starts a shot with them
-/// as its last one left them.
+/// Sets whether the circuit starts by resetting the qubits it uses. A device starts a shot with
+/// them as its last one left them.
 ///
 /// # Safety
 ///
@@ -114,17 +114,17 @@ pub unsafe extern "C" fn alq_transpile_options_free(options: *mut AlqTranspileOp
     unsafe { free(options) }
 }
 
-/// Fits a circuit to a device: gives one that does the same, but for a phase of the whole state, with
-/// the gates of the device only, on qubits it couples.
+/// Fits a circuit to a device: gives one that does the same, but for a phase of the whole state,
+/// with the gates of the device only, on qubits it couples.
 ///
-/// `options` is null, or how it is fitted. On success `*fitted` is a handle to free with `alq_fitted_circuit_free`; on failure it
-/// is null. A circuit whose gates depend on what it measures is `ALQ_UNSUPPORTED`, and
-/// one the device has no room for is `ALQ_INVALID_INPUT`.
+/// `options` is null, or how it is fitted. On success `*fitted` is a handle to free with
+/// `alq_fitted_circuit_free`; on failure it is null. A circuit the device has no room for is
+/// `ALQ_INVALID_INPUT`.
 ///
 /// # Safety
 ///
-/// `circuit` must be a handle of a circuit, `target` one of a target, `options` null or a handle of
-/// transpile options, and `fitted` must point to memory a pointer can be written to.
+/// `circuit` must be a handle of a circuit, `target` one of a target, `options` null or a handle
+/// of transpile options, and `fitted` must point to memory a pointer can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn alq_transpile(
     circuit: *const AlqQuantumCircuit,
@@ -152,8 +152,8 @@ pub unsafe extern "C" fn alq_transpile(
 ///
 /// # Safety
 ///
-/// `fitted` must be a handle of a fitted circuit, and `circuit` must point to memory a pointer can be
-/// written to.
+/// `fitted` must be a handle of a fitted circuit, and `circuit` must point to memory a pointer can
+/// be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn alq_fitted_circuit_get_circuit(
     fitted: *const AlqFittedCircuit,
@@ -174,8 +174,8 @@ pub unsafe extern "C" fn alq_fitted_circuit_get_circuit(
 ///
 /// # Safety
 ///
-/// `fitted` must be a handle of a fitted circuit, and `qubits` and `qubit_count` must point to memory
-/// a pointer and a `size_t` can be written to.
+/// `fitted` must be a handle of a fitted circuit, and `qubits` and `qubit_count` must point to
+/// memory a pointer and a `size_t` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn alq_fitted_circuit_get_initial_layout(
     fitted: *const AlqFittedCircuit,
@@ -191,14 +191,14 @@ pub unsafe extern "C" fn alq_fitted_circuit_get_initial_layout(
     })
 }
 
-/// Writes to `*qubits` the qubit of the device that each qubit of the circuit is on at the end, and to
-/// `*qubit_count` how many there are. The array is the fitted circuit's, and valid until it is
-/// freed. On a failure neither is written.
+/// Writes to `*qubits` the qubit of the device that each qubit of the circuit is on at the end,
+/// and to `*qubit_count` how many there are. The array is the fitted circuit's, and valid until it
+/// is freed. On a failure neither is written.
 ///
 /// # Safety
 ///
-/// `fitted` must be a handle of a fitted circuit, and `qubits` and `qubit_count` must point to memory
-/// a pointer and a `size_t` can be written to.
+/// `fitted` must be a handle of a fitted circuit, and `qubits` and `qubit_count` must point to
+/// memory a pointer and a `size_t` can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn alq_fitted_circuit_get_final_layout(
     fitted: *const AlqFittedCircuit,

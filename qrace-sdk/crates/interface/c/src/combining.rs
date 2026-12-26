@@ -17,12 +17,13 @@ use crate::circuit::AlqQuantumCircuit;
 use crate::error::AlqStatus;
 use crate::handles::{get, put};
 
-/// Makes a circuit with another after it: qubit `n` of `other` is `qubits[n]` of `circuit`, and bit
-/// `n` is `clbits[n]`. With no qubits given they are the first of `circuit`, and so with the bits.
+/// Makes a circuit with another after it: qubit `n` of `other` is `qubits[n]` of `circuit`, and
+/// bit `n` is `clbits[n]`. With no qubits given they are the first of `circuit`, and so with the
+/// bits.
 ///
 /// `circuit` keeps its program and its parameters. `other` is written as the instructions it comes
-/// to, so its parameters need values. On success `*composed` is a handle to free with `alq_quantum_circuit_free`; on failure it
-/// is null.
+/// to, so its parameters need values. On success `*composed` is a handle to free with
+/// `alq_quantum_circuit_free`; on failure it is null.
 ///
 /// # Safety
 ///
@@ -74,9 +75,9 @@ pub unsafe extern "C" fn alq_quantum_circuit_inverse(
     }
 }
 
-/// Makes the circuit that does what another does where `num_ctrl_qubits` more qubits are all 1. They
-/// are its first qubits, in a register `control`. A circuit that measures, resets or sets a bit is
-/// `ALQ_INVALID_INPUT`.
+/// Makes the circuit that does what another does where `num_ctrl_qubits` more qubits are all 1.
+/// They are its first qubits, in a register `control`. A circuit that measures, resets or sets a
+/// bit is `ALQ_INVALID_INPUT`.
 ///
 /// On success `*controlled` is a handle to free with `alq_quantum_circuit_free`; on failure it
 /// is null.
