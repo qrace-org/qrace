@@ -10,12 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The value of an expression, where it is known before the program runs.
+//! The value of an expression.
 
 use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{ClassicalType, Expression, ExpressionKind, RangeDefinition, Span};
+use rfqontrol_qasm::ast::{
+    ClassicalType, Expression, ExpressionKind, Identifier, IndexElement, RangeDefinition, Span,
+};
 
-use crate::errors::{get_invalid, get_unsupported};
+use crate::errors::get_invalid;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
 use crate::values::{self, Value};
@@ -38,8 +40,8 @@ impl Range {
     }
 }
 
-impl Evaluator {
-    pub(super) fn get_value(&self, expression: &Expression) -> Result<Value> {
+impl Evaluator<'_> {
+    pub(super) fn get_value(&mut self, expression: &Expression) -> Result<Value> {
         let span = expression.span;
         let computed = match &expression.kind {
             ExpressionKind::IntegerLiteral { value } => get_integer_literal(*value),
@@ -49,8 +51,13 @@ impl Evaluator {
             ExpressionKind::UnaryExpression { op, expression } => {
                 values::apply_unary(*op, self.get_value(expression)?)
             }
+            ExpressionKind::BitstringLiteral { value, .. } => get_integer_literal(*value),
             ExpressionKind::BinaryExpression { op, lhs, rhs } => {
-                values::apply_binary(*op, self.get_value(lhs)?, self.get_value(rhs)?)
+                let lhs = self.get_value(lhs)?;
+                match values::get_if_decided(*op, lhs) {
+                    Some(decided) => decided,
+                    None => values::apply_binary(*op, lhs, self.get_value(rhs)?),
+                }
             }
             ExpressionKind::FunctionCall { name, arguments } => {
                 values::call_function(&name.name, &self.get_values(arguments)?)
@@ -59,20 +66,20 @@ impl Evaluator {
                 classical_type,
                 argument,
             } => return self.cast(classical_type, argument),
-            ExpressionKind::IndexExpression { collection, .. } => {
-                return self.refuse_member_of(collection);
+            ExpressionKind::IndexExpression { collection, index } => {
+                return self.get_member_value(collection, index);
             }
             _ => return refuse(span, "an expression of this kind"),
         };
         computed.map_err(|fault| get_invalid(span, fault))
     }
 
-    pub(super) fn get_float(&self, expression: &Expression) -> Result<f64> {
+    pub(super) fn get_float(&mut self, expression: &Expression) -> Result<f64> {
         let value = self.get_value(expression)?;
         values::get_number(value).map_err(|fault| get_invalid(expression.span, fault))
     }
 
-    pub(super) fn get_integer(&self, expression: &Expression) -> Result<i64> {
+    pub(super) fn get_integer(&mut self, expression: &Expression) -> Result<i64> {
         match self.get_value(expression)? {
             Value::Integer(number) => Ok(number),
             _ => Err(get_invalid(
@@ -82,7 +89,7 @@ impl Evaluator {
         }
     }
 
-    pub(super) fn is_true(&self, condition: &Expression) -> Result<bool> {
+    pub(super) fn is_true(&mut self, condition: &Expression) -> Result<bool> {
         let value = self.get_value(condition)?;
         values::is_true(value).map_err(|fault| get_invalid(condition.span, fault))
     }
@@ -90,7 +97,7 @@ impl Evaluator {
     /// The whole numbers `start:step:end` runs over. A part left out is `first` or `last`;
     /// with neither given, it has to be written.
     pub(super) fn get_range(
-        &self,
+        &mut self,
         range: &RangeDefinition,
         first: Option<i64>,
         last: Option<i64>,
@@ -108,7 +115,7 @@ impl Evaluator {
         })
     }
 
-    fn get_values(&self, expressions: &[Expression]) -> Result<Vec<Value>> {
+    fn get_values(&mut self, expressions: &[Expression]) -> Result<Vec<Value>> {
         let mut values = Vec::with_capacity(expressions.len());
         for expression in expressions {
             values.push(self.get_value(expression)?);
@@ -116,7 +123,7 @@ impl Evaluator {
         Ok(values)
     }
 
-    fn get_named_value(&self, span: Span, name: &str) -> Result<Value> {
+    fn get_named_value(&mut self, span: Span, name: &str) -> Result<Value> {
         let message = match self.scopes.get(name) {
             Some(Binding::Constant(value)) => return Ok(*value),
             Some(Binding::Variable {
@@ -125,7 +132,10 @@ impl Evaluator {
             Some(Binding::Variable { value: None, .. }) => {
                 format!("'{name}' is read before it is given a value")
             }
-            Some(Binding::Clbits(_)) => return Err(get_measured(span, name)),
+            Some(Binding::Clbits(members)) => {
+                let clbits = members.indices.clone();
+                return self.read_clbits(span, &clbits);
+            }
             Some(Binding::Qubits(_)) => format!("'{name}' is a qubit, and has no value"),
             None => match values::get_constant(name) {
                 Some(number) => return Ok(Value::Float(number)),
@@ -136,7 +146,7 @@ impl Evaluator {
     }
 
     /// `int(argument)`, and the like.
-    fn cast(&self, classical_type: &ClassicalType, argument: &Expression) -> Result<Value> {
+    fn cast(&mut self, classical_type: &ClassicalType, argument: &Expression) -> Result<Value> {
         let Some(value_type) = values::get_value_type(&classical_type.kind) else {
             return refuse(classical_type.span, "a cast to this type");
         };
@@ -144,18 +154,24 @@ impl Evaluator {
         values::cast(value, value_type).map_err(|fault| get_invalid(argument.span, fault))
     }
 
-    fn refuse_member_of(&self, collection: &Expression) -> Result<Value> {
+    /// `c[0]` or `c[0:1]`: some of the bits of a register, as a number.
+    fn get_member_value(&mut self, collection: &Expression, index: &IndexElement) -> Result<Value> {
         let ExpressionKind::Identifier { name } = &collection.kind else {
             return refuse(collection.span, "a member of a variable");
         };
-        match self.scopes.get(name) {
-            Some(Binding::Clbits(_)) => Err(get_measured(collection.span, name)),
-            _ => refuse(collection.span, "a member of a variable"),
+        if !matches!(self.scopes.get(name), Some(Binding::Clbits(_))) {
+            return refuse(collection.span, "a member of a variable");
         }
+        let register = Identifier {
+            span: collection.span,
+            name: name.clone(),
+        };
+        let clbits = self.select_clbit_members(&register, index)?;
+        self.read_clbits(collection.span, &clbits)
     }
 
     fn get_range_part(
-        &self,
+        &mut self,
         span: Span,
         part: Option<&Expression>,
         if_left_out: Option<i64>,
@@ -189,14 +205,6 @@ fn count_steps(start: i64, end: i64, step: i64) -> u64 {
     }
     let steps = distance / i128::from(step);
     u64::try_from(steps + 1).unwrap_or(u64::MAX)
-}
-
-fn get_measured(span: Span, name: &str) -> rfqontrol_error::Error {
-    let message = format!(
-        "'{name}' is measured as the program runs, and what depends on a measurement is not \
-         evaluated yet"
-    );
-    get_unsupported(span, message)
 }
 
 #[cfg(test)]

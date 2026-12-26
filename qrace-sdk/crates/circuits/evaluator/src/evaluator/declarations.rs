@@ -17,9 +17,8 @@ use std::rc::Rc;
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     self, AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
-    Identifier, Measurement, Operand, Program, Span, Statement,
+    Identifier, Measurement, Operand, Span, Statement,
 };
-use rfqontrol_qasm::get_highest_hardware_qubit;
 
 use crate::errors::{NOWHERE, get_invalid, get_unsupported};
 use crate::evaluation::{Register, get_size};
@@ -32,19 +31,9 @@ use crate::values::{self, Value, ValueType};
 /// defined.
 const BUILT_IN_GATE: &str = "U";
 
-impl Evaluator {
-    /// Makes a qubit of each hardware qubit up to the highest the program names, so that `$3`
-    /// is qubit 3.
-    pub(super) fn declare_hardware_qubits(&mut self, program: &Program) -> Result<()> {
-        // The parser finds hardware qubits in text, so the program is written out for it.
-        let Some(highest) = get_highest_hardware_qubit(&program.to_string())? else {
-            return Ok(());
-        };
-        // One more than the highest. A number too large for this machine is refused below.
-        let count = match usize::try_from(highest) {
-            Ok(highest) => highest.saturating_add(1),
-            Err(_) => usize::MAX,
-        };
+impl Evaluator<'_> {
+    /// Makes a qubit of each hardware qubit, so that `$3` is qubit 3.
+    pub(super) fn declare_hardware_qubits(&mut self, count: usize) -> Result<()> {
         check_fits(NOWHERE, count)?;
         for number in 0..count {
             let name = format!("${number}");
@@ -80,7 +69,7 @@ impl Evaluator {
         self.check_is_outside_gates(name.span, "a variable is declared")?;
         if let ClassicalTypeKind::BitType { size } = &classical_type.kind {
             self.declare_clbits(name, size.as_deref())?;
-            return self.measure_into_new_clbits(name, initial);
+            return self.give_new_clbits(name, initial);
         }
         let value_type = get_declared_type(classical_type)?;
         let value = match initial {
@@ -122,6 +111,9 @@ impl Evaluator {
         op: AssignmentOperator,
         value: &Expression,
     ) -> Result<()> {
+        if self.names_clbits(target) {
+            return self.assign_clbits(target, op, value);
+        }
         let Operand::Identifier(name) = target else {
             return refuse(value.span, "an assignment to a member of a variable");
         };
@@ -176,34 +168,61 @@ impl Evaluator {
         Err(get_invalid(span, message))
     }
 
+    /// Bits start at 0.
     fn declare_clbits(&mut self, name: &Identifier, size: Option<&Expression>) -> Result<()> {
         if !self.scopes.is_outermost() {
             return refuse(name.span, "a bit declared in a block");
         }
         let size = self.get_register_size(size)?;
         let members = add_register(&mut self.cregs, name.span, &name.name, size)?;
+        self.clbits.resize(get_size(&self.cregs), Some(false));
         self.declare(name, Binding::Clbits(members))
     }
 
-    /// `bit[2] c = measure q;` measures into the bits it has just declared.
-    fn measure_into_new_clbits(
-        &mut self,
-        name: &Identifier,
-        initial: Option<&ast::Value>,
-    ) -> Result<()> {
+    /// `bit[2] c = measure q;` and `bit[2] c = "01";` give the bits they have just declared
+    /// what is measured, or a value.
+    fn give_new_clbits(&mut self, name: &Identifier, initial: Option<&ast::Value>) -> Result<()> {
+        let target = Operand::Identifier(name.clone());
         match initial {
             None => Ok(()),
             Some(ast::Value::Measurement(measurement)) => {
-                let target = Operand::Identifier(name.clone());
                 self.measure(name.span, measurement, Some(&target))
             }
             Some(ast::Value::Expression(value)) => {
-                refuse(value.span, "a bit given a value that is not measured")
+                self.assign_clbits(&target, AssignmentOperator::Assign, value)
             }
         }
     }
 
-    fn get_register_size(&self, size: Option<&Expression>) -> Result<Option<usize>> {
+    fn names_clbits(&self, target: &Operand) -> bool {
+        let name = match target {
+            Operand::Identifier(name) => name,
+            Operand::IndexedIdentifier(indexed) => &indexed.name,
+        };
+        matches!(self.scopes.get(&name.name), Some(Binding::Clbits(_)))
+    }
+
+    /// `c = 2;`, `c[0] = 1;` or `c ^= 1;`: bits given a value that is worked out.
+    fn assign_clbits(
+        &mut self,
+        target: &Operand,
+        op: AssignmentOperator,
+        value: &Expression,
+    ) -> Result<()> {
+        let clbits = self.select_clbits(target)?;
+        let given = self.get_value(value)?;
+        let new = match get_binary_operator(op) {
+            None => given,
+            Some(binary) => {
+                let old = self.read_clbits(value.span, &clbits)?;
+                values::apply_binary(binary, old, given)
+                    .map_err(|fault| get_invalid(value.span, fault))?
+            }
+        };
+        self.write_clbits(value.span, &clbits, new)
+    }
+
+    fn get_register_size(&mut self, size: Option<&Expression>) -> Result<Option<usize>> {
         let Some(size) = size else {
             return Ok(None);
         };
@@ -217,7 +236,7 @@ impl Evaluator {
         }
     }
 
-    fn get_initial_value(&self, initial: &ast::Value, value_type: ValueType) -> Result<Value> {
+    fn get_initial_value(&mut self, initial: &ast::Value, value_type: ValueType) -> Result<Value> {
         match initial {
             ast::Value::Expression(expression) => {
                 let value = self.get_value(expression)?;
@@ -233,9 +252,7 @@ impl Evaluator {
     fn get_variable(&self, name: &Identifier) -> Result<(ValueType, Option<Value>)> {
         let message = match self.scopes.get(&name.name) {
             Some(Binding::Variable { value_type, value }) => return Ok((*value_type, *value)),
-            Some(Binding::Clbits(_)) => {
-                return refuse(name.span, "a bit given a value that is not measured");
-            }
+            Some(Binding::Clbits(_)) => format!("'{}' is a bit, and no variable", name.name),
             Some(Binding::Constant(_)) => {
                 format!("'{}' is a constant, and keeps its value", name.name)
             }

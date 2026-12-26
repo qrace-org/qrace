@@ -128,6 +128,21 @@ pub(crate) fn apply_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> Result
     }
 }
 
+/// What `&&` or `||` gives if its left side alone decides it, so that its right side is not
+/// worked out: `false && x` is false whatever `x` is.
+pub(crate) fn get_if_decided(op: BinaryOperator, lhs: Value) -> Option<Result<Value, Fault>> {
+    let decides = match op {
+        BinaryOperator::And => false,
+        BinaryOperator::Or => true,
+        _ => return None,
+    };
+    match is_true(lhs) {
+        Ok(is_so) if is_so == decides => Some(Ok(Value::Boolean(decides))),
+        Ok(_) => None,
+        Err(fault) => Some(Err(fault)),
+    }
+}
+
 /// A function every program has, such as `sin`, of its arguments.
 pub(crate) fn call_function(name: &str, arguments: &[Value]) -> Result<Value, Fault> {
     match (name, arguments) {

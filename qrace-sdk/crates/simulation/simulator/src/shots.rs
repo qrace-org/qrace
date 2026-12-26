@@ -10,17 +10,29 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The two ways the shots of a circuit are run: every shot played from its start, or the
-//! circuit played once and each shot drawn from the state it leaves.
+//! The ways the shots of a circuit are run: the circuit played once and each shot drawn from
+//! the state it leaves, every shot played from its start, or, for a program whose gates depend
+//! on what it measures, the program itself run for every shot.
 
 use std::collections::BTreeSet;
 
-use alqontrol_evaluator::{Evaluation, Gate, Instruction, get_size};
+use alqontrol_evaluator::{Evaluation, Gate, Instruction, Registers, Runner, get_size};
 use rfqontrol_error::Result;
+use rfqontrol_qasm::ast::Program;
 
 use crate::counts::{Counts, add_shot, get_key};
+use crate::device::SimulatedDevice;
 use crate::random::Random;
 use crate::state::State;
+
+/// Where the value of a bit comes from at the end of a circuit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    /// A value the circuit gave it, or the 0 it started with.
+    Fixed(bool),
+    /// The measurement of a qubit.
+    Qubit(usize),
+}
 
 /// Whether every shot of a circuit leaves the same state before it is measured: no gate comes
 /// after a measurement of its qubits, and no qubit is reset once it has been used.
@@ -38,7 +50,8 @@ pub(crate) fn is_measured_only_at_end(instructions: &[Instruction]) -> bool {
             }
             Instruction::Reset { .. }
             | Instruction::GlobalPhase { .. }
-            | Instruction::Barrier { .. } => {}
+            | Instruction::Barrier { .. }
+            | Instruction::SetClbit { .. } => {}
         }
     }
     true
@@ -53,12 +66,11 @@ pub(crate) fn sample_final_state(
 ) -> Result<Counts> {
     let state = play_gates(evaluation)?;
     let running_totals = accumulate(&state.get_probabilities());
-    let readout = get_readout(&evaluation.instructions);
-    let num_clbits = get_size(&evaluation.cregs);
+    let sources = get_sources(&evaluation.instructions, get_size(&evaluation.cregs));
     let mut counts = Counts::new();
     for _ in 0..shots {
         let value = pick(&running_totals, random);
-        let bits = read_bits(value, &readout, num_clbits);
+        let bits = read_bits(value, &sources);
         add_shot(&mut counts, get_key(&bits, &evaluation.cregs));
     }
     Ok(counts)
@@ -76,6 +88,28 @@ pub(crate) fn run_every_shot(
         state.clear();
         let bits = run_shot(&mut state, evaluation, random);
         add_shot(&mut counts, get_key(&bits, &evaluation.cregs));
+    }
+    Ok(counts)
+}
+
+/// Runs a program from its start for each shot, measuring as it goes, so that what it does
+/// next can depend on what it measured.
+pub(crate) fn run_program_every_shot(
+    program: &Program,
+    registers: &Registers,
+    shots: u64,
+    random: Random,
+) -> Result<Counts> {
+    let runner = Runner::new(program)?;
+    let mut device = SimulatedDevice {
+        state: State::new(get_size(&registers.qregs))?,
+        random,
+    };
+    let mut counts = Counts::new();
+    for _ in 0..shots {
+        device.state.clear();
+        let bits = runner.run(&mut device)?;
+        add_shot(&mut counts, get_key(&bits, &registers.cregs));
     }
     Ok(counts)
 }
@@ -107,6 +141,7 @@ fn run_shot(state: &mut State, evaluation: &Evaluation, random: &mut Random) -> 
                 }
             }
             Instruction::Reset { qubit } => state.reset(*qubit, random),
+            Instruction::SetClbit { clbit, value } => bits[*clbit] = *value,
             Instruction::Barrier { .. } => {}
         }
     }
@@ -143,26 +178,30 @@ fn pick(running_totals: &[f64], random: &mut Random) -> usize {
     value.min(last)
 }
 
-/// Each measurement of a circuit, in order: the qubit, and the bit it goes into.
-fn get_readout(instructions: &[Instruction]) -> Vec<(usize, usize)> {
-    let mut readout = Vec::new();
+/// What each bit is at the end of a circuit: the last thing the circuit gave it.
+fn get_sources(instructions: &[Instruction], num_clbits: usize) -> Vec<Source> {
+    let mut sources = vec![Source::Fixed(false); num_clbits];
     for instruction in instructions {
-        if let Instruction::Measure {
-            qubit,
-            clbit: Some(clbit),
-        } = instruction
-        {
-            readout.push((*qubit, *clbit));
+        match instruction {
+            Instruction::Measure {
+                qubit,
+                clbit: Some(clbit),
+            } => sources[*clbit] = Source::Qubit(*qubit),
+            Instruction::SetClbit { clbit, value } => sources[*clbit] = Source::Fixed(*value),
+            _ => {}
         }
     }
-    readout
+    sources
 }
 
 /// The bits after a shot in which the qubits had `value`: bit `q` of it is qubit `q`.
-fn read_bits(value: usize, readout: &[(usize, usize)], num_clbits: usize) -> Vec<bool> {
-    let mut bits = vec![false; num_clbits];
-    for (qubit, clbit) in readout {
-        bits[*clbit] = value >> qubit & 1 == 1;
+fn read_bits(value: usize, sources: &[Source]) -> Vec<bool> {
+    let mut bits = Vec::with_capacity(sources.len());
+    for source in sources {
+        bits.push(match source {
+            Source::Fixed(is_one) => *is_one,
+            Source::Qubit(qubit) => value >> qubit & 1 == 1,
+        });
     }
     bits
 }

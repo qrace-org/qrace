@@ -12,9 +12,9 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 2: the whole language
 
-- What depends on a measurement: `if`, `while` and `switch` on what is measured.
 - Gate modifiers: `ctrl`, `negctrl`, `inv` and `pow`.
-- `delay`, aliases, arrays, durations, and bits declared in a block or given a value.
+- `delay`, aliases, arrays, durations, and bits declared in a block.
+- A program whose gates depend on what it measures, drawn.
 - Subroutines, externs, and the `input`s of a program as the parameters of a circuit.
 - Files a program includes besides `stdgates.inc`, and OpenQASM 2 read.
 - The sizes of types: an `int[8]` that wraps, and an `angle` kept within a turn.

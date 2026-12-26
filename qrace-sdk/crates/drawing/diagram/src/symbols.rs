@@ -64,7 +64,8 @@ pub(crate) fn get_symbols(instructions: &[Instruction], wires: &Wires) -> Vec<Sy
             Instruction::Barrier { qubits } => symbols.push(Symbol::Barrier {
                 qubits: qubits.clone(),
             }),
-            Instruction::GlobalPhase { .. } => {}
+            // Neither is drawn on a wire.
+            Instruction::GlobalPhase { .. } | Instruction::SetClbit { .. } => {}
         }
     }
     symbols

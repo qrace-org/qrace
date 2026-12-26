@@ -12,9 +12,12 @@
 
 //! Running a circuit, and what is asked of a run and what it gives.
 
-use alqontrol_evaluator::{Evaluation, Instruction, get_size};
+use alqontrol_evaluator::{
+    Evaluation, Instruction, Register, evaluate, evaluate_static, get_registers, get_size,
+};
 use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_qasm::ast::Program;
 
 use crate::counts::Counts;
 use crate::random::{Random, get_fresh_seed};
@@ -65,20 +68,18 @@ impl Default for SimulationOptions {
     }
 }
 
-/// Runs a circuit `shots` times with exact gates, and counts what its bits measured.
+/// Runs a program `shots` times with exact gates, and counts what its bits were at its end.
 ///
-/// A circuit that only measures at its end is played once, and its shots are drawn from the
-/// state it leaves. A bit that nothing is measured into is 0.
-pub fn simulate(evaluation: &Evaluation, options: &SimulationOptions) -> Result<SimulationResult> {
-    check_has_clbits(evaluation)?;
+/// A program that only measures at its end is played once, and its shots are drawn from the
+/// state it leaves. One whose gates depend on what it measures is run anew for every shot. A
+/// bit that is given nothing is 0.
+pub fn simulate(program: &Program, options: &SimulationOptions) -> Result<SimulationResult> {
     check_has_shots(options.shots)?;
-    check_fits(evaluation, options.max_qubits)?;
     let seed = options.seed.unwrap_or_else(get_fresh_seed);
-    let mut random = Random::new(seed);
-    let counts = if shots::is_measured_only_at_end(&evaluation.instructions) {
-        shots::sample_final_state(evaluation, options.shots, &mut random)?
-    } else {
-        shots::run_every_shot(evaluation, options.shots, &mut random)?
+    let random = Random::new(seed);
+    let counts = match evaluate_static(program)? {
+        Some(evaluation) => count_circuit(&evaluation, options, random)?,
+        None => count_program(program, options, random)?,
     };
     Ok(SimulationResult {
         counts,
@@ -87,20 +88,43 @@ pub fn simulate(evaluation: &Evaluation, options: &SimulationOptions) -> Result<
     })
 }
 
-/// The state a circuit leaves: the amplitude of each value of its qubits, by the number the
+/// The state a program leaves: the amplitude of each value of its qubits, by the number the
 /// value is, where bit `q` of the number is qubit `q`.
 ///
-/// It is for a circuit of at most 28 qubits that neither measures nor resets: one that does
+/// It is for a program of at most 28 qubits that neither measures nor resets: one that does
 /// leaves a different state from shot to shot.
-pub fn get_statevector(evaluation: &Evaluation) -> Result<Vec<Complex64>> {
-    check_has_one_state(evaluation)?;
-    check_fits(evaluation, DEFAULT_MAX_QUBITS)?;
-    let state = shots::play_gates(evaluation)?;
+pub fn get_statevector(program: &Program) -> Result<Vec<Complex64>> {
+    let evaluation = evaluate(program)?;
+    check_has_one_state(&evaluation)?;
+    check_fits(&evaluation.qregs, DEFAULT_MAX_QUBITS)?;
+    let state = shots::play_gates(&evaluation)?;
     Ok(state.into_amplitudes())
 }
 
-fn check_has_clbits(evaluation: &Evaluation) -> Result<()> {
-    if get_size(&evaluation.cregs) > 0 {
+/// Counts the shots of a circuit that does the same gates in every shot.
+fn count_circuit(
+    evaluation: &Evaluation,
+    options: &SimulationOptions,
+    mut random: Random,
+) -> Result<Counts> {
+    check_has_clbits(&evaluation.cregs)?;
+    check_fits(&evaluation.qregs, options.max_qubits)?;
+    if shots::is_measured_only_at_end(&evaluation.instructions) {
+        return shots::sample_final_state(evaluation, options.shots, &mut random);
+    }
+    shots::run_every_shot(evaluation, options.shots, &mut random)
+}
+
+/// Counts the shots of a program whose gates depend on what it measures.
+fn count_program(program: &Program, options: &SimulationOptions, random: Random) -> Result<Counts> {
+    let registers = get_registers(program)?;
+    check_has_clbits(&registers.cregs)?;
+    check_fits(&registers.qregs, options.max_qubits)?;
+    shots::run_program_every_shot(program, &registers, options.shots, random)
+}
+
+fn check_has_clbits(cregs: &[Register]) -> Result<()> {
+    if get_size(cregs) > 0 {
         return Ok(());
     }
     let message = "the circuit has no bits to count: measure its qubits into bits, or all of \
@@ -118,8 +142,8 @@ fn check_has_shots(shots: u64) -> Result<()> {
     ))
 }
 
-fn check_fits(evaluation: &Evaluation, max_qubits: usize) -> Result<()> {
-    let num_qubits = get_size(&evaluation.qregs);
+fn check_fits(qregs: &[Register], max_qubits: usize) -> Result<()> {
+    let num_qubits = get_size(qregs);
     let allowed = max_qubits.min(MAX_ADDRESSABLE_QUBITS);
     if num_qubits <= allowed {
         return Ok(());

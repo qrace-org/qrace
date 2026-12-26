@@ -61,6 +61,11 @@ pub enum Instruction {
     Barrier {
         qubits: Vec<usize>,
     },
+    /// A bit given a value the program works out, and does not measure: `c[0] = 1;`
+    SetClbit {
+        clbit: usize,
+        value: bool,
+    },
 }
 
 /// A gate of `stdgates.inc`, or `U`, on qubits.

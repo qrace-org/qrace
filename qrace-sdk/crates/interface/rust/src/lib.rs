@@ -49,20 +49,19 @@ pub fn draw(circuit: &QuantumCircuit, options: &DrawOptions) -> Result<String> {
     Ok(alqontrol_diagram::draw(&evaluation, options))
 }
 
-/// Runs a circuit `shots` times with exact gates, and counts what its bits measured.
+/// Runs a circuit `shots` times with exact gates, and counts what its bits were at the end of
+/// each. A circuit whose gates depend on what it measures is run anew for every shot.
 ///
 /// A key of the counts has a character a bit, the first bit last: a circuit that flips qubit 0
 /// of two and measures both counts `01`.
 pub fn simulate(circuit: &QuantumCircuit, options: &SimulationOptions) -> Result<SimulationResult> {
-    let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
-    alqontrol_simulator::simulate(&evaluation, options)
+    alqontrol_simulator::simulate(circuit.get_program(), options)
 }
 
 /// The state a circuit that neither measures nor resets leaves: the amplitude of each value
 /// of its qubits, by the number the value is, where bit `q` of the number is qubit `q`.
 pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Vec<Complex64>> {
-    let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
-    alqontrol_simulator::get_statevector(&evaluation)
+    alqontrol_simulator::get_statevector(circuit.get_program())
 }
 
 /// A program written the one way the library writes OpenQASM 3: a statement a line, blocks

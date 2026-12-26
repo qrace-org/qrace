@@ -10,8 +10,6 @@ alqontrol-evaluator.workspace = true
 num-complex.workspace = true
 rfqontrol-error.workspace = true
 rfqontrol-gates.workspace = true
-
-[dev-dependencies]
 rfqontrol-qasm.workspace = true
 
 [lints]

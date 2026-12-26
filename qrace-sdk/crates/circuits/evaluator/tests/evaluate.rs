@@ -344,7 +344,7 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
     let cases = [
         (
             "qubit q; bit c; c = measure q; if (c) { x q; }",
-            "'c' is measured as the program runs, and what depends on a measurement is not evaluated yet",
+            "this reads a bit that is measured as the program runs, so what depends on it is known only in a run",
         ),
         (
             "qubit[2] q; ctrl @ x q[0], q[1];",

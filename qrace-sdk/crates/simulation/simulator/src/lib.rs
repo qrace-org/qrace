@@ -10,25 +10,26 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Runs what a program comes to on a state of its qubits, and counts what it measures.
+//! Runs a program on a state of its qubits, and counts what it measures.
 //!
-//! [`simulate`] runs a circuit shot by shot. Gates are their matrices, with no noise.
-//! [`get_statevector`] gives the state a circuit without measurements leaves.
+//! [`simulate`] runs a program shot by shot. Gates are their matrices, with no noise.
+//! [`get_statevector`] gives the state a program without measurements leaves.
 //!
 //! ```
 //! use alqontrol_simulator::{SimulationOptions, simulate};
 //!
 //! let bell = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
-//! let evaluation = alqontrol_evaluator::evaluate(&rfqontrol_qasm::parse(bell)?)?;
+//! let program = rfqontrol_qasm::parse(bell)?;
 //! let options = SimulationOptions { shots: 1000, seed: Some(7), ..SimulationOptions::default() };
 //!
-//! let result = simulate(&evaluation, &options)?;
+//! let result = simulate(&program, &options)?;
 //!
 //! assert_eq!(result.counts.keys().collect::<Vec<_>>(), ["00", "11"]);
 //! # Ok::<(), rfqontrol_error::Error>(())
 //! ```
 
 mod counts;
+mod device;
 mod random;
 mod shots;
 mod simulate;

@@ -56,7 +56,7 @@ fn the_state_of_a_circuit_is_read_before_it_measures() {
 
 #[test]
 fn a_program_that_is_not_evaluated_yet_says_so_with_its_place() {
-    let text = "qubit q;\nbit c;\nc = measure q;\nif (c) { x q; }";
+    let text = "qubit q;\nbit c;\nc = measure q;\nextern f(int) -> int;";
     let circuit = QuantumCircuit::from_qasm(text).unwrap();
 
     let refusal = simulate(&circuit, &SimulationOptions::default()).unwrap_err();

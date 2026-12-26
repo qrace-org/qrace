@@ -29,7 +29,8 @@ Without a seed, each run has a seed of its own. The result names it in `seed`, s
 
 ## Counts
 
-`counts` has, for each value the bits were measured as, how many shots gave it. A key is written as Qiskit
+`counts` has, for each value the bits had at the end of a shot, how many shots gave it. A bit has what was
+last measured into it, or what the program last gave it. A key is written as Qiskit
 writes it:
 
 - A character a bit, the first bit last, as in a binary number. A circuit that flips qubit 0 of two and
@@ -50,6 +51,16 @@ does leaves a different state from shot to shot. It is given for 28 qubits at mo
 - **Any other circuit is played from its start for each shot**: one with a gate on a qubit after it was
   measured, or a reset of a qubit after it was used. A measurement picks 0 or 1 as likely as the state makes
   each, and leaves the state that agrees.
+- **A program whose gates depend on what it measures is run anew for each shot**, its loops and conditions
+  with it, so that an `if` or a `while` on a measured bit does what the shot measured:
+
+  ```qasm
+  qubit q; bit c;
+  while (!c) {
+      h q;
+      c = measure q;
+  }
+  ```
 
 ## Memory
 

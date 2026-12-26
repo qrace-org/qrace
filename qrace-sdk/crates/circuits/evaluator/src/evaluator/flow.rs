@@ -13,7 +13,9 @@
 //! Blocks, branches and loops.
 
 use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{ClassicalType, Expression, Identifier, SetDeclaration, Span, Statement};
+use rfqontrol_qasm::ast::{
+    ClassicalType, CompoundStatement, Expression, Identifier, SetDeclaration, Span, Statement,
+};
 
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluator::expressions::Range;
@@ -43,7 +45,7 @@ impl LoopValues {
     }
 }
 
-impl Evaluator {
+impl Evaluator<'_> {
     /// Runs statements in a scope of their own, so that what they declare ends with them.
     pub(super) fn run_block(&mut self, statements: &[Statement]) -> Result<Flow> {
         self.scopes.enter_block();
@@ -62,6 +64,28 @@ impl Evaluator {
             return self.run_block(if_block);
         }
         self.run_block(else_block)
+    }
+
+    /// `switch (target) { case 1, 2 { } default { } }` runs the first case that names the
+    /// value of its target, or its default.
+    pub(super) fn run_switch(
+        &mut self,
+        target: &Expression,
+        cases: &[(Vec<Expression>, CompoundStatement)],
+        default: Option<&CompoundStatement>,
+    ) -> Result<Flow> {
+        let wanted = self.get_integer(target)?;
+        for (values, block) in cases {
+            for value in values {
+                if self.get_integer(value)? == wanted {
+                    return self.run_block(&block.statements);
+                }
+            }
+        }
+        match default {
+            Some(block) => self.run_block(&block.statements),
+            None => Ok(Flow::Next),
+        }
     }
 
     pub(super) fn run_while(
@@ -152,7 +176,7 @@ impl Evaluator {
         Ok(())
     }
 
-    fn get_loop_values(&self, values: &SetDeclaration) -> Result<LoopValues> {
+    fn get_loop_values(&mut self, values: &SetDeclaration) -> Result<LoopValues> {
         match values {
             SetDeclaration::RangeDefinition(range) => {
                 Ok(LoopValues::Range(self.get_range(range, None, None)?))

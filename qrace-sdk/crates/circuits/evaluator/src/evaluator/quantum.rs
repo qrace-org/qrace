@@ -14,7 +14,7 @@
 
 use std::rc::Rc;
 
-use rfqontrol_error::Result;
+use rfqontrol_error::{Error, Result};
 use rfqontrol_qasm::ast::{
     Expression, Identifier, IndexElement, IndexItem, Measurement, Operand, Span,
 };
@@ -26,6 +26,9 @@ use crate::evaluator::{Definition, Evaluator, Flow, MAX_GATE_DEPTH, refuse};
 use crate::scopes::{Binding, Members};
 use crate::standard_gates::{StandardGate, get_operation, get_standard_gate};
 use crate::values::Value;
+
+/// The most bits that are read as one number: an integer has 64, and one is its sign.
+const MAX_BITS_IN_NUMBER: usize = 63;
 
 /// The qubits or bits an operand names: `q`, `q[0]` or `q[0:1]`.
 struct Selection {
@@ -48,7 +51,7 @@ enum Kind {
     Clbit,
 }
 
-impl Evaluator {
+impl Evaluator<'_> {
     /// `name(arguments) operands;`, once, or once for each member of the registers among
     /// its operands.
     pub(super) fn apply_gate(
@@ -89,9 +92,84 @@ impl Evaluator {
         let qubits = self.select(&measurement.qubit, Kind::Qubit)?.indices;
         let clbits = self.select_targets(span, target, qubits.len())?;
         for (qubit, clbit) in qubits.into_iter().zip(clbits) {
-            self.add(span, Instruction::Measure { qubit, clbit })?;
+            self.measure_qubit(span, qubit, clbit)?;
         }
         Ok(())
+    }
+
+    /// The bits an operand names: `c`, `c[0]` or `c[0:1]`.
+    pub(super) fn select_clbits(&mut self, operand: &Operand) -> Result<Vec<usize>> {
+        Ok(self.select(operand, Kind::Clbit)?.indices)
+    }
+
+    /// The bits of a register that an index picks.
+    pub(super) fn select_clbit_members(
+        &mut self,
+        register: &Identifier,
+        index: &IndexElement,
+    ) -> Result<Vec<usize>> {
+        let members = self.find_members(register, Kind::Clbit)?.clone();
+        Ok(self.select_members(register, &members, index)?.indices)
+    }
+
+    /// Some bits as one number, the first of them its lowest bit.
+    pub(super) fn read_clbits(&mut self, span: Span, clbits: &[usize]) -> Result<Value> {
+        if clbits.len() > MAX_BITS_IN_NUMBER {
+            let message = format!("more than {MAX_BITS_IN_NUMBER} bits are not read as one number");
+            return Err(get_invalid(span, message));
+        }
+        let mut number = 0;
+        for (place, clbit) in clbits.iter().enumerate() {
+            let Some(is_one) = self.clbits[*clbit] else {
+                return Err(self.get_measured(span));
+            };
+            number |= i64::from(is_one) << place;
+        }
+        Ok(Value::Integer(number))
+    }
+
+    /// Gives some bits the bits of a number, the first of them its lowest bit.
+    pub(super) fn write_clbits(
+        &mut self,
+        span: Span,
+        clbits: &[usize],
+        value: Value,
+    ) -> Result<()> {
+        let number = get_bits_number(span, value, clbits.len())?;
+        for (place, clbit) in clbits.iter().enumerate() {
+            let is_one = number >> place & 1 == 1;
+            self.clbits[*clbit] = Some(is_one);
+            let instruction = Instruction::SetClbit {
+                clbit: *clbit,
+                value: is_one,
+            };
+            self.add(span, instruction)?;
+        }
+        Ok(())
+    }
+
+    /// Measures one qubit. On a device the bit has what the device measured. With none the
+    /// measurement is written down, and the bit is not known.
+    fn measure_qubit(&mut self, span: Span, qubit: usize, clbit: Option<usize>) -> Result<()> {
+        let measured = match self.device.as_mut() {
+            Some(device) => Some(device.measure(qubit)),
+            None => {
+                self.write_down(span, Instruction::Measure { qubit, clbit })?;
+                None
+            }
+        };
+        if let Some(clbit) = clbit {
+            self.clbits[clbit] = measured;
+        }
+        Ok(())
+    }
+
+    /// The error for reading a bit that only a run of the program gives a value.
+    fn get_measured(&mut self, span: Span) -> Error {
+        self.reads_measured_bits = true;
+        let message = "this reads a bit that is measured as the program runs, so what depends \
+                       on it is known only in a run";
+        get_unsupported(span, message)
     }
 
     /// `reset qubits;`
@@ -119,7 +197,7 @@ impl Evaluator {
         self.add(span, Instruction::Barrier { qubits })
     }
 
-    fn get_params(&self, arguments: &[Expression]) -> Result<Vec<f64>> {
+    fn get_params(&mut self, arguments: &[Expression]) -> Result<Vec<f64>> {
         let mut params = Vec::with_capacity(arguments.len());
         for argument in arguments {
             params.push(self.get_float(argument)?);
@@ -249,7 +327,7 @@ impl Evaluator {
 
     /// The bit each of `qubit_count` measured qubits goes into: none without a target.
     fn select_targets(
-        &self,
+        &mut self,
         span: Span,
         target: Option<&Operand>,
         qubit_count: usize,
@@ -268,7 +346,7 @@ impl Evaluator {
         Ok(clbits.into_iter().map(Some).collect())
     }
 
-    fn select_all(&self, operands: &[Operand], kind: Kind) -> Result<Vec<Selection>> {
+    fn select_all(&mut self, operands: &[Operand], kind: Kind) -> Result<Vec<Selection>> {
         let mut selections = Vec::with_capacity(operands.len());
         for operand in operands {
             selections.push(self.select(operand, kind)?);
@@ -277,15 +355,16 @@ impl Evaluator {
     }
 
     /// The qubits or bits an operand names.
-    fn select(&self, operand: &Operand, kind: Kind) -> Result<Selection> {
+    fn select(&mut self, operand: &Operand, kind: Kind) -> Result<Selection> {
         let (name, indices) = split_operand(operand);
-        let members = self.find_members(name, kind)?;
+        // A copy, so that the index can be worked out while `self` is changed by it.
+        let members = self.find_members(name, kind)?.clone();
         match indices {
             [] => Ok(Selection {
-                indices: members.indices.clone(),
+                indices: members.indices,
                 is_single: !members.is_indexed,
             }),
-            [index] if members.is_indexed => self.select_members(name, members, index),
+            [index] if members.is_indexed => self.select_members(name, &members, index),
             [_] => {
                 let message = format!("'{}' is one {}, with no members", name.name, describe(kind));
                 Err(get_invalid(name.span, message))
@@ -306,7 +385,7 @@ impl Evaluator {
 
     /// The members of a register that an index picks: `[1]`, `[0:2]` or `[{0, 2}]`.
     fn select_members(
-        &self,
+        &mut self,
         name: &Identifier,
         members: &Members,
         index: &IndexElement,
@@ -323,7 +402,7 @@ impl Evaluator {
 
     /// The positions an index names in a register of `size`, and whether it names just one.
     fn get_positions(
-        &self,
+        &mut self,
         name: &Identifier,
         index: &IndexElement,
         size: usize,
@@ -360,6 +439,21 @@ fn list_positions(name: &Identifier, range: &Range, size: usize) -> Result<Vec<i
         return Err(get_invalid(name.span, message));
     }
     Ok((0..range.count).map(|place| range.get(place)).collect())
+}
+
+/// A value as the number whose bits are given to `bit_count` bits.
+fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Result<i64> {
+    let number = match value {
+        Value::Integer(number) => number,
+        Value::Boolean(flag) => i64::from(flag),
+        Value::Float(_) => return Err(get_invalid(span, "a float is not given to bits")),
+    };
+    let fits = number >= 0 && (bit_count >= MAX_BITS_IN_NUMBER || number >> bit_count == 0);
+    if !fits {
+        let message = format!("{number} does not fit in {bit_count} bits");
+        return Err(get_invalid(span, message));
+    }
+    Ok(number)
 }
 
 fn split_operand(operand: &Operand) -> (&Identifier, &[IndexElement]) {

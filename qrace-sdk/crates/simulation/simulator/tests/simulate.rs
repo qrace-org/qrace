@@ -16,7 +16,7 @@ mod utils;
 
 use alqontrol_simulator::{Complex64, SimulationOptions, get_statevector, simulate};
 use rfqontrol_error::ErrorKind;
-use utils::{count, evaluate, list};
+use utils::{count, list, parse};
 
 const BELL: &str = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
 
@@ -62,7 +62,7 @@ fn a_bit_nothing_is_measured_into_is_0() {
 
 #[test]
 fn a_seed_gives_the_same_counts_again_and_is_named_by_the_result() {
-    let evaluation = evaluate(BELL);
+    let evaluation = parse(BELL);
     let seeded = SimulationOptions {
         seed: Some(5),
         ..SimulationOptions::default()
@@ -104,18 +104,18 @@ fn a_qubit_measured_then_used_is_played_shot_by_shot() {
 
 #[test]
 fn what_cannot_be_simulated_is_refused() {
-    let no_bits = simulate(&evaluate("qubit q; h q;"), &SimulationOptions::default());
+    let no_bits = simulate(&parse("qubit q; h q;"), &SimulationOptions::default());
     let no_shots = SimulationOptions {
         shots: 0,
         ..SimulationOptions::default()
     };
-    let too_large = evaluate("qubit[29] q; bit c; c = measure q[0];");
+    let too_large = parse("qubit[29] q; bit c; c = measure q[0];");
 
     let refusal = no_bits.unwrap_err();
     assert_eq!(refusal.kind, ErrorKind::InvalidInput);
     assert!(refusal.message.contains("measure_all"), "{refusal}");
     assert_eq!(
-        simulate(&evaluate(BELL), &no_shots).unwrap_err().message,
+        simulate(&parse(BELL), &no_shots).unwrap_err().message,
         "a simulation needs 1 shot or more"
     );
     let refusal = simulate(&too_large, &SimulationOptions::default()).unwrap_err();
@@ -136,14 +136,14 @@ fn more_qubits_are_simulated_only_if_allowed() {
         ..SimulationOptions::default()
     };
 
-    assert!(simulate(&evaluate("qubit[3] q; bit c; c = measure q[0];"), &options).is_ok());
-    assert!(simulate(&evaluate("qubit[4] q; bit c; c = measure q[0];"), &options).is_err());
+    assert!(simulate(&parse("qubit[3] q; bit c; c = measure q[0];"), &options).is_ok());
+    assert!(simulate(&parse("qubit[4] q; bit c; c = measure q[0];"), &options).is_err());
 }
 
 #[test]
 fn the_state_of_a_circuit_has_an_amplitude_for_each_value_of_its_qubits() {
-    let state = get_statevector(&evaluate("qubit[2] q; x q[1];")).unwrap();
-    let measured = get_statevector(&evaluate(BELL)).unwrap_err();
+    let state = get_statevector(&parse("qubit[2] q; x q[1];")).unwrap();
+    let measured = get_statevector(&parse(BELL)).unwrap_err();
 
     let (zero, one) = (Complex64::new(0.0, 0.0), Complex64::new(1.0, 0.0));
     assert_eq!(state, [zero, zero, one, zero]);

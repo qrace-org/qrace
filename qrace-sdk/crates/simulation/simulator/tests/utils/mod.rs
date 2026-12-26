@@ -15,15 +15,14 @@
 // Each test file is its own crate and uses only some of this.
 #![allow(dead_code)]
 
-use alqontrol_evaluator::Evaluation;
 use alqontrol_simulator::{Complex64, Counts, SimulationOptions, get_statevector, simulate};
+use rfqontrol_qasm::ast::Program;
 
 /// How close two amplitudes are to be the same: gates are computed to about 1e-16.
 const CLOSE: f64 = 1e-12;
 
-pub fn evaluate(text: &str) -> Evaluation {
-    let program = rfqontrol_qasm::parse(text).expect("a program that parses");
-    alqontrol_evaluator::evaluate(&program).expect("a program that evaluates")
+pub fn parse(text: &str) -> Program {
+    rfqontrol_qasm::parse(text).expect("a program that parses")
 }
 
 /// What `shots` shots of a program count, from a seed.
@@ -33,7 +32,7 @@ pub fn count(text: &str, shots: u64, seed: u64) -> Counts {
         seed: Some(seed),
         ..SimulationOptions::default()
     };
-    simulate(&evaluate(text), &options)
+    simulate(&parse(text), &options)
         .expect("a circuit that is simulated")
         .counts
 }
@@ -48,7 +47,7 @@ pub fn list(counts: &Counts) -> Vec<(&str, u64)> {
 
 /// The state a program leaves.
 pub fn get_state(text: &str) -> Vec<Complex64> {
-    get_statevector(&evaluate(text)).expect("a circuit with one state")
+    get_statevector(&parse(text)).expect("a circuit with one state")
 }
 
 pub fn assert_is_close(state: &[Complex64], expected: &[Complex64], program: &str) {

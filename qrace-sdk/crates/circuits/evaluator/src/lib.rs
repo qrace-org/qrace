@@ -16,6 +16,9 @@
 //! [`evaluate`] runs the loops of a program, opens its gate definitions and works out its
 //! constants. [`get_registers`] reads only the qubits and bits it declares.
 //!
+//! A program whose gates depend on what it measures comes to no one list. A [`Runner`] runs
+//! it on a [`Device`], which says what each measurement gave.
+//!
 //! ```
 //! use alqontrol_evaluator::{Instruction, evaluate};
 //!
@@ -27,6 +30,7 @@
 //! # Ok::<(), rfqontrol_error::Error>(())
 //! ```
 
+mod device;
 mod errors;
 mod evaluation;
 mod evaluator;
@@ -34,9 +38,10 @@ mod scopes;
 mod standard_gates;
 mod values;
 
+pub use device::Device;
 pub use evaluation::{
     Evaluation, Gate, Instruction, Operation, Register, Registers, get_names, get_size,
 };
-pub use evaluator::{evaluate, get_registers};
+pub use evaluator::{Runner, evaluate, evaluate_static, get_registers};
 pub use rfqontrol_gates::one_qubit::Matrix;
 pub use standard_gates::{STANDARD_GATES, StandardGate, get_operation, get_standard_gate};

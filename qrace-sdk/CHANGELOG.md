@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol::simulate` runs programs whose gates depend on what they measure: an `if`, a `while` or a `switch`
+  on a measured bit, which were refused before. Bits can be given values (`c[0] = 1;`), and `switch` is
+  evaluated.
 - The `alq` command: `alq draw`, `alq run` and `alq fmt` draw, simulate and format the OpenQASM 3 program of a
   file, or of what is piped in. `alqontrol::format_qasm` formats a program from Rust.
 - `alqontrol::draw` draws a circuit as text for a terminal, as Qiskit draws one, and folds a circuit wider than

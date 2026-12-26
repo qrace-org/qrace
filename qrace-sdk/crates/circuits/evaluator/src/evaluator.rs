@@ -22,7 +22,9 @@ use std::rc::Rc;
 
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{Program, QuantumGateModifier, Span, Statement, StatementKind};
+use rfqontrol_qasm::get_highest_hardware_qubit;
 
+use crate::device::Device;
 use crate::errors::get_unsupported;
 use crate::evaluation::{Evaluation, Instruction, Register, Registers};
 use crate::scopes::Scopes;
@@ -37,23 +39,31 @@ const STANDARD_LIBRARY: &str = "stdgates.inc";
 ///
 /// Its loops are run, its gate definitions are opened down to the gates of `stdgates.inc`, and
 /// its constants and variables are worked out. A program is `Unsupported` if what it does
-/// depends on what it measures, or if it has a statement that is not evaluated yet.
+/// depends on what it measures: it comes to no one list, and is run with a [`Runner`].
 pub fn evaluate(program: &Program) -> Result<Evaluation> {
-    let mut evaluator = Evaluator::new();
-    evaluator.declare_hardware_qubits(program)?;
+    let mut evaluator = Evaluator::new(None);
+    evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
     evaluator.run_statements(&program.statements)?;
-    Ok(Evaluation {
-        qregs: evaluator.qregs,
-        cregs: evaluator.cregs,
-        instructions: evaluator.instructions,
-    })
+    Ok(evaluator.into_evaluation())
+}
+
+/// What a program comes to, if that is the same every time it runs. None for a program that
+/// reads a bit it has measured, as `if (c) { x q; }` does.
+pub fn evaluate_static(program: &Program) -> Result<Option<Evaluation>> {
+    let mut evaluator = Evaluator::new(None);
+    evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
+    match evaluator.run_statements(&program.statements) {
+        Ok(_) => Ok(Some(evaluator.into_evaluation())),
+        Err(_) if evaluator.reads_measured_bits => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// The qubits and the bits a program declares outside every block, without running it. It
 /// succeeds on a program that [`evaluate`] does not support yet.
 pub fn get_registers(program: &Program) -> Result<Registers> {
-    let mut evaluator = Evaluator::new();
-    evaluator.declare_hardware_qubits(program)?;
+    let mut evaluator = Evaluator::new(None);
+    evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
     for statement in &program.statements {
         evaluator.run_if_declaration(statement)?;
     }
@@ -76,12 +86,47 @@ struct Limits {
     gate_applications: u64,
 }
 
+/// A program made ready to be run many times, each run on a device.
+#[derive(Debug, Clone)]
+pub struct Runner {
+    program: Program,
+    hardware_qubit_count: usize,
+}
+
+impl Runner {
+    pub fn new(program: &Program) -> Result<Self> {
+        Ok(Self {
+            program: program.clone(),
+            hardware_qubit_count: count_hardware_qubits(program)?,
+        })
+    }
+
+    /// Runs the program once. Its gates, measurements and resets are done on the device as
+    /// the program reaches them, and what a measurement gave is in the bit it went into.
+    /// Gives what each bit of the program was at its end.
+    pub fn run(&self, device: &mut dyn Device) -> Result<Vec<bool>> {
+        let mut evaluator = Evaluator::new(Some(device));
+        evaluator.declare_hardware_qubits(self.hardware_qubit_count)?;
+        evaluator.run_statements(&self.program.statements)?;
+        Ok(evaluator.get_clbit_values())
+    }
+}
+
 /// What is known of a program at the statement being run.
-struct Evaluator {
+///
+/// `'device` is a lifetime: it says that the evaluator borrows its device, and so cannot be
+/// kept longer than the device is.
+struct Evaluator<'device> {
+    /// What the program is run on. Without one, what the program does is written down.
+    device: Option<&'device mut dyn Device>,
     limits: Limits,
     scopes: Scopes,
     qregs: Vec<Register>,
     cregs: Vec<Register>,
+    /// What each bit is. None for a bit that was measured with no device to say what it gave.
+    clbits: Vec<Option<bool>>,
+    /// Whether the program read a bit whose value only a run can tell.
+    reads_measured_bits: bool,
     /// The gates the program defines, by name. `Rc` is a shared pointer: a copy of it is a
     /// second pointer to the same definition, and not a copy of the gate's body.
     definitions: BTreeMap<String, Rc<Definition>>,
@@ -128,13 +173,16 @@ impl Default for Limits {
     }
 }
 
-impl Evaluator {
-    fn new() -> Self {
+impl<'device> Evaluator<'device> {
+    fn new(device: Option<&'device mut dyn Device>) -> Self {
         Self {
             limits: Limits::default(),
+            device,
             scopes: Scopes::new(),
             qregs: Vec::new(),
             cregs: Vec::new(),
+            clbits: Vec::new(),
+            reads_measured_bits: false,
             definitions: BTreeMap::new(),
             instructions: Vec::new(),
             has_standard_library: false,
@@ -143,6 +191,22 @@ impl Evaluator {
             loop_passes: 0,
             gate_applications: 0,
         }
+    }
+
+    fn into_evaluation(self) -> Evaluation {
+        Evaluation {
+            qregs: self.qregs,
+            cregs: self.cregs,
+            instructions: self.instructions,
+        }
+    }
+
+    /// What each bit is now. A bit measured with no device is given as 0.
+    fn get_clbit_values(&self) -> Vec<bool> {
+        self.clbits
+            .iter()
+            .map(|value| value.unwrap_or(false))
+            .collect()
     }
 
     /// Runs statements in order, until one sends the program elsewhere.
@@ -228,6 +292,11 @@ impl Evaluator {
                 set_declaration,
                 block,
             } => return self.run_for(classical_type, identifier, set_declaration, block),
+            StatementKind::SwitchStatement {
+                target,
+                cases,
+                default,
+            } => return self.run_switch(target, cases, default.as_ref()),
             StatementKind::BreakStatement => return self.leave_loop(span, Flow::Break),
             StatementKind::ContinueStatement => return self.leave_loop(span, Flow::Continue),
             StatementKind::EndStatement => return Ok(Flow::End),
@@ -241,7 +310,6 @@ impl Evaluator {
             StatementKind::IODeclaration { .. } => return refuse(span, "an input or an output"),
             StatementKind::SubroutineDefinition { .. } => return refuse(span, "a subroutine"),
             StatementKind::ReturnStatement { .. } => return refuse(span, "a return"),
-            StatementKind::SwitchStatement { .. } => return refuse(span, "a switch"),
             StatementKind::DelayInstruction { .. } => return refuse(span, "a delay"),
             StatementKind::AliasStatement { .. } => return refuse(span, "an alias"),
         }
@@ -284,8 +352,24 @@ impl Evaluator {
         Ok(())
     }
 
-    /// Writes down an instruction as the next the program does.
+    /// Does an instruction on the device, or writes it down as the next the program does if
+    /// there is none. A measurement is not done here: see `measure_qubit`.
     fn add(&mut self, span: Span, instruction: Instruction) -> Result<()> {
+        let Some(device) = self.device.as_mut() else {
+            return self.write_down(span, instruction);
+        };
+        match &instruction {
+            Instruction::Gate(gate) => device.apply(gate),
+            Instruction::GlobalPhase { angle } => device.add_phase(*angle),
+            Instruction::Reset { qubit } => device.reset(*qubit),
+            Instruction::Measure { .. }
+            | Instruction::Barrier { .. }
+            | Instruction::SetClbit { .. } => {}
+        }
+        Ok(())
+    }
+
+    fn write_down(&mut self, span: Span, instruction: Instruction) -> Result<()> {
         if self.instructions.len() == self.limits.instructions {
             let message = format!(
                 "the program comes to more than {} instructions",
@@ -295,6 +379,21 @@ impl Evaluator {
         }
         self.instructions.push(instruction);
         Ok(())
+    }
+}
+
+/// How many hardware qubits a program has: one more than the highest it names, so that `$3`
+/// is qubit 3.
+fn count_hardware_qubits(program: &Program) -> Result<usize> {
+    // The parser finds hardware qubits in text, so the program is written out for it.
+    let Some(highest) = get_highest_hardware_qubit(&program.to_string())? else {
+        return Ok(0);
+    };
+    // One more than the highest. A number too large for this machine is refused when the
+    // qubits are declared.
+    match usize::try_from(highest) {
+        Ok(highest) => Ok(highest.saturating_add(1)),
+        Err(_) => Ok(usize::MAX),
     }
 }
 
@@ -322,9 +421,9 @@ mod tests {
     /// How many instructions a program comes to within some limits, or why it is stopped.
     fn evaluate_within(limits: Limits, text: &str) -> Result<usize> {
         let program = rfqontrol_qasm::parse(text).expect("a program that parses");
-        let mut evaluator = Evaluator::new();
+        let mut evaluator = Evaluator::new(None);
         evaluator.limits = limits;
-        evaluator.declare_hardware_qubits(&program)?;
+        evaluator.declare_hardware_qubits(count_hardware_qubits(&program)?)?;
         evaluator.run_statements(&program.statements)?;
         Ok(evaluator.instructions.len())
     }
