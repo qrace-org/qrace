@@ -22,7 +22,7 @@ let value = get_statevector(&circuit)?.expectation_value(&operator)?;
 
 - **A string has a letter a qubit**: `I`, `X`, `Y` or `Z`.
 - **Qubit 0 is the last letter**, as it is the last character of a count's key: `IZ` is a Z on qubit 0.
-- **The strings of an operator are as long as one another**, and of 64 letters at most.
+- **The strings of an operator are as long as one another**, and of 10,000 letters at most.
 - **A number is real.** Qiskit's may be complex, which what is measured never is.
 
 | | |

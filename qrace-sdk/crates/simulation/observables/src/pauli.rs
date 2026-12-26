@@ -14,8 +14,9 @@
 
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-/// The most qubits a Pauli string is on: a bit for each in one number.
-const MAX_QUBITS: usize = 64;
+/// The most qubits a Pauli string is on: as many as are simulated.
+const MAX_QUBITS: usize = 10_000;
+pub(crate) const BITS_PER_WORD: usize = u64::BITS as usize;
 
 /// A sum of Pauli strings, each with a number: `ZZ + 0.5 * XI`.
 ///
@@ -32,10 +33,11 @@ pub struct SparsePauliOp {
 pub(crate) struct Term {
     pub(crate) label: String,
     pub(crate) coefficient: f64,
-    /// The bit of each qubit the string flips: those with an X or a Y.
-    pub(crate) flips: u64,
+    /// The bit of each qubit the string flips: those with an X or a Y. Qubits 0 to 63 are in the
+    /// first number, and so on.
+    pub(crate) flips: Vec<u64>,
     /// The bit of each qubit whose 1 changes the sign: those with a Z or a Y.
-    pub(crate) signs: u64,
+    pub(crate) signs: Vec<u64>,
     pub(crate) y_count: u32,
 }
 
@@ -97,23 +99,24 @@ fn get_term(label: &str, coefficient: f64, num_qubits: usize) -> Result<Term> {
         let message = format!("the number of '{label}' is {coefficient}, which is no number");
         return Err(get_invalid(message));
     }
+    let num_words = num_qubits.div_ceil(BITS_PER_WORD);
     let mut term = Term {
         label: label.to_owned(),
         coefficient,
-        flips: 0,
-        signs: 0,
+        flips: vec![0; num_words],
+        signs: vec![0; num_words],
         y_count: 0,
     };
     // The last letter is qubit 0, so the letters are read from the end.
     for (qubit, letter) in label.chars().rev().enumerate() {
-        let bit = 1 << qubit;
+        let (word, bit) = (qubit / BITS_PER_WORD, 1 << (qubit % BITS_PER_WORD));
         match letter {
             'I' => {}
-            'X' => term.flips |= bit,
-            'Z' => term.signs |= bit,
+            'X' => term.flips[word] |= bit,
+            'Z' => term.signs[word] |= bit,
             'Y' => {
-                term.flips |= bit;
-                term.signs |= bit;
+                term.flips[word] |= bit;
+                term.signs[word] |= bit;
                 term.y_count += 1;
             }
             _ => {

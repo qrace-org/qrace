@@ -2052,7 +2052,7 @@
     },
     {
       "name": "alq_sparse_pauli_op_from_list",
-      "docs": "Makes the sum of some Pauli strings: `labels[i]` is multiplied by `coefficients[i]`.\n\nThe strings are as long as one another, of 1 to 64 letters. On success `*observable` is a\nhandle to free with `alq_sparse_pauli_op_free`; on failure it is null.",
+      "docs": "Makes the sum of some Pauli strings: `labels[i]` is multiplied by `coefficients[i]`.\n\nThe strings are as long as one another, of 1 to 10,000 letters. On success `*observable` is a\nhandle to free with `alq_sparse_pauli_op_free`; on failure it is null.",
       "is_long": false,
       "returns": "status",
       "parameters": [

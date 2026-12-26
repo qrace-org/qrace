@@ -732,7 +732,7 @@ export declare function simulationResultGetShots(result: AlqSimulationResult | n
 /**
  * Makes the sum of some Pauli strings: `labels[i]` is multiplied by `coefficients[i]`.
  *
- * The strings are as long as one another, of 1 to 64 letters. On success `*observable` is a
+ * The strings are as long as one another, of 1 to 10,000 letters. On success `*observable` is a
  * handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
  */
 export declare function sparsePauliOpFromList(labels: (string | null)[], coefficients: number[]): AlqSparsePauliOp;

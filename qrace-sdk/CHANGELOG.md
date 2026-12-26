@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: A `SparsePauliOp` may be on up to 10,000 qubits, so that the counts of a large Clifford circuit have the
+  mean of one. More than 64 qubits were refused.
 - `alqontrol`: `draw_latex`, and `alq draw --latex`, give a circuit as LaTeX that the package quantikz draws. A figure
   for a paper was an SVG, or written by hand.
 - `alqontrol`: `simulate` runs a circuit of Clifford gates on up to 10,000 qubits, by its stabilizers. One that used

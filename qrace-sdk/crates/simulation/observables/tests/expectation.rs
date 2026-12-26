@@ -134,6 +134,20 @@ fn the_registers_of_a_key_are_read_as_one_row_of_bits() {
 }
 
 #[test]
+fn counts_of_many_qubits_give_the_mean_of_all_of_them() {
+    let zeros = "0".repeat(99);
+    // Qubit 99 is at 1 in half the shots, and qubit 0 in the others.
+    let counts = count(&[(&format!("1{zeros}"), 50), (&format!("{zeros}1"), 50)]);
+    let on_all = "Z".repeat(100);
+    let on_the_last = format!("Z{}", "I".repeat(99));
+    let operator = SparsePauliOp::from_list(&[(&on_all, 1.0), (&on_the_last, 0.5)]).unwrap();
+
+    let value = get_expectation_value_of_counts(&counts, &operator).unwrap();
+
+    assert_eq!(value, -1.0);
+}
+
+#[test]
 fn an_operator_keeps_its_strings_and_numbers() {
     let operator = SparsePauliOp::from_list(&[("XYZ", 0.5), ("III", -1.0)]).unwrap();
 
@@ -146,16 +160,16 @@ fn an_operator_keeps_its_strings_and_numbers() {
 
 #[test]
 fn an_operator_that_is_no_sum_of_pauli_strings_is_refused() {
-    let long = "Z".repeat(65);
+    let long = "Z".repeat(10_001);
     let cases: [(&[(&str, f64)], &str); 6] = [
         (&[], "an operator has one Pauli string or more"),
         (
             &[("", 1.0)],
-            "a Pauli string is on 1 to 64 qubits, and not 0",
+            "a Pauli string is on 1 to 10000 qubits, and not 0",
         ),
         (
             &[(&long, 1.0)],
-            "a Pauli string is on 1 to 64 qubits, and not 65",
+            "a Pauli string is on 1 to 10000 qubits, and not 10001",
         ),
         (
             &[("ZZ", 1.0), ("Z", 1.0)],
