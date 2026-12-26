@@ -51,6 +51,7 @@ npm ci
 npm run build
 npm test
 npm run test:package   # the example, run from the package installed apart from the checkout
+npm run test:twin      # circuits on rfqontrol's twin, with its package at the commit in Cargo.toml
 ```
 
 A change to the C ABI or to `bindings/csharp` passes those of the C# package, with the .NET 8 SDK:

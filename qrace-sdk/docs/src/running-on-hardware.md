@@ -2,7 +2,7 @@
 
 A circuit is an OpenQASM 3 program, and [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) runs one on a
 Qblox cluster, or on its [twin](https://github.com/chalmersnextlabs/rfqontrol/blob/main/docs/src/reference/twin.md),
-which simulates the chip and the instruments on this computer. Four steps take a circuit there and back:
+which simulates the chip and the instruments on this computer. Four steps take a circuit there and back, in Rust:
 
 ```rust
 use std::collections::BTreeMap;
@@ -37,11 +37,49 @@ for (bit, result) in cluster.get_results(instructions)? {
 let counts = get_counts_of_shots(&fitted.circuit, &measured)?;
 ```
 
+In JavaScript, with the package of rfqontrol beside that of alqontrol, and the twin for a cluster:
+
+```js
+import { readFileSync } from 'node:fs';
+
+import { getCountsOfShots, QuantumCircuit, Target, transpile } from '@placeholder/alqontrol';
+import { Cluster, compile, DeviceConfig, HardwareConfig } from '@placeholder/rfqontrol';
+import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
+
+const circuit = new QuantumCircuit(2, 2);
+circuit.h(0);
+circuit.cx(0, 1);
+circuit.measure([0, 1], [0, 1]);
+
+// 1. Fit the circuit to the device.
+const target = Target.fromDeviceConfig(readFileSync('device.json', 'utf8'));
+const { circuit: fitted } = await transpile(circuit, target);
+
+// 2. Compile its program for the cluster.
+const device = DeviceConfig.fromFile('device.json');
+const hardware = HardwareConfig.fromFile('hardware.json');
+const compiled = await compile(fitted.toQasm(), device, hardware, { repetitions: 500 });
+
+// 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
+const twin = await Twin.start(Chip.fromFile('chip.toml'), Wiring.fromFile('wiring.toml'));
+const cluster = await Cluster.connect(twin.clusterAddress);
+const results = await cluster.run(compiled.clusters.get('cluster'));
+cluster.close();
+twin.stop();
+
+// 4. Count what each bit was measured as, shot by shot.
+const measured = {};
+for (const [bit, result] of results) {
+  measured[bit] = result.values;
+}
+console.log(getCountsOfShots(fitted, measured));
+```
+
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
 `examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware configuration,
-and `crates/interface/rust/tests/twin.rs` runs circuits on it: a Bell pair of 500 shots gives `00` and `11`, but for
-a few shots, in about a second.
+and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `bindings/javascript/scripts/test-on-twin.sh` does
+from JavaScript: a Bell pair of 500 shots gives `00` and `11`, but for a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit
   with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options). Each needs its

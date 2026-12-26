@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/javascript`: a circuit runs on a Qblox cluster or the twin from JavaScript, with rfqontrol's own package, and
+  Running on hardware shows how. It took Rust before, as rfqontrol had no such package.
 - `alqontrol`: `get_expectation_value` gives what an operator is expected to measure of a circuit, even one
   of Clifford gates on 10,000 qubits. It was asked of a state, which has at most 28.
 - `alqontrol`: A `SparsePauliOp` may be on up to 10,000 qubits, so that the counts of a large Clifford circuit have the

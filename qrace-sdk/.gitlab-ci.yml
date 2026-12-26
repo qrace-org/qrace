@@ -124,6 +124,17 @@ javascript addon linux arm64:
 javascript addon macos arm64:
   extends: [.macos-arm64-node, .javascript-addon]
 
+# Runs circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml.
+javascript twin linux x86_64:
+  extends: .linux-x86_64
+  stage: package
+  needs: [javascript addon linux x86_64]
+  script:
+    - cd bindings/javascript
+    - npm ci
+    - npm run build:package
+    - npm run test:twin
+
 # One package with the addon of every system that was built. Nothing is published.
 javascript package:
   extends: .linux-x86_64

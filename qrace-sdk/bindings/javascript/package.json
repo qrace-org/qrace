@@ -32,7 +32,8 @@
     "build:package": "tsc --project tsconfig.build.json",
     "test": "npm run build:package && tsc && node --expose-gc --test \"tests/*.test.mts\"",
     "prepack": "cp ../../LICENSE LICENSE",
-    "test:package": "scripts/test-package.sh"
+    "test:package": "scripts/test-package.sh",
+    "test:twin": "scripts/test-on-twin.sh"
   },
   "devDependencies": {
     "@types/node": "26.6.12",
