@@ -65,30 +65,12 @@ pub async fn run_due(
     pool: &CircuitPool,
     limits: &mut Limits,
 ) -> Result<bool, DbError> {
-    let next_id = uuid::Uuid::new_v4().to_string();
-    let recipes: Vec<&str> = device
-        .backend_config
-        .recipes
-        .keys()
-        .map(String::as_str)
-        .collect();
-    let claimed =
-        crate::claim_due(&device.db, device.name(), &next_id, Utc::now(), &recipes).await?;
+    let claimed = claim_next(device).await?;
     let Some(claimed) = claimed else {
         return Ok(false);
     };
     let ending = run_claimed(device, pool, limits, &claimed).await?;
-    let (status, error) = match &ending {
-        Ending::Finished => ("finished", None),
-        Ending::Failed(failure) => {
-            tracing::error!("recalibration failed: {}", failure.message);
-            ("failed", Some(failure.recorded.as_str()))
-        }
-        Ending::Cancelled => {
-            tracing::info!("recalibration {CANCELLED_BY_ADMIN}");
-            ("cancelled", Some(CANCELLED_BY_ADMIN))
-        }
-    };
+    let (status, error) = log_ending(&ending);
     crate::end(&device.db, &claimed.id, status, error, Utc::now()).await?;
     Ok(true)
 }
@@ -105,6 +87,53 @@ enum Ending {
 struct Failure {
     message: String,
     recorded: String,
+}
+
+/// Deletes the device's recalibrations that ended over BCC_RECALIBRATIONS_TTL ago, but the
+/// last that ended of each recipe, and of the full recalibration, which
+/// /recalibration/info shows
+pub async fn delete_expired(device: &DeviceResources) -> Result<(), DbError> {
+    let milliseconds = (device.settings.recalibrations_ttl * 1e3) as i64;
+    let Some(ttl) = TimeDelta::try_milliseconds(milliseconds) else {
+        return Ok(());
+    };
+    if let Some(expired_at) = Utc::now().checked_sub_signed(ttl) {
+        crate::delete_ended_before(&device.db, device.name(), expired_at).await?;
+    }
+    Ok(())
+}
+
+/// Fails the device's recalibrations that a worker started and stopped before they ended,
+/// unless one is running, which holds the executor's lock
+pub async fn fail_abandoned(device: &DeviceResources) -> Result<(), StartupError> {
+    let file = device.executor_lock_file();
+    let lock = FileLock::try_acquire(&file)
+        .map_err(|error| StartupError::Other(format!("{}: {error}", file.display())))?;
+    let Some(_lock) = lock else {
+        tracing::warn!("a recalibration is running, so none was abandoned");
+        return Ok(());
+    };
+    crate::fail_started(
+        &device.db,
+        device.name(),
+        "the worker running it stopped before it ended",
+        Utc::now(),
+    )
+    .await?;
+    Ok(())
+}
+
+/// Claims the device's recalibration due first, having scheduled the next of one that
+/// repeats
+async fn claim_next(device: &DeviceResources) -> Result<Option<Claimed>, DbError> {
+    let next_id = uuid::Uuid::new_v4().to_string();
+    let recipes: Vec<&str> = device
+        .backend_config
+        .recipes
+        .keys()
+        .map(String::as_str)
+        .collect();
+    crate::claim_due(&device.db, device.name(), &next_id, Utc::now(), &recipes).await
 }
 
 /// Runs the recalibration claimed, of its recipe's nodes if it is one
@@ -158,15 +187,31 @@ async fn recalibrate_within_limit(
             recorded: error.repr(),
         }),
         None => {
-            let message = took_longer(limit);
+            let message = describe_overrun(limit);
             let recorded = repr_of("TimeLimitReached", &message);
             Some(Failure { message, recorded })
         }
     }
 }
 
-fn took_longer(seconds: i64) -> String {
+/// Why a recalibration that ran out of time failed
+fn describe_overrun(seconds: i64) -> String {
     format!("took longer than {seconds} seconds")
+}
+
+/// Logs a recalibration that did not finish, and gets the status and error its row records
+fn log_ending(ending: &Ending) -> (&'static str, Option<&str>) {
+    match ending {
+        Ending::Finished => ("finished", None),
+        Ending::Failed(failure) => {
+            tracing::error!("recalibration failed: {}", failure.message);
+            ("failed", Some(failure.recorded.as_str()))
+        }
+        Ending::Cancelled => {
+            tracing::info!("recalibration {CANCELLED_BY_ADMIN}");
+            ("cancelled", Some(CANCELLED_BY_ADMIN))
+        }
+    }
 }
 
 /// Recalibrates the device, and saves and sends MSS the calibration it found, unless an
@@ -177,7 +222,7 @@ async fn recalibrate(
     id: &str,
     nodes: Option<Vec<String>>,
 ) -> Result<(), RecalibrationError> {
-    let executor = executor_of(device)?;
+    let executor = get_executor(device)?;
     // so that the recalibration runs without interference
     let _lock = device
         .lock_executor()
@@ -186,11 +231,23 @@ async fn recalibrate(
     let found = find_calibration(device, pool, &executor, id, nodes).await?;
     if let Some(calibration) = found {
         let calibration = pool
-            .run(move || locked(&executor, |executor| keep(executor, calibration)))
+            .run(move || {
+                run_with_executor(&executor, |executor| {
+                    keep_with_pulses(executor, calibration)
+                })
+            })
             .await??;
         save_calibration(device, calibration).await?;
     }
     Ok(())
+}
+
+/// The device's executor, which only its heavy worker has
+fn get_executor(device: &DeviceResources) -> Result<SharedExecutor, RecalibrationError> {
+    device
+        .executor
+        .clone()
+        .ok_or_else(|| RecalibrationError::Other("the device has no executor".to_owned()))
 }
 
 /// Runs the recalibration on the executor, stopping it if an admin cancels it; none if it
@@ -208,7 +265,7 @@ async fn find_calibration(
     let watched = cancellation.clone();
     // on a thread of the pool, as the executor's work does not yield to other tasks
     let run = pool.run(move || {
-        locked(&executor, |executor| {
+        run_with_executor(&executor, |executor| {
             executor.recalibrate(nodes.as_deref(), &watched)
         })
     });
@@ -223,6 +280,7 @@ async fn find_calibration(
     Ok(found??)
 }
 
+/// Stops with an error where an admin has cancelled the recalibration
 async fn check_not_cancelled(db: &Db, id: &str) -> Result<(), RecalibrationError> {
     if crate::is_cancel_requested(db, id).await? {
         return Err(RecalibrationError::Cancelled);
@@ -244,8 +302,19 @@ async fn cancel_when_asked(db: &Db, id: &str, cancellation: &Cancellation) {
     }
 }
 
+/// Runs `work` with the executor to itself
+// the executor is behind a `Mutex`, shared with the worker's other stages, and is a
+// `Box<dyn Executor>`: an rfqontrol or a simulated one. A lock that a panicking thread held
+// is taken all the same (`into_inner`)
+fn run_with_executor<T>(
+    executor: &SharedExecutor,
+    work: impl FnOnce(&mut Box<dyn Executor>) -> T,
+) -> T {
+    work(&mut executor.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
 /// Keeps the calibration on the executor, and gets it with its pulses added
-fn keep(
+fn keep_with_pulses(
     executor: &mut Box<dyn Executor>,
     calibration: DeviceCalibration,
 ) -> Result<DeviceCalibration, ExecutorError> {
@@ -260,54 +329,5 @@ async fn save_calibration(
 ) -> Result<(), RecalibrationError> {
     let name = &device.backend_config.general_config.name;
     parameters::publish_calibration(&device.db, &device.mss, name, calibration).await?;
-    Ok(())
-}
-
-/// Runs `work` with the executor to itself
-// the executor is behind a `Mutex`, shared with the worker's other stages, and is a
-// `Box<dyn Executor>`: an rfqontrol or a simulated one. A lock that a panicking thread held
-// is taken all the same (`into_inner`)
-fn locked<T>(executor: &SharedExecutor, work: impl FnOnce(&mut Box<dyn Executor>) -> T) -> T {
-    work(&mut executor.lock().unwrap_or_else(PoisonError::into_inner))
-}
-
-fn executor_of(device: &DeviceResources) -> Result<SharedExecutor, RecalibrationError> {
-    device
-        .executor
-        .clone()
-        .ok_or_else(|| RecalibrationError::Other("the device has no executor".to_owned()))
-}
-
-/// Deletes the device's recalibrations that ended over BCC_RECALIBRATIONS_TTL ago, but the
-/// last that ended of each recipe, and of the full recalibration, which
-/// /recalibration/info shows
-pub async fn delete_expired(device: &DeviceResources) -> Result<(), DbError> {
-    let milliseconds = (device.settings.recalibrations_ttl * 1e3) as i64;
-    let Some(ttl) = TimeDelta::try_milliseconds(milliseconds) else {
-        return Ok(());
-    };
-    if let Some(expired_at) = Utc::now().checked_sub_signed(ttl) {
-        crate::delete_ended_before(&device.db, device.name(), expired_at).await?;
-    }
-    Ok(())
-}
-
-/// Fails the device's recalibrations that a worker started and stopped before they ended,
-/// unless one is running, which holds the executor's lock
-pub async fn fail_abandoned(device: &DeviceResources) -> Result<(), StartupError> {
-    let file = device.executor_lock_file();
-    let lock = FileLock::try_acquire(&file)
-        .map_err(|error| StartupError::Other(format!("{}: {error}", file.display())))?;
-    let Some(_lock) = lock else {
-        tracing::warn!("a recalibration is running, so none was abandoned");
-        return Ok(());
-    };
-    crate::fail_started(
-        &device.db,
-        device.name(),
-        "the worker running it stopped before it ended",
-        Utc::now(),
-    )
-    .await?;
     Ok(())
 }

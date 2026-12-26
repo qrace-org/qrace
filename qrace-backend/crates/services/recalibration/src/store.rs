@@ -16,6 +16,7 @@ use bcc_db::sql::{Row, Value};
 use bcc_db::{Db, DbError, ImmediateTransaction};
 use chrono::{DateTime, TimeDelta, Utc};
 
+/// A recalibration of a device
 #[derive(Debug, Clone, PartialEq)]
 pub struct Recalibration {
     pub id: String,
@@ -32,22 +33,9 @@ pub struct Recalibration {
     pub is_cancel_requested: bool,
 }
 
+/// The device's recalibrations' rows
 const SELECT: &str = "SELECT id, recipe, status, due_at, interval, started_at, ended_at, error, \
                       is_cancel_requested FROM recalibration WHERE device_name = $1";
-
-fn recalibration(row: &Row) -> Result<Recalibration, DbError> {
-    Ok(Recalibration {
-        id: row.text(0)?,
-        recipe: row.opt_text(1)?,
-        status: row.text(2)?,
-        due_at: row.time(3)?,
-        interval: row.opt_float(4)?,
-        started_at: row.opt_time(5)?,
-        ended_at: row.opt_time(6)?,
-        error: row.opt_text(7)?,
-        is_cancel_requested: row.bool(8)?,
-    })
-}
 
 // these two are of the full recalibration's schedule, and leave recipes' rows alone
 const UNSCHEDULE: &str = "DELETE FROM recalibration WHERE device_name = $1 \
@@ -56,25 +44,14 @@ const UNSCHEDULE: &str = "DELETE FROM recalibration WHERE device_name = $1 \
 const STOP_REPEATING: &str = "UPDATE recalibration SET interval = NULL WHERE device_name = $1 \
                               AND recipe IS NULL AND status = 'started'";
 
-/// The first of the full recalibration's rows that the clause picks
-async fn first_recalibration(
-    db: &Db,
-    device_name: &str,
-    clause: &str,
-) -> Result<Option<Recalibration>, DbError> {
-    let sql = format!("{SELECT} AND recipe IS NULL AND {clause} LIMIT 1");
-    let rows = db.fetch(&sql, &[device_name.into()]).await?;
-    rows.first().map(recalibration).transpose()
-}
-
 /// The full recalibration under way
 pub async fn current(db: &Db, device_name: &str) -> Result<Option<Recalibration>, DbError> {
-    first_recalibration(db, device_name, "status = 'started'").await
+    find_first(db, device_name, "status = 'started'").await
 }
 
 /// The full recalibration that ended last
 pub async fn previous(db: &Db, device_name: &str) -> Result<Option<Recalibration>, DbError> {
-    first_recalibration(
+    find_first(
         db,
         device_name,
         "status IN ('finished', 'failed', 'cancelled') ORDER BY ended_at DESC",
@@ -84,21 +61,21 @@ pub async fn previous(db: &Db, device_name: &str) -> Result<Option<Recalibration
 
 /// The full recalibration due first
 pub async fn next(db: &Db, device_name: &str) -> Result<Option<Recalibration>, DbError> {
-    first_recalibration(db, device_name, "status = 'scheduled' ORDER BY due_at").await
+    find_first(db, device_name, "status = 'scheduled' ORDER BY due_at").await
 }
 
 /// Every recalibration of the device, of every recipe, the latest due first
 pub async fn list(db: &Db, device_name: &str) -> Result<Vec<Recalibration>, DbError> {
     let sql = format!("{SELECT} ORDER BY due_at DESC, id");
     let rows = db.fetch(&sql, &[device_name.into()]).await?;
-    rows.iter().map(recalibration).collect()
+    rows.iter().map(read_recalibration).collect()
 }
 
 /// The device's recalibration of the id
 pub async fn find(db: &Db, device_name: &str, id: &str) -> Result<Option<Recalibration>, DbError> {
     let sql = format!("{SELECT} AND id = $2");
     let rows = db.fetch(&sql, &[device_name.into(), id.into()]).await?;
-    rows.first().map(recalibration).transpose()
+    rows.first().map(read_recalibration).transpose()
 }
 
 /// Schedules the device's next full recalibration in place of those scheduled
@@ -109,10 +86,8 @@ pub async fn schedule(
     due_at: DateTime<Utc>,
     interval: Option<f64>,
 ) -> Result<(), DbError> {
-    let device: [Value; 1] = [device_name.into()];
     let mut transaction = db.begin_immediate().await?;
-    transaction.execute(UNSCHEDULE, &device).await?;
-    transaction.execute(STOP_REPEATING, &device).await?;
+    unschedule_full(&mut transaction, device_name).await?;
     insert_scheduled(&mut transaction, id, device_name, None, due_at, interval).await?;
     transaction.commit().await
 }
@@ -140,45 +115,10 @@ pub async fn queue_run(
     Ok(true)
 }
 
-/// Inserts a `scheduled` row of the recipe, none being the full recalibration
-pub(crate) async fn insert_scheduled(
-    transaction: &mut ImmediateTransaction,
-    id: &str,
-    device_name: &str,
-    recipe: Option<&str>,
-    due_at: DateTime<Utc>,
-    interval: Option<f64>,
-) -> Result<(), DbError> {
-    transaction
-        .execute(
-            "INSERT INTO recalibration (id, device_name, recipe, status, due_at, interval) \
-             VALUES ($1, $2, $3, 'scheduled', $4, $5)",
-            &[
-                id.into(),
-                device_name.into(),
-                recipe.into(),
-                due_at.into(),
-                interval.into(),
-            ],
-        )
-        .await?;
-    Ok(())
-}
-
-/// The time `seconds` after `time`, or `time` itself where that is no time
-fn seconds_after(time: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
-    let Some(delta) = TimeDelta::try_milliseconds((seconds * 1e3) as i64) else {
-        return time;
-    };
-    time.checked_add_signed(delta).unwrap_or(time)
-}
-
 /// Cancels the full recalibration's schedule
 pub async fn stop(db: &Db, device_name: &str) -> Result<(), DbError> {
-    let device: [Value; 1] = [device_name.into()];
     let mut transaction = db.begin_immediate().await?;
-    transaction.execute(UNSCHEDULE, &device).await?;
-    transaction.execute(STOP_REPEATING, &device).await?;
+    unschedule_full(&mut transaction, device_name).await?;
     transaction.commit().await
 }
 
@@ -259,22 +199,9 @@ pub async fn claim_due(
     recipes: &[&str],
 ) -> Result<Option<Claimed>, DbError> {
     let mut transaction = db.begin_immediate().await?;
-    let sql = format!(
-        "SELECT id, recipe, interval FROM recalibration WHERE device_name = $1 \
-         AND status = 'scheduled' AND due_at <= $2 ORDER BY due_at LIMIT 1{}",
-        db.for_update()
-    );
-    let rows = transaction
-        .fetch(&sql, &[device_name.into(), now.into()])
-        .await?;
-    let Some(row) = rows.first() else {
+    let Some((claimed, interval)) = find_due(db, &mut transaction, device_name, now).await? else {
         return Ok(None);
     };
-    let claimed = Claimed {
-        id: row.text(0)?,
-        recipe: row.opt_text(1)?,
-    };
-    let interval = row.opt_float(2)?;
     transaction
         .execute(
             "UPDATE recalibration SET status = 'started', started_at = $1 WHERE id = $2",
@@ -291,7 +218,7 @@ pub async fn claim_due(
         && seconds != 0.0
         && is_configured
     {
-        let due_at = seconds_after(now, seconds);
+        let due_at = add_seconds(now, seconds);
         insert_scheduled(
             &mut transaction,
             next_id,
@@ -306,6 +233,7 @@ pub async fn claim_due(
     Ok(Some(claimed))
 }
 
+/// Records how the recalibration ended
 pub async fn end(
     db: &Db,
     id: &str,
@@ -357,4 +285,99 @@ pub async fn delete_ended_before(
     )
     .await?;
     Ok(())
+}
+
+/// Inserts a `scheduled` row of the recipe, none being the full recalibration
+pub(crate) async fn insert_scheduled(
+    transaction: &mut ImmediateTransaction,
+    id: &str,
+    device_name: &str,
+    recipe: Option<&str>,
+    due_at: DateTime<Utc>,
+    interval: Option<f64>,
+) -> Result<(), DbError> {
+    transaction
+        .execute(
+            "INSERT INTO recalibration (id, device_name, recipe, status, due_at, interval) \
+             VALUES ($1, $2, $3, 'scheduled', $4, $5)",
+            &[
+                id.into(),
+                device_name.into(),
+                recipe.into(),
+                due_at.into(),
+                interval.into(),
+            ],
+        )
+        .await?;
+    Ok(())
+}
+
+/// The recalibration of a row
+fn read_recalibration(row: &Row) -> Result<Recalibration, DbError> {
+    Ok(Recalibration {
+        id: row.text(0)?,
+        recipe: row.opt_text(1)?,
+        status: row.text(2)?,
+        due_at: row.time(3)?,
+        interval: row.opt_float(4)?,
+        started_at: row.opt_time(5)?,
+        ended_at: row.opt_time(6)?,
+        error: row.opt_text(7)?,
+        is_cancel_requested: row.bool(8)?,
+    })
+}
+
+/// The first of the full recalibration's rows that the clause picks
+async fn find_first(
+    db: &Db,
+    device_name: &str,
+    clause: &str,
+) -> Result<Option<Recalibration>, DbError> {
+    let sql = format!("{SELECT} AND recipe IS NULL AND {clause} LIMIT 1");
+    let rows = db.fetch(&sql, &[device_name.into()]).await?;
+    rows.first().map(read_recalibration).transpose()
+}
+
+/// Takes the full recalibration off its schedule, within the transaction
+async fn unschedule_full(
+    transaction: &mut ImmediateTransaction,
+    device_name: &str,
+) -> Result<(), DbError> {
+    let device: [Value; 1] = [device_name.into()];
+    transaction.execute(UNSCHEDULE, &device).await?;
+    transaction.execute(STOP_REPEATING, &device).await?;
+    Ok(())
+}
+
+/// The device's recalibration due first, if one is due, with the interval it repeats at
+async fn find_due(
+    db: &Db,
+    transaction: &mut ImmediateTransaction,
+    device_name: &str,
+    now: DateTime<Utc>,
+) -> Result<Option<(Claimed, Option<f64>)>, DbError> {
+    let sql = format!(
+        "SELECT id, recipe, interval FROM recalibration WHERE device_name = $1 \
+         AND status = 'scheduled' AND due_at <= $2 ORDER BY due_at LIMIT 1{}",
+        db.for_update()
+    );
+    let rows = transaction
+        .fetch(&sql, &[device_name.into(), now.into()])
+        .await?;
+    let Some(row) = rows.first() else {
+        return Ok(None);
+    };
+    let claimed = Claimed {
+        id: row.text(0)?,
+        recipe: row.opt_text(1)?,
+    };
+    Ok(Some((claimed, row.opt_float(2)?)))
+}
+
+/// The time `seconds` after or before `time`, to the millisecond
+fn add_seconds(time: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
+    let Some(delta) = TimeDelta::try_milliseconds((seconds * 1e3) as i64) else {
+        return time;
+    };
+    time.checked_add_signed(delta).unwrap_or(time)
 }

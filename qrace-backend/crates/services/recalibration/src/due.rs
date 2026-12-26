@@ -25,7 +25,7 @@ pub async fn restart(db: &Db, settings: &DeviceSettings) -> Result<(), DbError> 
     let interval = settings.default_recalibration_interval;
     let mut first_at = Utc::now();
     if !settings.should_recalibrate_at_start {
-        first_at = after(first_at, interval);
+        first_at = add_positive_seconds(first_at, interval);
     }
     // else a device restarted more often than its interval would never recalibrate
     if let Some(scheduled) = crate::next(db, &settings.default_prefix).await? {
@@ -49,7 +49,7 @@ pub async fn schedule_next(
 }
 
 /// The time `seconds` after `time`, or `time` itself where that is no time
-fn after(time: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
+fn add_positive_seconds(time: DateTime<Utc>, seconds: f64) -> DateTime<Utc> {
     let Ok(duration) = Duration::try_from_secs_f64(seconds) else {
         return time;
     };
