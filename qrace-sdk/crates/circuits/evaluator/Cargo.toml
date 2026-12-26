@@ -1,0 +1,17 @@
+[package]
+name = "alqontrol-evaluator"
+description = "What an OpenQASM 3 program comes to: its gates and measurements on numbered qubits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rfqontrol-error.workspace = true
+rfqontrol-gates.workspace = true
+rfqontrol-qasm.workspace = true
+
+[dev-dependencies]
+num-complex.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,421 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The classical values a program computes with, and what its operators make of them.
+//!
+//! The size of a type is not applied: an `int[8]` holds what an `int` does.
+
+use std::cmp::Ordering;
+use std::f64::consts::{E, PI, TAU};
+
+use rfqontrol_qasm::ast::{BinaryOperator, ClassicalTypeKind, UnaryOperator};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Value {
+    Integer(i64),
+    Float(f64),
+    Boolean(bool),
+}
+
+/// The types a value can be declared as.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ValueType {
+    Integer,
+    UnsignedInteger,
+    Float,
+    Boolean,
+}
+
+/// Why a value could not be computed. The caller knows where in the program it is, and makes
+/// the error.
+pub(crate) type Fault = String;
+
+/// The type of value a declaration is of. None for a type that holds no single value, as an
+/// array or a duration.
+pub(crate) fn get_value_type(kind: &ClassicalTypeKind) -> Option<ValueType> {
+    match kind {
+        ClassicalTypeKind::IntType { .. } => Some(ValueType::Integer),
+        ClassicalTypeKind::UintType { .. } => Some(ValueType::UnsignedInteger),
+        ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. } => {
+            Some(ValueType::Float)
+        }
+        ClassicalTypeKind::BoolType => Some(ValueType::Boolean),
+        _ => None,
+    }
+}
+
+/// `pi`, `tau` and `euler`, which every program has, under either spelling.
+pub(crate) fn get_constant(name: &str) -> Option<f64> {
+    match name {
+        "pi" | "π" => Some(PI),
+        "tau" | "τ" => Some(TAU),
+        "euler" | "ℇ" => Some(E),
+        _ => None,
+    }
+}
+
+/// A value given to a variable of a type: `float x = 1;`. A value is only widened, so a float
+/// is not given to an integer.
+pub(crate) fn fit(value: Value, value_type: ValueType) -> Result<Value, Fault> {
+    match (value_type, value) {
+        (ValueType::Integer, Value::Integer(_)) => Ok(value),
+        (ValueType::UnsignedInteger, Value::Integer(number)) => get_unsigned(number),
+        (ValueType::Float, Value::Integer(number)) => Ok(Value::Float(number as f64)),
+        (ValueType::Float, Value::Float(_)) => Ok(value),
+        (ValueType::Boolean, Value::Boolean(_)) => Ok(value),
+        _ => Err(format!(
+            "{} is not given to {} without a cast",
+            describe(value),
+            get_type_name(value_type)
+        )),
+    }
+}
+
+/// A value turned into one of a type, as a program asks for with `int(x)`.
+pub(crate) fn cast(value: Value, value_type: ValueType) -> Result<Value, Fault> {
+    match (value_type, value) {
+        (ValueType::Integer, Value::Float(number)) => truncate(number),
+        (ValueType::UnsignedInteger, Value::Float(number)) => match truncate(number)? {
+            Value::Integer(whole) => get_unsigned(whole),
+            other => Ok(other),
+        },
+        (ValueType::Integer | ValueType::UnsignedInteger, Value::Boolean(flag)) => {
+            Ok(Value::Integer(i64::from(flag)))
+        }
+        (ValueType::Float, Value::Boolean(flag)) => Ok(Value::Float(f64::from(u8::from(flag)))),
+        (ValueType::Boolean, Value::Integer(number)) => Ok(Value::Boolean(number != 0)),
+        (ValueType::Boolean, Value::Float(number)) => Ok(Value::Boolean(number != 0.0)),
+        _ => fit(value, value_type),
+    }
+}
+
+pub(crate) fn apply_unary(op: UnaryOperator, value: Value) -> Result<Value, Fault> {
+    match (op, value) {
+        (UnaryOperator::Negate, Value::Integer(number)) => number
+            .checked_neg()
+            .map(Value::Integer)
+            .ok_or_else(get_overflow),
+        (UnaryOperator::Negate, Value::Float(number)) => Ok(Value::Float(-number)),
+        (UnaryOperator::Not, _) => Ok(Value::Boolean(!is_true(value)?)),
+        (UnaryOperator::BitNot, Value::Integer(number)) => Ok(Value::Integer(!number)),
+        _ => Err(format!("this operator is not for {}", describe(value))),
+    }
+}
+
+pub(crate) fn apply_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
+    use BinaryOperator as Op;
+    match op {
+        Op::Add | Op::Subtract | Op::Multiply | Op::Divide | Op::Modulo | Op::Power => {
+            calculate(op, lhs, rhs)
+        }
+        Op::Greater | Op::Less | Op::GreaterEqual | Op::LessEqual | Op::Equal | Op::NotEqual => {
+            compare(op, lhs, rhs)
+        }
+        Op::And => Ok(Value::Boolean(is_true(lhs)? && is_true(rhs)?)),
+        Op::Or => Ok(Value::Boolean(is_true(lhs)? || is_true(rhs)?)),
+        Op::BitAnd | Op::BitOr | Op::BitXor | Op::ShiftLeft | Op::ShiftRight => {
+            combine_bits(op, lhs, rhs)
+        }
+    }
+}
+
+/// A function every program has, such as `sin`, of its arguments.
+pub(crate) fn call_function(name: &str, arguments: &[Value]) -> Result<Value, Fault> {
+    match (name, arguments) {
+        ("mod", &[lhs, rhs]) => calculate(BinaryOperator::Modulo, lhs, rhs),
+        ("pow", &[lhs, rhs]) => calculate(BinaryOperator::Power, lhs, rhs),
+        (_, &[argument]) => call_float_function(name, get_number(argument)?),
+        _ => Err(get_unknown_function(name, arguments.len())),
+    }
+}
+
+/// Whether a value is true, as the condition of an `if` or a `while`.
+pub(crate) fn is_true(value: Value) -> Result<bool, Fault> {
+    match value {
+        Value::Boolean(flag) => Ok(flag),
+        Value::Integer(number) => Ok(number != 0),
+        Value::Float(_) => Err("a float is neither true nor false".to_owned()),
+    }
+}
+
+/// A value as a float, if it is a number.
+pub(crate) fn get_number(value: Value) -> Result<f64, Fault> {
+    match value {
+        Value::Integer(number) => Ok(number as f64),
+        Value::Float(number) => Ok(number),
+        Value::Boolean(_) => Err("a boolean is not a number".to_owned()),
+    }
+}
+
+fn get_unsigned(number: i64) -> Result<Value, Fault> {
+    if number < 0 {
+        return Err(format!("{number} is below zero, and a uint is not"));
+    }
+    Ok(Value::Integer(number))
+}
+
+/// A float without what is after its point, as an integer.
+fn truncate(number: f64) -> Result<Value, Fault> {
+    let whole = number.trunc();
+    // The limits of an i64, as floats. One past the upper limit is the first float too large.
+    let is_in_range = whole >= -(2f64.powi(63)) && whole < 2f64.powi(63);
+    if !is_in_range {
+        return Err(get_overflow());
+    }
+    Ok(Value::Integer(whole as i64))
+}
+
+fn calculate(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
+    if let (Value::Integer(lhs), Value::Integer(rhs)) = (lhs, rhs) {
+        return calculate_integers(op, lhs, rhs);
+    }
+    calculate_floats(op, get_number(lhs)?, get_number(rhs)?)
+}
+
+/// Integers stay integers: `5 / 2` is 2. Only a power below zero gives a float.
+fn calculate_integers(op: BinaryOperator, lhs: i64, rhs: i64) -> Result<Value, Fault> {
+    let is_division = matches!(op, BinaryOperator::Divide | BinaryOperator::Modulo);
+    if is_division && rhs == 0 {
+        return Err(get_division_by_zero());
+    }
+    if op == BinaryOperator::Power && rhs < 0 {
+        return calculate_floats(op, lhs as f64, rhs as f64);
+    }
+    let result = match op {
+        BinaryOperator::Add => lhs.checked_add(rhs),
+        BinaryOperator::Subtract => lhs.checked_sub(rhs),
+        BinaryOperator::Multiply => lhs.checked_mul(rhs),
+        BinaryOperator::Divide => lhs.checked_div(rhs),
+        BinaryOperator::Modulo => lhs.checked_rem(rhs),
+        BinaryOperator::Power => raise_integer(lhs, rhs),
+        _ => None,
+    };
+    result.map(Value::Integer).ok_or_else(get_overflow)
+}
+
+fn raise_integer(base: i64, exponent: i64) -> Option<i64> {
+    let exponent = u32::try_from(exponent).ok()?;
+    base.checked_pow(exponent)
+}
+
+fn calculate_floats(op: BinaryOperator, lhs: f64, rhs: f64) -> Result<Value, Fault> {
+    let is_division = matches!(op, BinaryOperator::Divide | BinaryOperator::Modulo);
+    if is_division && rhs == 0.0 {
+        return Err(get_division_by_zero());
+    }
+    let result = match op {
+        BinaryOperator::Add => lhs + rhs,
+        BinaryOperator::Subtract => lhs - rhs,
+        BinaryOperator::Multiply => lhs * rhs,
+        BinaryOperator::Divide => lhs / rhs,
+        BinaryOperator::Modulo => lhs % rhs,
+        _ => lhs.powf(rhs),
+    };
+    get_finite(result)
+}
+
+fn compare(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
+    let ordering = get_ordering(lhs, rhs)?;
+    let is_so = match op {
+        BinaryOperator::Greater => ordering == Ordering::Greater,
+        BinaryOperator::Less => ordering == Ordering::Less,
+        BinaryOperator::GreaterEqual => ordering != Ordering::Less,
+        BinaryOperator::LessEqual => ordering != Ordering::Greater,
+        BinaryOperator::Equal => ordering == Ordering::Equal,
+        _ => ordering != Ordering::Equal,
+    };
+    Ok(Value::Boolean(is_so))
+}
+
+fn get_ordering(lhs: Value, rhs: Value) -> Result<Ordering, Fault> {
+    match (lhs, rhs) {
+        (Value::Integer(lhs), Value::Integer(rhs)) => Ok(lhs.cmp(&rhs)),
+        (Value::Boolean(lhs), Value::Boolean(rhs)) => Ok(lhs.cmp(&rhs)),
+        _ => Ok(get_number(lhs)?.total_cmp(&get_number(rhs)?)),
+    }
+}
+
+fn combine_bits(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
+    let (Value::Integer(lhs), Value::Integer(rhs)) = (lhs, rhs) else {
+        return Err("an operator on bits is for integers".to_owned());
+    };
+    let result = match op {
+        BinaryOperator::BitAnd => Some(lhs & rhs),
+        BinaryOperator::BitOr => Some(lhs | rhs),
+        BinaryOperator::BitXor => Some(lhs ^ rhs),
+        BinaryOperator::ShiftLeft => shift_left(lhs, rhs),
+        _ => shift_right(lhs, rhs),
+    };
+    result.map(Value::Integer).ok_or_else(get_overflow)
+}
+
+fn shift_left(number: i64, places: i64) -> Option<i64> {
+    let places = u32::try_from(places).ok()?;
+    number.checked_shl(places)
+}
+
+fn shift_right(number: i64, places: i64) -> Option<i64> {
+    let places = u32::try_from(places).ok()?;
+    number.checked_shr(places)
+}
+
+fn call_float_function(name: &str, argument: f64) -> Result<Value, Fault> {
+    let result = match name {
+        "sin" => argument.sin(),
+        "cos" => argument.cos(),
+        "tan" => argument.tan(),
+        "arcsin" => argument.asin(),
+        "arccos" => argument.acos(),
+        "arctan" => argument.atan(),
+        "exp" => argument.exp(),
+        "log" => argument.ln(),
+        "sqrt" => argument.sqrt(),
+        "floor" => argument.floor(),
+        "ceiling" => argument.ceil(),
+        _ => return Err(get_unknown_function(name, 1)),
+    };
+    get_finite(result)
+}
+
+fn get_finite(number: f64) -> Result<Value, Fault> {
+    if !number.is_finite() {
+        return Err("the result is not a number that can be written".to_owned());
+    }
+    Ok(Value::Float(number))
+}
+
+fn describe(value: Value) -> &'static str {
+    match value {
+        Value::Integer(_) => "an integer",
+        Value::Float(_) => "a float",
+        Value::Boolean(_) => "a boolean",
+    }
+}
+
+fn get_type_name(value_type: ValueType) -> &'static str {
+    match value_type {
+        ValueType::Integer => "an int",
+        ValueType::UnsignedInteger => "a uint",
+        ValueType::Float => "a float",
+        ValueType::Boolean => "a bool",
+    }
+}
+
+fn get_overflow() -> Fault {
+    "the result is too large for an integer".to_owned()
+}
+
+fn get_division_by_zero() -> Fault {
+    "a division by zero".to_owned()
+}
+
+fn get_unknown_function(name: &str, argument_count: usize) -> Fault {
+    format!("there is no function '{name}' of {argument_count} arguments")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn integers_stay_integers_until_a_float_joins_them() {
+        let divide = |lhs, rhs| apply_binary(BinaryOperator::Divide, lhs, rhs);
+
+        assert_eq!(
+            divide(Value::Integer(5), Value::Integer(2)),
+            Ok(Value::Integer(2))
+        );
+        assert_eq!(
+            divide(Value::Float(5.0), Value::Integer(2)),
+            Ok(Value::Float(2.5))
+        );
+    }
+
+    #[test]
+    fn a_power_below_zero_is_a_float() {
+        let raise = |lhs, rhs| apply_binary(BinaryOperator::Power, lhs, rhs);
+
+        assert_eq!(
+            raise(Value::Integer(2), Value::Integer(10)),
+            Ok(Value::Integer(1024))
+        );
+        assert_eq!(
+            raise(Value::Integer(2), Value::Integer(-1)),
+            Ok(Value::Float(0.5))
+        );
+    }
+
+    #[test]
+    fn what_has_no_result_is_a_fault_and_not_a_panic() {
+        let largest = Value::Integer(i64::MAX);
+
+        assert!(apply_binary(BinaryOperator::Add, largest, Value::Integer(1)).is_err());
+        assert!(apply_binary(BinaryOperator::Divide, largest, Value::Integer(0)).is_err());
+        assert!(
+            apply_binary(BinaryOperator::Modulo, Value::Float(1.0), Value::Float(0.0)).is_err()
+        );
+        assert!(apply_unary(UnaryOperator::Negate, Value::Integer(i64::MIN)).is_err());
+        assert!(call_function("sqrt", &[Value::Integer(-1)]).is_err());
+        assert!(call_function("log", &[Value::Integer(0)]).is_err());
+    }
+
+    #[test]
+    fn a_value_is_widened_when_given_and_narrowed_only_by_a_cast() {
+        assert_eq!(
+            fit(Value::Integer(1), ValueType::Float),
+            Ok(Value::Float(1.0))
+        );
+        assert!(fit(Value::Float(2.7), ValueType::Integer).is_err());
+        assert_eq!(
+            cast(Value::Float(2.7), ValueType::Integer),
+            Ok(Value::Integer(2))
+        );
+        assert_eq!(
+            cast(Value::Float(-2.7), ValueType::Integer),
+            Ok(Value::Integer(-2))
+        );
+        assert!(cast(Value::Float(-2.7), ValueType::UnsignedInteger).is_err());
+        assert!(cast(Value::Float(1e300), ValueType::Integer).is_err());
+        assert_eq!(
+            cast(Value::Integer(3), ValueType::Boolean),
+            Ok(Value::Boolean(true))
+        );
+    }
+
+    #[test]
+    fn numbers_compare_whichever_kind_they_are() {
+        let is_less = |lhs, rhs| apply_binary(BinaryOperator::Less, lhs, rhs);
+
+        assert_eq!(
+            is_less(Value::Integer(1), Value::Float(1.5)),
+            Ok(Value::Boolean(true))
+        );
+        assert_eq!(
+            is_less(Value::Integer(2), Value::Integer(2)),
+            Ok(Value::Boolean(false))
+        );
+        assert!(is_less(Value::Boolean(true), Value::Integer(2)).is_err());
+    }
+
+    #[test]
+    fn the_functions_and_constants_of_the_language_are_known() {
+        let half_turn = Value::Float(get_constant("π").expect("a constant"));
+
+        assert_eq!(call_function("cos", &[half_turn]), Ok(Value::Float(-1.0)));
+        assert_eq!(
+            call_function("mod", &[Value::Integer(7), Value::Integer(4)]),
+            Ok(Value::Integer(3))
+        );
+        assert_eq!(get_constant("tau"), get_constant("τ"));
+        assert!(call_function("cosine", &[half_turn]).is_err());
+    }
+}

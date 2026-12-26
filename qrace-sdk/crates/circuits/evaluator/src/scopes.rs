@@ -1,0 +1,177 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The names a program can use at one point of it, and what each stands for.
+
+use std::collections::BTreeMap;
+
+use crate::values::{Value, ValueType};
+
+/// What a name stands for.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Binding {
+    /// A `const`, or an angle of a gate that is being applied.
+    Constant(Value),
+    /// A variable. `value` is `None` until the program gives it one.
+    Variable {
+        value_type: ValueType,
+        value: Option<Value>,
+    },
+    Qubits(Members),
+    Clbits(Members),
+}
+
+/// The qubits or the bits under one name, each by its number in the program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Members {
+    pub(crate) indices: Vec<usize>,
+    /// Whether they are picked with an index, as `q[0]`. One qubit declared alone is not.
+    pub(crate) is_indexed: bool,
+}
+
+/// The scopes a point of a program is in, the innermost last. The first is the program's own.
+#[derive(Debug)]
+pub(crate) struct Scopes {
+    scopes: Vec<Scope>,
+}
+
+#[derive(Debug, Default)]
+struct Scope {
+    bindings: BTreeMap<String, Binding>,
+    /// The body of a gate sees its own names and the constants of the program, and no other.
+    is_gate_body: bool,
+}
+
+impl Scopes {
+    pub(crate) fn new() -> Self {
+        Self {
+            scopes: vec![Scope::default()],
+        }
+    }
+
+    pub(crate) fn enter_block(&mut self) {
+        self.scopes.push(Scope::default());
+    }
+
+    pub(crate) fn enter_gate_body(&mut self) {
+        self.scopes.push(Scope {
+            bindings: BTreeMap::new(),
+            is_gate_body: true,
+        });
+    }
+
+    pub(crate) fn leave(&mut self) {
+        // The program's own scope stays, so that there is always one to declare in.
+        if self.scopes.len() > 1 {
+            self.scopes.pop();
+        }
+    }
+
+    /// Whether this point is outside every block and gate.
+    pub(crate) fn is_outermost(&self) -> bool {
+        self.scopes.len() == 1
+    }
+
+    /// Gives a name a meaning in the innermost scope. False if the scope has the name already.
+    pub(crate) fn declare(&mut self, name: &str, binding: Binding) -> bool {
+        let innermost = self.scopes.len() - 1;
+        let bindings = &mut self.scopes[innermost].bindings;
+        if bindings.contains_key(name) {
+            return false;
+        }
+        bindings.insert(name.to_owned(), binding);
+        true
+    }
+
+    pub(crate) fn get(&self, name: &str) -> Option<&Binding> {
+        let depth = self.find_scope(name)?;
+        self.scopes[depth].bindings.get(name)
+    }
+
+    /// The same as [`get`](Self::get), to change what is found.
+    pub(crate) fn get_mut(&mut self, name: &str) -> Option<&mut Binding> {
+        let depth = self.find_scope(name)?;
+        self.scopes[depth].bindings.get_mut(name)
+    }
+
+    /// The place among the scopes of the innermost one a name can be seen in.
+    fn find_scope(&self, name: &str) -> Option<usize> {
+        for depth in (0..self.scopes.len()).rev() {
+            let scope = &self.scopes[depth];
+            if scope.bindings.contains_key(name) {
+                return Some(depth);
+            }
+            if scope.is_gate_body {
+                return self.find_program_constant(name);
+            }
+        }
+        None
+    }
+
+    fn find_program_constant(&self, name: &str) -> Option<usize> {
+        match self.scopes[0].bindings.get(name) {
+            Some(Binding::Constant(_)) => Some(0),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ONE: Binding = Binding::Constant(Value::Integer(1));
+    const TWO: Binding = Binding::Constant(Value::Integer(2));
+
+    fn get_variable() -> Binding {
+        Binding::Variable {
+            value_type: ValueType::Integer,
+            value: None,
+        }
+    }
+
+    #[test]
+    fn a_block_sees_the_names_around_it_and_may_hide_them() {
+        let mut scopes = Scopes::new();
+        scopes.declare("n", ONE);
+        scopes.enter_block();
+
+        assert_eq!(scopes.get("n"), Some(&ONE));
+        assert!(scopes.declare("n", TWO));
+        assert_eq!(scopes.get("n"), Some(&TWO));
+
+        scopes.leave();
+        assert_eq!(scopes.get("n"), Some(&ONE));
+    }
+
+    #[test]
+    fn a_name_is_declared_once_in_a_scope() {
+        let mut scopes = Scopes::new();
+
+        assert!(scopes.declare("n", ONE));
+        assert!(!scopes.declare("n", TWO));
+    }
+
+    #[test]
+    fn the_body_of_a_gate_sees_only_the_constants_of_the_program() {
+        let mut scopes = Scopes::new();
+        scopes.declare("n", ONE);
+        scopes.declare("count", get_variable());
+        scopes.enter_block();
+        scopes.declare("inner", TWO);
+        scopes.enter_gate_body();
+
+        assert_eq!(scopes.get("n"), Some(&ONE));
+        assert_eq!(scopes.get("count"), None);
+        assert_eq!(scopes.get("inner"), None);
+    }
+}

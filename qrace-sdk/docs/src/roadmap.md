@@ -10,16 +10,18 @@ prototypes grow into is in [the design](./design.md).
 
 - A `QuantumCircuit` with registers, the gates of `stdgates.inc`, `measure`, `reset` and `barrier`, read from
   and written as OpenQASM 3.
-- A program evaluated to instructions: its gates, constants, loops and gate definitions.
 - A state-vector simulator that counts what the shots of a circuit measure, from a seed.
 - A circuit drawn as text.
 - The `alq` command: `alq draw`, `alq run` and `alq fmt` on a file.
 
 ## Prototype 2: the whole language
 
-- Measurements in the middle of a circuit, and `if`, `while` and `switch` on what is measured.
-- Subroutines, and the `input`s of a program as the parameters of a circuit.
-- OpenQASM 2 read.
+- What depends on a measurement: `if`, `while` and `switch` on what is measured.
+- Gate modifiers: `ctrl`, `negctrl`, `inv` and `pow`.
+- `delay`, aliases, arrays, durations, and bits declared in a block or given a value.
+- Subroutines, externs, and the `input`s of a program as the parameters of a circuit.
+- Files a program includes besides `stdgates.inc`, and OpenQASM 2 read.
+- The sizes of types: an `int[8]` that wraps, and an `angle` kept within a turn.
 - `cal` and `defcal` carried through, and a gate that only a `defcal` defines refused by the simulator in words
   that say so.
 - Pauli operators, and what a state is expected to measure of one.

@@ -1,0 +1,392 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! A program is evaluated to the gates, measurements, resets and barriers it does.
+
+mod utils;
+
+use std::f64::consts::PI;
+
+use alqontrol_evaluator::{Instruction, Operation, Register, get_names, get_registers, get_size};
+use rfqontrol_error::ErrorKind;
+use rfqontrol_gates::one_qubit;
+use utils::{evaluate_text, get_refusal, run};
+
+fn get_register(name: &str, size: usize, is_indexed: bool) -> Register {
+    Register {
+        name: name.to_owned(),
+        size,
+        is_indexed,
+    }
+}
+
+#[test]
+fn a_gate_is_on_the_qubits_it_names() {
+    let evaluation = evaluate_text("qubit[2] q; h q[0]; cx q[0], q[1];");
+
+    let Instruction::Gate(cx) = &evaluation.instructions[1] else {
+        panic!("{:?}", evaluation.instructions);
+    };
+    assert_eq!((cx.name.as_str(), cx.base.as_str()), ("cx", "x"));
+    assert_eq!(
+        (cx.controls.as_slice(), cx.targets.as_slice()),
+        (&[0][..], &[1][..])
+    );
+    assert_eq!(cx.operation, Operation::Unitary(one_qubit::X));
+}
+
+#[test]
+fn qubits_and_bits_are_numbered_in_the_order_they_are_declared() {
+    let evaluation = evaluate_text("qubit a; bit[2] c; qubit[2] q; bit d; x q[1]; x a;");
+
+    assert_eq!(utils::list(&evaluation), ["x 2", "x 0"]);
+    assert_eq!(
+        evaluation.qregs,
+        [get_register("a", 1, false), get_register("q", 2, true)]
+    );
+    assert_eq!(get_names(&evaluation.cregs), ["c[0]", "c[1]", "d"]);
+    assert_eq!(get_size(&evaluation.qregs), 3);
+}
+
+#[test]
+fn hardware_qubits_come_first_and_are_numbered_as_they_are_named() {
+    let evaluation = evaluate_text("qubit q; x $2; x q;");
+
+    assert_eq!(utils::list(&evaluation), ["x 2", "x 3"]);
+    assert_eq!(get_names(&evaluation.qregs), ["$0", "$1", "$2", "q"]);
+}
+
+#[test]
+fn a_gate_on_registers_is_applied_to_each_of_their_members() {
+    let program = "qubit[2] q; qubit[2] r; qubit a; h q; cx q, r; cx a, q;";
+
+    assert_eq!(
+        run(program),
+        ["h 0", "h 1", "cx 0 2", "cx 1 3", "cx 4 0", "cx 4 1"]
+    );
+}
+
+#[test]
+fn an_index_picks_one_member_or_several() {
+    let program = "qubit[4] q; x q[-1]; x q[1:2]; x q[{0, 3}]; x q[:1]; x q[0:2:3];";
+
+    assert_eq!(
+        run(program),
+        [
+            "x 3", "x 1", "x 2", "x 0", "x 3", "x 0", "x 1", "x 0", "x 2"
+        ]
+    );
+}
+
+#[test]
+fn a_for_loop_is_run_over_its_range_or_its_set() {
+    let program = "
+        qubit[4] q;
+        for int i in [0:2] { h q[i]; }
+        for int i in [3:-2:0] { x q[i]; }
+        for uint i in {2, 0} { z q[i]; }
+    ";
+
+    assert_eq!(
+        run(program),
+        ["h 0", "h 1", "h 2", "x 3", "x 1", "z 2", "z 0"]
+    );
+}
+
+#[test]
+fn break_and_continue_and_end_leave_where_they_say() {
+    let program = "
+        qubit[5] q;
+        for int i in [0:4] {
+            if (i == 1) { continue; }
+            if (i == 3) { break; }
+            h q[i];
+        }
+        x q[0];
+        end;
+        x q[1];
+    ";
+
+    assert_eq!(run(program), ["h 0", "h 2", "x 0"]);
+}
+
+#[test]
+fn a_while_loop_runs_until_its_condition_is_false() {
+    let program = "qubit q; int n = 0; while (n < 3) { x q; n += 1; }";
+
+    assert_eq!(run(program), ["x 0", "x 0", "x 0"]);
+}
+
+#[test]
+fn an_if_runs_the_branch_its_condition_picks() {
+    let program = "
+        qubit q;
+        const int n = 3;
+        if (n % 2 == 1 && n > 2) { x q; } else { y q; }
+        if (!true) { z q; } else { h q; }
+    ";
+
+    assert_eq!(run(program), ["x 0", "h 0"]);
+}
+
+#[test]
+fn the_angles_of_a_gate_are_worked_out_in_radians() {
+    let evaluation = evaluate_text(
+        "qubit q; const float half = pi / 2; angle a = 2 * half; rz(half) q; rx(-a + sin(0)) q;",
+    );
+
+    let mut angles = Vec::new();
+    for instruction in &evaluation.instructions {
+        if let Instruction::Gate(gate) = instruction {
+            angles.push(gate.params[0]);
+        }
+    }
+    assert_eq!(angles, [PI / 2.0, -PI]);
+}
+
+#[test]
+fn a_defined_gate_is_opened_into_the_gates_of_its_body() {
+    let program = "
+        gate turn(theta) a { rz(theta / 2) a; }
+        gate pair(theta) a, b { h a; cx a, b; turn(theta) b; }
+        qubit[3] q;
+        pair(1.0) q[2], q[0];
+    ";
+
+    assert_eq!(run(program), ["h 2", "cx 2 0", "rz(0.5) 0"]);
+}
+
+#[test]
+fn a_defined_gate_is_applied_to_each_member_of_a_register() {
+    let program = "gate flip a { x a; } qubit[2] q; flip q;";
+
+    assert_eq!(run(program), ["x 0", "x 1"]);
+}
+
+#[test]
+fn a_program_defines_a_standard_gate_only_if_it_does_not_include_them() {
+    let own = "gate h a { x a; } qubit q; h q;";
+    let included = "include \"stdgates.inc\"; gate h a { x a; } qubit q; h q;";
+
+    assert_eq!(run(own), ["x 0"]);
+    assert_eq!(
+        get_refusal(included).message,
+        "'h' is a gate of \"stdgates.inc\", which the program includes"
+    );
+}
+
+#[test]
+fn the_body_of_a_gate_sees_constants_and_not_variables() {
+    let with_constant = "const float turn = 0.25; gate g a { rz(turn) a; } qubit q; g q;";
+    let with_variable = "float turn = 0.25; gate g a { rz(turn) a; } qubit q; g q;";
+
+    assert_eq!(run(with_constant), ["rz(0.25) 0"]);
+    assert_eq!(
+        get_refusal(with_variable).message,
+        "there is no variable named 'turn'"
+    );
+}
+
+#[test]
+fn a_gate_that_applies_itself_is_refused() {
+    let refusal = get_refusal("gate again a { again a; } qubit q; again q;");
+
+    assert_eq!(refusal.kind, ErrorKind::InvalidInput);
+    assert!(refusal.message.contains("may apply itself"), "{refusal}");
+}
+
+#[test]
+fn a_measurement_goes_into_the_bits_it_names() {
+    let program = "
+        qubit[2] q; bit[2] c; bit d;
+        measure q -> c;
+        d = measure q[1];
+        measure q[0];
+        bit[2] e = measure q;
+    ";
+
+    assert_eq!(
+        run(program),
+        [
+            "measure 0 -> 0",
+            "measure 1 -> 1",
+            "measure 1 -> 2",
+            "measure 0",
+            "measure 0 -> 3",
+            "measure 1 -> 4"
+        ]
+    );
+}
+
+#[test]
+fn resets_barriers_and_phases_are_kept() {
+    let program = "qubit[2] q; qubit a; reset q; barrier q[1], a; barrier; gphase(0.5);";
+
+    assert_eq!(
+        run(program),
+        [
+            "reset 0",
+            "reset 1",
+            "barrier 1 2",
+            "barrier 0 1 2",
+            "gphase(0.5)"
+        ]
+    );
+}
+
+#[test]
+fn what_only_pulses_need_is_passed_over() {
+    let program = "
+        defcalgrammar \"openpulse\";
+        pragma keep this;
+        cal { port d0; }
+        defcal x $0 { }
+        qubit q;
+        box { x q; }
+        nop q;
+    ";
+
+    assert_eq!(run(program), ["x 1"]);
+}
+
+#[test]
+fn a_variable_ends_with_its_block() {
+    let refusal = get_refusal("qubit q; { int n = 1; } if (n == 1) { x q; }");
+
+    assert_eq!(refusal.message, "there is no variable named 'n'");
+}
+
+#[test]
+fn a_refusal_says_where_in_the_program_it_is() {
+    let refusal = get_refusal("qubit q;\n  hh q;");
+
+    assert_eq!(
+        refusal.to_string(),
+        "invalid input: line 2, column 3: there is no gate named 'hh'"
+    );
+}
+
+#[test]
+fn what_a_program_may_not_say_is_invalid() {
+    let cases = [
+        (
+            "qubit[2] q; cx q[0];",
+            "the gate 'cx' takes 0 angles and 2 qubits, and is given 0 and 1",
+        ),
+        (
+            "qubit[2] q; cx q[1], q[1];",
+            "the gate 'cx' is on 'q[1]' twice",
+        ),
+        ("qubit[2] q; x q[2];", "'q' has 2 members, and none at 2"),
+        ("qubit q; x q[0];", "'q' is one qubit, with no members"),
+        ("qubit q; x r;", "there is no qubit named 'r'"),
+        ("qubit q; bit c; x c;", "'c' is not a qubit"),
+        (
+            "qubit[2] q; qubit[3] r; cx q, r;",
+            "a gate is on registers of different sizes",
+        ),
+        (
+            "qubit[2] q; bit c; measure q -> c;",
+            "2 qubits are measured into 1 bits",
+        ),
+        ("qubit q; qubit q;", "'q' is declared already"),
+        ("qubit[0] q;", "a size is 1 or more, and this is 0"),
+        (
+            "qubit q; int n; rz(n) q;",
+            "'n' is read before it is given a value",
+        ),
+        (
+            "qubit q; const int n = 1; n = 2;",
+            "'n' is a constant, and keeps its value",
+        ),
+        (
+            "qubit q; int n = 1.5;",
+            "a float is not given to an int without a cast",
+        ),
+        ("qubit q; rz(1 / 0) q;", "a division by zero"),
+        (
+            "gate U(a, b, c) q { } qubit q;",
+            "'U' is built in and cannot be defined",
+        ),
+        (
+            "qubit q; { qubit r; }",
+            "qubits are declared outside every block and gate",
+        ),
+    ];
+
+    for (program, message) in cases {
+        let refusal = get_refusal(program);
+
+        assert_eq!(refusal.kind, ErrorKind::InvalidInput, "{program}");
+        assert_eq!(refusal.message, message, "{program}");
+    }
+}
+
+#[test]
+fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
+    let cases = [
+        (
+            "qubit q; bit c; c = measure q; if (c) { x q; }",
+            "'c' is measured as the program runs, and what depends on a measurement is not evaluated yet",
+        ),
+        (
+            "qubit[2] q; ctrl @ x q[0], q[1];",
+            "a gate with a modifier is not evaluated yet",
+        ),
+        ("def f() { }", "a subroutine is not evaluated yet"),
+        (
+            "input float theta;",
+            "an input or an output is not evaluated yet",
+        ),
+        ("qubit q; delay[10ns] q;", "a delay is not evaluated yet"),
+        (
+            "qubit[2] q; let a = q[0:1];",
+            "an alias is not evaluated yet",
+        ),
+        (
+            "include \"other.inc\";",
+            "the file \"other.inc\" is not read: only \"stdgates.inc\" is included yet",
+        ),
+        (
+            "duration d = 10ns;",
+            "a variable of this type is not evaluated yet",
+        ),
+    ];
+
+    for (program, message) in cases {
+        let refusal = get_refusal(program);
+
+        assert_eq!(refusal.kind, ErrorKind::Unsupported, "{program}");
+        assert_eq!(refusal.message, message, "{program}");
+    }
+}
+
+#[test]
+fn the_registers_of_a_program_are_read_without_running_it() {
+    let text = "
+        const int n = 2;
+        qubit[n + 1] q;
+        bit[n] c;
+        int count = 0;
+        c[0] = measure q[0];
+        if (c[0]) { x $1; }
+    ";
+    let program = rfqontrol_qasm::parse(text).expect("a program that parses");
+
+    let registers = get_registers(&program).expect("registers");
+
+    assert_eq!(
+        get_names(&registers.qregs),
+        ["$0", "$1", "q[0]", "q[1]", "q[2]"]
+    );
+    assert_eq!(registers.cregs, [get_register("c", 2, true)]);
+}
