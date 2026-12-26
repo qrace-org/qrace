@@ -110,6 +110,8 @@ reads both libraries.
   free it. It is valid until its handle is freed, and is left as it was on a failure.
 - **A struct points into its handle.** The name of an `AlqRegister` is the circuit's, the key of an `AlqCount`
   the counts', and the amplitudes the state's: each is valid until its handle is freed.
+- **An enum is given as one of its values.** C takes any number for an `AlqTheme`, and the library does not
+  check it: what another number does is undefined.
 - **Null is an error, not a crash**, and so is text that is not UTF-8: both give `ALQ_INVALID_INPUT`. Text ends
   with a zero byte.
 - **One thread at a time per handle.** Different handles may be used from different threads.
@@ -143,6 +145,13 @@ reads both libraries.
 | `alq_draw(circuit, options, &drawing)` | The circuit [drawn](./drawing.md) as text for a terminal. `options` may be null. |
 | `alq_draw_options_new(&options)`, `alq_draw_options_free(options)` | The options of a drawing: lines of at most 80 characters. |
 | `alq_draw_options_set_fold(options, fold)` | The most characters a line has, or -1 for lines as long as the circuit, as in Qiskit. |
+| `alq_draw_svg(circuit, options, &svg)` | The circuit [drawn as SVG](./drawing.md) for a page: the text of one `<svg>` element. `options` may be null. |
+| `alq_svg_options_new(&options)`, `alq_svg_options_free(options)` | The options of an SVG drawing: rows of at most 25 columns, in its own size, for a light page. |
+| `alq_svg_options_set_fold(options, fold)` | The most columns of the circuit a row has, or -1 for one row. |
+| `alq_svg_options_set_scale(options, scale)`, `alq_svg_options_set_theme(options, theme)` | How many times its own size the drawing is shown at, and `ALQ_THEME_LIGHT` or `ALQ_THEME_DARK`. |
+| `alq_draw_histogram_svg(counts, options, &svg)` | Counts drawn as SVG: a bar for each key, as high as its count. `options` may be null. |
+| `alq_histogram_options_new(&options)`, `alq_histogram_options_free(options)` | The options of a histogram: its own size, for a light page. |
+| `alq_histogram_options_set_scale(options, scale)`, `alq_histogram_options_set_theme(options, theme)` | As those of an SVG drawing. |
 | `alq_simulate(circuit, options, &result)` | [Runs](./simulator.md) the circuit shot by shot with exact gates. `options` may be null. |
 | `alq_simulation_options_new(&options)`, `alq_simulation_options_free(options)` | The options of a simulation: 1024 shots, a seed of its own for each run, and at most 28 qubits. |
 | `alq_simulation_options_set_shots(options, shots)` | How many times the circuit is run. |

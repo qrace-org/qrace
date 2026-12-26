@@ -74,6 +74,11 @@ fn a_circuit_is_drawn_folded_or_not() {
 }
 
 #[test]
+fn a_circuit_and_counts_are_drawn_as_svg() {
+    run_program("svg");
+}
+
+#[test]
 fn a_circuit_is_simulated_and_its_counts_and_state_are_read() {
     run_program("simulate");
 }

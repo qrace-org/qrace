@@ -174,6 +174,31 @@ static void a_drawing_is_not_made_of_null_or_into_null(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void an_svg_is_not_made_of_null_or_into_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    AlqCounts *counts = NULL;
+    CHECK(alq_quantum_circuit_new(1, 0, &circuit) == ALQ_OK);
+    CHECK(alq_quantum_circuit_count_ops(circuit, &counts) == ALQ_OK);
+    char *svg = NULL;
+
+    CHECK(is_refused_as_null(alq_draw_svg(NULL, NULL, &svg), "circuit"));
+    CHECK(is_refused_as_null(alq_draw_svg(circuit, NULL, NULL), "svg"));
+    CHECK(is_refused_as_null(alq_svg_options_new(NULL), "options"));
+    CHECK(is_refused_as_null(alq_svg_options_set_fold(NULL, 1), "options"));
+    CHECK(is_refused_as_null(alq_svg_options_set_scale(NULL, 1.0), "options"));
+    CHECK(is_refused_as_null(alq_svg_options_set_theme(NULL, ALQ_THEME_DARK), "options"));
+    CHECK(is_refused_as_null(alq_draw_histogram_svg(NULL, NULL, &svg), "counts"));
+    CHECK(is_refused_as_null(alq_draw_histogram_svg(counts, NULL, NULL), "svg"));
+    CHECK(is_refused_as_null(alq_histogram_options_new(NULL), "options"));
+    CHECK(is_refused_as_null(alq_histogram_options_set_scale(NULL, 1.0), "options"));
+    CHECK(is_refused_as_null(alq_histogram_options_set_theme(NULL, ALQ_THEME_DARK), "options"));
+    CHECK(svg == NULL);
+    alq_svg_options_free(NULL);
+    alq_histogram_options_free(NULL);
+    alq_counts_free(counts);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void a_simulation_is_not_run_on_null_or_into_null(void) {
     AlqQuantumCircuit *circuit = NULL;
     CHECK(alq_quantum_circuit_new(1, 1, &circuit) == ALQ_OK);
@@ -259,6 +284,7 @@ int main(void) {
     what_is_read_of_a_circuit_is_not_written_to_null();
     parameters_are_not_read_into_null_or_named_by_null();
     a_drawing_is_not_made_of_null_or_into_null();
+    an_svg_is_not_made_of_null_or_into_null();
     a_simulation_is_not_run_on_null_or_into_null();
     a_result_is_not_read_from_null_or_into_null();
     counts_are_not_read_from_null_or_into_null();

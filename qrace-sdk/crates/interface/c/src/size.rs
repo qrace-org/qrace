@@ -89,7 +89,7 @@ pub unsafe extern "C" fn alq_quantum_circuit_count_ops(
                 // A `usize` is of 64 bits at most, so it fits: `as` only says its type.
                 counts.insert(name, count as u64);
             }
-            AlqCounts::new(&counts)
+            AlqCounts::new(counts)
         })
     }
 }

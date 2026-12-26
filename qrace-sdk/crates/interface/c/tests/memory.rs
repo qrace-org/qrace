@@ -72,6 +72,7 @@ fn use_the_library() {
     read_a_circuit_from_a_file();
     assign_the_parameters_of_a_circuit();
     draw_a_circuit();
+    draw_a_circuit_and_counts_as_svg();
     simulate_a_circuit();
     read_the_state_of_a_circuit();
 }
@@ -220,6 +221,36 @@ fn draw_a_circuit() {
         assert_eq!(alq_draw(circuit, options, &mut drawing), AlqStatus::ALQ_OK);
         alq_free_string(drawing);
         alq_draw_options_free(options);
+        alq_quantum_circuit_free(circuit);
+    }
+}
+
+fn draw_a_circuit_and_counts_as_svg() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut counts: *mut AlqCounts = ptr::null_mut();
+    let mut svg_options: *mut AlqSvgOptions = ptr::null_mut();
+    let mut histogram_options: *mut AlqHistogramOptions = ptr::null_mut();
+    let mut svg: *mut c_char = ptr::null_mut();
+    // SAFETY: each output can be written to, and each handle and text is freed once.
+    unsafe {
+        alq_quantum_circuit_new(2, 2, &mut circuit);
+        alq_quantum_circuit_measure_all(circuit);
+        alq_quantum_circuit_count_ops(circuit, &mut counts);
+        alq_svg_options_new(&mut svg_options);
+        alq_histogram_options_new(&mut histogram_options);
+        assert_eq!(
+            alq_draw_svg(circuit, svg_options, &mut svg),
+            AlqStatus::ALQ_OK
+        );
+        alq_free_string(svg);
+        assert_eq!(
+            alq_draw_histogram_svg(counts, histogram_options, &mut svg),
+            AlqStatus::ALQ_OK
+        );
+        alq_free_string(svg);
+        alq_histogram_options_free(histogram_options);
+        alq_svg_options_free(svg_options);
+        alq_counts_free(counts);
         alq_quantum_circuit_free(circuit);
     }
 }

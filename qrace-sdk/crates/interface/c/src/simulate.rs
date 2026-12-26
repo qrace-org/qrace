@@ -138,7 +138,7 @@ pub unsafe extern "C" fn alq_simulation_result_get_counts(
     unsafe {
         put(counts, "counts", || {
             let result = get(result, "result")?;
-            AlqCounts::new(&result.0.counts)
+            AlqCounts::new(result.0.counts.clone())
         })
     }
 }

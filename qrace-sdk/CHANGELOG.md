@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_draw_svg` draws a circuit as SVG and `alq_draw_histogram_svg` counts, each with options
+  for its scale and its theme. A C caller could draw a circuit as text only, and counts not at all, before.
 - `alqontrol-ffi`: `alq_quantum_circuit_delay` makes qubits wait, and `alq_quantum_circuit_depth`, `_size` and
   `_count_ops` say how large a circuit is. A C caller added a delay only by reading a program, and had no size.
 - `alqontrol-ffi`: `alq_quantum_circuit_get_parameter_count` and `_get_parameter` name the parameters of a

@@ -32,6 +32,7 @@ mod registers;
 mod simulate;
 mod size;
 mod statevector;
+mod svg;
 mod text;
 
 pub use circuit::*;
@@ -44,4 +45,5 @@ pub use registers::*;
 pub use simulate::*;
 pub use size::*;
 pub use statevector::*;
+pub use svg::*;
 pub use text::alq_free_string;

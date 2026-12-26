@@ -24,6 +24,7 @@ use crate::text::get_c_string;
 /// A count for each key, in the order of the keys as text: how many shots measured each value
 /// of the bits, or how many of each operation a circuit has.
 pub struct AlqCounts {
+    pub(crate) counts: Counts,
     /// Each key as C reads text, which an `AlqCount` points to, and its count.
     entries: Vec<(CString, u64)>,
 }
@@ -102,11 +103,11 @@ pub unsafe extern "C" fn alq_counts_free(counts: *mut AlqCounts) {
 }
 
 impl AlqCounts {
-    pub(crate) fn new(counts: &Counts) -> Result<Self> {
+    pub(crate) fn new(counts: Counts) -> Result<Self> {
         let mut entries = Vec::with_capacity(counts.len());
-        for (key, count) in counts {
+        for (key, count) in &counts {
             entries.push((get_c_string(key)?, *count));
         }
-        Ok(Self { entries })
+        Ok(Self { counts, entries })
     }
 }

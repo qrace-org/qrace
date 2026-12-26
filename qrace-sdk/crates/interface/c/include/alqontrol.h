@@ -47,6 +47,25 @@ typedef int32_t AlqStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
+// The page a drawing is made for.
+enum AlqTheme
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : int32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  // Dark lines on white.
+  ALQ_THEME_LIGHT = 0,
+  // Light lines on near black.
+  ALQ_THEME_DARK = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum AlqTheme AlqTheme;
+#else
+typedef int32_t AlqTheme;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
 // A count for each key, in the order of the keys as text: how many shots measured each value
 // of the bits, or how many of each operation a circuit has.
 typedef struct AlqCounts AlqCounts;
@@ -56,6 +75,9 @@ typedef struct AlqCounts AlqCounts;
 // Each option is set by a function of its own, so that an option added later is one more
 // function, and a caller of the ones there are is not changed.
 typedef struct AlqDrawOptions AlqDrawOptions;
+
+// How counts are drawn as SVG. Each option is set by a function of its own.
+typedef struct AlqHistogramOptions AlqHistogramOptions;
 
 // A quantum circuit: an OpenQASM 3 program, and what is added to it.
 //
@@ -74,6 +96,9 @@ typedef struct AlqSimulationResult AlqSimulationResult;
 
 // The state of the qubits of a circuit: an amplitude for each value they can have.
 typedef struct AlqStatevector AlqStatevector;
+
+// How a circuit is drawn as SVG. Each option is set by a function of its own.
+typedef struct AlqSvgOptions AlqSvgOptions;
 
 // One key and its count: a value of the bits and how many shots measured it, or the name of
 // an operation and how many of it a circuit has.
@@ -519,6 +544,87 @@ AlqStatus alq_statevector_get_amplitudes(const struct AlqStatevector *statevecto
 //
 // statevector must be null or a handle of a state that was not freed before.
 void alq_statevector_free(struct AlqStatevector *statevector);
+
+// Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in
+// its own size, for a light page.
+//
+// On success *options is a handle to free with alq_svg_options_free; on failure it is
+// null.
+//
+// options must point to memory a pointer can be written to.
+AlqStatus alq_svg_options_new(struct AlqSvgOptions **options);
+
+// Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,
+// marked with » and «. A fold of -1 is for one row as long as the circuit.
+//
+// options must be a handle of SVG options that nothing else is using.
+AlqStatus alq_svg_options_set_fold(struct AlqSvgOptions *options, int32_t fold);
+
+// Sets how many times its own size the drawing is shown at: 2 for twice as large. A scale
+// that is not above 0 is refused.
+//
+// options must be a handle of SVG options that nothing else is using.
+AlqStatus alq_svg_options_set_scale(struct AlqSvgOptions *options, double scale);
+
+// Sets whether the drawing is for a light page or a dark one.
+//
+// options must be a handle of SVG options that nothing else is using, and theme one of
+// AlqTheme.
+AlqStatus alq_svg_options_set_theme(struct AlqSvgOptions *options, AlqTheme theme);
+
+// Draws a circuit as the text of an SVG file, for a page: one <svg> element that needs no
+// other file, with in each column what alq_draw has in it.
+//
+// options is null, or how to draw it. On success *svg is text to free with
+// alq_free_string; on failure it is null.
+//
+// circuit must be a handle of a circuit, options null or a handle of SVG options, and
+// svg must point to memory a pointer can be written to.
+AlqStatus alq_draw_svg(const struct AlqQuantumCircuit *circuit,
+                       const struct AlqSvgOptions *options,
+                       char **svg);
+
+// Frees SVG options. Passing null does nothing.
+//
+// options must be null or a handle of SVG options that was not freed before.
+void alq_svg_options_free(struct AlqSvgOptions *options);
+
+// Makes the options a histogram has unless told otherwise: its own size, for a light page.
+//
+// On success *options is a handle to free with alq_histogram_options_free; on failure it
+// is null.
+//
+// options must point to memory a pointer can be written to.
+AlqStatus alq_histogram_options_new(struct AlqHistogramOptions **options);
+
+// Sets how many times its own size the chart is shown at: 2 for twice as large. A scale that
+// is not above 0 is refused.
+//
+// options must be a handle of histogram options that nothing else is using.
+AlqStatus alq_histogram_options_set_scale(struct AlqHistogramOptions *options, double scale);
+
+// Sets whether the chart is for a light page or a dark one.
+//
+// options must be a handle of histogram options that nothing else is using, and theme one
+// of AlqTheme.
+AlqStatus alq_histogram_options_set_theme(struct AlqHistogramOptions *options, AlqTheme theme);
+
+// Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
+// high as its count. It is one <svg> element that needs no other file.
+//
+// options is null, or how to draw it. On success *svg is text to free with
+// alq_free_string; on failure it is null.
+//
+// counts must be a handle of counts, options null or a handle of histogram options, and
+// svg must point to memory a pointer can be written to.
+AlqStatus alq_draw_histogram_svg(const struct AlqCounts *counts,
+                                 const struct AlqHistogramOptions *options,
+                                 char **svg);
+
+// Frees histogram options. Passing null does nothing.
+//
+// options must be null or a handle of histogram options that was not freed before.
+void alq_histogram_options_free(struct AlqHistogramOptions *options);
 
 // Frees text this library gave through an output argument. Passing null does nothing.
 //

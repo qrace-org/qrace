@@ -105,7 +105,7 @@ pub unsafe extern "C" fn alq_draw_options_free(options: *mut AlqDrawOptions) {
 }
 
 /// A fold as Rust has it: `None` where C says -1.
-fn get_fold(fold: i32) -> Result<Option<usize>> {
+pub(crate) fn get_fold(fold: i32) -> Result<Option<usize>> {
     if fold == NO_FOLD {
         return Ok(None);
     }
