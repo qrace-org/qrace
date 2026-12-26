@@ -31,9 +31,12 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
 - **Values are worked out**: `int`, `uint`, `float`, `angle` and `bool`, their operators, casts, `pi`, `tau`,
   `euler`, and the functions `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`,
   `ceiling`, `mod` and `pow`. Two integers divide to an integer: `1 / 2` is 0.
-- **A sized integer wraps around**: a `uint[4]` at 15 is 0 after `+= 1`, and an `int[8]` at 127 is -128. An
-  `int` or a `uint` without a size is kept in 64 bits, and going past them is an error. A `float` or an `angle`
-  of any size is a 64-bit float, and an angle is not kept within a turn.
+- **A sized integer wraps around** when it is given a value or changed: a `uint[4]` at 15 is 0 after `+= 1`,
+  and an `int[8]` at 127 is -128. An expression is worked out in 64 bits whatever the sizes in it, so the sum
+  of two `uint[8]` is past 255 until it is given to one. An `int` or a `uint` without a size is kept in 64
+  bits, and going past them is an error. A `float` or an `angle` of any size is a 64-bit float, and an angle
+  is not kept within a turn.
+- **Bits keep their lowest bits** of `<<=` and of `~`: `bit[2] c = "11"; c <<= 1;` leaves `"10"`.
 - **Arrays of one dimension keep their values**: `array[float, 3] angles = {0.5, 1.5, 2.5};`, read and given at
   an index, looped over, and counted by `sizeof`. One without values starts at 0.
 - **Durations are worked out in seconds**: `100ns`, `us`, `ms` and `s`, their sums and differences, and their

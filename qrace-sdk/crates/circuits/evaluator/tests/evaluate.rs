@@ -594,9 +594,37 @@ fn a_sized_integer_wraps_around_and_a_plain_one_does_not() {
         if (signed == -128) { y q; }
         int[3] narrowed = int[3](11.7);
         if (narrowed == 3) { z q; }
+        uint[32] squared = 4294967295;
+        squared *= squared;
+        if (squared == 1) { h q; }
+        uint[63] largest = 9223372036854775807;
+        largest += 1;
+        if (largest == 0) { s q; }
     ";
 
-    assert_eq!(run(program), ["x 0", "y 0", "z 0"]);
+    assert_eq!(run(program), ["x 0", "y 0", "z 0", "h 0", "s 0"]);
+}
+
+#[test]
+fn bits_keep_their_lowest_bits_of_a_shift_and_of_a_not() {
+    let program = "
+        qubit q; bit[2] c = \"01\";
+        if (true) {
+            bit[2] pair = \"11\";
+            pair <<= 1;
+            if (pair == 2) { x q; }
+            pair = ~pair;
+            if (pair == 1) { y q; }
+        }
+        c = ~c;
+        if (c == 2) { z q; }
+        c <<= 1;
+        if (c == 0) { h q; }
+    ";
+
+    let mut gates = run(program);
+    gates.retain(|instruction| !instruction.starts_with("set"));
+    assert_eq!(gates, ["x 0", "y 0", "z 0", "h 0"]);
 }
 
 #[test]

@@ -170,7 +170,6 @@ fn a_program_that_reads_a_measured_bit_comes_to_no_one_list() {
 fn bits_are_not_given_what_does_not_fit_them() {
     let cases = [
         ("bit[2] c = 4;", "4 does not fit in 2 bits"),
-        ("bit c; c = -1;", "-1 does not fit in 1 bits"),
         ("bit c; c = 0.5;", "a float is not given to bits"),
         ("bit c; c[1] = 1;", "'c' is one bit, with no members"),
     ];

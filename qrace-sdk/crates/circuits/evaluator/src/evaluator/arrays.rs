@@ -105,7 +105,7 @@ impl Evaluator<'_> {
         let Some(Binding::Array { value_type, values }) = self.scopes.get_mut(&name.name) else {
             return Ok(());
         };
-        let new = combine(name, Some(values[place]), op, given)?;
+        let new = combine(name, Some(values[place]), op, given, *value_type)?;
         values[place] =
             values::fit(new, *value_type).map_err(|fault| get_invalid(value.span, fault))?;
         Ok(())

@@ -172,7 +172,7 @@ impl Evaluator<'_> {
         };
         let given = self.get_value(value)?;
         let (value_type, old) = self.get_variable(name)?;
-        let new = combine(name, old, op, given)?;
+        let new = combine(name, old, op, given, value_type)?;
         let fitted =
             values::fit(new, value_type).map_err(|fault| get_invalid(value.span, fault))?;
         self.set_variable(name, fitted);
@@ -265,7 +265,9 @@ impl Evaluator<'_> {
             None => given,
             Some(binary) => {
                 let old = self.read_clbits(value.span, &clbits)?;
-                values::apply_binary(binary, old, given)
+                // Bits that were read as one number are no more than a number has.
+                let count = clbits.len() as u32;
+                values::apply_to_stored(binary, old, given, ValueType::Bits { count })
                     .map_err(|fault| get_invalid(value.span, fault))?
             }
         };
@@ -399,6 +401,7 @@ pub(super) fn combine(
     old: Option<Value>,
     op: AssignmentOperator,
     given: Value,
+    value_type: ValueType,
 ) -> Result<Value> {
     let Some(binary) = get_binary_operator(op) else {
         return Ok(given);
@@ -407,7 +410,8 @@ pub(super) fn combine(
         let message = format!("'{}' is changed before it is given a value", name.name);
         return Err(get_invalid(name.span, message));
     };
-    values::apply_binary(binary, old, given).map_err(|fault| get_invalid(name.span, fault))
+    values::apply_to_stored(binary, old, given, value_type)
+        .map_err(|fault| get_invalid(name.span, fault))
 }
 
 /// The operator `+=` and the like apply. None for `=`, which applies none.

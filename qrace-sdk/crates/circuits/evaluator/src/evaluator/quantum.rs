@@ -27,11 +27,11 @@ use crate::evaluator::{Definition, Evaluator, Flow, MAX_DEPTH, refuse};
 use crate::modifiers::{Modifier, count_controls, modify};
 use crate::scopes::{Binding, Members};
 use crate::standard_gates::{StandardGate, get_operation, get_standard_gate};
-use crate::values::{Value, ValueType};
+use crate::values::{MAX_BITS, Value, ValueType};
 
 const PHASE_NAME: &str = "gphase";
-/// The most bits that are read as one number: an integer has 64, and one is its sign.
-const MAX_BITS_IN_NUMBER: usize = 63;
+/// The most bits that are read as one number.
+const MAX_BITS_IN_NUMBER: usize = MAX_BITS as usize;
 
 /// The qubits or bits an operand names: `q`, `q[0]` or `q[0:1]`.
 struct Selection {
@@ -668,14 +668,15 @@ fn list_positions(name: &Identifier, range: &Range, size: usize) -> Result<Vec<i
     Ok((0..range.count).map(|place| range.get(place)).collect())
 }
 
-/// A value as the number whose bits are given to `bit_count` bits.
+/// A value as the number whose bits are given to `bit_count` bits. A number below zero is
+/// what `~` makes of bits: its lowest bits are the ones given.
 fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Result<i64> {
     let number = match value {
         Value::Integer(number) => number,
         Value::Boolean(flag) => i64::from(flag),
         Value::Float(_) => return Err(get_invalid(span, "a float is not given to bits")),
     };
-    let fits = number >= 0 && (bit_count >= MAX_BITS_IN_NUMBER || number >> bit_count == 0);
+    let fits = number < 0 || bit_count >= MAX_BITS_IN_NUMBER || number >> bit_count == 0;
     if !fits {
         let message = format!("{number} does not fit in {bit_count} bits");
         return Err(get_invalid(span, message));

@@ -119,6 +119,26 @@ pub(crate) fn apply_unary(op: UnaryOperator, value: Value) -> Result<Value, Faul
     }
 }
 
+/// What `+=` and the like make of a value that is kept as a type.
+///
+/// A sized integer and bits wrap around. So their sum, difference, product and shift up are
+/// worked out wrapping, where those of a plain integer are refused if 64 bits cannot hold
+/// them.
+pub(crate) fn apply_to_stored(
+    op: BinaryOperator,
+    old: Value,
+    given: Value,
+    value_type: ValueType,
+) -> Result<Value, Fault> {
+    if let (Value::Integer(old), Value::Integer(given)) = (old, given)
+        && is_wrapping(value_type)
+        && let Some(result) = calculate_wrapping(op, old, given)
+    {
+        return fit(Value::Integer(keep_bits(result, value_type)), value_type);
+    }
+    apply_binary(op, old, given)
+}
+
 pub(crate) fn apply_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
     use BinaryOperator as Op;
     match op {
@@ -179,9 +199,13 @@ pub(crate) fn get_number(value: Value) -> Result<f64, Fault> {
     }
 }
 
-/// A number as bits, if it is one that `count` bits can be.
+/// A number as bits, if it is one that `count` bits can be. A number below zero is what `~`
+/// makes of bits, and its lowest `count` bits are kept.
 fn get_bits(number: i64, count: u32) -> Result<Value, Fault> {
-    if number < 0 || number >> count != 0 {
+    if number < 0 {
+        return Ok(Value::Integer(wrap_unsigned(number, count)));
+    }
+    if number >> count != 0 {
         return Err(format!("{number} does not fit in {count} bits"));
     }
     Ok(Value::Integer(number))
@@ -199,6 +223,36 @@ fn wrap_unsigned(number: i64, bits: u32) -> i64 {
     // The largest number there is, moved down until only `bits` ones are left.
     let kept = i64::MAX >> (MAX_BITS - bits);
     number & kept
+}
+
+fn is_wrapping(value_type: ValueType) -> bool {
+    match value_type {
+        ValueType::Integer { bits } | ValueType::UnsignedInteger { bits } => bits.is_some(),
+        ValueType::Bits { .. } => true,
+        ValueType::Float | ValueType::Boolean => false,
+    }
+}
+
+/// A sum, a difference, a product or a shift up of two integers, with what 64 bits cannot
+/// hold dropped. None for another operator, which cannot pass 64 bits.
+fn calculate_wrapping(op: BinaryOperator, lhs: i64, rhs: i64) -> Option<i64> {
+    match op {
+        BinaryOperator::Add => Some(lhs.wrapping_add(rhs)),
+        BinaryOperator::Subtract => Some(lhs.wrapping_sub(rhs)),
+        BinaryOperator::Multiply => Some(lhs.wrapping_mul(rhs)),
+        BinaryOperator::ShiftLeft if rhs >= i64::from(i64::BITS) => Some(0),
+        BinaryOperator::ShiftLeft => shift_left(lhs, rhs),
+        _ => None,
+    }
+}
+
+/// A number with only the bits that bits of a type have. A sized integer is wrapped when it
+/// is fitted to its type, and is left as it is here.
+fn keep_bits(number: i64, value_type: ValueType) -> i64 {
+    match value_type {
+        ValueType::Bits { count } => wrap_unsigned(number, count),
+        _ => number,
+    }
 }
 
 fn get_unsigned(number: i64) -> Result<Value, Fault> {
@@ -508,8 +562,24 @@ mod tests {
 
         assert_eq!(fit(Value::Integer(3), two_bits), Ok(Value::Integer(3)));
         assert!(fit(Value::Integer(4), two_bits).is_err());
-        assert!(fit(Value::Integer(-1), two_bits).is_err());
         assert!(fit(Value::Boolean(true), two_bits).is_err());
         assert_eq!(cast(Value::Boolean(true), two_bits), Ok(Value::Integer(1)));
+    }
+
+    #[test]
+    fn bits_keep_the_lowest_bits_of_a_number_below_zero_and_of_a_change() {
+        let two_bits = ValueType::Bits { count: 2 };
+        let (one, three) = (Value::Integer(1), Value::Integer(3));
+
+        // `!2` is every bit but the second, which is -3.
+        assert_eq!(fit(Value::Integer(!2), two_bits), Ok(Value::Integer(1)));
+        assert_eq!(
+            apply_to_stored(BinaryOperator::ShiftLeft, three, one, two_bits),
+            Ok(Value::Integer(2))
+        );
+        assert_eq!(
+            apply_to_stored(BinaryOperator::Add, three, one, two_bits),
+            Ok(Value::Integer(0))
+        );
     }
 }
