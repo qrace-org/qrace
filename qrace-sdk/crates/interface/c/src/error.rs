@@ -19,6 +19,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use alqontrol::{Error, ErrorKind, Result};
 
 const PANIC_MESSAGE: &str = "internal error: alqontrol panicked; please report this";
+/// What the message of a fault of the library starts with, as that of another starts with its
+/// kind.
+const INTERNAL_LABEL: &str = "internal error";
 /// What a thread with no last error reads as its message.
 const NO_MESSAGE: &CStr = c"";
 
@@ -115,8 +118,12 @@ impl LastError {
             Some(position) => (position.line, position.column),
             None => (0, 0),
         };
+        let message = match get_status(error.kind) {
+            AlqStatus::ALQ_INTERNAL_ERROR => format!("{INTERNAL_LABEL}: {}", error.message),
+            _ => error.to_string(),
+        };
         Self {
-            message: get_message(&error.to_string()),
+            message: get_message(&message),
             line,
             column,
         }
@@ -139,11 +146,20 @@ pub(crate) fn get_invalid(message: String) -> Error {
     Error::new(ErrorKind::InvalidInput, message)
 }
 
+/// A fault of the library, which its caller is told as `ALQ_INTERNAL_ERROR`.
+///
+/// rfqontrol's error has no kind for one, so it is of a kind alqontrol gives for nothing
+/// else.
+pub(crate) fn get_internal_error(message: &str) -> Error {
+    Error::new(ErrorKind::Protocol, message)
+}
+
 fn get_status(kind: ErrorKind) -> AlqStatus {
     match kind {
         ErrorKind::Unsupported => AlqStatus::ALQ_UNSUPPORTED,
         ErrorKind::InvalidInput => AlqStatus::ALQ_INVALID_INPUT,
-        // The other kinds are failures of instruments, which alqontrol has none of.
+        // The other kinds are failures of instruments, which alqontrol has none of: one of
+        // them is a fault of the library.
         _ => AlqStatus::ALQ_INTERNAL_ERROR,
     }
 }

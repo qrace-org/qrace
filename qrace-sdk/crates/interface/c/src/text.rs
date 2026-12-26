@@ -18,7 +18,9 @@ use std::ptr;
 
 use alqontrol::Result;
 
-use crate::error::{AlqStatus, get_invalid, get_null_error, run};
+use crate::error::{AlqStatus, get_internal_error, get_invalid, get_null_error, run};
+
+const ZERO_BYTE_MESSAGE: &str = "a text the library made holds a zero byte";
 
 /// Frees text this library gave through an output argument. Passing null does nothing.
 ///
@@ -83,6 +85,28 @@ pub(crate) unsafe fn put_text(
 pub(crate) fn get_c_string(text: &str) -> Result<CString> {
     match CString::new(text) {
         Ok(text) => Ok(text),
-        Err(_) => Err(get_invalid(format!("{text:?} holds a zero byte"))),
+        Err(_) => Err(get_internal_error(ZERO_BYTE_MESSAGE)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::error::alq_last_error_message;
+
+    use super::*;
+
+    #[test]
+    fn a_text_with_a_zero_byte_is_a_fault_of_the_library() {
+        let mut output: *mut c_char = ptr::dangling_mut();
+
+        // SAFETY: `output` can be written to.
+        let status = unsafe { put_text(&mut output, "output", || Ok("a\0b".to_owned())) };
+
+        assert_eq!(status, AlqStatus::ALQ_INTERNAL_ERROR);
+        assert!(output.is_null());
+        // SAFETY: the message is zero-terminated, and valid until this thread next fails.
+        let message = unsafe { CStr::from_ptr(alq_last_error_message()) };
+        let expected = format!("internal error: {ZERO_BYTE_MESSAGE}");
+        assert_eq!(message.to_str(), Ok(expected.as_str()));
     }
 }
