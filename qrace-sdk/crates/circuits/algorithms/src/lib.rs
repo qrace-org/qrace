@@ -22,7 +22,9 @@
 //! ```
 
 mod fourier;
+mod grover;
 mod phase;
 
 pub use fourier::qft;
+pub use grover::{grover_operator, grover_oracle, optimal_num_iterations};
 pub use phase::phase_estimation;

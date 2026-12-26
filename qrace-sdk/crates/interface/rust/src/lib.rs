@@ -33,7 +33,9 @@
 
 use std::collections::BTreeMap;
 
-pub use alqontrol_algorithms::{phase_estimation, qft};
+pub use alqontrol_algorithms::{
+    grover_operator, grover_oracle, optimal_num_iterations, phase_estimation, qft,
+};
 pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2};
 pub use alqontrol_diagram::{DrawOptions, HistogramOptions, SvgOptions, Theme, draw_histogram_svg};
 pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};

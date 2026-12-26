@@ -1,6 +1,6 @@
 [package]
 name = "alqontrol-algorithms"
-description = "Ready-made quantum circuits: the Fourier transform and phase estimation"
+description = "Ready-made quantum circuits: the Fourier transform, phase estimation and Grover's search"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

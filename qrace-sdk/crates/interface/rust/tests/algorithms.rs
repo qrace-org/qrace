@@ -14,7 +14,10 @@
 
 use std::f64::consts::{PI, TAU};
 
-use alqontrol::{Complex64, ErrorKind, QuantumCircuit, get_statevector, phase_estimation, qft};
+use alqontrol::{
+    Complex64, ErrorKind, QuantumCircuit, get_statevector, grover_operator, grover_oracle,
+    optimal_num_iterations, phase_estimation, qft,
+};
 
 /// A circuit that leaves its qubits as the number `value`, qubit 0 its lowest bit.
 fn get_number_circuit(num_qubits: usize, value: usize) -> QuantumCircuit {
@@ -113,4 +116,110 @@ fn phase_estimation_needs_an_evaluation_qubit_and_a_circuit_that_can_be_controll
     ] {
         assert_eq!(refused.unwrap_err().kind, ErrorKind::InvalidInput);
     }
+}
+
+/// Every value of the qubits alike.
+fn get_even_state(num_qubits: usize) -> QuantumCircuit {
+    let mut circuit = QuantumCircuit::new(num_qubits, 0).unwrap();
+    for qubit in 0..num_qubits {
+        circuit.h(qubit).unwrap();
+    }
+    circuit
+}
+
+#[test]
+fn an_oracle_turns_the_sign_of_the_marked_values_alone() {
+    let marked = ["011", "100"];
+    let circuit = get_even_state(3)
+        .compose(&grover_oracle(&marked).unwrap(), &[], &[])
+        .unwrap();
+
+    let state = get_statevector(&circuit).unwrap();
+
+    for (value, amplitude) in state.amplitudes().iter().enumerate() {
+        let is_marked = marked.contains(&format!("{value:03b}").as_str());
+        let expected = if is_marked { -1.0 } else { 1.0 } / 8_f64.sqrt();
+        assert!((amplitude - expected).norm() < 1e-12, "{value}");
+    }
+}
+
+/// After `k` steps a marked value is measured with a chance of `sin²((2k + 1)·θ)`, where
+/// `sin²(θ)` is that of the start.
+#[test]
+fn each_step_of_a_search_turns_the_state_as_far_as_the_mathematics_says() {
+    for marked in [&["10110"][..], &["00000", "11111", "01010"]] {
+        let step = grover_operator(&grover_oracle(marked).unwrap(), None).unwrap();
+        let turn = (marked.len() as f64 / 32.0).sqrt().asin();
+
+        for steps in 0..=6 {
+            let circuit = get_even_state(5)
+                .compose(&step.power(steps).unwrap(), &[], &[])
+                .unwrap();
+
+            let state = get_statevector(&circuit).unwrap().probabilities_dict();
+            let found: f64 = marked.iter().map(|value| state[*value]).sum();
+            let expected = (f64::from(2 * steps + 1) * turn).sin().powi(2);
+            assert!((found - expected).abs() < 1e-12, "{marked:?} at {steps}");
+        }
+    }
+}
+
+/// The search is counted in advance by estimating the phase of its step, which is right only if
+/// the step has the sign it should.
+#[test]
+fn the_phase_of_a_step_tells_how_likely_the_start_is_to_be_right() {
+    let mut start = QuantumCircuit::new(1, 0).unwrap();
+    start.ry(2.0 * PI / 8.0, 0).unwrap();
+    let step = grover_operator(&grover_oracle(&["1"]).unwrap(), Some(&start)).unwrap();
+    let circuit = QuantumCircuit::new(4, 0)
+        .unwrap()
+        .compose(&start, &[3], &[])
+        .unwrap()
+        .compose(&phase_estimation(3, &step).unwrap(), &[], &[])
+        .unwrap();
+
+    let probabilities = get_probabilities_of_first(&circuit, 3);
+
+    // The step turns the state by 2·π/8 one way or the other: 1/8 or 7/8 of a turn.
+    assert!((probabilities[1] - 0.5).abs() < 1e-9, "{probabilities:?}");
+    assert!((probabilities[7] - 0.5).abs() < 1e-9, "{probabilities:?}");
+}
+
+#[test]
+fn the_best_number_of_steps_is_better_than_one_more_or_one_less() {
+    let get_chance = |steps: f64, turn: f64| ((2.0 * steps + 1.0) * turn).sin().powi(2);
+    for num_qubits in 2..=12 {
+        for num_solutions in [1, 2, 3] {
+            let steps = optimal_num_iterations(num_solutions, num_qubits).unwrap();
+            let turn = (num_solutions as f64 / f64::from(1 << num_qubits))
+                .sqrt()
+                .asin();
+            let best = get_chance(f64::from(steps), turn);
+            assert!(best >= get_chance(f64::from(steps) + 1.0, turn) - 1e-12);
+            assert!(best >= get_chance(f64::from(steps) - 1.0, turn) - 1e-12);
+        }
+    }
+    assert_eq!(optimal_num_iterations(1, 20).unwrap(), 804);
+}
+
+#[test]
+fn a_search_that_makes_no_sense_is_refused() {
+    let oracle = grover_oracle(&["01"]).unwrap();
+
+    for refused in [
+        grover_oracle(&[]),
+        grover_oracle(&[""]),
+        grover_oracle(&["0é"]),
+        grover_oracle(&["01", "011"]),
+        grover_oracle(&["01", "01"]),
+        grover_operator(&oracle, Some(&qft(3).unwrap())),
+    ] {
+        assert_eq!(refused.unwrap_err().kind, ErrorKind::InvalidInput);
+    }
+    for (num_solutions, num_qubits) in [(0, 3), (9, 3)] {
+        let refusal = optimal_num_iterations(num_solutions, num_qubits).unwrap_err();
+        assert_eq!(refusal.kind, ErrorKind::InvalidInput);
+    }
+    let refusal = optimal_num_iterations(1, 200).unwrap_err();
+    assert_eq!(refusal.kind, ErrorKind::Unsupported);
 }
