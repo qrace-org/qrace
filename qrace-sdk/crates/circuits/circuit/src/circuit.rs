@@ -22,7 +22,7 @@ use alqontrol_evaluator::{
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{Operand, Program, Statement};
 
-use crate::files;
+use crate::reading::{self, parse_qasm};
 use crate::syntax::{self, NOWHERE};
 
 const VERSION: &str = "3.0";
@@ -59,15 +59,17 @@ impl QuantumCircuit {
     }
 
     /// The circuit an OpenQASM 3 program is. All of the program is kept.
+    ///
+    /// An OpenQASM 2 program is read too: it is converted first, as [`crate::convert_qasm2`]
+    /// does.
     pub fn from_qasm(text: &str) -> Result<Self> {
-        let program = rfqontrol_qasm::parse(text)?;
-        Self::from_program(program)
+        Self::from_program(parse_qasm(text)?)
     }
 
     /// The circuit of an OpenQASM 3 program in a file. A file the program includes is read
     /// from beside it, and its statements are part of the circuit.
     pub fn from_qasm_file(path: &Path) -> Result<Self> {
-        Self::from_program(files::read_program(path)?)
+        Self::from_program(reading::read_program(path)?)
     }
 
     /// The circuit a syntax tree is.

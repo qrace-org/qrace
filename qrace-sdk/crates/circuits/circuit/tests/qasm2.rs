@@ -1,0 +1,193 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! OpenQASM 2 programs are read as the OpenQASM 3 they are converted to.
+
+use alqontrol_circuit::{QuantumCircuit, convert_qasm2};
+use alqontrol_evaluator::{Instruction, evaluate};
+use rfqontrol_error::ErrorKind;
+
+/// The gates an OpenQASM 2 program comes to: each with its name, its angles and its qubits.
+fn run(text: &str) -> Vec<(String, Vec<f64>, Vec<usize>)> {
+    let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+    let evaluation = evaluate(circuit.get_program()).expect("a program that evaluates");
+    let mut gates = Vec::new();
+    for instruction in evaluation.instructions {
+        if let Instruction::Gate(gate) = instruction {
+            let qubits = [gate.controls, gate.targets].concat();
+            gates.push((gate.name, gate.params, qubits));
+        }
+    }
+    gates
+}
+
+fn get_gate(name: &str, params: &[f64], qubits: &[usize]) -> (String, Vec<f64>, Vec<usize>) {
+    (name.to_owned(), params.to_vec(), qubits.to_vec())
+}
+
+#[test]
+fn what_openqasm_3_lacks_is_changed_where_it_is() {
+    let old = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\n// kept\nqreg q[2];\ncreg c[2];\n\
+               rx(2^3 + ln(2)) q[0];\nmeasure q -> c;\nif (c == 3) x q[1];\n";
+
+    let new = convert_qasm2(old).unwrap();
+
+    assert_eq!(
+        new,
+        "OPENQASM 3.0;\ninclude \"stdgates.inc\";\n// kept\nqreg q[2];\ncreg c[2];\n\
+         rx(2.0**3.0 + log(2.0)) q[0];\nmeasure q -> c;\nif (c == 3) x q[1];\n"
+    );
+}
+
+#[test]
+fn a_circuit_read_from_openqasm_2_is_written_as_openqasm_3() {
+    let old = "OPENQASM 2.0; include \"qelib1.inc\"; qreg q[2]; creg c[2]; \
+               h q[0]; cx q[0], q[1]; measure q -> c;";
+
+    let circuit = QuantumCircuit::from_qasm(old).unwrap();
+
+    assert_eq!(
+        circuit.to_qasm(),
+        "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[2] q;\nbit[2] c;\nh q[0];\n\
+         cx q[0], q[1];\nc = measure q;\n"
+    );
+    assert_eq!((circuit.num_qubits(), circuit.num_clbits()), (2, 2));
+}
+
+#[test]
+fn a_whole_number_among_angles_divides_as_a_float() {
+    let old = "OPENQASM 2.0; include \"qelib1.inc\"; qreg q[4]; \
+               rx(1/2) q[0]; rx(3/2^2) q[2/2]; U(0, 0, (1+2)/4) q[3];";
+
+    let gates = run(old);
+
+    let expected = [
+        get_gate("rx", &[0.5], &[0]),
+        get_gate("rx", &[0.75], &[1]),
+        get_gate("U", &[0.0, 0.0, 0.75], &[3]),
+    ];
+    assert_eq!(gates, expected);
+}
+
+#[test]
+fn a_gate_of_qelib1_that_stdgates_lacks_is_defined_if_it_is_used() {
+    let old = "OPENQASM 2.0; include \"qelib1.inc\"; qreg q[2]; rzz(pi) q[0], q[1];";
+    let own = "OPENQASM 2.0; include \"qelib1.inc\"; qreg q[2]; \
+               gate rzz(theta) a, b { cz a, b; } rzz(pi) q[0], q[1];";
+
+    let converted = convert_qasm2(old).unwrap();
+    let converted_own = convert_qasm2(own).unwrap();
+
+    assert!(converted.contains("gate rzz(theta) a, b { cx a, b; rz(theta) b; cx a, b; }"));
+    assert!(!converted.contains("gate cu1"));
+    assert_eq!(converted_own.matches("gate rzz").count(), 1);
+    assert_eq!(run(own), [get_gate("cz", &[], &[0, 1])]);
+}
+
+#[test]
+fn every_gate_of_qelib1_is_one_the_program_can_call() {
+    let calls = [
+        "u3(1, 2, 3) q[0]",
+        "u2(1, 2) q[0]",
+        "u1(1) q[0]",
+        "cx q[0], q[1]",
+        "id q[0]",
+        "u0(1) q[0]",
+        "u(1, 2, 3) q[0]",
+        "p(1) q[0]",
+        "x q[0]",
+        "y q[0]",
+        "z q[0]",
+        "h q[0]",
+        "s q[0]",
+        "sdg q[0]",
+        "t q[0]",
+        "tdg q[0]",
+        "rx(1) q[0]",
+        "ry(1) q[0]",
+        "rz(1) q[0]",
+        "sx q[0]",
+        "sxdg q[0]",
+        "cz q[0], q[1]",
+        "cy q[0], q[1]",
+        "swap q[0], q[1]",
+        "ch q[0], q[1]",
+        "ccx q[0], q[1], q[2]",
+        "cswap q[0], q[1], q[2]",
+        "crx(1) q[0], q[1]",
+        "cry(1) q[0], q[1]",
+        "crz(1) q[0], q[1]",
+        "cu1(1) q[0], q[1]",
+        "cp(1) q[0], q[1]",
+        "cu3(1, 2, 3) q[0], q[1]",
+        "csx q[0], q[1]",
+        "cu(1, 2, 3, 4) q[0], q[1]",
+        "rxx(1) q[0], q[1]",
+        "rzz(1) q[0], q[1]",
+        "rccx q[0], q[1], q[2]",
+        "rc3x q[0], q[1], q[2], q[3]",
+        "c3x q[0], q[1], q[2], q[3]",
+        "c3sqrtx q[0], q[1], q[2], q[3]",
+        "c4x q[0], q[1], q[2], q[3], q[4]",
+    ];
+
+    for call in calls {
+        let old = format!("OPENQASM 2.0; include \"qelib1.inc\"; qreg q[5]; {call};");
+
+        let circuit = QuantumCircuit::from_qasm(&old).expect(call);
+
+        assert!(evaluate(circuit.get_program()).is_ok(), "{call}");
+    }
+}
+
+#[test]
+fn a_name_that_openqasm_3_keeps_has_an_underscore_added() {
+    let old = "OPENQASM 2.0; include \"qelib1.inc\"; qreg input[1]; creg output[1]; \
+               x input[0]; measure input -> output;";
+
+    let circuit = QuantumCircuit::from_qasm(old).unwrap();
+
+    assert_eq!(circuit.qregs()[0].name, "input_");
+    assert_eq!(circuit.cregs()[0].name, "output_");
+}
+
+#[test]
+fn a_mistake_is_told_on_the_line_it_is_on_in_the_openqasm_2_program() {
+    let old = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\n\nrzz(1) q[0], q[0];\n\
+               nothing q[0];\n";
+    let circuit = QuantumCircuit::from_qasm(old).unwrap();
+
+    let error = evaluate(circuit.get_program()).unwrap_err();
+
+    assert_eq!(error.position.map(|position| position.line), Some(5));
+}
+
+#[test]
+fn an_opaque_gate_and_a_program_of_another_version_are_refused() {
+    let opaque = convert_qasm2("OPENQASM 2.0;\nqreg q[1];\n  opaque magic q;").unwrap_err();
+    let newer = convert_qasm2("OPENQASM 3.0; qubit q;").unwrap_err();
+
+    assert_eq!(opaque.kind, ErrorKind::Unsupported);
+    assert_eq!(
+        opaque.message,
+        "an opaque gate is not converted: nothing says what it does"
+    );
+    let place = opaque
+        .position
+        .map(|position| (position.line, position.column));
+    assert_eq!(place, Some((3, 3)));
+    assert_eq!(newer.kind, ErrorKind::InvalidInput);
+    assert_eq!(
+        newer.message,
+        "the program does not say that it is OpenQASM 2: OPENQASM 2.0;"
+    );
+}

@@ -12,6 +12,9 @@ Each command takes the file of a program, or `-` to read what is piped in:
 cat examples/bell.qasm | alq draw -
 ```
 
+An OpenQASM 2 program is read as [the OpenQASM 3 it is converted to](circuit.md#openqasm-2), so `alq fmt`
+writes it as OpenQASM 3.
+
 A file the program includes is read from beside it. A program that is piped in has no folder, and may
 include `stdgates.inc` only.
 

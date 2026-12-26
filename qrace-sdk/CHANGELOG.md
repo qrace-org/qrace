@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: an OpenQASM 2 program is read wherever a program is, and `convert_qasm2` writes one as
+  OpenQASM 3, with the gates of `qelib1.inc`. A program of version 2 was refused before.
 - `alqontrol`: `SparsePauliOp` is a sum of Pauli strings, and a `Statevector` or the counts of a simulation
   give what it is expected to measure. `get_statevector` gives a `Statevector`, where it gave its amplitudes.
 - `alqontrol`: `SimulationOptions` has a `noise`: a `NoiseModel` of bit and phase flips, depolarizing,

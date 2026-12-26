@@ -30,7 +30,7 @@
 //! # Ok::<(), alqontrol::Error>(())
 //! ```
 
-pub use alqontrol_circuit::{QuantumCircuit, Register};
+pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2};
 pub use alqontrol_diagram::DrawOptions;
 pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
 pub use alqontrol_simulator::{
@@ -69,8 +69,9 @@ pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
 }
 
 /// A program written the one way the library writes OpenQASM 3: a statement a line, blocks
-/// indented by four spaces. Comments are not kept.
+/// indented by four spaces. Comments are not kept. An OpenQASM 2 program is written as
+/// OpenQASM 3.
 pub fn format_qasm(text: &str) -> Result<String> {
-    let program = rfqontrol_qasm::parse(text)?;
+    let program = alqontrol_circuit::parse_qasm(text)?;
     Ok(program.to_string())
 }

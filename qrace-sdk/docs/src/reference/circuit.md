@@ -42,6 +42,29 @@ A program in a file is read with `QuantumCircuit::from_qasm_file(path)`. A file 
 holds all of the program, and `to_qasm` writes it as one file. A mistake in an included file is told at the
 `include`, with the file's name and the line in it.
 
+### OpenQASM 2
+
+A program that starts with `OPENQASM 2.0;` is read by the same functions, and is OpenQASM 3 from then on:
+`to_qasm` writes it as OpenQASM 3. `convert_qasm2` gives the converted text alone.
+
+OpenQASM 3 keeps `qreg`, `creg`, `measure q -> c` and an `if` on a register, so little is changed, and each
+change is made where it is in the text: a mistake is told on the line it is on in the OpenQASM 2 program.
+
+| OpenQASM 2 | OpenQASM 3 |
+|---|---|
+| `OPENQASM 2.0;` | `OPENQASM 3.0;` |
+| `include "qelib1.inc";` | `include "stdgates.inc";` and a definition of each gate below that the program uses |
+| `2^3`, `ln(2)` | `2.0**3.0`, `log(2.0)` |
+| A whole number among the angles of a gate: `rx(1/2)` | A float, `rx(1.0/2.0)`: a half, where OpenQASM 3 divides whole numbers to 0 |
+| A name OpenQASM 3 keeps for itself: `input` | The name with `_` added: `input_` |
+
+- **The gates of `qelib1.inc` that `stdgates.inc` lacks** are defined in the program: `u0`, `u`, `sxdg`,
+  `cu1`, `cu3`, `csx`, `rxx`, `rzz`, `rccx`, `rc3x`, `c3x`, `c3sqrtx` and `c4x`. One the program defines
+  itself is left to it.
+- **A gate may differ by a phase of the whole state**, which no measurement sees: the `U` and the `rz` of the
+  two languages are not the same matrices.
+- **An `opaque` gate is refused** as `Unsupported`: nothing says what it does.
+
 ## Qubits and bits
 
 A qubit is a number, counted from 0 in the order the program declares its qubits, and a bit likewise. In a

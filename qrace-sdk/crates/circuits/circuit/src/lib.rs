@@ -29,8 +29,11 @@
 //! ```
 
 mod circuit;
-mod files;
+mod qasm2;
+mod reading;
 mod syntax;
 
 pub use alqontrol_evaluator::Register;
 pub use circuit::QuantumCircuit;
+pub use qasm2::convert_qasm2;
+pub use reading::parse_qasm;

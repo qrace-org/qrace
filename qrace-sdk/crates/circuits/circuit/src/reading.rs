@@ -10,17 +10,27 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Programs read from files, with the files they include.
+//! Programs read from text and from files, with the files they include.
 
 use std::path::Path;
 
 use rfqontrol_error::{Error, ErrorKind, Position, Result};
 use rfqontrol_qasm::ast::{Program, Statement, StatementKind};
 
+use crate::qasm2::{convert_qasm2, declares_version_2};
+
 /// The gates of this file are built in, so it is not looked for.
 const STANDARD_LIBRARY: &str = "stdgates.inc";
 /// How deep a file may include files that include files. One that includes itself stops here.
 const MAX_INCLUDE_DEPTH: usize = 16;
+
+/// The syntax tree of a program in OpenQASM 3, or in OpenQASM 2, which is converted first.
+pub fn parse_qasm(text: &str) -> Result<Program> {
+    if declares_version_2(text) {
+        return rfqontrol_qasm::parse(&convert_qasm2(text)?);
+    }
+    rfqontrol_qasm::parse(text)
+}
 
 /// The program of a file, with the statements of each file it includes in place of the
 /// `include`. An included file is looked for beside the file that includes it.
@@ -71,7 +81,7 @@ fn read_included(filename: &str, includer: &Path, depth: usize) -> Result<Vec<St
 
 fn parse_file(path: &Path) -> Result<Program> {
     match std::fs::read_to_string(path) {
-        Ok(text) => rfqontrol_qasm::parse(&text),
+        Ok(text) => parse_qasm(&text),
         Err(error) => {
             let message = format!("the file {} cannot be read: {error}", path.display());
             Err(Error::new(ErrorKind::InvalidInput, message))
