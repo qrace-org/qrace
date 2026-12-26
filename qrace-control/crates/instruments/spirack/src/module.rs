@@ -43,15 +43,15 @@ pub enum ModuleType {
 impl ModuleType {
     /// Reads `S4g` or `D5a`, in any case.
     pub fn from_name(name: &str) -> Result<Self> {
-        [Self::S4g, Self::D5a]
-            .into_iter()
-            .find(|module_type| module_type.get_name().eq_ignore_ascii_case(name))
-            .ok_or_else(|| {
-                Error::new(
-                    ErrorKind::InvalidInput,
-                    format!("'{name}' is not a module type; there are S4g and D5a"),
-                )
-            })
+        for module_type in [Self::S4g, Self::D5a] {
+            if module_type.get_name().eq_ignore_ascii_case(name) {
+                return Ok(module_type);
+            }
+        }
+        Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("'{name}' is not a module type; there are S4g and D5a"),
+        ))
     }
 
     pub fn get_name(self) -> &'static str {
@@ -77,6 +77,7 @@ impl ModuleType {
     }
 
     /// The spans its DACs can have.
+    // `'static`: the list is part of the program, so it can be lent out for as long as wanted.
     pub fn get_spans(self) -> &'static [Span] {
         match self {
             Self::S4g => &S4G_SPANS,
@@ -123,20 +124,19 @@ pub enum Span {
 impl Span {
     /// Reads a name such as `range_max_bi`, in any case.
     pub fn from_name(name: &str) -> Result<Self> {
-        S4G_SPANS
-            .into_iter()
-            .chain(D5A_SPANS)
-            .find(|span| span.get_name().eq_ignore_ascii_case(name))
-            .ok_or_else(|| {
-                Error::new(
-                    ErrorKind::InvalidInput,
-                    format!(
-                        "'{name}' is not a span; an S4g has {} and a D5a has {}",
-                        get_names(&S4G_SPANS),
-                        get_names(&D5A_SPANS)
-                    ),
-                )
-            })
+        for span in S4G_SPANS.into_iter().chain(D5A_SPANS) {
+            if span.get_name().eq_ignore_ascii_case(name) {
+                return Ok(span);
+            }
+        }
+        Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+                "'{name}' is not a span; an S4g has {} and a D5a has {}",
+                get_names(&S4G_SPANS),
+                get_names(&D5A_SPANS)
+            ),
+        ))
     }
 
     pub fn get_name(self) -> &'static str {
@@ -221,9 +221,10 @@ impl Span {
     /// How many steps a value is above the bottom of the span.
     fn get_steps(self, value: f64) -> Option<f64> {
         let (min, max) = self.get_range();
-        (min..=max)
-            .contains(&value)
-            .then(|| (value - min) / self.get_stepsize())
+        if !(min..=max).contains(&value) {
+            return None;
+        }
+        Some((value - min) / self.get_stepsize())
     }
 
     /// What a code outputs, in amperes or volts.

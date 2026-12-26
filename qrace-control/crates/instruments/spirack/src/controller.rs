@@ -48,8 +48,10 @@ const THERMOMETER_SIGN: u16 = 0x2000;
 const THERMOMETER_RANGE: f64 = 16384.0;
 
 /// What a rack is spoken to over: a serial port, or anything else that passes bytes both ways.
+// A trait is a set of abilities: a stream can be read, written and sent to another thread.
 pub trait Stream: Read + Write + Send {}
 
+// Every type with those abilities is a stream, without saying so.
 impl<T: Read + Write + Send> Stream for T {}
 
 /// A serial port as a stream.
@@ -116,6 +118,11 @@ impl Controller {
         if let Some(address) = port.strip_prefix(SOCKET_PREFIX) {
             return Self::open_socket(port, address, timeout);
         }
+        Self::open_serial(port, timeout)
+    }
+
+    /// Opens a serial port, keeps it to this connection, and empties it.
+    fn open_serial(port: &str, timeout: Duration) -> Result<Self> {
         let to_error = |error: io::Error| {
             Error::new(
                 ErrorKind::Connection,
@@ -180,23 +187,7 @@ impl Controller {
 
     pub(crate) fn get_firmware_version(&mut self) -> Result<String> {
         self.send(b"v")?;
-        let mut line = Vec::new();
-        loop {
-            let byte = self.receive(1)?[0];
-            if byte == b'\n' {
-                break;
-            }
-            line.push(byte);
-            if line.len() > MAX_VERSION_LENGTH {
-                return Err(Error::new(
-                    ErrorKind::Protocol,
-                    format!(
-                        "the firmware version is longer than {MAX_VERSION_LENGTH} bytes; is this \
-                         an SPI rack?"
-                    ),
-                ));
-            }
-        }
+        let line = self.receive_line()?;
         match String::from_utf8(line) {
             Ok(version) => Ok(version.trim_end().to_owned()),
             Err(error) => Err(Error::new(
@@ -264,38 +255,70 @@ impl Controller {
 
     /// One write for each command: the controller takes a command as one USB packet.
     fn send(&mut self, bytes: &[u8]) -> Result<()> {
-        self.stream
-            .write_all(bytes)
-            .and_then(|()| self.stream.flush())
-            .map_err(|error| match error.kind() {
-                io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => Error::new(
-                    ErrorKind::Timeout,
-                    "the SPI rack did not take what was sent in time",
-                ),
-                _ => Error::new(
-                    ErrorKind::Connection,
-                    format!("cannot write to the SPI rack: {error}"),
-                ),
-            })
+        self.write_and_flush(bytes).map_err(get_write_error)
+    }
+
+    /// Writes bytes and sends them on at once.
+    fn write_and_flush(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.stream.write_all(bytes)?;
+        self.stream.flush()
     }
 
     fn receive(&mut self, length: usize) -> Result<Vec<u8>> {
         let mut bytes = vec![0; length];
-        self.stream
-            .read_exact(&mut bytes)
-            .map_err(|error| match error.kind() {
-                io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => {
-                    Error::new(ErrorKind::Timeout, "the SPI rack did not answer in time")
-                }
-                io::ErrorKind::UnexpectedEof => Error::new(
-                    ErrorKind::Connection,
-                    "the connection to the SPI rack was closed",
-                ),
-                _ => Error::new(
-                    ErrorKind::Connection,
-                    format!("cannot read from the SPI rack: {error}"),
-                ),
-            })?;
+        self.stream.read_exact(&mut bytes).map_err(get_read_error)?;
         Ok(bytes)
+    }
+
+    /// The bytes of the version the rack sends, up to the end of its line.
+    fn receive_line(&mut self) -> Result<Vec<u8>> {
+        let mut line = Vec::new();
+        loop {
+            let byte = self.receive(1)?[0];
+            if byte == b'\n' {
+                return Ok(line);
+            }
+            line.push(byte);
+            if line.len() > MAX_VERSION_LENGTH {
+                return Err(Error::new(
+                    ErrorKind::Protocol,
+                    format!(
+                        "the firmware version is longer than {MAX_VERSION_LENGTH} bytes; is this \
+                         an SPI rack?"
+                    ),
+                ));
+            }
+        }
+    }
+}
+
+/// The error for bytes that could not be sent to the rack.
+fn get_write_error(error: io::Error) -> Error {
+    match error.kind() {
+        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => Error::new(
+            ErrorKind::Timeout,
+            "the SPI rack did not take what was sent in time",
+        ),
+        _ => Error::new(
+            ErrorKind::Connection,
+            format!("cannot write to the SPI rack: {error}"),
+        ),
+    }
+}
+
+/// The error for bytes that could not be read from the rack.
+fn get_read_error(error: io::Error) -> Error {
+    match error.kind() {
+        io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => {
+            Error::new(ErrorKind::Timeout, "the SPI rack did not answer in time")
+        }
+        io::ErrorKind::UnexpectedEof => Error::new(
+            ErrorKind::Connection,
+            "the connection to the SPI rack was closed",
+        ),
+        _ => Error::new(
+            ErrorKind::Connection,
+            format!("cannot read from the SPI rack: {error}"),
+        ),
     }
 }
