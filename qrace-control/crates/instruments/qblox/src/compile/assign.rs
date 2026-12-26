@@ -157,7 +157,6 @@ fn number_sequencers(
 
 /// Checks that no two sequencers of a QTM, sorted by channel, are on one connector.
 fn check_connectors_are_apart(sequencers: &[Sequencer], cluster: &str, slot: u32) -> Result<()> {
-    // `windows(2)`: each sequencer with the one after it.
     for pair in sequencers.windows(2) {
         let (first, second) = (&pair[0], &pair[1]);
         if first.channel.index == second.channel.index {
@@ -324,6 +323,7 @@ fn get_pair(index: u32) -> Vec<u32> {
 }
 
 /// The nodes that the connectivity wires a node to.
+// `'a`: the names are borrowed from `config`, not copied.
 fn get_neighbours<'a>(config: &'a HardwareConfig, node: &str) -> Vec<&'a str> {
     let graph = &config.connectivity.graph;
     let neighbours = graph.iter().filter_map(|(source, target)| {
@@ -339,6 +339,7 @@ fn get_neighbours<'a>(config: &'a HardwareConfig, node: &str) -> Vec<&'a str> {
 }
 
 /// The IQ mixer of the hardware description whose `rf` a node is, if it is one.
+// `'a`: the mixer's name is a slice of `node`, not a copy.
 fn get_mixer<'a>(config: &HardwareConfig, node: &'a str) -> Option<&'a str> {
     let name = node.strip_suffix(".rf")?;
     let description = config.hardware_description.get(name)?;

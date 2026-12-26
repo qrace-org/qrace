@@ -56,14 +56,13 @@ impl Crosstalk {
             }
             return Some(Complex64::new(1.0, 0.0));
         }
-        // A closure: the position of a port and clock in the matrix.
-        let find = |name: &str| {
+        let find_position = |name: &str| {
             self.port_clocks
                 .binary_search_by(|known| known.as_str().cmp(name))
                 .ok()
         };
         // Each `?` returns `None` from the function for a name that is not in the matrix.
-        let factor = self.inverse[find(source)?][find(destination)?];
+        let factor = self.inverse[find_position(source)?][find_position(destination)?];
         // The pulse itself is scaled even by zero.
         if source != destination && factor == Complex64::new(0.0, 0.0) {
             return None;
@@ -202,7 +201,7 @@ fn get_named_port_clocks(options: &HardwareOptions) -> Result<Vec<String>> {
 /// The crosstalk matrix, by the port and clock a signal is on and the one it reaches. What
 /// `crosstalk` does not say is as the identity has it.
 fn get_matrix(options: &HardwareOptions, port_clocks: &[String]) -> Vec<Vec<Complex64>> {
-    // A closure: the position of a name, all of which are in `port_clocks`.
+    // Every name is in `port_clocks`, so the default is never used.
     let get_index = |name: &String| port_clocks.binary_search(name).unwrap_or_default();
     let mut matrix = get_identity(port_clocks.len());
     for (source, row) in &options.crosstalk {

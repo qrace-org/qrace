@@ -299,12 +299,12 @@ impl Feedback {
         });
         let latency = get_latency(latencies, reader);
         for label in &conditional.labels {
-            // A closure: whether a result is sent under this label.
-            let is_sent = |send: &&SentResult| self.writers.get(&send.key) == Some(label);
+            let is_sent_under_label =
+                |send: &&SentResult| self.writers.get(&send.key) == Some(label);
             let Some(intended) = instances.find_played_start(label, conditional.start) else {
                 continue;
             };
-            for send in instances.sends.iter().filter(is_sent) {
+            for send in instances.sends.iter().filter(is_sent_under_label) {
                 // Its start, as the reader has it.
                 let arrives = send.start + get_latency(latencies, &send.key) - latency;
                 if send.start < intended {
@@ -315,7 +315,7 @@ impl Feedback {
                 }
             }
             // The one that is played on is counted after the count is set back.
-            for send in instances.sends.iter().filter(is_sent) {
+            for send in instances.sends.iter().filter(is_sent_under_label) {
                 if send.start == intended {
                     let arrives = send.start + get_latency(latencies, &send.key) - latency;
                     let latest = arrives + send.first - MIN_TIME_BETWEEN_OPERATIONS - offset;

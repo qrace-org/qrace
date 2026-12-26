@@ -242,6 +242,9 @@ pub(crate) fn get_operations(
     // What this port and clock play, with what compensates the crosstalk of others.
     let listed = crosstalk.get_operations(&schedule.operations, port, clock);
     add_listed_operations(&mut level, &listed, port, clock, feedback)?;
+    // The conditionals join what a loop or a ramp is checked against only here, after those
+    // of the schedule, so that the error names what is listed there first.
+    level.add_conditionals_to_blocks();
     add_latch_resets(&mut level, resets_at, schedule, port, clock, feedback)?;
     level.check_conditionals_are_alone(port, clock, "")?;
     level.blocks.check_are_alone(port, clock, "")?;
@@ -352,11 +355,6 @@ fn add_latch_resets(
         level,
         get_repetition_duration(schedule)?,
     )?;
-    // The conditionals join what a loop or a ramp is checked against only here, after those
-    // of the schedule, so that the error names what is listed there first.
-    for &(start, end, index) in &level.conditional_spans {
-        level.blocks.others.push((start, end, Some(index)));
-    }
     level.insert_latch_resets(position, resets);
     Ok(())
 }

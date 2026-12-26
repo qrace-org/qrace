@@ -148,7 +148,6 @@ pub(crate) fn get_unsupported_filter(filter_func: &str) -> Error {
 /// A linear filter in direct form II transposed, as `scipy.signal.lfilter` runs it.
 fn filter_section(samples: &[Complex64], b: &[f64], a: &[f64]) -> Vec<Complex64> {
     let order = b.len().max(a.len());
-    // A closure: the coefficients divided by `a[0]`, and padded with zeros to the order.
     let normalize = |coefficients: &[f64]| -> Vec<f64> {
         (0..order)
             .map(|index| coefficients.get(index).copied().unwrap_or_default() / a[0])

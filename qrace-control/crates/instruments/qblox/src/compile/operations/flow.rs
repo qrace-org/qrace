@@ -259,6 +259,13 @@ impl ScheduleLevel {
         self.operations.extend(converted);
     }
 
+    /// Adds every conditional to what a loop or a ramp is checked against.
+    pub(super) fn add_conditionals_to_blocks(&mut self) {
+        for &(start, end, index) in &self.conditional_spans {
+            self.blocks.others.push((start, end, Some(index)));
+        }
+    }
+
     /// Adds what one operation of the schedule is on the port and clock.
     pub(super) fn add_operations(
         &mut self,
@@ -366,16 +373,16 @@ fn get_pass_body(
             // A pulse that overlaps others was converted with them.
             operation if is_stacked && get_pulse_shape(operation, port, clock)?.is_some() => {}
             PulseOperation::SteppedOperation { step, operation } => {
-                let stepped = get_stepped(
-                    inner,
-                    *step,
+                let source = SteppedSource {
+                    timed: inner,
+                    step: *step,
                     operation,
                     repetitions,
-                    &mut pass.steps,
-                    &inner_name,
+                    name: &inner_name,
                     port,
                     clock,
-                )?;
+                };
+                let stepped = get_stepped(&source, &mut pass.steps)?;
                 add_stepped(&mut pass, index, stepped);
             }
             _ => {
@@ -471,24 +478,39 @@ enum Stepped {
     Operations(i64, i64, Vec<Operation>),
 }
 
+/// A `SteppedOperation` of a loop, and whose it is.
+// `'a`: what it holds is borrowed from the schedule and the caller rather than copied.
+struct SteppedSource<'a> {
+    /// The `SteppedOperation` itself, with its time.
+    timed: &'a TimedOperation,
+    /// What its parameter grows by from pass to pass.
+    step: f64,
+    /// The operation whose parameter steps.
+    operation: &'a PulseOperation,
+    /// The passes of its loop.
+    repetitions: u32,
+    name: &'a str,
+    port: &'a str,
+    clock: &'a str,
+}
+
 /// An operation of a loop of which a parameter steps, with its step added to `steps` if it is
 /// this port and clock's.
-#[allow(clippy::too_many_arguments)]
-fn get_stepped(
-    timed: &TimedOperation,
-    step: f64,
-    operation: &PulseOperation,
-    repetitions: u32,
-    steps: &mut Vec<Step>,
-    name: &str,
-    port: &str,
-    clock: &str,
-) -> Result<Stepped> {
+fn get_stepped(source: &SteppedSource, steps: &mut Vec<Step>) -> Result<Stepped> {
+    let &SteppedSource {
+        timed,
+        step,
+        operation,
+        repetitions,
+        name,
+        port,
+        clock,
+    } = source;
     if let PulseOperation::IdlePulse { duration } = operation {
-        let wait = get_stepped_wait(timed, step, *duration, steps, name)?;
+        let wait = get_stepped_wait(source, *duration, steps)?;
         return Ok(Stepped::Wait(wait));
     }
-    // `|pass|` is a lambda: the operation as it is in a pass, counted from 0.
+    // The operation as it is in a pass, counted from 0.
     let at_pass = |pass: u32| TimedOperation {
         time: timed.time,
         operation: get_operation_of_pass(&timed.operation, pass),
@@ -513,21 +535,23 @@ fn get_stepped(
     }
     if let Some(full) = amplitude {
         let first = first_amplitude.unwrap_or_default();
-        step_amplitude(&mut converted, first, step, full, repetitions, steps, name)?;
+        step_amplitude(&mut converted, source, first, full, steps)?;
     } else {
-        step_clock(&mut converted, operation, step, repetitions, steps, name)?;
+        step_clock(&mut converted, source, steps)?;
     }
     Ok(Stepped::Operations(start, duration, converted))
 }
 
-/// A delay that grows by `step` seconds from pass to pass, with its step added to `steps`.
+/// A delay of `duration` seconds that grows from pass to pass, with its step added to
+/// `steps`.
 fn get_stepped_wait(
-    timed: &TimedOperation,
-    step: f64,
+    source: &SteppedSource,
     duration: f64,
     steps: &mut Vec<Step>,
-    name: &str,
 ) -> Result<Operation> {
+    let &SteppedSource {
+        timed, step, name, ..
+    } = source;
     let start = SCHEDULE_START + to_grid_time(timed.time, &format!("the time of {name}"))?;
     let duration = to_grid_time(duration, &format!("the duration of {name}"))?;
     let sign = if step < 0.0 { -1 } else { 1 };
@@ -558,13 +582,17 @@ fn get_amplitude(operation: &PulseOperation) -> Option<f64> {
 /// which goes from `first` to what `full`, the largest, is played with.
 fn step_amplitude(
     converted: &mut [Operation],
+    source: &SteppedSource,
     first: f64,
-    step: f64,
     full: f64,
-    repetitions: u32,
     steps: &mut Vec<Step>,
-    name: &str,
 ) -> Result<()> {
+    let &SteppedSource {
+        step,
+        repetitions,
+        name,
+        ..
+    } = source;
     if has_repeat(converted) {
         return Err(Error::new(
             ErrorKind::Unsupported,
@@ -592,12 +620,16 @@ fn step_amplitude(
 /// Has the frequency or the phase shift of an operation step.
 fn step_clock(
     converted: &mut [Operation],
-    operation: &PulseOperation,
-    step: f64,
-    repetitions: u32,
+    source: &SteppedSource,
     steps: &mut Vec<Step>,
-    name: &str,
 ) -> Result<()> {
+    let &SteppedSource {
+        step,
+        operation,
+        repetitions,
+        name,
+        ..
+    } = source;
     let slot = steps.len();
     for converted in converted {
         match converted.kind {

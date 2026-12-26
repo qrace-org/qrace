@@ -112,7 +112,6 @@ pub(crate) fn decode_bins(records: &[u8], is_integration: bool) -> Result<Bins> 
 }
 
 pub(crate) fn decode_u32(block: &[u8]) -> Result<u32> {
-    // `try_into` gives an array of exactly four bytes, if the block has four.
     let Ok(bytes) = block.try_into() else {
         return Err(Error::new(
             ErrorKind::Protocol,

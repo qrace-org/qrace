@@ -123,6 +123,44 @@ impl<'de> Deserialize<'de> for AcquisitionResult {
     }
 }
 
+/// A list of numbers as what the protocol has.
+fn read_numbers(protocol: AcquisitionProtocol, values: Vec<Option<f64>>) -> AcquisitionValues {
+    let values = replace_nulls(values);
+    match protocol {
+        AcquisitionProtocol::TriggerCount => AcquisitionValues::Counts(values),
+        AcquisitionProtocol::Timetag => AcquisitionValues::Times(values),
+        AcquisitionProtocol::TimetagTrace => AcquisitionValues::TimeTraces(Vec::new()),
+        AcquisitionProtocol::ThresholdedIqIntegration
+        | AcquisitionProtocol::ThresholdedTriggerCount => AcquisitionValues::Thresholded(values),
+        // A list with nothing in it is of what the protocol has.
+        _ if values.is_empty() => AcquisitionValues::Iq(Vec::new()),
+        _ => AcquisitionValues::Thresholded(values),
+    }
+}
+
+/// Reads a list of `[I, Q]` pairs, or says why it is not one.
+fn read_points(points: Vec<Vec<Option<f64>>>) -> std::result::Result<AcquisitionValues, String> {
+    let mut values = Vec::with_capacity(points.len());
+    for point in points {
+        let [real, imaginary] = point.as_slice() else {
+            return Err("a point in the IQ plane is two numbers, [I, Q]".to_owned());
+        };
+        values.push(Complex64::new(
+            real.unwrap_or(f64::NAN),
+            imaginary.unwrap_or(f64::NAN),
+        ));
+    }
+    Ok(AcquisitionValues::Iq(values))
+}
+
+/// A `null` in JSON is a NaN.
+fn replace_nulls(values: Vec<Option<f64>>) -> Vec<f64> {
+    values
+        .into_iter()
+        .map(|value| value.unwrap_or(f64::NAN))
+        .collect()
+}
+
 /// Joins the bits of a register into one number for each repetition: bit `k` of the number is
 /// what `register[k]` was measured as. A bit that was not measured into is 0, and one that was
 /// measured into several times in a repetition has what it was last measured as.
@@ -200,6 +238,7 @@ fn get_bit_index(label: &str, register: &str) -> Option<u32> {
 }
 
 /// The measurements of a result that is kept bit by bit.
+// `'a`: the values are borrowed from `result`, not copied.
 fn get_bit_values<'a>(label: &str, result: &'a AcquisitionResult) -> Result<&'a [f64]> {
     let AcquisitionValues::Thresholded(values) = &result.values else {
         return Err(get_input_error(format!(
@@ -569,6 +608,7 @@ fn get_trace(acquisition: &Acquisition, length: u32) -> AcquisitionValues {
 }
 
 /// The bins of the acquisition a mapping is in, and which of them it has in a repetition.
+// `'a`: the bins are borrowed from `acquired`.
 fn get_bin<'a>(
     acquired: &'a BTreeMap<String, Acquisition>,
     mapping: &AcquisitionMapping,
@@ -579,6 +619,8 @@ fn get_bin<'a>(
     Ok((bins, bin))
 }
 
+/// The acquisition that a mapping names. Fails if the sequencer has none of that number.
+// `'a`: the acquisition is borrowed from `acquired`.
 fn get_acquisition<'a>(
     acquired: &'a BTreeMap<String, Acquisition>,
     mapping: &AcquisitionMapping,
@@ -599,44 +641,6 @@ fn get_acquisition<'a>(
 /// The value at an index, or NaN past the end.
 fn get_or_nan(values: &[f64], index: usize) -> f64 {
     values.get(index).copied().unwrap_or(f64::NAN)
-}
-
-/// A list of numbers as what the protocol has.
-fn read_numbers(protocol: AcquisitionProtocol, values: Vec<Option<f64>>) -> AcquisitionValues {
-    let values = replace_nulls(values);
-    match protocol {
-        AcquisitionProtocol::TriggerCount => AcquisitionValues::Counts(values),
-        AcquisitionProtocol::Timetag => AcquisitionValues::Times(values),
-        AcquisitionProtocol::TimetagTrace => AcquisitionValues::TimeTraces(Vec::new()),
-        AcquisitionProtocol::ThresholdedIqIntegration
-        | AcquisitionProtocol::ThresholdedTriggerCount => AcquisitionValues::Thresholded(values),
-        // A list with nothing in it is of what the protocol has.
-        _ if values.is_empty() => AcquisitionValues::Iq(Vec::new()),
-        _ => AcquisitionValues::Thresholded(values),
-    }
-}
-
-/// Reads a list of `[I, Q]` pairs, or says why it is not one.
-fn read_points(points: Vec<Vec<Option<f64>>>) -> std::result::Result<AcquisitionValues, String> {
-    let mut values = Vec::with_capacity(points.len());
-    for point in points {
-        let [real, imaginary] = point.as_slice() else {
-            return Err("a point in the IQ plane is two numbers, [I, Q]".to_owned());
-        };
-        values.push(Complex64::new(
-            real.unwrap_or(f64::NAN),
-            imaginary.unwrap_or(f64::NAN),
-        ));
-    }
-    Ok(AcquisitionValues::Iq(values))
-}
-
-/// A `null` in JSON is a NaN.
-fn replace_nulls(values: Vec<Option<f64>>) -> Vec<f64> {
-    values
-        .into_iter()
-        .map(|value| value.unwrap_or(f64::NAN))
-        .collect()
 }
 
 /// An `InvalidInput` error.

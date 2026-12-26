@@ -91,18 +91,120 @@ pub fn compile(schedule: &TimedSchedule, config: &HardwareConfig) -> Result<Comp
         get_local_oscillator_frequencies(&sequencers, &config.hardware_options, &schedule.clocks)?;
     feedback.place_resets(schedule, &port_clocks, &latencies)?;
 
-    let clusters = compile_clusters(
+    let input = ModuleInput {
         schedule,
         config,
-        &sequencers,
-        &latencies,
-        &feedback,
-        &lo_frequencies,
-        &crosstalk,
-    )?;
+        latencies: &latencies,
+        feedback: &feedback,
+        lo_frequencies: &lo_frequencies,
+        crosstalk: &crosstalk,
+    };
+    let clusters = compile_clusters(&input, &sequencers)?;
     let generic = get_generic_settings(config, &lo_frequencies)?;
     check_generic_name_is_free(&clusters, &generic)?;
     Ok(CompiledInstructions { clusters, generic })
+}
+
+/// Refuses what the configuration asks for that is not implemented, rather than compiling as
+/// if it were not there.
+fn check_config(config: &HardwareConfig) -> Result<()> {
+    if config
+        .compiler_options
+        .is_some_and(|options| options.retime_allowed)
+    {
+        return Err(get_unsupported("compiler_options.retime_allowed"));
+    }
+    let options = &config.hardware_options;
+    check_distortion_corrections(options)?;
+    check_hardware_options(options)?;
+    check_sequencer_options(options)?;
+    check_clusters(config)
+}
+
+/// Refuses the distortion corrections that are not run.
+fn check_distortion_corrections(options: &HardwareOptions) -> Result<()> {
+    for (key, correction) in &options.distortion_corrections {
+        match correction {
+            DistortionCorrection::Hardware(_) => {
+                return Err(get_unsupported(&format!(
+                    "a hardware distortion correction, of the filters of a module's outputs, \
+                     for '{key}'"
+                )));
+            }
+            DistortionCorrection::Software(software) => {
+                if let DistortionFilter::Other { filter_func, .. } = &software.filter {
+                    return Err(distortion::get_unsupported_filter(filter_func));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Refuses the hardware options that are not implemented at all.
+fn check_hardware_options(options: &HardwareOptions) -> Result<()> {
+    let unimplemented_options = [
+        (
+            "net_zero_pulse_parameters",
+            &options.net_zero_pulse_parameters,
+        ),
+        ("source_mode", &options.source_mode),
+        ("measure_mode", &options.measure_mode),
+        ("slew_rate", &options.slew_rate),
+        ("integration_time", &options.integration_time),
+        ("safe_voltage_range", &options.safe_voltage_range),
+    ];
+    for (name, option) in unimplemented_options {
+        // Left out, `null` and `{}` all set nothing.
+        let is_set = option.as_ref().is_some_and(|map| !map.is_empty());
+        if is_set {
+            return Err(get_unsupported(&format!("the hardware option '{name}'")));
+        }
+    }
+    Ok(())
+}
+
+/// Refuses the sequencer options that are not implemented.
+fn check_sequencer_options(options: &HardwareOptions) -> Result<()> {
+    for (key, sequencer_options) in &options.sequencer_options {
+        if sequencer_options.qasm_hook_func.is_some() {
+            return Err(get_unsupported(&format!("'qasm_hook_func' for '{key}'")));
+        }
+        if sequencer_options
+            .qasm_isa_version
+            .is_some_and(|version| version != QASM_ISA_VERSION)
+        {
+            return Err(get_unsupported(&format!(
+                "a 'qasm_isa_version' other than 1.0 for '{key}'"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Refuses what a cluster's description asks for that is not implemented.
+fn check_clusters(config: &HardwareConfig) -> Result<()> {
+    for (name, instrument) in &config.hardware_description {
+        let InstrumentDescription::Cluster(cluster) = instrument else {
+            continue;
+        };
+        if cluster.sync_on_external_trigger.is_some() {
+            return Err(get_unsupported(&format!(
+                "'sync_on_external_trigger' for '{name}'"
+            )));
+        }
+        let has_other_version = cluster.modules.values().any(|module| {
+            module
+                .sequencer_isa_version
+                .is_some_and(|version| version != QASM_ISA_VERSION)
+        });
+        if has_other_version {
+            return Err(get_unsupported(&format!(
+                "a 'sequencer_isa_version' other than 1.0 in '{name}'"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Each port and clock that an operation plays or acquires on, in the order of first use.
@@ -376,15 +478,23 @@ fn get_checked_latencies(
     Ok(corrections)
 }
 
+/// What every module of a schedule is compiled from.
+///
+/// The `'a` says it only borrows what [`compile`] holds, and copies none of it.
+struct ModuleInput<'a> {
+    schedule: &'a TimedSchedule,
+    config: &'a HardwareConfig,
+    /// Nanoseconds each sequencer starts after the earliest one, by `port-clock`.
+    latencies: &'a BTreeMap<String, i64>,
+    feedback: &'a Feedback,
+    lo_frequencies: &'a BTreeMap<String, f64>,
+    crosstalk: &'a Crosstalk,
+}
+
 /// The instructions of each cluster a sequencer is on, module by module.
 fn compile_clusters(
-    schedule: &TimedSchedule,
-    config: &HardwareConfig,
+    input: &ModuleInput,
     sequencers: &[Sequencer],
-    latencies: &BTreeMap<String, i64>,
-    feedback: &Feedback,
-    lo_frequencies: &BTreeMap<String, f64>,
-    crosstalk: &Crosstalk,
 ) -> Result<BTreeMap<String, ClusterInstructions>> {
     let mut clusters: BTreeMap<String, ClusterInstructions> = BTreeMap::new();
     // The sequencers of a module follow one another, by index.
@@ -392,22 +502,14 @@ fn compile_clusters(
         .chunk_by(|first, second| first.cluster == second.cluster && first.slot == second.slot)
     {
         let first = &module_sequencers[0];
-        let cluster = get_cluster(config, &first.cluster)?;
-        let module = compile_module(
-            schedule,
-            config,
-            module_sequencers,
-            latencies,
-            feedback,
-            lo_frequencies,
-            crosstalk,
-        )?;
+        let cluster = get_cluster(input.config, &first.cluster)?;
+        let module = compile_module(input, module_sequencers)?;
         // The cluster's instructions, put in the map the first time one of its modules comes.
         let instructions =
             clusters
                 .entry(first.cluster.clone())
                 .or_insert_with(|| ClusterInstructions {
-                    repetitions: schedule.repetitions,
+                    repetitions: input.schedule.repetitions,
                     settings: ClusterSettings {
                         reference_source: cluster.reference_source,
                     },
@@ -419,15 +521,15 @@ fn compile_clusters(
 }
 
 /// The instructions of one module; `sequencers` are those of it, and there is at least one.
-fn compile_module(
-    schedule: &TimedSchedule,
-    config: &HardwareConfig,
-    sequencers: &[Sequencer],
-    latencies: &BTreeMap<String, i64>,
-    feedback: &Feedback,
-    lo_frequencies: &BTreeMap<String, f64>,
-    crosstalk: &Crosstalk,
-) -> Result<ModuleInstructions> {
+fn compile_module(input: &ModuleInput, sequencers: &[Sequencer]) -> Result<ModuleInstructions> {
+    let &ModuleInput {
+        schedule,
+        config,
+        latencies,
+        feedback,
+        lo_frequencies,
+        crosstalk,
+    } = input;
     let first = &sequencers[0];
     let options = &config.hardware_options;
     let rf_output_mode = get_rf_output_mode(config, first)?;
@@ -583,119 +685,17 @@ fn check_generic_name_is_free(
     Ok(())
 }
 
-/// Whether a value is no further from zero than a limit. A value that is not a number is not.
-fn is_within(value: f64, limit: f64) -> bool {
-    value.abs() <= limit
-}
-
-/// Refuses what the configuration asks for that is not implemented, rather than compiling as
-/// if it were not there.
-fn check_config(config: &HardwareConfig) -> Result<()> {
-    if config
-        .compiler_options
-        .is_some_and(|options| options.retime_allowed)
-    {
-        return Err(get_unsupported("compiler_options.retime_allowed"));
-    }
-    let options = &config.hardware_options;
-    check_distortion_corrections(options)?;
-    check_hardware_options(options)?;
-    check_sequencer_options(options)?;
-    check_clusters(config)
-}
-
-/// Refuses the distortion corrections that are not run.
-fn check_distortion_corrections(options: &HardwareOptions) -> Result<()> {
-    for (key, correction) in &options.distortion_corrections {
-        match correction {
-            DistortionCorrection::Hardware(_) => {
-                return Err(get_unsupported(&format!(
-                    "a hardware distortion correction, of the filters of a module's outputs, \
-                     for '{key}'"
-                )));
-            }
-            DistortionCorrection::Software(software) => {
-                if let DistortionFilter::Other { filter_func, .. } = &software.filter {
-                    return Err(distortion::get_unsupported_filter(filter_func));
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Refuses the hardware options that are not implemented at all.
-fn check_hardware_options(options: &HardwareOptions) -> Result<()> {
-    let unimplemented_options = [
-        (
-            "net_zero_pulse_parameters",
-            &options.net_zero_pulse_parameters,
-        ),
-        ("source_mode", &options.source_mode),
-        ("measure_mode", &options.measure_mode),
-        ("slew_rate", &options.slew_rate),
-        ("integration_time", &options.integration_time),
-        ("safe_voltage_range", &options.safe_voltage_range),
-    ];
-    for (name, option) in unimplemented_options {
-        // Left out, `null` and `{}` all set nothing.
-        let is_set = option.as_ref().is_some_and(|map| !map.is_empty());
-        if is_set {
-            return Err(get_unsupported(&format!("the hardware option '{name}'")));
-        }
-    }
-    Ok(())
-}
-
-/// Refuses the sequencer options that are not implemented.
-fn check_sequencer_options(options: &HardwareOptions) -> Result<()> {
-    for (key, sequencer_options) in &options.sequencer_options {
-        if sequencer_options.qasm_hook_func.is_some() {
-            return Err(get_unsupported(&format!("'qasm_hook_func' for '{key}'")));
-        }
-        if sequencer_options
-            .qasm_isa_version
-            .is_some_and(|version| version != QASM_ISA_VERSION)
-        {
-            return Err(get_unsupported(&format!(
-                "a 'qasm_isa_version' other than 1.0 for '{key}'"
-            )));
-        }
-    }
-    Ok(())
-}
-
-/// Refuses what a cluster's description asks for that is not implemented.
-fn check_clusters(config: &HardwareConfig) -> Result<()> {
-    for (name, instrument) in &config.hardware_description {
-        let InstrumentDescription::Cluster(cluster) = instrument else {
-            continue;
-        };
-        if cluster.sync_on_external_trigger.is_some() {
-            return Err(get_unsupported(&format!(
-                "'sync_on_external_trigger' for '{name}'"
-            )));
-        }
-        let has_other_version = cluster.modules.values().any(|module| {
-            module
-                .sequencer_isa_version
-                .is_some_and(|version| version != QASM_ISA_VERSION)
-        });
-        if has_other_version {
-            return Err(get_unsupported(&format!(
-                "a 'sequencer_isa_version' other than 1.0 in '{name}'"
-            )));
-        }
-    }
-    Ok(())
-}
-
 /// The error for a configuration that sets `what`.
 fn get_unsupported(what: &str) -> Error {
     Error::new(
         ErrorKind::Unsupported,
         format!("the hardware configuration sets {what}, which is not supported"),
     )
+}
+
+/// Whether a value is no further from zero than a limit. A value that is not a number is not.
+fn is_within(value: f64, limit: f64) -> bool {
+    value.abs() <= limit
 }
 
 #[cfg(test)]

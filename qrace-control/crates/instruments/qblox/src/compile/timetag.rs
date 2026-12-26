@@ -85,22 +85,19 @@ pub(super) fn check_operations(sequencer: &Sequencer, operations: &[Operation]) 
     let mut acquisitions: Vec<&Acquisition> = Vec::new();
     let mut has_timestamp = false;
     for operation in operations {
-        if let Some(refusal) = get_refusal(sequencer, &operation.kind) {
-            return Err(get_error(sequencer, refusal));
-        }
+        check_is_possible(sequencer, &operation.kind)?;
         match &operation.kind {
             OperationKind::Timestamp => has_timestamp = true,
             OperationKind::Acquisition(acquisition) => acquisitions.push(acquisition),
             _ => {}
         }
     }
-    check_acquisitions(&acquisitions, has_timestamp)
-        .map_err(|message| get_error(sequencer, message))?;
+    check_acquisitions(sequencer, &acquisitions, has_timestamp)?;
     check_fine_delays(sequencer, operations)
 }
 
-/// Why a channel of a QTM cannot do an operation, if it cannot.
-fn get_refusal(sequencer: &Sequencer, kind: &OperationKind) -> Option<String> {
+/// Refuses an operation that a channel of a QTM cannot do.
+fn check_is_possible(sequencer: &Sequencer, kind: &OperationKind) -> Result<()> {
     let channel = &sequencer.channel.name;
     let is_input = sequencer.channel.kind == ChannelKind::DigitalInput;
     let message = match kind {
@@ -134,32 +131,33 @@ fn get_refusal(sequencer: &Sequencer, kind: &OperationKind) -> Option<String> {
         OperationKind::Acquisition(_) if !is_input => {
             format!("it acquires, and the port is wired to '{channel}', which is an output")
         }
-        _ => return None,
+        _ => return Ok(()),
     };
-    Some(message)
+    Err(get_error(sequencer, message))
 }
 
-/// Checks that one channel of a QTM can make the acquisitions of a port and clock. The error
-/// is its message, which the caller puts the port and clock before.
+/// Checks that one channel of a QTM can make the acquisitions of a port and clock.
 fn check_acquisitions(
+    sequencer: &Sequencer,
     acquisitions: &[&Acquisition],
     has_timestamp: bool,
-) -> std::result::Result<(), String> {
+) -> Result<()> {
     for acquisition in acquisitions {
-        check_acquisition(acquisition, has_timestamp)?;
+        check_acquisition(sequencer, acquisition, has_timestamp)?;
     }
-    check_trace_is_alone(acquisitions)?;
-    check_timetag_trace_is_alone(acquisitions)?;
-    check_counts_one_way(acquisitions)?;
-    check_one_threshold(acquisitions)?;
-    check_one_time_setting(acquisitions)
+    check_trace_is_alone(sequencer, acquisitions)?;
+    check_timetag_trace_is_alone(sequencer, acquisitions)?;
+    check_counts_one_way(sequencer, acquisitions)?;
+    check_one_threshold(sequencer, acquisitions)?;
+    check_one_time_setting(sequencer, acquisitions)
 }
 
 /// Checks what one acquisition of a QTM can be on its own.
 fn check_acquisition(
+    sequencer: &Sequencer,
     acquisition: &Acquisition,
     has_timestamp: bool,
-) -> std::result::Result<(), String> {
+) -> Result<()> {
     let (label, name) = (&acquisition.label, acquisition.protocol.get_name());
     let is_of_timetag = matches!(
         acquisition.protocol,
@@ -170,46 +168,59 @@ fn check_acquisition(
             | AcquisitionProtocol::TimetagTrace
     );
     if !is_of_timetag {
-        return Err(format!(
-            "'{label}' is a {name}, and the port is wired to a QTM, which does not \
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{label}' is a {name}, and the port is wired to a QTM, which does not \
              integrate: it counts triggers, records their times and records a trace"
+            ),
         ));
     }
     if acquisition.is_distribution {
-        return Err(format!(
-            "'{label}' is a TriggerCountDistribution, which a QRM keeps; a QTM keeps a \
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{label}' is a TriggerCountDistribution, which a QRM keeps; a QTM keeps a \
              count for each repetition, or their average"
+            ),
         ));
     }
     if acquisition.duration < MIN_WINDOW_DURATION {
-        return Err(format!(
-            "'{label}' lasts {} ns; an acquisition of a QTM lasts {MIN_WINDOW_DURATION} ns \
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{label}' lasts {} ns; an acquisition of a QTM lasts {MIN_WINDOW_DURATION} ns \
              or longer",
-            acquisition.duration
+                acquisition.duration
+            ),
         ));
     }
     if acquisition.timing.time_ref == Some(TimeRef::Timestamp) && !has_timestamp {
-        return Err(format!(
-            "'{label}' counts its times from a Timestamp, and the port has none"
+        return Err(get_error(
+            sequencer,
+            format!("'{label}' counts its times from a Timestamp, and the port has none"),
         ));
     }
     Ok(())
 }
 
 /// A channel has one scope, which a trace fills, and a trace has the bin the others start at.
-fn check_trace_is_alone(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+fn check_trace_is_alone(sequencer: &Sequencer, acquisitions: &[&Acquisition]) -> Result<()> {
     let Some(trace) = find_by_protocol(acquisitions, AcquisitionProtocol::Trace) else {
         return Ok(());
     };
-    // `ptr::eq` is Python's `is`: any but the trace itself, also one equal to it.
+    // `ptr::eq` passes over the trace itself only, not one that is equal to it.
     let other = acquisitions
         .iter()
         .find(|acquisition| !std::ptr::eq(**acquisition, trace));
     if let Some(other) = other {
-        return Err(format!(
-            "'{}' is a Trace and '{}' another acquisition; a port of a QTM that records a \
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{}' is a Trace and '{}' another acquisition; a port of a QTM that records a \
              Trace records one, and acquires nothing else",
-            trace.label, other.label
+                trace.label, other.label
+            ),
         ));
     }
     Ok(())
@@ -217,7 +228,10 @@ fn check_trace_is_alone(acquisitions: &[&Acquisition]) -> std::result::Result<()
 
 /// The scope of a channel records its level or the times of its triggers, and the bins of a
 /// trace of times are counted apart from the others.
-fn check_timetag_trace_is_alone(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+fn check_timetag_trace_is_alone(
+    sequencer: &Sequencer,
+    acquisitions: &[&Acquisition],
+) -> Result<()> {
     let Some(trace) = find_by_protocol(acquisitions, AcquisitionProtocol::TimetagTrace) else {
         return Ok(());
     };
@@ -226,31 +240,37 @@ fn check_timetag_trace_is_alone(acquisitions: &[&Acquisition]) -> std::result::R
             || acquisition.label != trace.label
     });
     if let Some(other) = other {
-        return Err(format!(
-            "'{}' is a TimetagTrace and '{}' another acquisition; a port that records a \
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{}' is a TimetagTrace and '{}' another acquisition; a port that records a \
              TimetagTrace acquires nothing else, under one label",
-            trace.label, other.label
+                trace.label, other.label
+            ),
         ));
     }
     Ok(())
 }
 
 /// Refuses a port and clock that counts triggers both with and without a threshold.
-fn check_counts_one_way(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+fn check_counts_one_way(sequencer: &Sequencer, acquisitions: &[&Acquisition]) -> Result<()> {
     let count = find_by_protocol(acquisitions, AcquisitionProtocol::TriggerCount);
     let thresholded = find_by_protocol(acquisitions, AcquisitionProtocol::ThresholdedTriggerCount);
     if let (Some(count), Some(thresholded)) = (count, thresholded) {
-        return Err(format!(
-            "'{}' is a TriggerCount and '{}' a ThresholdedTriggerCount; a port and clock of a \
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{}' is a TriggerCount and '{}' a ThresholdedTriggerCount; a port and clock of a \
              QTM counts in one of the two ways",
-            count.label, thresholded.label
+                count.label, thresholded.label
+            ),
         ));
     }
     Ok(())
 }
 
 /// Refuses counts that have two thresholds or conditions.
-fn check_one_threshold(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+fn check_one_threshold(sequencer: &Sequencer, acquisitions: &[&Acquisition]) -> Result<()> {
     // The label and the threshold of the first count that has one.
     let mut first: Option<(&str, CountThreshold)> = None;
     for acquisition in acquisitions {
@@ -262,10 +282,13 @@ fn check_one_threshold(acquisitions: &[&Acquisition]) -> std::result::Result<(),
             continue;
         };
         if threshold != first_threshold {
-            return Err(format!(
-                "'{first_label}' and '{}' are counts with two thresholds or conditions; a \
+            return Err(get_error(
+                sequencer,
+                format!(
+                    "'{first_label}' and '{}' are counts with two thresholds or conditions; a \
                  channel of a QTM has one",
-                acquisition.label
+                    acquisition.label
+                ),
             ));
         }
     }
@@ -273,7 +296,7 @@ fn check_one_threshold(acquisitions: &[&Acquisition]) -> std::result::Result<(),
 }
 
 /// A channel has one setting for which trigger is the time tag and what it is counted from.
-fn check_one_time_setting(acquisitions: &[&Acquisition]) -> std::result::Result<(), String> {
+fn check_one_time_setting(sequencer: &Sequencer, acquisitions: &[&Acquisition]) -> Result<()> {
     let mut timed = acquisitions
         .iter()
         .filter(|acquisition| acquisition.is_timetag());
@@ -290,10 +313,13 @@ fn check_one_time_setting(acquisitions: &[&Acquisition]) -> std::result::Result<
     };
     let first_setting = get_time_setting(first);
     if let Some(other) = timed.find(|other| get_time_setting(other) != first_setting) {
-        return Err(format!(
-            "'{}' and '{}' have two of 'time_source', 'time_ref' or 'time_ref_port'; the \
+        return Err(get_error(
+            sequencer,
+            format!(
+                "'{}' and '{}' have two of 'time_source', 'time_ref' or 'time_ref_port'; the \
              time tags of a port have one of each",
-            first.label, other.label
+                first.label, other.label
+            ),
         ));
     }
     Ok(())

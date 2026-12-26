@@ -383,7 +383,7 @@ fn get_arguments<'a, const COUNT: usize>(
     names: [&str; COUNT],
 ) -> Result<[&'a serde_json::Value; COUNT], String> {
     let wanted = names.join("' and '");
-    // A closure, so that the message is only written when there is an error.
+    // The message is only written when there is an error.
     let error = || {
         format!(
             "'{}' takes 'input_var_name' '{FILTER_INPUT}' and the 'kwargs' '{wanted}'",
