@@ -13,14 +13,33 @@
 //! The simulator as the device a program is run on.
 
 use alqontrol_evaluator::{Device, Gate};
+use rfqontrol_error::Result;
 
+use crate::noise::NoiseModel;
 use crate::random::Random;
 use crate::state::State;
 
-/// A state of qubits, and the random numbers its measurements are picked with.
+/// A state of qubits, the random numbers its measurements are picked with, and its noise.
 pub(crate) struct SimulatedDevice {
-    pub(crate) state: State,
-    pub(crate) random: Random,
+    state: State,
+    random: Random,
+    noise: NoiseModel,
+}
+
+impl SimulatedDevice {
+    /// A device with every qubit at 0. An error if there is no memory for its state.
+    pub(crate) fn new(num_qubits: usize, random: Random, noise: NoiseModel) -> Result<Self> {
+        Ok(Self {
+            state: State::new(num_qubits)?,
+            random,
+            noise,
+        })
+    }
+
+    /// Puts every qubit back to 0, for the next shot.
+    pub(crate) fn clear(&mut self) {
+        self.state.clear();
+    }
 }
 
 // `impl Device for` gives the type the methods the `Device` trait lists, so that the evaluator
@@ -28,6 +47,19 @@ pub(crate) struct SimulatedDevice {
 impl Device for SimulatedDevice {
     fn apply(&mut self, gate: &Gate) {
         self.state.apply(gate);
+        if self.noise.is_quiet() {
+            return;
+        }
+        let gate_size = gate.controls.len() + gate.open_controls.len() + gate.targets.len();
+        let qubits = gate
+            .controls
+            .iter()
+            .chain(&gate.open_controls)
+            .chain(&gate.targets);
+        for qubit in qubits {
+            self.noise
+                .disturb(&mut self.state, *qubit, gate_size, &mut self.random);
+        }
     }
 
     fn add_phase(&mut self, angle: f64) {
@@ -35,13 +67,19 @@ impl Device for SimulatedDevice {
     }
 
     fn measure(&mut self, qubit: usize) -> bool {
-        self.state.measure(qubit, &mut self.random)
+        let is_one = self.state.measure(qubit, &mut self.random);
+        self.noise.read(is_one, &mut self.random)
     }
 
     fn reset(&mut self, qubit: usize) {
         self.state.reset(qubit, &mut self.random);
     }
 
-    /// Nothing happens to a qubit that waits: the gates are exact, and so is waiting.
-    fn delay(&mut self, _qubits: &[usize], _seconds: f64) {}
+    /// A qubit that waits relaxes, if the noise says that qubits do.
+    fn delay(&mut self, qubits: &[usize], seconds: f64) {
+        for qubit in qubits {
+            self.noise
+                .relax(&mut self.state, *qubit, seconds, &mut self.random);
+        }
+    }
 }

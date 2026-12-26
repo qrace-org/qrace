@@ -16,7 +16,7 @@
 
 use std::collections::BTreeSet;
 
-use alqontrol_evaluator::{Evaluation, Gate, Instruction, Registers, Runner, get_size};
+use alqontrol_evaluator::{Device, Evaluation, Gate, Instruction, Registers, Runner, get_size};
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::Program;
 
@@ -81,13 +81,12 @@ pub(crate) fn sample_final_state(
 pub(crate) fn run_every_shot(
     evaluation: &Evaluation,
     shots: u64,
-    random: &mut Random,
+    device: &mut SimulatedDevice,
 ) -> Result<Counts> {
-    let mut state = State::new(get_size(&evaluation.qregs))?;
     let mut counts = Counts::new();
     for _ in 0..shots {
-        state.clear();
-        let bits = run_shot(&mut state, evaluation, random);
+        device.clear();
+        let bits = run_shot(device, evaluation);
         add_shot(&mut counts, get_key(&bits, &evaluation.cregs));
     }
     Ok(counts)
@@ -99,17 +98,13 @@ pub(crate) fn run_program_every_shot(
     program: &Program,
     registers: &Registers,
     shots: u64,
-    random: Random,
+    device: &mut SimulatedDevice,
 ) -> Result<Counts> {
     let runner = Runner::new(program)?;
-    let mut device = SimulatedDevice {
-        state: State::new(get_size(&registers.qregs))?,
-        random,
-    };
     let mut counts = Counts::new();
     for _ in 0..shots {
-        device.state.clear();
-        let bits = runner.run(&mut device)?;
+        device.clear();
+        let bits = runner.run(device)?;
         add_shot(&mut counts, get_key(&bits, &registers.cregs));
     }
     Ok(counts)
@@ -128,22 +123,23 @@ pub(crate) fn play_gates(evaluation: &Evaluation) -> Result<State> {
     Ok(state)
 }
 
-/// Runs one shot on a state with every qubit at 0, and gives what its bits were measured as.
-fn run_shot(state: &mut State, evaluation: &Evaluation, random: &mut Random) -> Vec<bool> {
+/// Runs one shot on a device with every qubit at 0, and gives what its bits were measured as.
+fn run_shot(device: &mut SimulatedDevice, evaluation: &Evaluation) -> Vec<bool> {
     let mut bits = vec![false; get_size(&evaluation.cregs)];
     for instruction in &evaluation.instructions {
         match instruction {
-            Instruction::Gate(gate) => state.apply(gate),
-            Instruction::GlobalPhase { angle } => state.add_phase(*angle),
+            Instruction::Gate(gate) => device.apply(gate),
+            Instruction::GlobalPhase { angle } => device.add_phase(*angle),
             Instruction::Measure { qubit, clbit } => {
-                let is_one = state.measure(*qubit, random);
+                let is_one = device.measure(*qubit);
                 if let Some(clbit) = clbit {
                     bits[*clbit] = is_one;
                 }
             }
-            Instruction::Reset { qubit } => state.reset(*qubit, random),
+            Instruction::Reset { qubit } => device.reset(*qubit),
+            Instruction::Delay { qubits, seconds } => device.delay(qubits, *seconds),
             Instruction::SetClbit { clbit, value } => bits[*clbit] = *value,
-            Instruction::Barrier { .. } | Instruction::Delay { .. } => {}
+            Instruction::Barrier { .. } => {}
         }
     }
     bits
@@ -210,6 +206,7 @@ fn read_bits(value: usize, sources: &[Source]) -> Vec<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::noise::NoiseModel;
 
     const SHOTS: u64 = 4000;
 
@@ -253,7 +250,8 @@ mod tests {
             evaluate("qubit[2] q; bit[2] c; ry(1.0) q[0]; cx q[0], q[1]; h q[1]; c = measure q;");
 
         let sampled = sample_final_state(&evaluation, SHOTS, &mut Random::new(3)).unwrap();
-        let played = run_every_shot(&evaluation, SHOTS, &mut Random::new(4)).unwrap();
+        let mut device = SimulatedDevice::new(2, Random::new(4), NoiseModel::default()).unwrap();
+        let played = run_every_shot(&evaluation, SHOTS, &mut device).unwrap();
 
         assert_eq!(sampled.len(), 4);
         for (key, count) in &sampled {

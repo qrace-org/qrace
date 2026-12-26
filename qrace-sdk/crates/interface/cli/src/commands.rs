@@ -50,6 +50,7 @@ pub(crate) fn run(command: &Command) -> Result<String, String> {
                 shots: *shots,
                 seed: *seed,
                 max_qubits: *max_qubits,
+                ..SimulationOptions::default()
             };
             simulate(file, inputs, &options)
         }

@@ -20,6 +20,8 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::Program;
 
 use crate::counts::Counts;
+use crate::device::SimulatedDevice;
+use crate::noise::NoiseModel;
 use crate::random::{Random, get_fresh_seed};
 use crate::shots;
 
@@ -36,7 +38,7 @@ const MAX_ADDRESSABLE_QUBITS: usize = 58;
 ///
 /// let options = SimulationOptions { shots: 100, ..SimulationOptions::default() };
 /// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SimulationOptions {
     /// How many times the circuit is run. 1024 unless set.
     pub shots: u64,
@@ -46,6 +48,8 @@ pub struct SimulationOptions {
     /// The most qubits a circuit may have. A state takes 16 bytes times 2 to the power of its
     /// qubits, so each qubit more doubles it. 28 unless set, which is 4 GiB.
     pub max_qubits: usize,
+    /// What goes wrong with the qubits. Nothing unless set: gates are exact.
+    pub noise: NoiseModel,
 }
 
 /// What a simulation gives.
@@ -64,17 +68,20 @@ impl Default for SimulationOptions {
             shots: DEFAULT_SHOTS,
             seed: None,
             max_qubits: DEFAULT_MAX_QUBITS,
+            noise: NoiseModel::default(),
         }
     }
 }
 
-/// Runs a program `shots` times with exact gates, and counts what its bits were at its end.
+/// Runs a program `shots` times, and counts what its bits were at its end. Gates are exact
+/// unless the options have noise.
 ///
-/// A program that only measures at its end is played once, and its shots are drawn from the
-/// state it leaves. One whose gates depend on what it measures is run anew for every shot. A
-/// bit that is given nothing is 0.
+/// A program without noise that only measures at its end is played once, and its shots are
+/// drawn from the state it leaves. Any other is run anew for every shot. A bit that is given
+/// nothing is 0.
 pub fn simulate(program: &Program, options: &SimulationOptions) -> Result<SimulationResult> {
     check_has_shots(options.shots)?;
+    options.noise.check()?;
     let seed = options.seed.unwrap_or_else(get_fresh_seed);
     let random = Random::new(seed);
     let counts = match evaluate_static(program)? {
@@ -109,10 +116,14 @@ fn count_circuit(
 ) -> Result<Counts> {
     check_has_clbits(&evaluation.cregs)?;
     check_fits(&evaluation.qregs, options.max_qubits)?;
-    if shots::is_measured_only_at_end(&evaluation.instructions) {
+    let has_one_state =
+        options.noise.is_quiet() && shots::is_measured_only_at_end(&evaluation.instructions);
+    if has_one_state {
         return shots::sample_final_state(evaluation, options.shots, &mut random);
     }
-    shots::run_every_shot(evaluation, options.shots, &mut random)
+    let num_qubits = get_size(&evaluation.qregs);
+    let mut device = SimulatedDevice::new(num_qubits, random, options.noise)?;
+    shots::run_every_shot(evaluation, options.shots, &mut device)
 }
 
 /// Counts the shots of a program whose gates depend on what it measures.
@@ -120,7 +131,9 @@ fn count_program(program: &Program, options: &SimulationOptions, random: Random)
     let registers = get_registers(program)?;
     check_has_clbits(&registers.cregs)?;
     check_fits(&registers.qregs, options.max_qubits)?;
-    shots::run_program_every_shot(program, &registers, options.shots, random)
+    let num_qubits = get_size(&registers.qregs);
+    let mut device = SimulatedDevice::new(num_qubits, random, options.noise)?;
+    shots::run_program_every_shot(program, &registers, options.shots, &mut device)
 }
 
 fn check_has_clbits(cregs: &[Register]) -> Result<()> {

@@ -32,7 +32,9 @@
 
 pub use alqontrol_circuit::{QuantumCircuit, Register};
 pub use alqontrol_diagram::DrawOptions;
-pub use alqontrol_simulator::{Complex64, Counts, SimulationOptions, SimulationResult};
+pub use alqontrol_simulator::{
+    Complex64, Counts, NoiseModel, Relaxation, SimulationOptions, SimulationResult,
+};
 pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
 /// What a program comes to: its gates and measurements, on numbered qubits and bits.

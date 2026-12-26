@@ -24,7 +24,8 @@ prototypes grow into is in [the design](./design.md).
 - A range that ends below its start, as `q[0:-1]`, checked against the language: it now names nothing.
 - More of a circuit: `Parameter`, `compose`, `inverse`, `control`, `power`, `depth` and `count_ops`, and `delay`.
 - Pauli operators, and what a state is expected to measure of one.
-- Noise: bit flips, depolarising, relaxation and readout errors.
+- Noise that differs from qubit to qubit and from gate to gate, an error on both qubits of a gate at once,
+  and noise from the `alq` command.
 - The simulator compared with Qiskit Aer on fixtures, which Python writes.
 - A `Statevector` with Qiskit's methods, in place of a list of amplitudes.
 - Circuits and histograms of counts as SVG.

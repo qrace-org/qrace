@@ -15,7 +15,9 @@
 // Each test file is its own crate and uses only some of this.
 #![allow(dead_code)]
 
-use alqontrol_simulator::{Complex64, Counts, SimulationOptions, get_statevector, simulate};
+use alqontrol_simulator::{
+    Complex64, Counts, NoiseModel, SimulationOptions, get_statevector, simulate,
+};
 use rfqontrol_qasm::ast::Program;
 
 /// How close two amplitudes are to be the same: gates are computed to about 1e-16.
@@ -27,9 +29,15 @@ pub fn parse(text: &str) -> Program {
 
 /// What `shots` shots of a program count, from a seed.
 pub fn count(text: &str, shots: u64, seed: u64) -> Counts {
+    count_with_noise(text, shots, seed, NoiseModel::default())
+}
+
+/// What `shots` shots of a program count on noisy qubits, from a seed.
+pub fn count_with_noise(text: &str, shots: u64, seed: u64, noise: NoiseModel) -> Counts {
     let options = SimulationOptions {
         shots,
         seed: Some(seed),
+        noise,
         ..SimulationOptions::default()
     };
     simulate(&parse(text), &options)

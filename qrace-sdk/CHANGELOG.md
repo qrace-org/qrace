@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `SimulationOptions` has a `noise`: a `NoiseModel` of bit and phase flips, depolarizing,
+  relaxation by T1 and T2 during gates and delays, and readout errors. A simulation was exact only before.
 - `alqontrol`: a gate that only a `defcal` defines is refused in words that say so. It was refused as a gate
   with no name before.
 - `alqontrol`: `QuantumCircuit::from_qasm_file` reads a program with the files it includes, and `alq` reads

@@ -14,10 +14,13 @@
 
 mod kernels;
 
-use alqontrol_evaluator::{Gate, Operation};
+use alqontrol_evaluator::{Gate, Matrix, Operation};
 use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_gates::one_qubit::X;
+
+const ZERO: Complex64 = Complex64::ZERO;
+const ONE: Complex64 = Complex64::ONE;
 
 use crate::random::Random;
 use crate::state::kernels::Controls;
@@ -65,6 +68,11 @@ impl State {
         }
     }
 
+    /// A matrix on one qubit, as a gate without controls.
+    pub(crate) fn apply_matrix(&mut self, matrix: &Matrix, qubit: usize) {
+        kernels::apply_matrix(&mut self.amplitudes, matrix, qubit, Controls::NONE);
+    }
+
     /// `gphase(angle)`
     pub(crate) fn add_phase(&mut self, angle: f64) {
         kernels::scale(&mut self.amplitudes, Complex64::from_polar(1.0, angle));
@@ -87,8 +95,27 @@ impl State {
     /// Puts a qubit back to 0: measures it, and flips it if it was 1.
     pub(crate) fn reset(&mut self, qubit: usize, random: &mut Random) {
         if self.measure(qubit, random) {
-            kernels::apply_matrix(&mut self.amplitudes, &X, qubit, Controls::NONE);
+            self.apply_matrix(&X, qubit);
         }
+    }
+
+    /// Lets a qubit lose its energy: one at 1 falls to 0 with `decay_chance`. A qubit that is
+    /// seen not to fall is less likely to have been at 1, so the state changes then too.
+    pub(crate) fn decay(&mut self, qubit: usize, decay_chance: f64, random: &mut Random) {
+        let probability_of_one = kernels::get_probability_of_one(&self.amplitudes, qubit);
+        let fall_chance = decay_chance * probability_of_one;
+        if fall_chance <= 0.0 {
+            return;
+        }
+        if random.get_fraction() < fall_chance {
+            kernels::collapse(&mut self.amplitudes, qubit, true, probability_of_one);
+            self.apply_matrix(&X, qubit);
+            return;
+        }
+        let kept_at_one = Complex64::from((1.0 - decay_chance).sqrt());
+        self.apply_matrix(&[[ONE, ZERO], [ZERO, kept_at_one]], qubit);
+        let length = (1.0 - fall_chance).sqrt();
+        kernels::scale(&mut self.amplitudes, Complex64::from(1.0 / length));
     }
 
     /// How likely each value of the qubits is, by the number the value is.
