@@ -14,15 +14,17 @@
 //!
 //! The gates are worked out as one matrix. Its power is the matrix with the same eigenvectors
 //! and each eigenvalue to the power. A matrix on two qubits is kept as it is, for
-//! [`two_qubits`](crate::convert::two_qubits) to take apart once it is known whether it has
+//! [`two_qubits`](rfqontrol_gates::two_qubits) to take apart once it is known whether it has
 //! controls; a larger one is done as gates on one qubit, each with every other qubit as a
 //! control: one for each pair of states that it mixes.
 
 use num_complex::Complex64;
 
+use rfqontrol_gates::diagonal::make_diagonal;
+use rfqontrol_gates::one_qubit::Matrix;
+use rfqontrol_gates::two_qubits::TwoQubitMatrix;
+
 use crate::convert::expand::{Applied, Basic};
-use crate::convert::two_qubits::TwoQubitMatrix;
-use crate::convert::unitary::Matrix;
 
 /// The most qubits the gates are on. A matrix of that many is a few hundred gates on one qubit
 /// with controls, and each of those is many gates of a schedule.
@@ -39,7 +41,6 @@ const NOTHING: f64 = 1e-11;
 const SAME: f64 = 1e-7;
 /// How far from what it should be a result may be.
 const CLOSE: f64 = 1e-8;
-const MAX_SWEEPS: usize = 100;
 
 /// Why a power is not worked out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,57 +205,6 @@ fn get_in_basis(basis: &Unitary, matrix: &Unitary) -> Unitary {
         }
     }
     result
-}
-
-/// Makes a matrix that is its own conjugate transpose diagonal, by turning two of its rows
-/// and columns at a time, and gives the turns as one matrix: its columns are the eigenvectors.
-///
-/// A part that is exactly zero is left alone, so states that are not mixed stay apart.
-pub(crate) fn make_diagonal(matrix: &mut Unitary) -> Unitary {
-    let size = matrix.len();
-    let mut vectors = get_identity(size);
-    for _ in 0..MAX_SWEEPS {
-        let mut is_diagonal = true;
-        for first in 0..size {
-            for second in first + 1..size {
-                let part = matrix[first][second];
-                let length = part.norm();
-                if length < 1e-15 {
-                    continue;
-                }
-                is_diagonal = false;
-                let phase = (part / length).conj();
-                let tau = (matrix[second][second].re - matrix[first][first].re) / (2.0 * length);
-                let tangent = tau.signum() / (tau.abs() + tau.hypot(1.0));
-                let tangent = if tau == 0.0 { 1.0 } else { tangent };
-                let cos = 1.0 / tangent.hypot(1.0);
-                let sin = tangent * cos;
-                // The turn, as the two columns of it that are not of the identity.
-                let turn = [
-                    [Complex64::from(cos), Complex64::from(sin)],
-                    [-phase * sin, phase * cos],
-                ];
-                for rows in [&mut *matrix, &mut vectors] {
-                    for row in rows.iter_mut() {
-                        let (x, y) = (row[first], row[second]);
-                        row[first] = x * turn[0][0] + y * turn[1][0];
-                        row[second] = x * turn[0][1] + y * turn[1][1];
-                    }
-                }
-                for column in 0..size {
-                    let (x, y) = (matrix[first][column], matrix[second][column]);
-                    matrix[first][column] = turn[0][0].conj() * x + turn[1][0].conj() * y;
-                    matrix[second][column] = turn[0][1].conj() * x + turn[1][1].conj() * y;
-                }
-                matrix[first][second] = ZERO;
-                matrix[second][first] = ZERO;
-            }
-        }
-        if is_diagonal {
-            break;
-        }
-    }
-    vectors
 }
 
 /// The eigenvalues of a unitary, and a matrix whose columns are its eigenvectors, each of

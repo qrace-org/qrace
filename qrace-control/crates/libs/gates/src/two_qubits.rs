@@ -25,15 +25,15 @@ use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, FRAC_PI_4, PI};
 
 use num_complex::Complex64;
 
-use crate::convert::power::make_diagonal;
-use crate::convert::unitary::{self, Matrix};
+use crate::diagonal::make_diagonal;
+use crate::one_qubit::{self, Matrix};
 
 /// A unitary on two qubits, by rows. The first qubit is bit 0 of the number of a state.
-pub(crate) type TwoQubitMatrix = [[Complex64; 4]; 4];
+pub type TwoQubitMatrix = [[Complex64; 4]; 4];
 
 /// A gate of a decomposition; a qubit is 0 or 1.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) enum Step {
+pub enum Step {
     Local { qubit: usize, matrix: Matrix },
     Cnot { control: usize, target: usize },
 }
@@ -60,7 +60,7 @@ fn transpose(matrix: &TwoQubitMatrix) -> TwoQubitMatrix {
 }
 
 /// The inverse of a unitary: its conjugate transpose.
-pub(crate) fn get_inverse(matrix: &TwoQubitMatrix) -> TwoQubitMatrix {
+pub fn get_inverse(matrix: &TwoQubitMatrix) -> TwoQubitMatrix {
     transpose(matrix).map(|row| row.map(|entry| entry.conj()))
 }
 
@@ -160,7 +160,7 @@ fn split(matrix: &TwoQubitMatrix) -> (Matrix, Matrix) {
 
 fn get_local(qubit: usize, name: &str, angles: &[f64]) -> Step {
     // A name that is not of a gate does not get here.
-    let matrix = unitary::get_matrix(name, angles).unwrap_or(unitary::X);
+    let matrix = one_qubit::get_matrix(name, angles).unwrap_or(one_qubit::X);
     Step::Local { qubit, matrix }
 }
 
@@ -179,8 +179,8 @@ fn get_core(coordinates: [f64; 3]) -> Vec<Step> {
     // The same gate on both qubits before, and its inverse after, puts one coordinate in the
     // place of another.
     let in_basis = |name: &str, angles: &[f64], steps: Vec<Step>| {
-        let matrix = unitary::get_matrix(name, angles).unwrap_or(unitary::X);
-        let inverse = unitary::get_inverse(&matrix);
+        let matrix = one_qubit::get_matrix(name, angles).unwrap_or(one_qubit::X);
+        let inverse = one_qubit::get_inverse(&matrix);
         let both = |matrix: Matrix| [0, 1].map(|qubit| Step::Local { qubit, matrix });
         let mut all = both(matrix).to_vec();
         all.extend(steps);
@@ -276,7 +276,7 @@ fn is_same(lhs: &TwoQubitMatrix, rhs: &TwoQubitMatrix) -> bool {
 
 /// The fewest `CNOT`, with gates on one qubit, that do what `matrix` does but for a phase,
 /// the first one first. None if they are not found, which is not expected of any unitary.
-pub(crate) fn decompose(matrix: &TwoQubitMatrix) -> Option<Vec<Step>> {
+pub fn decompose(matrix: &TwoQubitMatrix) -> Option<Vec<Step>> {
     let basis = get_magic_basis();
     let back = get_inverse(&basis);
     // With a determinant of 1.

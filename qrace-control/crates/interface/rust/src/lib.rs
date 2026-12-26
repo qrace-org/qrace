@@ -35,6 +35,11 @@ pub mod qasm {
     pub use rfqontrol_qasm::*;
 }
 
+/// The maths of gates: their matrices, and the gates a matrix is taken apart into.
+pub mod gates {
+    pub use rfqontrol_gates::*;
+}
+
 /// Schedules: gates and pulses, the device configuration, and what is played and acquired, on
 /// which port and clock, and when.
 pub mod schedule {

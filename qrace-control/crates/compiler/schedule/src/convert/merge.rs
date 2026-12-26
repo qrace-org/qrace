@@ -18,8 +18,9 @@
 
 use std::collections::BTreeMap;
 
+use rfqontrol_gates::one_qubit::{self, Matrix};
+
 use crate::convert::expand::Placed;
-use crate::convert::unitary::{self, Matrix};
 use crate::gate::{DeviceOverrides, GateOperation};
 
 /// An angle below this, in degrees, is no rotation.
@@ -71,10 +72,10 @@ fn merge_once(gates: Vec<Gate>) -> Vec<Gate> {
         if let ([qubit], Some(matrix)) = (qubits.as_slice(), get_matrix(operation)) {
             let run = runs.entry(qubit.clone()).or_insert_with(|| Run {
                 gates: Vec::new(),
-                matrix: unitary::get_phase_gate(0.0),
+                matrix: one_qubit::get_phase_gate(0.0),
             });
             // What is done later is on the left.
-            run.matrix = unitary::multiply(&matrix, &run.matrix);
+            run.matrix = one_qubit::multiply(&matrix, &run.matrix);
             run.gates.push(gate);
             continue;
         }
@@ -161,7 +162,7 @@ fn get_principal(angle: f64) -> f64 {
 /// equator, and then one about z. A phase of the whole is left out.
 fn get_rotation(matrix: &Matrix, qubit: &str) -> Vec<GateOperation> {
     // The matrix is a rotation about z by delta, then about y by gamma, then about z by beta.
-    let rotations = unitary::get_rotations(matrix);
+    let rotations = one_qubit::get_rotations(matrix);
     let (theta, beta, delta) = (
         rotations.gamma.to_degrees(),
         rotations.beta.to_degrees(),
@@ -198,25 +199,28 @@ fn get_matrix(operation: &GateOperation) -> Option<Matrix> {
             phi,
             device_overrides,
             ..
-        } => (unitary::get_rxy(*theta, *phi), device_overrides),
+        } => (one_qubit::get_rxy(*theta, *phi), device_overrides),
         GateOperation::Rz {
             theta,
             device_overrides,
             ..
-        } => (unitary::get_rz(*theta), device_overrides),
-        GateOperation::X(gate) => (unitary::get_rxy(HALF_TURN, 0.0), &gate.device_overrides),
-        GateOperation::Y(gate) => (unitary::get_rxy(HALF_TURN, quarter), &gate.device_overrides),
-        GateOperation::X90(gate) => (unitary::get_rxy(quarter, 0.0), &gate.device_overrides),
-        GateOperation::Y90(gate) => (unitary::get_rxy(quarter, quarter), &gate.device_overrides),
-        GateOperation::Z(gate) => (unitary::get_rz(HALF_TURN), &gate.device_overrides),
+        } => (one_qubit::get_rz(*theta), device_overrides),
+        GateOperation::X(gate) => (one_qubit::get_rxy(HALF_TURN, 0.0), &gate.device_overrides),
+        GateOperation::Y(gate) => (
+            one_qubit::get_rxy(HALF_TURN, quarter),
+            &gate.device_overrides,
+        ),
+        GateOperation::X90(gate) => (one_qubit::get_rxy(quarter, 0.0), &gate.device_overrides),
+        GateOperation::Y90(gate) => (one_qubit::get_rxy(quarter, quarter), &gate.device_overrides),
+        GateOperation::Z(gate) => (one_qubit::get_rz(HALF_TURN), &gate.device_overrides),
         GateOperation::Z90(gate) | GateOperation::S(gate) => {
-            (unitary::get_rz(quarter), &gate.device_overrides)
+            (one_qubit::get_rz(quarter), &gate.device_overrides)
         }
-        GateOperation::SDagger(gate) => (unitary::get_rz(-quarter), &gate.device_overrides),
-        GateOperation::T(gate) => (unitary::get_rz(quarter / 2.0), &gate.device_overrides),
-        GateOperation::TDagger(gate) => (unitary::get_rz(-quarter / 2.0), &gate.device_overrides),
+        GateOperation::SDagger(gate) => (one_qubit::get_rz(-quarter), &gate.device_overrides),
+        GateOperation::T(gate) => (one_qubit::get_rz(quarter / 2.0), &gate.device_overrides),
+        GateOperation::TDagger(gate) => (one_qubit::get_rz(-quarter / 2.0), &gate.device_overrides),
         GateOperation::H(gate) if gate.qubits.len() == 1 => (
-            unitary::get_matrix("h", &[]).unwrap_or(unitary::X),
+            one_qubit::get_matrix("h", &[]).unwrap_or(one_qubit::X),
             &gate.device_overrides,
         ),
         _ => return None,
@@ -303,18 +307,18 @@ mod tests {
         // The two do what the three did, but for a phase.
         let get_product = |placed: &[Placed]| {
             let matrices = placed.iter().map(|(gate, _)| get_matrix(gate).unwrap());
-            matrices.fold(unitary::get_phase_gate(0.0), |product, matrix| {
-                unitary::multiply(&matrix, &product)
+            matrices.fold(one_qubit::get_phase_gate(0.0), |product, matrix| {
+                one_qubit::multiply(&matrix, &product)
             })
         };
-        let undone = unitary::multiply(
+        let undone = one_qubit::multiply(
             &get_product(&merged),
-            &unitary::get_inverse(&get_product(&placed)),
+            &one_qubit::get_inverse(&get_product(&placed)),
         );
         let phase = undone[0][0].arg();
-        assert!(unitary::is_close(
+        assert!(one_qubit::is_close(
             &undone,
-            &unitary::scale(&unitary::get_phase_gate(0.0), phase)
+            &one_qubit::scale(&one_qubit::get_phase_gate(0.0), phase)
         ));
     }
 

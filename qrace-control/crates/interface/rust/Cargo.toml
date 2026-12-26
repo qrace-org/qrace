@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 rfqontrol-error.workspace = true
+rfqontrol-gates.workspace = true
 rfqontrol-qasm.workspace = true
 rfqontrol-qblox.workspace = true
 rfqontrol-schedule.workspace = true

@@ -12,13 +12,21 @@
 
 //! What a gate on one qubit does, as a matrix: what an inverse, a power and a controlled gate
 //! are worked out from.
+//!
+//! ```
+//! use rfqontrol_gates::one_qubit::{get_matrix, get_power, is_close};
+//!
+//! let x = get_matrix("x", &[]).expect("a gate of stdgates.inc");
+//! let sx = get_matrix("sx", &[]).expect("a gate of stdgates.inc");
+//! assert!(is_close(&get_power(&x, 0.5), &sx));
+//! ```
 
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
 
 use num_complex::Complex64;
 
 /// A unitary on one qubit, by rows.
-pub(crate) type Matrix = [[Complex64; 2]; 2];
+pub type Matrix = [[Complex64; 2]; 2];
 
 const ZERO: Complex64 = Complex64::new(0.0, 0.0);
 const ONE: Complex64 = Complex64::new(1.0, 0.0);
@@ -31,18 +39,20 @@ const HALF_TURN_CLOSE: f64 = 1e-9;
 /// A matrix as a phase and three rotations: `e^(i alpha) Rz(beta) Ry(gamma) Rz(delta)`, in
 /// radians.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Rotations {
-    pub(crate) alpha: f64,
-    pub(crate) beta: f64,
-    pub(crate) gamma: f64,
-    pub(crate) delta: f64,
+pub struct Rotations {
+    pub alpha: f64,
+    pub beta: f64,
+    pub gamma: f64,
+    pub delta: f64,
 }
 
-pub(crate) const X: Matrix = [[ZERO, ONE], [ONE, ZERO]];
-pub(crate) const Z: Matrix = [[ONE, ZERO], [ZERO, Complex64::new(-1.0, 0.0)]];
+/// The gate `x`.
+pub const X: Matrix = [[ZERO, ONE], [ONE, ZERO]];
+/// The gate `z`.
+pub const Z: Matrix = [[ONE, ZERO], [ZERO, Complex64::new(-1.0, 0.0)]];
 
 /// `diag(1, e^(i lambda))`: the gate `p`.
-pub(crate) fn get_phase_gate(lambda: f64) -> Matrix {
+pub fn get_phase_gate(lambda: f64) -> Matrix {
     [[ONE, ZERO], [ZERO, Complex64::from_polar(1.0, lambda)]]
 }
 
@@ -69,19 +79,19 @@ fn get_su(theta: f64, phi: f64, lambda: f64) -> Matrix {
 
 /// A rotation by `theta` about the axis in the equator at `phi` from x, in degrees: the gate
 /// `Rxy` of a schedule.
-pub(crate) fn get_rxy(theta: f64, phi: f64) -> Matrix {
+pub fn get_rxy(theta: f64, phi: f64) -> Matrix {
     let phi = phi.to_radians();
     get_su(theta.to_radians(), phi - FRAC_PI_2, FRAC_PI_2 - phi)
 }
 
 /// A rotation by `theta` about z, in degrees: the gate `Rz` of a schedule.
-pub(crate) fn get_rz(theta: f64) -> Matrix {
+pub fn get_rz(theta: f64) -> Matrix {
     get_su(0.0, theta.to_radians(), 0.0)
 }
 
 /// The matrix of a gate on one qubit of `stdgates.inc`, or of `U`, with its phase as the
 /// file defines it. `angles` are in radians and as many as the gate takes.
-pub(crate) fn get_matrix(name: &str, angles: &[f64]) -> Option<Matrix> {
+pub fn get_matrix(name: &str, angles: &[f64]) -> Option<Matrix> {
     let matrix = match (name, angles) {
         ("U", &[theta, phi, lambda]) => get_u(theta, phi, lambda),
         ("u3" | "u", &[theta, phi, lambda]) => get_su(theta, phi, lambda),
@@ -109,14 +119,15 @@ pub(crate) fn get_matrix(name: &str, angles: &[f64]) -> Option<Matrix> {
     Some(matrix)
 }
 
-pub(crate) fn multiply(lhs: &Matrix, rhs: &Matrix) -> Matrix {
+/// `lhs` times `rhs`: the gate `rhs`, then the gate `lhs`.
+pub fn multiply(lhs: &Matrix, rhs: &Matrix) -> Matrix {
     let get =
         |row: usize, column: usize| lhs[row][0] * rhs[0][column] + lhs[row][1] * rhs[1][column];
     [[get(0, 0), get(0, 1)], [get(1, 0), get(1, 1)]]
 }
 
 /// The inverse of a unitary: its conjugate transpose.
-pub(crate) fn get_inverse(matrix: &Matrix) -> Matrix {
+pub fn get_inverse(matrix: &Matrix) -> Matrix {
     [
         [matrix[0][0].conj(), matrix[1][0].conj()],
         [matrix[0][1].conj(), matrix[1][1].conj()],
@@ -124,7 +135,7 @@ pub(crate) fn get_inverse(matrix: &Matrix) -> Matrix {
 }
 
 /// A matrix with a phase of `angle` more.
-pub(crate) fn scale(matrix: &Matrix, angle: f64) -> Matrix {
+pub fn scale(matrix: &Matrix, angle: f64) -> Matrix {
     let phase = Complex64::from_polar(1.0, angle);
     matrix.map(|row| row.map(|entry| entry * phase))
 }
@@ -148,7 +159,7 @@ fn get_rotation(matrix: &Matrix) -> (f64, f64, [f64; 3]) {
 
 /// The principal power of a unitary: each of its two phases, taken from -pi to pi, times
 /// `exponent`.
-pub(crate) fn get_power(matrix: &Matrix, exponent: f64) -> Matrix {
+pub fn get_power(matrix: &Matrix, exponent: f64) -> Matrix {
     let (alpha, half, axis) = get_rotation(matrix);
     // A phase of half a turn is pi, whichever side of it rounding left it on.
     let principal = |angle: f64| {
@@ -171,7 +182,7 @@ pub(crate) fn get_power(matrix: &Matrix, exponent: f64) -> Matrix {
 }
 
 /// The phase and the rotations about z, y and z that a unitary is.
-pub(crate) fn get_rotations(matrix: &Matrix) -> Rotations {
+pub fn get_rotations(matrix: &Matrix) -> Rotations {
     let determinant = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0];
     let alpha = determinant.arg() / 2.0;
     let special = scale(matrix, -alpha);
@@ -198,7 +209,7 @@ pub(crate) fn get_rotations(matrix: &Matrix) -> Rotations {
 }
 
 /// Whether two matrices are the same, to the precision angles are computed with.
-pub(crate) fn is_close(lhs: &Matrix, rhs: &Matrix) -> bool {
+pub fn is_close(lhs: &Matrix, rhs: &Matrix) -> bool {
     const CLOSE: f64 = 1e-9;
     (0..2).all(|row| (0..2).all(|column| (lhs[row][column] - rhs[row][column]).norm() < CLOSE))
 }

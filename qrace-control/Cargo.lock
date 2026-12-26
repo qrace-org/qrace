@@ -641,6 +641,7 @@ dependencies = [
  "num-complex",
  "rfqontrol-emulator",
  "rfqontrol-error",
+ "rfqontrol-gates",
  "rfqontrol-qasm",
  "rfqontrol-qblox",
  "rfqontrol-schedule",
@@ -675,6 +676,13 @@ dependencies = [
  "rfqontrol-emulator",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "rfqontrol-gates"
+version = "2026.12.0"
+dependencies = [
+ "num-complex",
 ]
 
 [[package]]
@@ -717,6 +725,7 @@ version = "2026.12.0"
 dependencies = [
  "num-complex",
  "rfqontrol-error",
+ "rfqontrol-gates",
  "rfqontrol-qasm",
  "serde",
  "serde_json",

@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The matrices of gates on one and two qubits, and the gates a matrix is taken apart into, are public, in Rust:
+  `rfqontrol::gates`, the new crate `rfqontrol-gates`. They were private to the conversion of a program, so a
+  tool that simulates or rewrites circuits had to write its own.
 - A syntax tree is written back as OpenQASM 3 with `to_string`, in Rust: a `Program`, a `Statement` or an
   `Expression` of `rfqontrol::qasm::ast`. A tree that `parse` gave is written as a program that parses to the
   same tree; before, there was no way from a tree to text.

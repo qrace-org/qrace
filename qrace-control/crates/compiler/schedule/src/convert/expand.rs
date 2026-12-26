@@ -13,10 +13,11 @@
 //! Gates as gates on one qubit with control qubits: what a gate definition, a gate modifier
 //! and a gate on several qubits are worked out as, and how each becomes gates of a schedule.
 
+use rfqontrol_gates::one_qubit::{self, Matrix};
+use rfqontrol_gates::two_qubits::{self, Step, TwoQubitMatrix};
+
 use crate::convert::gates;
 use crate::convert::power;
-use crate::convert::two_qubits::{self, Step, TwoQubitMatrix};
-use crate::convert::unitary::{self, Matrix};
 use crate::gate::{GateOperation, QubitGate, QubitsGate, TwoQubitGate};
 
 /// The gates of `stdgates.inc` and `qelib1.inc` on several qubits, each with how many angles
@@ -104,7 +105,9 @@ impl Basic {
 
     pub(crate) fn get_matrix(&self) -> Matrix {
         match self {
-            Self::Named { name, angles } => unitary::get_matrix(name, angles).unwrap_or(unitary::X),
+            Self::Named { name, angles } => {
+                one_qubit::get_matrix(name, angles).unwrap_or(one_qubit::X)
+            }
             Self::Matrix(matrix) => *matrix,
         }
     }
@@ -115,7 +118,7 @@ impl Basic {
 
     fn get_inverse(&self) -> Self {
         let Self::Named { name, angles } = self else {
-            return Self::Matrix(unitary::get_inverse(&self.get_matrix()));
+            return Self::Matrix(one_qubit::get_inverse(&self.get_matrix()));
         };
         let name = name.as_str();
         if OWN_INVERSES.contains(&name) {
@@ -128,7 +131,7 @@ impl Basic {
             let opposite: Vec<f64> = angles.iter().map(|angle| -angle).collect();
             return Self::new(name, &opposite);
         }
-        Self::Matrix(unitary::get_inverse(&self.get_matrix()))
+        Self::Matrix(one_qubit::get_inverse(&self.get_matrix()))
     }
 }
 
@@ -313,8 +316,8 @@ pub(crate) fn get_standard_gate(name: &str, angles: &[f64], qubits: &[String]) -
 /// The first three angles of `cu` and `cu3` as a matrix: `U` as it was before OpenQASM 3 gave
 /// it a phase of half its first angle.
 fn get_old_u(angles: &[f64]) -> Matrix {
-    let old_u = unitary::get_matrix("u3", &angles[..3]).unwrap_or(unitary::X);
-    unitary::scale(&old_u, (angles[1] + angles[2]) / 2.0)
+    let old_u = one_qubit::get_matrix("u3", &angles[..3]).unwrap_or(one_qubit::X);
+    one_qubit::scale(&old_u, (angles[1] + angles[2]) / 2.0)
 }
 
 /// `rccx`: a flip of the target if both controls are 1, but for a sign that depends on the
@@ -367,7 +370,7 @@ pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Option<Vec<Applied>
         });
         return Some(scaled.collect());
     };
-    let mut product = unitary::get_phase_gate(0.0);
+    let mut product = one_qubit::get_phase_gate(0.0);
     for gate in gates {
         match gate {
             Applied::Gate {
@@ -376,17 +379,17 @@ pub(crate) fn get_power(gates: &[Applied], exponent: f64) -> Option<Vec<Applied>
                 target: its_target,
             } if *its_controls == controls && *its_target == target => {
                 // What is done later is on the left.
-                product = unitary::multiply(&basic.get_matrix(), &product);
+                product = one_qubit::multiply(&basic.get_matrix(), &product);
             }
             Applied::Phase {
                 angle,
                 controls: its_controls,
-            } if *its_controls == controls => product = unitary::scale(&product, *angle),
+            } if *its_controls == controls => product = one_qubit::scale(&product, *angle),
             _ => return None,
         }
     }
     Some(vec![Applied::Gate {
-        basic: Basic::Matrix(unitary::get_power(&product, exponent)),
+        basic: Basic::Matrix(one_qubit::get_power(&product, exponent)),
         controls,
         target,
     }])
@@ -445,7 +448,7 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>, limit: usiz
         [rest @ .., last] => {
             // With V the root of the gate: V if the last control is 1; flip the last control if
             // the others are 1; undo V if the last is 1; flip it back; V if the others are 1.
-            let root = unitary::get_power(&basic.get_matrix(), 0.5);
+            let root = one_qubit::get_power(&basic.get_matrix(), 0.5);
             let get_gate = |matrix: Matrix, controls: &[String]| Applied::Gate {
                 basic: Basic::Matrix(matrix),
                 controls: controls.to_vec(),
@@ -458,7 +461,7 @@ pub(crate) fn add_gates(applied: &Applied, placed: &mut Vec<Placed>, limit: usiz
             return add_gates(&get_gate(root, by_last), placed, limit)
                 && add_flip(rest, last, spare, true, placed, limit)
                 && add_gates(
-                    &get_gate(unitary::get_inverse(&root), by_last),
+                    &get_gate(one_qubit::get_inverse(&root), by_last),
                     placed,
                     limit,
                 )
@@ -612,7 +615,7 @@ fn add_gate(basic: &Basic, qubit: &str, placed: &mut Vec<Placed>) {
         }
         Basic::Named { name, angles } => gates::get_gates(name, angles, qubit),
         Basic::Matrix(matrix) => {
-            let rotations = unitary::get_rotations(matrix);
+            let rotations = one_qubit::get_rotations(matrix);
             let angles = [rotations.gamma, rotations.beta, rotations.delta];
             gates::get_gates("U", &angles, qubit)
         }
@@ -654,15 +657,15 @@ fn add_controlled_gate(basic: &Basic, control: &str, target: &str, placed: &mut 
     // The gate is e^(i alpha) A X B X C with A B C the identity: C, a flip if the control is 1,
     // B, the flip again, A, and the phase on the control.
     let matrix = basic.get_matrix();
-    let rotations = unitary::get_rotations(&matrix);
+    let rotations = one_qubit::get_rotations(&matrix);
     let (alpha, beta, gamma, delta) = (
         rotations.alpha,
         rotations.beta,
         rotations.gamma,
         rotations.delta,
     );
-    let phase_only = unitary::scale(&unitary::get_phase_gate(0.0), alpha);
-    if !unitary::is_close(&matrix, &phase_only) {
+    let phase_only = one_qubit::scale(&one_qubit::get_phase_gate(0.0), alpha);
+    if !one_qubit::is_close(&matrix, &phase_only) {
         add_named("rz", &[(delta - beta) / 2.0], target, placed);
         add_cnot(control, target, placed);
         add_named("rz", &[-(delta + beta) / 2.0], target, placed);

@@ -169,8 +169,9 @@ The folders show the architecture, so that the path from a program to an instrum
 1. **Five parts.** `crates/interface` is how a caller reaches the library: the Rust API and the C ABI, with
    the wrappers for other languages in `bindings/`. `crates/compiler` holds the pipeline's stages that know no
    instrument: the parser, then the schedule. `crates/instruments` holds a crate per instrument: compilation to
-   it and its transport. `crates/libs` holds what every crate uses and none owns: the error type.
-   `crates/twin` is the twin, built on the library: emulated instruments, a chip behind them, its C ABI.
+   it and its transport. `crates/libs` holds what every crate uses and none owns: the error type and the maths
+   of gates. `crates/twin` is the twin, built on the library: emulated instruments, a chip behind them, its C
+   ABI.
 2. **Follow the caller.** What a caller names directly is interface. What it reaches through the pipeline is
    compiler, or instruments once it knows an instrument. Plumbing that several crates share is a lib.
 3. **Inward only.** The interface calls the compiler and the instruments; instruments call the compiler;

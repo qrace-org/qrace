@@ -51,8 +51,6 @@ mod subroutines;
 mod sweeps;
 mod timing;
 mod tracks;
-mod two_qubits;
-mod unitary;
 mod values;
 mod work;
 
