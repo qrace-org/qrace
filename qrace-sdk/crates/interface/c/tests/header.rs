@@ -19,6 +19,10 @@ use std::path::Path;
 /// Set to any value to rewrite the header instead of checking it.
 const UPDATE_VARIABLE: &str = "ALQONTROL_UPDATE_HEADER";
 const HEADER_PATH: &str = "include/alqontrol.h";
+/// What the documentation of a Rust function has that a C header has no use for: the heading
+/// over what its caller must guarantee, and the marks around code.
+const SAFETY_HEADING: &str = "// # Safety\n//\n";
+const CODE_MARK: &str = "`";
 
 #[test]
 fn the_header_matches_the_source() {
@@ -38,6 +42,7 @@ fn the_header_matches_the_source() {
     );
 }
 
+/// The header cbindgen writes from the source, in plain words for a reader of C.
 fn generate_header(crate_dir: &Path) -> String {
     let config = cbindgen::Config::from_file(crate_dir.join("cbindgen.toml")).unwrap();
     let mut generated = Vec::new();
@@ -47,5 +52,6 @@ fn generate_header(crate_dir: &Path) -> String {
         .generate()
         .expect("the source should be valid input for cbindgen")
         .write(&mut generated);
-    String::from_utf8(generated).unwrap()
+    let header = String::from_utf8(generated).unwrap();
+    header.replace(SAFETY_HEADING, "").replace(CODE_MARK, "")
 }

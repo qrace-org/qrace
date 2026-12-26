@@ -1,6 +1,9 @@
 language = "C"
 include_guard = "ALQONTROL_H"
 cpp_compat = true
+# The three headers the declarations use, in place of the five cbindgen includes.
+no_includes = true
+sys_includes = ["stdbool.h", "stddef.h", "stdint.h"]
 usize_is_size_t = true
 documentation_style = "c99"
 line_length = 100
