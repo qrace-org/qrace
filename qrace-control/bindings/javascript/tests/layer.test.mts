@@ -10,30 +10,37 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-// Checks the generated layer against the built addons. Run it from the root of the
-// repository with run.sh, which builds the addons and says where they are.
+// The generated layers, called as the package's own code calls them.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { test } from 'node:test';
 
-import * as rfq from '../generated/rfqontrol/index.js';
-import * as twin from '../generated/rfqontrol_twin/index.js';
+import { RfqontrolError } from '@placeholder/rfqontrol';
 
-const ABI_PATH = 'crates/interface/c/abi.json';
-const PROGRAM_PATH = 'crates/interface/rust/examples/data/program.qasm';
-const CHIP_PATH = 'crates/twin/twin/tests/data/pair_chip.toml';
-const WIRING_PATH = 'crates/twin/twin/tests/data/pair_wiring.toml';
+import type * as rfqTypes from '../generated/rfqontrol/index.js';
+import type * as twinTypes from '../generated/rfqontrol_twin/index.js';
+
+const NATIVE = `../native/${process.platform}-${process.arch}`;
+const require = createRequire(import.meta.url);
+const rfq: typeof rfqTypes = require(`${NATIVE}/rfqontrol.js`);
+const twin: typeof twinTypes = require(`${NATIVE}/rfqontrol_twin.js`);
+const REPOSITORY = new URL('../../../', import.meta.url);
+const ABI_PATH = new URL('crates/interface/c/abi.json', REPOSITORY);
+const PROGRAM_PATH = new URL('crates/interface/rust/examples/data/program.qasm', REPOSITORY);
+const CHIP_PATH = new URL('crates/twin/twin/tests/data/pair_chip.toml', REPOSITORY);
+const WIRING_PATH = new URL('crates/twin/twin/tests/data/pair_wiring.toml', REPOSITORY);
 
 /** A program whose third line has a character no program has, at column 3. */
 const BROKEN_PROGRAM = 'qubit q;\n\n  ¤';
 
 /** The error of a call that must fail as the library's own. */
-async function getError(call: Promise<unknown>): Promise<rfq.RfqError> {
+async function getError(call: Promise<unknown>): Promise<RfqontrolError> {
   try {
     await call;
   } catch (error) {
-    assert.ok(error instanceof rfq.RfqError, String(error));
+    assert.ok(error instanceof RfqontrolError, String(error));
     return error;
   }
   throw new assert.AssertionError({ message: 'the call did not fail' });
@@ -48,14 +55,14 @@ test('the version is that of the library\'s source', () => {
 test('a syntax error is an error with its line and column', async () => {
   const error = await getError(rfq.qasmParse(BROKEN_PROGRAM));
 
-  assert.equal(error.kind, rfq.RfqStatus.INVALID_INPUT);
+  assert.equal(error.kind, 'invalid input');
   assert.deepEqual([error.line, error.column], [3, 3]);
   assert.match(error.message, /line 3, column 3/);
-  assert.equal(error.name, 'RfqError');
+  assert.equal(error.name, 'RfqontrolError');
 });
 
 test('an error is read on the thread that failed', async () => {
-  const calls: Promise<rfq.RfqError>[] = [];
+  const calls: Promise<RfqontrolError>[] = [];
   for (let round = 0; round < 200; round++) {
     calls.push(getError(rfq.qasmParse('¤')), getError(rfq.qasmParse(BROKEN_PROGRAM)));
   }
@@ -121,7 +128,7 @@ test('a call that waited for a handle closed meanwhile is refused', async () => 
 test('a handle nobody holds is let go of, for the collector to free', async () => {
   const collect = (globalThis as { gc?: () => void }).gc;
   assert.ok(collect, 'run with --expose-gc');
-  const handles: WeakRef<rfq.RfqConversionOptions>[] = [];
+  const handles: WeakRef<rfqTypes.RfqConversionOptions>[] = [];
   for (let round = 0; round < 1000; round++) {
     handles.push(new WeakRef(rfq.conversionOptionsNew()));
   }
@@ -157,7 +164,7 @@ test('structs cross both ways with their arrays', async () => {
   const program =
     'qubit q; bit c; c = measure q; output int[8] sign; sign = 1 - 2 * int(c); ' +
     'output array[bool, 2] flags; flags[0] = bool(c); flags[1] = true;';
-  const result: rfq.RfqAcquisitionResult = {
+  const result: rfqTypes.RfqAcquisitionResult = {
     label: 'c',
     protocol: rfq.RfqAcquisitionProtocol.THRESHOLDED_IQ_INTEGRATION,
     binMode: rfq.RfqBinMode.APPEND,
@@ -216,7 +223,7 @@ test('a struct is passed by value', () => {
 });
 
 test('the twin\'s chip is made of values and read back', () => {
-  const transmon: twin.RfqTwinTransmon = {
+  const transmon: twinTypes.RfqTwinTransmon = {
     name: 'q0',
     frequency: 4.8e9,
     anharmonicity: -230e6,
@@ -227,7 +234,7 @@ test('the twin\'s chip is made of values and read back', () => {
     residualPopulation: 0.02,
     frequencyDrift: 1e3,
   };
-  const resonator: twin.RfqTwinResonator = {
+  const resonator: twinTypes.RfqTwinResonator = {
     name: 'q0',
     frequency: 6.5e9,
     dispersiveShift: -1e6,
@@ -236,7 +243,11 @@ test('the twin\'s chip is made of values and read back', () => {
     internalQuality: 1e6,
     couplingQuality: 2e4,
   };
-  const values: twin.RfqTwinChipValues = { transmons: [transmon], resonators: [resonator], couplers: [] };
+  const values: twinTypes.RfqTwinChipValues = {
+    transmons: [transmon],
+    resonators: [resonator],
+    couplers: [],
+  };
 
   const chip = twin.chipNew(values);
   const read = twin.chipGetValues(chip);
@@ -252,8 +263,8 @@ test('the twin\'s chip is made of values and read back', () => {
   assert.throws(
     () => twin.chipNew(slow),
     (error: unknown) =>
-      error instanceof twin.RfqTwinError &&
-      error.kind === twin.RfqTwinStatus.INVALID_INPUT &&
+      error instanceof RfqontrolError &&
+      error.kind === 'invalid input' &&
       error.message.includes('longer than twice its t1'),
   );
 });

@@ -347,12 +347,12 @@ try {
 ```
 
 The addon is the file the environment variable `<NAME>_ADDON` names, `RFQONTROL_ADDON`, or else
-`<name>.node` beside `index.js`, where a package would put it. Its test is
-`bindings/javascript/tests`, whose script builds the addons, checks the test's types against
-`index.d.ts`, and runs it in Node:
+`<name>.node` beside `index.js`, where [the package](./javascript.md) puts it. Its test is
+`bindings/javascript/tests/layer.test.mts`, which runs with those of the package, once `npm ci` and
+`npm run build` have:
 
 ```sh
-tools/toolchains/image.sh run bindings/javascript/tests/run.sh
+npm test
 ```
 
 The Rust of the addon is not laid out by rustfmt, which would make it differ from what the

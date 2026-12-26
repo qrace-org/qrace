@@ -1,18 +1,44 @@
-# JavaScript and TypeScript
+# rfqontrol for JavaScript and TypeScript
 
-The low layer of rfqontrol and of its twin for Node, and whatever else loads a Node-API addon.
+OpenQASM 3 programs compiled for Qblox clusters and run on them, in Node, with no Python. A twin of a chip
+stands in where there is no hardware.
 
-- `generated/` is written by the [wrapper generator](../../docs/src/reference/bindgen.md) from the `abi.json`
-  of each C ABI: an addon in Rust, `index.js` and `index.d.ts`. Do not edit it: change the generator, then
-  run `RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated`.
-- `tests/` is a test in TypeScript that loads the built addons and checks the layer end to end, and the
-  script that builds, type-checks and runs it.
+> `@placeholder/rfqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
 
-The wrapper a JavaScript user is meant to call, written by hand over this layer, and the package that holds a
-built addon for each system, are still to come.
+```js
+import { readFileSync } from 'node:fs';
 
-Run the test in the toolchain image, at the root of the repository:
+import { Cluster, compile, DeviceConfig, HardwareConfig } from '@placeholder/rfqontrol';
+import { Chip, Twin, Wiring } from '@placeholder/rfqontrol/twin';
+
+const device = DeviceConfig.fromFile('device.json');
+const hardware = HardwareConfig.fromFile('hardware.json');
+const program = readFileSync('bell.qasm', 'utf8');
+const compiled = await compile(program, device, hardware, { repetitions: 100 });
+
+const twin = await Twin.start(Chip.fromFile('chip.toml'), Wiring.fromFile('wiring.toml'));
+const cluster = await Cluster.connect(twin.clusterAddress);
+const results = await cluster.run(compiled.clusters.get('cluster'));
+console.log(results.get('c[0]').values);
+cluster.close();
+twin.stop();
+```
+
+The files are in [`crates/twin/twin/examples/data`](../../crates/twin/twin/examples/data). It needs Node 22 or
+later, on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64).
+[The reference](../../docs/src/reference/javascript.md) has the rest.
+
+| Folder | What it is |
+| --- | --- |
+| `src/` | The package, written by hand over the low layers |
+| `generated/` | The low layers of the library and of its twin, from the [wrapper generator](../../docs/src/reference/bindgen.md). Do not edit them: change the generator |
+| `native/` | The addons built for each system, by `npm run build` |
+
+Build and test it here:
 
 ```sh
-tools/toolchains/image.sh run bindings/javascript/tests/run.sh
+npm ci
+npm run build
+npm test
+npm run test:package
 ```

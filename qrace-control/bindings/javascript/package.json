@@ -1,0 +1,45 @@
+{
+  "name": "@placeholder/rfqontrol",
+  "version": "2026.12.0",
+  "private": true,
+  "description": "OpenQASM 3 programs compiled for Qblox clusters, and run on them. The name is a placeholder.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "cpu": [
+    "arm64",
+    "x64"
+  ],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./twin": {
+      "types": "./dist/twin.d.ts",
+      "default": "./dist/twin.js"
+    }
+  },
+  "files": [
+    "dist",
+    "native"
+  ],
+  "scripts": {
+    "build": "scripts/build-addons.sh && npm run build:package",
+    "build:package": "tsc --project tsconfig.build.json",
+    "test": "npm run build:package && tsc && node --expose-gc --test \"tests/*.test.mts\"",
+    "prepack": "cp ../../LICENSE LICENSE",
+    "test:package": "scripts/test-package.sh"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

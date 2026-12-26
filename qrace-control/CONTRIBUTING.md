@@ -52,7 +52,7 @@ tools/toolchains/image.sh run toolchain-versions
 tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
 tools/toolchains/image.sh run dotnet run --project bindings/csharp/tests
 tools/toolchains/image.sh run bindings/java/tests/run.sh
-tools/toolchains/image.sh run bindings/javascript/tests/run.sh
+tools/toolchains/image.sh run sh -c 'cd bindings/javascript && npm ci && npm run build && npm test'
 ```
 
 A command runs as you, with the repository mounted. Cargo builds into `target/toolchains` there, apart from

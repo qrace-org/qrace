@@ -20,25 +20,6 @@ export declare const version: string;
  */
 export declare const SPI_MAX_MODULES: 15;
 
-/** A call the library refused or failed. */
-export declare class RfqError extends Error {
-  constructor(
-    kind: RfqStatus,
-    message: string,
-    line: number,
-    column: number,
-    detail: string | null,
-  );
-  /** What kind of failure it is. */
-  readonly kind: RfqStatus;
-  /** The line of the program's text the failure is at, from 1, or 0 if it is at none. */
-  readonly line: number;
-  /** The column of that line, from 1, or 0. */
-  readonly column: number;
-  /** What a program was refused for, as JSON text, or null. */
-  readonly detail: string | null;
-}
-
 /**
  * Something the library keeps. It is freed when it is closed, or when nothing holds it
  * any more; closing it twice is safe, and one that is closed cannot be passed on.

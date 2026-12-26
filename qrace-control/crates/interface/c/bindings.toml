@@ -51,3 +51,7 @@ RfqWaveform = { data = "length" }
 # as a length. The index of an acquisition is one number that may be left out.
 [values]
 RfqAcquisitionSpec = ["index"]
+
+# The class of a wrapper that a failure is thrown as, from where the package has the layer.
+[errors]
+javascript = "../../dist/errors.js#LibraryError"

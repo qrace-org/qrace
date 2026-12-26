@@ -42,7 +42,7 @@ const NATIVE = Symbol('native');
 function convert(error) {
   if (error instanceof Error && error.message.startsWith(ERROR_MARK)) {
     const fields = JSON.parse(error.message.slice(ERROR_MARK.length));
-    return new RfqTwinError(fields.kind, fields.message, fields.line, fields.column, fields.detail);
+    return new WrapperError(fields.kind, fields.message, fields.line, fields.column, fields.detail);
   }
   return error;
 }
@@ -84,17 +84,7 @@ function unwrap(handle, type, name) {
   return handle[NATIVE];
 }
 
-/** A call the library refused or failed. */
-class RfqTwinError extends Error {
-  constructor(kind, message, line, column, detail) {
-    super(message);
-    this.name = 'RfqTwinError';
-    this.kind = kind;
-    this.line = line;
-    this.column = column;
-    this.detail = detail;
-  }
-}
+const { TwinLibraryError: WrapperError } = require('../../dist/errors.js');
 
 const RfqFormat = Object.freeze({
   JSON: 0,
@@ -211,7 +201,6 @@ function wiringToJson(wiring) {
 module.exports = {
   version,
   RfqTwinHandle,
-  RfqTwinError,
   RfqFormat,
   RfqTwinModuleType,
   RfqTwinPhaseDirection,

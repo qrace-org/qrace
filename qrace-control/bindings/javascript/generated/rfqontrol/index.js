@@ -42,7 +42,7 @@ const NATIVE = Symbol('native');
 function convert(error) {
   if (error instanceof Error && error.message.startsWith(ERROR_MARK)) {
     const fields = JSON.parse(error.message.slice(ERROR_MARK.length));
-    return new RfqError(fields.kind, fields.message, fields.line, fields.column, fields.detail);
+    return new WrapperError(fields.kind, fields.message, fields.line, fields.column, fields.detail);
   }
   return error;
 }
@@ -84,17 +84,7 @@ function unwrap(handle, type, name) {
   return handle[NATIVE];
 }
 
-/** A call the library refused or failed. */
-class RfqError extends Error {
-  constructor(kind, message, line, column, detail) {
-    super(message);
-    this.name = 'RfqError';
-    this.kind = kind;
-    this.line = line;
-    this.column = column;
-    this.detail = detail;
-  }
-}
+const { LibraryError: WrapperError } = require('../../dist/errors.js');
 
 const SPI_MAX_MODULES = 15;
 
@@ -1416,7 +1406,6 @@ function timedScheduleToJson(schedule) {
 module.exports = {
   version,
   RfqHandle,
-  RfqError,
   SPI_MAX_MODULES,
   RfqAcquisitionProtocol,
   RfqBinMode,
