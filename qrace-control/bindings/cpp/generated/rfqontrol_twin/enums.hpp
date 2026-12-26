@@ -1,0 +1,149 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Generated from the abi.json of rfqontrol_twin by rfqontrol-bindgen. Do not edit.
+
+#pragma once
+
+#include <stdexcept>
+
+#include <rfqontrol_twin.h>
+
+#include "runtime.hpp"
+
+namespace rfqontrol_twin::generated {
+
+/// How the text of a chip or a wiring is written. Defined alike in `rfqontrol.h`.
+enum class RfqFormat {
+    json = 0,
+    yaml = 1,
+    toml = 2,
+};
+
+template <>
+struct Convert<RfqFormat> {
+    using Native = ::RfqFormat;
+
+    static ::RfqFormat to_native(RfqFormat value, Arena&) {
+        switch (value) {
+        case RfqFormat::json:
+            return ::RFQ_FORMAT_JSON;
+        case RfqFormat::yaml:
+            return ::RFQ_FORMAT_YAML;
+        case RfqFormat::toml:
+            return ::RFQ_FORMAT_TOML;
+        }
+        throw std::invalid_argument("no value of RfqFormat is " + std::to_string(static_cast<int>(value)));
+    }
+
+    static RfqFormat from_native(::RfqFormat native) {
+        return static_cast<RfqFormat>(native);
+    }
+};
+
+/// The type of a module of a twin's cluster.
+enum class ModuleType {
+    qcm = 0,
+    qcm_rf = 1,
+    qrm = 2,
+    qrm_rf = 3,
+    qtm = 4,
+};
+
+template <>
+struct Convert<ModuleType> {
+    using Native = ::RfqTwinModuleType;
+
+    static ::RfqTwinModuleType to_native(ModuleType value, Arena&) {
+        switch (value) {
+        case ModuleType::qcm:
+            return ::RFQ_TWIN_QCM;
+        case ModuleType::qcm_rf:
+            return ::RFQ_TWIN_QCM_RF;
+        case ModuleType::qrm:
+            return ::RFQ_TWIN_QRM;
+        case ModuleType::qrm_rf:
+            return ::RFQ_TWIN_QRM_RF;
+        case ModuleType::qtm:
+            return ::RFQ_TWIN_QTM;
+        }
+        throw std::invalid_argument("no value of ModuleType is " + std::to_string(static_cast<int>(value)));
+    }
+
+    static ModuleType from_native(::RfqTwinModuleType native) {
+        return static_cast<ModuleType>(native);
+    }
+};
+
+/// Where a drive's carrier goes by a positive phase shift.
+enum class PhaseDirection {
+    /// Behind, as the `Rz` of `qblox-scheduler` needs. It is the default.
+    behind = 0,
+    /// Ahead, as Qblox documents.
+    ahead = 1,
+};
+
+template <>
+struct Convert<PhaseDirection> {
+    using Native = ::RfqTwinPhaseDirection;
+
+    static ::RfqTwinPhaseDirection to_native(PhaseDirection value, Arena&) {
+        switch (value) {
+        case PhaseDirection::behind:
+            return ::RFQ_TWIN_PHASE_BEHIND;
+        case PhaseDirection::ahead:
+            return ::RFQ_TWIN_PHASE_AHEAD;
+        }
+        throw std::invalid_argument("no value of PhaseDirection is " + std::to_string(static_cast<int>(value)));
+    }
+
+    static PhaseDirection from_native(::RfqTwinPhaseDirection native) {
+        return static_cast<PhaseDirection>(native);
+    }
+};
+
+/// What a call came to. Anything but `RFQ_TWIN_OK` is a failure.
+enum class Status {
+    ok = 0,
+    /// The caller passed a value that cannot be used: a chip, a wiring or an option the twin
+    /// refuses, or a null pointer.
+    invalid_input = 1,
+    /// An instrument of the twin could not listen on a port.
+    listen_error = 2,
+    /// A fault in the twin itself.
+    internal_error = 3,
+};
+
+template <>
+struct Convert<Status> {
+    using Native = ::RfqTwinStatus;
+
+    static ::RfqTwinStatus to_native(Status value, Arena&) {
+        switch (value) {
+        case Status::ok:
+            return ::RFQ_TWIN_OK;
+        case Status::invalid_input:
+            return ::RFQ_TWIN_INVALID_INPUT;
+        case Status::listen_error:
+            return ::RFQ_TWIN_LISTEN_ERROR;
+        case Status::internal_error:
+            return ::RFQ_TWIN_INTERNAL_ERROR;
+        }
+        throw std::invalid_argument("no value of Status is " + std::to_string(static_cast<int>(value)));
+    }
+
+    static Status from_native(::RfqTwinStatus native) {
+        return static_cast<Status>(native);
+    }
+};
+
+}  // namespace rfqontrol_twin::generated

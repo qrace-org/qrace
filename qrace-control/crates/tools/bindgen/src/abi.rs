@@ -61,6 +61,9 @@ pub struct ErrorFunctions {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ErrorClasses {
+    /// The header that has the class, a `#`, and the class: `abc/error.hpp#abc::Error`. It is made
+    /// of the status as an `int32_t`.
+    pub cpp: Option<String>,
     /// The class with its namespace, such as `Abc.AbcException`.
     pub csharp: Option<String>,
     /// The class with its package, such as `abc.AbcException`.

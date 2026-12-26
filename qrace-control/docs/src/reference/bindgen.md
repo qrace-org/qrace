@@ -22,7 +22,7 @@ cargo run -p rfqontrol-bindgen -- generate crates/interface/c/abi.json \
     --language csharp --output bindings/csharp/generated/rfqontrol
 ```
 
-The languages are `csharp`, `java` and `javascript`.
+The languages are `cpp`, `csharp`, `java` and `javascript`.
 
 ## What it reads
 
@@ -88,6 +88,7 @@ RfqAcquisitionSpec = ["index"]
 AbcThing = "abc_thing_release"
 
 [errors]
+cpp = "abc/error.hpp#abc::Error"
 csharp = "Abc.AbcException"
 java = "abc.AbcException"
 javascript = "../errors.js#AbcError"
@@ -107,17 +108,19 @@ An entry that names nothing is an error, so the file cannot keep saying what no 
 
 ### The error of a wrapper
 
-A failure is thrown as `<Prefix>Exception`, or `<Prefix>Error` in JavaScript, unless `errors` names a class of
-the wrapper: one that says what kind of failure it is in the wrapper's own words. The layer then has none of its
-own. The class is made of five values, in this order:
+A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript or `Error` in C++, unless `errors`
+names a class of the wrapper: one that says what kind of failure it is in the wrapper's own words. The layer
+then has none of its own. The class is made of five values, in this order:
 
 | Language | Constructor |
 | --- | --- |
+| C++ | `(std::int32_t kind, const std::string& message, std::uint32_t line, std::uint32_t column, std::optional<std::string> detail)` |
 | C# | `(<Status> kind, string message, uint line, uint column, string? detail)`, which may be `internal` |
 | Java | `(<Status> kind, String message, long line, long column, String detail)`, `public`, with a detail that may be null |
 | JavaScript | `(kind: number, message: string, line: number, column: number, detail: string \| null)` |
 
-In JavaScript, `errors` names the module, a `#` and the class. `index.js` loads the module with `require`, from
+In C++, `errors` names the header, as `#include <…>` finds it, a `#` and the class. In JavaScript, it names the
+module, a `#` and the class. `index.js` loads the module with `require`, from
 where `index.js` is, and does not export the class.
 
 ## What it refuses
@@ -227,7 +230,8 @@ Every language keeps the same rules:
   library changes some through a pointer it takes for the only one. A call on another thread
   waits its turn; in JavaScript, where the one thread must not wait, it is refused. A call that
   takes several handles waits for them in the order they were made in, not the order it is given
-  them in, so two calls never each hold what the other waits for.
+  them in, so two calls never each hold what the other waits for. In C++ a handle is not to be used by two
+  threads at once, as nothing of its standard library is: the program sees to that.
 - **A failure** is the language's exception, with the message, the status as its kind, and the
   line, column and detail if the ABI has them. They are read on the thread that made the call,
   right after it, since the library keeps them by thread.
@@ -238,17 +242,38 @@ Every language keeps the same rules:
 - **The version** of the library the layer was generated from is a constant, as the C ABIs have no
   function for it.
 - **An enum** is given to the library only as a value it has. Where the language lets a caller
-  make another, as a cast does in C# and a number in JavaScript, the layer refuses it: Rust may do
+  make another, as a cast does in C# and C++ and a number in JavaScript, the layer refuses it: Rust may do
   anything with an enum whose value it does not know.
 - **A function that may take long**, as `bindings.toml` says, does not hold up a language that
   has one thread for everything: in JavaScript it returns a promise and runs on another thread.
 
-Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in
-Java and `qasmParse` in JavaScript; `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C# and
-`RfqStatus.INVALID_INPUT` in the others. The variants of an enum lose the words they all start
-with. A name that the language keeps for itself, or that the layer has for something of its own,
-has a `_` after it: `abc_new` is `new_` in Java and JavaScript. A parameter in C# has C#'s own mark
-instead, `@operator`.
+Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in Java,
+`qasmParse` in JavaScript and `qasm_parse` in C++; `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C#,
+`Status::invalid_input` in C++ and `RfqStatus.INVALID_INPUT` in the others. The variants of an enum lose the
+words they all start with. A name that the language keeps for itself, or that the layer has for something of
+its own, has a `_` after it: `abc_new` is `new_` in Java, JavaScript and C++. A parameter in C# has C#'s own
+mark instead, `@operator`.
+
+### C++
+
+For C++17 or later, all of it headers over the header of the C ABI. The namespace is `<name>::generated`, and
+stands for the prefix of the types: `RfqSchedule` is `rfqontrol::generated::Schedule`. `api.hpp` has the functions
+and includes the rest: `enums.hpp` an `enum class` for each enum, `structs.hpp` a struct for each struct, and
+`handles.hpp` a `std::unique_ptr` for each handle, which frees it with the function the ABI has for that. A text or
+a value that may be left out is a `std::optional`. A failure is thrown as `Error`, or
+[the error of the wrapper](#the-error-of-a-wrapper), and a value the library must not be given as
+`std::invalid_argument`.
+
+```cpp
+using namespace rfqontrol::generated;
+
+const Schedule schedule = convert_to_schedule(program, nullptr);
+try {
+    qasm_parse("qubit q;\n\n  ¤");
+} catch (const Error& error) {
+    std::cout << error.line << ":" << error.column << ": " << error.what() << "\n";
+}
+```
 
 ### C\#
 

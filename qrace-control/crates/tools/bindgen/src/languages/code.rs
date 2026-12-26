@@ -44,6 +44,11 @@ impl Code {
     /// Adds a line that opens a block: what follows is one level deeper.
     pub fn open(&mut self, line: &str) {
         self.line(line);
+        self.open_block();
+    }
+
+    /// Opens a block whose first line is written: what follows is one level deeper.
+    pub fn open_block(&mut self) {
         self.depth += 1;
     }
 

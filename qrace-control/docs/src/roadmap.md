@@ -71,7 +71,7 @@ language is meant to call. [JavaScript](reference/javascript.md), [C#](reference
   written, so a function that a macro writes is left out of the wrappers without a word.
 - An array of enums in C#, and a handle among several results in JavaScript: `abi.json` can say both, no ABI
   has either, and the generator refuses them for those languages.
-- Generate the low layer of C++, R, Dart, Swift and Ruby, whose toolchains the image has.
+- Generate the low layer of R, Dart, Swift and Ruby, whose toolchains the image has.
 - Feed the generator the C ABI of alqontrol and of `rfqontrol-tuner`, each from its own repository.
 
 ## Open questions
