@@ -39,6 +39,7 @@ const COMPLEX_TYPE: &str = "<c16";
 /// Values a dataset, an axis or a variable is described by, such as the node that measured it.
 pub type Attributes = BTreeMap<String, serde_json::Value>;
 
+/// Measured values and the named axes they are over.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Dataset {
     pub attributes: Attributes,
@@ -61,6 +62,7 @@ pub struct Variable {
     pub attributes: Attributes,
 }
 
+/// A variable's numbers.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Values {
     Real(Vec<f64>),
@@ -68,6 +70,7 @@ pub enum Values {
 }
 
 impl Values {
+    /// How many numbers there are.
     pub fn len(&self) -> usize {
         match self {
             Self::Real(values) => values.len(),
@@ -75,33 +78,10 @@ impl Values {
         }
     }
 
+    /// Whether there are no numbers.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Description {
-    #[serde(default)]
-    attributes: Attributes,
-    axes: BTreeMap<String, AxisDescription>,
-    variables: BTreeMap<String, VariableDescription>,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AxisDescription {
-    #[serde(default)]
-    attributes: Attributes,
-}
-
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct VariableDescription {
-    axes: Vec<String>,
-    #[serde(default)]
-    attributes: Attributes,
 }
 
 /// Reads the dataset in `folder`.
@@ -128,18 +108,8 @@ pub fn read(folder: &Path) -> Result<Dataset, Error> {
 pub fn write(dataset: &Dataset, folder: &Path) -> Result<(), Error> {
     check(dataset)?;
     fs::create_dir_all(folder).map_err(|error| get_io_error(folder, error))?;
-    for (name, axis) in &dataset.axes {
-        write_array(
-            folder,
-            name,
-            &[axis.values.len()],
-            &Values::Real(axis.values.clone()),
-        )?;
-    }
-    for (name, variable) in &dataset.variables {
-        let shape = get_shape(dataset, name, &variable.axes)?;
-        write_array(folder, name, &shape, &variable.values)?;
-    }
+    write_axes(dataset, folder)?;
+    write_variables(dataset, folder)?;
     write_description(dataset, folder)
 }
 
@@ -187,6 +157,34 @@ pub fn get_axis<'a>(dataset: &'a Dataset, variable: &Variable) -> Result<&'a [f6
     }
 }
 
+/// What `dataset.json` holds.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Description {
+    #[serde(default)]
+    attributes: Attributes,
+    axes: BTreeMap<String, AxisDescription>,
+    variables: BTreeMap<String, VariableDescription>,
+}
+
+/// What `dataset.json` says of an axis.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AxisDescription {
+    #[serde(default)]
+    attributes: Attributes,
+}
+
+/// What `dataset.json` says of a variable.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VariableDescription {
+    axes: Vec<String>,
+    #[serde(default)]
+    attributes: Attributes,
+}
+
+/// Reads and parses the folder's `dataset.json`.
 fn read_description(folder: &Path) -> Result<Description, Error> {
     let path = folder.join(DESCRIPTION_FILE);
     let text = fs::read_to_string(&path).map_err(|error| get_io_error(&path, error))?;
@@ -207,6 +205,7 @@ fn check_name(name: &str) -> Result<(), Error> {
     Ok(())
 }
 
+/// Reads an axis's `.npy` file, which holds real numbers in one dimension.
 fn read_axis(folder: &Path, name: &str, description: AxisDescription) -> Result<Axis, Error> {
     check_name(name)?;
     let values = match read_array(folder, name)? {
@@ -224,6 +223,7 @@ fn read_axis(folder: &Path, name: &str, description: AxisDescription) -> Result<
     Ok(Axis { values, attributes })
 }
 
+/// Reads a variable's `.npy` file, whose shape its axes give.
 fn read_variable(
     folder: &Path,
     dataset: &Dataset,
@@ -247,6 +247,7 @@ fn read_variable(
     })
 }
 
+/// Reads the shape and the numbers of `name.npy`.
 fn read_array(folder: &Path, name: &str) -> Result<(Vec<usize>, Values), Error> {
     let path = folder.join(format!("{name}.npy"));
     let bytes = fs::read(&path).map_err(|error| get_io_error(&path, error))?;
@@ -286,6 +287,25 @@ fn get_shape(dataset: &Dataset, name: &str, axes: &[String]) -> Result<Vec<usize
     Ok(shape)
 }
 
+/// Writes each axis's `.npy` file.
+fn write_axes(dataset: &Dataset, folder: &Path) -> Result<(), Error> {
+    for (name, axis) in &dataset.axes {
+        let values = Values::Real(axis.values.clone());
+        write_array(folder, name, &[axis.values.len()], &values)?;
+    }
+    Ok(())
+}
+
+/// Writes each variable's `.npy` file.
+fn write_variables(dataset: &Dataset, folder: &Path) -> Result<(), Error> {
+    for (name, variable) in &dataset.variables {
+        let shape = get_shape(dataset, name, &variable.axes)?;
+        write_array(folder, name, &shape, &variable.values)?;
+    }
+    Ok(())
+}
+
+/// Writes `values` of `shape` to `name.npy`.
 fn write_array(folder: &Path, name: &str, shape: &[usize], values: &Values) -> Result<(), Error> {
     let path = folder.join(format!("{name}.npy"));
     let shape: Vec<u64> = shape.iter().map(|&length| length as u64).collect();
@@ -314,8 +334,18 @@ fn write_values<T: npyz::AutoSerialize>(
     writer.finish()
 }
 
+/// Writes the folder's `dataset.json`.
 fn write_description(dataset: &Dataset, folder: &Path) -> Result<(), Error> {
-    let description = Description {
+    let description = get_description(dataset);
+    let text = serde_json::to_string_pretty(&description)
+        .map_err(|error| Error::new(ErrorKind::Io, error.to_string()))?;
+    let path = folder.join(DESCRIPTION_FILE);
+    fs::write(&path, text + "\n").map_err(|error| get_io_error(&path, error))
+}
+
+/// What `dataset.json` says of `dataset`.
+fn get_description(dataset: &Dataset) -> Description {
+    Description {
         attributes: dataset.attributes.clone(),
         axes: (dataset.axes.iter())
             .map(|(name, axis)| {
@@ -329,13 +359,10 @@ fn write_description(dataset: &Dataset, folder: &Path) -> Result<(), Error> {
                 (name.clone(), VariableDescription { axes, attributes })
             })
             .collect(),
-    };
-    let text = serde_json::to_string_pretty(&description)
-        .map_err(|error| Error::new(ErrorKind::Io, error.to_string()))?;
-    let path = folder.join(DESCRIPTION_FILE);
-    fs::write(&path, text + "\n").map_err(|error| get_io_error(&path, error))
+    }
 }
 
+/// An error of reading or writing `path`.
 fn get_io_error(path: &Path, error: io::Error) -> Error {
     Error::new(ErrorKind::Io, format!("{}: {error}", path.display()))
 }

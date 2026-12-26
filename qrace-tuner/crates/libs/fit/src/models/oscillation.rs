@@ -16,7 +16,7 @@ use std::f64::consts::TAU;
 
 use num_complex::Complex64;
 
-use super::check;
+use super::{check, get_range, get_residuals};
 use crate::Error;
 use crate::least_squares::{self, Fitted, Parameter};
 
@@ -42,11 +42,8 @@ pub fn get_decaying_cosine(x: f64, parameters: &[f64; 5]) -> f64 {
 pub fn guess_cosine(x: &[f64], y: &[f64]) -> Result<Vec<Parameter>, Error> {
     check(x, y, COSINE.len())?;
     let (frequency, phase) = guess_frequency(x, y);
-    let (mut min, mut max) = (f64::INFINITY, f64::NEG_INFINITY);
-    for &value in y {
-        (min, max) = (min.min(value), max.max(value));
-    }
-    let mean = y.iter().sum::<f64>() / y.len() as f64;
+    let (min, max) = get_range(y);
+    let mean = get_mean(y);
     Ok(vec![
         Parameter::bounded("amplitude", (max - min) / 2.0, 0.0, f64::INFINITY),
         Parameter::bounded("frequency", frequency, 0.0, f64::INFINITY),
@@ -67,14 +64,7 @@ pub fn guess_decaying_cosine(x: &[f64], y: &[f64]) -> Result<Vec<Parameter>, Err
 /// A cosine fitted to `y` from `parameters`, in the order of [`COSINE`].
 pub fn fit_cosine(x: &[f64], y: &[f64], parameters: &[Parameter]) -> Result<Fitted, Error> {
     check(x, y, COSINE.len())?;
-    least_squares::fit(parameters, |values| match <&[f64; 4]>::try_from(values) {
-        Ok(values) => x
-            .iter()
-            .zip(y)
-            .map(|(&x, y)| get_cosine(x, values) - y)
-            .collect(),
-        Err(_) => vec![f64::NAN; y.len()],
-    })
+    least_squares::fit(parameters, |values| get_residuals(x, y, values, get_cosine))
 }
 
 /// A decaying cosine fitted to `y` from `parameters`, in the order of [`DECAYING_COSINE`].
@@ -84,20 +74,15 @@ pub fn fit_decaying_cosine(
     parameters: &[Parameter],
 ) -> Result<Fitted, Error> {
     check(x, y, DECAYING_COSINE.len())?;
-    least_squares::fit(parameters, |values| match <&[f64; 5]>::try_from(values) {
-        Ok(values) => x
-            .iter()
-            .zip(y)
-            .map(|(&x, y)| get_decaying_cosine(x, values) - y)
-            .collect(),
-        Err(_) => vec![f64::NAN; y.len()],
+    least_squares::fit(parameters, |values| {
+        get_residuals(x, y, values, get_decaying_cosine)
     })
 }
 
 /// The frequency, and the phase there, of the strongest line of the data's spectrum, looked for on a grid
 /// four times finer than the sweep resolves, from one period over the sweep to half the sampling rate.
 fn guess_frequency(x: &[f64], y: &[f64]) -> (f64, f64) {
-    let mean = y.iter().sum::<f64>() / y.len() as f64;
+    let mean = get_mean(y);
     let span = x[x.len() - 1] - x[0];
     let highest = (x.len() - 1) as f64 / span / 2.0;
     let step = 1.0 / span / 4.0;
@@ -113,4 +98,9 @@ fn guess_frequency(x: &[f64], y: &[f64]) -> (f64, f64) {
         frequency += step;
     }
     (best.0, best.1)
+}
+
+/// The mean of `values`.
+fn get_mean(values: &[f64]) -> f64 {
+    values.iter().sum::<f64>() / values.len() as f64
 }

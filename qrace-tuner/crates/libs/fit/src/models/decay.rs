@@ -12,7 +12,7 @@
 //
 //! tergite-tuner's `ExpDecayModel`, with which T1 and T2 echo are measured.
 
-use super::check;
+use super::{check, get_median, get_residuals};
 use crate::least_squares::{self, Fitted, Parameter};
 use crate::{Error, ErrorKind};
 
@@ -30,11 +30,7 @@ pub fn get_exponential_decay(x: f64, parameters: &[f64; 3]) -> f64 {
 pub fn guess_exponential_decay(x: &[f64], y: &[f64]) -> Result<Vec<Parameter>, Error> {
     check(x, y, EXPONENTIAL_DECAY.len())?;
     let last = y[y.len() - 1];
-    let median = if x.len() % 2 == 1 {
-        x[x.len() / 2]
-    } else {
-        (x[x.len() / 2 - 1] + x[x.len() / 2]) / 2.0
-    };
+    let median = get_median(x.to_vec());
     Ok(vec![
         Parameter::new("amplitude", y[0] - last),
         Parameter::bounded("tau", median, 0.0, f64::INFINITY),
@@ -49,13 +45,8 @@ pub fn fit_exponential_decay(
     parameters: &[Parameter],
 ) -> Result<Fitted, Error> {
     check(x, y, EXPONENTIAL_DECAY.len())?;
-    least_squares::fit(parameters, |values| match <&[f64; 3]>::try_from(values) {
-        Ok(values) => x
-            .iter()
-            .zip(y)
-            .map(|(&x, y)| get_exponential_decay(x, values) - y)
-            .collect(),
-        Err(_) => vec![f64::NAN; y.len()],
+    least_squares::fit(parameters, |values| {
+        get_residuals(x, y, values, get_exponential_decay)
     })
 }
 
@@ -92,6 +83,10 @@ pub fn guess_power_decay(
     ])
 }
 
+/// The best decay per step fitted from several first guesses of `p`: `p`, and others taken from the steps.
+///
+/// The arguments are [`guess_power_decay`]'s. Fails only if no guess gives a finite fit, with the last
+/// guess's failure.
 pub fn fit_power_decay_from(
     m: &[f64],
     y: &[f64],
@@ -142,12 +137,7 @@ fn get_guesses_of_p(m: &[f64], p: f64) -> Vec<f64> {
 /// A decay per step fitted to `y` from `parameters`, in the order of [`POWER_DECAY`].
 pub fn fit_power_decay(m: &[f64], y: &[f64], parameters: &[Parameter]) -> Result<Fitted, Error> {
     check(m, y, POWER_DECAY.len())?;
-    least_squares::fit(parameters, |values| match <&[f64; 3]>::try_from(values) {
-        Ok(values) => m
-            .iter()
-            .zip(y)
-            .map(|(&m, y)| get_power_decay(m, values) - y)
-            .collect(),
-        Err(_) => vec![f64::NAN; y.len()],
+    least_squares::fit(parameters, |values| {
+        get_residuals(m, y, values, get_power_decay)
     })
 }

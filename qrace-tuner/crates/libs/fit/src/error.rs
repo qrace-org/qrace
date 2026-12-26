@@ -10,6 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+//! The crate's one error type.
+
 use std::fmt;
 
 /// What went wrong, so a caller can act on it without reading the message.
@@ -24,6 +26,7 @@ pub enum ErrorKind {
     NotConverged,
 }
 
+/// Why something failed: its kind, to act on, and its message, to show.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     pub kind: ErrorKind,
@@ -31,6 +34,7 @@ pub struct Error {
 }
 
 impl Error {
+    /// An error of `kind` that says `message`.
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
@@ -38,12 +42,14 @@ impl Error {
         }
     }
 
+    /// An error of the kind [`ErrorKind::InvalidInput`].
     pub fn invalid_input(message: impl Into<String>) -> Self {
         Self::new(ErrorKind::InvalidInput, message)
     }
 }
 
 impl fmt::Display for Error {
+    /// The message alone.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.message)
     }

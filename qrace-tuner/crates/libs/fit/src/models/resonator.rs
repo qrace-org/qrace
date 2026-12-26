@@ -37,11 +37,15 @@ use std::f64::consts::FRAC_PI_2;
 
 use num_complex::Complex64;
 
+use super::{get_median, get_range};
 use crate::Error;
 use crate::least_squares::{self, Fit, Fitted, Parameter};
 
 /// The model's parameters, in the order `get_s21` takes them.
 pub const PARAMETERS: [&str; 8] = ["fr", "Ql", "Qe", "A", "theta", "phi_v", "phi_0", "alpha"];
+/// Where `phi_v` and `phi_0` stand in [`PARAMETERS`].
+const PHI_V: usize = 5;
+const PHI_0: usize = 6;
 
 /// The S21 of a hanger (λ/4) resonator at `frequency`: eq. S4 of Bruno et al. (2015), arXiv:1502.04082.
 ///
@@ -65,10 +69,7 @@ pub fn guess(frequencies: &[f64], s21: &[Complex64]) -> Result<Vec<Parameter>, E
     let (f_min, f_max) = get_range(frequencies);
     let fr = frequencies[get_minimum_index(s21)];
     let q_min = 0.1 * fr / (f_max - f_min);
-    let smallest_step = (frequencies.windows(2))
-        .map(|pair| pair[1] - pair[0])
-        .fold(f64::INFINITY, f64::min);
-    let q_max = fr / smallest_step;
+    let q_max = fr / get_smallest_step(frequencies);
     let q = (q_min * q_max).sqrt();
     let (phi_0, phi_v) = guess_phase(frequencies, s21);
     let amplitude = s21.iter().map(|value| value.norm()).sum::<f64>() / s21.len() as f64;
@@ -85,78 +86,18 @@ pub fn guess(frequencies: &[f64], s21: &[Complex64]) -> Result<Vec<Parameter>, E
 }
 
 /// The model fitted to `s21` from its first guess.
-///
-/// `phi_0` is thousands of radians that `phi_v f` takes back, and the two move together so closely that a
-/// fit of them can stop in the flat valley of `alpha` and `theta` short of its floor, by a few percent of
-/// chi-square, where rounding decides. So the fit goes on from there with the phase about the sweep's
-/// middle, `phi_v (f - f_c) + phi_c`, which moves along the valley further; the lower of the two is kept,
-/// the second fitted again as the model is from where it ended, for the errors of `phi_0`.
 pub fn fit(frequencies: &[f64], s21: &[Complex64]) -> Result<Fitted, Error> {
     let parameters = guess(frequencies, s21)?;
-    let residuals = |values: &[f64]| get_residuals(frequencies, s21, values);
-    let direct = least_squares::fit(&parameters, residuals)?;
-    let (f_min, f_max) = get_range(frequencies);
-    let middle = (f_min + f_max) / 2.0;
-    let (phi_v, phi_0) = (5, 6);
-    debug_assert_eq!((PARAMETERS[phi_v], PARAMETERS[phi_0]), ("phi_v", "phi_0"));
-    // The same fit with `phi_0` replaced by the phase at the middle, from where the direct fit ended.
-    let start = move_phase(&parameters, &direct.parameters, middle);
-    let centred = least_squares::fit(&start, |values| {
-        let mut values = values.to_vec();
-        values[phi_0] -= values[phi_v] * middle;
-        residuals(&values)
-    });
-    let Ok(centred) = centred else {
-        return Ok(direct);
-    };
-    if centred.chi_square >= direct.chi_square {
-        return Ok(direct);
-    }
-    let start = move_phase(&parameters, &centred.parameters, -middle);
-    let mut fitted = least_squares::fit(&start, residuals)?;
-    fitted.evaluations += direct.evaluations + centred.evaluations;
-    Ok(fitted)
-}
-
-/// The differences between the model at `values` and `s21`: the real and imaginary part of each point.
-fn get_residuals(frequencies: &[f64], s21: &[Complex64], values: &[f64]) -> Vec<f64> {
-    // The fit gives as many values as there are parameters, as an array of that length.
-    let Ok(values) = <&[f64; 8]>::try_from(values) else {
-        return vec![f64::NAN; 2 * s21.len()];
-    };
-    // The fit's inner loop: `flat_map` turns each point into its two residuals.
-    (frequencies.iter().zip(s21))
-        .flat_map(|(&frequency, measured)| {
-            let difference = get_s21(frequency, values) - measured;
-            [difference.re, difference.im]
-        })
-        .collect()
-}
-
-/// The `parameters` starting at the fitted `values`, `phi_0` moved by `phi_v` times `by`.
-fn move_phase(parameters: &[Parameter], values: &BTreeMap<String, Fit>, by: f64) -> Vec<Parameter> {
-    let get_value = |parameter: &Parameter| match values.get(&parameter.name) {
-        Some(fit) => fit.value,
-        None => parameter.value,
-    };
-    let mut phi_v = 0.0;
-    for parameter in parameters {
-        if parameter.name == "phi_v" {
-            phi_v = get_value(parameter);
+    let direct = least_squares::fit(&parameters, |values| {
+        get_residuals(frequencies, s21, values)
+    })?;
+    match fit_about_middle(frequencies, s21, &parameters, &direct)? {
+        Some(mut fitted) => {
+            fitted.evaluations += direct.evaluations;
+            Ok(fitted)
         }
+        None => Ok(direct),
     }
-    let mut moved = Vec::new();
-    for parameter in parameters {
-        let mut value = get_value(parameter);
-        if parameter.name == "phi_0" {
-            value += phi_v * by;
-        }
-        moved.push(Parameter {
-            value,
-            ..parameter.clone()
-        });
-    }
-    moved
 }
 
 /// The index of the smallest `|s21|`.
@@ -166,6 +107,7 @@ pub fn get_minimum_index(s21: &[Complex64]) -> usize {
         .unwrap_or_default()
 }
 
+/// Checks that the sweep can be fitted: enough finite points, at rising frequencies above zero.
 fn check_sweep(frequencies: &[f64], s21: &[Complex64]) -> Result<(), Error> {
     if frequencies.len() != s21.len() {
         return Err(Error::invalid_input(format!(
@@ -199,12 +141,13 @@ fn check_sweep(frequencies: &[f64], s21: &[Complex64]) -> Result<(), Error> {
     Ok(())
 }
 
-fn get_range(frequencies: &[f64]) -> (f64, f64) {
-    let (mut min, mut max) = (f64::INFINITY, f64::NEG_INFINITY);
-    for &frequency in frequencies {
-        (min, max) = (min.min(frequency), max.max(frequency));
+/// The smallest step between one frequency and the next.
+fn get_smallest_step(frequencies: &[f64]) -> f64 {
+    let mut smallest = f64::INFINITY;
+    for pair in frequencies.windows(2) {
+        smallest = smallest.min(pair[1] - pair[0]);
     }
-    (min, max)
+    smallest
 }
 
 /// The phase's offset and slope, from the median step between phases.
@@ -216,13 +159,63 @@ fn guess_phase(frequencies: &[f64], s21: &[Complex64]) -> (f64, f64) {
     (phi_0, phi_v)
 }
 
-/// numpy's median: the mean of the middle two of an even count.
-fn get_median(mut values: Vec<f64>) -> f64 {
-    values.sort_by(f64::total_cmp);
-    let middle = values.len() / 2;
-    if values.len().is_multiple_of(2) {
-        (values[middle - 1] + values[middle]) / 2.0
-    } else {
-        values[middle]
+/// The differences between the model at `values` and `s21`: the real and imaginary part of each point.
+fn get_residuals(frequencies: &[f64], s21: &[Complex64], values: &[f64]) -> Vec<f64> {
+    let Ok(values) = <&[f64; 8]>::try_from(values) else {
+        return vec![f64::NAN; 2 * s21.len()];
+    };
+    let mut residuals = Vec::with_capacity(2 * s21.len());
+    for (&frequency, measured) in frequencies.iter().zip(s21) {
+        let difference = get_s21(frequency, values) - measured;
+        residuals.push(difference.re);
+        residuals.push(difference.im);
     }
+    residuals
+}
+
+/// The fit taken further from where the `direct` one ended, if that lowers its chi-square.
+///
+/// `phi_0` is thousands of radians that `phi_v f` takes back, and the two move together so closely that a
+/// fit of them can stop in the flat valley of `alpha` and `theta` short of its floor, by a few percent of
+/// chi-square, where rounding decides. So the fit goes on with the phase about the sweep's middle,
+/// `phi_v (f - f_c) + phi_c`, which moves along the valley further, and is then fitted again as the model
+/// is from where that ended, for the errors of `phi_0`.
+fn fit_about_middle(
+    frequencies: &[f64],
+    s21: &[Complex64],
+    parameters: &[Parameter],
+    direct: &Fitted,
+) -> Result<Option<Fitted>, Error> {
+    let (f_min, f_max) = get_range(frequencies);
+    let middle = (f_min + f_max) / 2.0;
+    let start = move_phase(parameters, &direct.parameters, middle);
+    let centred = least_squares::fit(&start, |values| {
+        let mut values = values.to_vec();
+        values[PHI_0] -= values[PHI_V] * middle;
+        get_residuals(frequencies, s21, &values)
+    });
+    let Ok(centred) = centred else {
+        return Ok(None);
+    };
+    if centred.chi_square >= direct.chi_square {
+        return Ok(None);
+    }
+    let start = move_phase(parameters, &centred.parameters, -middle);
+    let mut fitted = least_squares::fit(&start, |values| get_residuals(frequencies, s21, values))?;
+    fitted.evaluations += centred.evaluations;
+    Ok(Some(fitted))
+}
+
+/// The `parameters` starting at the fitted `values`, `phi_0` moved by `phi_v` times `by`.
+fn move_phase(parameters: &[Parameter], values: &BTreeMap<String, Fit>, by: f64) -> Vec<Parameter> {
+    let mut moved = Vec::with_capacity(parameters.len());
+    for parameter in parameters {
+        let mut parameter = parameter.clone();
+        if let Some(fit) = values.get(&parameter.name) {
+            parameter.value = fit.value;
+        }
+        moved.push(parameter);
+    }
+    moved[PHI_0].value += moved[PHI_V].value * by;
+    moved
 }

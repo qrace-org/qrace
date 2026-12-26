@@ -10,6 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+//! Datasets read from and written to folders, and those refused.
+
 use std::fs;
 use std::path::Path;
 

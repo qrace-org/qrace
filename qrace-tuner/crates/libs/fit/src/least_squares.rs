@@ -78,6 +78,7 @@ pub struct Fit {
     pub error: Option<f64>,
 }
 
+/// What a fit found.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fitted {
     /// Each parameter's fit, a fixed one with no error.
@@ -104,8 +105,80 @@ pub fn fit(
     get_fitted(&problem, evaluations)
 }
 
-/// That there are more residuals than varying parameters, each finite.
-fn check_start<F: Fn(&[f64]) -> Vec<f64>>(start: &Problem<'_, F>) -> Result<(), Error> {
+/// Checks that each parameter is named once and starts between bounds in order.
+fn check_parameters(parameters: &[Parameter]) -> Result<(), Error> {
+    let mut names = BTreeSet::new();
+    for parameter in parameters {
+        let Parameter {
+            name,
+            value,
+            min,
+            max,
+            ..
+        } = parameter;
+        if !names.insert(name) {
+            return Err(Error::invalid_input(format!(
+                "two parameters are named {name}"
+            )));
+        }
+        if !value.is_finite() || min.is_nan() || max.is_nan() || min > max {
+            return Err(Error::invalid_input(format!(
+                "parameter {name} starts at {value} between {min} and {max}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The fit seen from inside: the varying parameters as lmfit's change of variables gives them, unbounded.
+struct Problem<F> {
+    parameters: Vec<Parameter>,
+    residuals: F,
+    /// The indices of the varying parameters.
+    varying: Vec<usize>,
+    internal: DVector<f64>,
+}
+
+/// What the `levenberg_marquardt` crate asks of a problem. `Dyn` says that the numbers of residuals and of
+/// parameters are known only when it runs, and `Owned` that the vectors are the problem's own.
+impl<F: Fn(&[f64]) -> Vec<f64>> LeastSquaresProblem<f64, Dyn, Dyn> for Problem<F> {
+    type ResidualStorage = Owned<f64, Dyn>;
+    type JacobianStorage = Owned<f64, Dyn, Dyn>;
+    type ParameterStorage = Owned<f64, Dyn>;
+
+    /// Moves the problem to `internal`.
+    fn set_params(&mut self, internal: &DVector<f64>) {
+        self.internal.copy_from(internal);
+    }
+
+    /// Where the problem stands.
+    fn params(&self) -> DVector<f64> {
+        self.internal.clone()
+    }
+
+    /// The residuals, or `None`, which stops the minimizer, where one is not finite.
+    fn residuals(&self) -> Option<DVector<f64>> {
+        let residuals = self.get_residuals();
+        if residuals.iter().all(|residual| residual.is_finite()) {
+            Some(residuals)
+        } else {
+            None
+        }
+    }
+
+    /// The Jacobian, or `None`, which stops the minimizer, where a slope is not finite.
+    fn jacobian(&self) -> Option<DMatrix<f64>> {
+        let jacobian = self.get_jacobian();
+        if jacobian.iter().all(|slope| slope.is_finite()) {
+            Some(jacobian)
+        } else {
+            None
+        }
+    }
+}
+
+/// Checks that there are more residuals than varying parameters, each finite.
+fn check_start<F: Fn(&[f64]) -> Vec<f64>>(start: &Problem<F>) -> Result<(), Error> {
     let first = start.get_residuals();
     let varying = start.internal.len();
     if first.len() <= varying {
@@ -124,10 +197,9 @@ fn check_start<F: Fn(&[f64]) -> Vec<f64>>(start: &Problem<'_, F>) -> Result<(), 
 
 /// Minimises from the start, then again from where it stopped while the chi-square falls: the problem where it
 /// ended, and how many times the residuals were evaluated.
-// `F` is the type of the residuals' closure, which the compiler makes one of this function for.
-fn minimise<F: Fn(&[f64]) -> Vec<f64>>(
-    start: Problem<'_, F>,
-) -> Result<(Problem<'_, F>, usize), Error> {
+// `F` is the type of the residuals' closure: each closure has a type of its own, so the functions that take
+// one are generic over it.
+fn minimise<F: Fn(&[f64]) -> Vec<f64>>(start: Problem<F>) -> Result<(Problem<F>, usize), Error> {
     let budget = EVALUATIONS_PER_PARAMETER * (start.internal.len() + 1);
     let minimizer = LevenbergMarquardt::new()
         .with_xtol(TOLERANCE)
@@ -157,43 +229,9 @@ fn minimise<F: Fn(&[f64]) -> Vec<f64>>(
     Ok((problem, evaluations))
 }
 
-fn check_parameters(parameters: &[Parameter]) -> Result<(), Error> {
-    let mut names = BTreeSet::new();
-    for parameter in parameters {
-        let Parameter {
-            name,
-            value,
-            min,
-            max,
-            ..
-        } = parameter;
-        if !names.insert(name) {
-            return Err(Error::invalid_input(format!(
-                "two parameters are named {name}"
-            )));
-        }
-        if !value.is_finite() || min.is_nan() || max.is_nan() || min > max {
-            return Err(Error::invalid_input(format!(
-                "parameter {name} starts at {value} between {min} and {max}"
-            )));
-        }
-    }
-    Ok(())
-}
-
-/// The fit seen from inside: the varying parameters as lmfit's change of variables gives them, unbounded.
-// `'a`: the parameters and the residuals' closure are borrowed from `fit`'s caller while the fit runs. `F` is
-// the closure's own type: each closure has one, so the struct is generic over it.
-struct Problem<'a, F> {
-    parameters: &'a [Parameter],
-    residuals: &'a F,
-    /// The indices of the varying parameters.
-    varying: Vec<usize>,
-    internal: DVector<f64>,
-}
-
-impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
-    fn new(parameters: &'a [Parameter], residuals: &'a F) -> Self {
+impl<F: Fn(&[f64]) -> Vec<f64>> Problem<F> {
+    /// The problem at its first guess.
+    fn new(parameters: &[Parameter], residuals: F) -> Self {
         let varying: Vec<usize> = (0..parameters.len())
             .filter(|&index| is_varying(&parameters[index]))
             .collect();
@@ -202,13 +240,14 @@ impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
             .map(|&index| to_internal(&parameters[index], get_start(&parameters[index])))
             .collect::<Vec<_>>();
         Self {
-            parameters,
+            parameters: parameters.to_vec(),
             residuals,
             varying,
             internal: DVector::from_vec(internal),
         }
     }
 
+    /// Every parameter's value at `internal`, a fixed one's kept within its bounds.
     fn get_values(&self, internal: &DVector<f64>) -> Vec<f64> {
         let mut values: Vec<f64> = (self.parameters.iter())
             .map(|parameter| parameter.value.clamp(parameter.min, parameter.max))
@@ -219,10 +258,12 @@ impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
         values
     }
 
+    /// The residuals at `internal`.
     fn get_residuals_at(&self, internal: &DVector<f64>) -> DVector<f64> {
         DVector::from_vec((self.residuals)(&self.get_values(internal)))
     }
 
+    /// The residuals where the problem stands.
     fn get_residuals(&self) -> DVector<f64> {
         self.get_residuals_at(&self.internal)
     }
@@ -251,9 +292,10 @@ impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
         let mut jacobian = DMatrix::zeros(residuals.len(), self.varying.len());
         for (column, &index) in self.varying.iter().enumerate() {
             let Parameter { min, max, .. } = self.parameters[index];
-            let half_range = match min.is_finite() && max.is_finite() {
-                true => (max - min) / 2.0,
-                false => 0.0,
+            let half_range = if min.is_finite() && max.is_finite() {
+                (max - min) / 2.0
+            } else {
+                0.0
             };
             let mut delta = get_step(values[index].abs().max(half_range));
             if values[index] + delta > max {
@@ -268,30 +310,7 @@ impl<'a, F: Fn(&[f64]) -> Vec<f64>> Problem<'a, F> {
     }
 }
 
-/// What the `levenberg_marquardt` crate asks of a problem. `Dyn` says that the numbers of residuals and of
-/// parameters are known only when it runs, and `Owned` that the vectors are the problem's own.
-impl<F: Fn(&[f64]) -> Vec<f64>> LeastSquaresProblem<f64, Dyn, Dyn> for Problem<'_, F> {
-    type ResidualStorage = Owned<f64, Dyn>;
-    type JacobianStorage = Owned<f64, Dyn, Dyn>;
-    type ParameterStorage = Owned<f64, Dyn>;
-
-    fn set_params(&mut self, internal: &DVector<f64>) {
-        self.internal.copy_from(internal);
-    }
-
-    fn params(&self) -> DVector<f64> {
-        self.internal.clone()
-    }
-
-    fn residuals(&self) -> Option<DVector<f64>> {
-        Some(self.get_residuals()).filter(|residuals| residuals.iter().all(|r| r.is_finite()))
-    }
-
-    fn jacobian(&self) -> Option<DMatrix<f64>> {
-        Some(self.get_jacobian()).filter(|jacobian| jacobian.iter().all(|d| d.is_finite()))
-    }
-}
-
+/// Whether the fit moves the parameter: it is set to, and its bounds leave room.
 fn is_varying(parameter: &Parameter) -> bool {
     parameter.vary && parameter.min < parameter.max
 }
@@ -327,6 +346,7 @@ fn to_internal(parameter: &Parameter, value: f64) -> f64 {
     }
 }
 
+/// The inverse of [`to_internal`].
 fn from_internal(parameter: &Parameter, internal: f64) -> f64 {
     let Parameter { min, max, .. } = *parameter;
     match (min.is_finite(), max.is_finite()) {
@@ -347,8 +367,9 @@ fn get_step(scale: f64) -> f64 {
     }
 }
 
+/// What the fit found where the problem ended.
 fn get_fitted<F: Fn(&[f64]) -> Vec<f64>>(
-    problem: &Problem<'_, F>,
+    problem: &Problem<F>,
     evaluations: usize,
 ) -> Result<Fitted, Error> {
     let values = problem.get_values(&problem.internal);
@@ -367,17 +388,7 @@ fn get_fitted<F: Fn(&[f64]) -> Vec<f64>>(
     let degrees_of_freedom = residuals.len().saturating_sub(problem.varying.len()).max(1);
     let reduced_chi_square = chi_square / degrees_of_freedom as f64;
     let errors = get_errors(problem, reduced_chi_square);
-    let mut parameters = BTreeMap::new();
-    for (index, parameter) in problem.parameters.iter().enumerate() {
-        // Only a varying parameter has an error.
-        let mut error = None;
-        let position = (problem.varying.iter()).position(|&varying| varying == index);
-        if let (Some(position), Some(errors)) = (position, &errors) {
-            error = Some(errors[position]);
-        }
-        let value = values[index];
-        parameters.insert(parameter.name.clone(), Fit { value, error });
-    }
+    let parameters = get_parameter_fits(problem, &values, errors);
     Ok(Fitted {
         parameters,
         chi_square,
@@ -386,12 +397,43 @@ fn get_fitted<F: Fn(&[f64]) -> Vec<f64>>(
     })
 }
 
+/// Each parameter's value and, for a varying one, its error.
+fn get_parameter_fits<F>(
+    problem: &Problem<F>,
+    values: &[f64],
+    errors: Option<Vec<f64>>,
+) -> BTreeMap<String, Fit> {
+    let mut fits = BTreeMap::new();
+    for (index, parameter) in problem.parameters.iter().enumerate() {
+        let mut error = None;
+        let position = (problem.varying.iter()).position(|&varying| varying == index);
+        if let (Some(position), Some(errors)) = (position, &errors) {
+            error = Some(errors[position]);
+        }
+        let value = values[index];
+        fits.insert(parameter.name.clone(), Fit { value, error });
+    }
+    fits
+}
+
 /// Each varying parameter's standard error, or `None` where the covariance is singular.
 fn get_errors<F: Fn(&[f64]) -> Vec<f64>>(
-    problem: &Problem<'_, F>,
+    problem: &Problem<F>,
     reduced_chi_square: f64,
 ) -> Option<Vec<f64>> {
-    let mut jacobian = problem.get_external_jacobian();
+    let covariance = invert_normal_matrix(problem.get_external_jacobian())?;
+    let errors: Vec<f64> = (0..covariance.nrows())
+        .map(|position| (covariance[(position, position)] * reduced_chi_square).sqrt())
+        .collect();
+    if errors.iter().all(|error| error.is_finite()) {
+        Some(errors)
+    } else {
+        None
+    }
+}
+
+/// The inverse of `JᵀJ` for the Jacobian `J`, or `None` where it has none.
+fn invert_normal_matrix(mut jacobian: DMatrix<f64>) -> Option<DMatrix<f64>> {
     // Each column scaled to unit length, and the inverse scaled back: the same covariance, but one that
     // parameters of very different scales, such as a phase's slope and offset over a frequency in GHz, do
     // not leave to the rounding.
@@ -404,19 +446,13 @@ fn get_errors<F: Fn(&[f64]) -> Vec<f64>>(
     for (mut column, norm) in jacobian.column_iter_mut().zip(&norms) {
         column /= *norm;
     }
-    let mut covariance = (jacobian.transpose() * &jacobian).try_inverse()?;
+    let mut inverse = (jacobian.transpose() * &jacobian).try_inverse()?;
     for row in 0..norms.len() {
         for column in 0..norms.len() {
-            covariance[(row, column)] /= norms[row] * norms[column];
+            inverse[(row, column)] /= norms[row] * norms[column];
         }
     }
-    let errors: Vec<f64> = (0..norms.len())
-        .map(|position| (covariance[(position, position)] * reduced_chi_square).sqrt())
-        .collect();
-    errors
-        .iter()
-        .all(|error| error.is_finite())
-        .then_some(errors)
+    Some(inverse)
 }
 
 #[cfg(test)]

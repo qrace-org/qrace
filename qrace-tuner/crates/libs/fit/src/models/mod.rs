@@ -46,3 +46,42 @@ pub(crate) fn check(x: &[f64], y: &[f64], parameters: usize) -> Result<(), Error
     }
     Ok(())
 }
+
+/// The smallest and the largest of `values`.
+pub(crate) fn get_range(values: &[f64]) -> (f64, f64) {
+    let (mut min, mut max) = (f64::INFINITY, f64::NEG_INFINITY);
+    for &value in values {
+        (min, max) = (min.min(value), max.max(value));
+    }
+    (min, max)
+}
+
+/// numpy's median: the mean of the middle two of an even count.
+pub(crate) fn get_median(mut values: Vec<f64>) -> f64 {
+    values.sort_by(f64::total_cmp);
+    let middle = values.len() / 2;
+    if values.len().is_multiple_of(2) {
+        (values[middle - 1] + values[middle]) / 2.0
+    } else {
+        values[middle]
+    }
+}
+
+/// The differences between `model` at `values` and `y`, one for each point of `x`.
+///
+/// `values` are the model's `N` parameters; of any other number, every difference is NaN.
+// `const N: usize`: the number of parameters is part of the model's type, so one function serves them all.
+pub(crate) fn get_residuals<const N: usize>(
+    x: &[f64],
+    y: &[f64],
+    values: &[f64],
+    model: fn(f64, &[f64; N]) -> f64,
+) -> Vec<f64> {
+    let Ok(values) = <&[f64; N]>::try_from(values) else {
+        return vec![f64::NAN; y.len()];
+    };
+    x.iter()
+        .zip(y)
+        .map(|(&x, y)| model(x, values) - y)
+        .collect()
+}
