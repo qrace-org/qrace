@@ -374,5 +374,19 @@
   {
     "name": "amplitudes that are no state",
     "algorithm": {"name": "prepare_state", "amplitudes": [[1.0, 0.0], [1.0, 0.0]]}
+  },
+  {
+    "name": "a gradient, in the order of the parameters and not of their names",
+    "qasm": "input float beta; input float alpha; qubit[2] q; rx(beta) q[0]; ry(2 * alpha) q[1]; cx q[0], q[1]; rz(alpha + beta) q[1];",
+    "values": {"alpha": 0.3, "beta": 0.7},
+    "observable": [["ZZ", 1.0], ["XY", 0.5], ["XI", 0.25]],
+    "has_gradient": true
+  },
+  {
+    "name": "a gradient of a circuit that goes on after it measures",
+    "qasm": "input float theta; qubit q; bit c; rx(theta) q; c = measure q; h q;",
+    "values": {"theta": 0.5},
+    "observable": [["Z", 1.0]],
+    "has_gradient": true
   }
 ]

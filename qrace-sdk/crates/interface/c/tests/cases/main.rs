@@ -23,7 +23,7 @@ use alqontrol::{
     Complex64, Counts, DrawOptions, Entanglement, Error, ErrorKind, HistogramOptions, NoiseModel,
     QuantumCircuit, Register, Relaxation, Result, SimulationOptions, SparsePauliOp, SvgOptions,
     Target, Theme, TranspileOptions, adder, convert_qasm2, draw, draw_histogram_svg, draw_svg,
-    efficient_su2, format_qasm, get_counts_of_shots, get_expectation_value_of_counts,
+    efficient_su2, format_qasm, get_counts_of_shots, get_expectation_value_of_counts, get_gradient,
     get_statevector, grover_operator, grover_oracle, multiplier, optimal_num_iterations,
     phase_estimation, prepare_state, qaoa_ansatz, qft, real_amplitudes, simulate, transpile,
 };
@@ -105,8 +105,13 @@ fn get_outcome(case: &Case) -> Result<Map<String, Value>> {
     change_copy(&circuit, case, &mut outcome)?;
     combine_circuit(&circuit, case, &mut outcome)?;
     describe_circuit(&circuit, &mut outcome);
+    if case.has_gradient {
+        let observable = get_observable(&case.observable)?;
+        let gradient = get_gradient(&circuit, &list_values(case), &observable)?;
+        insert(&mut outcome, "gradient", json!(gradient));
+    }
 
-    let circuit = assign_values(&circuit, case)?;
+    let circuit = circuit.assign_parameters(&list_values(case))?;
     draw_circuit(&circuit, case, &mut outcome)?;
     measure_size(&circuit, &mut outcome)?;
     if let Some(run) = &case.run {
@@ -297,12 +302,12 @@ fn describe_registers(registers: &[Register]) -> Value {
     Value::Array(described)
 }
 
-fn assign_values(circuit: &QuantumCircuit, case: &Case) -> Result<QuantumCircuit> {
+fn list_values(case: &Case) -> Vec<(&str, f64)> {
     let mut values = Vec::new();
     for (name, value) in &case.values {
         values.push((name.as_str(), *value));
     }
-    circuit.assign_parameters(&values)
+    values
 }
 
 fn draw_circuit(

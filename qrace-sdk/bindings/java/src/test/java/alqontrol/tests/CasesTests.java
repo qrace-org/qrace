@@ -136,6 +136,11 @@ class CasesTests {
                 outcome.put("combinations", combine(unassigned, testCase.combinations()));
             }
             addCircuit(outcome, unassigned);
+            if (testCase.hasGradient()) {
+                try (SparsePauliOp observable = getObservable(testCase.observable())) {
+                    outcome.put("gradient", Simulator.getGradient(unassigned, testCase.values(), observable));
+                }
+            }
             try (QuantumCircuit circuit = unassigned.assignParameters(testCase.values())) {
                 addWhatACircuitGives(outcome, circuit, testCase);
             }

@@ -66,6 +66,9 @@ pub struct Case {
     pub histogram: Chart,
     #[serde(default)]
     pub has_state: bool,
+    /// Whether the gradient of the observable is asked for, at `values`.
+    #[serde(default)]
+    pub has_gradient: bool,
     #[serde(default)]
     pub observable: Vec<(String, f64)>,
 }

@@ -122,6 +122,11 @@ public class CasesTests
                 .ToList();
         }
         AddCircuit(outcome, unassigned);
+        if (testCase.HasGradient)
+        {
+            using var observable = GetObservable(testCase.Observable!);
+            outcome["gradient"] = Simulator.GetGradient(unassigned, testCase.Values, observable);
+        }
         using var circuit = unassigned.AssignParameters(testCase.Values);
         outcome["text"] = circuit.Draw();
         outcome["svg"] = circuit.DrawSvg();

@@ -87,6 +87,7 @@ public final class Cases {
         List<List<JsonNode>> counts,
         Drawing histogram,
         boolean hasState,
+        boolean hasGradient,
         List<List<JsonNode>> observable) {
         public Case {
             circuit = Objects.requireNonNullElse(circuit, new Size(0, 0));

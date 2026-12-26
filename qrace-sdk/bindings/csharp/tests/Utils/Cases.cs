@@ -80,6 +80,8 @@ internal sealed record Case
 
     public bool HasState { get; init; }
 
+    public bool HasGradient { get; init; }
+
     public JsonElement[][]? Observable { get; init; }
 }
 

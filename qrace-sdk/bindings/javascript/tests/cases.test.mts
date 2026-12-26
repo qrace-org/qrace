@@ -31,6 +31,7 @@ import {
   formatQasm,
   getCountsOfShots,
   getExpectationValueOfCounts,
+  getGradient,
   getStatevector,
   groverOperator,
   groverOracle,
@@ -116,6 +117,7 @@ async function getOutcome(testCase: Case): Promise<Outcome> {
     ...(testCase.calls_on_copy && changeCopy(unassigned, testCase.calls_on_copy)),
     ...(testCase.combinations && combineCircuit(unassigned, testCase.combinations)),
     ...describeCircuit(unassigned),
+    ...(testCase.has_gradient && (await describeGradient(unassigned, testCase))),
     ...drawCircuit(circuit, testCase),
     ...measureSize(circuit),
     ...(testCase.run && (await runCircuit(circuit, testCase.run, testCase))),
@@ -262,6 +264,12 @@ function describeCircuit(circuit: QuantumCircuit): Outcome {
 
 function describeRegisters(registers: Register[]): [string, number][] {
   return registers.map(({ name, size }) => [name, size]);
+}
+
+async function describeGradient(circuit: QuantumCircuit, testCase: Case): Promise<Outcome> {
+  const observable = SparsePauliOp.fromList(testCase.observable!);
+  const gradient = await getGradient(circuit, testCase.values!, observable);
+  return { gradient: [...gradient] };
 }
 
 function drawCircuit(circuit: QuantumCircuit, { drawings = [] }: Case): Outcome {
