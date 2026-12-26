@@ -17,31 +17,65 @@ use crate::abi::{Pass, ValueType};
 use crate::error::{Error, Result};
 use crate::languages::names::{split_words, to_camel_case};
 
-/// The words Java keeps for itself, and the locals the generated code has, that a parameter
-/// of the ABI may be named.
-const TAKEN_NAMES: [&str; 22] = [
+/// The words Java keeps for itself, and the locals the generated code has, any of which a
+/// parameter of the ABI may be named.
+const TAKEN_NAMES: [&str; 56] = [
+    "abstract",
     "arena",
+    "assert",
     "boolean",
+    "break",
     "byte",
     "case",
+    "catch",
     "char",
     "class",
     "const",
+    "continue",
     "default",
+    "do",
     "double",
+    "else",
+    "enum",
+    "extends",
+    "false",
     "final",
+    "finally",
     "float",
+    "for",
+    "goto",
     "i",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
     "int",
     "interface",
     "long",
     "native",
     "new",
+    "null",
     "package",
+    "private",
+    "protected",
+    "public",
+    "return",
     "short",
     "static",
+    "strictfp",
+    "super",
     "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "true",
+    "try",
     "uses",
+    "void",
+    "volatile",
+    "while",
 ];
 
 /// The type a value has where it is passed to C by value, or returned by it.

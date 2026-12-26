@@ -17,24 +17,57 @@ use crate::abi::{Abi, Pass, ValueType};
 use crate::error::{Error, Result};
 use crate::languages::names::{split_words, to_camel_case, to_upper_snake_case};
 
-/// The words JavaScript keeps for itself that a parameter of the ABI may be named.
-const KEYWORDS: [&str; 16] = [
+/// The words JavaScript keeps for itself in a module, any of which a parameter of the ABI
+/// may be named.
+const KEYWORDS: [&str; 48] = [
     "arguments",
+    "await",
+    "break",
     "case",
+    "catch",
     "class",
     "const",
+    "continue",
+    "debugger",
     "default",
     "delete",
+    "do",
+    "else",
     "enum",
+    "eval",
     "export",
+    "extends",
+    "false",
+    "finally",
+    "for",
     "function",
+    "if",
+    "implements",
     "import",
     "in",
+    "instanceof",
+    "interface",
+    "let",
     "new",
+    "null",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "static",
+    "super",
     "switch",
+    "this",
+    "throw",
+    "true",
+    "try",
+    "typeof",
     "var",
     "void",
+    "while",
     "with",
+    "yield",
 ];
 
 /// What marks the reading of something the library wrote.
