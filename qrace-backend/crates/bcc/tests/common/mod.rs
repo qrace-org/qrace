@@ -48,6 +48,7 @@ pub const DEVICES: [(&str, &str, &str); 3] = [
     ("sim_2q", "backend_config.simq2.toml", "sim_2q.seed.toml"),
 ];
 
+/// What the API answered, read whole
 pub struct Response {
     pub status: StatusCode,
     pub headers: HeaderMap,
@@ -55,14 +56,17 @@ pub struct Response {
 }
 
 impl Response {
+    /// The body as JSON, or null where it is none
     pub fn json(&self) -> Value {
         serde_json::from_slice(&self.body).unwrap_or(Value::Null)
     }
 
+    /// The body's `detail`, as errors carry
     pub fn detail(&self) -> Value {
         self.json()["detail"].clone()
     }
 
+    /// The header of the name, empty where there is none
     pub fn header(&self, name: &str) -> &str {
         self.headers
             .get(name)
@@ -85,14 +89,17 @@ pub struct Mss {
     pub timestamp: String,
 }
 
+/// The time now, in seconds since 1970
 pub fn now_seconds() -> f64 {
     Utc::now().timestamp_micros() as f64 / 1e6
 }
 
+/// A new id of a job or a request
 pub fn uuid4() -> String {
     uuid::Uuid::new_v4().to_string()
 }
 
+/// A request of MSS's, signed for the user
 pub fn mss_user(user_id: &str) -> Mss {
     Mss {
         user_id: user_id.to_owned(),
@@ -102,6 +109,7 @@ pub fn mss_user(user_id: &str) -> Mss {
     }
 }
 
+/// A request of MSS's, signed as an admin
 pub fn mss_admin() -> Mss {
     Mss {
         is_admin: Some("True".to_owned()),
@@ -110,12 +118,14 @@ pub fn mss_admin() -> Mss {
 }
 
 impl Mss {
+    /// MSS's signature of the message
     pub fn sign(message: &str) -> String {
         private_key("mss_private_key.pem")
             .sign(message.as_bytes())
             .expect("a signature")
     }
 
+    /// The headers of the request of the method and path
     pub fn headers(&self, method: &str, path: &str) -> Vec<(String, String)> {
         let path = path.split('?').next().unwrap_or_default();
         let admin = self.is_admin.clone().unwrap_or_default();
@@ -136,6 +146,7 @@ impl Mss {
     }
 }
 
+/// The API of the test devices, with its mock MSS, its database and its folder
 pub struct TestApi {
     pub router: Router,
     pub mss: MockMss,
@@ -230,10 +241,12 @@ pub fn settings(
 }
 
 impl TestApi {
+    /// The API, speaking for the first device
     pub async fn start() -> Self {
         Self::of(0).await
     }
 
+    /// The API, speaking for the device of the index
     pub async fn of(device: usize) -> Self {
         Self::with(device, |_| Vec::new()).await
     }
@@ -266,6 +279,7 @@ impl TestApi {
         }
     }
 
+    /// Sends a request and reads the whole answer
     pub async fn send(
         &self,
         method: &str,
@@ -298,6 +312,7 @@ impl TestApi {
         }
     }
 
+    /// Sends a request that nobody signed
     pub async fn anonymous(&self, method: &str, path: &str) -> Response {
         self.send(method, path, &[], Body::empty()).await
     }
@@ -308,20 +323,24 @@ impl TestApi {
             .await
     }
 
+    /// A GET signed for the user
     pub async fn get(&self, path: &str, user_id: &str) -> Response {
         self.mss("GET", path, &mss_user(user_id)).await
     }
 
+    /// A request signed as an admin of MSS
     pub async fn admin(&self, method: &str, path: &str) -> Response {
         self.mss(method, path, &mss_admin()).await
     }
 
+    /// A POST of the JSON body
     pub async fn json(&self, path: &str, from: &Mss, body: &Value) -> Response {
         let mut headers = from.headers("POST", path);
         headers.push(("content-type".to_owned(), "application/json".to_owned()));
         self.send("POST", path, &headers, body.to_string()).await
     }
 
+    /// Creates a user, as an admin does
     pub async fn create_user(&self, id: &str, name: &str, email: &str) -> Response {
         let body = json!({"id": id, "name": name, "email": email});
         self.json("/users", &mss_admin(), &body).await
@@ -344,6 +363,7 @@ impl TestApi {
             .await
     }
 
+    /// Books the device for the user
     pub async fn book_at(
         &self,
         user_id: &str,
@@ -377,16 +397,19 @@ impl TestApi {
         booking.id
     }
 
+    /// The device's bookings in the database
     pub async fn stored_bookings(&self) -> Vec<Booking> {
         bcc_bookings::list(&self.db, &self.device, &Default::default())
             .await
             .expect("bookings")
     }
 
+    /// The device's jobs
     pub fn jobs(&self) -> JobsStore {
         JobsStore::new(self.db.clone(), &self.device)
     }
 
+    /// Writes a job of the user and status to the database
     pub async fn insert_job(&self, user_id: &str, status: JobStatus) -> Job {
         let job = Job {
             job_id: uuid4(),
@@ -408,10 +431,12 @@ impl TestApi {
         job
     }
 
+    /// The user of the id, if there is one
     pub async fn user(&self, id: &str) -> Option<User> {
         bcc_access::users::get(&self.db, id).await.expect("a query")
     }
 
+    /// Switches the device off
     pub async fn switch_off(&self) {
         let response = self.admin("POST", "/switch/off").await;
         assert_eq!(response.status, 200, "{}", response.json());
@@ -430,6 +455,7 @@ impl TestApi {
         decrypt_token(response.json()["access_token"].as_str().unwrap_or_default())
     }
 
+    /// Uploads the job file with the job's token
     pub async fn upload(&self, token: &str, content: &str, query: &str) -> Response {
         let body = format!(
             "--b\r\ncontent-disposition: form-data; name=\"upload_file\"; \
@@ -476,6 +502,7 @@ pub async fn publish(db: &Db, settings: &bcc_config::DeviceSettings) {
         .expect("a row");
 }
 
+/// The token that MSS reads of the encrypted one
 pub fn decrypt_token(access_token: &str) -> String {
     let encrypted = base64::engine::general_purpose::STANDARD
         .decode(access_token)
@@ -486,6 +513,7 @@ pub fn decrypt_token(access_token: &str) -> String {
     String::from_utf8(token).expect("a JWT")
 }
 
+/// A job file of one small circuit
 pub fn job_file(job_id: &str) -> String {
     json!({"job_id": job_id, "params": {
         "circuits": [{"name": "c", "qasm": "OPENQASM 3.0;"}], "shots": 10
@@ -493,6 +521,7 @@ pub fn job_file(job_id: &str) -> String {
     .to_string()
 }
 
+/// A time span of the seconds
 pub fn seconds(seconds: f64) -> TimeDelta {
     TimeDelta::microseconds((seconds * 1e6) as i64)
 }

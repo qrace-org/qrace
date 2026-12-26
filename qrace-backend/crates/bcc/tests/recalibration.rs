@@ -23,22 +23,26 @@ use common::*;
 use serde_json::{Value, json};
 use workers::*;
 
+/// What an admin is told of the full recalibration
 async fn info(api: &TestApi) -> Value {
     let response = api.admin("GET", "/recalibration/info").await;
     assert_eq!(response.status, 200);
     response.json()
 }
 
+/// Schedules the full recalibration, as an admin does
 async fn init(api: &TestApi, query: &str) -> Response {
     api.admin("POST", &format!("/recalibration/init{query}"))
         .await
 }
 
+/// When the next recalibration is due
 fn due_at(info: &Value) -> DateTime<Utc> {
     let text = info["next_job_enqueued_at"].as_str().expect("a time");
     text.parse().expect("a time")
 }
 
+/// The time as a query writes it
 fn query_time(time: DateTime<Utc>) -> String {
     time.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()
 }
@@ -166,6 +170,7 @@ async fn recalibrating() -> (TestApi, TestWorker) {
     (api, worker)
 }
 
+/// The calibrations MSS was sent after recalibrations
 fn recalibrated(api: &TestApi) -> Vec<Value> {
     api.mss
         .sent_events()

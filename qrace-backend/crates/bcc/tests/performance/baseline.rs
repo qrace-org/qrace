@@ -41,6 +41,7 @@ pub fn medians(runs: &[Measures]) -> Measures {
         .collect()
 }
 
+/// The measures of a baseline file
 pub fn read(file: &Path) -> Measures {
     let text = std::fs::read_to_string(file)
         .unwrap_or_else(|error| panic!("{}: {error}; record one first", file.display()));
@@ -51,6 +52,7 @@ pub fn read(file: &Path) -> Measures {
         .collect()
 }
 
+/// Writes the measures as a baseline file
 pub fn write(file: &Path, measures: &Measures) {
     let mut text = String::from("measure,value\n");
     for (name, value) in measures {

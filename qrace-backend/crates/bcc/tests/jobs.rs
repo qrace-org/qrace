@@ -20,6 +20,7 @@ use common::*;
 use serde_json::{Value, json};
 use workers::*;
 
+/// The headers of a request that carries the job's token
 fn bearer(token: &str) -> Vec<(String, String)> {
     vec![
         ("authorization".to_owned(), format!("Bearer {token}")),
@@ -27,18 +28,21 @@ fn bearer(token: &str) -> Vec<(String, String)> {
     ]
 }
 
+/// Cancels the job with its token
 async fn cancel_with_token(api: &TestApi, job_id: &str, token: &str, body: Value) -> Response {
     let path = format!("/jobs/{job_id}/cancel");
     api.send("POST", &path, &bearer(token), body.to_string())
         .await
 }
 
+/// Cancels the job as MSS's request, for the reason
 async fn cancel_as(api: &TestApi, job_id: &str, from: &Mss, reason: &str) -> Response {
     let body = json!({"reason": reason});
     api.json(&format!("/jobs/{job_id}/cancel"), from, &body)
         .await
 }
 
+/// A request of MSS's, signed for the user as an admin
 fn admin_of(user_id: &str) -> Mss {
     Mss {
         is_admin: Some("True".to_owned()),
@@ -55,6 +59,7 @@ async fn ready() -> (TestApi, String) {
     (api, user)
 }
 
+/// Submits a job of the user's, and gets its id
 async fn submit(api: &TestApi, user: &str) -> String {
     let (job_id, response) = api.submit(user).await;
     assert_eq!(response.status, 200, "{}", response.json());
@@ -324,6 +329,7 @@ async fn jobs_are_listed_a_hundred_at_a_time_unless_asked() {
     assert_eq!(response.json()["limit"], 100);
 }
 
+/// The ids of the jobs of a page
 fn ids(response: &Response) -> Vec<String> {
     response.json()["data"]
         .as_array()
@@ -482,6 +488,7 @@ async fn api_answers_its_health_check_while_a_cancel_waits_on_mss() {
     }
 }
 
+/// Whether the job was asked to wait for the time outside bookings
 async fn is_booking_excluded(api: &TestApi, job_id: &str) -> bool {
     let bcc_db::Db::Sqlite(pool) = &api.db else {
         panic!("the tests run on SQLite");
@@ -648,14 +655,17 @@ async fn submit_all(api: &TestApi, users: &[String], durations: &[f64]) -> Vec<S
     jobs
 }
 
+/// Every job of the device
 async fn stored(api: &TestApi) -> Vec<Job> {
     stored_jobs(&api.jobs()).await
 }
 
+/// The job of the id
 async fn job(api: &TestApi, job_id: &str) -> Job {
     api.jobs().get_one(job_id).await.expect("the job")
 }
 
+/// When the job's execution started
 fn execution_start(job: &Job) -> chrono::DateTime<chrono::Utc> {
     let started = job
         .timestamps
@@ -854,7 +864,8 @@ const FAILURES: [(Failure, &str); 6] = [
     ),
 ];
 
-fn make_fail(worker: &mut TestWorker, failure: Failure) {
+/// Makes the worker fail the way given
+fn set_failure(worker: &mut TestWorker, failure: Failure) {
     use std::sync::Arc;
     let fail: Hook = Arc::new(|_| Err(unexpected()));
     let dawdle: Hook = Arc::new(|_| {
@@ -890,7 +901,7 @@ fn make_fail(worker: &mut TestWorker, failure: Failure) {
 async fn failed_job_is_marked_failed_and_sent_to_mss() {
     for (failure, reason) in FAILURES {
         let (api, mut worker, users) = with_worker(1).await;
-        make_fail(&mut worker, failure);
+        set_failure(&mut worker, failure);
         let job_id = submit_timed(&api, &users[0], 0.2).await;
         worker.run().await;
         let job = job(&api, &job_id).await;
@@ -957,7 +968,7 @@ async fn job_finished_while_mss_is_unreachable_reaches_it_once_back() {
 async fn job_failed_while_mss_is_unreachable_reaches_it_once_back() {
     for (failure, _) in FAILURES {
         let (api, mut worker, users) = with_worker(1).await;
-        make_fail(&mut worker, failure);
+        set_failure(&mut worker, failure);
         let job_id = submit_timed(&api, &users[0], 0.2).await;
         api.mss.set_unreachable(true).await;
         worker.run().await;
@@ -1009,6 +1020,7 @@ fn cancels(api: &TestApi) -> impl Fn(&str) + Send + Sync + 'static {
     }
 }
 
+/// A hook that deletes the job while the worker has it
 fn deletes(api: &TestApi) -> impl Fn(&str) + Send + Sync + 'static {
     let jobs = api.jobs();
     let runtime = tokio::runtime::Handle::current();
@@ -1124,7 +1136,7 @@ async fn job_deleted_before_a_sweep_fails_it_leaves_the_worker_running() {
 async fn job_timed_out_in_execution_is_failed_once() {
     let (api, mut worker, users) = with_worker(1).await;
     submit_timed(&api, &users[0], 0.2).await;
-    make_fail(&mut worker, Failure::ExecutionTimeout);
+    set_failure(&mut worker, Failure::ExecutionTimeout);
     worker.run().await;
     let failures: Vec<Value> = job_updates(&api)
         .into_iter()
@@ -1190,6 +1202,7 @@ async fn job_whose_worker_died_fails_after_its_time_limit() {
     }
 }
 
+/// The job's uploaded file and its log file
 fn job_files(worker: &TestWorker, job_id: &str) -> [std::path::PathBuf; 2] {
     let settings = worker.device().settings;
     [
@@ -1200,6 +1213,7 @@ fn job_files(worker: &TestWorker, job_id: &str) -> [std::path::PathBuf; 2] {
 
 /// The folders under the executor's data, at any depth, that hold files
 fn experiment_folders(worker: &TestWorker) -> std::collections::BTreeSet<std::path::PathBuf> {
+    /// Adds every file under the folder
     fn walk(folder: &std::path::Path, found: &mut std::collections::BTreeSet<std::path::PathBuf>) {
         let Ok(entries) = std::fs::read_dir(folder) else {
             return;

@@ -17,6 +17,7 @@ mod common;
 use common::*;
 use serde_json::json;
 
+/// The header that carries the job's token
 fn bearer(token: &str) -> [(String, String); 1] {
     [("authorization".to_owned(), format!("Bearer {token}"))]
 }

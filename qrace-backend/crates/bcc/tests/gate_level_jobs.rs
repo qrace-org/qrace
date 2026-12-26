@@ -45,10 +45,12 @@ async fn send(api: &TestApi, params: Value, is_pulse_allowed: bool) -> Response 
     api.upload(&token, &job, "").await
 }
 
+/// The params of a job of the circuits, discriminated
 fn params(circuits: &[Value]) -> Value {
     json!({"circuits": circuits, "shots": 20, "meas_level": 2, "meas_return": "single"})
 }
 
+/// Asserts that the device keeps no job
 async fn assert_nothing_stored(api: &TestApi) {
     assert!(
         api.jobs()
@@ -59,6 +61,7 @@ async fn assert_nothing_stored(api: &TestApi) {
     );
 }
 
+/// The answer to a circuit that is refused
 fn refusal(message: &str, index: usize, line: Option<u32>, column: Option<u32>) -> Value {
     json!({"detail": {
         "message": message, "circuit_index": index, "line": line, "column": column
@@ -387,12 +390,14 @@ fn acquire_states(worker: &mut TestWorker, excited: &'static [&'static str]) {
     });
 }
 
+/// A device with its API and its worker
 struct Run {
     api: TestApi,
     worker: TestWorker,
 }
 
 impl Run {
+    /// The run of the device of the index
     async fn on(device: usize) -> Self {
         let api = if device == SYSTEM {
             TestApi::with(device, gate_level_seed).await
@@ -414,6 +419,7 @@ impl Run {
     }
 }
 
+/// The params of a job of the circuits
 fn job_params(circuits: &[Value], shots: u64, meas_level: u8, meas_return: &str) -> Value {
     json!({
         "circuits": circuits, "shots": shots,
@@ -421,6 +427,7 @@ fn job_params(circuits: &[Value], shots: u64, meas_level: u8, meas_return: &str)
     })
 }
 
+/// The bit strings of the job's shots, which must have succeeded
 fn hex(job: &Job) -> Vec<Vec<String>> {
     assert_eq!(
         job.status,
@@ -434,6 +441,7 @@ fn hex(job: &Job) -> Vec<Vec<String>> {
     }
 }
 
+/// The IQ points of the job's shots, which must have succeeded
 fn iq(job: &Job) -> Vec<Vec<Vec<Vec<f64>>>> {
     assert_eq!(
         job.status,
@@ -447,6 +455,7 @@ fn iq(job: &Job) -> Vec<Vec<Vec<Vec<f64>>>> {
     }
 }
 
+/// The same value for every shot
 fn shots_of(value: &str, shots: u64) -> Vec<String> {
     vec![value.to_owned(); usize::try_from(shots).unwrap()]
 }

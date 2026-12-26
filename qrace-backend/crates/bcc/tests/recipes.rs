@@ -51,6 +51,7 @@ fn write_config(folder: &std::path::Path, recipes: &[(&str, &str)]) -> String {
     file.display().to_string()
 }
 
+/// The API of a device with the recipes configured
 async fn api_with(recipes: &[(&str, &str)]) -> TestApi {
     TestApi::with(0, |folder| {
         vec![("BACKEND_SETTINGS", write_config(folder, recipes))]
@@ -64,17 +65,20 @@ async fn restart_with(api: &TestApi, recipes: &[(&str, &str)]) -> Api {
     Api::start(&api.devices).await.expect("an API")
 }
 
+/// An admin's GET, which must succeed
 async fn get(api: &TestApi, path: &str) -> Value {
     let response = api.admin("GET", path).await;
     assert_eq!(response.status, 200, "{}", response.json());
     response.json()
 }
 
+/// Queues a run of the recipe
 async fn run_recipe(api: &TestApi, name: &str) -> Response {
     api.admin("POST", &format!("/recalibration/recipes/{name}/run"))
         .await
 }
 
+/// Cancels the recalibration run
 async fn cancel(api: &TestApi, run: &Value) -> Response {
     let id = run["id"].as_str().expect("an id");
     api.admin("POST", &format!("/recalibration/runs/{id}/cancel"))
@@ -90,6 +94,7 @@ async fn runs_of(api: &TestApi, recipe: &str) -> Vec<Value> {
         .collect()
 }
 
+/// The time of the JSON value
 fn time(value: &Value) -> DateTime<Utc> {
     value.as_str().expect("a time").parse().expect("a time")
 }
@@ -346,6 +351,7 @@ async fn worker_noting_nodes(api: &TestApi) -> (TestWorker, Arc<Mutex<Vec<Vec<St
     (worker, given)
 }
 
+/// How many recalibrated events MSS was sent
 fn recalibrated(api: &TestApi) -> usize {
     let events = api.mss.sent_events();
     let recalibrations = events
@@ -354,6 +360,7 @@ fn recalibrated(api: &TestApi) -> usize {
     recalibrations.count()
 }
 
+/// The device's calibration seed file
 fn seed(api: &TestApi) -> String {
     std::fs::read_to_string(api.folder.path().join(DEVICES[0].2)).unwrap()
 }

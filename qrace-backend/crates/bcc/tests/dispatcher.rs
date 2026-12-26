@@ -45,12 +45,14 @@ async fn device_in(
         .expect("the device's resources")
 }
 
+/// A dispatcher of the devices' postprocessing
 fn light(devices: Vec<DeviceResources>, pool: CircuitPool) -> Dispatcher {
     let mut dispatcher = Dispatcher::new(devices, false, true, pool);
     dispatcher.should_wait_while_offline = false;
     dispatcher
 }
 
+/// A dispatcher of the devices' heavy work
 fn heavy(devices: Vec<DeviceResources>, pool: CircuitPool) -> Dispatcher {
     let mut dispatcher = Dispatcher::new(devices, true, false, pool);
     dispatcher.should_wait_while_offline = false;
@@ -163,6 +165,7 @@ async fn a_pass_sweeps_the_devices_expired_mss_nonces() {
     assert_eq!(count, 0);
 }
 
+/// A connection to the test's database, for what the API cannot write
 async fn sqlite(folder: &std::path::Path) -> sqlx::SqlitePool {
     let file = folder.join("booking.db");
     sqlx::SqlitePool::connect(&format!("sqlite://{}", file.display()))
@@ -170,6 +173,7 @@ async fn sqlite(folder: &std::path::Path) -> sqlx::SqlitePool {
         .expect("a database")
 }
 
+/// Whether each connection MSS was sent is still open
 fn open_connections(mss: &MockMss) -> Vec<bool> {
     let state = mss.state.lock().unwrap();
     state.connections.iter().map(|c| c.is_open).collect()

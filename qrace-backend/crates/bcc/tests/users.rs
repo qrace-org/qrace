@@ -21,10 +21,12 @@ use common::*;
 use serde_json::json;
 use workers::*;
 
+/// The user's own profile
 async fn view(api: &TestApi, user_id: &str) -> Response {
     api.get("/me", user_id).await
 }
 
+/// Deletes the user, as an admin does
 async fn erase(api: &TestApi, user_id: &str) -> Response {
     api.admin("DELETE", &format!("/users/{user_id}")).await
 }
@@ -50,6 +52,7 @@ async fn token_creates_an_unknown_user() {
     assert_eq!(view(&api, &user).await.status, 200);
 }
 
+/// The claims that the token carries
 fn claims(token: &str) -> serde_json::Value {
     use base64::Engine;
     let payload = token.split('.').nth(1).expect("a payload");

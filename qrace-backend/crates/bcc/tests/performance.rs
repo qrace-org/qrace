@@ -304,6 +304,7 @@ async fn serve(mss_url: &str) -> (tempfile::TempDir, Running, u16, Duration) {
     (folder, process, port, started.elapsed())
 }
 
+/// The `bcc` command of the arguments and env files, run in the folder
 fn bcc(arguments: &[&str], env_files: &[PathBuf], folder: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_bcc"));
     command.args(arguments);
@@ -318,6 +319,7 @@ fn bcc(arguments: &[&str], env_files: &[PathBuf], folder: &Path) -> Command {
     command
 }
 
+/// The settings of the test device of the index
 fn settings_of(
     folder: &Path,
     device: usize,
@@ -329,6 +331,7 @@ fn settings_of(
         .clone()
 }
 
+/// Waits until the API started at the time answers
 async fn wait_for_health(port: u16, started: Instant) {
     let health = request("GET", "/health", &[], b"");
     loop {
@@ -404,6 +407,7 @@ async fn uploads(
     uploads
 }
 
+/// The requests of the uploads, without their job ids
 fn wires(uploads: Vec<(String, Wire)>) -> Vec<Wire> {
     uploads.into_iter().map(|(_, wire)| wire).collect()
 }
@@ -424,6 +428,7 @@ fn x_job(job_id: &str) -> Value {
     json!({"job_id": job_id, "params": {"circuits": [x], "shots": 1024, "meas_level": 2}})
 }
 
+/// A request signed for the test user, without a body
 fn signed(method: &str, path: &str) -> Wire {
     request(method, path, &mss_user(USER).headers(method, path), b"")
 }
@@ -463,6 +468,7 @@ fn resident_mib(pid: u32) -> f64 {
     f64::from(kib) / 1024.0
 }
 
+/// A port that nothing listens on
 fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0")
         .and_then(|listener| listener.local_addr())
@@ -470,14 +476,17 @@ fn free_port() -> u16 {
         .port()
 }
 
+/// The duration in milliseconds
 fn millis(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
 
+/// The path as text
 fn path(file: &Path) -> String {
     file.display().to_string()
 }
 
+/// The environment variable, or the default where it is not set
 fn env_or(name: &str, default: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| default.to_owned())
 }
