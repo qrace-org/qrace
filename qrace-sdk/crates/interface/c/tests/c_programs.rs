@@ -109,6 +109,11 @@ fn an_observable_is_made_read_and_asked_of_a_state_and_of_counts() {
 }
 
 #[test]
+fn a_gradient_has_a_number_for_each_parameter() {
+    run_program("gradient");
+}
+
+#[test]
 fn null_and_text_that_is_not_utf8_are_refused() {
     run_program("nulls");
 }

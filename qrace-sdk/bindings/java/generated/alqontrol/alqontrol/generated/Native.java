@@ -301,11 +301,47 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_get_gradient_handle = find("alq_get_gradient", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS));
+
+    static int alq_get_gradient(MemorySegment circuit, MemorySegment names, long nameCount, MemorySegment values, long valueCount, MemorySegment observable, MemorySegment gradient) {
+        try {
+            return (int) alq_get_gradient_handle.invokeExact(circuit, names, nameCount, values, valueCount, observable, gradient);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_get_statevector_handle = find("alq_get_statevector", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
 
     static int alq_get_statevector(MemorySegment circuit, MemorySegment statevector) {
         try {
             return (int) alq_get_statevector_handle.invokeExact(circuit, statevector);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_gradient_free_handle = find("alq_gradient_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void alq_gradient_free(MemorySegment gradient) {
+        try {
+            alq_gradient_free_handle.invokeExact(gradient);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_gradient_get_values_handle = find("alq_gradient_get_values", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+    static int alq_gradient_get_values(MemorySegment gradient, MemorySegment values, MemorySegment valueCount) {
+        try {
+            return (int) alq_gradient_get_values_handle.invokeExact(gradient, values, valueCount);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {
@@ -1134,6 +1170,18 @@ final class Native {
     static int alq_simulation_result_get_shots(MemorySegment result, MemorySegment shots) {
         try {
             return (int) alq_simulation_result_get_shots_handle.invokeExact(result, shots);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_sparse_pauli_op_copy_handle = find("alq_sparse_pauli_op_copy", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int alq_sparse_pauli_op_copy(MemorySegment observable, MemorySegment copy) {
+        try {
+            return (int) alq_sparse_pauli_op_copy_handle.invokeExact(observable, copy);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

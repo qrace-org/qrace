@@ -103,6 +103,10 @@ typedef struct AlqDrawOptions AlqDrawOptions;
 // A circuit fitted to a device, and where its qubits are.
 typedef struct AlqFittedCircuit AlqFittedCircuit;
 
+// How fast the value of an observable grows with each parameter of a circuit: a number a
+// parameter.
+typedef struct AlqGradient AlqGradient;
+
 // How counts are drawn as SVG. Each option is set by a function of its own.
 typedef struct AlqHistogramOptions AlqHistogramOptions;
 
@@ -621,6 +625,41 @@ uint32_t alq_last_error_line(void);
 // characters, or 0 as alq_last_error_line is.
 uint32_t alq_last_error_column(void);
 
+// Works out how fast the value of an observable that a circuit is expected to measure grows with
+// each of its parameters, where the parameter names[i] has the value values[i]. Every
+// parameter is given one.
+//
+// The circuit is one that alq_get_statevector takes, whose gates change smoothly with its
+// parameters: any other is ALQ_INVALID_INPUT. It is run once forward and once back, whatever
+// the number of its parameters. On success *gradient is a handle to free with
+// alq_gradient_free; on failure it is null.
+//
+// circuit must be a handle of a circuit, names must point to name_count pointers to
+// zero-terminated text, values to value_count doubles, observable must be a handle of an
+// observable, and gradient must point to memory a pointer can be written to.
+AlqStatus alq_get_gradient(const struct AlqQuantumCircuit *circuit,
+                           const char *const *names,
+                           size_t name_count,
+                           const double *values,
+                           size_t value_count,
+                           const struct AlqSparsePauliOp *observable,
+                           struct AlqGradient **gradient);
+
+// Writes to *values the numbers of a gradient, in the order of the circuit's parameters, and to
+// *value_count how many there are. The array is the gradient's, and valid until the gradient is
+// freed. On a failure neither is written.
+//
+// gradient must be a handle of a gradient, values must point to memory a pointer can be
+// written to, and value_count to memory a size_t can be written to.
+AlqStatus alq_gradient_get_values(const struct AlqGradient *gradient,
+                                  const double **values,
+                                  size_t *value_count);
+
+// Frees a gradient. Passing null does nothing.
+//
+// gradient must be null or a handle of a gradient that was not freed before.
+void alq_gradient_free(struct AlqGradient *gradient);
+
 // Makes measured bits with no bit in them.
 //
 // On success *measured is a handle to free with alq_measured_bits_free; on failure it
@@ -726,6 +765,16 @@ AlqStatus alq_sparse_pauli_op_from_list(const char *const *labels,
                                         const double *coefficients,
                                         size_t coefficient_count,
                                         struct AlqSparsePauliOp **observable);
+
+// Makes an observable that is the same as another, and apart from it: a gradient may be worked
+// out with one on a thread while the other is used, or freed.
+//
+// On success *copy is a handle to free with alq_sparse_pauli_op_free; on failure it is null.
+//
+// observable must be a handle of an observable, and copy must point to memory a pointer can
+// be written to.
+AlqStatus alq_sparse_pauli_op_copy(const struct AlqSparsePauliOp *observable,
+                                   struct AlqSparsePauliOp **copy);
 
 // Writes to *num_qubits how many qubits the observable is on: how many letters each of its
 // strings has.

@@ -499,7 +499,10 @@ mod library {
         pub fn alq_free_string(text: *mut c_char);
         pub fn alq_get_counts_of_shots(circuit: *mut c_void, measured: *mut c_void, counts: *mut *mut c_void) -> i32;
         pub fn alq_get_expectation_value_of_counts(counts: *mut c_void, observable: *mut c_void, value: *mut f64) -> i32;
+        pub fn alq_get_gradient(circuit: *mut c_void, names: *const *const c_char, name_count: usize, values: *const f64, value_count: usize, observable: *mut c_void, gradient: *mut *mut c_void) -> i32;
         pub fn alq_get_statevector(circuit: *mut c_void, statevector: *mut *mut c_void) -> i32;
+        pub fn alq_gradient_free(gradient: *mut c_void);
+        pub fn alq_gradient_get_values(gradient: *mut c_void, values: *mut *const f64, value_count: *mut usize) -> i32;
         pub fn alq_grover_operator(oracle: *mut c_void, state_preparation: *mut c_void, circuit: *mut *mut c_void) -> i32;
         pub fn alq_grover_oracle(marked_states: *const *const c_char, marked_state_count: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_histogram_options_free(options: *mut c_void);
@@ -569,6 +572,7 @@ mod library {
         pub fn alq_simulation_result_get_counts(result: *mut c_void, counts: *mut *mut c_void) -> i32;
         pub fn alq_simulation_result_get_seed(result: *mut c_void, seed: *mut u64) -> i32;
         pub fn alq_simulation_result_get_shots(result: *mut c_void, shots: *mut u64) -> i32;
+        pub fn alq_sparse_pauli_op_copy(observable: *mut c_void, copy: *mut *mut c_void) -> i32;
         pub fn alq_sparse_pauli_op_free(observable: *mut c_void);
         pub fn alq_sparse_pauli_op_from_list(labels: *const *const c_char, label_count: usize, coefficients: *const f64, coefficient_count: usize, observable: *mut *mut c_void) -> i32;
         pub fn alq_sparse_pauli_op_get_term(observable: *mut c_void, index: usize, term: *mut AlqPauliTermNative) -> i32;
@@ -1178,6 +1182,38 @@ fn call_alq_get_expectation_value_of_counts(counts: Option<Arc<Handle>>, observa
     Ok(value_read)
 }
 
+#[napi(js_name = "alqGetGradient")]
+pub fn alq_get_gradient(circuit: Option<&NativeHandle>, names: Vec<Option<String>>, values: Vec<f64>, observable: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+    let circuit = share(circuit);
+    let observable = share(observable);
+    LongCall::start(move || call_alq_get_gradient(circuit, names, values, observable, true))
+}
+
+fn call_alq_get_gradient(circuit: Option<Arc<Handle>>, names: Vec<Option<String>>, values: Vec<f64>, observable: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&circuit, "AlqQuantumCircuit"), (&observable, "AlqSparsePauliOp")], is_waiting)?;
+    let circuit_native = holds.get_pointer(&circuit);
+    let mut names_native = Vec::new();
+    for item in &names {
+        names_native.push(arena.text(item)?);
+    }
+    let names_native = arena.array(names_native);
+    let name_count_native = get_length("name_count", &[names.len()])?;
+    let mut values_native = Vec::new();
+    for item in &values {
+        values_native.push(*item);
+    }
+    let values_native = arena.array(values_native);
+    let value_count_native = get_length("value_count", &[values.len()])?;
+    let observable_native = holds.get_pointer(&observable);
+    let mut gradient_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_get_gradient(circuit_native, names_native, name_count_native, values_native, value_count_native, observable_native, &mut gradient_native) };
+    check(status)?;
+    let gradient_read = make_handle(gradient_native, library::alq_gradient_free, "AlqGradient");
+    Ok(gradient_read)
+}
+
 #[napi(js_name = "alqGetStatevector")]
 pub fn alq_get_statevector(circuit: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
     let circuit = share(circuit);
@@ -1193,6 +1229,25 @@ fn call_alq_get_statevector(circuit: Option<Arc<Handle>>, is_waiting: bool) -> R
     check(status)?;
     let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector");
     Ok(statevector_read)
+}
+
+#[napi(js_name = "alqGradientGetValues")]
+pub fn alq_gradient_get_values(gradient: Option<&NativeHandle>) -> Result<Floats> {
+    let gradient = share(gradient);
+    call_alq_gradient_get_values(gradient, false)
+}
+
+fn call_alq_gradient_get_values(gradient: Option<Arc<Handle>>, is_waiting: bool) -> Result<Floats> {
+    let holds = Holds::new(&[(&gradient, "AlqGradient")], is_waiting)?;
+    let gradient_native = holds.get_pointer(&gradient);
+    let mut values_native: *const f64 = ptr::null();
+    let mut value_count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_gradient_get_values(gradient_native, &mut values_native, &mut value_count_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let values_read = Floats(unsafe { read_array(values_native, value_count_native) });
+    Ok(values_read)
 }
 
 #[napi(js_name = "alqGroverOperator")]
@@ -2263,6 +2318,23 @@ fn call_alq_simulation_result_get_shots(result: Option<Arc<Handle>>, is_waiting:
     check(status)?;
     let shots_read = BigInt::from(shots_native);
     Ok(shots_read)
+}
+
+#[napi(js_name = "alqSparsePauliOpCopy")]
+pub fn alq_sparse_pauli_op_copy(observable: Option<&NativeHandle>) -> Result<NativeHandle> {
+    let observable = share(observable);
+    call_alq_sparse_pauli_op_copy(observable, false)
+}
+
+fn call_alq_sparse_pauli_op_copy(observable: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&observable, "AlqSparsePauliOp")], is_waiting)?;
+    let observable_native = holds.get_pointer(&observable);
+    let mut copy_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_sparse_pauli_op_copy(observable_native, &mut copy_native) };
+    check(status)?;
+    let copy_read = make_handle(copy_native, library::alq_sparse_pauli_op_free, "AlqSparsePauliOp");
+    Ok(copy_read)
 }
 
 #[napi(js_name = "alqSparsePauliOpFromList")]

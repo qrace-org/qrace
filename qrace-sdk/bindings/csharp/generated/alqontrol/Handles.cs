@@ -73,6 +73,23 @@ public sealed class AlqFittedCircuit : AlqHandle
 }
 
 /// <summary>
+/// How fast the value of an observable grows with each parameter of a circuit: a number a
+/// parameter.
+/// </summary>
+public sealed class AlqGradient : AlqHandle
+{
+    internal AlqGradient(nint pointer)
+        : base(pointer)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_gradient_free(pointer);
+    }
+}
+
+/// <summary>
 /// How counts are drawn as SVG. Each option is set by a function of its own.
 /// </summary>
 public sealed class AlqHistogramOptions : AlqHandle

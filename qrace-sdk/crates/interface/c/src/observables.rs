@@ -71,6 +71,29 @@ pub unsafe extern "C" fn alq_sparse_pauli_op_from_list(
     }
 }
 
+/// Makes an observable that is the same as another, and apart from it: a gradient may be worked
+/// out with one on a thread while the other is used, or freed.
+///
+/// On success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
+///
+/// # Safety
+///
+/// `observable` must be a handle of an observable, and `copy` must point to memory a pointer can
+/// be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_sparse_pauli_op_copy(
+    observable: *const AlqSparsePauliOp,
+    copy: *mut *mut AlqSparsePauliOp,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(copy, "copy", || {
+            let handle = get(observable, "observable")?;
+            AlqSparsePauliOp::new(handle.operator.clone())
+        })
+    }
+}
+
 /// Writes to `*num_qubits` how many qubits the observable is on: how many letters each of its
 /// strings has.
 ///

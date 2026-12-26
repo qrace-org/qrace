@@ -318,6 +318,7 @@ static void a_state_is_not_read_from_null_or_into_null(void) {
 
 static void an_observable_is_not_made_of_null_or_read_into_null(void) {
     AlqSparsePauliOp *observable = NULL;
+    AlqSparsePauliOp *copy = NULL;
     AlqPauliTerm term;
     const char *labels[] = {"Z"};
     const char *no_label[] = {NULL};
@@ -343,8 +344,47 @@ static void an_observable_is_not_made_of_null_or_read_into_null(void) {
     CHECK(is_refused_as_null(alq_sparse_pauli_op_get_term_count(observable, NULL), "count"));
     CHECK(is_refused_as_null(alq_sparse_pauli_op_get_term(NULL, 0, &term), "observable"));
     CHECK(is_refused_as_null(alq_sparse_pauli_op_get_term(observable, 0, NULL), "term"));
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_copy(NULL, &copy), "observable"));
+    CHECK(is_refused_as_null(alq_sparse_pauli_op_copy(observable, NULL), "copy"));
     alq_sparse_pauli_op_free(NULL);
     alq_sparse_pauli_op_free(observable);
+}
+
+static void a_gradient_is_not_of_null_or_read_into_null(void) {
+    const char *names[] = {"a"};
+    const char *no_name[] = {NULL};
+    const double angles[] = {0.5};
+    const char *label = "Z";
+    const double coefficient = 1.0;
+    const double *values = NULL;
+    size_t count = 0;
+    AlqQuantumCircuit *circuit = NULL;
+    AlqSparsePauliOp *observable = NULL;
+    AlqGradient *gradient = NULL;
+    CHECK(alq_quantum_circuit_from_qasm("input float a; qubit q; rx(a) q;", &circuit) == ALQ_OK);
+    CHECK(alq_sparse_pauli_op_from_list(&label, 1, &coefficient, 1, &observable) == ALQ_OK);
+
+    CHECK(is_refused_as_null(alq_get_gradient(NULL, names, 1, angles, 1, observable, &gradient),
+                             "circuit"));
+    CHECK(is_refused_as_null(alq_get_gradient(circuit, NULL, 1, angles, 1, observable, &gradient),
+                             "names"));
+    CHECK(is_refused_as_null(
+        alq_get_gradient(circuit, no_name, 1, angles, 1, observable, &gradient), "names[0]"));
+    CHECK(is_refused_as_null(alq_get_gradient(circuit, names, 1, NULL, 1, observable, &gradient),
+                             "values"));
+    CHECK(is_refused_as_null(alq_get_gradient(circuit, names, 1, angles, 1, NULL, &gradient),
+                             "observable"));
+    CHECK(is_refused_as_null(alq_get_gradient(circuit, names, 1, angles, 1, observable, NULL),
+                             "gradient"));
+    CHECK(gradient == NULL);
+    CHECK(alq_get_gradient(circuit, names, 1, angles, 1, observable, &gradient) == ALQ_OK);
+    CHECK(is_refused_as_null(alq_gradient_get_values(NULL, &values, &count), "gradient"));
+    CHECK(is_refused_as_null(alq_gradient_get_values(gradient, NULL, &count), "values"));
+    CHECK(is_refused_as_null(alq_gradient_get_values(gradient, &values, NULL), "value_count"));
+    alq_gradient_free(NULL);
+    alq_gradient_free(gradient);
+    alq_sparse_pauli_op_free(observable);
+    alq_quantum_circuit_free(circuit);
 }
 
 static void an_expectation_value_is_not_of_null_or_written_to_null(void) {
@@ -519,6 +559,7 @@ int main(void) {
     a_state_is_not_read_from_null_or_into_null();
     an_observable_is_not_made_of_null_or_read_into_null();
     an_expectation_value_is_not_of_null_or_written_to_null();
+    a_gradient_is_not_of_null_or_read_into_null();
     circuits_are_not_combined_with_null_or_into_null();
     a_ready_made_circuit_is_not_made_of_null_or_into_null();
     a_target_is_not_made_of_null_or_read_into_null();

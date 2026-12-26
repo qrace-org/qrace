@@ -295,6 +295,29 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Works out how fast the value of an observable that a circuit is expected to measure grows with
+    /// each of its parameters, where the parameter `names[i]` has the value `values[i]`. Every
+    /// parameter is given one.
+    ///
+    /// The circuit is one that `alq_get_statevector` takes, whose gates change smoothly with its
+    /// parameters: any other is `ALQ_INVALID_INPUT`. It is run once forward and once back, whatever
+    /// the number of its parameters. On success `*gradient` is a handle to free with
+    /// `alq_gradient_free`; on failure it is null.
+    /// </summary>
+    public static AlqGradient GetGradient(AlqQuantumCircuit? circuit, string?[] names, double[] values, AlqSparsePauliOp? observable)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(circuit, observable);
+        var namesNative = arena.Texts(names);
+        var nameCountNative = Arena.Length("name_count", names.Length);
+        var valuesNative = arena.Copy(values);
+        var valueCountNative = Arena.Length("value_count", values.Length);
+        nint gradientNative = default;
+        Check(Native.alq_get_gradient(uses.GetPointer(circuit), namesNative, nameCountNative, valuesNative, valueCountNative, uses.GetPointer(observable), &gradientNative));
+        return new AlqGradient(gradientNative);
+    }
+
+    /// <summary>
     /// Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
     ///
     /// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
@@ -308,6 +331,22 @@ public static unsafe class AlqApi
         nint statevectorNative = default;
         Check(Native.alq_get_statevector(uses.GetPointer(circuit), &statevectorNative));
         return new AlqStatevector(statevectorNative);
+    }
+
+    /// <summary>
+    /// Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
+    /// `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
+    /// freed. On a failure neither is written.
+    /// </summary>
+    public static double[] GradientGetValues(AlqGradient? gradient)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(gradient);
+        double* valuesNative = null;
+        nuint valueCountNative = 0;
+        Check(Native.alq_gradient_get_values(uses.GetPointer(gradient), &valuesNative, &valueCountNative));
+        var valuesNativeRead = Arena.ReadArray(valuesNative, valueCountNative);
+        return valuesNativeRead;
     }
 
     /// <summary>
@@ -1161,6 +1200,21 @@ public static unsafe class AlqApi
         ulong shotsNative = default;
         Check(Native.alq_simulation_result_get_shots(uses.GetPointer(result), &shotsNative));
         return shotsNative;
+    }
+
+    /// <summary>
+    /// Makes an observable that is the same as another, and apart from it: a gradient may be worked
+    /// out with one on a thread while the other is used, or freed.
+    ///
+    /// On success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
+    /// </summary>
+    public static AlqSparsePauliOp SparsePauliOpCopy(AlqSparsePauliOp? observable)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(observable);
+        nint copyNative = default;
+        Check(Native.alq_sparse_pauli_op_copy(uses.GetPointer(observable), &copyNative));
+        return new AlqSparsePauliOp(copyNative);
     }
 
     /// <summary>

@@ -326,6 +326,36 @@ public final class AlqApi {
     }
 
     /**
+     * Works out how fast the value of an observable that a circuit is expected to measure grows with
+     * each of its parameters, where the parameter `names[i]` has the value `values[i]`. Every
+     * parameter is given one.
+     *
+     * The circuit is one that `alq_get_statevector` takes, whose gates change smoothly with its
+     * parameters: any other is `ALQ_INVALID_INPUT`. It is run once forward and once back, whatever
+     * the number of its parameters. On success `*gradient` is a handle to free with
+     * `alq_gradient_free`; on failure it is null.
+     */
+    public static AlqGradient getGradient(AlqQuantumCircuit circuit, String[] names, double[] values, AlqSparsePauliOp observable) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit, observable)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment namesNative = Memory.allocate(arena, 8L, 8L, names.length);
+            for (int i = 0; i < names.length; i++) {
+                namesNative.set(ADDRESS, i * 8L, Memory.text(arena, names[i]));
+            }
+            long nameCountNative = Memory.length("name_count", names.length);
+            MemorySegment valuesNative = Memory.allocate(arena, 8L, 8L, values.length);
+            for (int i = 0; i < values.length; i++) {
+                valuesNative.set(JAVA_DOUBLE, i * 8L, values[i]);
+            }
+            long valueCountNative = Memory.length("value_count", values.length);
+            MemorySegment observableNative = uses.getPointer(observable);
+            MemorySegment gradientNative = arena.allocate(8L, 8L);
+            check(Native.alq_get_gradient(circuitNative, namesNative, nameCountNative, valuesNative, valueCountNative, observableNative, gradientNative));
+            return new AlqGradient(gradientNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
      *
      * On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
@@ -338,6 +368,26 @@ public final class AlqApi {
             MemorySegment statevectorNative = arena.allocate(8L, 8L);
             check(Native.alq_get_statevector(circuitNative, statevectorNative));
             return new AlqStatevector(statevectorNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
+     * `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
+     * freed. On a failure neither is written.
+     */
+    public static double[] gradientGetValues(AlqGradient gradient) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(gradient)) {
+            MemorySegment gradientNative = uses.getPointer(gradient);
+            MemorySegment valuesNative = arena.allocate(8L, 8L);
+            MemorySegment valueCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_gradient_get_values(gradientNative, valuesNative, valueCountNative));
+            double[] valuesNativeRead = new double[Memory.count(valuesNative.get(ADDRESS, 0), valueCountNative.get(JAVA_LONG, 0))];
+            MemorySegment valuesNativeReadView = Memory.view(valuesNative.get(ADDRESS, 0), valuesNativeRead.length * 8L);
+            for (int i = 0; i < valuesNativeRead.length; i++) {
+                valuesNativeRead[i] = valuesNativeReadView.get(JAVA_DOUBLE, i * 8L);
+            }
+            return valuesNativeRead;
         }
     }
 
@@ -1224,6 +1274,21 @@ public final class AlqApi {
             MemorySegment shotsNative = arena.allocate(8L, 8L);
             check(Native.alq_simulation_result_get_shots(resultNative, shotsNative));
             return shotsNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Makes an observable that is the same as another, and apart from it: a gradient may be worked
+     * out with one on a thread while the other is used, or freed.
+     *
+     * On success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
+     */
+    public static AlqSparsePauliOp sparsePauliOpCopy(AlqSparsePauliOp observable) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(observable)) {
+            MemorySegment observableNative = uses.getPointer(observable);
+            MemorySegment copyNative = arena.allocate(8L, 8L);
+            check(Native.alq_sparse_pauli_op_copy(observableNative, copyNative));
+            return new AlqSparsePauliOp(copyNative.get(ADDRESS, 0));
         }
     }
 

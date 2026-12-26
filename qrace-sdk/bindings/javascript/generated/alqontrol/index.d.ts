@@ -116,6 +116,14 @@ export declare class AlqFittedCircuit extends AlqHandle {
 }
 
 /**
+ * How fast the value of an observable grows with each parameter of a circuit: a number a
+ * parameter.
+ */
+export declare class AlqGradient extends AlqHandle {
+  private readonly type: 'AlqGradient';
+}
+
+/**
  * How counts are drawn as SVG. Each option is set by a function of its own.
  */
 export declare class AlqHistogramOptions extends AlqHandle {
@@ -411,6 +419,18 @@ export declare function getCountsOfShots(circuit: AlqQuantumCircuit | null, meas
 export declare function getExpectationValueOfCounts(counts: AlqCounts | null, observable: AlqSparsePauliOp | null): number;
 
 /**
+ * Works out how fast the value of an observable that a circuit is expected to measure grows with
+ * each of its parameters, where the parameter `names[i]` has the value `values[i]`. Every
+ * parameter is given one.
+ *
+ * The circuit is one that `alq_get_statevector` takes, whose gates change smoothly with its
+ * parameters: any other is `ALQ_INVALID_INPUT`. It is run once forward and once back, whatever
+ * the number of its parameters. On success `*gradient` is a handle to free with
+ * `alq_gradient_free`; on failure it is null.
+ */
+export declare function getGradient(circuit: AlqQuantumCircuit | null, names: (string | null)[], values: number[], observable: AlqSparsePauliOp | null): Promise<AlqGradient>;
+
+/**
  * Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
  *
  * On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
@@ -418,6 +438,13 @@ export declare function getExpectationValueOfCounts(counts: AlqCounts | null, ob
  * state from shot to shot, and one of more than 28 qubits is `ALQ_UNSUPPORTED`.
  */
 export declare function getStatevector(circuit: AlqQuantumCircuit | null): Promise<AlqStatevector>;
+
+/**
+ * Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
+ * `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
+ * freed. On a failure neither is written.
+ */
+export declare function gradientGetValues(gradient: AlqGradient | null): Float64Array;
 
 /**
  * Makes one step of a search: `oracle`, and then what turns the state about the one the search
@@ -882,6 +909,14 @@ export declare function simulationResultGetSeed(result: AlqSimulationResult | nu
  * Writes to `*shots` how many times the circuit was run.
  */
 export declare function simulationResultGetShots(result: AlqSimulationResult | null): bigint;
+
+/**
+ * Makes an observable that is the same as another, and apart from it: a gradient may be worked
+ * out with one on a thread while the other is used, or freed.
+ *
+ * On success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
+ */
+export declare function sparsePauliOpCopy(observable: AlqSparsePauliOp | null): AlqSparsePauliOp;
 
 /**
  * Makes the sum of some Pauli strings: `labels[i]` is multiplied by `coefficients[i]`.

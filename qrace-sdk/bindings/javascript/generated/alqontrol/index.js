@@ -111,6 +111,8 @@ class AlqDrawOptions extends AlqHandle {}
 
 class AlqFittedCircuit extends AlqHandle {}
 
+class AlqGradient extends AlqHandle {}
+
 class AlqHistogramOptions extends AlqHandle {}
 
 class AlqMeasuredBits extends AlqHandle {}
@@ -269,9 +271,25 @@ function getExpectationValueOfCounts(counts, observable) {
   }
 }
 
+async function getGradient(circuit, names, values, observable) {
+  try {
+    return new AlqGradient(await addon.alqGetGradient(unwrap(circuit, AlqQuantumCircuit, 'circuit'), names, values, unwrap(observable, AlqSparsePauliOp, 'observable')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 async function getStatevector(circuit) {
   try {
     return new AlqStatevector(await addon.alqGetStatevector(unwrap(circuit, AlqQuantumCircuit, 'circuit')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function gradientGetValues(gradient) {
+  try {
+    return addon.alqGradientGetValues(unwrap(gradient, AlqGradient, 'gradient'));
   } catch (error) {
     throw convert(error);
   }
@@ -757,6 +775,14 @@ function simulationResultGetShots(result) {
   }
 }
 
+function sparsePauliOpCopy(observable) {
+  try {
+    return new AlqSparsePauliOp(addon.alqSparsePauliOpCopy(unwrap(observable, AlqSparsePauliOp, 'observable')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function sparsePauliOpFromList(labels, coefficients) {
   try {
     return new AlqSparsePauliOp(addon.alqSparsePauliOpFromList(labels, coefficients));
@@ -958,6 +984,7 @@ module.exports = {
   AlqCounts,
   AlqDrawOptions,
   AlqFittedCircuit,
+  AlqGradient,
   AlqHistogramOptions,
   AlqMeasuredBits,
   AlqNoiseModel,
@@ -986,7 +1013,9 @@ module.exports = {
   formatQasm,
   getCountsOfShots,
   getExpectationValueOfCounts,
+  getGradient,
   getStatevector,
+  gradientGetValues,
   groverOperator,
   groverOracle,
   histogramOptionsNew,
@@ -1047,6 +1076,7 @@ module.exports = {
   simulationResultGetCounts,
   simulationResultGetSeed,
   simulationResultGetShots,
+  sparsePauliOpCopy,
   sparsePauliOpFromList,
   sparsePauliOpGetTerm,
   sparsePauliOpGetTermCount,

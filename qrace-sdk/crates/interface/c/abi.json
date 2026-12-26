@@ -214,6 +214,11 @@
       "free": "alq_fitted_circuit_free"
     },
     {
+      "name": "AlqGradient",
+      "docs": "How fast the value of an observable grows with each parameter of a circuit: a number a\nparameter.",
+      "free": "alq_gradient_free"
+    },
+    {
       "name": "AlqHistogramOptions",
       "docs": "How counts are drawn as SVG. Each option is set by a function of its own.",
       "free": "alq_histogram_options_free"
@@ -759,6 +764,63 @@
       ]
     },
     {
+      "name": "alq_get_gradient",
+      "docs": "Works out how fast the value of an observable that a circuit is expected to measure grows with\neach of its parameters, where the parameter `names[i]` has the value `values[i]`. Every\nparameter is given one.\n\nThe circuit is one that `alq_get_statevector` takes, whose gates change smoothly with its\nparameters: any other is `ALQ_INVALID_INPUT`. It is run once forward and once back, whatever\nthe number of its parameters. On success `*gradient` is a handle to free with\n`alq_gradient_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "names",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "name_count"
+            }
+          }
+        },
+        {
+          "name": "name_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "values",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "value_count"
+            }
+          }
+        },
+        {
+          "name": "value_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "gradient",
+          "type": {
+            "handle": "AlqGradient"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_get_statevector",
       "docs": "Gives the state a circuit leaves that neither measures nor resets a qubit it has used.\n\nOn success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is\nnull. Any other circuit is `ALQ_INVALID_INPUT`, since it leaves a different\nstate from shot to shot, and one of more than 28 qubits is `ALQ_UNSUPPORTED`.",
       "is_long": true,
@@ -777,6 +839,50 @@
             "handle": "AlqStatevector"
           },
           "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_gradient_free",
+      "docs": "Frees a gradient. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "gradient",
+          "type": {
+            "handle": "AlqGradient"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_gradient_get_values",
+      "docs": "Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to\n`*value_count` how many there are. The array is the gradient's, and valid until the gradient is\nfreed. On a failure neither is written.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "gradient",
+          "type": {
+            "handle": "AlqGradient"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": "f64",
+          "pass": {
+            "out_array": {
+              "length": "value_count"
+            }
+          }
+        },
+        {
+          "name": "value_count",
+          "type": "usize",
+          "pass": "out_length"
         }
       ]
     },
@@ -2347,6 +2453,28 @@
         {
           "name": "shots",
           "type": "u64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_sparse_pauli_op_copy",
+      "docs": "Makes an observable that is the same as another, and apart from it: a gradient may be worked\nout with one on a thread while the other is used, or freed.\n\nOn success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "copy",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
           "pass": "out"
         }
       ]

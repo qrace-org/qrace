@@ -88,7 +88,16 @@ internal static unsafe class Native
     internal static extern int alq_get_expectation_value_of_counts(nint @counts, nint @observable, double* @value);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_get_gradient(nint @circuit, byte** @names, nuint @name_count, double* @values, nuint @value_count, nint @observable, nint* @gradient);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_get_statevector(nint @circuit, nint* @statevector);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_gradient_free(nint @gradient);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_gradient_get_values(nint @gradient, double** @values, nuint* @value_count);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_grover_operator(nint @oracle, nint @state_preparation, nint* @circuit);
@@ -296,6 +305,9 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_simulation_result_get_shots(nint @result, ulong* @shots);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_sparse_pauli_op_copy(nint @observable, nint* @copy);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_sparse_pauli_op_free(nint @observable);

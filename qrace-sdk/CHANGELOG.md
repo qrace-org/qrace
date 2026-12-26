@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_get_gradient` gives how fast an expectation value grows with each parameter of a circuit, and
+  `alq_sparse_pauli_op_copy` an observable for a thread of its own. Both could be had from Rust only before.
 - `alqontrol-ffi`: the C ABI makes the ready-made circuits, from `alq_qft` to `alq_prepare_state`. They could be reached
   from Rust only before.
 - `bindings/java`: a circuit runs on a Qblox cluster or the twin from Java, with rfqontrol's own package, and Running on

@@ -77,6 +77,7 @@ fn use_the_library() {
     simulate_a_circuit();
     read_the_state_of_a_circuit();
     make_an_observable();
+    work_out_a_gradient();
     combine_circuits();
     make_ready_made_circuits();
     fit_a_circuit();
@@ -357,6 +358,48 @@ fn make_an_observable() {
             ),
             AlqStatus::ALQ_INVALID_INPUT
         );
+    }
+}
+
+fn work_out_a_gradient() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut observable: *mut AlqSparsePauliOp = ptr::null_mut();
+    let mut copy: *mut AlqSparsePauliOp = ptr::null_mut();
+    let mut gradient: *mut AlqGradient = ptr::null_mut();
+    let program = c"input float a; qubit q; rx(a) q;";
+    let (names, values) = ([c"a".as_ptr()], [0.5]);
+    // SAFETY: each text is zero-terminated, each array has the length it is passed with, each
+    // output can be written to, and each handle is freed once.
+    unsafe {
+        alq_quantum_circuit_from_qasm(program.as_ptr(), &mut circuit);
+        alq_sparse_pauli_op_from_list(
+            [c"Z".as_ptr()].as_ptr(),
+            1,
+            [1.0].as_ptr(),
+            1,
+            &mut observable,
+        );
+        alq_sparse_pauli_op_copy(observable, &mut copy);
+        assert_eq!(
+            alq_get_gradient(
+                circuit,
+                names.as_ptr(),
+                1,
+                values.as_ptr(),
+                1,
+                copy,
+                &mut gradient
+            ),
+            AlqStatus::ALQ_OK
+        );
+        alq_gradient_free(gradient);
+        assert_eq!(
+            alq_get_gradient(circuit, ptr::null(), 0, ptr::null(), 0, copy, &mut gradient),
+            AlqStatus::ALQ_INVALID_INPUT
+        );
+        alq_sparse_pauli_op_free(copy);
+        alq_sparse_pauli_op_free(observable);
+        alq_quantum_circuit_free(circuit);
     }
 }
 
