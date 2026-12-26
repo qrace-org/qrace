@@ -212,6 +212,32 @@ static void an_amplitude_has_an_imaginary_part(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void a_state_says_how_likely_each_value_is(void) {
+    AlqQuantumCircuit *circuit = read_circuit("qubit[2] q; x q[1]; ry(pi / 3) q[0];");
+    AlqStatevector *statevector = NULL;
+    const double *probabilities = NULL;
+    const double *same_probabilities = NULL;
+    size_t probabilities_count = 0;
+    size_t num_qubits = 0;
+
+    CHECK(alq_get_statevector(circuit, &statevector) == ALQ_OK);
+    CHECK(alq_statevector_num_qubits(statevector, &num_qubits) == ALQ_OK);
+    CHECK(alq_statevector_get_probabilities(statevector, &probabilities, &probabilities_count) ==
+          ALQ_OK);
+
+    CHECK(num_qubits == 2);
+    CHECK(probabilities_count == 4);
+    CHECK(is_near(probabilities[0], 0));
+    CHECK(is_near(probabilities[1], 0));
+    CHECK(is_near(probabilities[2], 0.75));
+    CHECK(is_near(probabilities[3], 0.25));
+    CHECK(alq_statevector_get_probabilities(statevector, &same_probabilities,
+                                            &probabilities_count) == ALQ_OK);
+    CHECK(same_probabilities == probabilities);
+    alq_statevector_free(statevector);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void a_circuit_that_measures_leaves_no_one_state(void) {
     AlqQuantumCircuit *circuit = new_bell_pair();
     AlqStatevector *statevector = NULL;
@@ -243,6 +269,7 @@ int main(void) {
     a_run_of_no_shots_is_refused();
     the_state_of_a_bell_pair_is_half_00_and_half_11();
     an_amplitude_has_an_imaginary_part();
+    a_state_says_how_likely_each_value_is();
     a_circuit_that_measures_leaves_no_one_state();
     the_state_of_more_than_28_qubits_is_unsupported();
     return 0;

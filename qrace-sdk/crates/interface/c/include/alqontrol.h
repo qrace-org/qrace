@@ -599,6 +599,12 @@ AlqStatus alq_quantum_circuit_count_ops(const struct AlqQuantumCircuit *circuit,
 AlqStatus alq_get_statevector(const struct AlqQuantumCircuit *circuit,
                               struct AlqStatevector **statevector);
 
+// Writes to *num_qubits how many qubits the state is of.
+//
+// statevector must be a handle of a state, and num_qubits must point to memory a size_t
+// can be written to.
+AlqStatus alq_statevector_num_qubits(const struct AlqStatevector *statevector, size_t *num_qubits);
+
 // Writes to *amplitudes the amplitudes of the state, and to *amplitude_count how many
 // there are: 2 to the power of the qubits.
 //
@@ -611,6 +617,20 @@ AlqStatus alq_get_statevector(const struct AlqQuantumCircuit *circuit,
 AlqStatus alq_statevector_get_amplitudes(const struct AlqStatevector *statevector,
                                          const struct AlqComplex **amplitudes,
                                          size_t *amplitude_count);
+
+// Writes to *probabilities how likely each value of the qubits is to be measured, and to
+// *probabilities_count how many there are: 2 to the power of the qubits.
+//
+// The probability at an index is that of the value whose number the index is, as with
+// alq_statevector_get_amplitudes. The array is the state's, and valid until the state is
+// freed. The first call works it out, and takes half as much memory again as the state does.
+// On a failure neither is written.
+//
+// statevector must be a handle of a state, and probabilities and probabilities_count must
+// point to memory a pointer and a size_t can be written to.
+AlqStatus alq_statevector_get_probabilities(const struct AlqStatevector *statevector,
+                                            const double **probabilities,
+                                            size_t *probabilities_count);
 
 // Frees a state. Passing null does nothing.
 //

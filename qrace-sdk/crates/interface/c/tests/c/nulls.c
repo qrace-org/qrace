@@ -279,7 +279,10 @@ static void a_state_is_not_read_from_null_or_into_null(void) {
     CHECK(alq_quantum_circuit_new(1, 0, &circuit) == ALQ_OK);
     AlqStatevector *statevector = NULL;
     const AlqComplex *amplitudes = NULL;
+    const double *probabilities = NULL;
     size_t amplitude_count = 0;
+    size_t probabilities_count = 0;
+    size_t num_qubits = 0;
 
     CHECK(is_refused_as_null(alq_get_statevector(NULL, &statevector), "circuit"));
     CHECK(is_refused_as_null(alq_get_statevector(circuit, NULL), "statevector"));
@@ -291,6 +294,17 @@ static void a_state_is_not_read_from_null_or_into_null(void) {
     CHECK(is_refused_as_null(alq_statevector_get_amplitudes(statevector, &amplitudes, NULL),
                              "amplitude_count"));
     CHECK(amplitudes == NULL);
+    CHECK(is_refused_as_null(
+        alq_statevector_get_probabilities(NULL, &probabilities, &probabilities_count),
+        "statevector"));
+    CHECK(is_refused_as_null(
+        alq_statevector_get_probabilities(statevector, NULL, &probabilities_count),
+        "probabilities"));
+    CHECK(is_refused_as_null(alq_statevector_get_probabilities(statevector, &probabilities, NULL),
+                             "probabilities_count"));
+    CHECK(probabilities == NULL);
+    CHECK(is_refused_as_null(alq_statevector_num_qubits(NULL, &num_qubits), "statevector"));
+    CHECK(is_refused_as_null(alq_statevector_num_qubits(statevector, NULL), "num_qubits"));
     alq_statevector_free(NULL);
     alq_statevector_free(statevector);
     alq_quantum_circuit_free(circuit);

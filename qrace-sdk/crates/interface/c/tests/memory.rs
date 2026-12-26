@@ -297,11 +297,21 @@ fn simulate_a_circuit() {
 fn read_the_state_of_a_circuit() {
     let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
     let mut statevector: *mut AlqStatevector = ptr::null_mut();
+    let mut probabilities: *const f64 = ptr::null();
+    let mut probabilities_count = 0;
     // SAFETY: each output can be written to, and each handle is freed once.
     unsafe {
         alq_quantum_circuit_new(2, 0, &mut circuit);
         assert_eq!(
             alq_get_statevector(circuit, &mut statevector),
+            AlqStatus::ALQ_OK
+        );
+        assert_eq!(
+            alq_statevector_get_probabilities(
+                statevector,
+                &mut probabilities,
+                &mut probabilities_count
+            ),
             AlqStatus::ALQ_OK
         );
         alq_statevector_free(statevector);

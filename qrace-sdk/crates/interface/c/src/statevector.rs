@@ -12,11 +12,13 @@
 
 //! The state a circuit leaves, as the amplitude of each value of its qubits.
 
-use alqontrol::{Complex64, Statevector};
+use std::sync::OnceLock;
+
+use alqontrol::{Complex64, Result, Statevector};
 
 use crate::circuit::AlqQuantumCircuit;
 use crate::error::{AlqStatus, get_null_error, run};
-use crate::handles::{free, get, put};
+use crate::handles::{free, get, put, set};
 
 /// `AlqComplex` is read from the memory of a `Complex64`, so the two must be as large.
 const _: () = assert!(size_of::<AlqComplex>() == size_of::<Complex64>());
@@ -30,7 +32,12 @@ pub struct AlqComplex {
 }
 
 /// The state of the qubits of a circuit: an amplitude for each value they can have.
-pub struct AlqStatevector(Statevector);
+pub struct AlqStatevector {
+    statevector: Statevector,
+    /// Worked out on the first call that asks for them, which `OnceLock` keeps, so that the
+    /// array a caller is given is valid as long as the state.
+    probabilities: OnceLock<Vec<f64>>,
+}
 
 /// Gives the state a circuit that neither measures nor resets leaves.
 ///
@@ -52,9 +59,31 @@ pub unsafe extern "C" fn alq_get_statevector(
         put(statevector, "statevector", || {
             let handle = get(circuit, "circuit")?;
             let statevector = alqontrol::get_statevector(&handle.circuit)?;
-            Ok(AlqStatevector(statevector))
+            Ok(AlqStatevector {
+                statevector,
+                probabilities: OnceLock::new(),
+            })
         })
     }
+}
+
+/// Writes to `*num_qubits` how many qubits the state is of.
+///
+/// # Safety
+///
+/// `statevector` must be a handle of a state, and `num_qubits` must point to memory a `size_t`
+/// can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_statevector_num_qubits(
+    statevector: *const AlqStatevector,
+    num_qubits: *mut usize,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(statevector, "statevector") }?;
+        // SAFETY: as the caller guarantees.
+        unsafe { set(num_qubits, "num_qubits", handle.statevector.num_qubits()) }
+    })
 }
 
 /// Writes to `*amplitudes` the amplitudes of the state, and to `*amplitude_count` how many
@@ -76,23 +105,52 @@ pub unsafe extern "C" fn alq_statevector_get_amplitudes(
 ) -> AlqStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
-        let statevector = unsafe { get(statevector, "statevector") }?;
-        if amplitudes.is_null() {
-            return Err(get_null_error("amplitudes"));
-        }
-        if amplitude_count.is_null() {
-            return Err(get_null_error("amplitude_count"));
-        }
+        let handle = unsafe { get(statevector, "statevector") }?;
+        let values = handle.statevector.amplitudes();
         // A `Complex64` is laid out as C lays out a struct of a real and an imaginary double,
         // which is what an `AlqComplex` is: the amplitudes are read where they are, not copied.
-        let values = statevector.0.amplitudes();
         let first = values.as_ptr().cast::<AlqComplex>();
-        // SAFETY: neither is null, and the caller guarantees both can be written to.
+        let names = ["amplitudes", "amplitude_count"];
+        // SAFETY: as the caller guarantees.
+        unsafe { set_array(amplitudes, amplitude_count, names, first, values.len()) }
+    })
+}
+
+/// Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
+/// `*probabilities_count` how many there are: 2 to the power of the qubits.
+///
+/// The probability at an index is that of the value whose number the index is, as with
+/// `alq_statevector_get_amplitudes`. The array is the state's, and valid until the state is
+/// freed. The first call works it out, and takes half as much memory again as the state does.
+/// On a failure neither is written.
+///
+/// # Safety
+///
+/// `statevector` must be a handle of a state, and `probabilities` and `probabilities_count` must
+/// point to memory a pointer and a `size_t` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_statevector_get_probabilities(
+    statevector: *const AlqStatevector,
+    probabilities: *mut *const f64,
+    probabilities_count: *mut usize,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(statevector, "statevector") }?;
+        let values = handle
+            .probabilities
+            .get_or_init(|| handle.statevector.probabilities());
+        let names = ["probabilities", "probabilities_count"];
+        // SAFETY: as the caller guarantees.
         unsafe {
-            amplitudes.write(first);
-            amplitude_count.write(values.len());
+            set_array(
+                probabilities,
+                probabilities_count,
+                names,
+                values.as_ptr(),
+                values.len(),
+            )
         }
-        Ok(())
     })
 }
 
@@ -105,4 +163,34 @@ pub unsafe extern "C" fn alq_statevector_get_amplitudes(
 pub unsafe extern "C" fn alq_statevector_free(statevector: *mut AlqStatevector) {
     // SAFETY: as the caller guarantees.
     unsafe { free(statevector) }
+}
+
+/// Writes where an array of the library's starts and how many values it has to where the
+/// caller asked for them, or neither if one of the two is null. `names` are what the caller
+/// knows the two by.
+///
+/// # Safety
+///
+/// `array` must be null or point to memory a pointer can be written to, and `count` null or
+/// point to memory a `size_t` can be written to.
+unsafe fn set_array<T>(
+    array: *mut *const T,
+    count: *mut usize,
+    names: [&str; 2],
+    first: *const T,
+    length: usize,
+) -> Result<()> {
+    let [array_name, count_name] = names;
+    if array.is_null() {
+        return Err(get_null_error(array_name));
+    }
+    if count.is_null() {
+        return Err(get_null_error(count_name));
+    }
+    // SAFETY: neither is null, and the caller guarantees both can be written to.
+    unsafe {
+        array.write(first);
+        count.write(length);
+    }
+    Ok(())
 }

@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_statevector_get_probabilities` says how likely each value of the qubits is, and
+  `alq_statevector_num_qubits` how many they are. A C caller worked both out from the amplitudes before.
 - `alqontrol-ffi`: `alq_simulation_options_set_noise` simulates with the noise of an `AlqNoiseModel`, which has
   a function for each kind of noise. A simulation from C had exact gates only before.
 - `alqontrol-ffi`: `alq_draw_svg` draws a circuit as SVG and `alq_draw_histogram_svg` counts, each with options
