@@ -18,6 +18,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
+use crate::abi::ErrorClasses;
 use crate::error::{Error, Result};
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -42,6 +43,9 @@ pub struct Settings {
     /// By handle: the function that frees it, where its name does not end as one that frees.
     #[serde(default)]
     pub free: BTreeMap<String, String>,
+    /// By language: the class of the wrapper that a failure is thrown as.
+    #[serde(default)]
+    pub errors: ErrorClasses,
 }
 
 impl Settings {

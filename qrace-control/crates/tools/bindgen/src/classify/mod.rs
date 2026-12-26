@@ -22,7 +22,7 @@ mod types;
 
 pub use settings::{Settings, matches_pattern, read_settings};
 
-use crate::abi::{Abi, Enum};
+use crate::abi::{Abi, Enum, ErrorClasses};
 use crate::error::{Error, Result};
 use crate::source::{Manifest, Source};
 
@@ -44,6 +44,7 @@ pub fn classify(
     check_functions_start_with_prefix(source, prefix)?;
     check_no_function_is_named_as_the_version(source, prefix)?;
     check_settings_name_what_exists(source, settings)?;
+    check_errors_name_classes(&settings.errors)?;
     let types = types::get_types(source);
 
     let status = functions::find_status(source, &types)?;
@@ -66,6 +67,7 @@ pub fn classify(
         header: settings.header.trim().to_owned(),
         status,
         errors,
+        error_classes: settings.errors.clone(),
         free_text,
         constants,
         enums: get_enums(source),
@@ -131,6 +133,36 @@ fn check_settings_name_what_exists(source: &Source, settings: &Settings) -> Resu
         }
     }
     Ok(())
+}
+
+/// The names are written into code, so each is only what the language takes there.
+fn check_errors_name_classes(errors: &ErrorClasses) -> Result<()> {
+    for class_name in [&errors.csharp, &errors.java].into_iter().flatten() {
+        if !class_name.split('.').all(is_identifier) {
+            return Err(Error::new(format!(
+                "bindings.toml: `{class_name}` under [errors] is no name of a class"
+            )));
+        }
+    }
+    let Some(class) = &errors.javascript else {
+        return Ok(());
+    };
+    match class.split_once('#') {
+        Some((module, name)) if is_module_path(module) && is_identifier(name) => Ok(()),
+        _ => Err(Error::new(format!(
+            "bindings.toml: `{class}` under [errors] is no module, `#` and class, as in \
+             `../errors.js#AbcError`"
+        ))),
+    }
+}
+
+fn is_identifier(name: &str) -> bool {
+    let starts_as_one = name.starts_with(|first: char| first.is_ascii_alphabetic() || first == '_');
+    starts_as_one && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn is_module_path(path: &str) -> bool {
+    !path.is_empty() && !path.contains(|c: char| c == '\'' || c == '\\' || c.is_control())
 }
 
 fn check_names_function_or_struct(source: &Source, table: &str, name: &str) -> Result<()> {

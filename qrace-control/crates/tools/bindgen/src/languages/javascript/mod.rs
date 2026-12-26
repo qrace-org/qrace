@@ -50,6 +50,10 @@ pub struct Context<'a> {
     pub prefix: String,
     /// The environment variable that names the addon's file: `RFQONTROL_ADDON`.
     pub addon_variable: String,
+    /// The class a failure is thrown as: `RfqError`, or that of the wrapper.
+    pub error: String,
+    /// The module the class is loaded from, if it is the wrapper's.
+    pub error_module: Option<String>,
 }
 
 /// The files of the layer for JavaScript and TypeScript: the crate of the addon, `index.js`
@@ -57,13 +61,19 @@ pub struct Context<'a> {
 pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
     let prefix = to_pascal_case(&get_prefix_words(abi));
     let words = split_words(&abi.name);
+    let (error_module, error) = match split_error_class(abi) {
+        Some((module, class_name)) => (Some(module.to_owned()), class_name.to_owned()),
+        None => (None, format!("{prefix}Error")),
+    };
     let context = Context {
         abi,
         prefix: prefix.clone(),
         addon_variable: format!("{}_ADDON", to_upper_snake_case(&words)),
+        error,
+        error_module,
     };
     let own_names = [
-        format!("{prefix}Error"),
+        context.error.clone(),
         format!("{prefix}Handle"),
         "NativeHandle".to_owned(),
         "Handle".to_owned(),
@@ -85,6 +95,11 @@ pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
             script::write_declarations(&context),
         ),
     ])
+}
+
+/// The module and the name of the wrapper's own class for failures, if it has one.
+fn split_error_class(abi: &Abi) -> Option<(&str, &str)> {
+    abi.error_classes.javascript.as_deref()?.split_once('#')
 }
 
 fn get_file(path: &str, header: &str, text: String) -> GeneratedFile {

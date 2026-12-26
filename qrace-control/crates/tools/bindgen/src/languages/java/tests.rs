@@ -192,3 +192,14 @@ fn a_name_that_is_taken_is_escaped() {
     assert_eq!(get_local_name("error"), "error_");
     assert_eq!(get_local_name("hash_code"), "hashCode_");
 }
+
+#[test]
+fn a_failure_is_thrown_as_the_class_of_the_wrapper_if_it_has_one() {
+    let mut abi = get_small_abi();
+    abi.error_classes.java = Some("abc.AbcException".to_owned());
+
+    let files = generate(&abi).unwrap();
+
+    assert!(files.iter().all(|file| !file.path.contains("Exception")));
+    assert!(get_text(&abi, "AbcApi").contains("throw new abc.AbcException(AbcStatus.of(status), "));
+}

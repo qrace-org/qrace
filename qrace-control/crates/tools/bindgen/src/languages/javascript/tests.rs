@@ -183,3 +183,16 @@ fn a_name_that_is_taken_is_escaped() {
     assert_eq!(get_parameter_name("unwrap"), "unwrap_");
     assert_eq!(get_addon_name("arena"), "arena_");
 }
+
+#[test]
+fn a_failure_is_thrown_as_the_class_of_the_wrapper_if_it_has_one() {
+    let mut abi = get_small_abi();
+    abi.error_classes.javascript = Some("../errors.js#DrawingError".to_owned());
+
+    let script = get_text(&abi, "index.js");
+
+    assert!(script.contains("const { DrawingError } = require('../errors.js');"));
+    assert!(script.contains("return new DrawingError(fields.kind, fields.message, "));
+    assert!(!script.contains("AbcError"));
+    assert!(!get_text(&abi, "index.d.ts").contains("Error"));
+}

@@ -23,6 +23,7 @@ use crate::languages::names::{get_variant_words, to_upper_snake_case};
 use crate::languages::plan::{Plan, get_plan};
 
 const SCRIPT_RUNTIME: &str = include_str!("runtime.js");
+const SCRIPT_ERROR: &str = include_str!("error.js");
 const INDENT: &str = "  ";
 
 /// The text of `index.js`: what every layer has, then the constants, enums, classes and
@@ -30,12 +31,9 @@ const INDENT: &str = "  ";
 pub fn write_script(context: &Context) -> String {
     let abi = context.abi;
     let mut code = Code::new(INDENT);
-    let mut exports = vec![
-        "version".to_owned(),
-        format!("{}Error", context.prefix),
-        format!("{}Handle", context.prefix),
-    ];
+    let mut exports = vec!["version".to_owned(), format!("{}Handle", context.prefix)];
     write_runtime(&mut code, context);
+    write_error(&mut code, context, &mut exports);
     write_constants(&mut code, abi, &mut exports);
     write_enums(&mut code, abi, &mut exports);
     write_handle_classes(&mut code, context, &mut exports);
@@ -44,7 +42,7 @@ pub fn write_script(context: &Context) -> String {
     code.finish()
 }
 
-/// What every layer has: the loading of the addon, the error and the class of a handle.
+/// What every layer has: the loading of the addon and the class of a handle.
 fn write_runtime(code: &mut Code, context: &Context) {
     let abi = context.abi;
     let runtime = get_template_body(SCRIPT_RUNTIME)
@@ -52,10 +50,28 @@ fn write_runtime(code: &mut Code, context: &Context) {
         .replace("__ADDON_FILE__", &format!("{}.node", abi.name))
         .replace("__NAME__", &abi.name)
         .replace("__PREFIX__", &context.prefix)
+        .replace("__ERROR__", &context.error)
         .replace("__VERSION__", &abi.version);
     for line in runtime.lines() {
         code.line(line);
     }
+}
+
+/// The class of a failure: loaded from the wrapper, or else one of the layer's own.
+fn write_error(code: &mut Code, context: &Context, exports: &mut Vec<String>) {
+    code.line("");
+    if let Some(module) = &context.error_module {
+        code.line(&format!(
+            "const {{ {} }} = require('{module}');",
+            context.error
+        ));
+        return;
+    }
+    let class = get_template_body(SCRIPT_ERROR).replace("__ERROR__", &context.error);
+    for line in class.lines() {
+        code.line(line);
+    }
+    exports.push(context.error.clone());
 }
 
 fn write_constants(code: &mut Code, abi: &Abi, exports: &mut Vec<String>) {
@@ -174,7 +190,9 @@ pub fn write_declarations(context: &Context) -> String {
     let abi = context.abi;
     let mut code = Code::new(INDENT);
     declare_constants(&mut code, abi);
-    declare_error(&mut code, context);
+    if context.error_module.is_none() {
+        declare_error(&mut code, context);
+    }
     declare_handle_base(&mut code, &context.prefix);
     declare_enums(&mut code, abi);
     declare_handle_classes(&mut code, context);
@@ -206,9 +224,16 @@ fn declare_error(code: &mut Code, context: &Context) {
     code.line("");
     code.line("/** A call the library refused or failed. */");
     code.open(&format!(
-        "export declare class {}Error extends Error {{",
-        context.prefix
+        "export declare class {} extends Error {{",
+        context.error
     ));
+    code.open("constructor(");
+    code.line(&format!("kind: {},", context.abi.status));
+    code.line("message: string,");
+    code.line("line: number,");
+    code.line("column: number,");
+    code.line("detail: string | null,");
+    code.close(");");
     code.line("/** What kind of failure it is. */");
     code.line(&format!("readonly kind: {};", context.abi.status));
     code.line(

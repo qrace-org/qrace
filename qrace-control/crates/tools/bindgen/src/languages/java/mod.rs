@@ -44,6 +44,8 @@ pub struct Context<'a> {
     pub class_name: String,
     /// The system property that names the library's file: `rfqontrol.library`.
     pub library_property: String,
+    /// What a failure is thrown as: `RfqException`, or the class of the wrapper.
+    pub exception: String,
 }
 
 /// The files of the layer for Java, one for each class.
@@ -56,11 +58,6 @@ pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
     let mut files = vec![
         get_file(&context, "Memory", fill_template(&context, MEMORY)),
         get_file(&context, &handle_name, fill_template(&context, HANDLE)),
-        get_file(
-            &context,
-            &exception_name,
-            fill_template(&context, EXCEPTION),
-        ),
         get_file(&context, "Native", native::write_native(&context)),
         get_file(
             &context,
@@ -68,6 +65,10 @@ pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
             functions::write_functions(&context)?,
         ),
     ];
+    if abi.error_classes.java.is_none() {
+        let text = fill_template(&context, EXCEPTION);
+        files.push(get_file(&context, &exception_name, text));
+    }
     add_enum_files(&mut files, &context);
     add_handle_files(&mut files, &context);
     add_struct_files(&mut files, &context)?;
@@ -81,6 +82,10 @@ fn get_context(abi: &Abi) -> Context<'_> {
         abi,
         package: format!("{name}.generated"),
         class_name: format!("{prefix}Api"),
+        exception: match &abi.error_classes.java {
+            Some(class_name) => class_name.clone(),
+            None => format!("{prefix}Exception"),
+        },
         prefix,
         library_property: format!("{name}.library"),
     }

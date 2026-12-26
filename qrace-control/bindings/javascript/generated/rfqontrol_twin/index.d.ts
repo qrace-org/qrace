@@ -17,6 +17,13 @@ export declare const version: string;
 
 /** A call the library refused or failed. */
 export declare class RfqTwinError extends Error {
+  constructor(
+    kind: RfqTwinStatus,
+    message: string,
+    line: number,
+    column: number,
+    detail: string | null,
+  );
   /** What kind of failure it is. */
   readonly kind: RfqTwinStatus;
   /** The line of the program's text the failure is at, from 1, or 0 if it is at none. */

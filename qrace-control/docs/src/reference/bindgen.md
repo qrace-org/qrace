@@ -86,6 +86,11 @@ RfqAcquisitionSpec = ["index"]
 
 [free]
 AbcThing = "abc_thing_release"
+
+[errors]
+csharp = "Abc.AbcException"
+java = "abc.AbcException"
+javascript = "../errors.js#AbcError"
 ```
 
 | Key | States |
@@ -96,6 +101,7 @@ AbcThing = "abc_thing_release"
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 | `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. `index` above is one number that may be left out, beside `num_bins`. |
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
+| `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. It has a constructor of the status, message, line, column and detail, in this order, and says what kind each status is in its own words. In JavaScript it is the module that `index.js` loads, a `#` and the class. |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
 
@@ -150,6 +156,7 @@ One object, with everything sorted by name:
 | `header` | The notice every generated file starts with. |
 | `status` | The name of the status enum. |
 | `errors` | The functions that give the `message`, `detail`, `line` and `column` of the last failure; null for one the ABI lacks. |
+| `error_classes` | By language: the class of the wrapper that a failure is thrown as, or null. |
 | `free_text` | The function that frees a text given away, or null. |
 | `constants`, `enums` | Each with its `name`, `docs` and `value` or `variants`. |
 | `handles` | Each with its `name`, `docs` and the function that frees it, `free`. |

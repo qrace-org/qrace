@@ -319,8 +319,8 @@ fn write_check(code: &mut Code, context: &Context) {
     code.line(&format!("long column = {};", read_number(&errors.column)));
     code.line(&format!("String detail = {detail};"));
     code.line(&format!(
-        "throw new {}Exception({}.of(status), message == null ? \"\" : message, line, column, detail);",
-        context.prefix, context.abi.status
+        "throw new {}({}.of(status), message == null ? \"\" : message, line, column, detail);",
+        context.exception, context.abi.status
     ));
     code.close("}");
 }

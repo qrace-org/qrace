@@ -725,6 +725,42 @@ fn a_setting_that_names_nothing_is_refused() {
 }
 
 #[test]
+fn the_settings_name_the_class_a_failure_is_thrown_as() {
+    let settings = r#"
+        [errors]
+        java = "abc.AbcException"
+        javascript = "../errors.js#AbcError"
+    "#;
+
+    let abi = classify_text("", settings).unwrap();
+
+    assert_eq!(abi.error_classes.csharp, None);
+    assert_eq!(abi.error_classes.java.as_deref(), Some("abc.AbcException"));
+    assert_eq!(
+        abi.error_classes.javascript.as_deref(),
+        Some("../errors.js#AbcError")
+    );
+}
+
+#[test]
+fn an_error_class_that_no_language_could_name_is_refused() {
+    for name in ["", "Abc.", "Abc Exception", "Abc.1st"] {
+        let message = get_message(classify_text("", &format!("errors.csharp = \"{name}\"")));
+        assert_eq!(
+            message,
+            format!("bindings.toml: `{name}` under [errors] is no name of a class")
+        );
+    }
+    for name in ["AbcError", "#AbcError", "../errors.js#", "a'b#AbcError"] {
+        let message = get_message(classify_text(
+            "",
+            &format!("errors.javascript = \"{name}\""),
+        ));
+        assert!(message.contains("is no module, `#` and class"), "{message}");
+    }
+}
+
+#[test]
 fn an_abi_without_a_message_for_a_failure_is_refused() {
     let mut source = Source::default();
     let text = r#"

@@ -20,31 +20,6 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-/// <summary>A failure the library reported.</summary>
-public sealed class __PREFIX__Exception : Exception
-{
-    internal __PREFIX__Exception(__STATUS__ kind, string message, uint line, uint column, string? detail)
-        : base(message)
-    {
-        Kind = kind;
-        Line = line;
-        Column = column;
-        Detail = detail;
-    }
-
-    /// <summary>What kind of failure it is.</summary>
-    public __STATUS__ Kind { get; }
-
-    /// <summary>The line of a program's text the failure is at, from 1, or 0 if it is at none.</summary>
-    public uint Line { get; }
-
-    /// <summary>The column of a program's text the failure is at, from 1, or 0 if it is at none.</summary>
-    public uint Column { get; }
-
-    /// <summary>What a program is refused for, as JSON, or null.</summary>
-    public string? Detail { get; }
-}
-
 /// <summary>
 /// Something the library keeps for its caller. It is freed when it is disposed of, or when
 /// the garbage collector finds it unused. One call uses it at a time: a call on another

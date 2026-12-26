@@ -38,6 +38,19 @@ fn every_file_starts_with_the_header_and_is_marked_as_generated() {
 }
 
 #[test]
+fn a_failure_is_thrown_as_the_class_of_the_wrapper_if_it_has_one() {
+    let mut abi = get_small_abi();
+    abi.error_classes.csharp = Some("Abc.AbcException".to_owned());
+
+    let files = generate(&abi).unwrap();
+
+    assert!(files.iter().all(|file| file.path != "AbcException.cs"));
+    assert!(get_text(&abi, "AbcApi.cs").contains(
+        "throw new global::Abc.AbcException((AbcStatus)status, message, line, column, detail);"
+    ));
+}
+
+#[test]
 fn a_handle_is_a_safe_handle_that_its_own_function_frees() {
     let handles = get_text(&get_small_abi(), "Handles.cs");
 

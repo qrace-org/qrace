@@ -36,22 +36,11 @@ const ERROR_MARK = '__NAME__-error:';
 /** Where a handle keeps what the addon gave for it. */
 const NATIVE = Symbol('native');
 
-/** A call the library refused or failed. */
-class __PREFIX__Error extends Error {
-  constructor(fields) {
-    super(fields.message);
-    this.name = '__PREFIX__Error';
-    this.kind = fields.kind;
-    this.line = fields.line;
-    this.column = fields.column;
-    this.detail = fields.detail;
-  }
-}
-
 /** The error to throw for one the addon threw: the library's own, if it is one. */
 function convert(error) {
   if (error instanceof Error && error.message.startsWith(ERROR_MARK)) {
-    return new __PREFIX__Error(JSON.parse(error.message.slice(ERROR_MARK.length)));
+    const fields = JSON.parse(error.message.slice(ERROR_MARK.length));
+    return new __ERROR__(fields.kind, fields.message, fields.line, fields.column, fields.detail);
   }
   return error;
 }

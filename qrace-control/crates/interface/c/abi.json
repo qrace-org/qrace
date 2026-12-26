@@ -12,6 +12,11 @@
     "line": "rfq_last_error_line",
     "column": "rfq_last_error_column"
   },
+  "error_classes": {
+    "csharp": null,
+    "java": null,
+    "javascript": null
+  },
   "free_text": "rfq_free_string",
   "constants": [
     {

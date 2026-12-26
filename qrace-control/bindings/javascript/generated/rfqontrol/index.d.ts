@@ -22,6 +22,13 @@ export declare const SPI_MAX_MODULES: 15;
 
 /** A call the library refused or failed. */
 export declare class RfqError extends Error {
+  constructor(
+    kind: RfqStatus,
+    message: string,
+    line: number,
+    column: number,
+    detail: string | null,
+  );
   /** What kind of failure it is. */
   readonly kind: RfqStatus;
   /** The line of the program's text the failure is at, from 1, or 0 if it is at none. */

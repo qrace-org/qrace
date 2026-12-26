@@ -12,6 +12,11 @@
     "line": null,
     "column": null
   },
+  "error_classes": {
+    "csharp": null,
+    "java": null,
+    "javascript": null
+  },
   "free_text": "rfq_twin_free_string",
   "constants": [],
   "enums": [

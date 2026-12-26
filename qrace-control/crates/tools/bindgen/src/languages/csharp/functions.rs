@@ -278,8 +278,8 @@ fn write_check(code: &mut Code, context: &Context) {
     code.line(&format!("uint column = {};", read_number(&errors.column)));
     code.line(&format!("string? detail = {detail};"));
     code.line(&format!(
-        "throw new {}Exception(({})status, message, line, column, detail);",
-        context.prefix, context.abi.status
+        "throw new {}(({})status, message, line, column, detail);",
+        context.exception, context.abi.status
     ));
     code.close("}");
 }

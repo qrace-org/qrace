@@ -31,6 +31,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `bindings.toml`. Before, a function that reset a handle could be taken for it.
 - The generator refuses a function that returns a value and writes a result, which every layer dropped, and
   one named `<prefix>version`, a name the layers use.
+- The generated layers throw a failure as an error class of the wrapper over them, if `bindings.toml` names one
+  under `errors`. Before, a wrapper had to catch the layer's own error around every call to throw its own.
 - `rfqontrol-bindgen generate` removes only files that say at their top that they are generated. Before, it
   deleted every file in the folder that it had not written.
 - An image with the compiler and package tool of every language a wrapper is written in, each at one version:

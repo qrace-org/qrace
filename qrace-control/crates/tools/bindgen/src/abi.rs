@@ -34,6 +34,7 @@ pub struct Abi {
     /// The enum a function that can fail returns; its variant of value 0 is success.
     pub status: String,
     pub errors: ErrorFunctions,
+    pub error_classes: ErrorClasses,
     /// The function that frees a text the library gave away, if it gives any.
     pub free_text: Option<String>,
     pub constants: Vec<Constant>,
@@ -52,6 +53,20 @@ pub struct ErrorFunctions {
     /// The line and the column of a program's text the failure is at, from 1, or 0.
     pub line: Option<String>,
     pub column: Option<String>,
+}
+
+/// By language: the class of the wrapper over the layer that a failure is thrown as, or none if
+/// the layer has its own. It is made of the status, the message, the line, the column and the
+/// detail, in this order.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ErrorClasses {
+    /// The class with its namespace, such as `Abc.AbcException`.
+    pub csharp: Option<String>,
+    /// The class with its package, such as `abc.AbcException`.
+    pub java: Option<String>,
+    /// The module that `index.js` loads, a `#`, and the class: `../errors.js#AbcError`.
+    pub javascript: Option<String>,
 }
 
 /// A whole number with a name, such as the size of an array.
