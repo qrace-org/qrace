@@ -20,6 +20,10 @@ use std::f64::consts::{E, PI, TAU};
 
 use rfqontrol_qasm::ast::{BinaryOperator, UnaryOperator};
 
+/// The most bits a sized integer or the bits of a block have: one less than a value is
+/// kept in, so that every such number is above zero.
+pub(crate) const MAX_BITS: u32 = 63;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Value {
     Integer(i64),
@@ -46,10 +50,6 @@ pub(crate) enum ValueType {
         count: u32,
     },
 }
-
-/// The most bits a sized integer or the bits of a block have: one less than a value is
-/// kept in, so that every such number is above zero.
-pub(crate) const MAX_BITS: u32 = 63;
 
 /// Why a value could not be computed. The caller knows where in the program it is, and makes
 /// the error.
@@ -158,14 +158,15 @@ pub(crate) fn apply_binary(op: BinaryOperator, lhs: Value, rhs: Value) -> Result
 
 /// What `&&` or `||` gives if its left side alone decides it, so that its right side is not
 /// worked out: `false && x` is false whatever `x` is.
-pub(crate) fn get_if_decided(op: BinaryOperator, lhs: Value) -> Option<Result<Value, Fault>> {
-    let decides = match op {
+pub(crate) fn get_from_left_alone(op: BinaryOperator, lhs: Value) -> Option<Result<Value, Fault>> {
+    let is_or = match op {
         BinaryOperator::And => false,
         BinaryOperator::Or => true,
         _ => return None,
     };
     match is_true(lhs) {
-        Ok(is_so) if is_so == decides => Some(Ok(Value::Boolean(decides))),
+        // `true || x` is true and `false && x` is false: the left side is the answer.
+        Ok(is_left_true) if is_left_true == is_or => Some(Ok(Value::Boolean(is_left_true))),
         Ok(_) => None,
         Err(fault) => Some(Err(fault)),
     }

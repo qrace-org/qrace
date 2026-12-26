@@ -20,7 +20,7 @@ use rfqontrol_qasm::ast::Program;
 
 use crate::counts::Counts;
 use crate::device::SimulatedDevice;
-use crate::noise::NoiseModel;
+use crate::noise::{NoiseModel, check_noise, is_quiet};
 use crate::random::{Random, get_fresh_seed};
 use crate::shots;
 use crate::statevector::Statevector;
@@ -81,7 +81,7 @@ impl Default for SimulationOptions {
 /// nothing is 0.
 pub fn simulate(program: &Program, options: &SimulationOptions) -> Result<SimulationResult> {
     check_has_shots(options.shots)?;
-    options.noise.check()?;
+    check_noise(&options.noise)?;
     let seed = options.seed.unwrap_or_else(get_fresh_seed);
     let random = Random::new(seed);
     let counts = match evaluate_static(program)? {
@@ -116,7 +116,7 @@ fn count_circuit(
     check_has_clbits(&evaluation.cregs)?;
     check_fits(&evaluation.qregs, options.max_qubits)?;
     let has_one_state =
-        options.noise.is_quiet() && shots::is_measured_only_at_end(&evaluation.instructions);
+        is_quiet(&options.noise) && shots::is_measured_only_at_end(&evaluation.instructions);
     if has_one_state {
         return shots::sample_final_state(evaluation, options.shots, &mut random);
     }

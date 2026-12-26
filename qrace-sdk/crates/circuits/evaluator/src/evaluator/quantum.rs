@@ -142,7 +142,7 @@ impl Evaluator<'_> {
         let qubits = self.select_measured(span, measurement)?;
         check_measured_count(span, qubits.len(), bit_count)?;
         let Some(device) = self.device.as_mut() else {
-            self.reads_measured_bits = true;
+            self.is_run_needed = true;
             let message = "this measures into a bit that is in no register of the program, \
                            which is known only in a run";
             return Err(get_unsupported(span, message));
@@ -183,7 +183,7 @@ impl Evaluator<'_> {
         let mut number = 0;
         for (place, clbit) in clbits.iter().enumerate() {
             let Some(is_one) = self.clbits[*clbit] else {
-                return Err(self.get_measured(span));
+                return Err(self.refuse_measured_bit(span));
             };
             number |= i64::from(is_one) << place;
         }
@@ -205,64 +205,16 @@ impl Evaluator<'_> {
                 clbit: *clbit,
                 value: is_one,
             };
-            self.add(span, instruction)?;
+            self.perform(span, instruction)?;
         }
         Ok(())
-    }
-
-    /// Measures one qubit. On a device the bit has what the device measured. With none the
-    /// measurement is written down, and the bit is not known.
-    fn measure_qubit(&mut self, span: Span, qubit: usize, clbit: Option<usize>) -> Result<()> {
-        let measured = match self.device.as_mut() {
-            Some(device) => Some(device.measure(qubit)),
-            None => {
-                self.write_down(span, Instruction::Measure { qubit, clbit })?;
-                None
-            }
-        };
-        if let Some(clbit) = clbit {
-            self.clbits[clbit] = measured;
-        }
-        Ok(())
-    }
-
-    /// The qubits a measurement is of.
-    fn select_measured(&mut self, span: Span, measurement: &Measurement) -> Result<Vec<usize>> {
-        let Measurement::QuantumMeasurement(measurement) = measurement else {
-            return refuse(span, "a measurement that a calibration defines");
-        };
-        self.check_is_outside_gates(span, "a qubit is measured")?;
-        Ok(self.select(&measurement.qubit, Kind::Qubit)?.indices)
-    }
-
-    /// The bits of a block that the target of a measurement names, if it names some: their
-    /// name, and how many they are.
-    fn find_block_bits(&self, target: Option<&Operand>) -> Option<(Identifier, u32)> {
-        let Some(Operand::Identifier(name)) = target else {
-            return None;
-        };
-        match self.scopes.get(&name.name) {
-            Some(Binding::Variable {
-                value_type: ValueType::Bits { count },
-                ..
-            }) => Some((name.clone(), *count)),
-            _ => None,
-        }
-    }
-
-    /// The error for reading a bit that only a run of the program gives a value.
-    fn get_measured(&mut self, span: Span) -> Error {
-        self.reads_measured_bits = true;
-        let message = "this reads a bit that is measured as the program runs, so what depends \
-                       on it is known only in a run";
-        get_unsupported(span, message)
     }
 
     /// `reset qubits;`
     pub(super) fn reset(&mut self, span: Span, operand: &Operand) -> Result<()> {
         self.check_is_outside_gates(span, "a qubit is reset")?;
         for qubit in self.select(operand, Kind::Qubit)?.indices {
-            self.add(span, Instruction::Reset { qubit })?;
+            self.perform(span, Instruction::Reset { qubit })?;
         }
         Ok(())
     }
@@ -270,7 +222,7 @@ impl Evaluator<'_> {
     /// `barrier qubits;`, or `barrier;` for every qubit.
     pub(super) fn add_barrier(&mut self, span: Span, operands: &[Operand]) -> Result<()> {
         let qubits = self.select_each_once(operands)?;
-        self.add(span, Instruction::Barrier { qubits })
+        self.perform(span, Instruction::Barrier { qubits })
     }
 
     /// The qubits operands name, each once, or every qubit of the program where there are
@@ -313,6 +265,55 @@ impl Evaluator<'_> {
             Kind::Clbit => Binding::Clbits(members),
         };
         self.declare(name, binding)
+    }
+
+    /// Measures one qubit. On a device the bit has what the device measured. With none the
+    /// measurement is written down, and the bit is not known.
+    fn measure_qubit(&mut self, span: Span, qubit: usize, clbit: Option<usize>) -> Result<()> {
+        let measured = match self.device.as_mut() {
+            Some(device) => Some(device.measure(qubit)),
+            None => {
+                self.write_down(span, Instruction::Measure { qubit, clbit })?;
+                None
+            }
+        };
+        if let Some(clbit) = clbit {
+            self.clbits[clbit] = measured;
+        }
+        Ok(())
+    }
+
+    /// The qubits a measurement is of.
+    fn select_measured(&mut self, span: Span, measurement: &Measurement) -> Result<Vec<usize>> {
+        let Measurement::QuantumMeasurement(measurement) = measurement else {
+            return refuse(span, "a measurement that a calibration defines");
+        };
+        self.check_is_outside_gates(span, "a qubit is measured")?;
+        Ok(self.select(&measurement.qubit, Kind::Qubit)?.indices)
+    }
+
+    /// The bits of a block that the target of a measurement names, if it names some: their
+    /// name, and how many they are.
+    fn find_block_bits(&self, target: Option<&Operand>) -> Option<(Identifier, u32)> {
+        let Some(Operand::Identifier(name)) = target else {
+            return None;
+        };
+        match self.scopes.get(&name.name) {
+            Some(Binding::Variable {
+                value_type: ValueType::Bits { count },
+                ..
+            }) => Some((name.clone(), *count)),
+            _ => None,
+        }
+    }
+
+    /// Notes that the program reads a bit that only a run gives a value, and gives the error
+    /// that says so.
+    fn refuse_measured_bit(&mut self, span: Span) -> Error {
+        self.is_run_needed = true;
+        let message = "this reads a bit that is measured as the program runs, so what depends \
+                       on it is known only in a run";
+        get_unsupported(span, message)
     }
 
     fn select_aliased(&mut self, value: &Expression, kind: Kind) -> Result<Selection> {
@@ -419,7 +420,7 @@ impl Evaluator<'_> {
         let modified = modify(instructions, modifiers, controls, limit)
             .map_err(|fault| get_unsupported(span, fault))?;
         for instruction in modified {
-            self.add(span, instruction)?;
+            self.perform(span, instruction)?;
         }
         Ok(())
     }
@@ -487,7 +488,7 @@ impl Evaluator<'_> {
             targets: targets.to_vec(),
             operation,
         };
-        self.add(span, Instruction::Gate(gate))
+        self.perform(span, Instruction::Gate(gate))
     }
 
     /// Runs the body of a defined gate, with its angles and qubits standing for the ones it

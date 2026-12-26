@@ -58,6 +58,7 @@ impl SparsePauliOp {
         Ok(Self { num_qubits, terms })
     }
 
+    /// How many qubits the operator is on.
     pub fn num_qubits(&self) -> usize {
         self.num_qubits
     }

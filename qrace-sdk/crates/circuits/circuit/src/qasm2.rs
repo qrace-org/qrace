@@ -88,7 +88,7 @@ const LIBRARY_GATES: &[(&str, &str)] = &[
 ];
 
 /// Whether a program says that it is OpenQASM 2: `OPENQASM 2.0;`
-pub(crate) fn declares_version_2(text: &str) -> bool {
+pub(crate) fn is_of_version_2(text: &str) -> bool {
     is_version_2(&get_tokens(text))
 }
 

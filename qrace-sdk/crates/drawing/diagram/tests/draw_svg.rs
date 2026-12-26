@@ -18,7 +18,7 @@ use alqontrol_diagram::{SvgOptions, Theme, draw_svg};
 
 use crate::utils::circuits::evaluate;
 use crate::utils::snapshots::assert_matches_snapshot;
-use crate::utils::xml::{Element, read_elements};
+use crate::utils::xml::{Element, get_texts, read_drawing};
 
 const BELL: &str = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
 const CONTROLS: &str = "qubit[3] q; negctrl @ ctrl @ x q[0], q[2], q[1]; ctrl @ inv @ s q[0], q[1]; \
@@ -49,10 +49,6 @@ fn draw_in_one_row(program: &str) -> String {
     draw_svg(&evaluate(program), &options)
 }
 
-fn read(svg: &str) -> Vec<Element> {
-    read_elements(svg).unwrap_or_else(|refusal| panic!("{refusal} in\n{svg}"))
-}
-
 fn count_qubit_wires(elements: &[Element]) -> usize {
     elements
         .iter()
@@ -64,14 +60,6 @@ fn count_qubit_wires(elements: &[Element]) -> usize {
 fn is_qubit_wire(element: &Element) -> bool {
     let is_across = element.get("y1") == element.get("y2");
     element.name == "line" && is_across && element.get("stroke") == LIGHT_INK
-}
-
-fn get_texts(elements: &[Element]) -> Vec<&str> {
-    elements
-        .iter()
-        .filter(|element| element.name == "text")
-        .map(|element| element.text.as_str())
-        .collect()
 }
 
 #[test]
@@ -107,10 +95,10 @@ fn a_circuit_of_more_columns_than_the_fold_goes_on_in_rows_below() {
     let svg = draw_svg(&evaluate(LONG), &options);
 
     assert_matches_snapshot("folded.svg", &svg);
-    let elements = read(&svg);
+    let elements = read_drawing(&svg);
     // 9 columns are 3 rows, each with a wire for each of the 2 qubits.
     assert_eq!(count_qubit_wires(&elements), 6);
-    let texts = get_texts(&elements);
+    let texts = get_texts(&elements, "text");
     assert_eq!(texts.iter().filter(|text| **text == "»").count(), 4);
     assert_eq!(texts.iter().filter(|text| **text == "«").count(), 4);
 }
@@ -125,8 +113,8 @@ fn a_dark_drawing_has_the_marks_of_a_light_one_in_other_colours() {
     let dark = draw_svg(&evaluate(CONTROLS), &options);
 
     assert_matches_snapshot("controls_dark.svg", &dark);
-    let dark_elements = read(&dark);
-    let light_elements = read(&draw_default(CONTROLS));
+    let dark_elements = read_drawing(&dark);
+    let light_elements = read_drawing(&draw_default(CONTROLS));
     assert_eq!(dark_elements.len(), light_elements.len());
     for (dark_element, light_element) in dark_elements.iter().zip(&light_elements) {
         assert_eq!(dark_element.name, light_element.name);
@@ -152,7 +140,7 @@ fn every_drawing_is_one_svg_element_that_is_well_formed_and_needs_no_other_file(
     for program in programs {
         let svg = draw_default(program);
 
-        let elements = read(&svg);
+        let elements = read_drawing(&svg);
         let root = &elements[0];
         assert_eq!(root.name, "svg", "{program}");
         assert_eq!(root.get("xmlns"), "http://www.w3.org/2000/svg");
@@ -171,26 +159,26 @@ fn every_drawing_is_one_svg_element_that_is_well_formed_and_needs_no_other_file(
 
 #[test]
 fn a_qubit_has_one_wire_and_a_register_of_bits_a_double_one() {
-    let elements = read(&draw_default(HARDWARE_QUBITS));
+    let elements = read_drawing(&draw_default(HARDWARE_QUBITS));
 
     assert_eq!(count_qubit_wires(&elements), 5);
-    let texts = get_texts(&elements);
+    let texts = get_texts(&elements, "text");
     assert_eq!(texts[..6], ["$0", "$1", "a", "r_0", "r_1", "flag"]);
 }
 
 #[test]
 fn a_circuit_that_does_nothing_is_its_wires_and_their_names() {
-    let elements = read(&draw_default("qubit[2] q; bit c;"));
+    let elements = read_drawing(&draw_default("qubit[2] q; bit c;"));
 
     assert_eq!(count_qubit_wires(&elements), 2);
-    assert_eq!(get_texts(&elements), ["q_0", "q_1", "c", "1"]);
+    assert_eq!(get_texts(&elements, "text"), ["q_0", "q_1", "c", "1"]);
 }
 
 #[test]
 fn a_gate_has_its_label_and_a_controlled_x_has_none() {
-    let elements = read(&draw_default(CONTROLS));
+    let elements = read_drawing(&draw_default(CONTROLS));
 
-    let texts = get_texts(&elements);
+    let texts = get_texts(&elements, "text");
     for label in ["Sdg", "X^0.5", "U_dg(π,0,π)", "Rx(π/2)", "Z"] {
         assert!(texts.contains(&label), "{label} in {texts:?}");
     }
@@ -199,9 +187,9 @@ fn a_gate_has_its_label_and_a_controlled_x_has_none() {
 
 #[test]
 fn a_measurement_says_which_bit_of_its_register_it_is_read_into() {
-    let elements = read(&draw_default(TWO_REGISTERS));
+    let elements = read_drawing(&draw_default(TWO_REGISTERS));
 
-    let texts = get_texts(&elements);
+    let texts = get_texts(&elements, "text");
     assert!(texts.contains(&"11"), "{texts:?}");
     assert!(texts.contains(&"global phase: π/4"), "{texts:?}");
     assert!(texts.contains(&"|0⟩"), "{texts:?}");
@@ -214,8 +202,8 @@ fn a_scale_changes_the_size_a_drawing_is_shown_at_and_nothing_of_the_drawing() {
         ..SvgOptions::default()
     };
 
-    let doubled = read(&draw_svg(&evaluate(BELL), &options));
-    let plain = read(&draw_default(BELL));
+    let doubled = read_drawing(&draw_svg(&evaluate(BELL), &options));
+    let plain = read_drawing(&draw_default(BELL));
 
     let width: f64 = plain[0].get("width").parse().unwrap();
     let doubled_width: f64 = doubled[0].get("width").parse().unwrap();
@@ -226,8 +214,8 @@ fn a_scale_changes_the_size_a_drawing_is_shown_at_and_nothing_of_the_drawing() {
 
 #[test]
 fn a_circuit_in_one_row_is_as_wide_as_all_its_columns() {
-    let whole = read(&draw_in_one_row(LONG));
+    let whole = read_drawing(&draw_in_one_row(LONG));
 
     assert_eq!(count_qubit_wires(&whole), 2);
-    assert!(!get_texts(&whole).contains(&"»"));
+    assert!(!get_texts(&whole, "text").contains(&"»"));
 }

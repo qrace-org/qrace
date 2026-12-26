@@ -19,6 +19,8 @@ use crate::svg::palette::get_palette;
 use crate::svg::picture::{Anchor, Lettering, Picture, Stroke, get_text_width, write_number};
 
 const FONT_SIZE: f64 = 11.0;
+/// How thick the lines across the chart are.
+const GRID_WIDTH: f64 = 1.0;
 /// The space around the chart.
 const PADDING: f64 = 12.0;
 /// How high the tallest bar is.
@@ -110,7 +112,11 @@ impl Plot {
 
 /// The highest count, and 1 where there is none above 0, so that it can be divided by.
 fn get_highest(counts: &BTreeMap<String, u64>) -> u64 {
-    counts.values().copied().max().unwrap_or(0).max(1)
+    let mut highest = 1;
+    for count in counts.values() {
+        highest = highest.max(*count);
+    }
+    highest
 }
 
 /// The counts the lines across the chart are at: 0, then round numbers up to the highest count.
@@ -203,7 +209,10 @@ fn paint_axis(picture: &mut Picture, plot: &Plot, ticks: &[u64]) {
         } else {
             picture.palette.grid
         };
-        let stroke = Stroke { colour, width: 1.0 };
+        let stroke = Stroke {
+            colour,
+            width: GRID_WIDTH,
+        };
         picture.add_line(plot.left, y, plot.left + plot.width, y, stroke);
         let text = write_tick(*tick, plot.highest);
         picture.add_text(plot.left - LABEL_GAP, y, &text, lettering);

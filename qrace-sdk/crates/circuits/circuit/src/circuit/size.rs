@@ -32,29 +32,22 @@ impl QuantumCircuit {
     /// the longest row of operations that each wait for the one before. A barrier is no step.
     pub fn depth(&self) -> Result<usize> {
         let evaluation = self.evaluate()?;
-        let mut qubit_steps = vec![0; self.num_qubits()];
-        let mut clbit_steps = vec![0; self.num_clbits()];
+        let num_qubits = self.num_qubits();
+        // How many steps each wire has had: the qubits first, then the bits.
+        let mut step_counts = vec![0; num_qubits + self.num_clbits()];
         for instruction in &evaluation.instructions {
-            let Some((qubits, clbit)) = get_wires(instruction) else {
+            let Some((mut wires, clbit)) = get_wires(instruction) else {
                 continue;
             };
-            let mut step = 0;
-            for qubit in &qubits {
-                step = step.max(qubit_steps[*qubit]);
-            }
             if let Some(clbit) = clbit {
-                step = step.max(clbit_steps[clbit]);
+                wires.push(num_qubits + clbit);
             }
-            for qubit in qubits {
-                qubit_steps[qubit] = step + 1;
-            }
-            if let Some(clbit) = clbit {
-                clbit_steps[clbit] = step + 1;
+            let step = get_highest(&step_counts, &wires) + 1;
+            for wire in wires {
+                step_counts[wire] = step;
             }
         }
-        let deepest_qubit = qubit_steps.into_iter().max().unwrap_or(0);
-        let deepest_clbit = clbit_steps.into_iter().max().unwrap_or(0);
-        Ok(deepest_qubit.max(deepest_clbit))
+        Ok(step_counts.into_iter().max().unwrap_or(0))
     }
 
     /// How many operations the circuit has: its gates, measurements, resets and delays.
@@ -75,6 +68,15 @@ impl QuantumCircuit {
         }
         Ok(counts)
     }
+}
+
+/// The most steps any of some wires has had.
+fn get_highest(step_counts: &[usize], wires: &[usize]) -> usize {
+    let mut highest = 0;
+    for wire in wires {
+        highest = highest.max(step_counts[*wire]);
+    }
+    highest
 }
 
 /// The qubits an operation is on, and the bit it writes. None for what is no step of a

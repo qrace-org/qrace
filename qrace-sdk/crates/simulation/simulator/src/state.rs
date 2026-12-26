@@ -19,11 +19,11 @@ use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_gates::one_qubit::X;
 
-const ZERO: Complex64 = Complex64::ZERO;
-const ONE: Complex64 = Complex64::ONE;
-
 use crate::random::Random;
 use crate::state::kernels::Controls;
+
+const ZERO: Complex64 = Complex64::ZERO;
+const ONE: Complex64 = Complex64::ONE;
 
 pub(crate) struct State {
     amplitudes: Vec<Complex64>,

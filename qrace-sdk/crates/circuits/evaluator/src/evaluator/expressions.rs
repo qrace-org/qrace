@@ -55,7 +55,7 @@ impl Evaluator<'_> {
             ExpressionKind::BitstringLiteral { value, .. } => get_integer_literal(*value),
             ExpressionKind::BinaryExpression { op, lhs, rhs } => {
                 let lhs = self.get_value(lhs)?;
-                match values::get_if_decided(*op, lhs) {
+                match values::get_from_left_alone(*op, lhs) {
                     Some(decided) => decided,
                     None => values::apply_binary(*op, lhs, self.get_value(rhs)?),
                 }
@@ -231,7 +231,7 @@ impl Evaluator<'_> {
             span: collection.span,
             name: name.clone(),
         };
-        if self.names_array(name) {
+        if self.is_array_name(name) {
             return self.get_array_member(&register, index);
         }
         if !matches!(self.scopes.get(name), Some(Binding::Clbits(_))) {

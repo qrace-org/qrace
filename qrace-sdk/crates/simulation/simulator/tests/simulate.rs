@@ -17,9 +17,8 @@ mod utils;
 use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
 use alqontrol_simulator::{Complex64, SimulationOptions, get_statevector, simulate};
 use rfqontrol_error::ErrorKind;
-use utils::{count, list, parse};
+use utils::{CLOSE, count, list, parse};
 
-const CLOSE: f64 = 1e-12;
 const BELL: &str = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
 
 #[test]

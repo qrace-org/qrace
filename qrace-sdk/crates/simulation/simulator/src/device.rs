@@ -15,7 +15,7 @@
 use alqontrol_evaluator::{Device, Gate};
 use rfqontrol_error::Result;
 
-use crate::noise::NoiseModel;
+use crate::noise::{NoiseModel, disturb, is_quiet, read_qubit, relax};
 use crate::random::Random;
 use crate::state::State;
 
@@ -47,7 +47,7 @@ impl SimulatedDevice {
 impl Device for SimulatedDevice {
     fn apply(&mut self, gate: &Gate) {
         self.state.apply(gate);
-        if self.noise.is_quiet() {
+        if is_quiet(&self.noise) {
             return;
         }
         let gate_size = gate.controls.len() + gate.open_controls.len() + gate.targets.len();
@@ -57,8 +57,13 @@ impl Device for SimulatedDevice {
             .chain(&gate.open_controls)
             .chain(&gate.targets);
         for qubit in qubits {
-            self.noise
-                .disturb(&mut self.state, *qubit, gate_size, &mut self.random);
+            disturb(
+                &self.noise,
+                &mut self.state,
+                *qubit,
+                gate_size,
+                &mut self.random,
+            );
         }
     }
 
@@ -68,7 +73,7 @@ impl Device for SimulatedDevice {
 
     fn measure(&mut self, qubit: usize) -> bool {
         let is_one = self.state.measure(qubit, &mut self.random);
-        self.noise.read(is_one, &mut self.random)
+        read_qubit(&self.noise, is_one, &mut self.random)
     }
 
     fn reset(&mut self, qubit: usize) {
@@ -78,8 +83,13 @@ impl Device for SimulatedDevice {
     /// A qubit that waits relaxes, if the noise says that qubits do.
     fn delay(&mut self, qubits: &[usize], seconds: f64) {
         for qubit in qubits {
-            self.noise
-                .relax(&mut self.state, *qubit, seconds, &mut self.random);
+            relax(
+                &self.noise,
+                &mut self.state,
+                *qubit,
+                seconds,
+                &mut self.random,
+            );
         }
     }
 }

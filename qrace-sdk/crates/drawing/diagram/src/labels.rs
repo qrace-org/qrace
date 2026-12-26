@@ -21,6 +21,8 @@ const DENOMINATORS: [i64; 9] = [1, 2, 3, 4, 5, 6, 8, 12, 16];
 /// The largest count of those parts written as a fraction: beyond it an angle is a decimal.
 const MAX_NUMERATOR: i64 = 64;
 const NANOSECOND: f64 = 1e-9;
+/// What a number is multiplied by to keep four of its decimals as it is rounded.
+const FOUR_DECIMALS: f64 = 1e4;
 /// The units a length of time is written in, the largest first, and the seconds in each.
 const TIME_UNITS: [(&str, f64); 4] = [("s", 1.0), ("ms", 1e-3), ("us", 1e-6), ("ns", NANOSECOND)];
 
@@ -80,7 +82,7 @@ pub(crate) fn get_duration_text(seconds: f64) -> String {
 
 /// A number with four decimals at most, so that `0.1 + 0.2` reads `0.3`.
 fn round(number: f64) -> f64 {
-    (number * 1e4).round() / 1e4
+    (number * FOUR_DECIMALS).round() / FOUR_DECIMALS
 }
 
 fn get_base_label(base: &str) -> String {
@@ -97,7 +99,7 @@ fn get_base_label(base: &str) -> String {
 fn capitalise(name: &str) -> String {
     let mut letters = name.chars();
     match letters.next() {
-        Some(first) => first.to_uppercase().chain(letters).collect(),
+        Some(first) => format!("{}{}", first.to_uppercase(), letters.as_str()),
         None => String::new(),
     }
 }

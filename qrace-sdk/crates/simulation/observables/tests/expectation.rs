@@ -22,8 +22,8 @@ use rfqontrol_error::ErrorKind;
 
 const CLOSE: f64 = 1e-12;
 const ZERO: Complex64 = Complex64::ZERO;
-const HALF: Complex64 = Complex64::new(FRAC_1_SQRT_2, 0.0);
-const HALF_I: Complex64 = Complex64::new(0.0, FRAC_1_SQRT_2);
+const ROOT_HALF: Complex64 = Complex64::new(FRAC_1_SQRT_2, 0.0);
+const ROOT_HALF_I: Complex64 = Complex64::new(0.0, FRAC_1_SQRT_2);
 
 /// What a state is expected to measure of one Pauli string.
 fn get_mean(state: &[Complex64], label: &str) -> f64 {
@@ -43,10 +43,10 @@ fn a_state_measures_1_of_the_pauli_it_is_the_plus_state_of() {
     let cases = [
         ("Z", [Complex64::ONE, ZERO], [1.0, 0.0, 0.0]),
         ("-Z", [ZERO, Complex64::ONE], [-1.0, 0.0, 0.0]),
-        ("X", [HALF, HALF], [0.0, 1.0, 0.0]),
-        ("-X", [HALF, -HALF], [0.0, -1.0, 0.0]),
-        ("Y", [HALF, HALF_I], [0.0, 0.0, 1.0]),
-        ("-Y", [HALF, -HALF_I], [0.0, 0.0, -1.0]),
+        ("X", [ROOT_HALF, ROOT_HALF], [0.0, 1.0, 0.0]),
+        ("-X", [ROOT_HALF, -ROOT_HALF], [0.0, -1.0, 0.0]),
+        ("Y", [ROOT_HALF, ROOT_HALF_I], [0.0, 0.0, 1.0]),
+        ("-Y", [ROOT_HALF, -ROOT_HALF_I], [0.0, 0.0, -1.0]),
     ];
 
     for (name, state, [z, x, y]) in cases {
@@ -69,7 +69,7 @@ fn the_last_letter_of_a_pauli_string_is_qubit_0() {
 
 #[test]
 fn a_bell_pair_agrees_in_x_and_z_and_disagrees_in_y() {
-    let bell = [HALF, ZERO, ZERO, HALF];
+    let bell = [ROOT_HALF, ZERO, ZERO, ROOT_HALF];
     let energy =
         SparsePauliOp::from_list(&[("XX", 0.5), ("YY", 0.25), ("ZZ", 2.0), ("ZI", 7.0)]).unwrap();
 

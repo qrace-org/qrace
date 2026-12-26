@@ -155,15 +155,15 @@ impl Evaluator<'_> {
         op: AssignmentOperator,
         value: &Expression,
     ) -> Result<()> {
-        if self.names_clbits(target) {
+        if self.is_clbits_target(target) {
             return self.assign_clbits(target, op, value);
         }
-        if self.names_duration(target) {
+        if self.is_duration_target(target) {
             return self.assign_duration(target, op, value);
         }
         let name = match target {
             Operand::Identifier(name) => name,
-            Operand::IndexedIdentifier(indexed) if self.names_array(&indexed.name.name) => {
+            Operand::IndexedIdentifier(indexed) if self.is_array_name(&indexed.name.name) => {
                 return self.assign_array_member(indexed, op, value);
             }
             Operand::IndexedIdentifier(_) => {
@@ -260,7 +260,7 @@ impl Evaluator<'_> {
         }
     }
 
-    fn names_clbits(&self, target: &Operand) -> bool {
+    fn is_clbits_target(&self, target: &Operand) -> bool {
         let name = match target {
             Operand::Identifier(name) => name,
             Operand::IndexedIdentifier(indexed) => &indexed.name,

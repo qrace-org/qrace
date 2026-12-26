@@ -20,6 +20,7 @@ use crate::evaluation::Gate;
 /// Python. The evaluator calls them on whatever it is given: a simulator, or a device that
 /// only notes what it is told.
 pub trait Device {
+    /// Does a gate on its qubits.
     fn apply(&mut self, gate: &Gate);
 
     /// `gphase(angle)`

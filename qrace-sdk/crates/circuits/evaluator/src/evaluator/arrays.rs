@@ -55,7 +55,7 @@ impl Evaluator<'_> {
     }
 
     /// Whether a name is that of an array.
-    pub(super) fn names_array(&self, name: &str) -> bool {
+    pub(super) fn is_array_name(&self, name: &str) -> bool {
         matches!(self.scopes.get(name), Some(Binding::Array { .. }))
     }
 

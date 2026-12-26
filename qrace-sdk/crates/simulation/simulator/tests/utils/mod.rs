@@ -21,7 +21,7 @@ use alqontrol_simulator::{
 use rfqontrol_qasm::ast::Program;
 
 /// How close two amplitudes are to be the same: gates are computed to about 1e-16.
-const CLOSE: f64 = 1e-12;
+pub const CLOSE: f64 = 1e-12;
 
 pub fn parse(text: &str) -> Program {
     rfqontrol_qasm::parse(text).expect("a program that parses")

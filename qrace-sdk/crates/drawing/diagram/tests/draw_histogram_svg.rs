@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use alqontrol_diagram::{HistogramOptions, Theme, draw_histogram_svg};
 
 use crate::utils::snapshots::assert_matches_snapshot;
-use crate::utils::xml::{Element, read_elements};
+use crate::utils::xml::{Element, get_texts, read_drawing};
 
 /// The elements a chart is made of: none runs a script or reads another file.
 const ELEMENTS_DRAWN: [&str; 6] = ["svg", "rect", "line", "path", "title", "text"];
@@ -46,18 +46,6 @@ fn draw_default(counts: &BTreeMap<String, u64>) -> String {
     draw_histogram_svg(counts, &HistogramOptions::default())
 }
 
-fn read(svg: &str) -> Vec<Element> {
-    read_elements(svg).unwrap_or_else(|refusal| panic!("{refusal} in\n{svg}"))
-}
-
-fn get_texts<'a>(elements: &'a [Element], name: &str) -> Vec<&'a str> {
-    elements
-        .iter()
-        .filter(|element| element.name == name)
-        .map(|element| element.text.as_str())
-        .collect()
-}
-
 #[test]
 fn counts_are_drawn_as_a_bar_for_each_key_with_its_count_above_it() {
     let counts = get_counts(&[
@@ -71,7 +59,7 @@ fn counts_are_drawn_as_a_bar_for_each_key_with_its_count_above_it() {
     let svg = draw_default(&counts);
 
     assert_matches_snapshot("histogram.svg", &svg);
-    let elements = read(&svg);
+    let elements = read_drawing(&svg);
     let titles = get_texts(&elements, "title");
     assert_eq!(titles, ["000: 498", "001: 12", "110: 9", "111: 505"]);
     let texts = get_texts(&elements, "text");
@@ -89,8 +77,8 @@ fn many_keys_make_a_wider_chart_with_their_keys_turned_and_no_counts_above_the_b
     let svg = draw_default(&counts);
 
     assert_matches_snapshot("histogram_of_64_keys.svg", &svg);
-    let elements = read(&svg);
-    let few = read(&draw_default(&get_counts(&[("0", 1), ("1", 2)])));
+    let elements = read_drawing(&svg);
+    let few = read_drawing(&draw_default(&get_counts(&[("0", 1), ("1", 2)])));
     let width: f64 = elements[0].get("width").parse().unwrap();
     let width_of_few: f64 = few[0].get("width").parse().unwrap();
     assert!(
@@ -112,7 +100,7 @@ fn many_keys_make_a_wider_chart_with_their_keys_turned_and_no_counts_above_the_b
 
 #[test]
 fn no_counts_are_a_chart_with_its_axis_and_no_bar() {
-    let elements = read(&draw_default(&BTreeMap::new()));
+    let elements = read_drawing(&draw_default(&BTreeMap::new()));
 
     assert_eq!(elements[0].name, "svg");
     assert!(get_texts(&elements, "title").is_empty());
@@ -125,7 +113,7 @@ fn a_key_with_characters_of_xml_is_escaped() {
 
     let svg = draw_default(&counts);
 
-    let elements = read(&svg);
+    let elements = read_drawing(&svg);
     let titles = get_texts(&elements, "title");
     assert_eq!(titles, ["a&lt;b: 3", "c&amp;d: 4", "e&quot;f&gt;: 5"]);
     let texts = get_texts(&elements, "text");
@@ -148,7 +136,7 @@ fn every_chart_is_one_svg_element_that_is_well_formed_and_needs_no_other_file() 
     for counts in charts {
         let svg = draw_default(&counts);
 
-        let elements = read(&svg);
+        let elements = read_drawing(&svg);
         let root = &elements[0];
         assert_eq!(root.name, "svg");
         assert_eq!(root.get("xmlns"), "http://www.w3.org/2000/svg");
@@ -169,7 +157,7 @@ fn every_chart_is_one_svg_element_that_is_well_formed_and_needs_no_other_file() 
 fn an_axis_that_reaches_ten_thousand_is_written_short() {
     let counts = get_counts(&[("0", 60_000), ("1", 40_000)]);
 
-    let elements = read(&draw_default(&counts));
+    let elements = read_drawing(&draw_default(&counts));
 
     let texts = get_texts(&elements, "text");
     assert_eq!(texts[..4], ["0", "20K", "40K", "60K"]);
@@ -184,8 +172,8 @@ fn a_dark_chart_has_the_marks_of_a_light_one_in_other_colours() {
         ..HistogramOptions::default()
     };
 
-    let dark = read(&draw_histogram_svg(&counts, &options));
-    let light = read(&draw_default(&counts));
+    let dark = read_drawing(&draw_histogram_svg(&counts, &options));
+    let light = read_drawing(&draw_default(&counts));
 
     assert_eq!(dark.len(), light.len());
     for (dark_element, light_element) in dark.iter().zip(&light) {
@@ -204,8 +192,8 @@ fn a_scale_changes_the_size_a_chart_is_shown_at_and_nothing_of_the_chart() {
         ..HistogramOptions::default()
     };
 
-    let doubled = read(&draw_histogram_svg(&counts, &options));
-    let plain = read(&draw_default(&counts));
+    let doubled = read_drawing(&draw_histogram_svg(&counts, &options));
+    let plain = read_drawing(&draw_default(&counts));
 
     let height: f64 = plain[0].get("height").parse().unwrap();
     let doubled_height: f64 = doubled[0].get("height").parse().unwrap();

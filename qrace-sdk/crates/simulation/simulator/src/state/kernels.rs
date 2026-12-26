@@ -32,7 +32,7 @@ impl Controls {
     pub(super) const NONE: Controls = Controls { mask: 0, ones: 0 };
 
     /// Whether the gate is applied to the basis state at an index.
-    fn allow(self, index: usize) -> bool {
+    fn is_applied_at(self, index: usize) -> bool {
         index & self.mask == self.ones
     }
 }
@@ -49,7 +49,7 @@ pub(super) fn apply_matrix(
     // amplitude with the target at 1 is `target_bit` further on.
     for block in (0..amplitudes.len()).step_by(2 * target_bit) {
         for zero in block..block + target_bit {
-            if !controls.allow(zero) {
+            if !controls.is_applied_at(zero) {
                 continue;
             }
             let one = zero | target_bit;
@@ -65,7 +65,7 @@ pub(super) fn swap(amplitudes: &mut [Complex64], first: usize, second: usize, co
     let (first_bit, second_bit) = (1 << first, 1 << second);
     for index in 0..amplitudes.len() {
         let is_first_alone_set = index & first_bit != 0 && index & second_bit == 0;
-        if is_first_alone_set && controls.allow(index) {
+        if is_first_alone_set && controls.is_applied_at(index) {
             amplitudes.swap(index, index ^ first_bit ^ second_bit);
         }
     }

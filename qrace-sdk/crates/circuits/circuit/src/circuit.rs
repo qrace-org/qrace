@@ -329,7 +329,7 @@ fn get_operand(registers: &[Register], number: usize, kind: &str) -> Result<Oper
     Err(get_invalid(message))
 }
 
-/// A name a program can declare: letters, digits and `_`, not starting with a digit.
+/// The unit of time a name is of: `ns`, `us`, `ms` or `s`.
 fn get_time_unit(unit: &str) -> Result<TimeUnit> {
     match unit {
         "ns" => Ok(TimeUnit::Ns),
@@ -343,6 +343,7 @@ fn get_time_unit(unit: &str) -> Result<TimeUnit> {
     }
 }
 
+/// A name a program can declare: letters, digits and `_`, not starting with a digit.
 fn check_is_name(name: &str) -> Result<()> {
     if syntax::is_name(name) {
         return Ok(());

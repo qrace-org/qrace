@@ -12,7 +12,8 @@
 
 //! Runs a program on a state of its qubits, and counts what it measures.
 //!
-//! [`simulate`] runs a program shot by shot. Gates are their matrices, with no noise.
+//! [`simulate`] runs a program shot by shot. Gates are their matrices, and a [`NoiseModel`]
+//! says what goes wrong after them.
 //! [`get_statevector`] gives the state a program without measurements leaves, as a
 //! [`Statevector`] to ask probabilities and expectation values of.
 //!

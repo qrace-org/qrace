@@ -59,116 +59,127 @@ pub struct Relaxation {
     pub gate_seconds: f64,
 }
 
-impl NoiseModel {
-    /// An error if a chance is no chance, or a time no time.
-    pub(crate) fn check(&self) -> Result<()> {
-        check_chance("a bit flip", self.bit_flip)?;
-        check_chance("a phase flip", self.phase_flip)?;
-        check_chance("depolarizing", self.depolarizing)?;
-        check_chance("depolarizing after two qubits", self.depolarizing_two_qubit)?;
-        check_chance("reading a 0 as 1", self.readout_0_as_1)?;
-        check_chance("reading a 1 as 0", self.readout_1_as_0)?;
-        match &self.relaxation {
-            Some(relaxation) => relaxation.check(),
-            None => Ok(()),
-        }
-    }
-
-    /// Whether nothing ever goes wrong.
-    pub(crate) fn is_quiet(&self) -> bool {
-        *self == NoiseModel::default()
-    }
-
-    /// What goes wrong with one qubit of a gate, after the gate. `gate_size` is how many
-    /// qubits the gate is on.
-    pub(crate) fn disturb(
-        &self,
-        state: &mut State,
-        qubit: usize,
-        gate_size: usize,
-        random: &mut Random,
-    ) {
-        if happens(self.bit_flip, random) {
-            state.apply_matrix(&X, qubit);
-        }
-        if happens(self.phase_flip, random) {
-            state.apply_matrix(&Z, qubit);
-        }
-        let depolarizing = if gate_size == 1 {
-            self.depolarizing
-        } else {
-            self.depolarizing_two_qubit
-        };
-        if happens(depolarizing, random) {
-            apply_random_pauli(state, qubit, random);
-        }
-        if let Some(relaxation) = &self.relaxation {
-            relaxation.relax(state, qubit, relaxation.gate_seconds, random);
-        }
-    }
-
-    /// What goes wrong with a qubit that waits for some seconds.
-    pub(crate) fn relax(&self, state: &mut State, qubit: usize, seconds: f64, random: &mut Random) {
-        if let Some(relaxation) = &self.relaxation {
-            relaxation.relax(state, qubit, seconds, random);
-        }
-    }
-
-    /// What a qubit is read as, when it is 1 or is not.
-    pub(crate) fn read(&self, is_one: bool, random: &mut Random) -> bool {
-        let misread_chance = if is_one {
-            self.readout_1_as_0
-        } else {
-            self.readout_0_as_1
-        };
-        is_one != happens(misread_chance, random)
+/// An error if a chance is no chance, or a time no time.
+pub(crate) fn check_noise(noise: &NoiseModel) -> Result<()> {
+    check_chance("a bit flip", noise.bit_flip)?;
+    check_chance("a phase flip", noise.phase_flip)?;
+    check_chance("depolarizing", noise.depolarizing)?;
+    check_chance(
+        "depolarizing after two qubits",
+        noise.depolarizing_two_qubit,
+    )?;
+    check_chance("reading a 0 as 1", noise.readout_0_as_1)?;
+    check_chance("reading a 1 as 0", noise.readout_1_as_0)?;
+    match &noise.relaxation {
+        Some(relaxation) => check_relaxation(relaxation),
+        None => Ok(()),
     }
 }
 
-impl Relaxation {
-    fn check(&self) -> Result<()> {
-        check_time("T1", self.t1)?;
-        check_time("T2", self.t2)?;
-        if self.t2 > 2.0 * self.t1 {
-            let message = format!(
-                "T2 is at most twice T1, and {} is more than twice {}",
-                self.t2, self.t1
-            );
-            return Err(get_invalid(message));
-        }
-        if self.gate_seconds.is_finite() && self.gate_seconds >= 0.0 {
-            return Ok(());
-        }
+/// Whether nothing ever goes wrong.
+pub(crate) fn is_quiet(noise: &NoiseModel) -> bool {
+    *noise == NoiseModel::default()
+}
+
+/// What goes wrong with one qubit of a gate, after the gate. `gate_size` is how many
+/// qubits the gate is on.
+pub(crate) fn disturb(
+    noise: &NoiseModel,
+    state: &mut State,
+    qubit: usize,
+    gate_size: usize,
+    random: &mut Random,
+) {
+    if should_happen(noise.bit_flip, random) {
+        state.apply_matrix(&X, qubit);
+    }
+    if should_happen(noise.phase_flip, random) {
+        state.apply_matrix(&Z, qubit);
+    }
+    let depolarizing = if gate_size == 1 {
+        noise.depolarizing
+    } else {
+        noise.depolarizing_two_qubit
+    };
+    if should_happen(depolarizing, random) {
+        apply_random_pauli(state, qubit, random);
+    }
+    if let Some(relaxation) = &noise.relaxation {
+        relax_for(relaxation, state, qubit, relaxation.gate_seconds, random);
+    }
+}
+
+/// What goes wrong with a qubit that waits for some seconds.
+pub(crate) fn relax(
+    noise: &NoiseModel,
+    state: &mut State,
+    qubit: usize,
+    seconds: f64,
+    random: &mut Random,
+) {
+    if let Some(relaxation) = &noise.relaxation {
+        relax_for(relaxation, state, qubit, seconds, random);
+    }
+}
+
+/// What a qubit is read as, when it is 1 or is not.
+pub(crate) fn read_qubit(noise: &NoiseModel, is_one: bool, random: &mut Random) -> bool {
+    let misread_chance = if is_one {
+        noise.readout_1_as_0
+    } else {
+        noise.readout_0_as_1
+    };
+    is_one != should_happen(misread_chance, random)
+}
+
+fn check_relaxation(relaxation: &Relaxation) -> Result<()> {
+    check_time("T1", relaxation.t1)?;
+    check_time("T2", relaxation.t2)?;
+    if relaxation.t2 > 2.0 * relaxation.t1 {
         let message = format!(
-            "a gate lasts 0 seconds or more, and not {}",
-            self.gate_seconds
+            "T2 is at most twice T1, and {} is more than twice {}",
+            relaxation.t2, relaxation.t1
         );
-        Err(get_invalid(message))
+        return Err(get_invalid(message));
     }
+    if relaxation.gate_seconds.is_finite() && relaxation.gate_seconds >= 0.0 {
+        return Ok(());
+    }
+    let message = format!(
+        "a gate lasts 0 seconds or more, and not {}",
+        relaxation.gate_seconds
+    );
+    Err(get_invalid(message))
+}
 
-    /// Lets a qubit fall towards 0 and lose its phase, as it does in some seconds.
-    fn relax(&self, state: &mut State, qubit: usize, seconds: f64, random: &mut Random) {
-        if seconds <= 0.0 {
-            return;
-        }
-        let decay_chance = 1.0 - (-seconds / self.t1).exp();
-        state.decay(qubit, decay_chance, random);
-        if happens(self.get_phase_flip_chance(seconds), random) {
-            state.apply_matrix(&Z, qubit);
-        }
+/// Lets a qubit fall towards 0 and lose its phase, as it does in some seconds.
+fn relax_for(
+    relaxation: &Relaxation,
+    state: &mut State,
+    qubit: usize,
+    seconds: f64,
+    random: &mut Random,
+) {
+    if seconds <= 0.0 {
+        return;
     }
+    let decay_chance = 1.0 - (-seconds / relaxation.t1).exp();
+    state.decay(qubit, decay_chance, random);
+    if should_happen(get_phase_flip_chance(relaxation, seconds), random) {
+        state.apply_matrix(&Z, qubit);
+    }
+}
 
-    /// The chance of a Z that makes the phase fade as T2 says, on top of what falling to 0
-    /// fades of it already: falling alone gives a T2 of twice T1.
-    fn get_phase_flip_chance(&self, seconds: f64) -> f64 {
-        let rate = 1.0 / self.t2 - 1.0 / (2.0 * self.t1);
-        (1.0 - (-seconds * rate).exp()) / 2.0
-    }
+/// The chance of a Z that makes the phase fade as T2 says, on top of what falling to 0
+/// fades of it already: falling alone gives a T2 of twice T1.
+fn get_phase_flip_chance(relaxation: &Relaxation, seconds: f64) -> f64 {
+    let rate = 1.0 / relaxation.t2 - 1.0 / (2.0 * relaxation.t1);
+    (1.0 - (-seconds * rate).exp()) / 2.0
 }
 
 /// Whether something with a chance happens this time. Nothing random is drawn for what never
 /// happens, so a simulation without noise counts the same with this code as without it.
-fn happens(chance: f64, random: &mut Random) -> bool {
+fn should_happen(chance: f64, random: &mut Random) -> bool {
     chance > 0.0 && random.get_fraction() < chance
 }
 

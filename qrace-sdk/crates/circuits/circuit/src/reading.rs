@@ -17,7 +17,7 @@ use std::path::Path;
 use rfqontrol_error::{Error, ErrorKind, Position, Result};
 use rfqontrol_qasm::ast::{Program, Statement, StatementKind};
 
-use crate::qasm2::{convert, declares_version_2};
+use crate::qasm2::{convert, is_of_version_2};
 use crate::sources::Sources;
 
 /// The gates of this file are built in, so it is not looked for.
@@ -33,7 +33,7 @@ pub fn parse_qasm(text: &str) -> Result<Program> {
 
 /// The syntax tree of a program, and what is needed to place a mistake found in it later.
 pub(crate) fn parse_with_sources(text: &str) -> Result<(Program, Sources)> {
-    if !declares_version_2(text) {
+    if !is_of_version_2(text) {
         return Ok((rfqontrol_qasm::parse(text)?, Sources::of_text(text)));
     }
     let (converted, rewrites) = convert(text)?;

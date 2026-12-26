@@ -13,8 +13,8 @@
 //! Quantum circuits as OpenQASM 3 programs: built, drawn and simulated.
 //!
 //! A [`QuantumCircuit`] is built with Qiskit's methods and is an OpenQASM 3 program underneath.
-//! [`draw`] draws it for a terminal and [`draw_svg`] for a page, [`simulate`] runs it with exact
-//! gates and counts what it measures, and [`draw_histogram_svg`] draws the counts.
+//! [`draw`] draws it for a terminal and [`draw_svg`] for a page, [`simulate`] runs it, with
+//! noise if asked, and counts what it measures, and [`draw_histogram_svg`] draws the counts.
 //!
 //! ```
 //! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
@@ -59,8 +59,8 @@ pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String
     Ok(alqontrol_diagram::draw_svg(&evaluation, options))
 }
 
-/// Runs a circuit `shots` times with exact gates, and counts what its bits were at the end of
-/// each. A circuit whose gates depend on what it measures is run anew for every shot.
+/// Runs a circuit `shots` times, with the noise of the options if they have any, and counts
+/// what its bits were at the end of each. A circuit whose gates depend on what it measures is run anew for every shot.
 ///
 /// A key of the counts has a character a bit, the first bit last: a circuit that flips qubit 0
 /// of two and measures both counts `01`.

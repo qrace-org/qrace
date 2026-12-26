@@ -37,21 +37,16 @@ impl Wires {
     pub(crate) fn new(evaluation: &Evaluation) -> Self {
         let num_qubits = get_size(&evaluation.qregs);
         let mut names = get_qubit_names(&evaluation.qregs);
-        let mut labels = Vec::new();
-        for name in &names {
-            labels.push(format!("{name}: "));
-        }
-        let mut register_sizes = Vec::new();
+        let mut labels = get_qubit_labels(&names);
         for register in &evaluation.cregs {
             names.push(register.name.clone());
             labels.push(format!("{}: {}/", register.name, register.size));
-            register_sizes.push(register.size);
         }
         Self {
             labels,
             names,
             num_qubits,
-            register_sizes,
+            register_sizes: get_sizes(&evaluation.cregs),
             clbits: get_clbits(&evaluation.cregs, num_qubits),
         }
     }
@@ -88,6 +83,22 @@ pub(crate) fn get_wire(row: usize) -> Option<usize> {
 /// How many rows the canvas of some wires has.
 pub(crate) fn get_row_count(wire_count: usize) -> usize {
     2 * wire_count + 1
+}
+
+fn get_qubit_labels(names: &[String]) -> Vec<String> {
+    let mut labels = Vec::with_capacity(names.len());
+    for name in names {
+        labels.push(format!("{name}: "));
+    }
+    labels
+}
+
+fn get_sizes(registers: &[Register]) -> Vec<usize> {
+    let mut sizes = Vec::with_capacity(registers.len());
+    for register in registers {
+        sizes.push(register.size);
+    }
+    sizes
 }
 
 fn get_qubit_names(qregs: &[Register]) -> Vec<String> {

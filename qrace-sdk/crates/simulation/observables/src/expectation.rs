@@ -43,21 +43,14 @@ pub fn get_expectation_value_of_counts(
     operator: &SparsePauliOp,
 ) -> Result<f64> {
     check_is_counted(operator)?;
-    let mut shots = 0;
-    let mut sums = vec![0.0; operator.get_terms().len()];
-    for (key, count) in counts {
-        let bits = get_bits(key, operator.num_qubits())?;
-        shots += count;
-        for (sum, term) in sums.iter_mut().zip(operator.get_terms()) {
-            *sum += get_sign(bits, term.signs) * *count as f64;
-        }
-    }
+    let outcomes = get_outcomes(counts, operator.num_qubits())?;
+    let shots = count_shots(&outcomes);
     if shots == 0 {
         return Err(get_invalid("counts of no shots have no mean".to_owned()));
     }
     let mut value = 0.0;
-    for (sum, term) in sums.iter().zip(operator.get_terms()) {
-        value += term.coefficient * sum / shots as f64;
+    for term in operator.get_terms() {
+        value += term.coefficient * sum_signs(&outcomes, term.signs) / shots as f64;
     }
     Ok(value)
 }
@@ -73,6 +66,41 @@ fn get_mean_in_state(amplitudes: &[Complex64], term: &Term) -> f64 {
         total += flipped.conj() * amplitude * get_sign(index as u64, term.signs);
     }
     (total * Complex64::I.powu(term.y_count)).re
+}
+
+/// What the qubits were, as the bits of one number, and how many shots found them so.
+struct Outcome {
+    bits: u64,
+    count: u64,
+}
+
+fn get_outcomes(counts: &BTreeMap<String, u64>, num_qubits: usize) -> Result<Vec<Outcome>> {
+    let mut outcomes = Vec::with_capacity(counts.len());
+    for (key, count) in counts {
+        let bits = get_bits(key, num_qubits)?;
+        outcomes.push(Outcome {
+            bits,
+            count: *count,
+        });
+    }
+    Ok(outcomes)
+}
+
+fn count_shots(outcomes: &[Outcome]) -> u64 {
+    let mut shots = 0;
+    for outcome in outcomes {
+        shots += outcome.count;
+    }
+    shots
+}
+
+/// The shots a string of `I` and `Z` is 1 in, less those it is -1 in.
+fn sum_signs(outcomes: &[Outcome], signs: u64) -> f64 {
+    let mut sum = 0.0;
+    for outcome in outcomes {
+        sum += get_sign(outcome.bits, signs) * outcome.count as f64;
+    }
+    sum
 }
 
 /// 1 if an even number of the qubits a mask names are at 1, and -1 if an odd number are.
@@ -114,9 +142,7 @@ fn get_bits(key: &str, num_qubits: usize) -> Result<u64> {
 }
 
 fn check_is_state_of(amplitude_count: usize, num_qubits: usize) -> Result<()> {
-    let is_of_qubits = u32::try_from(num_qubits)
-        .is_ok_and(|shift| 1_usize.checked_shl(shift) == Some(amplitude_count));
-    if is_of_qubits {
+    if count_amplitudes(num_qubits) == Some(amplitude_count) {
         return Ok(());
     }
     let message = format!(
@@ -141,4 +167,10 @@ fn check_is_counted(operator: &SparsePauliOp) -> Result<()> {
 
 fn get_invalid(message: String) -> Error {
     Error::new(ErrorKind::InvalidInput, message)
+}
+
+/// How many amplitudes a state of some qubits has. None if a `usize` cannot count them.
+fn count_amplitudes(num_qubits: usize) -> Option<usize> {
+    let shift = u32::try_from(num_qubits).ok()?;
+    1_usize.checked_shl(shift)
 }

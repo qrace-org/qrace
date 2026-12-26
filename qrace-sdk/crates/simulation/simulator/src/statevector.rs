@@ -30,11 +30,13 @@ impl Statevector {
         Self { amplitudes }
     }
 
+    /// How many qubits the state is of.
     pub fn num_qubits(&self) -> usize {
         // A state of n qubits has 2 to the power n amplitudes, a 1 with n zeros after it.
         self.amplitudes.len().trailing_zeros() as usize
     }
 
+    /// The amplitude of each basis state: the one at index 1 is of qubit 0 at 1.
     pub fn amplitudes(&self) -> &[Complex64] {
         &self.amplitudes
     }

@@ -23,6 +23,10 @@ use crate::evaluation::Instruction;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
 
+const NANOSECOND: f64 = 1e-9;
+const MICROSECOND: f64 = 1e-6;
+const MILLISECOND: f64 = 1e-3;
+
 impl Evaluator<'_> {
     /// `duration name = value;`, or the same as a constant. A duration starts at no time.
     pub(super) fn declare_duration(
@@ -47,7 +51,7 @@ impl Evaluator<'_> {
     }
 
     /// Whether the target of an assignment is a duration.
-    pub(super) fn names_duration(&self, target: &Operand) -> bool {
+    pub(super) fn is_duration_target(&self, target: &Operand) -> bool {
         let Operand::Identifier(name) = target else {
             return false;
         };
@@ -116,7 +120,7 @@ impl Evaluator<'_> {
             return Err(get_invalid(duration.span, message));
         }
         let qubits = self.select_each_once(operands)?;
-        self.add(span, Instruction::Delay { qubits, seconds })
+        self.perform(span, Instruction::Delay { qubits, seconds })
     }
 
     /// A length of time, in seconds: `100ns`, a duration by its name, or sums, differences,
@@ -200,9 +204,9 @@ fn divide(span: Span, seconds: f64, divisor: f64) -> Result<f64> {
 /// A number of a unit of time, in seconds.
 fn get_seconds(span: Span, value: f64, unit: TimeUnit) -> Result<f64> {
     let seconds_in_unit = match unit {
-        TimeUnit::Ns => 1e-9,
-        TimeUnit::Us => 1e-6,
-        TimeUnit::Ms => 1e-3,
+        TimeUnit::Ns => NANOSECOND,
+        TimeUnit::Us => MICROSECOND,
+        TimeUnit::Ms => MILLISECOND,
         TimeUnit::S => 1.0,
         // How long a step of a device is depends on the device.
         TimeUnit::Dt => return refuse(span, "a duration in steps of a device, dt,"),

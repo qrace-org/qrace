@@ -150,6 +150,22 @@ fn check_is_name(attribute: &str) -> Result<(), String> {
     }
 }
 
+/// The elements of a drawing. Panics, with the drawing, if it is not well formed.
+pub fn read_drawing(svg: &str) -> Vec<Element> {
+    read_elements(svg).unwrap_or_else(|refusal| panic!("{refusal} in\n{svg}"))
+}
+
+/// What is written in each element of a name, in the order of the document.
+pub fn get_texts<'a>(elements: &'a [Element], name: &str) -> Vec<&'a str> {
+    let mut texts = Vec::new();
+    for element in elements {
+        if element.name == name {
+            texts.push(element.text.as_str());
+        }
+    }
+    texts
+}
+
 /// Fails if a text has a `<`, or an `&` that does not start an entity.
 fn check_is_escaped(text: &str) -> Result<(), String> {
     if text.contains('<') {
@@ -165,41 +181,4 @@ fn check_is_escaped(text: &str) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-#[test]
-fn a_document_that_is_well_formed_is_read() {
-    let elements = read_elements("<a x=\"1 > 0\">\n<b y-z=\"&lt;\"/>\n<c>d &amp; e</c>\n</a>\n")
-        .expect("a document that is read");
-
-    let names: Vec<&str> = elements
-        .iter()
-        .map(|element| element.name.as_str())
-        .collect();
-    assert_eq!(names, ["a", "b", "c"]);
-    assert_eq!(elements[0].get("x"), "1 > 0");
-    assert_eq!(elements[1].get("y-z"), "&lt;");
-    assert_eq!(elements[2].text, "d &amp; e");
-}
-
-#[test]
-fn a_document_that_is_not_well_formed_is_refused() {
-    let cases = [
-        ("<a><b></a>", "</a> closes <b>"),
-        ("<a>", "<a> is not closed"),
-        ("<a/><b/>", "2 elements at the top"),
-        ("<a x=1/>", "no attribute with a quoted value"),
-        ("<a x=\"1/>", "has no >"),
-        ("<a>b & c</a>", "a bare &"),
-        ("<a x=\"b<c\"/>", "a bare <"),
-        ("<a>b < c</a>", "no name of an element"),
-        ("<a>b > c</a>", "a bare >"),
-        ("</a>", "closes nothing"),
-        ("a<b/>", "outside every element"),
-    ];
-
-    for (document, expected) in cases {
-        let refusal = read_elements(document).expect_err(document);
-        assert!(refusal.contains(expected), "{document}: {refusal}");
-    }
 }

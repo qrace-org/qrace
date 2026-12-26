@@ -61,7 +61,7 @@ pub fn evaluate_static(program: &Program) -> Result<Option<Evaluation>> {
     evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
     match evaluator.run_statements(&program.statements) {
         Ok(_) => Ok(Some(evaluator.into_evaluation())),
-        Err(_) if evaluator.reads_measured_bits => Ok(None),
+        Err(_) if evaluator.is_run_needed => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -103,6 +103,7 @@ pub struct Runner {
 }
 
 impl Runner {
+    /// A runner of a program. An error if its qubits and bits cannot be worked out.
     pub fn new(program: &Program) -> Result<Self> {
         Ok(Self {
             program: program.clone(),
@@ -135,7 +136,7 @@ struct Evaluator<'device> {
     /// What each bit is. None for a bit that was measured with no device to say what it gave.
     clbits: Vec<Option<bool>>,
     /// Whether the program read a bit whose value only a run can tell.
-    reads_measured_bits: bool,
+    is_run_needed: bool,
     /// The gates the program defines, by name. `Rc` is a shared pointer: a copy of it is a
     /// second pointer to the same definition, and not a copy of the gate's body.
     definitions: BTreeMap<String, Rc<Definition>>,
@@ -218,7 +219,7 @@ impl<'device> Evaluator<'device> {
             qregs: Vec::new(),
             cregs: Vec::new(),
             clbits: Vec::new(),
-            reads_measured_bits: false,
+            is_run_needed: false,
             definitions: BTreeMap::new(),
             subroutines: BTreeMap::new(),
             calibrated: BTreeSet::new(),
@@ -422,7 +423,7 @@ impl<'device> Evaluator<'device> {
 
     /// Does an instruction on the device, or writes it down as the next the program does if
     /// there is none. A measurement is not done here: see `measure_qubit`.
-    fn add(&mut self, span: Span, instruction: Instruction) -> Result<()> {
+    fn perform(&mut self, span: Span, instruction: Instruction) -> Result<()> {
         // A gate under modifiers is being worked out: its modifiers change this first.
         if let Some(recording) = self.recordings.last_mut() {
             return push_within(recording, self.limits.instructions, span, instruction);

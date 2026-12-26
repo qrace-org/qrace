@@ -36,6 +36,8 @@ const CROSS_REACH: f64 = 5.0;
 const METER_RADIUS: f64 = 8.0;
 /// How far below the middle of its box the dial of a meter starts.
 const METER_DROP: f64 = 5.0;
+/// How far above the foot of the dial its needle ends.
+const NEEDLE_RISE: f64 = 1.5 * METER_RADIUS;
 const ARROW_WIDTH: f64 = 8.0;
 const ARROW_HEIGHT: f64 = 7.0;
 /// How far below the wire of its register the place of a bit is written.
@@ -231,13 +233,7 @@ fn paint_meter(picture: &mut Picture, x: f64, y: f64) {
     };
     let dial_y = y + METER_DROP;
     picture.add_curve(&get_dial_path(x, dial_y), stroke);
-    picture.add_line(
-        x,
-        dial_y,
-        x + METER_RADIUS,
-        dial_y - 1.5 * METER_RADIUS,
-        stroke,
-    );
+    picture.add_line(x, dial_y, x + METER_RADIUS, dial_y - NEEDLE_RISE, stroke);
 }
 
 /// Half a circle above the height of `y`, from its left end round to its right.
