@@ -25,6 +25,18 @@ A chip is tuned from rough values to a CZ. This is the first release meant for u
 - Time a full tune-up against tergite-tuner's. If programs written out are too slow, ask rfqontrol for a loop
   the instrument runs over a sweep.
 
+## Code that is its own tutorial
+
+A page on Rust to read before the code is one more document that is not read. The code is to be its own
+tutorial for a reader who knows Python, as the code of an article that teaches sorting is: a function does one
+thing, its name says which, and a larger step is a few of them put together.
+
+- Rewrite each crate to that, behaviour and speed kept: the snapshots and the performance suite check it.
+- Keep comments few and short, and only where Rust has what Python does not: a lifetime, the borrow checker, a
+  trait, a pointer type, an `Option`, `unsafe`.
+- Say so in `Readable code` of CONTRIBUTING and in AGENTS, in place of what they say of the page.
+- Delete `docs/src/rust-for-python-readers.md` and the links to it.
+
 ## Open questions
 
 Answers these prototypes wait on. None is a prototype.
