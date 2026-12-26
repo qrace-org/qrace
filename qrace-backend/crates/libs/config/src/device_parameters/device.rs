@@ -53,16 +53,6 @@ pub struct Device {
     pub pulse_limits: Option<PulseLimits>,
 }
 
-/// The device config's coupling_dict, each coupler's qubits as a list
-fn coupling_dict_of(config: &BackendConfig) -> IndexMap<String, Value> {
-    let mut coupling_dict = IndexMap::new();
-    for (coupler, (first, second)) in &config.device_config.coupling_dict {
-        let qubits = vec![Value::from(first.clone()), second.clone().into()];
-        coupling_dict.insert(coupler.clone(), qubits.into());
-    }
-    coupling_dict
-}
-
 impl Device {
     /// The device's information in the backend config
     pub fn from_config(config: &BackendConfig) -> Result<Self, ConfigError> {
@@ -82,7 +72,7 @@ impl Device {
             coupling_map: device.coupling_map()?,
             coordinates: device.coordinates.clone(),
             is_simulator: general.simulator,
-            coupling_dict: coupling_dict_of(config),
+            coupling_dict: get_coupling_dict(config),
             characterized: general.characterized,
             open_pulse: general.open_pulse,
             meas_map: device.meas_map.clone(),
@@ -100,4 +90,14 @@ impl Device {
             pulse_limits: config.pulse_limits.clone(),
         })
     }
+}
+
+/// The device config's coupling_dict, each coupler's qubits as a list
+fn get_coupling_dict(config: &BackendConfig) -> IndexMap<String, Value> {
+    let mut coupling_dict = IndexMap::new();
+    for (coupler, (first, second)) in &config.device_config.coupling_dict {
+        let qubits = vec![Value::from(first.clone()), second.clone().into()];
+        coupling_dict.insert(coupler.clone(), qubits.into());
+    }
+    coupling_dict
 }

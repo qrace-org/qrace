@@ -19,25 +19,7 @@ use serde_json::{Map, Value};
 use crate::instruments::NOT_A_STRING;
 use crate::{ErrorDetail, Loc};
 
-/// The digits without the underscores Python allows between them
-fn without_underscores(raw: &str) -> Option<String> {
-    let bytes = raw.as_bytes();
-    let between_digits = |index: usize| {
-        index > 0
-            && bytes[index - 1].is_ascii_digit()
-            && bytes.get(index + 1).is_some_and(u8::is_ascii_digit)
-    };
-    let mut digits = String::new();
-    for (index, c) in raw.char_indices() {
-        if c != '_' {
-            digits.push(c);
-        } else if !between_digits(index) {
-            return None;
-        }
-    }
-    Some(digits)
-}
-
+/// A number, as Python reads one
 pub(crate) fn parse_float(raw: &str) -> Option<f64> {
     without_underscores(raw.trim())?.parse().ok()
 }
@@ -53,6 +35,7 @@ pub(crate) fn parse_int(raw: &str) -> Option<i64> {
     whole.parse().ok()
 }
 
+/// A yes or no, in any of the words pydantic takes
 pub(crate) fn parse_bool(raw: &str) -> Option<bool> {
     match raw.to_ascii_lowercase().as_str() {
         "1" | "on" | "t" | "true" | "y" | "yes" => Some(true),
@@ -66,11 +49,11 @@ pub(crate) fn parse_datetime(raw: &str) -> Result<DateTime<FixedOffset>, &'stati
     if let Ok(time) = DateTime::parse_from_rfc3339(&raw.replacen(' ', "T", 1)) {
         return Ok(time);
     }
-    if let Some(time) = parse_date_and_time(raw) {
+    if let Some(time) = parse_date_time(raw) {
         return Ok(time);
     }
     if let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
-        return Ok(utc(date.and_time(NaiveTime::MIN)));
+        return Ok(assume_utc(date.and_time(NaiveTime::MIN)));
     }
     if let Some(time) = parse_epoch(raw) {
         return Ok(time);
@@ -82,21 +65,22 @@ pub(crate) fn parse_datetime(raw: &str) -> Result<DateTime<FixedOffset>, &'stati
     })
 }
 
-fn utc(naive: NaiveDateTime) -> DateTime<FixedOffset> {
+/// The time as one of UTC's
+fn assume_utc(naive: NaiveDateTime) -> DateTime<FixedOffset> {
     Utc.from_utc_datetime(&naive).fixed_offset()
 }
 
 /// The date and time, in the forms that RFC 3339's parser does not take
-fn parse_date_and_time(raw: &str) -> Option<DateTime<FixedOffset>> {
+fn parse_date_time(raw: &str) -> Option<DateTime<FixedOffset>> {
     for format in ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%dT%H:%M"] {
         let normalised = raw.replacen([' ', 't', '_'], "T", 1);
         if let Ok(naive) = NaiveDateTime::parse_from_str(&normalised, format) {
-            return Some(utc(naive));
+            return Some(assume_utc(naive));
         }
         if let Some(zulu) = normalised.strip_suffix(['Z', 'z'])
             && let Ok(naive) = NaiveDateTime::parse_from_str(zulu, format)
         {
-            return Some(utc(naive));
+            return Some(assume_utc(naive));
         }
         if let Ok(time) = DateTime::parse_from_str(&normalised, &format!("{format}%#z")) {
             return Some(time);
@@ -118,10 +102,12 @@ fn parse_epoch(raw: &str) -> Option<DateTime<FixedOffset>> {
 /// A coercion's result, or pydantic's error type and message
 pub(crate) type Coerced<T> = Result<T, (&'static str, String)>;
 
+/// The error of a value that cannot be coerced
 fn refuse<T>(kind: &'static str, msg: &str) -> Coerced<T> {
     Err((kind, msg.to_owned()))
 }
 
+/// A string, which nothing else is taken as
 pub(crate) fn to_str(value: &Value) -> Coerced<String> {
     match value {
         Value::String(text) => Ok(text.clone()),
@@ -129,6 +115,7 @@ pub(crate) fn to_str(value: &Value) -> Coerced<String> {
     }
 }
 
+/// A number, also from a boolean or a string
 pub(crate) fn to_float(value: &Value) -> Coerced<f64> {
     match value {
         Value::Number(number) => match number.as_f64() {
@@ -147,6 +134,7 @@ pub(crate) fn to_float(value: &Value) -> Coerced<f64> {
     }
 }
 
+/// A whole number, also from a boolean or a string
 pub(crate) fn to_int(value: &Value) -> Coerced<i64> {
     match value {
         Value::Number(number) => match number.as_i64() {
@@ -171,6 +159,7 @@ pub(crate) fn to_int(value: &Value) -> Coerced<i64> {
     }
 }
 
+/// A boolean, also from 0, 1 or a word for one
 pub(crate) fn to_bool(value: &Value) -> Coerced<bool> {
     let parsed = match value {
         Value::Bool(flag) => Some(*flag),
@@ -201,7 +190,8 @@ pub(crate) struct Fields<'v, 'e> {
 }
 
 impl<'v, 'e> Fields<'v, 'e> {
-    pub(crate) fn at(value: &'v Value, loc: Vec<Loc>, errors: &'e mut Vec<ErrorDetail>) -> Self {
+    /// The fields of the value at the place, which must be a table
+    pub(crate) fn new(value: &'v Value, loc: Vec<Loc>, errors: &'e mut Vec<ErrorDetail>) -> Self {
         let mut fields = Self {
             table: value.as_object(),
             loc,
@@ -209,7 +199,7 @@ impl<'v, 'e> Fields<'v, 'e> {
         };
         if fields.table.is_none() {
             let loc = fields.loc.clone();
-            fields.push(
+            fields.push_error(
                 loc,
                 "model_type",
                 "Input should be a valid dictionary".to_owned(),
@@ -219,17 +209,26 @@ impl<'v, 'e> Fields<'v, 'e> {
         fields
     }
 
+    /// The field's value as given
     pub(crate) fn get(&self, name: &str) -> Option<&'v Value> {
         self.table?.get(name)
     }
 
-    fn location(&self, name: &str) -> Vec<Loc> {
+    /// The place of the field
+    fn get_location(&self, name: &str) -> Vec<Loc> {
         let mut loc = self.loc.clone();
         loc.push(name.into());
         loc
     }
 
-    fn push(&mut self, loc: Vec<Loc>, kind: &'static str, msg: String, input: Option<&Value>) {
+    /// Notes an invalid value at the place
+    fn push_error(
+        &mut self,
+        loc: Vec<Loc>,
+        kind: &'static str,
+        msg: String,
+        input: Option<&Value>,
+    ) {
         self.errors.push(ErrorDetail {
             kind,
             loc,
@@ -238,18 +237,20 @@ impl<'v, 'e> Fields<'v, 'e> {
         });
     }
 
-    pub(crate) fn fail(&mut self, name: &str, kind: &'static str, msg: String) {
-        let (loc, input) = (self.location(name), self.get(name));
-        self.push(loc, kind, msg, input);
+    /// Notes that the field's value is invalid
+    pub(crate) fn note_failure(&mut self, name: &str, kind: &'static str, msg: String) {
+        let (loc, input) = (self.get_location(name), self.get(name));
+        self.push_error(loc, kind, msg, input);
     }
 
-    pub(crate) fn value_error(&mut self, name: &str, message: impl std::fmt::Display) {
-        self.fail(name, "value_error", format!("Value error, {message}"));
+    /// Notes why a model refuses the field's value
+    pub(crate) fn note_value_error(&mut self, name: &str, message: impl std::fmt::Display) {
+        self.note_failure(name, "value_error", format!("Value error, {message}"));
     }
 
     /// The field's value, coerced; none where it is missing or invalid
     // `T` is whatever the value is coerced to, and `FnOnce` a coercion that is called once
-    pub(crate) fn optional<T>(
+    pub(crate) fn read_optional<T>(
         &mut self,
         name: &str,
         coerce: impl FnOnce(&Value) -> Coerced<T>,
@@ -258,71 +259,82 @@ impl<'v, 'e> Fields<'v, 'e> {
         match coerce(value) {
             Ok(value) => Some(value),
             Err((kind, msg)) => {
-                self.fail(name, kind, msg);
+                self.note_failure(name, kind, msg);
                 None
             }
         }
     }
 
-    pub(crate) fn required<T>(
+    /// The field's value, coerced, which must be there
+    pub(crate) fn read_required<T>(
         &mut self,
         name: &str,
         coerce: impl FnOnce(&Value) -> Coerced<T>,
     ) -> Option<T> {
         if self.table.is_some() && self.get(name).is_none() {
-            let loc = self.location(name);
-            self.push(loc, "missing", "Field required".to_owned(), None);
+            let loc = self.get_location(name);
+            self.push_error(loc, "missing", "Field required".to_owned(), None);
         }
-        self.optional(name, coerce)
+        self.read_optional(name, coerce)
     }
 
-    /// As [`Fields::optional`], null being none
-    fn nullable<T>(&mut self, name: &str, coerce: impl FnOnce(&Value) -> Coerced<T>) -> Option<T> {
+    /// As [`Fields::read_optional`], null being none
+    fn read_nullable<T>(
+        &mut self,
+        name: &str,
+        coerce: impl FnOnce(&Value) -> Coerced<T>,
+    ) -> Option<T> {
         if self.get(name)?.is_null() {
             return None;
         }
-        self.optional(name, coerce)
+        self.read_optional(name, coerce)
     }
 
-    pub(crate) fn required_str(&mut self, name: &str) -> Option<String> {
-        self.required(name, to_str)
+    /// A string that must be there
+    pub(crate) fn read_required_str(&mut self, name: &str) -> Option<String> {
+        self.read_required(name, to_str)
     }
 
-    pub(crate) fn optional_str(&mut self, name: &str) -> Option<String> {
-        self.nullable(name, to_str)
+    /// A string, if one is given
+    pub(crate) fn read_optional_str(&mut self, name: &str) -> Option<String> {
+        self.read_nullable(name, to_str)
     }
 
-    pub(crate) fn optional_bool(&mut self, name: &str) -> Option<bool> {
-        self.nullable(name, to_bool)
+    /// A boolean, if one is given
+    pub(crate) fn read_optional_bool(&mut self, name: &str) -> Option<bool> {
+        self.read_nullable(name, to_bool)
     }
 
-    pub(crate) fn float_or(&mut self, name: &str, default: f64) -> f64 {
-        self.optional(name, to_float).unwrap_or(default)
+    /// A number, or the default
+    pub(crate) fn read_float_or(&mut self, name: &str, default: f64) -> f64 {
+        self.read_optional(name, to_float).unwrap_or(default)
     }
 
-    pub(crate) fn bool_or(&mut self, name: &str, default: bool) -> bool {
-        self.optional(name, to_bool).unwrap_or(default)
+    /// A boolean, or the default
+    pub(crate) fn read_bool_or(&mut self, name: &str, default: bool) -> bool {
+        self.read_optional(name, to_bool).unwrap_or(default)
     }
 
-    pub(crate) fn str_or(&mut self, name: &str, default: &str) -> String {
-        self.optional(name, to_str)
+    /// A string, or the default
+    pub(crate) fn read_str_or(&mut self, name: &str, default: &str) -> String {
+        self.read_optional(name, to_str)
             .unwrap_or_else(|| default.to_owned())
     }
 
     /// Fails each key that is none of the known
-    pub(crate) fn forbid_extra(&mut self, known: &[&str]) {
+    pub(crate) fn refuse_extra(&mut self, known: &[&str]) {
         let Some(table) = self.table else { return };
         for (key, value) in table {
             if !known.contains(&key.as_str()) {
-                let loc = self.location(key);
+                let loc = self.get_location(key);
                 let msg = "Extra inputs are not permitted".to_owned();
-                self.push(loc, "extra_forbidden", msg, Some(value));
+                self.push_error(loc, "extra_forbidden", msg, Some(value));
             }
         }
     }
 
     /// The keys that are none of the known, and their values
-    pub(crate) fn others(&self, known: &[&str]) -> Map<String, Value> {
+    pub(crate) fn collect_others(&self, known: &[&str]) -> Map<String, Value> {
         let mut others = Map::new();
         if let Some(table) = self.table {
             for (key, value) in table {
@@ -335,19 +347,19 @@ impl<'v, 'e> Fields<'v, 'e> {
     }
 
     /// Reads each value of the field's table; none where the field is missing or null
-    pub(crate) fn optional_table<T>(
+    pub(crate) fn read_optional_table<T>(
         &mut self,
         name: &str,
         mut read: impl FnMut(&mut Fields<'v, '_>, &str) -> T,
     ) -> Option<IndexMap<String, T>> {
-        self.optional_map(name, |value, loc, errors, key| {
-            Some(read(&mut Fields::at(value, loc, errors), key))
+        self.read_optional_map(name, |value, loc, errors, key| {
+            Some(read(&mut Fields::new(value, loc, errors), key))
         })
     }
 
     /// Coerces each value of the field's table, keyed by strings
     // `FnMut`: a reader called for each entry, which may keep state between them
-    pub(crate) fn optional_map<T>(
+    pub(crate) fn read_optional_map<T>(
         &mut self,
         name: &str,
         mut read: impl FnMut(&'v Value, Vec<Loc>, &mut Vec<ErrorDetail>, &str) -> Option<T>,
@@ -357,14 +369,14 @@ impl<'v, 'e> Fields<'v, 'e> {
             return None;
         }
         let Some(table) = value.as_object() else {
-            self.fail(
+            self.note_failure(
                 name,
                 "dict_type",
                 "Input should be a valid dictionary".to_owned(),
             );
             return None;
         };
-        let loc = self.location(name);
+        let loc = self.get_location(name);
         let mut result = IndexMap::new();
         for (key, value) in table {
             let mut loc = loc.clone();
@@ -372,7 +384,7 @@ impl<'v, 'e> Fields<'v, 'e> {
             if key.starts_with(NOT_A_STRING) {
                 let msg = "Input should be a valid string".to_owned();
                 loc.push("[key]".into());
-                self.push(loc, "string_type", msg, None);
+                self.push_error(loc, "string_type", msg, None);
                 continue;
             }
             if let Some(read) = read(value, loc, self.errors, key) {
@@ -383,17 +395,17 @@ impl<'v, 'e> Fields<'v, 'e> {
     }
 
     /// Coerces each item of the field's list
-    pub(crate) fn optional_list<T>(
+    pub(crate) fn read_optional_list<T>(
         &mut self,
         name: &str,
         mut read: impl FnMut(&'v Value, Vec<Loc>, &mut Vec<ErrorDetail>) -> Option<T>,
     ) -> Option<Vec<T>> {
         let value = self.get(name)?;
         let Some(items) = value.as_array() else {
-            self.fail(name, "list_type", "Input should be a valid list".to_owned());
+            self.note_failure(name, "list_type", "Input should be a valid list".to_owned());
             return None;
         };
-        let loc = self.location(name);
+        let loc = self.get_location(name);
         let mut result = Vec::new();
         for (index, item) in items.iter().enumerate() {
             let mut loc = loc.clone();
@@ -425,4 +437,23 @@ pub(crate) fn coerce_at<T>(
             None
         }
     }
+}
+
+/// The digits without the underscores Python allows between them
+fn without_underscores(raw: &str) -> Option<String> {
+    let bytes = raw.as_bytes();
+    let between_digits = |index: usize| {
+        index > 0
+            && bytes[index - 1].is_ascii_digit()
+            && bytes.get(index + 1).is_some_and(u8::is_ascii_digit)
+    };
+    let mut digits = String::new();
+    for (index, c) in raw.char_indices() {
+        if c != '_' {
+            digits.push(c);
+        } else if !between_digits(index) {
+            return None;
+        }
+    }
+    Some(digits)
 }

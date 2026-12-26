@@ -21,6 +21,7 @@ use serde_json::{Map, Value};
 use crate::lax::Fields;
 use crate::{ConfigError, ValidationError};
 
+const TITLE: &str = "Instruments";
 const TOP_LEVEL_TYPES: [&str; 5] = [
     "Cluster",
     "LocalOscillator",
@@ -29,6 +30,9 @@ const TOP_LEVEL_TYPES: [&str; 5] = [
     "SPI-Rack",
 ];
 const MODULE_TYPES: [&str; 5] = ["QCM", "QRM", "QCM_RF", "QRM_RF", "QTM"];
+
+/// marks a key of a YAML mapping that was not a string
+pub(crate) const NOT_A_STRING: char = '\u{0}';
 
 /// The configuration of a module in a cluster
 #[derive(Debug, Clone, PartialEq)]
@@ -64,30 +68,18 @@ impl Instruments {
         let text = std::fs::read_to_string(file).map_err(|error| ConfigError::io(file, error))?;
         let document: serde_yaml_ng::Value =
             serde_yaml_ng::from_str(&text).map_err(|error| ConfigError::parse(file, error))?;
-        Self::from_value(&to_json(document))
+        Self::from_value(&convert_to_json(document))
     }
 
+    /// The instruments the document lists, all of them valid
     fn from_value(document: &Value) -> Result<Self, ConfigError> {
-        let mut errors = Vec::new();
-        let mut instruments = IndexMap::new();
         let Some(document) = document.as_object() else {
-            return Err(ValidationError::value("Instruments", "the file is not a mapping").into());
+            return Err(ValidationError::value(TITLE, "the file is not a mapping").into());
         };
-        for (name, value) in document {
-            let mut fields = Fields::at(value, vec![name.as_str().into()], &mut errors);
-            instruments.insert(name.clone(), read_instrument(&mut fields));
-        }
-        let title = "Instruments";
-        if !errors.is_empty() {
-            return Err(ValidationError {
-                title: title.to_owned(),
-                errors,
-            }
-            .into());
-        }
+        let instruments = read_instruments(document)?;
         for (name, instrument) in &instruments {
-            if let Some(problem) = problem_of(name, instrument) {
-                return Err(ValidationError::value(title, problem).into());
+            if let Some(problem) = find_problem(name, instrument) {
+                return Err(ValidationError::value(TITLE, problem).into());
             }
         }
         Ok(Self(instruments))
@@ -95,18 +87,19 @@ impl Instruments {
 
     /// The config of the SPI rack, or none if the file lists none
     pub fn spi_rack(&self) -> Option<(&str, &InstrumentConfig)> {
-        self.of_type("SPI-Rack")
+        self.find_by_type("SPI-Rack")
     }
 
     /// Seconds to wait between consecutive experiments, the first cluster's
     pub fn experiment_delay(&self) -> f64 {
-        match self.of_type("Cluster") {
+        match self.find_by_type("Cluster") {
             Some((_, cluster)) => cluster.experiment_delay,
             None => 0.0,
         }
     }
 
-    fn of_type(&self, kind: &str) -> Option<(&str, &InstrumentConfig)> {
+    /// The first instrument of the type, and its name
+    fn find_by_type(&self, kind: &str) -> Option<(&str, &InstrumentConfig)> {
         self.0
             .iter()
             .find(|(_, instrument)| instrument.instrument_type == kind)
@@ -114,31 +107,50 @@ impl Instruments {
     }
 }
 
+/// Reads every instrument, then gives all that is invalid together
+fn read_instruments(
+    document: &Map<String, Value>,
+) -> Result<IndexMap<String, InstrumentConfig>, ValidationError> {
+    let mut errors = Vec::new();
+    let mut instruments = IndexMap::new();
+    for (name, value) in document {
+        let mut fields = Fields::new(value, vec![name.as_str().into()], &mut errors);
+        instruments.insert(name.clone(), read_instrument(&mut fields));
+    }
+    if !errors.is_empty() {
+        return Err(ValidationError {
+            title: TITLE.to_owned(),
+            errors,
+        });
+    }
+    Ok(instruments)
+}
+
 /// Reads an instrument's fields, noting what is invalid in them
 fn read_instrument(fields: &mut Fields) -> InstrumentConfig {
-    let instrument_type = fields.required_str("instrument_type");
+    let instrument_type = fields.read_required_str("instrument_type");
     if let Some(kind) = &instrument_type
         && !TOP_LEVEL_TYPES.contains(&kind.as_str())
     {
-        fields.value_error(
+        fields.note_value_error(
             "instrument_type",
             format!(
                 "Invalid top-level instrument_type '{kind}'. Allowed types: {}",
-                set_repr(&TOP_LEVEL_TYPES)
+                format_set(&TOP_LEVEL_TYPES)
             ),
         );
     }
-    let reference = fields.optional_str("ref");
-    let modules = fields.optional_table("modules", |fields, _| read_module(fields));
+    let reference = fields.read_optional_str("ref");
+    let modules = fields.read_optional_table("modules", |fields, _| read_module(fields));
     InstrumentConfig {
         instrument_type: instrument_type.unwrap_or_default(),
         reference,
         modules,
-        ip_address: fields.optional_str("ip_address"),
-        is_dummy: fields.optional_bool("is_dummy"),
-        port: fields.optional_str("port"),
-        experiment_delay: fields.float_or("experiment_delay", 0.0),
-        extra: fields.others(&[
+        ip_address: fields.read_optional_str("ip_address"),
+        is_dummy: fields.read_optional_bool("is_dummy"),
+        port: fields.read_optional_str("port"),
+        experiment_delay: fields.read_float_or("experiment_delay", 0.0),
+        extra: fields.collect_others(&[
             "instrument_type",
             "ref",
             "modules",
@@ -150,27 +162,28 @@ fn read_instrument(fields: &mut Fields) -> InstrumentConfig {
     }
 }
 
+/// Reads a cluster's module's fields, noting what is invalid in them
 fn read_module(fields: &mut Fields) -> ModuleConfig {
-    let instrument_type = fields.required_str("instrument_type");
+    let instrument_type = fields.read_required_str("instrument_type");
     if let Some(kind) = &instrument_type
         && !MODULE_TYPES.contains(&kind.as_str())
     {
-        fields.value_error(
+        fields.note_value_error(
             "instrument_type",
             format!(
                 "Invalid module instrument_type '{kind}'. Allowed types: {}",
-                set_repr(&MODULE_TYPES)
+                format_set(&MODULE_TYPES)
             ),
         );
     }
     ModuleConfig {
         instrument_type: instrument_type.unwrap_or_default(),
-        extra: fields.others(&["instrument_type"]),
+        extra: fields.collect_others(&["instrument_type"]),
     }
 }
 
 /// What is wrong with a valid instrument, by its type
-fn problem_of(name: &str, instrument: &InstrumentConfig) -> Option<String> {
+fn find_problem(name: &str, instrument: &InstrumentConfig) -> Option<String> {
     let is_missing = |value: &Option<String>| value.as_deref().unwrap_or("").is_empty();
     match instrument.instrument_type.as_str() {
         "Cluster" if !is_cluster_name(name) => Some(format!(
@@ -186,6 +199,7 @@ fn problem_of(name: &str, instrument: &InstrumentConfig) -> Option<String> {
     }
 }
 
+/// Whether the name is `cluster<number>`, as a cluster's must be
 fn is_cluster_name(name: &str) -> bool {
     let Some(start) = name.get(..7) else {
         return false;
@@ -195,13 +209,14 @@ fn is_cluster_name(name: &str) -> bool {
         && name[7..].bytes().all(|byte| byte.is_ascii_alphanumeric())
 }
 
-fn set_repr(items: &[&str]) -> String {
+/// The items as Python writes a set of them
+fn format_set(items: &[&str]) -> String {
     let items: Vec<String> = items.iter().map(|item| format!("'{item}'")).collect();
     format!("{{{}}}", items.join(", "))
 }
 
 /// The YAML value as JSON's, a key that is not a string left as a key pydantic refuses
-fn to_json(value: serde_yaml_ng::Value) -> Value {
+fn convert_to_json(value: serde_yaml_ng::Value) -> Value {
     use serde_yaml_ng::Value as Yaml;
     match value {
         Yaml::Null => Value::Null,
@@ -216,18 +231,19 @@ fn to_json(value: serde_yaml_ng::Value) -> Value {
             }
         }
         Yaml::String(text) => text.into(),
-        Yaml::Sequence(items) => items.into_iter().map(to_json).collect(),
+        Yaml::Sequence(items) => items.into_iter().map(convert_to_json).collect(),
         Yaml::Mapping(mapping) => Value::Object(
             mapping
                 .into_iter()
-                .map(|(key, value)| (to_json_key(key), to_json(value)))
+                .map(|(key, value)| (convert_to_key(key), convert_to_json(value)))
                 .collect(),
         ),
-        Yaml::Tagged(tagged) => to_json(tagged.value),
+        Yaml::Tagged(tagged) => convert_to_json(tagged.value),
     }
 }
 
-fn to_json_key(key: serde_yaml_ng::Value) -> String {
+/// The key as a string, marked where it is none
+fn convert_to_key(key: serde_yaml_ng::Value) -> String {
     match key {
         serde_yaml_ng::Value::String(key) => key,
         other => format!(
@@ -236,6 +252,3 @@ fn to_json_key(key: serde_yaml_ng::Value) -> String {
         ),
     }
 }
-
-/// marks a key of a YAML mapping that was not a string
-pub(crate) const NOT_A_STRING: char = '\u{0}';

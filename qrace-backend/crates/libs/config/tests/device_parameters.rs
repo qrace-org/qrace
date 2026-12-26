@@ -24,6 +24,7 @@ use bcc_config::device_parameters::{
 use common::{fixture, load_toml, save_toml};
 use serde_json::{Value, json};
 
+/// The backend config of a fixture, with its seed
 fn load(settings: &str, seed: &str) -> BackendConfig {
     BackendConfig::from_toml(&fixture(settings), &fixture(seed)).unwrap()
 }
@@ -213,6 +214,7 @@ fn device_sends_each_config_value_once_under_its_own_name() {
     assert_eq!(got["last_online"], general.online_date.as_str());
 }
 
+/// The table's keys, in order
 fn keys(value: &Value) -> BTreeSet<&str> {
     value
         .as_object()

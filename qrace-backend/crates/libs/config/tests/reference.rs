@@ -33,6 +33,7 @@ fn python(name: &str, cwd: &str) -> Vec<Value> {
     serde_json::from_str(&text).expect("JSON")
 }
 
+/// The entries of the error list, as the Python backend's are
 fn errors_of(error: &ValidationError) -> Value {
     error
         .errors
@@ -44,6 +45,7 @@ fn errors_of(error: &ValidationError) -> Value {
         .collect()
 }
 
+/// Why the config is refused
 fn refusal(error: ConfigError) -> Value {
     match error {
         ConfigError::Invalid(error) => json!({"errors": errors_of(&error)}),
@@ -51,6 +53,7 @@ fn refusal(error: ConfigError) -> Value {
     }
 }
 
+/// The device's parameters as this backend writes them
 fn rust_device_parameters(config: &Path, seed: &Path) -> Value {
     let outcome = || -> Result<Value, ConfigError> {
         let config = BackendConfig::from_toml(config, seed)?;

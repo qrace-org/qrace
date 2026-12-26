@@ -116,6 +116,7 @@ pub enum ConfigError {
 }
 
 impl ConfigError {
+    /// The error of a file that could not be read or written
     pub(crate) fn io(path: &std::path::Path, source: std::io::Error) -> Self {
         Self::Io {
             path: path.display().to_string(),
@@ -123,6 +124,7 @@ impl ConfigError {
         }
     }
 
+    /// The error of a file that could not be parsed
     pub(crate) fn parse(path: &std::path::Path, message: impl fmt::Display) -> Self {
         Self::Parse {
             path: path.display().to_string(),

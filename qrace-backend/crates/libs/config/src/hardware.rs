@@ -27,14 +27,14 @@ pub fn load_hardware_config(file: &Path) -> Result<Value, ConfigError> {
     if let Some(graph) = config.pointer_mut("/connectivity/graph")
         && graph.is_object()
     {
-        let pairs = link_pairs(graph, file)?;
+        let pairs = list_link_pairs(graph, file)?;
         *graph = pairs.into();
     }
     Ok(config)
 }
 
 /// Each link of networkx's node-link data as a pair of its ends
-fn link_pairs(graph: &Value, file: &Path) -> Result<Vec<Value>, ConfigError> {
+fn list_link_pairs(graph: &Value, file: &Path) -> Result<Vec<Value>, ConfigError> {
     let mut pairs = Vec::new();
     let Some(links) = graph.get("links").and_then(Value::as_array) else {
         return Ok(pairs);

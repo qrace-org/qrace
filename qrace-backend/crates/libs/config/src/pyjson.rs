@@ -23,6 +23,14 @@ use std::io;
 use serde::Serialize;
 use serde_json::ser::{Formatter, Serializer};
 
+/// Which of the Python backend's writers to write as
+#[derive(Clone, Copy, PartialEq)]
+enum Style {
+    Response,
+    Dumps,
+    Model,
+}
+
 /// A float as Python's `repr`: the shortest digits that read back as it, in exponent form
 /// below 1e-4 and from 1e16, with two digits of exponent
 pub fn float_repr(value: f64) -> String {
@@ -41,15 +49,31 @@ pub fn float_repr(value: f64) -> String {
     })
 }
 
-/// A float as pydantic writes it in JSON: in exponent form below 1e-5 and from 1e16
-fn pydantic_float(value: f64) -> String {
-    format_float(value, -5, |exponent| {
-        format!(
-            "e{}{}",
-            if exponent < 0 { '-' } else { '+' },
-            exponent.abs()
-        )
-    })
+/// The value as compact JSON, as an API response: `json.dumps` with separators `,` and `:`
+/// and `ensure_ascii` off. A float that is not finite is written as null
+pub fn to_response<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
+    write_json(value, Style::Response)
+}
+
+/// The value as `json.dumps` writes it by default, with spaces and ASCII alone, and a float that
+/// is not finite as `Infinity`, `-Infinity` or `NaN`
+pub fn to_dumps<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
+    // serde_json writes such a float as null before the formatter sees it
+    let mut text = String::new();
+    value.serialize(dumps::Dumps { text: &mut text })?;
+    Ok(text)
+}
+
+/// The value as pydantic's `model_dump_json` writes it
+pub fn to_model_json<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
+    write_json(value, Style::Model)
+}
+
+/// The value as serde_json writes it with the style
+fn write_json<T: Serialize + ?Sized>(value: &T, style: Style) -> serde_json::Result<String> {
+    let mut bytes = Vec::new();
+    value.serialize(&mut Serializer::with_formatter(&mut bytes, style))?;
+    Ok(String::from_utf8(bytes).expect("JSON is written in UTF-8"))
 }
 
 /// A float in positional form, or in exponent form with the exponent written by `suffix`
@@ -68,43 +92,22 @@ fn format_float(value: f64, least: i32, suffix: impl Fn(i32) -> String) -> Strin
     positional
 }
 
-/// The value as compact JSON, as an API response: `json.dumps` with separators `,` and `:`
-/// and `ensure_ascii` off. A float that is not finite is written as null
-pub fn to_response<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
-    write(value, Style::Response)
+/// A float as pydantic writes it in JSON: in exponent form below 1e-5 and from 1e16
+fn format_model_float(value: f64) -> String {
+    format_float(value, -5, |exponent| {
+        format!(
+            "e{}{}",
+            if exponent < 0 { '-' } else { '+' },
+            exponent.abs()
+        )
+    })
 }
 
-/// The value as `json.dumps` writes it by default, with spaces and ASCII alone, and a float that
-/// is not finite as `Infinity`, `-Infinity` or `NaN`
-pub fn to_dumps<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
-    // serde_json writes such a float as null before the formatter sees it
-    let mut text = String::new();
-    value.serialize(dumps::Dumps { text: &mut text })?;
-    Ok(text)
-}
-
-/// The value as pydantic's `model_dump_json` writes it
-pub fn to_model_json<T: Serialize + ?Sized>(value: &T) -> serde_json::Result<String> {
-    write(value, Style::Model)
-}
-
-#[derive(Clone, Copy, PartialEq)]
-enum Style {
-    Response,
-    Dumps,
-    Model,
-}
-
-fn write<T: Serialize + ?Sized>(value: &T, style: Style) -> serde_json::Result<String> {
-    let mut bytes = Vec::new();
-    value.serialize(&mut Serializer::with_formatter(&mut bytes, style))?;
-    Ok(String::from_utf8(bytes).expect("JSON is written in UTF-8"))
-}
-
+/// Writes floats, separators and strings as the style does
 impl Formatter for Style {
     fn write_f64<W: ?Sized + io::Write>(&mut self, writer: &mut W, value: f64) -> io::Result<()> {
         let text = match self {
-            Style::Model => pydantic_float(value),
+            Style::Model => format_model_float(value),
             Style::Response | Style::Dumps => float_repr(value),
         };
         writer.write_all(text.as_bytes())
@@ -187,6 +190,7 @@ mod tests {
 
     #[test]
     fn dumps_writes_floats_that_are_not_finite_as_python_does() {
+        /// Floats that JSON cannot hold, where a value may have them
         #[derive(serde::Serialize)]
         struct Floats {
             list: Vec<f64>,

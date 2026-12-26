@@ -16,33 +16,38 @@ use serde_json::{Map, Value};
 
 use crate::pyjson::float_repr;
 
+/// Sub-tables still to write, by their names
+// `'a`: they are borrowed from the table being written, not copied
+type Sections<'a> = Vec<(String, &'a Map<String, Value>)>;
+
 /// Writes a table as `toml.dumps` does, leaving out its nulls
 pub fn dumps(table: &Map<String, Value>) -> String {
     let (mut text, mut sections) = dump_sections(table, "");
     while !sections.is_empty() {
-        let mut next = Vec::new();
-        for (name, section) in sections {
-            let (body, subsections) = dump_sections(section, &name);
-            if !body.is_empty() || subsections.is_empty() {
-                if !text.is_empty() && !text.ends_with("\n\n") {
-                    text.push('\n');
-                }
-                text.push_str(&format!("[{name}]\n{body}"));
-            }
-            next.extend(
-                subsections
-                    .into_iter()
-                    .map(|(sub, value)| (format!("{name}.{sub}"), value)),
-            );
-        }
-        sections = next;
+        sections = write_sections(&mut text, sections);
     }
     text
 }
 
-/// Sub-tables still to write, by their names
-// `'a`: they are borrowed from the table being written, not copied
-type Sections<'a> = Vec<(String, &'a Map<String, Value>)>;
+/// Writes each table under its name, and gets their sub-tables
+fn write_sections<'a>(text: &mut String, sections: Sections<'a>) -> Sections<'a> {
+    let mut next = Vec::new();
+    for (name, section) in sections {
+        let (body, subsections) = dump_sections(section, &name);
+        if !body.is_empty() || subsections.is_empty() {
+            if !text.is_empty() && !text.ends_with("\n\n") {
+                text.push('\n');
+            }
+            text.push_str(&format!("[{name}]\n{body}"));
+        }
+        next.extend(
+            subsections
+                .into_iter()
+                .map(|(sub, value)| (format!("{name}.{sub}"), value)),
+        );
+    }
+    next
+}
 
 /// Writes the values and arrays of tables of a table, and gets its sub-tables
 fn dump_sections<'a>(table: &'a Map<String, Value>, parent: &str) -> (String, Sections<'a>) {
@@ -70,6 +75,7 @@ fn dump_sections<'a>(table: &'a Map<String, Value>, parent: &str) -> (String, Se
     (values, sections)
 }
 
+/// Writes a table of an array of tables
 fn dump_array_item(item: &Map<String, Value>, name: &str, arrays: &mut String) {
     let mut tail = "\n".to_owned();
     arrays.push_str(&format!("[[{name}]]\n"));
@@ -80,24 +86,34 @@ fn dump_array_item(item: &Map<String, Value>, name: &str, arrays: &mut String) {
         arrays.push_str(&body);
     }
     while !subsections.is_empty() {
-        let mut next = Vec::new();
-        for (sub, section) in subsections {
-            let full = format!("{name}.{sub}");
-            let (body, deeper) = dump_sections(section, &full);
-            if !body.is_empty() {
-                tail.push_str(&format!("[{full}]\n{body}"));
-            }
-            next.extend(
-                deeper
-                    .into_iter()
-                    .map(|(key, value)| (format!("{sub}.{key}"), value)),
-            );
-        }
-        subsections = next;
+        subsections = write_item_sections(&mut tail, name, subsections);
     }
     arrays.push_str(&tail);
 }
 
+/// Writes the sub-tables of an array's item, and gets theirs
+fn write_item_sections<'a>(
+    tail: &mut String,
+    name: &str,
+    subsections: Sections<'a>,
+) -> Sections<'a> {
+    let mut next = Vec::new();
+    for (sub, section) in subsections {
+        let full = format!("{name}.{sub}");
+        let (body, deeper) = dump_sections(section, &full);
+        if !body.is_empty() {
+            tail.push_str(&format!("[{full}]\n{body}"));
+        }
+        next.extend(
+            deeper
+                .into_iter()
+                .map(|(key, value)| (format!("{sub}.{key}"), value)),
+        );
+    }
+    next
+}
+
+/// A key, quoted if it must be
 fn dump_key(key: &str) -> String {
     let is_bare = !key.is_empty()
         && key
@@ -110,6 +126,7 @@ fn dump_key(key: &str) -> String {
     }
 }
 
+/// A value as it is written after a key's `=`
 fn dump_value(value: &Value) -> String {
     match value {
         Value::String(text) => dump_string(text),
