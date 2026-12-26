@@ -17,6 +17,7 @@ use bcc_db::{Db, DbError, ImmediateTransaction};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
+/// A user's booking of a device
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Booking {
     pub id: String,
@@ -27,13 +28,6 @@ pub struct Booking {
     #[serde(serialize_with = "serialize_time")]
     pub end_utc: DateTime<Utc>,
     pub total_duration: f64,
-}
-
-fn serialize_time<S: serde::Serializer>(
-    time: &DateTime<Utc>,
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(&bcc_config::datetime::format_utc(*time))
 }
 
 /// A column that bookings can be sorted by
@@ -61,6 +55,7 @@ impl BookingColumn {
         }
     }
 
+    /// The name of the column in the table and the API
     fn name(self) -> &'static str {
         match self {
             Self::Id => "id",
@@ -87,20 +82,11 @@ pub struct BookingQuery {
     pub sort: Vec<(BookingColumn, bool)>,
 }
 
+/// The bookings' rows
 const BOOKING: &str =
     "SELECT id, device_name, user_id, start_utc, end_utc, total_duration FROM booking";
 
-pub(crate) fn booking(row: &Row) -> Result<Booking, DbError> {
-    Ok(Booking {
-        id: row.text(0)?,
-        device_name: row.text(1)?,
-        user_id: row.opt_text(2)?,
-        start_utc: row.time(3)?,
-        end_utc: row.time(4)?,
-        total_duration: row.float(5)?,
-    })
-}
-
+/// The device's booking of the id, if there is one
 pub async fn get(db: &Db, device_name: &str, id: &str) -> Result<Option<Booking>, DbError> {
     let rows = db
         .fetch(
@@ -108,9 +94,10 @@ pub async fn get(db: &Db, device_name: &str, id: &str) -> Result<Option<Booking>
             &[device_name.into(), id.into()],
         )
         .await?;
-    rows.first().map(booking).transpose()
+    rows.first().map(read_booking).transpose()
 }
 
+/// Deletes the device's booking of the id, if there is one
 pub async fn delete(db: &Db, device_name: &str, id: &str) -> Result<(), DbError> {
     db.execute(
         "DELETE FROM booking WHERE device_name = $1 AND id = $2",
@@ -120,40 +107,15 @@ pub async fn delete(db: &Db, device_name: &str, id: &str) -> Result<(), DbError>
     Ok(())
 }
 
+/// The device's bookings that the query asks for
 pub async fn list(
     db: &Db,
     device_name: &str,
     query: &BookingQuery,
 ) -> Result<Vec<Booking>, DbError> {
-    let mut sql = format!("{BOOKING} WHERE device_name = $1");
-    let mut values = vec![Value::from(device_name)];
-    let mut filter = |condition: &str, value: Value, sql: &mut String| {
-        values.push(value);
-        *sql += &format!(" AND {condition} ${}", values.len());
-    };
-    if let Some(time) = query.min_start_utc {
-        filter("start_utc >=", time.into(), &mut sql);
-    }
-    if let Some(time) = query.max_start_utc {
-        filter("start_utc <=", time.into(), &mut sql);
-    }
-    if let Some(user_id) = &query.user_id {
-        filter("user_id =", user_id.into(), &mut sql);
-    }
-    if !query.sort.is_empty() {
-        let columns: Vec<String> = query
-            .sort
-            .iter()
-            .map(|(column, is_descending)| {
-                let order = if *is_descending { " DESC" } else { "" };
-                format!("{}{order}", column.name())
-            })
-            .collect();
-        sql += &format!(" ORDER BY {}", columns.join(", "));
-    }
-    sql += &page(db, query.skip, query.limit, &mut values);
+    let (sql, values) = get_list_query(db, device_name, query);
     let rows = db.fetch(&sql, &values).await?;
-    rows.iter().map(booking).collect()
+    rows.iter().map(read_booking).collect()
 }
 
 /// The device's bookings that overlap the period, of the user if one is given
@@ -171,9 +133,10 @@ pub async fn overlapping(
         sql += " AND user_id = $4";
     }
     let rows = transaction.fetch(&sql, &values).await?;
-    rows.iter().map(booking).collect()
+    rows.iter().map(read_booking).collect()
 }
 
+/// Writes a new booking within the transaction
 pub async fn insert(
     transaction: &mut ImmediateTransaction,
     booking: &Booking,
@@ -203,13 +166,13 @@ pub async fn active(
 ) -> Result<Option<Booking>, DbError> {
     let rows = db
         .fetch(
-            "SELECT id, device_name, user_id, start_utc, end_utc, total_duration \
-             FROM booking WHERE device_name = $1 AND start_utc <= $2 AND end_utc >= $2 \
-             LIMIT 1",
+            &format!(
+                "{BOOKING} WHERE device_name = $1 AND start_utc <= $2 AND end_utc >= $2 LIMIT 1"
+            ),
             &[device_name.into(), now.into()],
         )
         .await?;
-    rows.first().map(booking).transpose()
+    rows.first().map(read_booking).transpose()
 }
 
 /// The device's earliest booking that has not started
@@ -220,13 +183,13 @@ pub async fn next(
 ) -> Result<Option<Booking>, DbError> {
     let rows = db
         .fetch(
-            "SELECT id, device_name, user_id, start_utc, end_utc, total_duration \
-             FROM booking WHERE device_name = $1 AND start_utc >= $2 \
-             ORDER BY start_utc LIMIT 1",
+            &format!(
+                "{BOOKING} WHERE device_name = $1 AND start_utc >= $2 ORDER BY start_utc LIMIT 1"
+            ),
             &[device_name.into(), now.into()],
         )
         .await?;
-    rows.first().map(booking).transpose()
+    rows.first().map(read_booking).transpose()
 }
 
 /// When the booker last had a job executing, or else when their booking started
@@ -265,4 +228,61 @@ pub async fn booker_active_at(
         active_at = active_at.max(ended_at);
     }
     Ok(active_at)
+}
+
+/// Writes a time as the API shows it, in UTC
+fn serialize_time<S: serde::Serializer>(
+    time: &DateTime<Utc>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&bcc_config::datetime::format_utc(*time))
+}
+
+/// The SQL and values that list the bookings the query asks for
+fn get_list_query(db: &Db, device_name: &str, query: &BookingQuery) -> (String, Vec<Value>) {
+    let mut sql = format!("{BOOKING} WHERE device_name = $1");
+    let mut values = vec![Value::from(device_name)];
+    let mut filter = |condition: &str, value: Value, sql: &mut String| {
+        values.push(value);
+        *sql += &format!(" AND {condition} ${}", values.len());
+    };
+    if let Some(time) = query.min_start_utc {
+        filter("start_utc >=", time.into(), &mut sql);
+    }
+    if let Some(time) = query.max_start_utc {
+        filter("start_utc <=", time.into(), &mut sql);
+    }
+    if let Some(user_id) = &query.user_id {
+        filter("user_id =", user_id.into(), &mut sql);
+    }
+    sql += &format_order(&query.sort);
+    sql += &page(db, query.skip, query.limit, &mut values);
+    (sql, values)
+}
+
+/// The `ORDER BY` clause of the columns; empty where there are none
+fn format_order(sort: &[(BookingColumn, bool)]) -> String {
+    if sort.is_empty() {
+        return String::new();
+    }
+    let columns: Vec<String> = sort
+        .iter()
+        .map(|(column, is_descending)| {
+            let order = if *is_descending { " DESC" } else { "" };
+            format!("{}{order}", column.name())
+        })
+        .collect();
+    format!(" ORDER BY {}", columns.join(", "))
+}
+
+/// The booking of a row
+fn read_booking(row: &Row) -> Result<Booking, DbError> {
+    Ok(Booking {
+        id: row.text(0)?,
+        device_name: row.text(1)?,
+        user_id: row.opt_text(2)?,
+        start_utc: row.time(3)?,
+        end_utc: row.time(4)?,
+        total_duration: row.float(5)?,
+    })
 }
