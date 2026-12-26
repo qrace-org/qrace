@@ -20,6 +20,10 @@ use alqontrol_evaluator::{Gate, Instruction};
 const DENOMINATORS: [i64; 9] = [1, 2, 3, 4, 5, 6, 8, 12, 16];
 /// The largest count of those parts written as a fraction: beyond it an angle is a decimal.
 const MAX_NUMERATOR: i64 = 64;
+const NANOSECOND: f64 = 1e-9;
+/// The units a length of time is written in, the largest first, and the seconds in each.
+const TIME_UNITS: [(&str, f64); 4] = [("s", 1.0), ("ms", 1e-3), ("us", 1e-6), ("ns", NANOSECOND)];
+
 /// How near a fraction of π an angle is to be written as it.
 const CLOSE: f64 = 1e-9;
 
@@ -62,6 +66,21 @@ pub(crate) fn get_angle_text(angle: f64) -> String {
         }
     }
     write_decimal(angle)
+}
+
+/// A length of time in the largest unit it is one or more of: `100ns`, `2.5us`, `1s`.
+pub(crate) fn get_duration_text(seconds: f64) -> String {
+    for (unit, seconds_in_unit) in TIME_UNITS {
+        if seconds >= seconds_in_unit {
+            return format!("{}{unit}", round(seconds / seconds_in_unit));
+        }
+    }
+    format!("{}ns", round(seconds / NANOSECOND))
+}
+
+/// A number with four decimals at most, so that `0.1 + 0.2` reads `0.3`.
+fn round(number: f64) -> f64 {
+    (number * 1e4).round() / 1e4
 }
 
 fn get_base_label(base: &str) -> String {

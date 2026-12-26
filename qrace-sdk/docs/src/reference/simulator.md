@@ -81,6 +81,8 @@ qubit a program declares is counted, whether it is used or not.
 The generator is xoshiro256++, seeded with SplitMix64, and is part of the library: what a seed counts does not
 change with the machine, the platform or a release of a dependency.
 
+A `delay` changes nothing: the gates are exact, and so is a qubit that waits.
+
 ## Refused
 
 - A circuit with no bits: there is nothing to count. `measure_all` measures every qubit into new bits.

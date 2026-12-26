@@ -18,6 +18,8 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
   A register is read as a number whose lowest bit is its first: `c == 2` is true when `c[1]` alone is 1.
 - Bits a block declares are a value of that block, as an `int` is, and no part of what the program measures
   out. A qubit is measured into them only in a run: see [below](#what-depends-on-a-measurement).
+- An alias is another name for qubits or bits the program has: `let ends = q[{0, 2}];`, or several joined,
+  `let all = q ++ a;`.
 - `get_registers` reads the declarations alone, and so works on a program that `evaluate` refuses.
 
 ## What is done to get there
@@ -32,6 +34,9 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
 - **A sized integer wraps around**: a `uint[4]` at 15 is 0 after `+= 1`, and an `int[8]` at 127 is -128. An
   `int` or a `uint` without a size is kept in 64 bits, and going past them is an error. A `float` or an `angle`
   of any size is a 64-bit float, and an angle is not kept within a turn.
+- **Durations are worked out in seconds**: `100ns`, `us`, `ms` and `s`, their sums and differences, and their
+  multiples and fractions by a number. A `delay[duration] q;` is kept with the qubits it is on, and
+  `delay[duration];` is on every qubit.
 - **Gate definitions are opened**, down to `U` and the gates of `stdgates.inc`.
 - **Subroutines are run where they are called.** A `def` takes values, which it has its own copy of, and
   qubits, which it acts on. Its body sees its arguments, the constants of the program and its hardware qubits,
@@ -84,9 +89,9 @@ let bits = runner.run(&mut device)?;
 A program is `InvalidInput` for what the language does not allow, such as a gate on one qubit twice, and
 `Unsupported` for what is not evaluated yet. Both say the line and the column.
 
-Not evaluated yet, and listed in [the roadmap](../roadmap.md): `delay`, aliases, arrays,
-durations, externs, `input` and `output`, a member of bits a block declares, an array given to a subroutine,
-an `end` in a subroutine, and files other than `stdgates.inc`.
+Not evaluated yet, and listed in [the roadmap](../roadmap.md): arrays, a duration in `dt`, a `stretch`,
+`durationof`, a gate with a duration, externs, `input` and `output`, a member of bits a block declares, an
+`end` in a subroutine, and files other than `stdgates.inc`.
 
 `cal` and `defcal` blocks, `pragma`, `nop` and `defcalgrammar` are passed over: they say how a gate is played,
 and nothing of what it does.

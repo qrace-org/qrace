@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: aliases (`let`), durations and `delay` are evaluated, and a delay is drawn as a box. They were
+  refused before.
 - `alqontrol`: subroutines are evaluated: `def`, its calls and `return`, with values and qubits as arguments.
   A program with a `def` was refused before.
 - `alqontrol`: an `int[n]` and a `uint[n]` wrap around as `n` bits do, where they held any 64-bit number

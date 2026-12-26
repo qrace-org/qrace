@@ -41,4 +41,7 @@ impl Device for SimulatedDevice {
     fn reset(&mut self, qubit: usize) {
         self.state.reset(qubit, &mut self.random);
     }
+
+    /// Nothing happens to a qubit that waits: the gates are exact, and so is waiting.
+    fn delay(&mut self, _qubits: &[usize], _seconds: f64) {}
 }

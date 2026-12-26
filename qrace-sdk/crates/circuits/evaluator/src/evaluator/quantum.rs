@@ -16,8 +16,8 @@ use std::rc::Rc;
 
 use rfqontrol_error::{Error, Result};
 use rfqontrol_qasm::ast::{
-    Expression, GateModifierName, Identifier, IndexElement, IndexItem, Measurement, Operand,
-    QuantumGateModifier, Span,
+    Expression, ExpressionKind, GateModifierName, Identifier, IndexElement, IndexItem,
+    IndexedIdentifier, Measurement, Operand, QuantumGateModifier, Span,
 };
 
 use crate::errors::{get_invalid, get_unsupported};
@@ -268,6 +268,16 @@ impl Evaluator<'_> {
 
     /// `barrier qubits;`, or `barrier;` for every qubit.
     pub(super) fn add_barrier(&mut self, span: Span, operands: &[Operand]) -> Result<()> {
+        let qubits = self.select_each_once(operands)?;
+        self.add(span, Instruction::Barrier { qubits })
+    }
+
+    /// The qubits operands name, each once, or every qubit of the program where there are
+    /// no operands.
+    pub(super) fn select_each_once(&mut self, operands: &[Operand]) -> Result<Vec<usize>> {
+        if operands.is_empty() {
+            return Ok((0..get_size(&self.qregs)).collect());
+        }
         let mut qubits = Vec::new();
         for selection in self.select_all(operands, Kind::Qubit)? {
             for qubit in selection.indices {
@@ -276,10 +286,53 @@ impl Evaluator<'_> {
                 }
             }
         }
-        if operands.is_empty() {
-            qubits = (0..get_size(&self.qregs)).collect();
+        Ok(qubits)
+    }
+
+    /// `let name = value;`: another name for qubits or bits the program has, or for several
+    /// of them joined by `++`.
+    pub(super) fn declare_alias(&mut self, name: &Identifier, value: &Expression) -> Result<()> {
+        self.check_is_outside_gates(name.span, "an alias is declared")?;
+        let kind = self.get_aliased_kind(value);
+        let selection = self.select_aliased(value, kind)?;
+        let members = Members {
+            indices: selection.indices,
+            is_indexed: !selection.is_single,
+        };
+        let binding = match kind {
+            Kind::Qubit => Binding::Qubits(members),
+            Kind::Clbit => Binding::Clbits(members),
+        };
+        self.declare(name, binding)
+    }
+
+    fn select_aliased(&mut self, value: &Expression, kind: Kind) -> Result<Selection> {
+        if let ExpressionKind::Concatenation { lhs, rhs } = &value.kind {
+            let mut indices = self.select_aliased(lhs, kind)?.indices;
+            indices.extend(self.select_aliased(rhs, kind)?.indices);
+            return Ok(Selection {
+                indices,
+                is_single: false,
+            });
         }
-        self.add(span, Instruction::Barrier { qubits })
+        let Some(operand) = get_operand(value) else {
+            let message = "an alias is of qubits or bits by their names: let pair = q[0:1];";
+            return Err(get_invalid(value.span, message));
+        };
+        self.select(&operand, kind)
+    }
+
+    /// Whether an alias is of qubits or of bits: what the first name in it is.
+    fn get_aliased_kind(&self, value: &Expression) -> Kind {
+        match &value.kind {
+            ExpressionKind::Concatenation { lhs, .. } => self.get_aliased_kind(lhs),
+            ExpressionKind::IndexExpression { collection, .. } => self.get_aliased_kind(collection),
+            ExpressionKind::Identifier { name } => match self.scopes.get(name) {
+                Some(Binding::Clbits(_)) => Kind::Clbit,
+                _ => Kind::Qubit,
+            },
+            _ => Kind::Qubit,
+        }
     }
 
     fn get_modifiers(&mut self, modifiers: &[QuantumGateModifier]) -> Result<Vec<Modifier>> {
@@ -635,6 +688,28 @@ fn check_measured_count(span: Span, qubit_count: usize, bit_count: Option<u32>) 
         _ => return Ok(()),
     };
     Err(get_invalid(span, message))
+}
+
+/// An expression that names qubits or bits, as the operand a gate would have: `q`, `q[0]`
+/// or `q[0:1]`.
+pub(super) fn get_operand(expression: &Expression) -> Option<Operand> {
+    match &expression.kind {
+        ExpressionKind::Identifier { name } => Some(Operand::Identifier(Identifier {
+            span: expression.span,
+            name: name.clone(),
+        })),
+        ExpressionKind::IndexExpression { collection, index } => {
+            let Operand::Identifier(name) = get_operand(collection)? else {
+                return None;
+            };
+            Some(Operand::IndexedIdentifier(IndexedIdentifier {
+                span: expression.span,
+                name,
+                indices: vec![index.clone()],
+            }))
+        }
+        _ => None,
+    }
 }
 
 fn split_operand(operand: &Operand) -> (&Identifier, &[IndexElement]) {

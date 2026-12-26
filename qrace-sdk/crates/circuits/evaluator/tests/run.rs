@@ -53,6 +53,10 @@ impl Device for ScriptedDevice {
     fn reset(&mut self, qubit: usize) {
         self.done.push(format!("reset {qubit}"));
     }
+
+    fn delay(&mut self, qubits: &[usize], seconds: f64) {
+        self.done.push(format!("delay {qubits:?} {seconds}"));
+    }
 }
 
 /// Runs a program on a device that measures what it is told to. Gives what the device was

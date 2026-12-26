@@ -288,6 +288,34 @@ fn what_a_program_may_not_say_is_invalid() {
         ),
         ("qubit[2] q; x q[2];", "'q' has 2 members, and none at 2"),
         (
+            "qubit q; delay[1] q;",
+            "a duration is needed here, as 100ns is",
+        ),
+        (
+            "qubit q; delay[10ns - 20ns] q;",
+            "a delay lasts no less than no time",
+        ),
+        (
+            "qubit q; duration d = 10ns; rx(d) q;",
+            "'d' is a duration, and no number",
+        ),
+        (
+            "qubit q; gate g a { delay[10ns] a; } g q;",
+            "a delay is in the body of a gate, which only applies gates",
+        ),
+        (
+            "qubit[2] q; let pair = q ++ q; cx pair[0], pair[2];",
+            "the gate 'cx' is on 'q[0]' twice",
+        ),
+        (
+            "qubit q; let other = 1;",
+            "an alias is of qubits or bits by their names: let pair = q[0:1];",
+        ),
+        (
+            "qubit q; let other = q; qubit other;",
+            "'other' is declared already",
+        ),
+        (
             "def f(int n) { } f(1, 2);",
             "'f' takes 1 arguments, and is given 2",
         ),
@@ -426,18 +454,14 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "input float theta;",
             "an input or an output is not evaluated yet",
         ),
-        ("qubit q; delay[10ns] q;", "a delay is not evaluated yet"),
         (
-            "qubit[2] q; let a = q[0:1];",
-            "an alias is not evaluated yet",
+            "qubit q; delay[10dt] q;",
+            "a duration in steps of a device, dt, is not evaluated yet",
         ),
+        ("stretch s;", "a variable of this type is not evaluated yet"),
         (
             "include \"other.inc\";",
             "the file \"other.inc\" is not read: only \"stdgates.inc\" is included yet",
-        ),
-        (
-            "duration d = 10ns;",
-            "a variable of this type is not evaluated yet",
         ),
         (
             "qubit[65536] q; qubit r;",
@@ -599,4 +623,58 @@ fn a_subroutine_sees_the_hardware_qubits_and_the_constants_of_the_program() {
     let program = "const float theta = 0.5; def turn() { rx(theta) $1; } turn();";
 
     assert_eq!(run(program), ["rx(0.5) 1"]);
+}
+
+#[test]
+fn an_alias_is_another_name_for_qubits_or_bits() {
+    let program = "
+        qubit[3] q; qubit a; bit[3] c;
+        let ends = q[{0, 2}];
+        let all = q ++ a;
+        let one = q[1];
+        let low = c[0:1];
+        x ends;
+        cx all[3], all[0];
+        h one;
+        low[1] = measure ends[1];
+    ";
+
+    let expected = ["x 0", "x 2", "cx 3 0", "h 1", "measure 2 -> 1"];
+    assert_eq!(run(program), expected);
+}
+
+#[test]
+fn a_delay_lasts_what_its_duration_comes_to_in_seconds() {
+    let program = "
+        qubit[2] q; qubit a;
+        const duration step = 100ns;
+        duration wait = 2 * step + 50ns;
+        delay[wait] q[0];
+        wait = (wait - step) / 3;
+        delay[wait] q;
+        delay[1ms];
+    ";
+
+    let instructions = evaluate_text(program).instructions;
+
+    let expected = [
+        (vec![0], 250e-9),
+        (vec![0, 1], 50e-9),
+        (vec![0, 1, 2], 1e-3),
+    ];
+    assert_eq!(instructions.len(), expected.len());
+    for (instruction, (qubits, wanted)) in instructions.iter().zip(expected) {
+        let Instruction::Delay {
+            qubits: delayed,
+            seconds,
+        } = instruction
+        else {
+            panic!("{instruction:?} is no delay");
+        };
+        assert_eq!(*delayed, qubits);
+        assert!(
+            (seconds - wanted).abs() < 1e-15,
+            "{seconds} is not {wanted}"
+        );
+    }
 }

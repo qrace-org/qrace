@@ -153,6 +153,7 @@ impl Evaluator<'_> {
                 return self.read_clbits(span, &clbits);
             }
             Some(Binding::Qubits(_)) => format!("'{name}' is a qubit, and has no value"),
+            Some(Binding::Duration(_)) => format!("'{name}' is a duration, and no number"),
             None => match values::get_constant(name) {
                 Some(number) => return Ok(Value::Float(number)),
                 None => format!("there is no variable named '{name}'"),

@@ -31,6 +31,8 @@ pub(crate) enum Binding {
     },
     Qubits(Members),
     Clbits(Members),
+    /// A length of time, in seconds.
+    Duration(f64),
 }
 
 /// The qubits or the bits under one name, each by its number in the program.

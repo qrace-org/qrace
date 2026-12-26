@@ -17,6 +17,7 @@ mod expressions;
 mod flow;
 mod quantum;
 mod subroutines;
+mod timing;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -347,8 +348,10 @@ impl<'device> Evaluator<'device> {
             StatementKind::ReturnStatement { expression } => {
                 return self.run_return(span, expression.as_ref());
             }
-            StatementKind::DelayInstruction { .. } => return refuse(span, "a delay"),
-            StatementKind::AliasStatement { .. } => return refuse(span, "an alias"),
+            StatementKind::DelayInstruction { duration, qubits } => {
+                self.delay(span, duration, qubits)?;
+            }
+            StatementKind::AliasStatement { target, value } => self.declare_alias(target, value)?,
         }
         Ok(Flow::Next)
     }
@@ -403,6 +406,7 @@ impl<'device> Evaluator<'device> {
             Instruction::Gate(gate) => device.apply(gate),
             Instruction::GlobalPhase { angle } => device.add_phase(*angle),
             Instruction::Reset { qubit } => device.reset(*qubit),
+            Instruction::Delay { qubits, seconds } => device.delay(qubits, *seconds),
             Instruction::Measure { .. }
             | Instruction::Barrier { .. }
             | Instruction::SetClbit { .. } => {}

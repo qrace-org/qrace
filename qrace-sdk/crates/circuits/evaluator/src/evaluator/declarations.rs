@@ -69,6 +69,9 @@ impl Evaluator<'_> {
         initial: Option<&ast::Value>,
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a variable is declared")?;
+        if classical_type.kind == ClassicalTypeKind::DurationType {
+            return self.declare_duration(name, initial);
+        }
         if let ClassicalTypeKind::BitType { size } = &classical_type.kind
             && self.scopes.is_outermost()
         {
@@ -103,6 +106,9 @@ impl Evaluator<'_> {
         initial: &ast::Value,
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a constant is declared")?;
+        if classical_type.kind == ClassicalTypeKind::DurationType {
+            return self.declare_duration(name, Some(initial));
+        }
         let value_type = self.get_declared_type(classical_type)?;
         let value = self.get_initial_value(initial, value_type)?;
         self.declare(name, Binding::Constant(value))
@@ -117,6 +123,9 @@ impl Evaluator<'_> {
     ) -> Result<()> {
         if self.names_clbits(target) {
             return self.assign_clbits(target, op, value);
+        }
+        if self.names_duration(target) && op == AssignmentOperator::Assign {
+            return self.assign_duration(target, value);
         }
         let Operand::Identifier(name) = target else {
             return refuse(value.span, "an assignment to a member of a variable");
@@ -261,6 +270,9 @@ impl Evaluator<'_> {
                 format!("'{}' is a constant, and keeps its value", name.name)
             }
             Some(Binding::Qubits(_)) => format!("'{}' is a qubit, and has no value", name.name),
+            Some(Binding::Duration(_)) => {
+                format!("'{}' is a duration, and is only given one", name.name)
+            }
             None => format!("there is no variable named '{}'", name.name),
         };
         Err(get_invalid(name.span, message))

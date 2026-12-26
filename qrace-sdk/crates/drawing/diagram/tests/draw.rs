@@ -179,3 +179,18 @@ fn an_open_control_is_a_ring_and_a_modified_gate_has_the_name_of_what_it_became(
     ];
     assert_eq!(drawing, join(&expected));
 }
+
+/// Each box is as far left as its qubit allows, as a gate is.
+#[test]
+fn a_delay_is_a_box_on_each_of_its_qubits_with_how_long_it_lasts() {
+    let drawing = draw_whole("qubit[2] q; h q[0]; delay[100ns] q; delay[2500ns] q[1];");
+
+    let expected = [
+        "          ┌───┐      ┌──────────────┐",
+        "q_0: ─────┤ H ├──────┤ Delay(100ns) ├",
+        "     ┌────┴───┴─────┐├──────────────┤",
+        "q_1: ┤ Delay(100ns) ├┤ Delay(2.5us) ├",
+        "     └──────────────┘└──────────────┘",
+    ];
+    assert_eq!(drawing, join(&expected));
+}

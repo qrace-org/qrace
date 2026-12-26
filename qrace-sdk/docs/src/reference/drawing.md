@@ -36,6 +36,7 @@ c: 2/═══════════╩══╩═
 | `┤M├` | A measurement. The double line goes down to the register, and the number under it is the bit |
 | <code>&#124;0></code> | A reset |
 | `░` | A barrier |
+| `┤ Delay(100ns) ├` | A delay, on each qubit it is on |
 | `global phase: π/4` | A phase of the whole circuit, above the drawing |
 
 An angle is written as a fraction of π where it is one, and with four decimals otherwise.

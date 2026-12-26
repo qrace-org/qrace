@@ -51,6 +51,7 @@ pub(crate) fn is_measured_only_at_end(instructions: &[Instruction]) -> bool {
             Instruction::Reset { .. }
             | Instruction::GlobalPhase { .. }
             | Instruction::Barrier { .. }
+            | Instruction::Delay { .. }
             | Instruction::SetClbit { .. } => {}
         }
     }
@@ -142,7 +143,7 @@ fn run_shot(state: &mut State, evaluation: &Evaluation, random: &mut Random) -> 
             }
             Instruction::Reset { qubit } => state.reset(*qubit, random),
             Instruction::SetClbit { clbit, value } => bits[*clbit] = *value,
-            Instruction::Barrier { .. } => {}
+            Instruction::Barrier { .. } | Instruction::Delay { .. } => {}
         }
     }
     bits

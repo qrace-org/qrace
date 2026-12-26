@@ -12,7 +12,8 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 2: the whole language
 
-- `delay`, aliases, arrays, durations, and a member of bits a block declares: `b[0]`.
+- Arrays, and a member of bits a block declares: `b[0]`.
+- Durations in `dt`, `stretch`, `durationof`, a gate with a duration, and one duration divided by another.
 - A program whose gates depend on what it measures, drawn.
 - Externs, an `end` in a subroutine, and the `input`s of a program as the parameters of a circuit.
 - Files a program includes besides `stdgates.inc`, and OpenQASM 2 read.

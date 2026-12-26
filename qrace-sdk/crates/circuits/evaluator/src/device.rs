@@ -30,4 +30,7 @@ pub trait Device {
 
     /// Puts a qubit back to 0.
     fn reset(&mut self, qubit: usize);
+
+    /// Leaves qubits alone for a time.
+    fn delay(&mut self, qubits: &[usize], seconds: f64);
 }

@@ -14,7 +14,7 @@
 
 use alqontrol_evaluator::{Gate, Instruction, Operation};
 
-use crate::labels::get_gate_label;
+use crate::labels::{get_duration_text, get_gate_label};
 use crate::wires::{Clbit, Wires};
 
 /// The narrowest a symbol is: a mark with a piece of wire on each side.
@@ -66,6 +66,9 @@ pub(crate) fn get_symbols(instructions: &[Instruction], wires: &Wires) -> Vec<Sy
             Instruction::Barrier { qubits } => symbols.push(Symbol::Barrier {
                 qubits: qubits.clone(),
             }),
+            Instruction::Delay { qubits, seconds } => {
+                symbols.extend(get_delay_symbols(qubits, *seconds));
+            }
             // Neither is drawn on a wire.
             Instruction::GlobalPhase { .. } | Instruction::SetClbit { .. } => {}
         }
@@ -95,6 +98,21 @@ pub(crate) fn get_wires_taken(symbol: &Symbol) -> Vec<usize> {
     let top = touched.iter().copied().min().unwrap_or(0);
     let bottom = touched.iter().copied().max().unwrap_or(0);
     (top..=bottom).collect()
+}
+
+/// A delay is a box on each of its qubits, with how long it lasts.
+fn get_delay_symbols(qubits: &[usize], seconds: f64) -> Vec<Symbol> {
+    let label = format!("Delay({})", get_duration_text(seconds));
+    let mut symbols = Vec::with_capacity(qubits.len());
+    for qubit in qubits {
+        symbols.push(Symbol::Gate {
+            label: label.clone(),
+            controls: Vec::new(),
+            open_controls: Vec::new(),
+            target: *qubit,
+        });
+    }
+    symbols
 }
 
 fn get_gate_symbol(gate: &Gate) -> Symbol {

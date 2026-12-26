@@ -61,6 +61,11 @@ pub enum Instruction {
     Barrier {
         qubits: Vec<usize>,
     },
+    /// Qubits left alone for a time: `delay[100ns] q;`
+    Delay {
+        qubits: Vec<usize>,
+        seconds: f64,
+    },
     /// A bit given a value the program works out, and does not measure: `c[0] = 1;`
     SetClbit {
         clbit: usize,

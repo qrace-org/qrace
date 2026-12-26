@@ -17,10 +17,11 @@ use std::rc::Rc;
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     self, ClassicalArgument, ClassicalType, Expression, ExpressionKind, Identifier,
-    IndexedIdentifier, Operand, QuantumArgument, Span, Statement, SubroutineArgument,
+    QuantumArgument, Span, Statement, SubroutineArgument,
 };
 
 use crate::errors::{get_invalid, get_unsupported};
+use crate::evaluator::quantum::get_operand;
 use crate::evaluator::{Evaluator, Flow, MAX_DEPTH, Subroutine, refuse};
 use crate::scopes::{Binding, Members};
 use crate::values::{self, Value};
@@ -252,25 +253,4 @@ fn check_argument_count(name: &Identifier, wanted: usize, given: usize) -> Resul
         name.name
     );
     Err(get_invalid(name.span, message))
-}
-
-/// An expression that names qubits, as the operand a gate would have: `q`, `q[0]` or `q[0:1]`.
-fn get_operand(expression: &Expression) -> Option<Operand> {
-    match &expression.kind {
-        ExpressionKind::Identifier { name } => Some(Operand::Identifier(Identifier {
-            span: expression.span,
-            name: name.clone(),
-        })),
-        ExpressionKind::IndexExpression { collection, index } => {
-            let Operand::Identifier(name) = get_operand(collection)? else {
-                return None;
-            };
-            Some(Operand::IndexedIdentifier(IndexedIdentifier {
-                span: expression.span,
-                name,
-                indices: vec![index.clone()],
-            }))
-        }
-        _ => None,
-    }
 }

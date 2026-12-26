@@ -58,6 +58,7 @@ fn describe(instruction: &Instruction) -> String {
         Instruction::Measure { qubit, clbit: None } => format!("measure {qubit}"),
         Instruction::Reset { qubit } => format!("reset {qubit}"),
         Instruction::Barrier { qubits } => format!("barrier{}", join(qubits)),
+        Instruction::Delay { qubits, seconds } => format!("delay({seconds}){}", join(qubits)),
         Instruction::SetClbit { clbit, value } => format!("set {clbit} = {}", u8::from(*value)),
     }
 }
