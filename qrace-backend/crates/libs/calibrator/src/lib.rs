@@ -134,6 +134,7 @@ pub struct TunerResults {
 }
 
 impl TunerResults {
+    /// Writes the state to its file, for the next recalibration to start from
     pub fn save(&self) -> Result<(), CalibratorError> {
         std::fs::write(&self.file, &self.state_json).map_err(|error| CalibratorError::Io {
             file: self.file.clone(),
@@ -204,15 +205,7 @@ impl RfqontrolTunerCalibrator {
             return Ok(None);
         }
         let results_file = self.results_file();
-        let start = if results_file.exists() {
-            Some(DeviceState::read(&results_file)?)
-        } else if recipe_nodes.is_some() {
-            // from the device config's first guesses, a recipe would save them over the
-            // calibration for all it does not measure
-            return Err(CalibratorError::NoFullRecalibration(results_file));
-        } else {
-            None
-        };
+        let start = read_start_state(&results_file, recipe_nodes.is_some())?;
         tracing::info!("recalibrating {:?} and {couplers:?}...", device.qubit_ids);
         let state = self.run_nodes(hardware, &couplers, start, &nodes, cancellation)?;
         let results = TunerResults {
@@ -225,17 +218,29 @@ impl RfqontrolTunerCalibrator {
         } else {
             BTreeSet::new()
         };
+        self.finish_recalibration(&state, results, backend_config, &tuned_couplers)
+            .map(Some)
+    }
+
+    /// The device's calibration of the state the nodes left, with the state to keep
+    fn finish_recalibration(
+        &self,
+        state: &DeviceState,
+        results: TunerResults,
+        backend_config: &BackendConfig,
+        tuned_couplers: &BTreeSet<String>,
+    ) -> Result<Recalibrated, CalibratorError> {
         let calibration = get_calibration(
-            &state,
+            state,
             backend_config,
             &self.coupler_roles(),
-            Some(&tuned_couplers),
+            Some(tuned_couplers),
         );
         match calibration {
-            Ok(calibration) => Ok(Some(Recalibrated {
+            Ok(calibration) => Ok(Recalibrated {
                 calibration,
                 results,
-            })),
+            }),
             // what was measured is kept for the next recalibration, though it gave no
             // calibration
             Err(error) => {
@@ -266,31 +271,7 @@ impl RfqontrolTunerCalibrator {
         nodes: &[&str],
         cancellation: &Cancellation,
     ) -> Result<DeviceState, CalibratorError> {
-        // the SPI rack is opened only for couplers
-        let (spi, spi_port) = if couplers.is_empty() {
-            (None, None)
-        } else {
-            let port = hardware.spi_port.map(str::to_owned);
-            (self.spi_config.clone(), port)
-        };
-        let output = hardware
-            .data_dir
-            .join("rfqontrol-tuner")
-            .join(utc_now_str());
-        let mut session = Session::open(SessionConfig {
-            qubits: hardware.backend_config.device_config.qubit_ids.clone(),
-            couplers: couplers.to_vec(),
-            spi,
-            spi_port,
-            device: self.device_config.clone(),
-            nodes: self.node_config.clone(),
-            hardware: hardware.hardware_config.clone(),
-            clusters: hardware.clusters.clone(),
-            start,
-            output: Some(output),
-            timeout: hardware.timeout.unwrap_or(SessionConfig::DEFAULT_TIMEOUT),
-            depends_on: BTreeMap::new(),
-        })?;
+        let mut session = self.open_session(hardware, couplers, start)?;
         cancellation.watch(session.get_stopper());
         // the session does not remember a stop asked for before it runs
         if cancellation.is_requested() {
@@ -314,6 +295,40 @@ impl RfqontrolTunerCalibrator {
         Ok(session.get_state().clone())
     }
 
+    /// Opens a tuner's session on the instruments, to start from the state given
+    fn open_session(
+        &self,
+        hardware: &CalibrationHardware<'_>,
+        couplers: &[String],
+        start: Option<DeviceState>,
+    ) -> Result<Session, CalibratorError> {
+        // the SPI rack is opened only for couplers
+        let (spi, spi_port) = if couplers.is_empty() {
+            (None, None)
+        } else {
+            let port = hardware.spi_port.map(str::to_owned);
+            (self.spi_config.clone(), port)
+        };
+        let output = hardware
+            .data_dir
+            .join("rfqontrol-tuner")
+            .join(utc_now_str());
+        Ok(Session::open(SessionConfig {
+            qubits: hardware.backend_config.device_config.qubit_ids.clone(),
+            couplers: couplers.to_vec(),
+            spi,
+            spi_port,
+            device: self.device_config.clone(),
+            nodes: self.node_config.clone(),
+            hardware: hardware.hardware_config.clone(),
+            clusters: hardware.clusters.clone(),
+            start,
+            output: Some(output),
+            timeout: hardware.timeout.unwrap_or(SessionConfig::DEFAULT_TIMEOUT),
+            depends_on: BTreeMap::new(),
+        })?)
+    }
+
     /// Each coupler's control and target qubits, by its name, as the device config gives
     /// them, those of couplers it gives none left out
     pub fn coupler_roles(&self) -> BTreeMap<String, (String, String)> {
@@ -329,11 +344,25 @@ impl RfqontrolTunerCalibrator {
     }
 }
 
+/// The state as the Python binding's `to_json` writes it: compact, every table's keys
+/// sorted
+pub fn to_compact_json(state: &DeviceState) -> Result<String, CalibratorError> {
+    let mut state = state.clone();
+    for record in state
+        .transmons
+        .values_mut()
+        .chain(state.couplers.values_mut())
+    {
+        *record = sort_table(std::mem::take(record));
+    }
+    serde_json::to_string(&state).map_err(|error| CalibratorError::Invalid(error.to_string()))
+}
+
 /// The nodes of a recalibration, in order: a recipe's, or every node of a full one. Coupler
 /// nodes are left out where no couplers are tuned
 fn nodes_to_run(recipe_nodes: Option<&[String]>, has_couplers: bool) -> Vec<&str> {
     let Some(recipe_nodes) = recipe_nodes else {
-        return full_recalibration_nodes(has_couplers);
+        return list_full_recalibration_nodes(has_couplers);
     };
     let mut nodes = Vec::new();
     for node in recipe_nodes {
@@ -346,7 +375,8 @@ fn nodes_to_run(recipe_nodes: Option<&[String]>, has_couplers: bool) -> Vec<&str
     nodes
 }
 
-fn full_recalibration_nodes(has_couplers: bool) -> Vec<&'static str> {
+/// Every node of a full recalibration, in order
+fn list_full_recalibration_nodes(has_couplers: bool) -> Vec<&'static str> {
     let mut nodes = QUBIT_NODES.to_vec();
     if has_couplers {
         nodes.extend(COUPLER_NODES);
@@ -355,6 +385,26 @@ fn full_recalibration_nodes(has_couplers: bool) -> Vec<&'static str> {
     nodes
 }
 
+/// The tuner's state of the last recalibration, to start from; none before the first, which
+/// only a full recalibration may be
+fn read_start_state(
+    results_file: &Path,
+    is_recipe: bool,
+) -> Result<Option<DeviceState>, CalibratorError> {
+    if results_file.exists() {
+        return Ok(Some(DeviceState::read(results_file)?));
+    }
+    if is_recipe {
+        // from the device config's first guesses, a recipe would save them over the
+        // calibration for all it does not measure
+        return Err(CalibratorError::NoFullRecalibration(
+            results_file.to_path_buf(),
+        ));
+    }
+    Ok(None)
+}
+
+/// Whether the tuner's node of the name calibrates couplers
 fn is_coupler_node(name: &str) -> bool {
     // an unknown name is no coupler's: the tuner refuses it when run
     Graph::default()
@@ -362,34 +412,22 @@ fn is_coupler_node(name: &str) -> bool {
         .is_ok_and(|node| node.element.is_coupler())
 }
 
-/// The state as the Python binding's `to_json` writes it: compact, every table's keys
-/// sorted
-pub fn to_compact_json(state: &DeviceState) -> Result<String, CalibratorError> {
-    let mut state = state.clone();
-    for record in state
-        .transmons
-        .values_mut()
-        .chain(state.couplers.values_mut())
-    {
-        *record = sorted(std::mem::take(record));
-    }
-    serde_json::to_string(&state).map_err(|error| CalibratorError::Invalid(error.to_string()))
-}
-
-fn sorted(table: Map<String, Value>) -> Map<String, Value> {
+/// The table with its keys, and those of the tables within, sorted
+fn sort_table(table: Map<String, Value>) -> Map<String, Value> {
     let mut entries: Vec<_> = table.into_iter().collect();
     entries.sort_by(|first, second| first.0.cmp(&second.0));
     let mut sorted = Map::new();
     for (key, value) in entries {
-        sorted.insert(key, sorted_value(value));
+        sorted.insert(key, sort_value(value));
     }
     sorted
 }
 
-fn sorted_value(value: Value) -> Value {
+/// The value with the keys of the tables within sorted
+fn sort_value(value: Value) -> Value {
     match value {
-        Value::Object(table) => Value::Object(sorted(table)),
-        Value::Array(items) => Value::Array(items.into_iter().map(sorted_value).collect()),
+        Value::Object(table) => Value::Object(sort_table(table)),
+        Value::Array(items) => Value::Array(items.into_iter().map(sort_value).collect()),
         other => other,
     }
 }

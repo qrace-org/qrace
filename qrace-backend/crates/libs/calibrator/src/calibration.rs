@@ -45,7 +45,7 @@ pub fn get_calibration(
 ) -> Result<DeviceCalibration, CalibratorError> {
     let transmons = &state.transmons;
     let general = &backend_config.general_config;
-    let couplers = get_couplers(state, backend_config, coupler_roles, tuned_couplers)?;
+    let couplers = collect_couplers(state, backend_config, coupler_roles, tuned_couplers)?;
     Ok(DeviceCalibration {
         name: general.name.clone(),
         version: general.version.clone(),
@@ -69,7 +69,7 @@ pub fn get_calibration(
 
 /// The couplers' calibrations: from the state for those the tuner calibrated, and those the
 /// device has for the others, in the order of their ids
-fn get_couplers(
+fn collect_couplers(
     state: &DeviceState,
     backend_config: &BackendConfig,
     coupler_roles: &BTreeMap<String, (String, String)>,
@@ -79,11 +79,7 @@ fn get_couplers(
         Some(couplers) => couplers.contains(name),
         None => state.couplers.contains_key(name),
     };
-    let mut coupler_ids = BTreeMap::new();
-    for (key, (first, second)) in &backend_config.device_config.coupling_dict {
-        let id: i64 = parse_id(key, 'u')?;
-        coupler_ids.insert(format!("{first}_{second}"), id);
-    }
+    let coupler_ids = index_coupler_ids(backend_config)?;
 
     let mut couplers = Vec::new();
     for (name, record) in &state.couplers {
@@ -92,7 +88,7 @@ fn get_couplers(
         {
             let role = match coupler_roles.get(name) {
                 Some(role) => Some(role.clone()),
-                None => role_from_name(name),
+                None => parse_role(name),
             };
             couplers.push(get_coupler(name, record, id, role)?);
         }
@@ -114,14 +110,149 @@ fn get_couplers(
     Ok(couplers)
 }
 
+/// Each coupler's id, by its qubits' names joined as the tuner names it
+fn index_coupler_ids(
+    backend_config: &BackendConfig,
+) -> Result<BTreeMap<String, i64>, CalibratorError> {
+    let mut coupler_ids = BTreeMap::new();
+    for (key, (first, second)) in &backend_config.device_config.coupling_dict {
+        let id: i64 = parse_id(key, 'u')?;
+        coupler_ids.insert(format!("{first}_{second}"), id);
+    }
+    Ok(coupler_ids)
+}
+
+/// The number after the prefix, e.g. 2 of u2
+fn parse_id(name: &str, prefix: char) -> Result<i64, CalibratorError> {
+    name.trim_start_matches(prefix)
+        .parse()
+        .map_err(|_| CalibratorError::Invalid(format!("{name} is not {prefix} and a number")))
+}
+
 /// The control and target qubits of a coupler named after them, as `q12_q13`
-fn role_from_name(name: &str) -> Option<(String, String)> {
+fn parse_role(name: &str) -> Option<(String, String)> {
     let (first, rest) = name.split_once('_')?;
     let second = match rest.split_once('_') {
         Some((second, _)) => second,
         None => rest,
     };
     Some((first.to_owned(), second.to_owned()))
+}
+
+/// A coupler's calibration: its CZ, at its parking current
+fn get_coupler(
+    name: &str,
+    record: &Record,
+    id: i64,
+    role: Option<(String, String)>,
+) -> Result<CouplerCalibration, CalibratorError> {
+    let (control_qubit, target_qubit) = role.ok_or_else(|| {
+        CalibratorError::Invalid(format!("{name} is not two qubits' names joined by _"))
+    })?;
+    let phase = |field: &str| -> Result<_, CalibratorError> {
+        Ok(read_number(record, field)?
+            .map(|degrees| get_undated_value(Scalar::Float(degrees.to_radians()), "rad")))
+    };
+    Ok(CouplerCalibration {
+        id: Some(id),
+        short_name: Some(format!("u{id}")),
+        full_name: Some(name.to_owned()),
+        control_qubit: Some(control_qubit),
+        target_qubit: Some(target_qubit),
+        frequency: read_number(record, "cz_pulse_frequency")?
+            .map(|frequency| get_undated_value(CZ_MIXER_FREQUENCY - frequency, "Hz")),
+        cz_pulse_amplitude: read_value(record, "cz_pulse_amplitude", "")?,
+        cz_pulse_dc_bias: read_value(record, "parking_current", "")?,
+        cz_pulse_duration_constant: read_value(record, "cz_pulse_duration", "s")?,
+        control_rz_lambda: phase("cz_dynamic_control")?,
+        target_rz_lambda: phase("cz_dynamic_target")?,
+        pulse_type: Some(get_undated_value("wacqt_cz".to_owned(), "")),
+        frequency_detuning: None,
+        anharmonicity: None,
+        coupling_strength_02: None,
+        coupling_strength_12: None,
+        cz_pulse_phase_offset: None,
+        cz_pulse_duration_before: None,
+        cz_pulse_duration_rise: None,
+    })
+}
+
+/// A record's number at the field, `{group}:{name}`, or none
+fn read_number(record: &Record, field: &str) -> Result<Option<f64>, CalibratorError> {
+    let refused =
+        |value: &Value| CalibratorError::Invalid(format!("{field} is {value}, not a number"));
+    match get_value(record, field) {
+        None | Some(Value::Null) => Ok(None),
+        Some(value @ Value::Number(number)) => match number.as_f64() {
+            Some(number) => Ok(Some(number)),
+            None => Err(refused(value)),
+        },
+        Some(value) => Err(refused(value)),
+    }
+}
+
+/// The value with its unit, of no date
+fn get_undated_value<T>(value: T, unit: &str) -> CalibrationValue<T> {
+    CalibrationValue {
+        value,
+        unit: unit.to_owned(),
+        date: None,
+    }
+}
+
+/// A qubit's calibration of its record
+fn get_qubit(name: &str, record: &Record) -> Result<QubitCalibration, CalibratorError> {
+    let id = parse_id(name, 'q')?;
+    let duration = read_number(record, "rxy:duration")?;
+    Ok(QubitCalibration {
+        id: Some(id),
+        name: Some(format!("q{id}")),
+        frequency: read_value(record, "clock_freqs:f01", "Hz")?,
+        pi_pulse_amplitude: read_value(record, "rxy:amp180", "")?,
+        pi_pulse_duration: duration.map(|duration| get_undated_value(duration, "s")),
+        pi_pulse_motzoi: read_value(record, "rxy:motzoi", "")?,
+        pulse_type: Some(get_undated_value("Gaussian".to_owned(), "")),
+        pulse_sigma: duration.map(|duration| get_undated_value(duration / DRAG_SIGMAS, "s")),
+        t1_decoherence: read_value(record, "t1_time", "us")?,
+        t2_decoherence: read_value(record, "t2_echo_time", "us")?,
+        anharmonicity: None,
+        readout_assignment_error: None,
+        index: None,
+        x_position: None,
+        y_position: None,
+        xy_drive_line: None,
+        z_drive_line: None,
+    })
+}
+
+/// A record's number at the field, with its unit
+fn read_value(
+    record: &Record,
+    field: &str,
+    unit: &str,
+) -> Result<Option<CalibrationValue<f64>>, CalibratorError> {
+    Ok(read_number(record, field)?.map(|number| get_undated_value(number, unit)))
+}
+
+/// A qubit's resonator's calibration: its readout of two states
+fn get_resonator(name: &str, record: &Record) -> Result<ResonatorCalibration, CalibratorError> {
+    let id = parse_id(name, 'q')?;
+    let pulse_delay = read_number(record, "measure:ro_pulse_delay")?.filter(|&delay| delay != 0.0);
+    Ok(ResonatorCalibration {
+        id: Some(id),
+        name: Some(format!("q{id}")),
+        acq_delay: read_value(record, "measure:acq_delay", "s")?,
+        acq_integration_time: read_value(record, "measure:integration_time", "s")?,
+        frequency: read_value(record, "extended_clock_freqs:readout_2state_opt", "Hz")?,
+        pulse_delay: Some(get_undated_value(pulse_delay.unwrap_or(0.0), "s")),
+        pulse_duration: read_value(record, "measure:pulse_duration", "s")?,
+        pulse_amplitude: read_value(record, "measure_2state_opt:pulse_amp", "")?,
+        pulse_type: Some(get_undated_value("Square".to_owned(), "")),
+        index: None,
+        x_position: None,
+        y_position: None,
+        readout_line: None,
+    })
 }
 
 /// Each qubit's discriminator of its readout's states, by the kind of discriminator
@@ -139,122 +270,4 @@ fn get_discriminators(state: &DeviceState) -> Map<String, Value> {
     let mut discriminators = Map::new();
     discriminators.insert("lda".to_owned(), lda_by_qubit.into());
     discriminators
-}
-
-fn parse_id(name: &str, prefix: char) -> Result<i64, CalibratorError> {
-    name.trim_start_matches(prefix)
-        .parse()
-        .map_err(|_| CalibratorError::Invalid(format!("{name} is not {prefix} and a number")))
-}
-
-/// A record's number at the field, `{group}:{name}`, or none
-fn number(record: &Record, field: &str) -> Result<Option<f64>, CalibratorError> {
-    let refused =
-        |value: &Value| CalibratorError::Invalid(format!("{field} is {value}, not a number"));
-    match get_value(record, field) {
-        None | Some(Value::Null) => Ok(None),
-        Some(value @ Value::Number(number)) => match number.as_f64() {
-            Some(number) => Ok(Some(number)),
-            None => Err(refused(value)),
-        },
-        Some(value) => Err(refused(value)),
-    }
-}
-
-fn value<T>(value: T, unit: &str) -> CalibrationValue<T> {
-    CalibrationValue {
-        value,
-        unit: unit.to_owned(),
-        date: None,
-    }
-}
-
-fn read(
-    record: &Record,
-    field: &str,
-    unit: &str,
-) -> Result<Option<CalibrationValue<f64>>, CalibratorError> {
-    Ok(number(record, field)?.map(|number| value(number, unit)))
-}
-
-fn get_qubit(name: &str, record: &Record) -> Result<QubitCalibration, CalibratorError> {
-    let id = parse_id(name, 'q')?;
-    let duration = number(record, "rxy:duration")?;
-    Ok(QubitCalibration {
-        id: Some(id),
-        name: Some(format!("q{id}")),
-        frequency: read(record, "clock_freqs:f01", "Hz")?,
-        pi_pulse_amplitude: read(record, "rxy:amp180", "")?,
-        pi_pulse_duration: duration.map(|duration| value(duration, "s")),
-        pi_pulse_motzoi: read(record, "rxy:motzoi", "")?,
-        pulse_type: Some(value("Gaussian".to_owned(), "")),
-        pulse_sigma: duration.map(|duration| value(duration / DRAG_SIGMAS, "s")),
-        t1_decoherence: read(record, "t1_time", "us")?,
-        t2_decoherence: read(record, "t2_echo_time", "us")?,
-        anharmonicity: None,
-        readout_assignment_error: None,
-        index: None,
-        x_position: None,
-        y_position: None,
-        xy_drive_line: None,
-        z_drive_line: None,
-    })
-}
-
-/// A qubit's resonator's calibration: its readout of two states
-fn get_resonator(name: &str, record: &Record) -> Result<ResonatorCalibration, CalibratorError> {
-    let id = parse_id(name, 'q')?;
-    let pulse_delay = number(record, "measure:ro_pulse_delay")?.filter(|&delay| delay != 0.0);
-    Ok(ResonatorCalibration {
-        id: Some(id),
-        name: Some(format!("q{id}")),
-        acq_delay: read(record, "measure:acq_delay", "s")?,
-        acq_integration_time: read(record, "measure:integration_time", "s")?,
-        frequency: read(record, "extended_clock_freqs:readout_2state_opt", "Hz")?,
-        pulse_delay: Some(value(pulse_delay.unwrap_or(0.0), "s")),
-        pulse_duration: read(record, "measure:pulse_duration", "s")?,
-        pulse_amplitude: read(record, "measure_2state_opt:pulse_amp", "")?,
-        pulse_type: Some(value("Square".to_owned(), "")),
-        index: None,
-        x_position: None,
-        y_position: None,
-        readout_line: None,
-    })
-}
-
-/// A coupler's calibration: its CZ, at its parking current
-fn get_coupler(
-    name: &str,
-    record: &Record,
-    id: i64,
-    role: Option<(String, String)>,
-) -> Result<CouplerCalibration, CalibratorError> {
-    let (control_qubit, target_qubit) = role.ok_or_else(|| {
-        CalibratorError::Invalid(format!("{name} is not two qubits' names joined by _"))
-    })?;
-    let phase = |field: &str| -> Result<_, CalibratorError> {
-        Ok(number(record, field)?.map(|degrees| value(Scalar::Float(degrees.to_radians()), "rad")))
-    };
-    Ok(CouplerCalibration {
-        id: Some(id),
-        short_name: Some(format!("u{id}")),
-        full_name: Some(name.to_owned()),
-        control_qubit: Some(control_qubit),
-        target_qubit: Some(target_qubit),
-        frequency: number(record, "cz_pulse_frequency")?
-            .map(|frequency| value(CZ_MIXER_FREQUENCY - frequency, "Hz")),
-        cz_pulse_amplitude: read(record, "cz_pulse_amplitude", "")?,
-        cz_pulse_dc_bias: read(record, "parking_current", "")?,
-        cz_pulse_duration_constant: read(record, "cz_pulse_duration", "s")?,
-        control_rz_lambda: phase("cz_dynamic_control")?,
-        target_rz_lambda: phase("cz_dynamic_target")?,
-        pulse_type: Some(value("wacqt_cz".to_owned(), "")),
-        frequency_detuning: None,
-        anharmonicity: None,
-        coupling_strength_02: None,
-        coupling_strength_12: None,
-        cz_pulse_phase_offset: None,
-        cz_pulse_duration_before: None,
-        cz_pulse_duration_rise: None,
-    })
 }

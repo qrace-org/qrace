@@ -26,7 +26,7 @@ pub fn check_recipes(config: &BackendConfig, calibrator: Calibrator) -> Result<(
         let recipe_loc: Vec<Loc> = vec!["recalibration".into(), "recipes".into(), name[..].into()];
         if calibrator == Calibrator::None {
             let message = "BCC_CALIBRATOR is none, which recalibrates nothing";
-            errors.push(value_error(recipe_loc, message.to_owned()));
+            errors.push(get_value_error(recipe_loc, message.to_owned()));
             continue;
         }
         for (index, node) in recipe.nodes.iter().enumerate() {
@@ -35,7 +35,7 @@ pub fn check_recipes(config: &BackendConfig, calibrator: Calibrator) -> Result<(
                 loc.push("nodes".into());
                 loc.push(index.into());
                 let message = format!("'{node}' is not a node of rfqontrol-tuner");
-                errors.push(value_error(loc, message));
+                errors.push(get_value_error(loc, message));
             }
         }
     }
@@ -48,7 +48,8 @@ pub fn check_recipes(config: &BackendConfig, calibrator: Calibrator) -> Result<(
     }))
 }
 
-fn value_error(loc: Vec<Loc>, message: String) -> ErrorDetail {
+/// pydantic's error of a value that a model refuses
+fn get_value_error(loc: Vec<Loc>, message: String) -> ErrorDetail {
     ErrorDetail {
         kind: "value_error",
         loc,

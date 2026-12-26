@@ -45,6 +45,7 @@ const EXAMPLES: Device = Device {
     node_config: "examples/node_config.example.toml",
 };
 
+/// A simulated device's configs, among the examples' and the tests'
 const fn simulator(backend_config: &'static str, seed: &'static str) -> Device {
     Device {
         backend_config,
@@ -56,6 +57,7 @@ const fn simulator(backend_config: &'static str, seed: &'static str) -> Device {
     }
 }
 
+/// The file of the path from the repository's root
 fn root(path: &str) -> PathBuf {
     Path::new(env!("REPOSITORY_ROOT")).join(path)
 }
