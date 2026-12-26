@@ -1,6 +1,6 @@
 # Getting started
 
-The library is used from a terminal, from Rust, from JavaScript and from [C](reference/c.md). C# and Java come with
+The library is used from a terminal, from Rust, from JavaScript, from C# and from [C](reference/c.md). Java comes with
 [prototype 3](roadmap.md#prototype-3-javascript-c-and-java).
 
 ## From a terminal
@@ -102,6 +102,26 @@ console.log(result.getCounts());
 
 [JavaScript and TypeScript](reference/javascript.md) says how to make the package, which is not published yet, and
 what else it has.
+
+## From C\#
+
+```csharp
+using Alqontrol;
+
+using var circuit = new QuantumCircuit(2, 2);
+circuit.H(0);
+circuit.Cx(0, 1);
+circuit.Measure([0, 1], [0, 1]);
+Console.WriteLine(circuit.Draw());
+
+var result = Simulator.Simulate(circuit, new SimulationOptions { Shots = 1000 });
+foreach (var (bits, count) in result.GetCounts())
+{
+    Console.WriteLine($"{bits}: {count}");
+}
+```
+
+[C#](reference/csharp.md) says how to make the package, which is not published yet either, and what else it has.
 
 ## Next
 

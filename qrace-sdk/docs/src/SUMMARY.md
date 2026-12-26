@@ -17,5 +17,6 @@
   - [The alq command](reference/cli.md)
   - [C ABI](reference/c.md)
   - [JavaScript and TypeScript](reference/javascript.md)
+  - [C#](reference/csharp.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
