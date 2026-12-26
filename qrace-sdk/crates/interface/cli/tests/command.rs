@@ -162,9 +162,10 @@ fn an_input_of_a_program_is_given_its_value_on_the_command_line() {
         get_stderr(&unbound),
         "error: <stdin>:1:13: the input 'theta' has no value: it is given one before the program is run\n"
     );
-    assert_eq!(
-        get_stderr(&mistyped),
-        "error: --input takes a name and a number, as theta=0.5, and not 'theta'\n"
+    assert_eq!(mistyped.status.code(), Some(2));
+    assert!(
+        get_stderr(&mistyped)
+            .contains("an input is a name and a number, as theta=0.5, and not 'theta'")
     );
 }
 
@@ -307,8 +308,24 @@ fn run_takes_noise_from_the_command_line() {
     assert_eq!(get_stdout(&misread), all_zero);
     assert_eq!(get_stdout(&relaxed), all_zero);
     assert_eq!(half_given.status.code(), Some(2));
-    assert_eq!(
-        get_stderr(&no_chance),
-        "error: <stdin>: the chance of depolarizing is from 0 to 1, and not 2\n"
-    );
+    assert_eq!(no_chance.status.code(), Some(2));
+    assert!(get_stderr(&no_chance).contains("a chance is from 0 to 1, and not 2"));
+}
+
+#[test]
+fn an_option_with_a_value_it_cannot_have_is_a_command_typed_wrongly() {
+    let cases: [&[&str]; 5] = [
+        &["--shots", "0"],
+        &["--bit-flip", "1.5"],
+        &["--t1", "0", "--t2", "1e-6"],
+        &["--t1", "1e-6", "--t2", "3e-6"],
+        &["--gate-seconds", "-1", "--t1", "1e-6", "--t2", "1e-6"],
+    ];
+
+    for options in cases {
+        let output = run_alq(&[&["run", BELL], options].concat());
+
+        assert_eq!(output.status.code(), Some(2), "{options:?}");
+        assert!(get_stderr(&output).contains("--help"), "{options:?}");
+    }
 }

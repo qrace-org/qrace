@@ -96,8 +96,8 @@ Comments are not kept, so the command prints the program and leaves the file as 
 ## Errors
 
 A command that fails on its program prints one line and ends with status 1. One that is typed wrongly, as
-with an option it does not have, prints how it is used and ends with status 2. A mistake in a program is given
-with its file,
+with an option it does not have or a value an option cannot have, such as `--shots 0`, prints what is wrong
+and how to see the command's help, and ends with status 2. A mistake in a program is given with its file,
 line and column, as a compiler gives one:
 
 ```text

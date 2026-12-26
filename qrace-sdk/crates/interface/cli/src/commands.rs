@@ -23,11 +23,10 @@ use alqontrol::{
 use crate::arguments::{Command, DrawArguments, NoiseArguments, RunArguments};
 use crate::histogram::get_histogram;
 use crate::json::get_json;
+use crate::values::Input;
 
 /// The name that stands for what is piped in, in place of a file.
 const PIPED_IN: &str = "-";
-/// What is between the name of an input and its value: `theta=0.5`.
-const INPUT_SEPARATOR: char = '=';
 /// What an error calls it.
 const PIPED_IN_NAME: &str = "<stdin>";
 
@@ -126,7 +125,7 @@ fn get_noise(arguments: &NoiseArguments) -> NoiseModel {
 }
 
 /// The circuit of a file, with the inputs of its program given the values of `--input`.
-fn read_circuit(file: &str, inputs: &[String]) -> Result<QuantumCircuit, String> {
+fn read_circuit(file: &str, inputs: &[Input]) -> Result<QuantumCircuit, String> {
     // Read here first, so that a file that cannot be read is said so as this command says it.
     let text = read_text(file)?;
     let circuit = if file == PIPED_IN {
@@ -137,23 +136,11 @@ fn read_circuit(file: &str, inputs: &[String]) -> Result<QuantumCircuit, String>
     let circuit = circuit.map_err(|error| describe(file, &error))?;
     let mut values = Vec::with_capacity(inputs.len());
     for input in inputs {
-        values.push(split_input(input)?);
+        values.push((input.name.as_str(), input.value));
     }
     circuit
         .assign_parameters(&values)
         .map_err(|error| describe(file, &error))
-}
-
-/// The name and the value of `name=value`.
-fn split_input(input: &str) -> Result<(&str, f64), String> {
-    let wanted = format!("--input takes a name and a number, as theta=0.5, and not '{input}'");
-    let Some((name, value)) = input.split_once(INPUT_SEPARATOR) else {
-        return Err(wanted);
-    };
-    match value.trim().parse() {
-        Ok(number) => Ok((name.trim(), number)),
-        Err(_) => Err(wanted),
-    }
 }
 
 fn read_text(file: &str) -> Result<String, String> {

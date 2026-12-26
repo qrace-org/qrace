@@ -1,0 +1,91 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What the value of an option is read as. A value that is refused here ends the command as
+//! one that was typed wrongly does, with status 2.
+
+const INPUT_SEPARATOR: char = '=';
+
+/// A value for an input of a program: `--input theta=0.5`.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Input {
+    pub(crate) name: String,
+    pub(crate) value: f64,
+}
+
+/// `name=value`, as a name and a number.
+pub(crate) fn parse_input(text: &str) -> Result<Input, String> {
+    let wanted = format!("an input is a name and a number, as theta=0.5, and not '{text}'");
+    let Some((name, value)) = text.split_once(INPUT_SEPARATOR) else {
+        return Err(wanted);
+    };
+    match value.trim().parse() {
+        Ok(value) => Ok(Input {
+            name: name.trim().to_owned(),
+            value,
+        }),
+        Err(_) => Err(wanted),
+    }
+}
+
+/// A chance: a number from 0 to 1.
+pub(crate) fn parse_chance(text: &str) -> Result<f64, String> {
+    match text.parse() {
+        // A NaN is in no range, so it is refused here too.
+        Ok(chance) if (0.0..=1.0).contains(&chance) => Ok(chance),
+        _ => Err(format!("a chance is from 0 to 1, and not {text}")),
+    }
+}
+
+/// A time a qubit keeps its state for: seconds above 0.
+pub(crate) fn parse_lifetime(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(seconds) if seconds.is_finite() && seconds > 0.0 => Ok(seconds),
+        _ => Err(format!("a time is in seconds above 0, and not {text}")),
+    }
+}
+
+/// How long something lasts: seconds from 0 up.
+pub(crate) fn parse_seconds(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(seconds) if seconds.is_finite() && seconds >= 0.0 => Ok(seconds),
+        _ => Err(format!("a time is in seconds from 0 up, and not {text}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_input_is_a_name_and_a_number() {
+        let input = Input {
+            name: "theta".to_owned(),
+            value: -0.5,
+        };
+
+        assert_eq!(parse_input("theta = -0.5"), Ok(input));
+        assert!(parse_input("theta").is_err());
+        assert!(parse_input("theta=half").is_err());
+    }
+
+    #[test]
+    fn a_chance_is_from_0_to_1_and_a_time_is_not_below_0() {
+        assert_eq!(parse_chance("1"), Ok(1.0));
+        assert!(parse_chance("1.5").is_err());
+        assert!(parse_chance("NaN").is_err());
+        assert_eq!(parse_lifetime("1e-6"), Ok(1e-6));
+        assert!(parse_lifetime("0").is_err());
+        assert_eq!(parse_seconds("0"), Ok(0.0));
+        assert!(parse_seconds("inf").is_err());
+    }
+}

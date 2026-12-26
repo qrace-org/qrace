@@ -16,16 +16,13 @@ mod arguments;
 mod commands;
 mod histogram;
 mod json;
+mod values;
 
 use std::io::Write;
 use std::process::ExitCode;
 
-use clap::Parser;
-
-use crate::arguments::Arguments;
-
 fn main() -> ExitCode {
-    let arguments = Arguments::parse();
+    let arguments = arguments::parse();
     match commands::run(&arguments.command) {
         Ok(output) => {
             // Writing fails if what reads the output has stopped reading, as `head` does: that

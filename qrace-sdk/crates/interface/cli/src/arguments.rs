@@ -13,7 +13,10 @@
 //! What is typed after `alq`. The `derive` lines have clap write the code that reads them, and
 //! the comments on the fields are the help it prints.
 
-use clap::{Args, Parser, Subcommand};
+use clap::error::ErrorKind;
+use clap::{Args, CommandFactory, Parser, Subcommand};
+
+use crate::values::{Input, parse_chance, parse_input, parse_lifetime, parse_seconds};
 
 #[derive(Parser)]
 #[command(
@@ -24,6 +27,22 @@ use clap::{Args, Parser, Subcommand};
 pub(crate) struct Arguments {
     #[command(subcommand)]
     pub(crate) command: Command,
+}
+
+/// The command line as its command and options. A command that is typed wrongly, or given a
+/// value an option cannot have, ends here with what is wrong and status 2.
+pub(crate) fn parse() -> Arguments {
+    let arguments = Arguments::parse();
+    if let Command::Run(run) = &arguments.command
+        && let (Some(t1), Some(t2)) = (run.noise.t1, run.noise.t2)
+        && t2 > 2.0 * t1
+    {
+        let message = format!("--t2 is at most twice --t1, and {t2} is more than twice {t1}");
+        Arguments::command()
+            .error(ErrorKind::ValueValidation, message)
+            .exit();
+    }
+    arguments
 }
 
 #[derive(Subcommand)]
@@ -54,16 +73,16 @@ pub(crate) struct DrawArguments {
     #[arg(long)]
     pub(crate) svg: bool,
     /// A value for an input of the program. Given once for each input
-    #[arg(long = "input", value_name = "NAME=VALUE")]
-    pub(crate) inputs: Vec<String>,
+    #[arg(long = "input", value_name = "NAME=VALUE", value_parser = parse_input)]
+    pub(crate) inputs: Vec<Input>,
 }
 
 #[derive(Args)]
 pub(crate) struct RunArguments {
     /// The program's file, or - to read what is piped in
     pub(crate) file: String,
-    /// How many times the program is run
-    #[arg(long, default_value_t = 1024)]
+    /// How many times the program is run: once or more
+    #[arg(long, default_value_t = 1024, value_parser = clap::value_parser!(u64).range(1..))]
     pub(crate) shots: u64,
     /// What the random numbers start from: the same seed counts the same
     #[arg(long)]
@@ -72,8 +91,8 @@ pub(crate) struct RunArguments {
     #[arg(long, default_value_t = 28)]
     pub(crate) max_qubits: usize,
     /// A value for an input of the program. Given once for each input
-    #[arg(long = "input", value_name = "NAME=VALUE")]
-    pub(crate) inputs: Vec<String>,
+    #[arg(long = "input", value_name = "NAME=VALUE", value_parser = parse_input)]
+    pub(crate) inputs: Vec<Input>,
     /// Prints the shots, the seed and the counts as JSON
     #[arg(long, conflicts_with = "svg")]
     pub(crate) json: bool,
@@ -89,27 +108,33 @@ pub(crate) struct RunArguments {
 #[derive(Args)]
 pub(crate) struct NoiseArguments {
     /// The chance that a gate flips a qubit it is on
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE")]
+    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance)]
     pub(crate) bit_flip: f64,
     /// The chance that a gate flips the phase of a qubit it is on
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE")]
+    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance)]
     pub(crate) phase_flip: f64,
     /// The chance that a gate on one qubit is followed by an X, a Y or a Z
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE")]
+    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance)]
     pub(crate) depolarizing: f64,
     /// The same chance for each qubit of a gate on two qubits or more
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE")]
+    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance)]
     pub(crate) depolarizing_two_qubit: f64,
     /// The chance that a qubit is read as what it is not
-    #[arg(long, default_value_t = 0.0, value_name = "CHANCE")]
+    #[arg(long, default_value_t = 0.0, value_name = "CHANCE", value_parser = parse_chance)]
     pub(crate) readout_error: f64,
     /// T1 in seconds: how fast a qubit at 1 falls to 0. Given with --t2
-    #[arg(long, requires = "t2", value_name = "SECONDS")]
+    #[arg(long, requires = "t2", value_name = "SECONDS", value_parser = parse_lifetime)]
     pub(crate) t1: Option<f64>,
     /// T2 in seconds: how fast the phase of a qubit fades. Given with --t1
-    #[arg(long, requires = "t1", value_name = "SECONDS")]
+    #[arg(long, requires = "t1", value_name = "SECONDS", value_parser = parse_lifetime)]
     pub(crate) t2: Option<f64>,
     /// How long a gate lasts, for a qubit to relax in
-    #[arg(long, default_value_t = 0.0, requires = "t1", value_name = "SECONDS")]
+    #[arg(
+        long,
+        default_value_t = 0.0,
+        requires = "t1",
+        value_name = "SECONDS",
+        value_parser = parse_seconds
+    )]
     pub(crate) gate_seconds: f64,
 }
