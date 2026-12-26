@@ -20,3 +20,7 @@ __pycache__/
 /bindings/java/build/
 /bindings/java/native/
 /bindings/java/packages/
+/bindings/swift/.build/
+/bindings/swift/Sources/*/*.h
+/bindings/swift/lib/
+/bindings/swift/packages/

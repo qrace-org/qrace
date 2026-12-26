@@ -24,7 +24,7 @@ enum RfqontrolLayer {
                 return nil
             }
             if text.utf8.contains(0) {
-                throw Failure.makeInvalidArgument("a text has a zero byte in it, which is where C would end it")
+                throw LibraryFailure.makeInvalidArgument("a text has a zero byte in it, which is where C would end it")
             }
             return copyArray(text.utf8.map { CChar(bitPattern: $0) } + [0])
         }
@@ -74,7 +74,7 @@ enum RfqontrolLayer {
         let size = MemoryLayout<Values>.size / MemoryLayout<Value>.stride
         if values.count > size || (isWhole && values.count < size) {
             let taken = isWhole ? "takes \(size)" : "takes at most \(size)"
-            throw Failure.makeInvalidArgument("an array holds \(values.count) values, and \(taken)")
+            throw LibraryFailure.makeInvalidArgument("an array holds \(values.count) values, and \(taken)")
         }
         withUnsafeMutableBytes(of: &array) { bytes in
             let places = bytes.bindMemory(to: Value.self)
@@ -98,7 +98,7 @@ enum RfqontrolLayer {
             return 0
         }
         if let other = given.first(where: { $0 != shared }) {
-            throw Failure.makeInvalidArgument(
+            throw LibraryFailure.makeInvalidArgument(
                 "the arrays that '\(name)' counts differ in length: \(shared) and \(other)")
         }
         return shared

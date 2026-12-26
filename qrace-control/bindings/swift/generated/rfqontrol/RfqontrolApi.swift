@@ -25,7 +25,7 @@ extension RfqontrolLayer {
         if status == 0 {
             return
         }
-        throw Failure.make(
+        throw LibraryFailure.make(
             status: Status.read(status),
             message: readText(rfq_last_error_message()) ?? "",
             line: rfq_last_error_line(),

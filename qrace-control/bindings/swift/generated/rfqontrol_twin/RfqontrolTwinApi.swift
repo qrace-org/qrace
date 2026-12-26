@@ -22,7 +22,7 @@ extension RfqontrolTwinLayer {
         if status == 0 {
             return
         }
-        throw Failure.make(
+        throw TwinLibraryFailure.make(
             status: Status.read(status),
             message: readText(rfq_twin_last_error_message()) ?? "",
             line: 0,

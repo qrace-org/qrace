@@ -400,8 +400,8 @@ left out is an optional, several results are a tuple, and a failure is thrown as
 let schedule = try RfqontrolLayer.convertToSchedule(qasm: program, options: nil)
 do {
     _ = try RfqontrolLayer.qasmParse(qasm: "qubit q;\n\n  ¤")
-} catch let failure as RfqontrolLayer.Failure {
-    print("\(failure.line):\(failure.column): \(failure.message)")
+} catch let error as RfqontrolError {
+    print("\(error.line):\(error.column): \(error.message)")
 }
 ```
 

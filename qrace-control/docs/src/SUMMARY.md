@@ -21,6 +21,7 @@
   - [C++](reference/cpp.md)
   - [C#](reference/csharp.md)
   - [Java](reference/java.md)
+  - [Swift](reference/swift.md)
   - [C ABI](reference/c-abi.md)
   - [Wrapper generator](reference/bindgen.md)
 - [Contributing](CONTRIBUTING.md)
