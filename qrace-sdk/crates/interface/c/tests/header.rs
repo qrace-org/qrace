@@ -23,11 +23,17 @@ const HEADER_PATH: &str = "include/alqontrol.h";
 /// over what its caller must guarantee, and the marks around code.
 const SAFETY_HEADING: &str = "// # Safety\n//\n";
 const CODE_MARK: &str = "`";
+/// What is left of the heading if cbindgen comes to write a comment in another form.
+const SAFETY_TITLE: &str = "# Safety";
 
 #[test]
 fn the_header_matches_the_source() {
     let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
     let generated = generate_header(crate_dir);
+    assert!(
+        !generated.contains(SAFETY_TITLE) && !generated.contains(CODE_MARK),
+        "the header has a mark of Rust's documentation that `generate_header` should have removed"
+    );
     let header_path = crate_dir.join(HEADER_PATH);
 
     if env::var_os(UPDATE_VARIABLE).is_some() {
