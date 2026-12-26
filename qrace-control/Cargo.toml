@@ -47,6 +47,8 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+# The rows and columns of a matrix are read by their numbers, as they are written on paper.
+needless_range_loop = "allow"
 
 # The emulated instruments and the twin compute every sample of a run: their tests take minutes
 # unoptimized.

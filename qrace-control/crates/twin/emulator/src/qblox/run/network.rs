@@ -177,8 +177,8 @@ fn is_joined(operator: u32, held_count: u32, selected_count: u32) -> bool {
         1 => held_count == 0,
         2 => held_count == selected_count,
         3 => held_count < selected_count,
-        4 => held_count % 2 == 1,
-        5 => held_count % 2 == 0,
+        4 => !held_count.is_multiple_of(2),
+        5 => held_count.is_multiple_of(2),
         _ => false,
     }
 }
