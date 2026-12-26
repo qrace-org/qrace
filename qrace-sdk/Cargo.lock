@@ -5,6 +5,12 @@ version = 4
 [[package]]
 name = "alqontrol"
 version = "2026.12.0"
+dependencies = [
+ "alqontrol-circuit",
+ "alqontrol-evaluator",
+ "alqontrol-simulator",
+ "rfqontrol-error",
+]
 
 [[package]]
 name = "alqontrol-circuit"
@@ -19,6 +25,17 @@ dependencies = [
 name = "alqontrol-evaluator"
 version = "2026.12.0"
 dependencies = [
+ "num-complex",
+ "rfqontrol-error",
+ "rfqontrol-gates",
+ "rfqontrol-qasm",
+]
+
+[[package]]
+name = "alqontrol-simulator"
+version = "2026.12.0"
+dependencies = [
+ "alqontrol-evaluator",
  "num-complex",
  "rfqontrol-error",
  "rfqontrol-gates",

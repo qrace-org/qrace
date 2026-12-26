@@ -12,4 +12,44 @@
 
 //! Quantum circuits as OpenQASM 3 programs: built, drawn and simulated.
 //!
-//! Nothing is built yet: the roadmap, in `docs/src/roadmap.md`, says what comes first.
+//! A [`QuantumCircuit`] is built with Qiskit's methods and is an OpenQASM 3 program underneath.
+//! [`simulate`] runs it with exact gates and counts what it measures.
+//!
+//! ```
+//! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
+//!
+//! let mut circuit = QuantumCircuit::new(2, 0);
+//! circuit.h(0)?;
+//! circuit.cx(0, 1)?;
+//! circuit.measure_all()?;
+//!
+//! let result = simulate(&circuit, &SimulationOptions::default())?;
+//!
+//! assert_eq!(result.counts.values().sum::<u64>(), 1024);
+//! # Ok::<(), alqontrol::Error>(())
+//! ```
+
+pub use alqontrol_circuit::{QuantumCircuit, Register};
+pub use alqontrol_simulator::{Complex64, Counts, SimulationOptions, SimulationResult};
+pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
+
+/// What a program comes to: its gates and measurements, on numbered qubits and bits.
+pub mod evaluator {
+    pub use alqontrol_evaluator::*;
+}
+
+/// Runs a circuit `shots` times with exact gates, and counts what its bits measured.
+///
+/// A key of the counts has a character a bit, the first bit last: a circuit that flips qubit 0
+/// of two and measures both counts `01`.
+pub fn simulate(circuit: &QuantumCircuit, options: &SimulationOptions) -> Result<SimulationResult> {
+    let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
+    alqontrol_simulator::simulate(&evaluation, options)
+}
+
+/// The state a circuit that neither measures nor resets leaves: the amplitude of each value
+/// of its qubits, by the number the value is, where bit `q` of the number is qubit `q`.
+pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Vec<Complex64>> {
+    let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
+    alqontrol_simulator::get_statevector(&evaluation)
+}

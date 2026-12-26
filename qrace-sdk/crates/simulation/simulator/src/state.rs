@@ -1,0 +1,106 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The state of the qubits of a circuit: an amplitude for each value they can be measured as.
+
+mod kernels;
+
+use alqontrol_evaluator::{Gate, Operation};
+use num_complex::Complex64;
+use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_gates::one_qubit::X;
+
+use crate::random::Random;
+
+pub(crate) struct State {
+    amplitudes: Vec<Complex64>,
+}
+
+impl State {
+    /// Every qubit at 0. An error if there is no memory for it.
+    pub(crate) fn new(num_qubits: usize) -> Result<Self> {
+        let size = 1_usize << num_qubits;
+        let mut amplitudes = Vec::new();
+        // `try_reserve_exact` gives an error where `vec![…; size]` would end the program.
+        if amplitudes.try_reserve_exact(size).is_err() {
+            let message = format!("there is no memory for a state of {num_qubits} qubits");
+            return Err(Error::new(ErrorKind::Unsupported, message));
+        }
+        amplitudes.resize(size, Complex64::ZERO);
+        amplitudes[0] = Complex64::ONE;
+        Ok(Self { amplitudes })
+    }
+
+    /// Puts every qubit back to 0, for the next shot.
+    pub(crate) fn clear(&mut self) {
+        self.amplitudes.fill(Complex64::ZERO);
+        self.amplitudes[0] = Complex64::ONE;
+    }
+
+    pub(crate) fn apply(&mut self, gate: &Gate) {
+        let control_mask = get_mask(&gate.controls);
+        match (gate.operation, gate.targets.as_slice()) {
+            (Operation::Unitary(matrix), &[target]) => {
+                kernels::apply_matrix(&mut self.amplitudes, &matrix, target, control_mask);
+            }
+            (Operation::Swap, &[first, second]) => {
+                kernels::swap(&mut self.amplitudes, first, second, control_mask);
+            }
+            // The evaluator gives a matrix one target and a swap two.
+            _ => {}
+        }
+    }
+
+    /// `gphase(angle)`
+    pub(crate) fn add_phase(&mut self, angle: f64) {
+        kernels::scale(&mut self.amplitudes, Complex64::from_polar(1.0, angle));
+    }
+
+    /// Measures a qubit: picks 0 or 1 as likely as the state makes each, and leaves the state
+    /// that agrees with it. True for 1.
+    pub(crate) fn measure(&mut self, qubit: usize, random: &mut Random) -> bool {
+        let probability_of_one = kernels::get_probability_of_one(&self.amplitudes, qubit);
+        let is_one = random.get_fraction() < probability_of_one;
+        let probability = if is_one {
+            probability_of_one
+        } else {
+            1.0 - probability_of_one
+        };
+        kernels::collapse(&mut self.amplitudes, qubit, is_one, probability);
+        is_one
+    }
+
+    /// Puts a qubit back to 0: measures it, and flips it if it was 1.
+    pub(crate) fn reset(&mut self, qubit: usize, random: &mut Random) {
+        if self.measure(qubit, random) {
+            kernels::apply_matrix(&mut self.amplitudes, &X, qubit, 0);
+        }
+    }
+
+    /// How likely each value of the qubits is, by the number the value is.
+    pub(crate) fn get_probabilities(&self) -> Vec<f64> {
+        self.amplitudes.iter().map(Complex64::norm_sqr).collect()
+    }
+
+    pub(crate) fn into_amplitudes(self) -> Vec<Complex64> {
+        self.amplitudes
+    }
+}
+
+/// The bits of some qubits, in one number.
+fn get_mask(qubits: &[usize]) -> usize {
+    let mut mask = 0;
+    for qubit in qubits {
+        mask |= 1 << qubit;
+    }
+    mask
+}

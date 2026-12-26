@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol::simulate` runs a circuit shot by shot on a state vector with exact gates and gives its counts,
+  keyed as Qiskit keys them, the same for the same seed. `get_statevector` gives the state a circuit leaves.
 - `alqontrol-circuit`: a `QuantumCircuit` is built with Qiskit's methods (`h`, `cx`, `rz`, `measure`,
   `measure_all`, `reset`, `barrier` and the other gates of `stdgates.inc`), written as OpenQASM 3 with `to_qasm`
   and read with `from_qasm`, which keeps all of a program.

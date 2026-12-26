@@ -1,0 +1,225 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The two ways the shots of a circuit are run: every shot played from its start, or the
+//! circuit played once and each shot drawn from the state it leaves.
+
+use std::collections::BTreeSet;
+
+use alqontrol_evaluator::{Evaluation, Gate, Instruction, get_size};
+use rfqontrol_error::Result;
+
+use crate::counts::{Counts, add_shot, get_key};
+use crate::random::Random;
+use crate::state::State;
+
+/// Whether every shot of a circuit leaves the same state before it is measured: no gate comes
+/// after a measurement of its qubits, and no qubit is reset once it has been used.
+pub(crate) fn measures_only_at_end(instructions: &[Instruction]) -> bool {
+    let mut used = BTreeSet::new();
+    let mut measured = BTreeSet::new();
+    for instruction in instructions {
+        match instruction {
+            Instruction::Gate(gate) if is_on_any(gate, &measured) => return false,
+            Instruction::Gate(gate) => used.extend(get_qubits(gate)),
+            Instruction::Reset { qubit } if used.contains(qubit) => return false,
+            Instruction::Measure { qubit, .. } => {
+                measured.insert(*qubit);
+                used.insert(*qubit);
+            }
+            Instruction::Reset { .. }
+            | Instruction::GlobalPhase { .. }
+            | Instruction::Barrier { .. } => {}
+        }
+    }
+    true
+}
+
+/// Plays the gates of a circuit once, and draws each shot from what the state it leaves makes
+/// likely. It is for a circuit that [`measures_only_at_end`].
+pub(crate) fn sample_final_state(
+    evaluation: &Evaluation,
+    shots: u64,
+    random: &mut Random,
+) -> Result<Counts> {
+    let state = play_gates(evaluation)?;
+    let running_totals = accumulate(&state.get_probabilities());
+    let readout = get_readout(&evaluation.instructions);
+    let num_clbits = get_size(&evaluation.cregs);
+    let mut counts = Counts::new();
+    for _ in 0..shots {
+        let value = pick(&running_totals, random);
+        let bits = read_bits(value, &readout, num_clbits);
+        add_shot(&mut counts, get_key(&bits, &evaluation.cregs));
+    }
+    Ok(counts)
+}
+
+/// Plays a circuit from its start for each shot, measuring and resetting as it goes.
+pub(crate) fn run_every_shot(
+    evaluation: &Evaluation,
+    shots: u64,
+    random: &mut Random,
+) -> Result<Counts> {
+    let mut state = State::new(get_size(&evaluation.qregs))?;
+    let mut counts = Counts::new();
+    for _ in 0..shots {
+        state.clear();
+        let bits = run_shot(&mut state, evaluation, random);
+        add_shot(&mut counts, get_key(&bits, &evaluation.cregs));
+    }
+    Ok(counts)
+}
+
+/// The state the gates of a circuit leave, its measurements and resets passed over.
+pub(crate) fn play_gates(evaluation: &Evaluation) -> Result<State> {
+    let mut state = State::new(get_size(&evaluation.qregs))?;
+    for instruction in &evaluation.instructions {
+        match instruction {
+            Instruction::Gate(gate) => state.apply(gate),
+            Instruction::GlobalPhase { angle } => state.add_phase(*angle),
+            _ => {}
+        }
+    }
+    Ok(state)
+}
+
+/// Runs one shot on a state with every qubit at 0, and gives what its bits were measured as.
+fn run_shot(state: &mut State, evaluation: &Evaluation, random: &mut Random) -> Vec<bool> {
+    let mut bits = vec![false; get_size(&evaluation.cregs)];
+    for instruction in &evaluation.instructions {
+        match instruction {
+            Instruction::Gate(gate) => state.apply(gate),
+            Instruction::GlobalPhase { angle } => state.add_phase(*angle),
+            Instruction::Measure { qubit, clbit } => {
+                let is_one = state.measure(*qubit, random);
+                if let Some(clbit) = clbit {
+                    bits[*clbit] = is_one;
+                }
+            }
+            Instruction::Reset { qubit } => state.reset(*qubit, random),
+            Instruction::Barrier { .. } => {}
+        }
+    }
+    bits
+}
+
+fn is_on_any(gate: &Gate, qubits: &BTreeSet<usize>) -> bool {
+    get_qubits(gate).any(|qubit| qubits.contains(&qubit))
+}
+
+/// The qubits of a gate, its controls first. `impl Iterator` is any type that gives the
+/// qubits one by one: the caller loops over it without a list being made.
+fn get_qubits(gate: &Gate) -> impl Iterator<Item = usize> {
+    gate.controls.iter().chain(&gate.targets).copied()
+}
+
+/// The sum of the probabilities up to and with each one.
+fn accumulate(probabilities: &[f64]) -> Vec<f64> {
+    let mut running_totals = Vec::with_capacity(probabilities.len());
+    let mut total = 0.0;
+    for probability in probabilities {
+        total += probability;
+        running_totals.push(total);
+    }
+    running_totals
+}
+
+/// Picks a value of the qubits, each as likely as its probability: the first whose running
+/// total is past a random point of the whole.
+fn pick(running_totals: &[f64], random: &mut Random) -> usize {
+    let last = running_totals.len() - 1;
+    let point = random.get_fraction() * running_totals[last];
+    let value = running_totals.partition_point(|total| *total <= point);
+    value.min(last)
+}
+
+/// Each measurement of a circuit, in order: the qubit, and the bit it goes into.
+fn get_readout(instructions: &[Instruction]) -> Vec<(usize, usize)> {
+    let mut readout = Vec::new();
+    for instruction in instructions {
+        if let Instruction::Measure {
+            qubit,
+            clbit: Some(clbit),
+        } = instruction
+        {
+            readout.push((*qubit, *clbit));
+        }
+    }
+    readout
+}
+
+/// The bits after a shot in which the qubits had `value`: bit `q` of it is qubit `q`.
+fn read_bits(value: usize, readout: &[(usize, usize)], num_clbits: usize) -> Vec<bool> {
+    let mut bits = vec![false; num_clbits];
+    for (qubit, clbit) in readout {
+        bits[*clbit] = value >> qubit & 1 == 1;
+    }
+    bits
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SHOTS: u64 = 4000;
+
+    fn evaluate(text: &str) -> Evaluation {
+        let program = rfqontrol_qasm::parse(text).expect("a program that parses");
+        alqontrol_evaluator::evaluate(&program).expect("a program that evaluates")
+    }
+
+    #[test]
+    fn a_gate_after_a_measurement_or_a_late_reset_needs_every_shot_played() {
+        let cases = [
+            (
+                "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;",
+                true,
+            ),
+            (
+                "qubit[2] q; bit[2] c; reset q; h q[0]; c[0] = measure q[0]; x q[1];",
+                true,
+            ),
+            ("qubit q; bit c; c = measure q; c = measure q;", true),
+            ("qubit q; bit c; c = measure q; x q;", false),
+            ("qubit[2] q; bit c; c = measure q[0]; cx q[0], q[1];", false),
+            ("qubit q; bit c; h q; reset q;", false),
+            ("qubit q; bit c; c = measure q; reset q;", false),
+        ];
+
+        for (program, expected) in cases {
+            let evaluation = evaluate(program);
+
+            assert_eq!(
+                measures_only_at_end(&evaluation.instructions),
+                expected,
+                "{program}"
+            );
+        }
+    }
+
+    #[test]
+    fn both_ways_count_the_same_within_chance() {
+        let evaluation =
+            evaluate("qubit[2] q; bit[2] c; ry(1.0) q[0]; cx q[0], q[1]; h q[1]; c = measure q;");
+
+        let sampled = sample_final_state(&evaluation, SHOTS, &mut Random::new(3)).unwrap();
+        let played = run_every_shot(&evaluation, SHOTS, &mut Random::new(4)).unwrap();
+
+        assert_eq!(sampled.len(), 4);
+        for (key, count) in &sampled {
+            let other = played.get(key).copied().unwrap_or(0);
+            // Each count is within about 100 of the other, five times the spread of chance.
+            assert!(count.abs_diff(other) < 200, "{key}: {count} and {other}");
+        }
+    }
+}

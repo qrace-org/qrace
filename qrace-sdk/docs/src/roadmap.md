@@ -8,7 +8,6 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 1: a Bell pair in Rust and the terminal
 
-- A state-vector simulator that counts what the shots of a circuit measure, from a seed.
 - A circuit drawn as text.
 - The `alq` command: `alq draw`, `alq run` and `alq fmt` on a file.
 
@@ -25,6 +24,8 @@ prototypes grow into is in [the design](./design.md).
 - More of a circuit: `Parameter`, `compose`, `inverse`, `control`, `power`, `depth` and `count_ops`, and `delay`.
 - Pauli operators, and what a state is expected to measure of one.
 - Noise: bit flips, depolarising, relaxation and readout errors.
+- The simulator compared with Qiskit Aer on fixtures, which Python writes.
+- A `Statevector` with Qiskit's methods, in place of a list of amplitudes.
 - Circuits and histograms of counts as SVG.
 
 ## Prototype 3: JavaScript, C# and Java
@@ -47,6 +48,7 @@ prototypes grow into is in [the design](./design.md).
 - Ready-made circuits: the Fourier transform, phase estimation, Grover's search, the ansatzes of VQE and QAOA,
   arithmetic and state preparation.
 - Gradients by the parameter shift rule.
+- The loops over a state on several threads, and only the qubits a circuit uses simulated.
 - A stabilizer simulator, for circuits of Clifford gates on many qubits.
 - Circuits as LaTeX.
 
