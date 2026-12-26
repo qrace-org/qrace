@@ -12,6 +12,7 @@
 
 //! A circuit: its program, its registers, and what is added to it.
 
+mod combining;
 mod gates;
 mod size;
 

@@ -23,7 +23,7 @@ use crate::circuit::{get_operand, get_operands};
 use crate::syntax::{self, Controls};
 
 /// How a hardware qubit's name starts: `$0`. A program uses one without declaring it.
-const HARDWARE_QUBIT: char = '$';
+pub(crate) const HARDWARE_QUBIT: char = '$';
 const NANOSECONDS_PER_SECOND: f64 = 1e9;
 /// How close to a whole number of nanoseconds a delay is one.
 const WHOLE_NANOSECONDS: f64 = 1e-6;
@@ -105,7 +105,7 @@ fn get_gate_statements(gate: &Gate, qregs: &[Register]) -> Result<Vec<Statement>
 }
 
 /// Whether a gate is what `stdgates.inc` says the gate of its name is.
-fn is_standard(gate: &Gate) -> bool {
+pub(crate) fn is_standard(gate: &Gate) -> bool {
     let Some(standard) = get_standard_gate(&gate.name) else {
         return false;
     };

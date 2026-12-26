@@ -116,6 +116,34 @@ it.
 | `barrier(qubits)` | A barrier on these qubits, or on all of them if none is given |
 | `delay(duration, qubits, unit)` | Makes these qubits wait, or all of them if none is given. The unit is `ns`, `us`, `ms` or `s` |
 
+## Circuits of circuits
+
+Each gives a new circuit, and leaves those it is made of as they are.
+
+| | |
+|---|---|
+| `compose(other, qubits, clbits)` | This circuit with another after it. Its qubit `n` is the `n`th of `qubits`, and its bit `n` the `n`th of `clbits`. With none given, they are the first of this circuit's |
+| `inverse()` | The circuit that undoes this one: the inverse of each gate, the last first |
+| `control(num_ctrl_qubits)` | The circuit done only where that many more qubits are all 1. They are the first qubits of the new circuit, in a register `control` |
+| `power(exponent)` | The circuit done that many times, or its inverse if the exponent is below 0 |
+
+```rust
+let mut turn = QuantumCircuit::new(1, 0)?;
+turn.p(0.5, 0)?;
+let mut circuit = QuantumCircuit::new(2, 0)?;
+circuit.h(0)?;
+let circuit = circuit.compose(&turn.power(4)?.control(1)?, &[], &[])?;  // four cp(0.5) q[0], q[1]
+```
+
+- **They are written as the gates they come to**, without loops or gate definitions, so parameters need values
+  first. The circuit that `compose` is called on is the exception: its program stays as it is, parameters too.
+- **The phase of the whole state is kept**, since it is one between qubits once the circuit is controlled.
+- **A circuit that measures, resets or sets a bit** has no inverse and is not controlled. It is composed, and
+  repeated.
+- **`compose` refuses a circuit that defines a gate of `stdgates.inc` itself**: the gates added to it would become
+  that one.
+- **`power` gives 1,000,000 instructions at most.**
+
 ## Size
 
 Each is of what the program comes to: a loop counts every pass, and a gate the program defines counts as the

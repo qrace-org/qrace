@@ -31,6 +31,7 @@
 mod circuit;
 mod qasm2;
 mod reading;
+mod rewriting;
 mod sources;
 mod syntax;
 mod writing;

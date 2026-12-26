@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `compose`, `inverse`, `control` and `power` make a circuit of others. Each was written gate by gate
+  before.
 - `alqontrol`: `get_counts_of_shots` counts what rfqontrol measured, with the keys a simulation counts under.
   The bits of a run on hardware came one by one before.
 - `alqontrol`: `transpile` starts a circuit with a reset of the qubits it uses, unless `should_reset_qubits` is
