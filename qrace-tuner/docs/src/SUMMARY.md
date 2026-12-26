@@ -4,7 +4,6 @@
 
 - [Design](design.md)
 - [Roadmap](roadmap.md)
-- [Rust for Python readers](rust-for-python-readers.md)
 - [Reference]()
   - [Session](reference/session.md)
   - [C ABI](reference/c-abi.md)
