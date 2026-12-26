@@ -34,8 +34,8 @@ type Turn = [[Complex64; 2]; 2];
 pub fn make_diagonal(matrix: &mut SquareMatrix) -> SquareMatrix {
     let mut vectors = get_identity(matrix.len());
     for _ in 0..MAX_SWEEPS {
-        let was_diagonal = sweep(matrix, &mut vectors);
-        if was_diagonal {
+        let is_diagonal = sweep(matrix, &mut vectors);
+        if is_diagonal {
             break;
         }
     }
@@ -46,7 +46,7 @@ pub fn make_diagonal(matrix: &mut SquareMatrix) -> SquareMatrix {
 /// whether there was no part to turn away.
 fn sweep(matrix: &mut SquareMatrix, vectors: &mut SquareMatrix) -> bool {
     let size = matrix.len();
-    let mut was_diagonal = true;
+    let mut is_diagonal = true;
     for first in 0..size {
         for second in first + 1..size {
             let part = matrix[first][second];
@@ -54,7 +54,7 @@ fn sweep(matrix: &mut SquareMatrix, vectors: &mut SquareMatrix) -> bool {
             if length < NEGLIGIBLE {
                 continue;
             }
-            was_diagonal = false;
+            is_diagonal = false;
 
             let phase = (part / length).conj();
             let difference = matrix[second][second].re - matrix[first][first].re;
@@ -66,7 +66,7 @@ fn sweep(matrix: &mut SquareMatrix, vectors: &mut SquareMatrix) -> bool {
             matrix[second][first] = ZERO;
         }
     }
-    was_diagonal
+    is_diagonal
 }
 
 /// The turn that makes a part off the diagonal zero. The part has the length `length` and

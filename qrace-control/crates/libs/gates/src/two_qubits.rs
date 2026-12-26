@@ -62,23 +62,8 @@ struct CartanParts {
 /// the first one first. None if they are not found, which is not expected of any unitary.
 pub fn decompose(matrix: &TwoQubitMatrix) -> Option<Vec<Step>> {
     // `?` returns None from here if there are no parts.
-    let CartanParts {
-        before,
-        mut coordinates,
-        after,
-    } = get_cartan_parts(matrix)?;
-
-    let mut steps = get_local_steps(&before).to_vec();
-    for (value, pauli) in coordinates.iter_mut().zip(["x", "y", "z"]) {
-        let (reduced, is_pauli_needed) = reduce_coordinate(*value);
-        *value = reduced;
-        if is_pauli_needed {
-            steps.extend([get_local(0, pauli, &[]), get_local(1, pauli, &[])]);
-        }
-    }
-    steps.extend(get_core(coordinates));
-    steps.extend(get_local_steps(&after));
-
+    let parts = get_cartan_parts(matrix)?;
+    let steps = get_steps(&parts);
     let is_found = is_same(&get_product(&steps), matrix);
     is_found.then_some(steps)
 }
@@ -95,31 +80,15 @@ fn get_cartan_parts(matrix: &TwoQubitMatrix) -> Option<CartanParts> {
     let back = get_inverse(&basis);
     let special = remove_phase(matrix);
     let magic = multiply(&back, &multiply(&special, &basis));
-    let square = multiply(&transpose(&magic), &magic);
-    let (mut vectors, angles) = diagonalise_symmetric(&square)?;
-    // Turns, not reflections.
-    if get_determinant(&vectors).re < 0.0 {
-        vectors.iter_mut().for_each(|row| row[0] = -row[0]);
-    }
-    let halves = halve_angles(angles);
+    let (vectors, halves) = find_magic_diagonal(&magic)?;
 
     // `magic` is `left · diag · vectorsᵀ`.
     let left = get_left_factor(&magic, &vectors, halves);
     let to_states = |matrix: &TwoQubitMatrix| multiply(&basis, &multiply(matrix, &back));
-    let before = to_states(&transpose(&vectors));
-    let after = to_states(&left);
-
-    // The diagonal of `XX`, `YY` and `ZZ` in the magic basis.
-    let [first, second, third, fourth] = halves;
-    let coordinates = [
-        (first + second - third - fourth) / 4.0,
-        (-first + second - third + fourth) / 4.0,
-        (first - second - third + fourth) / 4.0,
-    ];
     Some(CartanParts {
-        before,
-        coordinates,
-        after,
+        before: to_states(&transpose(&vectors)),
+        coordinates: get_coordinates(halves),
+        after: to_states(&left),
     })
 }
 
@@ -140,6 +109,18 @@ fn get_magic_basis() -> TwoQubitMatrix {
         [ZERO, i, -one, ZERO],
         [one, ZERO, ZERO, -i],
     ]
+}
+
+/// The turns that make `magicᵀ · magic` diagonal, as a real matrix of determinant 1, and half
+/// the angle of each entry of that diagonal. None if it is not made diagonal.
+fn find_magic_diagonal(magic: &TwoQubitMatrix) -> Option<(TwoQubitMatrix, [f64; 4])> {
+    let square = multiply(&transpose(magic), magic);
+    let (mut vectors, angles) = diagonalise_symmetric(&square)?;
+    // Turns, not reflections.
+    if get_determinant(&vectors).re < 0.0 {
+        vectors.iter_mut().for_each(|row| row[0] = -row[0]);
+    }
+    Some((vectors, halve_angles(angles)))
 }
 
 /// A real orthogonal matrix that makes a symmetric unitary diagonal, and the phases of the
@@ -211,6 +192,27 @@ fn get_left_factor(
     left
 }
 
+/// The coordinates of `N(a, b, c)`, from half the angle of each entry of its diagonal in the
+/// magic basis.
+fn get_coordinates([first, second, third, fourth]: [f64; 4]) -> [f64; 3] {
+    // The diagonal of `XX`, `YY` and `ZZ` in the magic basis.
+    [
+        (first + second - third - fourth) / 4.0,
+        (-first + second - third + fourth) / 4.0,
+        (first - second - third + fourth) / 4.0,
+    ]
+}
+
+/// The `CNOT` and gates on one qubit that the Cartan parts of a matrix say it is.
+fn get_steps(parts: &CartanParts) -> Vec<Step> {
+    let mut coordinates = parts.coordinates;
+    let mut steps = get_local_steps(&parts.before).to_vec();
+    reduce_coordinates(&mut coordinates, &mut steps);
+    steps.extend(get_core(coordinates));
+    steps.extend(get_local_steps(&parts.after));
+    steps
+}
+
 /// The gates on one qubit that a matrix that is one of each is, but for a phase.
 fn get_local_steps(matrix: &TwoQubitMatrix) -> [Step; 2] {
     let (first, second) = split_into_factors(matrix);
@@ -271,6 +273,18 @@ fn get_overlap(lhs: &Matrix, rhs: &Matrix) -> Complex64 {
         }
     }
     trace
+}
+
+/// Moves each coordinate to within π/4 of zero, and adds to `steps` the gates that make up for
+/// the moves.
+fn reduce_coordinates(coordinates: &mut [f64; 3], steps: &mut Vec<Step>) {
+    for (value, pauli) in coordinates.iter_mut().zip(["x", "y", "z"]) {
+        let (reduced, is_pauli_needed) = reduce_coordinate(*value);
+        *value = reduced;
+        if is_pauli_needed {
+            steps.extend([get_local(0, pauli, &[]), get_local(1, pauli, &[])]);
+        }
+    }
 }
 
 /// A coordinate moved to within π/4 of zero by quarter turns, and whether the move was by an
