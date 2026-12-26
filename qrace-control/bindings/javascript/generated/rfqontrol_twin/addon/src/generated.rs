@@ -21,7 +21,7 @@
 use std::any::Any;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 
 use napi::bindgen_prelude::{AsyncTask, BigInt, ToNapiValue, TypeName};
@@ -38,6 +38,9 @@ const ERROR_MARK: &str = "rfqontrol_twin-error:";
 /// The largest whole number below which JavaScript's numbers hold every whole number.
 const MOST_WHOLE_NUMBER: f64 = 9_007_199_254_740_991.0;
 
+/// The number of the handle made last.
+static LAST_NUMBER: AtomicU64 = AtomicU64::new(0);
+
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
 
@@ -47,6 +50,9 @@ pub struct Handle {
     /// Null once freed. Whoever holds the lock is the one call that uses the handle.
     pointer: Mutex<*mut c_void>,
     is_closed: AtomicBool,
+    /// What a call that takes several handles orders them by to wait for each: see `Holds`.
+    /// No two handles have one number, and it never changes.
+    number: u64,
     free: Free,
     type_name: &'static str,
 }
@@ -101,35 +107,11 @@ impl Drop for Held<'_> {
     }
 }
 
-/// The handles a call holds, so that none is freed or used by another call under it.
-#[derive(Default)]
-struct Holds<'a> {
-    held: Vec<Held<'a>>,
-}
-
-impl<'a> Holds<'a> {
-    /// The pointer of a handle, held until this drops; null for no handle. A call off the
-    /// event loop waits for a handle in use, and one on it is refused.
-    fn hold(
-        &mut self,
-        handle: &'a Option<Arc<Handle>>,
-        type_name: &str,
-        is_waiting: bool,
-    ) -> Result<*mut c_void> {
-        let Some(handle) = handle else {
-            return Ok(ptr::null_mut());
-        };
-        let handle: &Handle = handle;
-        if handle.type_name != type_name {
-            let message = format!("a {} was passed for a {type_name}", handle.type_name);
-            return Err(get_usage_error(message));
-        }
-        // A handle passed twice to one call is held once.
-        for earlier in &self.held {
-            if ptr::eq(earlier.handle, handle) {
-                return Ok(*earlier.pointer);
-            }
-        }
+impl<'a> Held<'a> {
+    /// Takes the handle for one call. A call off the event loop waits for a handle in use, and
+    /// one on it is refused.
+    fn new(handle: &'a Handle, is_waiting: bool) -> Result<Self> {
+        let type_name = handle.type_name;
         if handle.is_closed.load(Ordering::SeqCst) {
             return Err(get_usage_error(format!("the {type_name} is closed")));
         }
@@ -152,9 +134,54 @@ impl<'a> Holds<'a> {
         if held.pointer.is_null() || handle.is_closed.load(Ordering::SeqCst) {
             return Err(get_usage_error(format!("the {type_name} is closed")));
         }
-        let address = *held.pointer;
-        self.held.push(held);
-        Ok(address)
+        Ok(held)
+    }
+}
+
+/// The handles a call holds, so that none is freed or used by another call under it.
+struct Holds<'a> {
+    held: Vec<Held<'a>>,
+}
+
+impl<'a> Holds<'a> {
+    /// Holds every handle given, each with the name of the type it must be, until this drops;
+    /// or none if one is refused, as those held by then drop.
+    ///
+    /// They are taken in the order of their numbers, whatever the order they are given in: two
+    /// calls that took the same two handles in opposite orders would wait for each other
+    /// without end.
+    fn new(given: &[(&'a Option<Arc<Handle>>, &str)], is_waiting: bool) -> Result<Self> {
+        let mut handles: Vec<&'a Handle> = Vec::new();
+        for (handle, type_name) in given {
+            let Some(handle) = handle else {
+                continue;
+            };
+            if handle.type_name != *type_name {
+                let message = format!("a {} was passed for a {type_name}", handle.type_name);
+                return Err(get_usage_error(message));
+            }
+            handles.push(handle);
+        }
+        handles.sort_by_key(|handle| handle.number);
+        // A handle passed twice to one call is held once: its lock cannot be taken again.
+        handles.dedup_by_key(|handle| handle.number);
+        let mut holds = Holds { held: Vec::new() };
+        for handle in handles {
+            holds.held.push(Held::new(handle, is_waiting)?);
+        }
+        Ok(holds)
+    }
+
+    /// The pointer of a handle this holds; null for no handle.
+    fn get_pointer(&self, handle: &Option<Arc<Handle>>) -> *mut c_void {
+        if let Some(handle) = handle {
+            for held in &self.held {
+                if held.handle.number == handle.number {
+                    return *held.pointer;
+                }
+            }
+        }
+        ptr::null_mut()
     }
 }
 
@@ -181,6 +208,7 @@ fn make_handle(pointer: *mut c_void, free: Free, type_name: &'static str) -> Nat
     let handle = Handle {
         pointer: Mutex::new(pointer),
         is_closed: AtomicBool::new(false),
+        number: LAST_NUMBER.fetch_add(1, Ordering::SeqCst) + 1,
         free,
         type_name,
     };
@@ -1844,8 +1872,8 @@ pub fn rfq_twin_chip_get_values(chip: Option<&NativeHandle>) -> Result<RfqTwinCh
 }
 
 fn call_rfq_twin_chip_get_values(chip: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqTwinChipValues> {
-    let holds = &mut Holds::default();
-    let chip_native = holds.hold(&chip, "RfqTwinChip", is_waiting)?;
+    let holds = Holds::new(&[(&chip, "RfqTwinChip")], is_waiting)?;
+    let chip_native = holds.get_pointer(&chip);
     let mut values_native: RfqTwinChipValuesNative = RfqTwinChipValuesNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_chip_get_values(chip_native, &mut values_native) };
@@ -1901,8 +1929,8 @@ pub fn rfq_twin_chip_to_json(chip: Option<&NativeHandle>) -> Result<Option<Strin
 }
 
 fn call_rfq_twin_chip_to_json(chip: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let chip_native = holds.hold(&chip, "RfqTwinChip", is_waiting)?;
+    let holds = Holds::new(&[(&chip, "RfqTwinChip")], is_waiting)?;
+    let chip_native = holds.get_pointer(&chip);
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_chip_to_json(chip_native, &mut json_native) };
@@ -1919,8 +1947,8 @@ pub fn rfq_twin_get_addresses(twin: Option<&NativeHandle>) -> Result<RfqTwinAddr
 }
 
 fn call_rfq_twin_get_addresses(twin: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqTwinAddresses> {
-    let holds = &mut Holds::default();
-    let twin_native = holds.hold(&twin, "RfqTwin", is_waiting)?;
+    let holds = Holds::new(&[(&twin, "RfqTwin")], is_waiting)?;
+    let twin_native = holds.get_pointer(&twin);
     let mut addresses_native: RfqTwinAddressesNative = RfqTwinAddressesNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_get_addresses(twin_native, &mut addresses_native) };
@@ -1939,9 +1967,9 @@ pub fn rfq_twin_start(chip: Option<&NativeHandle>, wiring: Option<&NativeHandle>
 
 fn call_rfq_twin_start(chip: Option<Arc<Handle>>, wiring: Option<Arc<Handle>>, options: Option<RfqTwinOptions>, is_waiting: bool) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let chip_native = holds.hold(&chip, "RfqTwinChip", is_waiting)?;
-    let wiring_native = holds.hold(&wiring, "RfqTwinWiring", is_waiting)?;
+    let holds = Holds::new(&[(&chip, "RfqTwinChip"), (&wiring, "RfqTwinWiring")], is_waiting)?;
+    let chip_native = holds.get_pointer(&chip);
+    let wiring_native = holds.get_pointer(&wiring);
     let options_native = match &options {
         Some(given) => {
             let value = given.to_native(arena)?;
@@ -1964,8 +1992,8 @@ pub fn rfq_twin_wiring_get_values(wiring: Option<&NativeHandle>) -> Result<RfqTw
 }
 
 fn call_rfq_twin_wiring_get_values(wiring: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqTwinWiringValues> {
-    let holds = &mut Holds::default();
-    let wiring_native = holds.hold(&wiring, "RfqTwinWiring", is_waiting)?;
+    let holds = Holds::new(&[(&wiring, "RfqTwinWiring")], is_waiting)?;
+    let wiring_native = holds.get_pointer(&wiring);
     let mut values_native: RfqTwinWiringValuesNative = RfqTwinWiringValuesNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_wiring_get_values(wiring_native, &mut values_native) };
@@ -2021,8 +2049,8 @@ pub fn rfq_twin_wiring_to_json(wiring: Option<&NativeHandle>) -> Result<Option<S
 }
 
 fn call_rfq_twin_wiring_to_json(wiring: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let wiring_native = holds.hold(&wiring, "RfqTwinWiring", is_waiting)?;
+    let holds = Holds::new(&[(&wiring, "RfqTwinWiring")], is_waiting)?;
+    let wiring_native = holds.get_pointer(&wiring);
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_wiring_to_json(wiring_native, &mut json_native) };

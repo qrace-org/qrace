@@ -28,6 +28,7 @@ import rfqontrol.generated.RfqBinMode;
 import rfqontrol.generated.RfqException;
 import rfqontrol.generated.RfqComplex;
 import rfqontrol.generated.RfqConversionOptions;
+import rfqontrol.generated.RfqDeviceConfig;
 import rfqontrol.generated.RfqNumbers;
 import rfqontrol.generated.RfqOperation;
 import rfqontrol.generated.RfqOutput;
@@ -62,8 +63,12 @@ import rfqontrol.twin.generated.RfqTwinWiring;
 public final class Tests {
     private static final Path ABI_PATH = Path.of("crates/interface/c/abi.json");
     private static final Path PROGRAM_PATH = Path.of("crates/interface/rust/examples/data/program.qasm");
+    private static final Path DEVICE_PATH = Path.of("tests/reference/devices/one_qubit.json");
     private static final Path CHIP_PATH = Path.of("crates/twin/twin/tests/data/pair_chip.toml");
     private static final Path WIRING_PATH = Path.of("crates/twin/twin/tests/data/pair_wiring.toml");
+
+    /** How long, in ms, threads that should end are waited for, before the test says they never will. */
+    private static final long PATIENCE = 60_000;
 
     /** A program whose third line has a character no program has, at column 3. */
     private static final String BROKEN_PROGRAM = "qubit q;\n\n  ¤";
@@ -84,6 +89,10 @@ public final class Tests {
         failures += run("a handle is used, closed early, and refused after", Tests::aHandleIsClosedEarly);
         failures += run("a handle nobody holds is let go of, for the cleaner to free", Tests::aHandleNobodyHoldsIsLetGoOf);
         failures += run("a call waits for a handle another thread is using", Tests::aCallWaitsForAHandleInUse);
+        failures += run(
+            "calls that take two handles in opposite orders do not wait for each other",
+            Tests::oppositeOrdersDoNotDeadlock);
+        failures += run("a refused call lets go of the handles it took", Tests::aRefusedCallLetsGoOfItsHandles);
         failures += run("structs cross both ways with their arrays", Tests::structsCrossBothWays);
         failures += run("arrays that share a length must be as long as each other", Tests::arraysShareALength);
         failures += run("a struct is passed by value", Tests::aStructIsPassedByValue);
@@ -196,6 +205,80 @@ public final class Tests {
 
             check(wasInspected, "the options were changed while a call was reading them");
         }
+    }
+
+    private static void oppositeOrdersDoNotDeadlock() throws Exception {
+        int rounds = 100_000;
+        AtomicInteger settings = new AtomicInteger();
+        AtomicInteger refusals = new AtomicInteger();
+        try (RfqDeviceConfig device = readDevice(); RfqConversionOptions options = RfqApi.conversionOptionsNew()) {
+            boolean haveEnded = runTogether(
+                () -> {
+                    for (int round = 0; round < rounds; round++) {
+                        RfqApi.conversionOptionsSetDevice(options, device);
+                        settings.incrementAndGet();
+                    }
+                },
+                () -> {
+                    for (int round = 0; round < rounds; round++) {
+                        try {
+                            RfqApi.compile("", device, null, 1, options);
+                        } catch (RfqException error) {
+                            // For want of a hardware configuration, once it holds the device and the options.
+                            refusals.incrementAndGet();
+                        }
+                    }
+                });
+
+            check(haveEnded, "the two threads wait for each other");
+            checkEqual(rounds, settings.get());
+            checkEqual(rounds, refusals.get());
+        }
+    }
+
+    private static void aRefusedCallLetsGoOfItsHandles() throws Exception {
+        RfqConversionOptions closed = RfqApi.conversionOptionsNew();
+        closed.close();
+        AtomicBoolean isSet = new AtomicBoolean(false);
+        try (RfqDeviceConfig device = readDevice(); RfqConversionOptions options = RfqApi.conversionOptionsNew()) {
+            boolean isRefused = false;
+            try {
+                RfqApi.compile("", device, null, 1, closed);
+            } catch (IllegalStateException error) {
+                isRefused = true;
+            }
+            boolean haveEnded = runTogether(() -> {
+                RfqApi.conversionOptionsSetDevice(options, device);
+                isSet.set(true);
+            });
+
+            check(isRefused, "closed options were used");
+            check(haveEnded && isSet.get(), "the device is still held");
+        }
+    }
+
+    private static RfqDeviceConfig readDevice() throws Exception {
+        return RfqApi.deviceConfigRead(Files.readString(DEVICE_PATH), rfqontrol.generated.RfqFormat.JSON);
+    }
+
+    /**
+     * Runs each on a thread of its own, and says whether all have ended in time. One that has
+     * not is left behind: a daemon thread does not keep the program from ending.
+     */
+    private static boolean runTogether(Runnable... runs) throws Exception {
+        List<Thread> threads = new ArrayList<>();
+        for (Runnable run : runs) {
+            Thread thread = new Thread(run);
+            thread.setDaemon(true);
+            thread.start();
+            threads.add(thread);
+        }
+        boolean haveEnded = true;
+        for (Thread thread : threads) {
+            thread.join(PATIENCE);
+            haveEnded &= !thread.isAlive();
+        }
+        return haveEnded;
     }
 
     private static void structsCrossBothWays() {

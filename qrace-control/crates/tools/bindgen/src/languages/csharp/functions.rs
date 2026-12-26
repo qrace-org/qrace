@@ -22,7 +22,7 @@ use crate::error::Result;
 use crate::languages::code::Code;
 use crate::languages::names::to_pascal_case;
 use crate::languages::names::{check_own_names, get_constant_words, get_function_words};
-use crate::languages::plan::{Plan, get_arrays_counted_by, get_plan};
+use crate::languages::plan::{Plan, get_arrays_counted_by, get_handles_taken, get_plan};
 
 /// The file of the static class that has a method for each function of the ABI.
 pub fn write_functions(context: &Context) -> Result<String> {
@@ -120,6 +120,15 @@ fn write_function(
     ));
     code.open("{");
     code.line("using var arena = new Arena();");
+    let handles: Vec<String> = (get_handles_taken(function).iter())
+        .map(|handle| get_local_name(&handle.name))
+        .collect();
+    if !handles.is_empty() {
+        code.line(&format!(
+            "using var uses = new HandleUses({});",
+            handles.join(", ")
+        ));
+    }
     for parameter in &function.parameters {
         write_argument_setup(code, function, parameter)?;
     }
@@ -140,17 +149,12 @@ fn get_return_type(function: &Function, result_name: &str, plan: &Plan) -> Strin
 }
 
 /// Writes what must be in place before the call for one parameter: the copy of an array or
-/// of a value that may be left out, the hold on a handle, the local a result is written to.
+/// of a value that may be left out, the local a result is written to.
 fn write_argument_setup(code: &mut Code, function: &Function, parameter: &Parameter) -> Result<()> {
     let local = get_local_name(&parameter.name);
     let native_local = get_native_local_name(&parameter.name);
     let native = get_native_type(&parameter.value);
     match (&parameter.pass, &parameter.value) {
-        (Pass::Value, ValueType::Handle(_)) => {
-            code.line(&format!(
-                "using var {native_local} = new HandleUse({local});"
-            ));
-        }
         (Pass::Value, _) => {}
         (Pass::Optional, value) => {
             let given = format!("{native_local}Given");
@@ -199,7 +203,9 @@ fn write_call(code: &mut Code, function: &Function) {
 fn get_argument(parameter: &Parameter) -> String {
     let native_local = get_native_local_name(&parameter.name);
     match (&parameter.pass, &parameter.value) {
-        (Pass::Value, ValueType::Handle(_)) => format!("{native_local}.Pointer"),
+        (Pass::Value, ValueType::Handle(_)) => {
+            format!("uses.GetPointer({})", get_local_name(&parameter.name))
+        }
         (Pass::Value, value) => to_native(value, &get_local_name(&parameter.name)),
         (Pass::Out | Pass::OutArray { .. } | Pass::OutLength, _) => format!("&{native_local}"),
         _ => native_local,

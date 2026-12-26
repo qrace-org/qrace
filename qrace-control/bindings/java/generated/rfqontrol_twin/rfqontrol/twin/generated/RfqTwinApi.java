@@ -43,8 +43,8 @@ public final class RfqTwinApi {
      * valid until the chip is freed.
      */
     public static RfqTwinChipValues chipGetValues(RfqTwinChip chip) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment chipNative = uses.acquire(chip);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(chip)) {
+            MemorySegment chipNative = uses.getPointer(chip);
             MemorySegment valuesNative = arena.allocate(RfqTwinChipValues.SIZE, RfqTwinChipValues.ALIGNMENT);
             check(Native.rfq_twin_chip_get_values(chipNative, valuesNative));
             return RfqTwinChipValues.read(valuesNative, 0);
@@ -88,8 +88,8 @@ public final class RfqTwinApi {
      * Writes a chip to `*json`, every attribute of it set. Free it with `rfq_twin_free_string`.
      */
     public static String chipToJson(RfqTwinChip chip) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment chipNative = uses.acquire(chip);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(chip)) {
+            MemorySegment chipNative = uses.getPointer(chip);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_twin_chip_to_json(chipNative, jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -100,8 +100,8 @@ public final class RfqTwinApi {
      * Writes the twin's addresses to `*addresses`. Its pointers are valid until the twin is stopped.
      */
     public static RfqTwinAddresses getAddresses(RfqTwin twin) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment twinNative = uses.acquire(twin);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(twin)) {
+            MemorySegment twinNative = uses.getPointer(twin);
             MemorySegment addressesNative = arena.allocate(RfqTwinAddresses.SIZE, RfqTwinAddresses.ALIGNMENT);
             check(Native.rfq_twin_get_addresses(twinNative, addressesNative));
             return RfqTwinAddresses.read(addressesNative, 0);
@@ -117,9 +117,9 @@ public final class RfqTwinApi {
      * that does not fit the wiring, are `RFQ_TWIN_INVALID_INPUT`.
      */
     public static RfqTwin start(RfqTwinChip chip, RfqTwinWiring wiring, RfqTwinOptions options) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment chipNative = uses.acquire(chip);
-            MemorySegment wiringNative = uses.acquire(wiring);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(chip, wiring)) {
+            MemorySegment chipNative = uses.getPointer(chip);
+            MemorySegment wiringNative = uses.getPointer(wiring);
             MemorySegment optionsNative = MemorySegment.NULL;
             if (options != null) {
                 optionsNative = arena.allocate(RfqTwinOptions.SIZE, RfqTwinOptions.ALIGNMENT);
@@ -135,8 +135,8 @@ public final class RfqTwinApi {
      * Writes the values of a wiring to `*values`. Its pointers are valid until the wiring is freed.
      */
     public static RfqTwinWiringValues wiringGetValues(RfqTwinWiring wiring) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment wiringNative = uses.acquire(wiring);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(wiring)) {
+            MemorySegment wiringNative = uses.getPointer(wiring);
             MemorySegment valuesNative = arena.allocate(RfqTwinWiringValues.SIZE, RfqTwinWiringValues.ALIGNMENT);
             check(Native.rfq_twin_wiring_get_values(wiringNative, valuesNative));
             return RfqTwinWiringValues.read(valuesNative, 0);
@@ -177,8 +177,8 @@ public final class RfqTwinApi {
      * Writes a wiring to `*json`. Free it with `rfq_twin_free_string`.
      */
     public static String wiringToJson(RfqTwinWiring wiring) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment wiringNative = uses.acquire(wiring);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(wiring)) {
+            MemorySegment wiringNative = uses.getPointer(wiring);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_twin_wiring_to_json(wiringNative, jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));

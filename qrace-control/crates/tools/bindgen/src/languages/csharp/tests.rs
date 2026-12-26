@@ -81,6 +81,16 @@ fn a_text_given_away_is_read_and_freed() {
 }
 
 #[test]
+fn a_call_takes_all_its_handles_at_once() {
+    let functions = get_text(&get_small_abi(), "AbcApi.cs");
+
+    assert!(functions.contains("using var uses = new HandleUses(drawing, other);"));
+    assert!(functions.contains(
+        "Check(Native.abc_drawing_merge(uses.GetPointer(drawing), uses.GetPointer(other)));"
+    ));
+}
+
+#[test]
 fn a_failure_is_thrown_with_its_kind_line_and_column() {
     let functions = get_text(&get_small_abi(), "AbcApi.cs");
 

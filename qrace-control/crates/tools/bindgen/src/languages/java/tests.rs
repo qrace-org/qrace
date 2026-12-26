@@ -107,8 +107,15 @@ fn a_function_holds_its_handles_checks_its_status_and_returns_its_result() {
         functions
             .contains("public static String drawingRender(AbcDrawing drawing, boolean isDark) {")
     );
-    assert!(functions.contains("MemorySegment drawingNative = uses.acquire(drawing);"));
+    assert!(functions.contains("MemorySegment drawingNative = uses.getPointer(drawing);"));
     assert!(functions.contains("return takeText(svgNative.get(ADDRESS, 0));"));
+}
+
+#[test]
+fn a_call_takes_all_its_handles_at_once() {
+    let functions = get_text(&get_small_abi(), "AbcApi");
+
+    assert!(functions.contains("try (Memory.Uses uses = new Memory.Uses(drawing, other)) {"));
 }
 
 #[test]

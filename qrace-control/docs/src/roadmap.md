@@ -57,9 +57,6 @@ language is meant to call.
   library; the generator refuses a function named `<prefix>version`, whose name the constant has.
 - Declare a parameter that takes an enum's value as that enum in the C ABI, where it is a `uint32_t` today,
   as the gate of `rfq_operation_gate` is: the layers then take the enum and not a number.
-- Take the handles of one call in one order, in every layer. A call takes its turn with each handle in
-  the order of its parameters, so two threads that pass the same two handles in opposite orders wait for
-  each other without end.
 - In JavaScript, queue the calls on a handle and free it off the event loop. A long call that waits for a
   handle holds one of the few threads of Node's pool while it waits, and a handle that is closed or
   collected is freed on the event loop, however long the library takes to free it.

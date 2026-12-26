@@ -59,7 +59,7 @@ pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
         format!("{prefix}Handle"),
         "Native".to_owned(),
         "Arena".to_owned(),
-        "HandleUse".to_owned(),
+        "HandleUses".to_owned(),
     ];
     check_own_names(abi, &own_names)?;
     let functions_name = format!("{}.cs", context.class_name);

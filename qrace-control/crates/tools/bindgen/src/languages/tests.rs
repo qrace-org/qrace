@@ -15,7 +15,8 @@ use crate::classify::{Settings, classify};
 use crate::source::{Manifest, Source, add_source_text};
 
 /// An ABI with one of each thing a language writes differently: a handle, a struct that
-/// crosses both ways with arrays in it, a text given away, several results, a long call.
+/// crosses both ways with arrays in it, a text given away, several results, a long call,
+/// two handles in one call.
 const SMALL_SOURCE: &str = r#"
     pub const ABC_MAX_TAGS: usize = 2;
 
@@ -96,6 +97,12 @@ const SMALL_SOURCE: &str = r#"
         drawing: *mut AbcDrawing,
         is_dark: bool,
         svg: *mut *mut c_char,
+    ) -> AbcStatus { todo!() }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_merge(
+        drawing: *mut AbcDrawing,
+        other: *const AbcDrawing,
     ) -> AbcStatus { todo!() }
 
     #[unsafe(no_mangle)]

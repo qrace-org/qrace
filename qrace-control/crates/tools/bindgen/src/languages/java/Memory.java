@@ -15,6 +15,7 @@ package __PACKAGE__;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** What the generated functions share: text, arrays and the handles a call holds. */
@@ -100,18 +101,38 @@ final class Memory {
         }
     }
 
-    /** The handles a call holds, so that none is freed while the library reads it. */
+    /**
+     * The handles a call holds, so that none is freed or used by another call while the library
+     * reads it. The call waits for its turn with each in the order of their numbers, whatever
+     * the order it was passed them in: two calls that took the same two handles in opposite
+     * orders would wait for each other without end.
+     */
     static final class Uses implements AutoCloseable {
         private final List<__PREFIX__Handle> held = new ArrayList<>();
 
-        /** The pointer of a handle, held until this closes; null for no handle. */
-        MemorySegment acquire(__PREFIX__Handle handle) {
-            if (handle == null) {
-                return MemorySegment.NULL;
+        /** Holds every handle that is not null, or none if one of them is closed. */
+        Uses(__PREFIX__Handle... handles) {
+            List<__PREFIX__Handle> ordered = new ArrayList<>();
+            for (__PREFIX__Handle handle : handles) {
+                if (handle != null) {
+                    ordered.add(handle);
+                }
             }
-            MemorySegment pointer = handle.acquire();
-            held.add(handle);
-            return pointer;
+            ordered.sort(Comparator.comparingLong(handle -> handle.number));
+            try {
+                for (__PREFIX__Handle handle : ordered) {
+                    handle.acquire();
+                    held.add(handle);
+                }
+            } catch (IllegalStateException error) {
+                close();
+                throw error;
+            }
+        }
+
+        /** The pointer of a handle this holds; null for no handle. */
+        MemorySegment getPointer(__PREFIX__Handle handle) {
+            return handle == null ? MemorySegment.NULL : handle.getPointer();
         }
 
         @Override

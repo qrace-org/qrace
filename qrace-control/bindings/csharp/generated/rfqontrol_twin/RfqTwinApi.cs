@@ -33,9 +33,9 @@ public static unsafe class RfqTwinApi
     public static RfqTwinChipValues ChipGetValues(RfqTwinChip? chip)
     {
         using var arena = new Arena();
-        using var chipNative = new HandleUse(chip);
+        using var uses = new HandleUses(chip);
         RfqTwinChipValuesNative valuesNative = default;
-        Check(Native.rfq_twin_chip_get_values(chipNative.Pointer, &valuesNative));
+        Check(Native.rfq_twin_chip_get_values(uses.GetPointer(chip), &valuesNative));
         return RfqTwinChipValues.FromNative(valuesNative);
     }
 
@@ -74,9 +74,9 @@ public static unsafe class RfqTwinApi
     public static string? ChipToJson(RfqTwinChip? chip)
     {
         using var arena = new Arena();
-        using var chipNative = new HandleUse(chip);
+        using var uses = new HandleUses(chip);
         byte* jsonNative = null;
-        Check(Native.rfq_twin_chip_to_json(chipNative.Pointer, &jsonNative));
+        Check(Native.rfq_twin_chip_to_json(uses.GetPointer(chip), &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -86,9 +86,9 @@ public static unsafe class RfqTwinApi
     public static RfqTwinAddresses GetAddresses(RfqTwin? twin)
     {
         using var arena = new Arena();
-        using var twinNative = new HandleUse(twin);
+        using var uses = new HandleUses(twin);
         RfqTwinAddressesNative addressesNative = default;
-        Check(Native.rfq_twin_get_addresses(twinNative.Pointer, &addressesNative));
+        Check(Native.rfq_twin_get_addresses(uses.GetPointer(twin), &addressesNative));
         return RfqTwinAddresses.FromNative(addressesNative);
     }
 
@@ -103,11 +103,10 @@ public static unsafe class RfqTwinApi
     public static RfqTwin Start(RfqTwinChip? chip, RfqTwinWiring? wiring, RfqTwinOptions? options)
     {
         using var arena = new Arena();
-        using var chipNative = new HandleUse(chip);
-        using var wiringNative = new HandleUse(wiring);
+        using var uses = new HandleUses(chip, wiring);
         var optionsNative = options is { } optionsNativeGiven ? arena.Value(optionsNativeGiven.ToNative(arena)) : null;
         nint twinNative = default;
-        Check(Native.rfq_twin_start(chipNative.Pointer, wiringNative.Pointer, optionsNative, &twinNative));
+        Check(Native.rfq_twin_start(uses.GetPointer(chip), uses.GetPointer(wiring), optionsNative, &twinNative));
         return new RfqTwin(twinNative);
     }
 
@@ -117,9 +116,9 @@ public static unsafe class RfqTwinApi
     public static RfqTwinWiringValues WiringGetValues(RfqTwinWiring? wiring)
     {
         using var arena = new Arena();
-        using var wiringNative = new HandleUse(wiring);
+        using var uses = new HandleUses(wiring);
         RfqTwinWiringValuesNative valuesNative = default;
-        Check(Native.rfq_twin_wiring_get_values(wiringNative.Pointer, &valuesNative));
+        Check(Native.rfq_twin_wiring_get_values(uses.GetPointer(wiring), &valuesNative));
         return RfqTwinWiringValues.FromNative(valuesNative);
     }
 
@@ -155,9 +154,9 @@ public static unsafe class RfqTwinApi
     public static string? WiringToJson(RfqTwinWiring? wiring)
     {
         using var arena = new Arena();
-        using var wiringNative = new HandleUse(wiring);
+        using var uses = new HandleUses(wiring);
         byte* jsonNative = null;
-        Check(Native.rfq_twin_wiring_to_json(wiringNative.Pointer, &jsonNative));
+        Check(Native.rfq_twin_wiring_to_json(uses.GetPointer(wiring), &jsonNative));
         return TakeText(jsonNative);
     }
 

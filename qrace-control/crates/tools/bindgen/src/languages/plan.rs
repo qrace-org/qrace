@@ -12,7 +12,7 @@
 
 //! What a wrapper's function takes and gives, worked out from the parameters C takes.
 
-use crate::abi::{Field, Function, Parameter, Pass};
+use crate::abi::{Field, Function, Parameter, Pass, ValueType};
 
 /// The parameters of a function, by what a wrapper does with each. It points to them where
 /// they are, in the function: `'a` is how long the function is there.
@@ -43,6 +43,17 @@ pub fn get_plan(function: &Function) -> Plan<'_> {
         }
     }
     plan
+}
+
+/// The handles a function takes, which a call holds until it has returned.
+pub fn get_handles_taken(function: &Function) -> Vec<&Parameter> {
+    let mut handles = Vec::new();
+    for parameter in &function.parameters {
+        if parameter.pass == Pass::Value && matches!(parameter.value, ValueType::Handle(_)) {
+            handles.push(parameter);
+        }
+    }
+    handles
 }
 
 /// The names of the arrays among a function's parameters that `length` counts.

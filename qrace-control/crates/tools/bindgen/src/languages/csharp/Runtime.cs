@@ -52,6 +52,11 @@ public sealed class __PREFIX__Exception : Exception
 /// </summary>
 public abstract class __PREFIX__Handle : SafeHandle
 {
+    private static long lastNumber;
+
+    /// <summary>Entered by the thread whose call is using the handle, which the library lets one do.</summary>
+    private readonly object turn = new();
+
     private protected __PREFIX__Handle(nint pointer)
         : base(0, ownsHandle: true)
     {
@@ -70,33 +75,68 @@ public abstract class __PREFIX__Handle : SafeHandle
 
     private protected abstract void Free(nint pointer);
 
-    /// <summary>Entered by the thread whose call is using the handle, which the library lets one do.</summary>
-    internal object Turn { get; } = new();
+    /// <summary>
+    /// What a call that takes several handles orders them by to wait for its turn with each: see
+    /// <see cref="HandleUses"/>. No two handles have one number, and it never changes.
+    /// </summary>
+    internal long Number { get; } = Interlocked.Increment(ref lastNumber);
+
+    /// <summary>
+    /// Waits for the turn of one call to use the handle. Every <c>Acquire</c> is followed by a
+    /// <c>Release</c>.
+    /// </summary>
+    internal void Acquire()
+    {
+        Monitor.Enter(turn);
+        try
+        {
+            // Keeps the handle from being freed until it is released, or throws if it is closed.
+            var isCounted = false;
+            DangerousAddRef(ref isCounted);
+        }
+        catch
+        {
+            Monitor.Exit(turn);
+            throw;
+        }
+    }
+
+    internal void Release()
+    {
+        DangerousRelease();
+        Monitor.Exit(turn);
+    }
 }
 
 /// <summary>
-/// The turn of one call to use a handle: no other thread uses it, and it is not freed, until
-/// this is disposed of.
+/// The handles a call holds: no other thread uses one, and none is freed, until this is
+/// disposed of. The call waits for its turn with each in the order of their numbers, whatever
+/// the order it was passed them in: two calls that took the same two handles in opposite orders
+/// would wait for each other without end.
 /// </summary>
-internal ref struct HandleUse
+internal sealed class HandleUses : IDisposable
 {
-    private readonly __PREFIX__Handle? handle;
-    private bool isHeld;
-    private bool isEntered;
+    private readonly List<__PREFIX__Handle> held = [];
 
-    internal HandleUse(__PREFIX__Handle? handle)
+    /// <summary>Holds every handle that is not null, or none if one of them is closed.</summary>
+    internal HandleUses(params __PREFIX__Handle?[] handles)
     {
-        this.handle = handle;
-        isHeld = false;
-        isEntered = false;
-        if (handle is null)
+        var ordered = new List<__PREFIX__Handle>();
+        foreach (var handle in handles)
         {
-            return;
+            if (handle is not null)
+            {
+                ordered.Add(handle);
+            }
         }
-        Monitor.Enter(handle.Turn, ref isEntered);
+        ordered.Sort((left, right) => left.Number.CompareTo(right.Number));
         try
         {
-            handle.DangerousAddRef(ref isHeld);
+            foreach (var handle in ordered)
+            {
+                handle.Acquire();
+                held.Add(handle);
+            }
         }
         catch
         {
@@ -105,20 +145,19 @@ internal ref struct HandleUse
         }
     }
 
-    internal readonly nint Pointer => handle is null ? 0 : handle.DangerousGetHandle();
+    /// <summary>The pointer of a handle this holds, or null for no handle.</summary>
+    internal nint GetPointer(__PREFIX__Handle? handle)
+    {
+        return handle is null ? 0 : handle.DangerousGetHandle();
+    }
 
     public void Dispose()
     {
-        if (isHeld)
+        foreach (var handle in held)
         {
-            handle!.DangerousRelease();
-            isHeld = false;
+            handle.Release();
         }
-        if (isEntered)
-        {
-            Monitor.Exit(handle!.Turn);
-            isEntered = false;
-        }
+        held.Clear();
     }
 }
 

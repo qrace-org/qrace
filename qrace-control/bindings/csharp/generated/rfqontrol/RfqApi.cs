@@ -38,9 +38,9 @@ public static unsafe class RfqApi
     public static RfqAcquisition AcquisitionsGet(RfqAcquisitions? acquisitions, nuint index)
     {
         using var arena = new Arena();
-        using var acquisitionsNative = new HandleUse(acquisitions);
+        using var uses = new HandleUses(acquisitions);
         RfqAcquisitionNative acquisitionNative = default;
-        Check(Native.rfq_acquisitions_get(acquisitionsNative.Pointer, index, &acquisitionNative));
+        Check(Native.rfq_acquisitions_get(uses.GetPointer(acquisitions), index, &acquisitionNative));
         return RfqAcquisition.FromNative(acquisitionNative);
     }
 
@@ -50,9 +50,9 @@ public static unsafe class RfqApi
     public static nuint AcquisitionsGetCount(RfqAcquisitions? acquisitions)
     {
         using var arena = new Arena();
-        using var acquisitionsNative = new HandleUse(acquisitions);
+        using var uses = new HandleUses(acquisitions);
         nuint countNative = default;
-        Check(Native.rfq_acquisitions_get_count(acquisitionsNative.Pointer, &countNative));
+        Check(Native.rfq_acquisitions_get_count(uses.GetPointer(acquisitions), &countNative));
         return countNative;
     }
 
@@ -63,9 +63,9 @@ public static unsafe class RfqApi
     public static RfqChannelMap ChannelsGet(RfqChannels? channels)
     {
         using var arena = new Arena();
-        using var channelsNative = new HandleUse(channels);
+        using var uses = new HandleUses(channels);
         RfqChannelMapNative mapNative = default;
-        Check(Native.rfq_channels_get(channelsNative.Pointer, &mapNative));
+        Check(Native.rfq_channels_get(uses.GetPointer(channels), &mapNative));
         return RfqChannelMap.FromNative(mapNative);
     }
 
@@ -88,9 +88,9 @@ public static unsafe class RfqApi
     public static string? ClusterInstructionsToJson(RfqClusterInstructions? instructions)
     {
         using var arena = new Arena();
-        using var instructionsNative = new HandleUse(instructions);
+        using var uses = new HandleUses(instructions);
         byte* jsonNative = null;
-        Check(Native.rfq_cluster_instructions_to_json(instructionsNative.Pointer, &jsonNative));
+        Check(Native.rfq_cluster_instructions_to_json(uses.GetPointer(instructions), &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -103,11 +103,9 @@ public static unsafe class RfqApi
     public static RfqCompiledInstructions Compile(string? qasm, RfqDeviceConfig? device, RfqHardwareConfig? hardware, uint repetitions, RfqConversionOptions? options)
     {
         using var arena = new Arena();
-        using var deviceNative = new HandleUse(device);
-        using var hardwareNative = new HandleUse(hardware);
-        using var optionsNative = new HandleUse(options);
+        using var uses = new HandleUses(device, hardware, options);
         nint compiledNative = default;
-        Check(Native.rfq_compile(arena.Text(qasm), deviceNative.Pointer, hardwareNative.Pointer, repetitions, optionsNative.Pointer, &compiledNative));
+        Check(Native.rfq_compile(arena.Text(qasm), uses.GetPointer(device), uses.GetPointer(hardware), repetitions, uses.GetPointer(options), &compiledNative));
         return new RfqCompiledInstructions(compiledNative);
     }
 
@@ -120,10 +118,9 @@ public static unsafe class RfqApi
     public static RfqTimedSchedule CompileToDevice(RfqSchedule? schedule, RfqDeviceConfig? device)
     {
         using var arena = new Arena();
-        using var scheduleNative = new HandleUse(schedule);
-        using var deviceNative = new HandleUse(device);
+        using var uses = new HandleUses(schedule, device);
         nint timedNative = default;
-        Check(Native.rfq_compile_to_device(scheduleNative.Pointer, deviceNative.Pointer, &timedNative));
+        Check(Native.rfq_compile_to_device(uses.GetPointer(schedule), uses.GetPointer(device), &timedNative));
         return new RfqTimedSchedule(timedNative);
     }
 
@@ -135,9 +132,9 @@ public static unsafe class RfqApi
     public static RfqClusterInstructions CompiledInstructionsGetCluster(RfqCompiledInstructions? compiled, string? name)
     {
         using var arena = new Arena();
-        using var compiledNative = new HandleUse(compiled);
+        using var uses = new HandleUses(compiled);
         nint instructionsNative = default;
-        Check(Native.rfq_compiled_instructions_get_cluster(compiledNative.Pointer, arena.Text(name), &instructionsNative));
+        Check(Native.rfq_compiled_instructions_get_cluster(uses.GetPointer(compiled), arena.Text(name), &instructionsNative));
         return new RfqClusterInstructions(instructionsNative);
     }
 
@@ -149,10 +146,10 @@ public static unsafe class RfqApi
     public static RfqCompiledInstructionsGetGenericResult CompiledInstructionsGetGeneric(RfqCompiledInstructions? compiled, nuint index)
     {
         using var arena = new Arena();
-        using var compiledNative = new HandleUse(compiled);
+        using var uses = new HandleUses(compiled);
         byte* nameNative = null;
         double valueNative = default;
-        Check(Native.rfq_compiled_instructions_get_generic(compiledNative.Pointer, index, &nameNative, &valueNative));
+        Check(Native.rfq_compiled_instructions_get_generic(uses.GetPointer(compiled), index, &nameNative, &valueNative));
         return new RfqCompiledInstructionsGetGenericResult(Arena.ReadText(nameNative), valueNative);
     }
 
@@ -162,9 +159,9 @@ public static unsafe class RfqApi
     public static nuint CompiledInstructionsGetGenericCount(RfqCompiledInstructions? compiled)
     {
         using var arena = new Arena();
-        using var compiledNative = new HandleUse(compiled);
+        using var uses = new HandleUses(compiled);
         nuint countNative = default;
-        Check(Native.rfq_compiled_instructions_get_generic_count(compiledNative.Pointer, &countNative));
+        Check(Native.rfq_compiled_instructions_get_generic_count(uses.GetPointer(compiled), &countNative));
         return countNative;
     }
 
@@ -176,9 +173,9 @@ public static unsafe class RfqApi
     public static string? CompiledInstructionsGetName(RfqCompiledInstructions? compiled, nuint index)
     {
         using var arena = new Arena();
-        using var compiledNative = new HandleUse(compiled);
+        using var uses = new HandleUses(compiled);
         byte* nameNative = null;
-        Check(Native.rfq_compiled_instructions_get_name(compiledNative.Pointer, index, &nameNative));
+        Check(Native.rfq_compiled_instructions_get_name(uses.GetPointer(compiled), index, &nameNative));
         return Arena.ReadText(nameNative);
     }
 
@@ -188,9 +185,9 @@ public static unsafe class RfqApi
     public static nuint CompiledInstructionsGetNameCount(RfqCompiledInstructions? compiled)
     {
         using var arena = new Arena();
-        using var compiledNative = new HandleUse(compiled);
+        using var uses = new HandleUses(compiled);
         nuint countNative = default;
-        Check(Native.rfq_compiled_instructions_get_name_count(compiledNative.Pointer, &countNative));
+        Check(Native.rfq_compiled_instructions_get_name_count(uses.GetPointer(compiled), &countNative));
         return countNative;
     }
 
@@ -202,9 +199,9 @@ public static unsafe class RfqApi
     public static string? CompiledInstructionsToJson(RfqCompiledInstructions? compiled)
     {
         using var arena = new Arena();
-        using var compiledNative = new HandleUse(compiled);
+        using var uses = new HandleUses(compiled);
         byte* jsonNative = null;
-        Check(Native.rfq_compiled_instructions_to_json(compiledNative.Pointer, &jsonNative));
+        Check(Native.rfq_compiled_instructions_to_json(uses.GetPointer(compiled), &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -219,7 +216,7 @@ public static unsafe class RfqApi
     public static RfqOutputs ComputeOutputs(string? qasm, RfqConversionOptions? options, RfqAcquisitionResult[] results, uint repetitions)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
+        using var uses = new HandleUses(options);
         var resultsNative = arena.Allocate<RfqAcquisitionResultNative>(results.Length);
         for (var i = 0; i < results.Length; i++)
         {
@@ -227,7 +224,7 @@ public static unsafe class RfqApi
         }
         var countNative = Arena.Length("count", results.Length);
         nint outputsNative = default;
-        Check(Native.rfq_compute_outputs(arena.Text(qasm), optionsNative.Pointer, resultsNative, countNative, repetitions, &outputsNative));
+        Check(Native.rfq_compute_outputs(arena.Text(qasm), uses.GetPointer(options), resultsNative, countNative, repetitions, &outputsNative));
         return new RfqOutputs(outputsNative);
     }
 
@@ -242,12 +239,12 @@ public static unsafe class RfqApi
     public static void ConversionOptionsAddBools(RfqConversionOptions? options, string? name, bool[] values, nuint[] dimensions)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
+        using var uses = new HandleUses(options);
         var valuesNative = arena.Bools(values);
         var countNative = Arena.Length("count", values.Length);
         var dimensionsNative = arena.Copy(dimensions);
         var dimensionCountNative = Arena.Length("dimension_count", dimensions.Length);
-        Check(Native.rfq_conversion_options_add_bools(optionsNative.Pointer, arena.Text(name), valuesNative, countNative, dimensionsNative, dimensionCountNative));
+        Check(Native.rfq_conversion_options_add_bools(uses.GetPointer(options), arena.Text(name), valuesNative, countNative, dimensionsNative, dimensionCountNative));
     }
 
     /// <summary>
@@ -258,12 +255,12 @@ public static unsafe class RfqApi
     public static void ConversionOptionsAddFloats(RfqConversionOptions? options, string? name, double[] values, nuint[] dimensions)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
+        using var uses = new HandleUses(options);
         var valuesNative = arena.Copy(values);
         var countNative = Arena.Length("count", values.Length);
         var dimensionsNative = arena.Copy(dimensions);
         var dimensionCountNative = Arena.Length("dimension_count", dimensions.Length);
-        Check(Native.rfq_conversion_options_add_floats(optionsNative.Pointer, arena.Text(name), valuesNative, countNative, dimensionsNative, dimensionCountNative));
+        Check(Native.rfq_conversion_options_add_floats(uses.GetPointer(options), arena.Text(name), valuesNative, countNative, dimensionsNative, dimensionCountNative));
     }
 
     /// <summary>
@@ -273,8 +270,8 @@ public static unsafe class RfqApi
     public static void ConversionOptionsAddInclude(RfqConversionOptions? options, string? name, string? text)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
-        Check(Native.rfq_conversion_options_add_include(optionsNative.Pointer, arena.Text(name), arena.Text(text)));
+        using var uses = new HandleUses(options);
+        Check(Native.rfq_conversion_options_add_include(uses.GetPointer(options), arena.Text(name), arena.Text(text)));
     }
 
     /// <summary>
@@ -284,12 +281,12 @@ public static unsafe class RfqApi
     public static void ConversionOptionsAddIntegers(RfqConversionOptions? options, string? name, long[] values, nuint[] dimensions)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
+        using var uses = new HandleUses(options);
         var valuesNative = arena.Copy(values);
         var countNative = Arena.Length("count", values.Length);
         var dimensionsNative = arena.Copy(dimensions);
         var dimensionCountNative = Arena.Length("dimension_count", dimensions.Length);
-        Check(Native.rfq_conversion_options_add_integers(optionsNative.Pointer, arena.Text(name), valuesNative, countNative, dimensionsNative, dimensionCountNative));
+        Check(Native.rfq_conversion_options_add_integers(uses.GetPointer(options), arena.Text(name), valuesNative, countNative, dimensionsNative, dimensionCountNative));
     }
 
     /// <summary>
@@ -313,9 +310,8 @@ public static unsafe class RfqApi
     public static void ConversionOptionsSetDevice(RfqConversionOptions? options, RfqDeviceConfig? device)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
-        using var deviceNative = new HandleUse(device);
-        Check(Native.rfq_conversion_options_set_device(optionsNative.Pointer, deviceNative.Pointer));
+        using var uses = new HandleUses(options, device);
+        Check(Native.rfq_conversion_options_set_device(uses.GetPointer(options), uses.GetPointer(device)));
     }
 
     /// <summary>
@@ -326,8 +322,8 @@ public static unsafe class RfqApi
     public static void ConversionOptionsSetLoopStrategy(RfqConversionOptions? options, uint strategy)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
-        Check(Native.rfq_conversion_options_set_loop_strategy(optionsNative.Pointer, strategy));
+        using var uses = new HandleUses(options);
+        Check(Native.rfq_conversion_options_set_loop_strategy(uses.GetPointer(options), strategy));
     }
 
     /// <summary>
@@ -337,8 +333,8 @@ public static unsafe class RfqApi
     public static void ConversionOptionsSetMaxOperations(RfqConversionOptions? options, ulong maxOperations)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
-        Check(Native.rfq_conversion_options_set_max_operations(optionsNative.Pointer, maxOperations));
+        using var uses = new HandleUses(options);
+        Check(Native.rfq_conversion_options_set_max_operations(uses.GetPointer(options), maxOperations));
     }
 
     /// <summary>
@@ -348,8 +344,8 @@ public static unsafe class RfqApi
     public static void ConversionOptionsSetTimeStep(RfqConversionOptions? options, double timeStep)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
-        Check(Native.rfq_conversion_options_set_time_step(optionsNative.Pointer, timeStep));
+        using var uses = new HandleUses(options);
+        Check(Native.rfq_conversion_options_set_time_step(uses.GetPointer(options), timeStep));
     }
 
     /// <summary>
@@ -362,9 +358,9 @@ public static unsafe class RfqApi
     public static RfqSchedule ConvertToSchedule(string? qasm, RfqConversionOptions? options)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
+        using var uses = new HandleUses(options);
         nint scheduleNative = default;
-        Check(Native.rfq_convert_to_schedule(arena.Text(qasm), optionsNative.Pointer, &scheduleNative));
+        Check(Native.rfq_convert_to_schedule(arena.Text(qasm), uses.GetPointer(options), &scheduleNative));
         return new RfqSchedule(scheduleNative);
     }
 
@@ -386,9 +382,9 @@ public static unsafe class RfqApi
     public static string? DeviceConfigToJson(RfqDeviceConfig? config)
     {
         using var arena = new Arena();
-        using var configNative = new HandleUse(config);
+        using var uses = new HandleUses(config);
         byte* jsonNative = null;
-        Check(Native.rfq_device_config_to_json(configNative.Pointer, &jsonNative));
+        Check(Native.rfq_device_config_to_json(uses.GetPointer(config), &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -413,9 +409,9 @@ public static unsafe class RfqApi
     public static string? HardwareConfigToJson(RfqHardwareConfig? config)
     {
         using var arena = new Arena();
-        using var configNative = new HandleUse(config);
+        using var uses = new HandleUses(config);
         byte* jsonNative = null;
-        Check(Native.rfq_hardware_config_to_json(configNative.Pointer, &jsonNative));
+        Check(Native.rfq_hardware_config_to_json(uses.GetPointer(config), &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -426,10 +422,10 @@ public static unsafe class RfqApi
     public static ulong[] NumbersGet(RfqNumbers? numbers)
     {
         using var arena = new Arena();
-        using var numbersNative = new HandleUse(numbers);
+        using var uses = new HandleUses(numbers);
         ulong* valuesNative = null;
         nuint lengthNative = 0;
-        Check(Native.rfq_numbers_get(numbersNative.Pointer, &valuesNative, &lengthNative));
+        Check(Native.rfq_numbers_get(uses.GetPointer(numbers), &valuesNative, &lengthNative));
         var valuesNativeRead = Arena.ReadArray(valuesNative, lengthNative);
         return valuesNativeRead;
     }
@@ -442,11 +438,11 @@ public static unsafe class RfqApi
     public static RfqOperation OperationConditional(RfqOperation? body, string?[] labels, uint @operator)
     {
         using var arena = new Arena();
-        using var bodyNative = new HandleUse(body);
+        using var uses = new HandleUses(body);
         var labelsNative = arena.Texts(labels);
         var labelCountNative = Arena.Length("label_count", labels.Length);
         nint operationNative = default;
-        Check(Native.rfq_operation_conditional(bodyNative.Pointer, labelsNative, labelCountNative, @operator, &operationNative));
+        Check(Native.rfq_operation_conditional(uses.GetPointer(body), labelsNative, labelCountNative, @operator, &operationNative));
         return new RfqOperation(operationNative);
     }
 
@@ -550,9 +546,9 @@ public static unsafe class RfqApi
     public static RfqOperation OperationLoop(RfqOperation? body, uint repetitions, uint strategy)
     {
         using var arena = new Arena();
-        using var bodyNative = new HandleUse(body);
+        using var uses = new HandleUses(body);
         nint operationNative = default;
-        Check(Native.rfq_operation_loop(bodyNative.Pointer, repetitions, strategy, &operationNative));
+        Check(Native.rfq_operation_loop(uses.GetPointer(body), repetitions, strategy, &operationNative));
         return new RfqOperation(operationNative);
     }
 
@@ -685,9 +681,9 @@ public static unsafe class RfqApi
     public static RfqOperation OperationSchedule(RfqSchedule? schedule)
     {
         using var arena = new Arena();
-        using var scheduleNative = new HandleUse(schedule);
+        using var uses = new HandleUses(schedule);
         nint operationNative = default;
-        Check(Native.rfq_operation_schedule(scheduleNative.Pointer, &operationNative));
+        Check(Native.rfq_operation_schedule(uses.GetPointer(schedule), &operationNative));
         return new RfqOperation(operationNative);
     }
 
@@ -788,9 +784,9 @@ public static unsafe class RfqApi
     public static RfqOperation OperationStepped(RfqOperation? operation, double step)
     {
         using var arena = new Arena();
-        using var operationNative = new HandleUse(operation);
+        using var uses = new HandleUses(operation);
         nint steppedNative = default;
-        Check(Native.rfq_operation_stepped(operationNative.Pointer, step, &steppedNative));
+        Check(Native.rfq_operation_stepped(uses.GetPointer(operation), step, &steppedNative));
         return new RfqOperation(steppedNative);
     }
 
@@ -939,9 +935,9 @@ public static unsafe class RfqApi
     public static RfqOutput OutputsGet(RfqOutputs? outputs, nuint index)
     {
         using var arena = new Arena();
-        using var outputsNative = new HandleUse(outputs);
+        using var uses = new HandleUses(outputs);
         RfqOutputNative outputNative = default;
-        Check(Native.rfq_outputs_get(outputsNative.Pointer, index, &outputNative));
+        Check(Native.rfq_outputs_get(uses.GetPointer(outputs), index, &outputNative));
         return RfqOutput.FromNative(outputNative);
     }
 
@@ -951,9 +947,9 @@ public static unsafe class RfqApi
     public static nuint OutputsGetCount(RfqOutputs? outputs)
     {
         using var arena = new Arena();
-        using var outputsNative = new HandleUse(outputs);
+        using var uses = new HandleUses(outputs);
         nuint countNative = default;
-        Check(Native.rfq_outputs_get_count(outputsNative.Pointer, &countNative));
+        Check(Native.rfq_outputs_get_count(uses.GetPointer(outputs), &countNative));
         return countNative;
     }
 
@@ -970,9 +966,9 @@ public static unsafe class RfqApi
     public static string? QasmInspect(string? qasm, RfqConversionOptions? options)
     {
         using var arena = new Arena();
-        using var optionsNative = new HandleUse(options);
+        using var uses = new HandleUses(options);
         byte* jsonNative = null;
-        Check(Native.rfq_qasm_inspect(arena.Text(qasm), optionsNative.Pointer, &jsonNative));
+        Check(Native.rfq_qasm_inspect(arena.Text(qasm), uses.GetPointer(options), &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -999,9 +995,8 @@ public static unsafe class RfqApi
     public static void QbloxArm(RfqQbloxCluster? cluster, RfqClusterInstructions? instructions)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        using var instructionsNative = new HandleUse(instructions);
-        Check(Native.rfq_qblox_arm(clusterNative.Pointer, instructionsNative.Pointer));
+        using var uses = new HandleUses(cluster, instructions);
+        Check(Native.rfq_qblox_arm(uses.GetPointer(cluster), uses.GetPointer(instructions)));
     }
 
     /// <summary>
@@ -1010,8 +1005,8 @@ public static unsafe class RfqApi
     public static void QbloxArmSequencer(RfqQbloxCluster? cluster, uint slot, uint sequencer)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_arm_sequencer(clusterNative.Pointer, slot, sequencer));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_arm_sequencer(uses.GetPointer(cluster), slot, sequencer));
     }
 
     /// <summary>
@@ -1020,8 +1015,8 @@ public static unsafe class RfqApi
     public static void QbloxCheckErrorQueue(RfqQbloxCluster? cluster)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_check_error_queue(clusterNative.Pointer));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_check_error_queue(uses.GetPointer(cluster)));
     }
 
     /// <summary>
@@ -1033,10 +1028,9 @@ public static unsafe class RfqApi
     public static RfqCompiledInstructions QbloxCompile(RfqTimedSchedule? schedule, RfqHardwareConfig? hardware)
     {
         using var arena = new Arena();
-        using var scheduleNative = new HandleUse(schedule);
-        using var hardwareNative = new HandleUse(hardware);
+        using var uses = new HandleUses(schedule, hardware);
         nint compiledNative = default;
-        Check(Native.rfq_qblox_compile(scheduleNative.Pointer, hardwareNative.Pointer, &compiledNative));
+        Check(Native.rfq_qblox_compile(uses.GetPointer(schedule), uses.GetPointer(hardware), &compiledNative));
         return new RfqCompiledInstructions(compiledNative);
     }
 
@@ -1060,8 +1054,8 @@ public static unsafe class RfqApi
     public static void QbloxDeleteAcquisitionData(RfqQbloxCluster? cluster, uint slot, uint sequencer)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_delete_acquisition_data(clusterNative.Pointer, slot, sequencer));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_delete_acquisition_data(uses.GetPointer(cluster), slot, sequencer));
     }
 
     /// <summary>
@@ -1071,9 +1065,9 @@ public static unsafe class RfqApi
     public static RfqChannels QbloxGetAcquisitionChannelMap(RfqQbloxCluster? cluster, uint slot, uint sequencer)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         nint channelsNative = default;
-        Check(Native.rfq_qblox_get_acquisition_channel_map(clusterNative.Pointer, slot, sequencer, &channelsNative));
+        Check(Native.rfq_qblox_get_acquisition_channel_map(uses.GetPointer(cluster), slot, sequencer, &channelsNative));
         return new RfqChannels(channelsNative);
     }
 
@@ -1085,9 +1079,9 @@ public static unsafe class RfqApi
     public static RfqAcquisitions QbloxGetAcquisitions(RfqQbloxCluster? cluster, uint slot, uint sequencer)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         nint acquisitionsNative = default;
-        Check(Native.rfq_qblox_get_acquisitions(clusterNative.Pointer, slot, sequencer, &acquisitionsNative));
+        Check(Native.rfq_qblox_get_acquisitions(uses.GetPointer(cluster), slot, sequencer, &acquisitionsNative));
         return new RfqAcquisitions(acquisitionsNative);
     }
 
@@ -1098,9 +1092,9 @@ public static unsafe class RfqApi
     public static RfqChannels QbloxGetChannelMap(RfqQbloxCluster? cluster, uint slot, uint sequencer)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         nint channelsNative = default;
-        Check(Native.rfq_qblox_get_channel_map(clusterNative.Pointer, slot, sequencer, &channelsNative));
+        Check(Native.rfq_qblox_get_channel_map(uses.GetPointer(cluster), slot, sequencer, &channelsNative));
         return new RfqChannels(channelsNative);
     }
 
@@ -1111,9 +1105,9 @@ public static unsafe class RfqApi
     public static RfqIdentity QbloxGetIdentity(RfqQbloxCluster? cluster)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         RfqIdentityNative identityNative = default;
-        Check(Native.rfq_qblox_get_identity(clusterNative.Pointer, &identityNative));
+        Check(Native.rfq_qblox_get_identity(uses.GetPointer(cluster), &identityNative));
         return RfqIdentity.FromNative(identityNative);
     }
 
@@ -1124,9 +1118,9 @@ public static unsafe class RfqApi
     public static string? QbloxGetIoChannelConfig(RfqQbloxCluster? cluster, uint slot, uint channel)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         byte* jsonNative = null;
-        Check(Native.rfq_qblox_get_io_channel_config(clusterNative.Pointer, slot, channel, &jsonNative));
+        Check(Native.rfq_qblox_get_io_channel_config(uses.GetPointer(cluster), slot, channel, &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -1138,9 +1132,9 @@ public static unsafe class RfqApi
     public static string? QbloxGetIoChannelScopeData(RfqQbloxCluster? cluster, uint slot, uint channel)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         byte* jsonNative = null;
-        Check(Native.rfq_qblox_get_io_channel_scope_data(clusterNative.Pointer, slot, channel, &jsonNative));
+        Check(Native.rfq_qblox_get_io_channel_scope_data(uses.GetPointer(cluster), slot, channel, &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -1151,9 +1145,9 @@ public static unsafe class RfqApi
     public static RfqModule QbloxGetModule(RfqQbloxCluster? cluster, nuint index)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         RfqModuleNative moduleNative = default;
-        Check(Native.rfq_qblox_get_module(clusterNative.Pointer, index, &moduleNative));
+        Check(Native.rfq_qblox_get_module(uses.GetPointer(cluster), index, &moduleNative));
         return RfqModule.FromNative(moduleNative);
     }
 
@@ -1163,9 +1157,9 @@ public static unsafe class RfqApi
     public static nuint QbloxGetModuleCount(RfqQbloxCluster? cluster)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         nuint countNative = default;
-        Check(Native.rfq_qblox_get_module_count(clusterNative.Pointer, &countNative));
+        Check(Native.rfq_qblox_get_module_count(uses.GetPointer(cluster), &countNative));
         return countNative;
     }
 
@@ -1176,9 +1170,9 @@ public static unsafe class RfqApi
     public static double QbloxGetModuleParameter(RfqQbloxCluster? cluster, uint slot, uint parameter, uint index)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         double valueNative = default;
-        Check(Native.rfq_qblox_get_module_parameter(clusterNative.Pointer, slot, parameter, index, &valueNative));
+        Check(Native.rfq_qblox_get_module_parameter(uses.GetPointer(cluster), slot, parameter, index, &valueNative));
         return valueNative;
     }
 
@@ -1190,10 +1184,9 @@ public static unsafe class RfqApi
     public static RfqResults QbloxGetResults(RfqQbloxCluster? cluster, RfqClusterInstructions? instructions)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        using var instructionsNative = new HandleUse(instructions);
+        using var uses = new HandleUses(cluster, instructions);
         nint resultsNative = default;
-        Check(Native.rfq_qblox_get_results(clusterNative.Pointer, instructionsNative.Pointer, &resultsNative));
+        Check(Native.rfq_qblox_get_results(uses.GetPointer(cluster), uses.GetPointer(instructions), &resultsNative));
         return new RfqResults(resultsNative);
     }
 
@@ -1205,9 +1198,9 @@ public static unsafe class RfqApi
     public static string? QbloxGetScopeConfig(RfqQbloxCluster? cluster, uint slot)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         byte* jsonNative = null;
-        Check(Native.rfq_qblox_get_scope_config(clusterNative.Pointer, slot, &jsonNative));
+        Check(Native.rfq_qblox_get_scope_config(uses.GetPointer(cluster), slot, &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -1218,9 +1211,9 @@ public static unsafe class RfqApi
     public static string? QbloxGetSequencerConfig(RfqQbloxCluster? cluster, uint slot, uint sequencer)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         byte* jsonNative = null;
-        Check(Native.rfq_qblox_get_sequencer_config(clusterNative.Pointer, slot, sequencer, &jsonNative));
+        Check(Native.rfq_qblox_get_sequencer_config(uses.GetPointer(cluster), slot, sequencer, &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -1232,9 +1225,9 @@ public static unsafe class RfqApi
     public static RfqSequencerReport QbloxGetSequencerStatus(RfqQbloxCluster? cluster, uint slot, uint sequencer)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         nint reportNative = default;
-        Check(Native.rfq_qblox_get_sequencer_status(clusterNative.Pointer, slot, sequencer, &reportNative));
+        Check(Native.rfq_qblox_get_sequencer_status(uses.GetPointer(cluster), slot, sequencer, &reportNative));
         return new RfqSequencerReport(reportNative);
     }
 
@@ -1270,9 +1263,8 @@ public static unsafe class RfqApi
     public static void QbloxPrepare(RfqQbloxCluster? cluster, RfqClusterInstructions? instructions)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        using var instructionsNative = new HandleUse(instructions);
-        Check(Native.rfq_qblox_prepare(clusterNative.Pointer, instructionsNative.Pointer));
+        using var uses = new HandleUses(cluster, instructions);
+        Check(Native.rfq_qblox_prepare(uses.GetPointer(cluster), uses.GetPointer(instructions)));
     }
 
     /// <summary>
@@ -1281,9 +1273,9 @@ public static unsafe class RfqApi
     public static void QbloxSetAcquisitionChannelMap(RfqQbloxCluster? cluster, uint slot, uint sequencer, RfqChannelMap? map)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         var mapNative = map is { } mapNativeGiven ? arena.Value(mapNativeGiven.ToNative(arena)) : null;
-        Check(Native.rfq_qblox_set_acquisition_channel_map(clusterNative.Pointer, slot, sequencer, mapNative));
+        Check(Native.rfq_qblox_set_acquisition_channel_map(uses.GetPointer(cluster), slot, sequencer, mapNative));
     }
 
     /// <summary>
@@ -1292,9 +1284,9 @@ public static unsafe class RfqApi
     public static void QbloxSetChannelMap(RfqQbloxCluster? cluster, uint slot, uint sequencer, RfqChannelMap? map)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         var mapNative = map is { } mapNativeGiven ? arena.Value(mapNativeGiven.ToNative(arena)) : null;
-        Check(Native.rfq_qblox_set_channel_map(clusterNative.Pointer, slot, sequencer, mapNative));
+        Check(Native.rfq_qblox_set_channel_map(uses.GetPointer(cluster), slot, sequencer, mapNative));
     }
 
     /// <summary>
@@ -1304,8 +1296,8 @@ public static unsafe class RfqApi
     public static void QbloxSetModuleParameter(RfqQbloxCluster? cluster, uint slot, uint parameter, uint index, double value)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_set_module_parameter(clusterNative.Pointer, slot, parameter, index, value));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_set_module_parameter(uses.GetPointer(cluster), slot, parameter, index, value));
     }
 
     /// <summary>
@@ -1314,8 +1306,8 @@ public static unsafe class RfqApi
     public static void QbloxSetReferenceSource(RfqQbloxCluster? cluster, bool isInternal)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_set_reference_source(clusterNative.Pointer, (byte)(isInternal ? 1 : 0)));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_set_reference_source(uses.GetPointer(cluster), (byte)(isInternal ? 1 : 0)));
     }
 
     /// <summary>
@@ -1325,9 +1317,8 @@ public static unsafe class RfqApi
     public static void QbloxStart(RfqQbloxCluster? cluster, RfqClusterInstructions? instructions)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        using var instructionsNative = new HandleUse(instructions);
-        Check(Native.rfq_qblox_start(clusterNative.Pointer, instructionsNative.Pointer));
+        using var uses = new HandleUses(cluster, instructions);
+        Check(Native.rfq_qblox_start(uses.GetPointer(cluster), uses.GetPointer(instructions)));
     }
 
     /// <summary>
@@ -1336,8 +1327,8 @@ public static unsafe class RfqApi
     public static void QbloxStartAllSequencers(RfqQbloxCluster? cluster)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_start_all_sequencers(clusterNative.Pointer));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_start_all_sequencers(uses.GetPointer(cluster)));
     }
 
     /// <summary>
@@ -1346,8 +1337,8 @@ public static unsafe class RfqApi
     public static void QbloxStartSequencer(RfqQbloxCluster? cluster, uint slot, uint sequencer)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_start_sequencer(clusterNative.Pointer, slot, sequencer));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_start_sequencer(uses.GetPointer(cluster), slot, sequencer));
     }
 
     /// <summary>
@@ -1356,8 +1347,8 @@ public static unsafe class RfqApi
     public static void QbloxStopAllSequencers(RfqQbloxCluster? cluster)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_stop_all_sequencers(clusterNative.Pointer));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_stop_all_sequencers(uses.GetPointer(cluster)));
     }
 
     /// <summary>
@@ -1366,8 +1357,8 @@ public static unsafe class RfqApi
     public static void QbloxStopSequencer(RfqQbloxCluster? cluster, uint slot, uint sequencer)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_stop_sequencer(clusterNative.Pointer, slot, sequencer));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_stop_sequencer(uses.GetPointer(cluster), slot, sequencer));
     }
 
     /// <summary>
@@ -1377,8 +1368,8 @@ public static unsafe class RfqApi
     public static void QbloxStoreScopeAcquisition(RfqQbloxCluster? cluster, uint slot, uint sequencer, string? name)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_store_scope_acquisition(clusterNative.Pointer, slot, sequencer, arena.Text(name)));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_store_scope_acquisition(uses.GetPointer(cluster), slot, sequencer, arena.Text(name)));
     }
 
     /// <summary>
@@ -1389,8 +1380,8 @@ public static unsafe class RfqApi
     public static void QbloxUpdateIoChannelConfig(RfqQbloxCluster? cluster, uint slot, uint channel, string? changesJson)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_update_io_channel_config(clusterNative.Pointer, slot, channel, arena.Text(changesJson)));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_update_io_channel_config(uses.GetPointer(cluster), slot, channel, arena.Text(changesJson)));
     }
 
     /// <summary>
@@ -1400,8 +1391,8 @@ public static unsafe class RfqApi
     public static void QbloxUpdateScopeConfig(RfqQbloxCluster? cluster, uint slot, string? changesJson)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_update_scope_config(clusterNative.Pointer, slot, arena.Text(changesJson)));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_update_scope_config(uses.GetPointer(cluster), slot, arena.Text(changesJson)));
     }
 
     /// <summary>
@@ -1414,8 +1405,8 @@ public static unsafe class RfqApi
     public static void QbloxUpdateSequencerConfig(RfqQbloxCluster? cluster, uint slot, uint sequencer, string? changesJson)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        Check(Native.rfq_qblox_update_sequencer_config(clusterNative.Pointer, slot, sequencer, arena.Text(changesJson)));
+        using var uses = new HandleUses(cluster);
+        Check(Native.rfq_qblox_update_sequencer_config(uses.GetPointer(cluster), slot, sequencer, arena.Text(changesJson)));
     }
 
     /// <summary>
@@ -1424,9 +1415,8 @@ public static unsafe class RfqApi
     public static void QbloxUploadSequence(RfqQbloxCluster? cluster, uint slot, uint sequencer, RfqSequence? sequence)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        using var sequenceNative = new HandleUse(sequence);
-        Check(Native.rfq_qblox_upload_sequence(clusterNative.Pointer, slot, sequencer, sequenceNative.Pointer));
+        using var uses = new HandleUses(cluster, sequence);
+        Check(Native.rfq_qblox_upload_sequence(uses.GetPointer(cluster), slot, sequencer, uses.GetPointer(sequence)));
     }
 
     /// <summary>
@@ -1437,9 +1427,8 @@ public static unsafe class RfqApi
     public static void QbloxWaitDone(RfqQbloxCluster? cluster, RfqClusterInstructions? instructions, uint timeoutMs)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
-        using var instructionsNative = new HandleUse(instructions);
-        Check(Native.rfq_qblox_wait_done(clusterNative.Pointer, instructionsNative.Pointer, timeoutMs));
+        using var uses = new HandleUses(cluster, instructions);
+        Check(Native.rfq_qblox_wait_done(uses.GetPointer(cluster), uses.GetPointer(instructions), timeoutMs));
     }
 
     /// <summary>
@@ -1450,9 +1439,9 @@ public static unsafe class RfqApi
     public static RfqSequencerReport QbloxWaitForSequencer(RfqQbloxCluster? cluster, uint slot, uint sequencer, uint timeoutMs)
     {
         using var arena = new Arena();
-        using var clusterNative = new HandleUse(cluster);
+        using var uses = new HandleUses(cluster);
         nint reportNative = default;
-        Check(Native.rfq_qblox_wait_for_sequencer(clusterNative.Pointer, slot, sequencer, timeoutMs, &reportNative));
+        Check(Native.rfq_qblox_wait_for_sequencer(uses.GetPointer(cluster), slot, sequencer, timeoutMs, &reportNative));
         return new RfqSequencerReport(reportNative);
     }
 
@@ -1463,9 +1452,9 @@ public static unsafe class RfqApi
     public static bool RampControlIsRamping(RfqRampControl? control)
     {
         using var arena = new Arena();
-        using var controlNative = new HandleUse(control);
+        using var uses = new HandleUses(control);
         byte isRampingNative = default;
-        Check(Native.rfq_ramp_control_is_ramping(controlNative.Pointer, &isRampingNative));
+        Check(Native.rfq_ramp_control_is_ramping(uses.GetPointer(control), &isRampingNative));
         return isRampingNative != 0;
     }
 
@@ -1477,8 +1466,8 @@ public static unsafe class RfqApi
     public static void RampControlStop(RfqRampControl? control)
     {
         using var arena = new Arena();
-        using var controlNative = new HandleUse(control);
-        Check(Native.rfq_ramp_control_stop(controlNative.Pointer));
+        using var uses = new HandleUses(control);
+        Check(Native.rfq_ramp_control_stop(uses.GetPointer(control)));
     }
 
     /// <summary>
@@ -1488,9 +1477,9 @@ public static unsafe class RfqApi
     public static RfqAcquisitionResult ResultsGet(RfqResults? results, nuint index)
     {
         using var arena = new Arena();
-        using var resultsNative = new HandleUse(results);
+        using var uses = new HandleUses(results);
         RfqAcquisitionResultNative resultNative = default;
-        Check(Native.rfq_results_get(resultsNative.Pointer, index, &resultNative));
+        Check(Native.rfq_results_get(uses.GetPointer(results), index, &resultNative));
         return RfqAcquisitionResult.FromNative(resultNative);
     }
 
@@ -1500,9 +1489,9 @@ public static unsafe class RfqApi
     public static nuint ResultsGetCount(RfqResults? results)
     {
         using var arena = new Arena();
-        using var resultsNative = new HandleUse(results);
+        using var uses = new HandleUses(results);
         nuint countNative = default;
-        Check(Native.rfq_results_get_count(resultsNative.Pointer, &countNative));
+        Check(Native.rfq_results_get_count(uses.GetPointer(results), &countNative));
         return countNative;
     }
 
@@ -1515,8 +1504,7 @@ public static unsafe class RfqApi
     public static void ScheduleBuilderAdd(RfqScheduleBuilder? builder, RfqOperation? operation, RfqPlacement? placement, RfqTimingConstraint[] constraints)
     {
         using var arena = new Arena();
-        using var builderNative = new HandleUse(builder);
-        using var operationNative = new HandleUse(operation);
+        using var uses = new HandleUses(builder, operation);
         var placementNative = placement is { } placementNativeGiven ? arena.Value(placementNativeGiven.ToNative(arena)) : null;
         var constraintsNative = arena.Allocate<RfqTimingConstraintNative>(constraints.Length);
         for (var i = 0; i < constraints.Length; i++)
@@ -1524,7 +1512,7 @@ public static unsafe class RfqApi
             constraintsNative[i] = constraints[i].ToNative(arena);
         }
         var constraintCountNative = Arena.Length("constraint_count", constraints.Length);
-        Check(Native.rfq_schedule_builder_add(builderNative.Pointer, operationNative.Pointer, placementNative, constraintsNative, constraintCountNative));
+        Check(Native.rfq_schedule_builder_add(uses.GetPointer(builder), uses.GetPointer(operation), placementNative, constraintsNative, constraintCountNative));
     }
 
     /// <summary>
@@ -1536,9 +1524,9 @@ public static unsafe class RfqApi
     public static RfqSchedule ScheduleBuilderBuild(RfqScheduleBuilder? builder)
     {
         using var arena = new Arena();
-        using var builderNative = new HandleUse(builder);
+        using var uses = new HandleUses(builder);
         nint scheduleNative = default;
-        Check(Native.rfq_schedule_builder_build(builderNative.Pointer, &scheduleNative));
+        Check(Native.rfq_schedule_builder_build(uses.GetPointer(builder), &scheduleNative));
         return new RfqSchedule(scheduleNative);
     }
 
@@ -1563,8 +1551,8 @@ public static unsafe class RfqApi
     public static void ScheduleBuilderSetClock(RfqScheduleBuilder? builder, string? clock, double frequency)
     {
         using var arena = new Arena();
-        using var builderNative = new HandleUse(builder);
-        Check(Native.rfq_schedule_builder_set_clock(builderNative.Pointer, arena.Text(clock), frequency));
+        using var uses = new HandleUses(builder);
+        Check(Native.rfq_schedule_builder_set_clock(uses.GetPointer(builder), arena.Text(clock), frequency));
     }
 
     /// <summary>
@@ -1574,8 +1562,8 @@ public static unsafe class RfqApi
     public static void ScheduleBuilderSetDuration(RfqScheduleBuilder? builder, double duration)
     {
         using var arena = new Arena();
-        using var builderNative = new HandleUse(builder);
-        Check(Native.rfq_schedule_builder_set_duration(builderNative.Pointer, duration));
+        using var uses = new HandleUses(builder);
+        Check(Native.rfq_schedule_builder_set_duration(uses.GetPointer(builder), duration));
     }
 
     /// <summary>
@@ -1596,9 +1584,9 @@ public static unsafe class RfqApi
     public static string? ScheduleToJson(RfqSchedule? schedule)
     {
         using var arena = new Arena();
-        using var scheduleNative = new HandleUse(schedule);
+        using var uses = new HandleUses(schedule);
         byte* jsonNative = null;
-        Check(Native.rfq_schedule_to_json(scheduleNative.Pointer, &jsonNative));
+        Check(Native.rfq_schedule_to_json(uses.GetPointer(schedule), &jsonNative));
         return TakeText(jsonNative);
     }
 
@@ -1644,9 +1632,9 @@ public static unsafe class RfqApi
     public static RfqSequencerStatus SequencerReportGet(RfqSequencerReport? report)
     {
         using var arena = new Arena();
-        using var reportNative = new HandleUse(report);
+        using var uses = new HandleUses(report);
         RfqSequencerStatusNative statusNative = default;
-        Check(Native.rfq_sequencer_report_get(reportNative.Pointer, &statusNative));
+        Check(Native.rfq_sequencer_report_get(uses.GetPointer(report), &statusNative));
         return RfqSequencerStatus.FromNative(statusNative);
     }
 
@@ -1657,8 +1645,8 @@ public static unsafe class RfqApi
     public static void SpiRackAddSpiModule(RfqSpiRack? rack, byte address, RfqSpiModuleType moduleType)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
-        Check(Native.rfq_spi_rack_add_spi_module(rackNative.Pointer, address, (int)Arena.Checked(moduleType)));
+        using var uses = new HandleUses(rack);
+        Check(Native.rfq_spi_rack_add_spi_module(uses.GetPointer(rack), address, (int)Arena.Checked(moduleType)));
     }
 
     /// <summary>
@@ -1667,8 +1655,8 @@ public static unsafe class RfqApi
     public static void SpiRackClearRamp(RfqSpiRack? rack, byte module, byte dac)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
-        Check(Native.rfq_spi_rack_clear_ramp(rackNative.Pointer, module, dac));
+        using var uses = new HandleUses(rack);
+        Check(Native.rfq_spi_rack_clear_ramp(uses.GetPointer(rack), module, dac));
     }
 
     /// <summary>
@@ -1694,10 +1682,10 @@ public static unsafe class RfqApi
     public static RfqSpiRackGetBatteryVoltagesResult SpiRackGetBatteryVoltages(RfqSpiRack? rack)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         double positiveNative = default;
         double negativeNative = default;
-        Check(Native.rfq_spi_rack_get_battery_voltages(rackNative.Pointer, &positiveNative, &negativeNative));
+        Check(Native.rfq_spi_rack_get_battery_voltages(uses.GetPointer(rack), &positiveNative, &negativeNative));
         return new RfqSpiRackGetBatteryVoltagesResult(positiveNative, negativeNative);
     }
 
@@ -1707,9 +1695,9 @@ public static unsafe class RfqApi
     public static double SpiRackGetCurrent(RfqSpiRack? rack, byte module, byte dac)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         double currentNative = default;
-        Check(Native.rfq_spi_rack_get_current(rackNative.Pointer, module, dac, &currentNative));
+        Check(Native.rfq_spi_rack_get_current(uses.GetPointer(rack), module, dac, &currentNative));
         return currentNative;
     }
 
@@ -1720,9 +1708,9 @@ public static unsafe class RfqApi
     public static string? SpiRackGetFirmwareVersion(RfqSpiRack? rack)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         byte* textNative = null;
-        Check(Native.rfq_spi_rack_get_firmware_version(rackNative.Pointer, &textNative));
+        Check(Native.rfq_spi_rack_get_firmware_version(uses.GetPointer(rack), &textNative));
         return TakeText(textNative);
     }
 
@@ -1732,9 +1720,9 @@ public static unsafe class RfqApi
     public static RfqSpiModules SpiRackGetModules(RfqSpiRack? rack)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         RfqSpiModulesNative modulesNative = default;
-        Check(Native.rfq_spi_rack_get_modules(rackNative.Pointer, &modulesNative));
+        Check(Native.rfq_spi_rack_get_modules(uses.GetPointer(rack), &modulesNative));
         return RfqSpiModules.FromNative(modulesNative);
     }
 
@@ -1744,10 +1732,10 @@ public static unsafe class RfqApi
     public static RfqSpiRackGetRampResult SpiRackGetRamp(RfqSpiRack? rack, byte module, byte dac)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         double rateNative = default;
         double maxStepNative = default;
-        Check(Native.rfq_spi_rack_get_ramp(rackNative.Pointer, module, dac, &rateNative, &maxStepNative));
+        Check(Native.rfq_spi_rack_get_ramp(uses.GetPointer(rack), module, dac, &rateNative, &maxStepNative));
         return new RfqSpiRackGetRampResult(rateNative, maxStepNative);
     }
 
@@ -1761,9 +1749,9 @@ public static unsafe class RfqApi
     public static RfqRampControl SpiRackGetRampControl(RfqSpiRack? rack)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         nint controlNative = default;
-        Check(Native.rfq_spi_rack_get_ramp_control(rackNative.Pointer, &controlNative));
+        Check(Native.rfq_spi_rack_get_ramp_control(uses.GetPointer(rack), &controlNative));
         return new RfqRampControl(controlNative);
     }
 
@@ -1773,9 +1761,9 @@ public static unsafe class RfqApi
     public static RfqSpan SpiRackGetSpan(RfqSpiRack? rack, byte module, byte dac)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         int spanNative = default;
-        Check(Native.rfq_spi_rack_get_span(rackNative.Pointer, module, dac, &spanNative));
+        Check(Native.rfq_spi_rack_get_span(uses.GetPointer(rack), module, dac, &spanNative));
         return (RfqSpan)spanNative;
     }
 
@@ -1785,9 +1773,9 @@ public static unsafe class RfqApi
     public static double SpiRackGetStepsize(RfqSpiRack? rack, byte module, byte dac)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         double stepsizeNative = default;
-        Check(Native.rfq_spi_rack_get_stepsize(rackNative.Pointer, module, dac, &stepsizeNative));
+        Check(Native.rfq_spi_rack_get_stepsize(uses.GetPointer(rack), module, dac, &stepsizeNative));
         return stepsizeNative;
     }
 
@@ -1797,9 +1785,9 @@ public static unsafe class RfqApi
     public static double SpiRackGetTemperature(RfqSpiRack? rack)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         double temperatureNative = default;
-        Check(Native.rfq_spi_rack_get_temperature(rackNative.Pointer, &temperatureNative));
+        Check(Native.rfq_spi_rack_get_temperature(uses.GetPointer(rack), &temperatureNative));
         return temperatureNative;
     }
 
@@ -1809,9 +1797,9 @@ public static unsafe class RfqApi
     public static double SpiRackGetVoltage(RfqSpiRack? rack, byte module, byte dac)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
+        using var uses = new HandleUses(rack);
         double voltageNative = default;
-        Check(Native.rfq_spi_rack_get_voltage(rackNative.Pointer, module, dac, &voltageNative));
+        Check(Native.rfq_spi_rack_get_voltage(uses.GetPointer(rack), module, dac, &voltageNative));
         return voltageNative;
     }
 
@@ -1823,8 +1811,8 @@ public static unsafe class RfqApi
     public static void SpiRackSetCurrent(RfqSpiRack? rack, byte module, byte dac, double current)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
-        Check(Native.rfq_spi_rack_set_current(rackNative.Pointer, module, dac, current));
+        using var uses = new HandleUses(rack);
+        Check(Native.rfq_spi_rack_set_current(uses.GetPointer(rack), module, dac, current));
     }
 
     /// <summary>
@@ -1833,8 +1821,8 @@ public static unsafe class RfqApi
     public static void SpiRackSetDacsZero(RfqSpiRack? rack)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
-        Check(Native.rfq_spi_rack_set_dacs_zero(rackNative.Pointer));
+        using var uses = new HandleUses(rack);
+        Check(Native.rfq_spi_rack_set_dacs_zero(uses.GetPointer(rack)));
     }
 
     /// <summary>
@@ -1845,8 +1833,8 @@ public static unsafe class RfqApi
     public static void SpiRackSetRamp(RfqSpiRack? rack, byte module, byte dac, double rate, double maxStep)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
-        Check(Native.rfq_spi_rack_set_ramp(rackNative.Pointer, module, dac, rate, maxStep));
+        using var uses = new HandleUses(rack);
+        Check(Native.rfq_spi_rack_set_ramp(uses.GetPointer(rack), module, dac, rate, maxStep));
     }
 
     /// <summary>
@@ -1856,8 +1844,8 @@ public static unsafe class RfqApi
     public static void SpiRackSetSpan(RfqSpiRack? rack, byte module, byte dac, RfqSpan span)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
-        Check(Native.rfq_spi_rack_set_span(rackNative.Pointer, module, dac, (int)Arena.Checked(span)));
+        using var uses = new HandleUses(rack);
+        Check(Native.rfq_spi_rack_set_span(uses.GetPointer(rack), module, dac, (int)Arena.Checked(span)));
     }
 
     /// <summary>
@@ -1867,8 +1855,8 @@ public static unsafe class RfqApi
     public static void SpiRackSetVoltage(RfqSpiRack? rack, byte module, byte dac, double voltage)
     {
         using var arena = new Arena();
-        using var rackNative = new HandleUse(rack);
-        Check(Native.rfq_spi_rack_set_voltage(rackNative.Pointer, module, dac, voltage));
+        using var uses = new HandleUses(rack);
+        Check(Native.rfq_spi_rack_set_voltage(uses.GetPointer(rack), module, dac, voltage));
     }
 
     /// <summary>
@@ -1888,9 +1876,9 @@ public static unsafe class RfqApi
     public static string? TimedScheduleToJson(RfqTimedSchedule? schedule)
     {
         using var arena = new Arena();
-        using var scheduleNative = new HandleUse(schedule);
+        using var uses = new HandleUses(schedule);
         byte* jsonNative = null;
-        Check(Native.rfq_timed_schedule_to_json(scheduleNative.Pointer, &jsonNative));
+        Check(Native.rfq_timed_schedule_to_json(uses.GetPointer(schedule), &jsonNative));
         return TakeText(jsonNative);
     }
 

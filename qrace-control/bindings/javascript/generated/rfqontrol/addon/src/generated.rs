@@ -21,7 +21,7 @@
 use std::any::Any;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 
 use napi::bindgen_prelude::{AsyncTask, BigInt, ToNapiValue, TypeName};
@@ -38,6 +38,9 @@ const ERROR_MARK: &str = "rfqontrol-error:";
 /// The largest whole number below which JavaScript's numbers hold every whole number.
 const MOST_WHOLE_NUMBER: f64 = 9_007_199_254_740_991.0;
 
+/// The number of the handle made last.
+static LAST_NUMBER: AtomicU64 = AtomicU64::new(0);
+
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
 
@@ -47,6 +50,9 @@ pub struct Handle {
     /// Null once freed. Whoever holds the lock is the one call that uses the handle.
     pointer: Mutex<*mut c_void>,
     is_closed: AtomicBool,
+    /// What a call that takes several handles orders them by to wait for each: see `Holds`.
+    /// No two handles have one number, and it never changes.
+    number: u64,
     free: Free,
     type_name: &'static str,
 }
@@ -101,35 +107,11 @@ impl Drop for Held<'_> {
     }
 }
 
-/// The handles a call holds, so that none is freed or used by another call under it.
-#[derive(Default)]
-struct Holds<'a> {
-    held: Vec<Held<'a>>,
-}
-
-impl<'a> Holds<'a> {
-    /// The pointer of a handle, held until this drops; null for no handle. A call off the
-    /// event loop waits for a handle in use, and one on it is refused.
-    fn hold(
-        &mut self,
-        handle: &'a Option<Arc<Handle>>,
-        type_name: &str,
-        is_waiting: bool,
-    ) -> Result<*mut c_void> {
-        let Some(handle) = handle else {
-            return Ok(ptr::null_mut());
-        };
-        let handle: &Handle = handle;
-        if handle.type_name != type_name {
-            let message = format!("a {} was passed for a {type_name}", handle.type_name);
-            return Err(get_usage_error(message));
-        }
-        // A handle passed twice to one call is held once.
-        for earlier in &self.held {
-            if ptr::eq(earlier.handle, handle) {
-                return Ok(*earlier.pointer);
-            }
-        }
+impl<'a> Held<'a> {
+    /// Takes the handle for one call. A call off the event loop waits for a handle in use, and
+    /// one on it is refused.
+    fn new(handle: &'a Handle, is_waiting: bool) -> Result<Self> {
+        let type_name = handle.type_name;
         if handle.is_closed.load(Ordering::SeqCst) {
             return Err(get_usage_error(format!("the {type_name} is closed")));
         }
@@ -152,9 +134,54 @@ impl<'a> Holds<'a> {
         if held.pointer.is_null() || handle.is_closed.load(Ordering::SeqCst) {
             return Err(get_usage_error(format!("the {type_name} is closed")));
         }
-        let address = *held.pointer;
-        self.held.push(held);
-        Ok(address)
+        Ok(held)
+    }
+}
+
+/// The handles a call holds, so that none is freed or used by another call under it.
+struct Holds<'a> {
+    held: Vec<Held<'a>>,
+}
+
+impl<'a> Holds<'a> {
+    /// Holds every handle given, each with the name of the type it must be, until this drops;
+    /// or none if one is refused, as those held by then drop.
+    ///
+    /// They are taken in the order of their numbers, whatever the order they are given in: two
+    /// calls that took the same two handles in opposite orders would wait for each other
+    /// without end.
+    fn new(given: &[(&'a Option<Arc<Handle>>, &str)], is_waiting: bool) -> Result<Self> {
+        let mut handles: Vec<&'a Handle> = Vec::new();
+        for (handle, type_name) in given {
+            let Some(handle) = handle else {
+                continue;
+            };
+            if handle.type_name != *type_name {
+                let message = format!("a {} was passed for a {type_name}", handle.type_name);
+                return Err(get_usage_error(message));
+            }
+            handles.push(handle);
+        }
+        handles.sort_by_key(|handle| handle.number);
+        // A handle passed twice to one call is held once: its lock cannot be taken again.
+        handles.dedup_by_key(|handle| handle.number);
+        let mut holds = Holds { held: Vec::new() };
+        for handle in handles {
+            holds.held.push(Held::new(handle, is_waiting)?);
+        }
+        Ok(holds)
+    }
+
+    /// The pointer of a handle this holds; null for no handle.
+    fn get_pointer(&self, handle: &Option<Arc<Handle>>) -> *mut c_void {
+        if let Some(handle) = handle {
+            for held in &self.held {
+                if held.handle.number == handle.number {
+                    return *held.pointer;
+                }
+            }
+        }
+        ptr::null_mut()
     }
 }
 
@@ -181,6 +208,7 @@ fn make_handle(pointer: *mut c_void, free: Free, type_name: &'static str) -> Nat
     let handle = Handle {
         pointer: Mutex::new(pointer),
         is_closed: AtomicBool::new(false),
+        number: LAST_NUMBER.fetch_add(1, Ordering::SeqCst) + 1,
         free,
         type_name,
     };
@@ -1688,8 +1716,8 @@ pub fn rfq_acquisitions_get(acquisitions: Option<&NativeHandle>, index: f64) -> 
 }
 
 fn call_rfq_acquisitions_get(acquisitions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqAcquisition> {
-    let holds = &mut Holds::default();
-    let acquisitions_native = holds.hold(&acquisitions, "RfqAcquisitions", is_waiting)?;
+    let holds = Holds::new(&[(&acquisitions, "RfqAcquisitions")], is_waiting)?;
+    let acquisitions_native = holds.get_pointer(&acquisitions);
     let index_native = to_usize("index", index)?;
     let mut acquisition_native: RfqAcquisitionNative = RfqAcquisitionNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -1707,8 +1735,8 @@ pub fn rfq_acquisitions_get_count(acquisitions: Option<&NativeHandle>) -> Result
 }
 
 fn call_rfq_acquisitions_get_count(acquisitions: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let acquisitions_native = holds.hold(&acquisitions, "RfqAcquisitions", is_waiting)?;
+    let holds = Holds::new(&[(&acquisitions, "RfqAcquisitions")], is_waiting)?;
+    let acquisitions_native = holds.get_pointer(&acquisitions);
     let mut count_native: usize = 0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_acquisitions_get_count(acquisitions_native, &mut count_native) };
@@ -1724,8 +1752,8 @@ pub fn rfq_channels_get(channels: Option<&NativeHandle>) -> Result<RfqChannelMap
 }
 
 fn call_rfq_channels_get(channels: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqChannelMap> {
-    let holds = &mut Holds::default();
-    let channels_native = holds.hold(&channels, "RfqChannels", is_waiting)?;
+    let holds = Holds::new(&[(&channels, "RfqChannels")], is_waiting)?;
+    let channels_native = holds.get_pointer(&channels);
     let mut map_native: RfqChannelMapNative = RfqChannelMapNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_channels_get(channels_native, &mut map_native) };
@@ -1759,8 +1787,8 @@ pub fn rfq_cluster_instructions_to_json(instructions: Option<&NativeHandle>) -> 
 }
 
 fn call_rfq_cluster_instructions_to_json(instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let instructions_native = holds.hold(&instructions, "RfqClusterInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&instructions, "RfqClusterInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_cluster_instructions_to_json(instructions_native, &mut json_native) };
@@ -1780,12 +1808,12 @@ pub fn rfq_compile(qasm: Option<String>, device: Option<&NativeHandle>, hardware
 
 fn call_rfq_compile(qasm: Option<String>, device: Option<Arc<Handle>>, hardware: Option<Arc<Handle>>, repetitions: f64, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
+    let holds = Holds::new(&[(&device, "RfqDeviceConfig"), (&hardware, "RfqHardwareConfig"), (&options, "RfqConversionOptions")], is_waiting)?;
     let qasm_native = arena.text(&qasm)?;
-    let device_native = holds.hold(&device, "RfqDeviceConfig", is_waiting)?;
-    let hardware_native = holds.hold(&hardware, "RfqHardwareConfig", is_waiting)?;
+    let device_native = holds.get_pointer(&device);
+    let hardware_native = holds.get_pointer(&hardware);
     let repetitions_native = to_u32("repetitions", repetitions)?;
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let mut compiled_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compile(qasm_native, device_native, hardware_native, repetitions_native, options_native, &mut compiled_native) };
@@ -1802,9 +1830,9 @@ pub fn rfq_compile_to_device(schedule: Option<&NativeHandle>, device: Option<&Na
 }
 
 fn call_rfq_compile_to_device(schedule: Option<Arc<Handle>>, device: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let schedule_native = holds.hold(&schedule, "RfqSchedule", is_waiting)?;
-    let device_native = holds.hold(&device, "RfqDeviceConfig", is_waiting)?;
+    let holds = Holds::new(&[(&schedule, "RfqSchedule"), (&device, "RfqDeviceConfig")], is_waiting)?;
+    let schedule_native = holds.get_pointer(&schedule);
+    let device_native = holds.get_pointer(&device);
     let mut timed_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compile_to_device(schedule_native, device_native, &mut timed_native) };
@@ -1821,8 +1849,8 @@ pub fn rfq_compiled_instructions_get_cluster(compiled: Option<&NativeHandle>, na
 
 fn call_rfq_compiled_instructions_get_cluster(compiled: Option<Arc<Handle>>, name: Option<String>, is_waiting: bool) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&compiled, "RfqCompiledInstructions")], is_waiting)?;
+    let compiled_native = holds.get_pointer(&compiled);
     let name_native = arena.text(&name)?;
     let mut instructions_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -1847,8 +1875,8 @@ pub fn rfq_compiled_instructions_get_generic(compiled: Option<&NativeHandle>, in
 }
 
 fn call_rfq_compiled_instructions_get_generic(compiled: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqCompiledInstructionsGetGenericResult> {
-    let holds = &mut Holds::default();
-    let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&compiled, "RfqCompiledInstructions")], is_waiting)?;
+    let compiled_native = holds.get_pointer(&compiled);
     let index_native = to_usize("index", index)?;
     let mut name_native: *const c_char = ptr::null();
     let mut value_native: f64 = 0.0;
@@ -1871,8 +1899,8 @@ pub fn rfq_compiled_instructions_get_generic_count(compiled: Option<&NativeHandl
 }
 
 fn call_rfq_compiled_instructions_get_generic_count(compiled: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&compiled, "RfqCompiledInstructions")], is_waiting)?;
+    let compiled_native = holds.get_pointer(&compiled);
     let mut count_native: usize = 0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compiled_instructions_get_generic_count(compiled_native, &mut count_native) };
@@ -1888,8 +1916,8 @@ pub fn rfq_compiled_instructions_get_name(compiled: Option<&NativeHandle>, index
 }
 
 fn call_rfq_compiled_instructions_get_name(compiled: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&compiled, "RfqCompiledInstructions")], is_waiting)?;
+    let compiled_native = holds.get_pointer(&compiled);
     let index_native = to_usize("index", index)?;
     let mut name_native: *const c_char = ptr::null();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -1907,8 +1935,8 @@ pub fn rfq_compiled_instructions_get_name_count(compiled: Option<&NativeHandle>)
 }
 
 fn call_rfq_compiled_instructions_get_name_count(compiled: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&compiled, "RfqCompiledInstructions")], is_waiting)?;
+    let compiled_native = holds.get_pointer(&compiled);
     let mut count_native: usize = 0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compiled_instructions_get_name_count(compiled_native, &mut count_native) };
@@ -1924,8 +1952,8 @@ pub fn rfq_compiled_instructions_to_json(compiled: Option<&NativeHandle>) -> Res
 }
 
 fn call_rfq_compiled_instructions_to_json(compiled: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let compiled_native = holds.hold(&compiled, "RfqCompiledInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&compiled, "RfqCompiledInstructions")], is_waiting)?;
+    let compiled_native = holds.get_pointer(&compiled);
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compiled_instructions_to_json(compiled_native, &mut json_native) };
@@ -1943,9 +1971,9 @@ pub fn rfq_compute_outputs(qasm: Option<String>, options: Option<&NativeHandle>,
 
 fn call_rfq_compute_outputs(qasm: Option<String>, options: Option<Arc<Handle>>, results: Vec<RfqAcquisitionResult>, repetitions: f64, is_waiting: bool) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
     let qasm_native = arena.text(&qasm)?;
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let mut results_native = Vec::new();
     for item in &results {
         results_native.push(item.to_native(arena)?);
@@ -1969,8 +1997,8 @@ pub fn rfq_conversion_options_add_bools(options: Option<&NativeHandle>, name: Op
 
 fn call_rfq_conversion_options_add_bools(options: Option<Arc<Handle>>, name: Option<String>, values: Vec<bool>, dimensions: Vec<f64>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let name_native = arena.text(&name)?;
     let mut values_native = Vec::new();
     for item in &values {
@@ -1998,8 +2026,8 @@ pub fn rfq_conversion_options_add_floats(options: Option<&NativeHandle>, name: O
 
 fn call_rfq_conversion_options_add_floats(options: Option<Arc<Handle>>, name: Option<String>, values: Vec<f64>, dimensions: Vec<f64>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let name_native = arena.text(&name)?;
     let mut values_native = Vec::new();
     for item in &values {
@@ -2027,8 +2055,8 @@ pub fn rfq_conversion_options_add_include(options: Option<&NativeHandle>, name: 
 
 fn call_rfq_conversion_options_add_include(options: Option<Arc<Handle>>, name: Option<String>, text: Option<String>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let name_native = arena.text(&name)?;
     let text_native = arena.text(&text)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -2045,8 +2073,8 @@ pub fn rfq_conversion_options_add_integers(options: Option<&NativeHandle>, name:
 
 fn call_rfq_conversion_options_add_integers(options: Option<Arc<Handle>>, name: Option<String>, values: Vec<BigInt>, dimensions: Vec<f64>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let name_native = arena.text(&name)?;
     let mut values_native = Vec::new();
     for item in &values {
@@ -2088,9 +2116,9 @@ pub fn rfq_conversion_options_set_device(options: Option<&NativeHandle>, device:
 }
 
 fn call_rfq_conversion_options_set_device(options: Option<Arc<Handle>>, device: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
-    let device_native = holds.hold(&device, "RfqDeviceConfig", is_waiting)?;
+    let holds = Holds::new(&[(&options, "RfqConversionOptions"), (&device, "RfqDeviceConfig")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
+    let device_native = holds.get_pointer(&device);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_conversion_options_set_device(options_native, device_native) };
     check(status)?;
@@ -2104,8 +2132,8 @@ pub fn rfq_conversion_options_set_loop_strategy(options: Option<&NativeHandle>, 
 }
 
 fn call_rfq_conversion_options_set_loop_strategy(options: Option<Arc<Handle>>, strategy: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let strategy_native = to_u32("strategy", strategy)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_conversion_options_set_loop_strategy(options_native, strategy_native) };
@@ -2120,8 +2148,8 @@ pub fn rfq_conversion_options_set_max_operations(options: Option<&NativeHandle>,
 }
 
 fn call_rfq_conversion_options_set_max_operations(options: Option<Arc<Handle>>, max_operations: BigInt, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let max_operations_native = to_u64("max_operations", &max_operations)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_conversion_options_set_max_operations(options_native, max_operations_native) };
@@ -2136,8 +2164,8 @@ pub fn rfq_conversion_options_set_time_step(options: Option<&NativeHandle>, time
 }
 
 fn call_rfq_conversion_options_set_time_step(options: Option<Arc<Handle>>, time_step: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let time_step_native = time_step;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_conversion_options_set_time_step(options_native, time_step_native) };
@@ -2153,9 +2181,9 @@ pub fn rfq_convert_to_schedule(qasm: Option<String>, options: Option<&NativeHand
 
 fn call_rfq_convert_to_schedule(qasm: Option<String>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
     let qasm_native = arena.text(&qasm)?;
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let mut schedule_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_convert_to_schedule(qasm_native, options_native, &mut schedule_native) };
@@ -2188,8 +2216,8 @@ pub fn rfq_device_config_to_json(config: Option<&NativeHandle>) -> Result<Option
 }
 
 fn call_rfq_device_config_to_json(config: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let config_native = holds.hold(&config, "RfqDeviceConfig", is_waiting)?;
+    let holds = Holds::new(&[(&config, "RfqDeviceConfig")], is_waiting)?;
+    let config_native = holds.get_pointer(&config);
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_device_config_to_json(config_native, &mut json_native) };
@@ -2223,8 +2251,8 @@ pub fn rfq_hardware_config_to_json(config: Option<&NativeHandle>) -> Result<Opti
 }
 
 fn call_rfq_hardware_config_to_json(config: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let config_native = holds.hold(&config, "RfqHardwareConfig", is_waiting)?;
+    let holds = Holds::new(&[(&config, "RfqHardwareConfig")], is_waiting)?;
+    let config_native = holds.get_pointer(&config);
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_hardware_config_to_json(config_native, &mut json_native) };
@@ -2241,8 +2269,8 @@ pub fn rfq_numbers_get(numbers: Option<&NativeHandle>) -> Result<Vec<BigInt>> {
 }
 
 fn call_rfq_numbers_get(numbers: Option<Arc<Handle>>, is_waiting: bool) -> Result<Vec<BigInt>> {
-    let holds = &mut Holds::default();
-    let numbers_native = holds.hold(&numbers, "RfqNumbers", is_waiting)?;
+    let holds = Holds::new(&[(&numbers, "RfqNumbers")], is_waiting)?;
+    let numbers_native = holds.get_pointer(&numbers);
     let mut values_native: *const u64 = ptr::null();
     let mut length_native: usize = 0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -2266,8 +2294,8 @@ pub fn rfq_operation_conditional(body: Option<&NativeHandle>, labels: Vec<Option
 
 fn call_rfq_operation_conditional(body: Option<Arc<Handle>>, labels: Vec<Option<String>>, operator: f64, is_waiting: bool) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let body_native = holds.hold(&body, "RfqOperation", is_waiting)?;
+    let holds = Holds::new(&[(&body, "RfqOperation")], is_waiting)?;
+    let body_native = holds.get_pointer(&body);
     let mut labels_native = Vec::new();
     for item in &labels {
         labels_native.push(arena.text(item)?);
@@ -2455,8 +2483,8 @@ pub fn rfq_operation_loop(body: Option<&NativeHandle>, repetitions: f64, strateg
 }
 
 fn call_rfq_operation_loop(body: Option<Arc<Handle>>, repetitions: f64, strategy: f64, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let body_native = holds.hold(&body, "RfqOperation", is_waiting)?;
+    let holds = Holds::new(&[(&body, "RfqOperation")], is_waiting)?;
+    let body_native = holds.get_pointer(&body);
     let repetitions_native = to_u32("repetitions", repetitions)?;
     let strategy_native = to_u32("strategy", strategy)?;
     let mut operation_native: *mut c_void = ptr::null_mut();
@@ -2668,8 +2696,8 @@ pub fn rfq_operation_schedule(schedule: Option<&NativeHandle>) -> Result<NativeH
 }
 
 fn call_rfq_operation_schedule(schedule: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let schedule_native = holds.hold(&schedule, "RfqSchedule", is_waiting)?;
+    let holds = Holds::new(&[(&schedule, "RfqSchedule")], is_waiting)?;
+    let schedule_native = holds.get_pointer(&schedule);
     let mut operation_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_schedule(schedule_native, &mut operation_native) };
@@ -2838,8 +2866,8 @@ pub fn rfq_operation_stepped(operation: Option<&NativeHandle>, step: f64) -> Res
 }
 
 fn call_rfq_operation_stepped(operation: Option<Arc<Handle>>, step: f64, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let operation_native = holds.hold(&operation, "RfqOperation", is_waiting)?;
+    let holds = Holds::new(&[(&operation, "RfqOperation")], is_waiting)?;
+    let operation_native = holds.get_pointer(&operation);
     let step_native = step;
     let mut stepped_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3113,8 +3141,8 @@ pub fn rfq_outputs_get(outputs: Option<&NativeHandle>, index: f64) -> Result<Rfq
 }
 
 fn call_rfq_outputs_get(outputs: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqOutput> {
-    let holds = &mut Holds::default();
-    let outputs_native = holds.hold(&outputs, "RfqOutputs", is_waiting)?;
+    let holds = Holds::new(&[(&outputs, "RfqOutputs")], is_waiting)?;
+    let outputs_native = holds.get_pointer(&outputs);
     let index_native = to_usize("index", index)?;
     let mut output_native: RfqOutputNative = RfqOutputNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3132,8 +3160,8 @@ pub fn rfq_outputs_get_count(outputs: Option<&NativeHandle>) -> Result<f64> {
 }
 
 fn call_rfq_outputs_get_count(outputs: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let outputs_native = holds.hold(&outputs, "RfqOutputs", is_waiting)?;
+    let holds = Holds::new(&[(&outputs, "RfqOutputs")], is_waiting)?;
+    let outputs_native = holds.get_pointer(&outputs);
     let mut count_native: usize = 0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_outputs_get_count(outputs_native, &mut count_native) };
@@ -3150,9 +3178,9 @@ pub fn rfq_qasm_inspect(qasm: Option<String>, options: Option<&NativeHandle>) ->
 
 fn call_rfq_qasm_inspect(qasm: Option<String>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
+    let holds = Holds::new(&[(&options, "RfqConversionOptions")], is_waiting)?;
     let qasm_native = arena.text(&qasm)?;
-    let options_native = holds.hold(&options, "RfqConversionOptions", is_waiting)?;
+    let options_native = holds.get_pointer(&options);
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qasm_inspect(qasm_native, options_native, &mut json_native) };
@@ -3187,9 +3215,9 @@ pub fn rfq_qblox_arm(cluster: Option<&NativeHandle>, instructions: Option<&Nativ
 }
 
 fn call_rfq_qblox_arm(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let instructions_native = holds.hold(&instructions, "RfqClusterInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster"), (&instructions, "RfqClusterInstructions")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
+    let instructions_native = holds.get_pointer(&instructions);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_arm(cluster_native, instructions_native) };
     check(status)?;
@@ -3203,8 +3231,8 @@ pub fn rfq_qblox_arm_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequen
 }
 
 fn call_rfq_qblox_arm_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3220,8 +3248,8 @@ pub fn rfq_qblox_check_error_queue(cluster: Option<&NativeHandle>) -> AsyncTask<
 }
 
 fn call_rfq_qblox_check_error_queue(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_check_error_queue(cluster_native) };
     check(status)?;
@@ -3236,9 +3264,9 @@ pub fn rfq_qblox_compile(schedule: Option<&NativeHandle>, hardware: Option<&Nati
 }
 
 fn call_rfq_qblox_compile(schedule: Option<Arc<Handle>>, hardware: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let schedule_native = holds.hold(&schedule, "RfqTimedSchedule", is_waiting)?;
-    let hardware_native = holds.hold(&hardware, "RfqHardwareConfig", is_waiting)?;
+    let holds = Holds::new(&[(&schedule, "RfqTimedSchedule"), (&hardware, "RfqHardwareConfig")], is_waiting)?;
+    let schedule_native = holds.get_pointer(&schedule);
+    let hardware_native = holds.get_pointer(&hardware);
     let mut compiled_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_compile(schedule_native, hardware_native, &mut compiled_native) };
@@ -3271,8 +3299,8 @@ pub fn rfq_qblox_delete_acquisition_data(cluster: Option<&NativeHandle>, slot: f
 }
 
 fn call_rfq_qblox_delete_acquisition_data(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3288,8 +3316,8 @@ pub fn rfq_qblox_get_acquisition_channel_map(cluster: Option<&NativeHandle>, slo
 }
 
 fn call_rfq_qblox_get_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut channels_native: *mut c_void = ptr::null_mut();
@@ -3307,8 +3335,8 @@ pub fn rfq_qblox_get_acquisitions(cluster: Option<&NativeHandle>, slot: f64, seq
 }
 
 fn call_rfq_qblox_get_acquisitions(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut acquisitions_native: *mut c_void = ptr::null_mut();
@@ -3326,8 +3354,8 @@ pub fn rfq_qblox_get_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequ
 }
 
 fn call_rfq_qblox_get_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut channels_native: *mut c_void = ptr::null_mut();
@@ -3345,8 +3373,8 @@ pub fn rfq_qblox_get_identity(cluster: Option<&NativeHandle>) -> AsyncTask<LongC
 }
 
 fn call_rfq_qblox_get_identity(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqIdentity> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let mut identity_native: RfqIdentityNative = RfqIdentityNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_identity(cluster_native, &mut identity_native) };
@@ -3363,8 +3391,8 @@ pub fn rfq_qblox_get_io_channel_config(cluster: Option<&NativeHandle>, slot: f64
 }
 
 fn call_rfq_qblox_get_io_channel_config(cluster: Option<Arc<Handle>>, slot: f64, channel: f64, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let channel_native = to_u32("channel", channel)?;
     let mut json_native: *mut c_char = ptr::null_mut();
@@ -3383,8 +3411,8 @@ pub fn rfq_qblox_get_io_channel_scope_data(cluster: Option<&NativeHandle>, slot:
 }
 
 fn call_rfq_qblox_get_io_channel_scope_data(cluster: Option<Arc<Handle>>, slot: f64, channel: f64, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let channel_native = to_u32("channel", channel)?;
     let mut json_native: *mut c_char = ptr::null_mut();
@@ -3403,8 +3431,8 @@ pub fn rfq_qblox_get_module(cluster: Option<&NativeHandle>, index: f64) -> Async
 }
 
 fn call_rfq_qblox_get_module(cluster: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqModule> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let index_native = to_usize("index", index)?;
     let mut module_native: RfqModuleNative = RfqModuleNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3422,8 +3450,8 @@ pub fn rfq_qblox_get_module_count(cluster: Option<&NativeHandle>) -> AsyncTask<L
 }
 
 fn call_rfq_qblox_get_module_count(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let mut count_native: usize = 0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_module_count(cluster_native, &mut count_native) };
@@ -3439,8 +3467,8 @@ pub fn rfq_qblox_get_module_parameter(cluster: Option<&NativeHandle>, slot: f64,
 }
 
 fn call_rfq_qblox_get_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, parameter: f64, index: f64, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let parameter_native = to_u32("parameter", parameter)?;
     let index_native = to_u32("index", index)?;
@@ -3460,9 +3488,9 @@ pub fn rfq_qblox_get_results(cluster: Option<&NativeHandle>, instructions: Optio
 }
 
 fn call_rfq_qblox_get_results(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let instructions_native = holds.hold(&instructions, "RfqClusterInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster"), (&instructions, "RfqClusterInstructions")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
+    let instructions_native = holds.get_pointer(&instructions);
     let mut results_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_results(cluster_native, instructions_native, &mut results_native) };
@@ -3478,8 +3506,8 @@ pub fn rfq_qblox_get_scope_config(cluster: Option<&NativeHandle>, slot: f64) -> 
 }
 
 fn call_rfq_qblox_get_scope_config(cluster: Option<Arc<Handle>>, slot: f64, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3497,8 +3525,8 @@ pub fn rfq_qblox_get_sequencer_config(cluster: Option<&NativeHandle>, slot: f64,
 }
 
 fn call_rfq_qblox_get_sequencer_config(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut json_native: *mut c_char = ptr::null_mut();
@@ -3517,8 +3545,8 @@ pub fn rfq_qblox_get_sequencer_status(cluster: Option<&NativeHandle>, slot: f64,
 }
 
 fn call_rfq_qblox_get_sequencer_status(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let mut report_native: *mut c_void = ptr::null_mut();
@@ -3559,9 +3587,9 @@ pub fn rfq_qblox_prepare(cluster: Option<&NativeHandle>, instructions: Option<&N
 }
 
 fn call_rfq_qblox_prepare(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let instructions_native = holds.hold(&instructions, "RfqClusterInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster"), (&instructions, "RfqClusterInstructions")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
+    let instructions_native = holds.get_pointer(&instructions);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_prepare(cluster_native, instructions_native) };
     check(status)?;
@@ -3576,8 +3604,8 @@ pub fn rfq_qblox_set_acquisition_channel_map(cluster: Option<&NativeHandle>, slo
 
 fn call_rfq_qblox_set_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let map_native = match &map {
@@ -3601,8 +3629,8 @@ pub fn rfq_qblox_set_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequ
 
 fn call_rfq_qblox_set_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let map_native = match &map {
@@ -3625,8 +3653,8 @@ pub fn rfq_qblox_set_module_parameter(cluster: Option<&NativeHandle>, slot: f64,
 }
 
 fn call_rfq_qblox_set_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, parameter: f64, index: f64, value: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let parameter_native = to_u32("parameter", parameter)?;
     let index_native = to_u32("index", index)?;
@@ -3644,8 +3672,8 @@ pub fn rfq_qblox_set_reference_source(cluster: Option<&NativeHandle>, is_interna
 }
 
 fn call_rfq_qblox_set_reference_source(cluster: Option<Arc<Handle>>, is_internal: bool, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let is_internal_native = is_internal;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_set_reference_source(cluster_native, is_internal_native) };
@@ -3661,9 +3689,9 @@ pub fn rfq_qblox_start(cluster: Option<&NativeHandle>, instructions: Option<&Nat
 }
 
 fn call_rfq_qblox_start(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let instructions_native = holds.hold(&instructions, "RfqClusterInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster"), (&instructions, "RfqClusterInstructions")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
+    let instructions_native = holds.get_pointer(&instructions);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_start(cluster_native, instructions_native) };
     check(status)?;
@@ -3677,8 +3705,8 @@ pub fn rfq_qblox_start_all_sequencers(cluster: Option<&NativeHandle>) -> AsyncTa
 }
 
 fn call_rfq_qblox_start_all_sequencers(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_start_all_sequencers(cluster_native) };
     check(status)?;
@@ -3692,8 +3720,8 @@ pub fn rfq_qblox_start_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequ
 }
 
 fn call_rfq_qblox_start_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3709,8 +3737,8 @@ pub fn rfq_qblox_stop_all_sequencers(cluster: Option<&NativeHandle>) -> AsyncTas
 }
 
 fn call_rfq_qblox_stop_all_sequencers(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_stop_all_sequencers(cluster_native) };
     check(status)?;
@@ -3724,8 +3752,8 @@ pub fn rfq_qblox_stop_sequencer(cluster: Option<&NativeHandle>, slot: f64, seque
 }
 
 fn call_rfq_qblox_stop_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3742,8 +3770,8 @@ pub fn rfq_qblox_store_scope_acquisition(cluster: Option<&NativeHandle>, slot: f
 
 fn call_rfq_qblox_store_scope_acquisition(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, name: Option<String>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let name_native = arena.text(&name)?;
@@ -3761,8 +3789,8 @@ pub fn rfq_qblox_update_io_channel_config(cluster: Option<&NativeHandle>, slot: 
 
 fn call_rfq_qblox_update_io_channel_config(cluster: Option<Arc<Handle>>, slot: f64, channel: f64, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let channel_native = to_u32("channel", channel)?;
     let changes_json_native = arena.text(&changes_json)?;
@@ -3780,8 +3808,8 @@ pub fn rfq_qblox_update_scope_config(cluster: Option<&NativeHandle>, slot: f64, 
 
 fn call_rfq_qblox_update_scope_config(cluster: Option<Arc<Handle>>, slot: f64, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let changes_json_native = arena.text(&changes_json)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3798,8 +3826,8 @@ pub fn rfq_qblox_update_sequencer_config(cluster: Option<&NativeHandle>, slot: f
 
 fn call_rfq_qblox_update_sequencer_config(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let changes_json_native = arena.text(&changes_json)?;
@@ -3817,11 +3845,11 @@ pub fn rfq_qblox_upload_sequence(cluster: Option<&NativeHandle>, slot: f64, sequ
 }
 
 fn call_rfq_qblox_upload_sequence(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, sequence: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster"), (&sequence, "RfqSequence")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
-    let sequence_native = holds.hold(&sequence, "RfqSequence", is_waiting)?;
+    let sequence_native = holds.get_pointer(&sequence);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_upload_sequence(cluster_native, slot_native, sequencer_native, sequence_native) };
     check(status)?;
@@ -3836,9 +3864,9 @@ pub fn rfq_qblox_wait_done(cluster: Option<&NativeHandle>, instructions: Option<
 }
 
 fn call_rfq_qblox_wait_done(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, timeout_ms: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
-    let instructions_native = holds.hold(&instructions, "RfqClusterInstructions", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster"), (&instructions, "RfqClusterInstructions")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
+    let instructions_native = holds.get_pointer(&instructions);
     let timeout_ms_native = to_u32("timeout_ms", timeout_ms)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_wait_done(cluster_native, instructions_native, timeout_ms_native) };
@@ -3853,8 +3881,8 @@ pub fn rfq_qblox_wait_for_sequencer(cluster: Option<&NativeHandle>, slot: f64, s
 }
 
 fn call_rfq_qblox_wait_for_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, timeout_ms: f64, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let cluster_native = holds.hold(&cluster, "RfqQbloxCluster", is_waiting)?;
+    let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
+    let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
     let timeout_ms_native = to_u32("timeout_ms", timeout_ms)?;
@@ -3873,8 +3901,8 @@ pub fn rfq_ramp_control_is_ramping(control: Option<&NativeHandle>) -> Result<boo
 }
 
 fn call_rfq_ramp_control_is_ramping(control: Option<Arc<Handle>>, is_waiting: bool) -> Result<bool> {
-    let holds = &mut Holds::default();
-    let control_native = holds.hold(&control, "RfqRampControl", is_waiting)?;
+    let holds = Holds::new(&[(&control, "RfqRampControl")], is_waiting)?;
+    let control_native = holds.get_pointer(&control);
     let mut is_ramping_native: bool = false;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_ramp_control_is_ramping(control_native, &mut is_ramping_native) };
@@ -3890,8 +3918,8 @@ pub fn rfq_ramp_control_stop(control: Option<&NativeHandle>) -> Result<()> {
 }
 
 fn call_rfq_ramp_control_stop(control: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let control_native = holds.hold(&control, "RfqRampControl", is_waiting)?;
+    let holds = Holds::new(&[(&control, "RfqRampControl")], is_waiting)?;
+    let control_native = holds.get_pointer(&control);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_ramp_control_stop(control_native) };
     check(status)?;
@@ -3905,8 +3933,8 @@ pub fn rfq_results_get(results: Option<&NativeHandle>, index: f64) -> Result<Rfq
 }
 
 fn call_rfq_results_get(results: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqAcquisitionResult> {
-    let holds = &mut Holds::default();
-    let results_native = holds.hold(&results, "RfqResults", is_waiting)?;
+    let holds = Holds::new(&[(&results, "RfqResults")], is_waiting)?;
+    let results_native = holds.get_pointer(&results);
     let index_native = to_usize("index", index)?;
     let mut result_native: RfqAcquisitionResultNative = RfqAcquisitionResultNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3924,8 +3952,8 @@ pub fn rfq_results_get_count(results: Option<&NativeHandle>) -> Result<f64> {
 }
 
 fn call_rfq_results_get_count(results: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let results_native = holds.hold(&results, "RfqResults", is_waiting)?;
+    let holds = Holds::new(&[(&results, "RfqResults")], is_waiting)?;
+    let results_native = holds.get_pointer(&results);
     let mut count_native: usize = 0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_results_get_count(results_native, &mut count_native) };
@@ -3943,9 +3971,9 @@ pub fn rfq_schedule_builder_add(builder: Option<&NativeHandle>, operation: Optio
 
 fn call_rfq_schedule_builder_add(builder: Option<Arc<Handle>>, operation: Option<Arc<Handle>>, placement: Option<RfqPlacement>, constraints: Vec<RfqTimingConstraint>, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let builder_native = holds.hold(&builder, "RfqScheduleBuilder", is_waiting)?;
-    let operation_native = holds.hold(&operation, "RfqOperation", is_waiting)?;
+    let holds = Holds::new(&[(&builder, "RfqScheduleBuilder"), (&operation, "RfqOperation")], is_waiting)?;
+    let builder_native = holds.get_pointer(&builder);
+    let operation_native = holds.get_pointer(&operation);
     let placement_native = match &placement {
         Some(given) => {
             let value = given.to_native(arena)?;
@@ -3972,8 +4000,8 @@ pub fn rfq_schedule_builder_build(builder: Option<&NativeHandle>) -> Result<Nati
 }
 
 fn call_rfq_schedule_builder_build(builder: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let builder_native = holds.hold(&builder, "RfqScheduleBuilder", is_waiting)?;
+    let holds = Holds::new(&[(&builder, "RfqScheduleBuilder")], is_waiting)?;
+    let builder_native = holds.get_pointer(&builder);
     let mut schedule_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_schedule_builder_build(builder_native, &mut schedule_native) };
@@ -4007,8 +4035,8 @@ pub fn rfq_schedule_builder_set_clock(builder: Option<&NativeHandle>, clock: Opt
 
 fn call_rfq_schedule_builder_set_clock(builder: Option<Arc<Handle>>, clock: Option<String>, frequency: f64, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
-    let holds = &mut Holds::default();
-    let builder_native = holds.hold(&builder, "RfqScheduleBuilder", is_waiting)?;
+    let holds = Holds::new(&[(&builder, "RfqScheduleBuilder")], is_waiting)?;
+    let builder_native = holds.get_pointer(&builder);
     let clock_native = arena.text(&clock)?;
     let frequency_native = frequency;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -4024,8 +4052,8 @@ pub fn rfq_schedule_builder_set_duration(builder: Option<&NativeHandle>, duratio
 }
 
 fn call_rfq_schedule_builder_set_duration(builder: Option<Arc<Handle>>, duration: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let builder_native = holds.hold(&builder, "RfqScheduleBuilder", is_waiting)?;
+    let holds = Holds::new(&[(&builder, "RfqScheduleBuilder")], is_waiting)?;
+    let builder_native = holds.get_pointer(&builder);
     let duration_native = duration;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_schedule_builder_set_duration(builder_native, duration_native) };
@@ -4057,8 +4085,8 @@ pub fn rfq_schedule_to_json(schedule: Option<&NativeHandle>) -> Result<Option<St
 }
 
 fn call_rfq_schedule_to_json(schedule: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let schedule_native = holds.hold(&schedule, "RfqSchedule", is_waiting)?;
+    let holds = Holds::new(&[(&schedule, "RfqSchedule")], is_waiting)?;
+    let schedule_native = holds.get_pointer(&schedule);
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_schedule_to_json(schedule_native, &mut json_native) };
@@ -4109,8 +4137,8 @@ pub fn rfq_sequencer_report_get(report: Option<&NativeHandle>) -> Result<RfqSequ
 }
 
 fn call_rfq_sequencer_report_get(report: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqSequencerStatus> {
-    let holds = &mut Holds::default();
-    let report_native = holds.hold(&report, "RfqSequencerReport", is_waiting)?;
+    let holds = Holds::new(&[(&report, "RfqSequencerReport")], is_waiting)?;
+    let report_native = holds.get_pointer(&report);
     let mut status_native: RfqSequencerStatusNative = RfqSequencerStatusNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_sequencer_report_get(report_native, &mut status_native) };
@@ -4127,8 +4155,8 @@ pub fn rfq_spi_rack_add_spi_module(rack: Option<&NativeHandle>, address: f64, mo
 }
 
 fn call_rfq_spi_rack_add_spi_module(rack: Option<Arc<Handle>>, address: f64, module_type: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let address_native = to_u8("address", address)?;
     let module_type_native = check_enum("RfqSpiModuleType", &RFQ_SPI_MODULE_TYPE_VALUES, module_type)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -4144,8 +4172,8 @@ pub fn rfq_spi_rack_clear_ramp(rack: Option<&NativeHandle>, module: f64, dac: f6
 }
 
 fn call_rfq_spi_rack_clear_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -4186,8 +4214,8 @@ pub fn rfq_spi_rack_get_battery_voltages(rack: Option<&NativeHandle>) -> AsyncTa
 }
 
 fn call_rfq_spi_rack_get_battery_voltages(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqSpiRackGetBatteryVoltagesResult> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let mut positive_native: f64 = 0.0;
     let mut negative_native: f64 = 0.0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -4208,8 +4236,8 @@ pub fn rfq_spi_rack_get_current(rack: Option<&NativeHandle>, module: f64, dac: f
 }
 
 fn call_rfq_spi_rack_get_current(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     let mut current_native: f64 = 0.0;
@@ -4227,8 +4255,8 @@ pub fn rfq_spi_rack_get_firmware_version(rack: Option<&NativeHandle>) -> AsyncTa
 }
 
 fn call_rfq_spi_rack_get_firmware_version(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let mut text_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_spi_rack_get_firmware_version(rack_native, &mut text_native) };
@@ -4245,8 +4273,8 @@ pub fn rfq_spi_rack_get_modules(rack: Option<&NativeHandle>) -> AsyncTask<LongCa
 }
 
 fn call_rfq_spi_rack_get_modules(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqSpiModules> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let mut modules_native: RfqSpiModulesNative = RfqSpiModulesNative::zeroed();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_spi_rack_get_modules(rack_native, &mut modules_native) };
@@ -4271,8 +4299,8 @@ pub fn rfq_spi_rack_get_ramp(rack: Option<&NativeHandle>, module: f64, dac: f64)
 }
 
 fn call_rfq_spi_rack_get_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<RfqSpiRackGetRampResult> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     let mut rate_native: f64 = 0.0;
@@ -4295,8 +4323,8 @@ pub fn rfq_spi_rack_get_ramp_control(rack: Option<&NativeHandle>) -> AsyncTask<L
 }
 
 fn call_rfq_spi_rack_get_ramp_control(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let mut control_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_spi_rack_get_ramp_control(rack_native, &mut control_native) };
@@ -4312,8 +4340,8 @@ pub fn rfq_spi_rack_get_span(rack: Option<&NativeHandle>, module: f64, dac: f64)
 }
 
 fn call_rfq_spi_rack_get_span(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     let mut span_native: i32 = 0;
@@ -4331,8 +4359,8 @@ pub fn rfq_spi_rack_get_stepsize(rack: Option<&NativeHandle>, module: f64, dac: 
 }
 
 fn call_rfq_spi_rack_get_stepsize(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     let mut stepsize_native: f64 = 0.0;
@@ -4350,8 +4378,8 @@ pub fn rfq_spi_rack_get_temperature(rack: Option<&NativeHandle>) -> AsyncTask<Lo
 }
 
 fn call_rfq_spi_rack_get_temperature(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let mut temperature_native: f64 = 0.0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_spi_rack_get_temperature(rack_native, &mut temperature_native) };
@@ -4367,8 +4395,8 @@ pub fn rfq_spi_rack_get_voltage(rack: Option<&NativeHandle>, module: f64, dac: f
 }
 
 fn call_rfq_spi_rack_get_voltage(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     let mut voltage_native: f64 = 0.0;
@@ -4386,8 +4414,8 @@ pub fn rfq_spi_rack_set_current(rack: Option<&NativeHandle>, module: f64, dac: f
 }
 
 fn call_rfq_spi_rack_set_current(rack: Option<Arc<Handle>>, module: f64, dac: f64, current: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     let current_native = current;
@@ -4404,8 +4432,8 @@ pub fn rfq_spi_rack_set_dacs_zero(rack: Option<&NativeHandle>) -> AsyncTask<Long
 }
 
 fn call_rfq_spi_rack_set_dacs_zero(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_spi_rack_set_dacs_zero(rack_native) };
     check(status)?;
@@ -4419,8 +4447,8 @@ pub fn rfq_spi_rack_set_ramp(rack: Option<&NativeHandle>, module: f64, dac: f64,
 }
 
 fn call_rfq_spi_rack_set_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, rate: f64, max_step: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     let rate_native = rate;
@@ -4438,8 +4466,8 @@ pub fn rfq_spi_rack_set_span(rack: Option<&NativeHandle>, module: f64, dac: f64,
 }
 
 fn call_rfq_spi_rack_set_span(rack: Option<Arc<Handle>>, module: f64, dac: f64, span: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     let span_native = check_enum("RfqSpan", &RFQ_SPAN_VALUES, span)?;
@@ -4456,8 +4484,8 @@ pub fn rfq_spi_rack_set_voltage(rack: Option<&NativeHandle>, module: f64, dac: f
 }
 
 fn call_rfq_spi_rack_set_voltage(rack: Option<Arc<Handle>>, module: f64, dac: f64, voltage: f64, is_waiting: bool) -> Result<()> {
-    let holds = &mut Holds::default();
-    let rack_native = holds.hold(&rack, "RfqSpiRack", is_waiting)?;
+    let holds = Holds::new(&[(&rack, "RfqSpiRack")], is_waiting)?;
+    let rack_native = holds.get_pointer(&rack);
     let module_native = to_u8("module", module)?;
     let dac_native = to_u8("dac", dac)?;
     let voltage_native = voltage;
@@ -4491,8 +4519,8 @@ pub fn rfq_timed_schedule_to_json(schedule: Option<&NativeHandle>) -> Result<Opt
 }
 
 fn call_rfq_timed_schedule_to_json(schedule: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
-    let holds = &mut Holds::default();
-    let schedule_native = holds.hold(&schedule, "RfqTimedSchedule", is_waiting)?;
+    let holds = Holds::new(&[(&schedule, "RfqTimedSchedule")], is_waiting)?;
+    let schedule_native = holds.get_pointer(&schedule);
     let mut json_native: *mut c_char = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_timed_schedule_to_json(schedule_native, &mut json_native) };

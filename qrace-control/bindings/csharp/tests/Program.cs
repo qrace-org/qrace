@@ -28,9 +28,13 @@ internal static class Program
 {
     private const string AbiPath = "crates/interface/c/abi.json";
     private const string ProgramPath = "crates/interface/rust/examples/data/program.qasm";
+    private const string DevicePath = "tests/reference/devices/one_qubit.json";
     private const string ChipPath = "crates/twin/twin/tests/data/pair_chip.toml";
     private const string WiringPath = "crates/twin/twin/tests/data/pair_wiring.toml";
     private const RfqontrolTwin.Generated.RfqFormat Toml = RfqontrolTwin.Generated.RfqFormat.Toml;
+
+    /// <summary>How long threads that should end are waited for, before the test says they never will.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
 
     /// <summary>A program whose third line has a character no program has, at column 3.</summary>
     private const string BrokenProgram = "qubit q;\n\n  ¤";
@@ -45,6 +49,8 @@ internal static class Program
             ("a handle is used, closed early, and refused after", AHandleIsClosedEarly),
             ("a handle nobody holds is let go of, for the collector to free", AHandleNobodyHoldsIsLetGoOf),
             ("a call waits for a handle another thread is using", ACallWaitsForAHandleInUse),
+            ("calls that take two handles in opposite orders do not wait for each other", OppositeOrdersDoNotDeadlock),
+            ("a refused call lets go of the handles it took", ARefusedCallLetsGoOfItsHandles),
             ("a value no enum has is refused", AValueNoEnumHasIsRefused),
             ("structs cross both ways with their arrays", StructsCrossBothWays),
             ("arrays that share a length must be as long as each other", ArraysShareALength),
@@ -170,6 +176,60 @@ internal static class Program
         inspecting.Join();
 
         Assert(wasInspected, "the options were changed while a call was reading them");
+    }
+
+    private static void OppositeOrdersDoNotDeadlock()
+    {
+        const int rounds = 100_000;
+        using var device = ReadDevice();
+        using var options = RfqApi.ConversionOptionsNew();
+
+        var haveEnded = RunTogether(
+            () => Repeat(rounds, () => RfqApi.ConversionOptionsSetDevice(options, device)),
+            // Refused for want of a hardware configuration, once it holds the device and the options.
+            () => Repeat(rounds, () => AssertThrows<RfqException>(() => RfqApi.Compile("", device, null, 1, options))));
+
+        Assert(haveEnded, "the two threads wait for each other");
+    }
+
+    private static void ARefusedCallLetsGoOfItsHandles()
+    {
+        using var device = ReadDevice();
+        using var options = RfqApi.ConversionOptionsNew();
+        var closed = RfqApi.ConversionOptionsNew();
+        closed.Dispose();
+
+        AssertThrows<ObjectDisposedException>(() => RfqApi.Compile("", device, null, 1, closed));
+        var haveEnded = RunTogether(() => RfqApi.ConversionOptionsSetDevice(options, device));
+
+        Assert(haveEnded, "the device is still held");
+    }
+
+    private static RfqDeviceConfig ReadDevice()
+    {
+        return RfqApi.DeviceConfigRead(File.ReadAllText(DevicePath), Rfqontrol.Generated.RfqFormat.Json);
+    }
+
+    private static void Repeat(int rounds, Action run)
+    {
+        for (var round = 0; round < rounds; round++)
+        {
+            run();
+        }
+    }
+
+    /// <summary>
+    /// Runs each on a thread of its own, and says whether all have ended in time. One that has
+    /// not is left behind: a background thread does not keep the program from ending.
+    /// </summary>
+    private static bool RunTogether(params Action[] runs)
+    {
+        var threads = runs.Select(run => new Thread(() => run()) { IsBackground = true }).ToArray();
+        foreach (var thread in threads)
+        {
+            thread.Start();
+        }
+        return threads.All(thread => thread.Join(Patience));
     }
 
     private static void AValueNoEnumHasIsRefused()

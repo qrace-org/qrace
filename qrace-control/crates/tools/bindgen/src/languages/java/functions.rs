@@ -23,7 +23,7 @@ use crate::error::Result;
 use crate::languages::code::Code;
 use crate::languages::names::{check_own_names, get_constant_words, get_function_words};
 use crate::languages::names::{to_camel_case, to_pascal_case, to_upper_snake_case};
-use crate::languages::plan::{Plan, get_arrays_counted_by, get_plan};
+use crate::languages::plan::{Plan, get_arrays_counted_by, get_handles_taken, get_plan};
 
 /// The file of the class that has a static method for each function of the ABI.
 pub fn write_functions(context: &Context) -> Result<String> {
@@ -135,11 +135,8 @@ fn write_function(
 }
 
 /// What a call opens and closes after: the arena its arguments are copied to, if any is
-/// copied, and the hold on its handles, if it takes any.
-fn get_resources(function: &Function) -> Vec<&'static str> {
-    let is_handle = |parameter: &&Parameter| {
-        parameter.pass == Pass::Value && matches!(parameter.value, ValueType::Handle(_))
-    };
+/// copied, and the hold on its handles, all at once, if it takes any.
+fn get_resources(function: &Function) -> Vec<String> {
     let is_copied = |parameter: &&Parameter| match (&parameter.pass, &parameter.value) {
         (Pass::Value, ValueType::Text | ValueType::OwnedText | ValueType::Struct(_)) => true,
         (Pass::Value | Pass::Length, _) => false,
@@ -151,14 +148,16 @@ fn get_resources(function: &Function) -> Vec<&'static str> {
         .iter()
         .any(|parameter| is_copied(&parameter))
     {
-        resources.push("Arena arena = Arena.ofConfined()");
+        resources.push("Arena arena = Arena.ofConfined()".to_owned());
     }
-    if function
-        .parameters
-        .iter()
-        .any(|parameter| is_handle(&parameter))
-    {
-        resources.push("Memory.Uses uses = new Memory.Uses()");
+    let handles: Vec<String> = (get_handles_taken(function).iter())
+        .map(|handle| get_local_name(&handle.name))
+        .collect();
+    if !handles.is_empty() {
+        resources.push(format!(
+            "Memory.Uses uses = new Memory.Uses({})",
+            handles.join(", ")
+        ));
     }
     resources
 }
@@ -173,7 +172,7 @@ fn get_return_type(function: &Function, result_name: &str, plan: &Plan) -> Strin
 }
 
 /// Writes what must be in place before the call for one parameter: the copy of an array, of
-/// a struct or of a value that may be left out, the hold on a handle, the memory a result is
+/// a struct or of a value that may be left out, the pointer of a handle, the memory a result is
 /// written to.
 fn write_argument_setup(code: &mut Code, function: &Function, parameter: &Parameter) -> Result<()> {
     let local = get_local_name(&parameter.name);
@@ -183,7 +182,7 @@ fn write_argument_setup(code: &mut Code, function: &Function, parameter: &Parame
     match (&parameter.pass, &parameter.value) {
         (Pass::Value, ValueType::Handle(_)) => {
             code.line(&format!(
-                "MemorySegment {native_local} = uses.acquire({local});"
+                "MemorySegment {native_local} = uses.getPointer({local});"
             ));
         }
         (Pass::Value, ValueType::Struct(_)) => {

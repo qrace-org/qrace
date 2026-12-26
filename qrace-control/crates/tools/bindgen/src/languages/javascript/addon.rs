@@ -23,7 +23,8 @@ use crate::abi::{Abi, Field, Function, Parameter, Pass, Returns, Struct, ValueTy
 use crate::error::{Error, Result};
 use crate::languages::code::{Code, get_template_body};
 use crate::languages::names::{check_own_names, split_words, to_pascal_case};
-use crate::languages::plan::{Plan, get_arrays_counted_by, get_fields_counted_by, get_plan};
+use crate::languages::plan::{Plan, get_arrays_counted_by, get_fields_counted_by};
+use crate::languages::plan::{get_handles_taken, get_plan};
 
 const RUNTIME: &str = include_str!("runtime.rs.in");
 const INDENT: &str = "    ";
@@ -528,8 +529,9 @@ fn write_calling_function(
     if is_arena_used {
         code.line("let arena = &mut Arena::default();");
     }
-    if has_handles(plan) {
-        code.line("let holds = &mut Holds::default();");
+    let handles = get_handles_taken(function);
+    if !handles.is_empty() {
+        write_holds(code, &handles);
     }
     for parameter in &function.parameters {
         write_argument_setup(code, function, parameter)?;
@@ -551,6 +553,20 @@ fn is_kept_by_arena(value: &ValueType, pass: &Pass) -> bool {
         }
         Pass::Length | Pass::Out | Pass::OutArray { .. } | Pass::OutLength => false,
     }
+}
+
+/// Writes the taking of the handles, all at once, before anything is copied for the call.
+fn write_holds(code: &mut Code, handles: &[&Parameter]) {
+    let mut given = Vec::new();
+    for handle in handles {
+        if let ValueType::Handle(type_name) = &handle.value {
+            given.push(format!("(&{}, \"{type_name}\")", handle.name));
+        }
+    }
+    code.line(&format!(
+        "let holds = Holds::new(&[{}], is_waiting)?;",
+        given.join(", ")
+    ));
 }
 
 fn has_handles(plan: &Plan) -> bool {
@@ -599,9 +615,9 @@ fn write_argument_setup(code: &mut Code, function: &Function, parameter: &Parame
     let local = format!("{name}_native");
     let c_type = get_c_type(&parameter.value);
     match (&parameter.pass, &parameter.value) {
-        (Pass::Value, ValueType::Handle(type_name)) => code.line(&format!(
-            "let {local} = holds.hold(&{name}, \"{type_name}\", is_waiting)?;"
-        )),
+        (Pass::Value, ValueType::Handle(_)) => {
+            code.line(&format!("let {local} = holds.get_pointer(&{name});"));
+        }
         (Pass::Value, value) => {
             let native = to_native(value, name, false, name)?;
             code.line(&format!("let {local} = {native};"));

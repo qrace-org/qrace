@@ -16,6 +16,7 @@ package rfqontrol.twin.generated;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.ref.Cleaner;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -25,11 +26,18 @@ import java.util.concurrent.locks.ReentrantLock;
  */
 public abstract class RfqTwinHandle implements AutoCloseable {
     private static final Cleaner CLEANER = Cleaner.create();
+    private static final AtomicLong LAST_NUMBER = new AtomicLong();
 
     private final State state;
     private final Cleaner.Cleanable cleanable;
     /** Held by the thread whose call is using the handle, which the library lets one do. */
     private final ReentrantLock turn = new ReentrantLock();
+
+    /**
+     * What a call that takes several handles orders them by to wait for its turn with each: see
+     * `Memory.Uses`. No two handles have one number, and it never changes.
+     */
+    final long number = LAST_NUMBER.incrementAndGet();
 
     /** What frees the handle a pointer is to. */
     interface Free {
@@ -59,17 +67,22 @@ public abstract class RfqTwinHandle implements AutoCloseable {
         cleanable.clean();
     }
 
-    /** The pointer, for one call. Every `acquire` is followed by a `release`. */
-    final MemorySegment acquire() {
+    /** Waits for the turn of one call to use the handle. Every `acquire` is followed by a `release`. */
+    final void acquire() {
         turn.lock();
         synchronized (state) {
             if (!state.isClosed) {
                 state.uses++;
-                return state.pointer;
+                return;
             }
         }
         turn.unlock();
         throw new IllegalStateException(getClass().getSimpleName() + " is closed");
+    }
+
+    /** The pointer, for a call between its `acquire` and its `release`. */
+    final MemorySegment getPointer() {
+        return state.pointer;
     }
 
     final void release() {

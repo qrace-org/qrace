@@ -48,8 +48,8 @@ public final class RfqApi {
      * strings. Its pointers are valid until the acquisitions are freed.
      */
     public static RfqAcquisition acquisitionsGet(RfqAcquisitions acquisitions, long index) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment acquisitionsNative = uses.acquire(acquisitions);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(acquisitions)) {
+            MemorySegment acquisitionsNative = uses.getPointer(acquisitions);
             MemorySegment acquisitionNative = arena.allocate(RfqAcquisition.SIZE, RfqAcquisition.ALIGNMENT);
             check(Native.rfq_acquisitions_get(acquisitionsNative, index, acquisitionNative));
             return RfqAcquisition.read(acquisitionNative, 0);
@@ -60,8 +60,8 @@ public final class RfqApi {
      * Writes to `*count` how many acquisitions there are.
      */
     public static long acquisitionsGetCount(RfqAcquisitions acquisitions) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment acquisitionsNative = uses.acquire(acquisitions);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(acquisitions)) {
+            MemorySegment acquisitionsNative = uses.getPointer(acquisitions);
             MemorySegment countNative = arena.allocate(8L, 8L);
             check(Native.rfq_acquisitions_get_count(acquisitionsNative, countNative));
             return countNative.get(JAVA_LONG, 0);
@@ -73,8 +73,8 @@ public final class RfqApi {
      * freed.
      */
     public static RfqChannelMap channelsGet(RfqChannels channels) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment channelsNative = uses.acquire(channels);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(channels)) {
+            MemorySegment channelsNative = uses.getPointer(channels);
             MemorySegment mapNative = arena.allocate(RfqChannelMap.SIZE, RfqChannelMap.ALIGNMENT);
             check(Native.rfq_channels_get(channelsNative, mapNative));
             return RfqChannelMap.read(mapNative, 0);
@@ -98,8 +98,8 @@ public final class RfqApi {
      * Writes one cluster's instructions to `*json`. Free it with `rfq_free_string`.
      */
     public static String clusterInstructionsToJson(RfqClusterInstructions instructions) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment instructionsNative = uses.acquire(instructions);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_cluster_instructions_to_json(instructionsNative, jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -113,10 +113,10 @@ public final class RfqApi {
      * free with `rfq_compiled_instructions_free`; on failure it is null.
      */
     public static RfqCompiledInstructions compile(String qasm, RfqDeviceConfig device, RfqHardwareConfig hardware, long repetitions, RfqConversionOptions options) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment deviceNative = uses.acquire(device);
-            MemorySegment hardwareNative = uses.acquire(hardware);
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(device, hardware, options)) {
+            MemorySegment deviceNative = uses.getPointer(device);
+            MemorySegment hardwareNative = uses.getPointer(hardware);
+            MemorySegment optionsNative = uses.getPointer(options);
             MemorySegment compiledNative = arena.allocate(8L, 8L);
             check(Native.rfq_compile(Memory.text(arena, qasm), deviceNative, hardwareNative, Memory.toU32(repetitions), optionsNative, compiledNative));
             return new RfqCompiledInstructions(compiledNative.get(ADDRESS, 0));
@@ -130,9 +130,9 @@ public final class RfqApi {
      * On success `*timed` is a handle to free with `rfq_timed_schedule_free`; on failure it is null.
      */
     public static RfqTimedSchedule compileToDevice(RfqSchedule schedule, RfqDeviceConfig device) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment scheduleNative = uses.acquire(schedule);
-            MemorySegment deviceNative = uses.acquire(device);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(schedule, device)) {
+            MemorySegment scheduleNative = uses.getPointer(schedule);
+            MemorySegment deviceNative = uses.getPointer(device);
             MemorySegment timedNative = arena.allocate(8L, 8L);
             check(Native.rfq_compile_to_device(scheduleNative, deviceNative, timedNative));
             return new RfqTimedSchedule(timedNative.get(ADDRESS, 0));
@@ -145,8 +145,8 @@ public final class RfqApi {
      * `RFQ_INVALID_INPUT`, and writes null, if no such cluster was compiled for.
      */
     public static RfqClusterInstructions compiledInstructionsGetCluster(RfqCompiledInstructions compiled, String name) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment compiledNative = uses.acquire(compiled);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(compiled)) {
+            MemorySegment compiledNative = uses.getPointer(compiled);
             MemorySegment instructionsNative = arena.allocate(8L, 8L);
             check(Native.rfq_compiled_instructions_get_cluster(compiledNative, Memory.text(arena, name), instructionsNative));
             return new RfqClusterInstructions(instructionsNative.get(ADDRESS, 0));
@@ -163,8 +163,8 @@ public final class RfqApi {
      * to. The string is valid until the instructions are freed.
      */
     public static CompiledInstructionsGetGenericResult compiledInstructionsGetGeneric(RfqCompiledInstructions compiled, long index) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment compiledNative = uses.acquire(compiled);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(compiled)) {
+            MemorySegment compiledNative = uses.getPointer(compiled);
             MemorySegment nameNative = arena.allocate(8L, 8L);
             MemorySegment valueNative = arena.allocate(8L, 8L);
             check(Native.rfq_compiled_instructions_get_generic(compiledNative, index, nameNative, valueNative));
@@ -176,8 +176,8 @@ public final class RfqApi {
      * Writes to `*count` how many settings there are of the local oscillators outside the clusters.
      */
     public static long compiledInstructionsGetGenericCount(RfqCompiledInstructions compiled) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment compiledNative = uses.acquire(compiled);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(compiled)) {
+            MemorySegment compiledNative = uses.getPointer(compiled);
             MemorySegment countNative = arena.allocate(8L, 8L);
             check(Native.rfq_compiled_instructions_get_generic_count(compiledNative, countNative));
             return countNative.get(JAVA_LONG, 0);
@@ -190,8 +190,8 @@ public final class RfqApi {
      * freed.
      */
     public static String compiledInstructionsGetName(RfqCompiledInstructions compiled, long index) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment compiledNative = uses.acquire(compiled);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(compiled)) {
+            MemorySegment compiledNative = uses.getPointer(compiled);
             MemorySegment nameNative = arena.allocate(8L, 8L);
             check(Native.rfq_compiled_instructions_get_name(compiledNative, index, nameNative));
             return Memory.readText(nameNative.get(ADDRESS, 0));
@@ -202,8 +202,8 @@ public final class RfqApi {
      * Writes to `*count` how many clusters were compiled for.
      */
     public static long compiledInstructionsGetNameCount(RfqCompiledInstructions compiled) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment compiledNative = uses.acquire(compiled);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(compiled)) {
+            MemorySegment compiledNative = uses.getPointer(compiled);
             MemorySegment countNative = arena.allocate(8L, 8L);
             check(Native.rfq_compiled_instructions_get_name_count(compiledNative, countNative));
             return countNative.get(JAVA_LONG, 0);
@@ -216,8 +216,8 @@ public final class RfqApi {
      * clusters to, if any. Free it with `rfq_free_string`.
      */
     public static String compiledInstructionsToJson(RfqCompiledInstructions compiled) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment compiledNative = uses.acquire(compiled);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(compiled)) {
+            MemorySegment compiledNative = uses.getPointer(compiled);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_compiled_instructions_to_json(compiledNative, jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -233,8 +233,8 @@ public final class RfqApi {
      * free with `rfq_outputs_free`; on failure it is null.
      */
     public static RfqOutputs computeOutputs(String qasm, RfqConversionOptions options, RfqAcquisitionResult[] results, long repetitions) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             MemorySegment resultsNative = Memory.allocate(arena, RfqAcquisitionResult.SIZE, RfqAcquisitionResult.ALIGNMENT, results.length);
             for (int i = 0; i < results.length; i++) {
                 results[i].write(resultsNative, i * RfqAcquisitionResult.SIZE, arena);
@@ -255,8 +255,8 @@ public final class RfqApi {
      * that was given before is `RFQ_INVALID_INPUT`.
      */
     public static void conversionOptionsAddBools(RfqConversionOptions options, String name, boolean[] values, long[] dimensions) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             MemorySegment valuesNative = Memory.allocate(arena, 1L, 1L, values.length);
             for (int i = 0; i < values.length; i++) {
                 valuesNative.set(JAVA_BOOLEAN, i * 1L, values[i]);
@@ -277,8 +277,8 @@ public final class RfqApi {
      * is `RFQ_INVALID_INPUT`.
      */
     public static void conversionOptionsAddFloats(RfqConversionOptions options, String name, double[] values, long[] dimensions) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             MemorySegment valuesNative = Memory.allocate(arena, 8L, 8L, values.length);
             for (int i = 0; i < values.length; i++) {
                 valuesNative.set(JAVA_DOUBLE, i * 8L, values[i]);
@@ -298,8 +298,8 @@ public final class RfqApi {
      * given before is `RFQ_INVALID_INPUT`.
      */
     public static void conversionOptionsAddInclude(RfqConversionOptions options, String name, String text) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             check(Native.rfq_conversion_options_add_include(optionsNative, Memory.text(arena, name), Memory.text(arena, text)));
         }
     }
@@ -309,8 +309,8 @@ public final class RfqApi {
      * `rfq_conversion_options_add_bools` does a `bool`.
      */
     public static void conversionOptionsAddIntegers(RfqConversionOptions options, String name, long[] values, long[] dimensions) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             MemorySegment valuesNative = Memory.allocate(arena, 8L, 8L, values.length);
             for (int i = 0; i < values.length; i++) {
                 valuesNative.set(JAVA_LONG, i * 8L, values[i]);
@@ -344,9 +344,9 @@ public final class RfqApi {
      * uses the device it compiles for, whatever is given here. The options keep a copy.
      */
     public static void conversionOptionsSetDevice(RfqConversionOptions options, RfqDeviceConfig device) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
-            MemorySegment deviceNative = uses.acquire(device);
+        try (Memory.Uses uses = new Memory.Uses(options, device)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment deviceNative = uses.getPointer(device);
             check(Native.rfq_conversion_options_set_device(optionsNative, deviceNative));
         }
     }
@@ -357,8 +357,8 @@ public final class RfqApi {
      * strategy is `RFQ_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
      */
     public static void conversionOptionsSetLoopStrategy(RfqConversionOptions options, long strategy) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             check(Native.rfq_conversion_options_set_loop_strategy(optionsNative, Memory.toU32(strategy)));
         }
     }
@@ -368,8 +368,8 @@ public final class RfqApi {
      * `RFQ_STATUS_UNSUPPORTED`.
      */
     public static void conversionOptionsSetMaxOperations(RfqConversionOptions options, long maxOperations) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             check(Native.rfq_conversion_options_set_max_operations(optionsNative, maxOperations));
         }
     }
@@ -379,8 +379,8 @@ public final class RfqApi {
      * options.
      */
     public static void conversionOptionsSetTimeStep(RfqConversionOptions options, double timeStep) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             check(Native.rfq_conversion_options_set_time_step(optionsNative, timeStep));
         }
     }
@@ -393,8 +393,8 @@ public final class RfqApi {
      * `*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.
      */
     public static RfqSchedule convertToSchedule(String qasm, RfqConversionOptions options) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             MemorySegment scheduleNative = arena.allocate(8L, 8L);
             check(Native.rfq_convert_to_schedule(Memory.text(arena, qasm), optionsNative, scheduleNative));
             return new RfqSchedule(scheduleNative.get(ADDRESS, 0));
@@ -417,8 +417,8 @@ public final class RfqApi {
      * Writes a device configuration to `*json`. Free it with `rfq_free_string`.
      */
     public static String deviceConfigToJson(RfqDeviceConfig config) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment configNative = uses.acquire(config);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(config)) {
+            MemorySegment configNative = uses.getPointer(config);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_device_config_to_json(configNative, jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -444,8 +444,8 @@ public final class RfqApi {
      * Writes a hardware configuration to `*json`. Free it with `rfq_free_string`.
      */
     public static String hardwareConfigToJson(RfqHardwareConfig config) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment configNative = uses.acquire(config);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(config)) {
+            MemorySegment configNative = uses.getPointer(config);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_hardware_config_to_json(configNative, jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -457,8 +457,8 @@ public final class RfqApi {
      * the numbers are freed, and null if there are none.
      */
     public static long[] numbersGet(RfqNumbers numbers) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment numbersNative = uses.acquire(numbers);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(numbers)) {
+            MemorySegment numbersNative = uses.getPointer(numbers);
             MemorySegment valuesNative = arena.allocate(8L, 8L);
             MemorySegment lengthNative = arena.allocate(8L, 8L);
             check(Native.rfq_numbers_get(numbersNative, valuesNative, lengthNative));
@@ -477,8 +477,8 @@ public final class RfqApi {
      * measurement came to 1. The body is copied.
      */
     public static RfqOperation operationConditional(RfqOperation body, String[] labels, long operator) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment bodyNative = uses.acquire(body);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(body)) {
+            MemorySegment bodyNative = uses.getPointer(body);
             MemorySegment labelsNative = Memory.allocate(arena, 8L, 8L, labels.length);
             for (int i = 0; i < labels.length; i++) {
                 labelsNative.set(ADDRESS, i * 8L, Memory.text(arena, labels[i]));
@@ -616,8 +616,8 @@ public final class RfqApi {
      * an `RfqLoopStrategy`, says. The body is copied.
      */
     public static RfqOperation operationLoop(RfqOperation body, long repetitions, long strategy) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment bodyNative = uses.acquire(body);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(body)) {
+            MemorySegment bodyNative = uses.getPointer(body);
             MemorySegment operationNative = arena.allocate(8L, 8L);
             check(Native.rfq_operation_loop(bodyNative, Memory.toU32(repetitions), Memory.toU32(strategy), operationNative));
             return new RfqOperation(operationNative.get(ADDRESS, 0));
@@ -761,8 +761,8 @@ public final class RfqApi {
      * Makes a schedule an operation of another, done as one. It is copied.
      */
     public static RfqOperation operationSchedule(RfqSchedule schedule) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment scheduleNative = uses.acquire(schedule);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(schedule)) {
+            MemorySegment scheduleNative = uses.getPointer(schedule);
             MemorySegment operationNative = arena.allocate(8L, 8L);
             check(Native.rfq_operation_schedule(scheduleNative, operationNative));
             return new RfqOperation(operationNative.get(ADDRESS, 0));
@@ -882,8 +882,8 @@ public final class RfqApi {
      * copied.
      */
     public static RfqOperation operationStepped(RfqOperation operation, double step) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment operationNative = uses.acquire(operation);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(operation)) {
+            MemorySegment operationNative = uses.getPointer(operation);
             MemorySegment steppedNative = arena.allocate(8L, 8L);
             check(Native.rfq_operation_stepped(operationNative, step, steppedNative));
             return new RfqOperation(steppedNative.get(ADDRESS, 0));
@@ -1055,8 +1055,8 @@ public final class RfqApi {
      * strings. Its pointers are valid until the outputs are freed.
      */
     public static RfqOutput outputsGet(RfqOutputs outputs, long index) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment outputsNative = uses.acquire(outputs);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(outputs)) {
+            MemorySegment outputsNative = uses.getPointer(outputs);
             MemorySegment outputNative = arena.allocate(RfqOutput.SIZE, RfqOutput.ALIGNMENT);
             check(Native.rfq_outputs_get(outputsNative, index, outputNative));
             return RfqOutput.read(outputNative, 0);
@@ -1067,8 +1067,8 @@ public final class RfqApi {
      * Writes to `*count` how many outputs there are.
      */
     public static long outputsGetCount(RfqOutputs outputs) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment outputsNative = uses.acquire(outputs);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(outputs)) {
+            MemorySegment outputsNative = uses.getPointer(outputs);
             MemorySegment countNative = arena.allocate(8L, 8L);
             check(Native.rfq_outputs_get_count(outputsNative, countNative));
             return countNative.get(JAVA_LONG, 0);
@@ -1086,8 +1086,8 @@ public final class RfqApi {
      * `rfq_free_string`.
      */
     public static String qasmInspect(String qasm, RfqConversionOptions options) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment optionsNative = uses.acquire(options);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_qasm_inspect(Memory.text(arena, qasm), optionsNative, jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -1115,9 +1115,9 @@ public final class RfqApi {
      * when each is armed before any is started.
      */
     public static void qbloxArm(RfqQbloxCluster cluster, RfqClusterInstructions instructions) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
-            MemorySegment instructionsNative = uses.acquire(instructions);
+        try (Memory.Uses uses = new Memory.Uses(cluster, instructions)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
+            MemorySegment instructionsNative = uses.getPointer(instructions);
             check(Native.rfq_qblox_arm(clusterNative, instructionsNative));
         }
     }
@@ -1126,8 +1126,8 @@ public final class RfqApi {
      * Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.
      */
     public static void qbloxArmSequencer(RfqQbloxCluster cluster, long slot, long sequencer) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_arm_sequencer(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer)));
         }
     }
@@ -1136,8 +1136,8 @@ public final class RfqApi {
      * Empties the cluster's error queue. Fails with `RFQ_INSTRUMENT_ERROR` if it held anything.
      */
     public static void qbloxCheckErrorQueue(RfqQbloxCluster cluster) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_check_error_queue(clusterNative));
         }
     }
@@ -1149,9 +1149,9 @@ public final class RfqApi {
      * is null. `rfq_compiled_instructions_get_cluster` gives the instructions of each cluster.
      */
     public static RfqCompiledInstructions qbloxCompile(RfqTimedSchedule schedule, RfqHardwareConfig hardware) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment scheduleNative = uses.acquire(schedule);
-            MemorySegment hardwareNative = uses.acquire(hardware);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(schedule, hardware)) {
+            MemorySegment scheduleNative = uses.getPointer(schedule);
+            MemorySegment hardwareNative = uses.getPointer(hardware);
             MemorySegment compiledNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_compile(scheduleNative, hardwareNative, compiledNative));
             return new RfqCompiledInstructions(compiledNative.get(ADDRESS, 0));
@@ -1176,8 +1176,8 @@ public final class RfqApi {
      * Clears what a sequencer acquired, keeping its acquisitions.
      */
     public static void qbloxDeleteAcquisitionData(RfqQbloxCluster cluster, long slot, long sequencer) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_delete_acquisition_data(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer)));
         }
     }
@@ -1187,8 +1187,8 @@ public final class RfqApi {
      * `rfq_qblox_get_channel_map` does for outputs. Readout modules only.
      */
     public static RfqChannels qbloxGetAcquisitionChannelMap(RfqQbloxCluster cluster, long slot, long sequencer) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment channelsNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_acquisition_channel_map(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), channelsNative));
             return new RfqChannels(channelsNative.get(ADDRESS, 0));
@@ -1201,8 +1201,8 @@ public final class RfqApi {
      * `rfq_acquisitions_free`; on failure it is null.
      */
     public static RfqAcquisitions qbloxGetAcquisitions(RfqQbloxCluster cluster, long slot, long sequencer) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment acquisitionsNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_acquisitions(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), acquisitionsNative));
             return new RfqAcquisitions(acquisitionsNative.get(ADDRESS, 0));
@@ -1214,8 +1214,8 @@ public final class RfqApi {
      * `rfq_channels_get` reads. Free it with `rfq_channels_free`; on failure it is null.
      */
     public static RfqChannels qbloxGetChannelMap(RfqQbloxCluster cluster, long slot, long sequencer) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment channelsNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_channel_map(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), channelsNative));
             return new RfqChannels(channelsNative.get(ADDRESS, 0));
@@ -1227,8 +1227,8 @@ public final class RfqApi {
      * valid until the cluster is closed.
      */
     public static RfqIdentity qbloxGetIdentity(RfqQbloxCluster cluster) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment identityNative = arena.allocate(RfqIdentity.SIZE, RfqIdentity.ALIGNMENT);
             check(Native.rfq_qblox_get_identity(clusterNative, identityNative));
             return RfqIdentity.read(identityNative, 0);
@@ -1240,8 +1240,8 @@ public final class RfqApi {
      * Fails with `RFQ_INVALID_INPUT` on a module that is not a QTM.
      */
     public static String qbloxGetIoChannelConfig(RfqQbloxCluster cluster, long slot, long channel) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_io_channel_config(clusterNative, Memory.toU32(slot), Memory.toU32(channel), jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -1254,8 +1254,8 @@ public final class RfqApi {
      * channel's `scope_mode` says. Free it with `rfq_free_string`.
      */
     public static String qbloxGetIoChannelScopeData(RfqQbloxCluster cluster, long slot, long channel) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_io_channel_scope_data(clusterNative, Memory.toU32(slot), Memory.toU32(channel), jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -1267,8 +1267,8 @@ public final class RfqApi {
      * valid until the cluster is closed.
      */
     public static RfqModule qbloxGetModule(RfqQbloxCluster cluster, long index) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment moduleNative = arena.allocate(RfqModule.SIZE, RfqModule.ALIGNMENT);
             check(Native.rfq_qblox_get_module(clusterNative, index, moduleNative));
             return RfqModule.read(moduleNative, 0);
@@ -1279,8 +1279,8 @@ public final class RfqApi {
      * Writes to `*count` how many modules were in the cluster when it was connected to.
      */
     public static long qbloxGetModuleCount(RfqQbloxCluster cluster) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment countNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_module_count(clusterNative, countNative));
             return countNative.get(JAVA_LONG, 0);
@@ -1292,8 +1292,8 @@ public final class RfqApi {
      * `rfq_qblox_set_module_parameter`.
      */
     public static double qbloxGetModuleParameter(RfqQbloxCluster cluster, long slot, long parameter, long index) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment valueNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_module_parameter(clusterNative, Memory.toU32(slot), Memory.toU32(parameter), Memory.toU32(index), valueNative));
             return valueNative.get(JAVA_DOUBLE, 0);
@@ -1306,9 +1306,9 @@ public final class RfqApi {
      * `rfq_qblox_wait_done`. Free it with `rfq_results_free`; on failure it is null.
      */
     public static RfqResults qbloxGetResults(RfqQbloxCluster cluster, RfqClusterInstructions instructions) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
-            MemorySegment instructionsNative = uses.acquire(instructions);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster, instructions)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
+            MemorySegment instructionsNative = uses.getPointer(instructions);
             MemorySegment resultsNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_results(clusterNative, instructionsNative, resultsNative));
             return new RfqResults(resultsNative.get(ADDRESS, 0));
@@ -1321,8 +1321,8 @@ public final class RfqApi {
      * acquire.
      */
     public static String qbloxGetScopeConfig(RfqQbloxCluster cluster, long slot) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_scope_config(clusterNative, Memory.toU32(slot), jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -1334,8 +1334,8 @@ public final class RfqApi {
      * with `rfq_free_string`.
      */
     public static String qbloxGetSequencerConfig(RfqQbloxCluster cluster, long slot, long sequencer) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_sequencer_config(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -1348,8 +1348,8 @@ public final class RfqApi {
      * null.
      */
     public static RfqSequencerReport qbloxGetSequencerStatus(RfqQbloxCluster cluster, long slot, long sequencer) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment reportNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_get_sequencer_status(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), reportNative));
             return new RfqSequencerReport(reportNative.get(ADDRESS, 0));
@@ -1385,9 +1385,9 @@ public final class RfqApi {
      * program, waveforms, weights and acquisitions.
      */
     public static void qbloxPrepare(RfqQbloxCluster cluster, RfqClusterInstructions instructions) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
-            MemorySegment instructionsNative = uses.acquire(instructions);
+        try (Memory.Uses uses = new Memory.Uses(cluster, instructions)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
+            MemorySegment instructionsNative = uses.getPointer(instructions);
             check(Native.rfq_qblox_prepare(clusterNative, instructionsNative));
         }
     }
@@ -1396,8 +1396,8 @@ public final class RfqApi {
      * Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.
      */
     public static void qbloxSetAcquisitionChannelMap(RfqQbloxCluster cluster, long slot, long sequencer, RfqChannelMap map) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment mapNative = MemorySegment.NULL;
             if (map != null) {
                 mapNative = arena.allocate(RfqChannelMap.SIZE, RfqChannelMap.ALIGNMENT);
@@ -1411,8 +1411,8 @@ public final class RfqApi {
      * Connects a sequencer's paths to the module's outputs; a map of two empty lists disconnects it.
      */
     public static void qbloxSetChannelMap(RfqQbloxCluster cluster, long slot, long sequencer, RfqChannelMap map) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment mapNative = MemorySegment.NULL;
             if (map != null) {
                 mapNative = arena.allocate(RfqChannelMap.SIZE, RfqChannelMap.ALIGNMENT);
@@ -1427,8 +1427,8 @@ public final class RfqApi {
      * `index` says which output, input or oscillator of the module.
      */
     public static void qbloxSetModuleParameter(RfqQbloxCluster cluster, long slot, long parameter, long index, double value) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_set_module_parameter(clusterNative, Memory.toU32(slot), Memory.toU32(parameter), Memory.toU32(index), value));
         }
     }
@@ -1437,8 +1437,8 @@ public final class RfqApi {
      * Takes the 10 MHz reference from the cluster's own clock, or from its reference input.
      */
     public static void qbloxSetReferenceSource(RfqQbloxCluster cluster, boolean isInternal) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_set_reference_source(clusterNative, isInternal));
         }
     }
@@ -1448,9 +1448,9 @@ public final class RfqApi {
      * `rfq_qblox_start_all_sequencers`.
      */
     public static void qbloxStart(RfqQbloxCluster cluster, RfqClusterInstructions instructions) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
-            MemorySegment instructionsNative = uses.acquire(instructions);
+        try (Memory.Uses uses = new Memory.Uses(cluster, instructions)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
+            MemorySegment instructionsNative = uses.getPointer(instructions);
             check(Native.rfq_qblox_start(clusterNative, instructionsNative));
         }
     }
@@ -1459,8 +1459,8 @@ public final class RfqApi {
      * Starts every armed sequencer of every module together.
      */
     public static void qbloxStartAllSequencers(RfqQbloxCluster cluster) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_start_all_sequencers(clusterNative));
         }
     }
@@ -1469,8 +1469,8 @@ public final class RfqApi {
      * Starts an armed sequencer.
      */
     public static void qbloxStartSequencer(RfqQbloxCluster cluster, long slot, long sequencer) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_start_sequencer(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer)));
         }
     }
@@ -1479,8 +1479,8 @@ public final class RfqApi {
      * Stops every sequencer of every module, armed ones included.
      */
     public static void qbloxStopAllSequencers(RfqQbloxCluster cluster) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_stop_all_sequencers(clusterNative));
         }
     }
@@ -1489,8 +1489,8 @@ public final class RfqApi {
      * Stops a sequencer.
      */
     public static void qbloxStopSequencer(RfqQbloxCluster cluster, long slot, long sequencer) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_stop_sequencer(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer)));
         }
     }
@@ -1500,8 +1500,8 @@ public final class RfqApi {
      * `rfq_qblox_get_acquisitions` finds it.
      */
     public static void qbloxStoreScopeAcquisition(RfqQbloxCluster cluster, long slot, long sequencer, String name) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_store_scope_acquisition(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), Memory.text(arena, name)));
         }
     }
@@ -1512,8 +1512,8 @@ public final class RfqApi {
      * set it to. Fails with `RFQ_INVALID_INPUT` if the configuration has no such value.
      */
     public static void qbloxUpdateIoChannelConfig(RfqQbloxCluster cluster, long slot, long channel, String changesJson) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_update_io_channel_config(clusterNative, Memory.toU32(slot), Memory.toU32(channel), Memory.text(arena, changesJson)));
         }
     }
@@ -1523,8 +1523,8 @@ public final class RfqApi {
      * for a sequencer.
      */
     public static void qbloxUpdateScopeConfig(RfqQbloxCluster cluster, long slot, String changesJson) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_update_scope_config(clusterNative, Memory.toU32(slot), Memory.text(arena, changesJson)));
         }
     }
@@ -1537,8 +1537,8 @@ public final class RfqApi {
      * the configuration has no such value.
      */
     public static void qbloxUpdateSequencerConfig(RfqQbloxCluster cluster, long slot, long sequencer, String changesJson) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             check(Native.rfq_qblox_update_sequencer_config(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), Memory.text(arena, changesJson)));
         }
     }
@@ -1547,9 +1547,9 @@ public final class RfqApi {
      * Replaces the sequence of a sequencer.
      */
     public static void qbloxUploadSequence(RfqQbloxCluster cluster, long slot, long sequencer, RfqSequence sequence) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
-            MemorySegment sequenceNative = uses.acquire(sequence);
+        try (Memory.Uses uses = new Memory.Uses(cluster, sequence)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
+            MemorySegment sequenceNative = uses.getPointer(sequence);
             check(Native.rfq_qblox_upload_sequence(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), sequenceNative));
         }
     }
@@ -1560,9 +1560,9 @@ public final class RfqApi {
      * on an error.
      */
     public static void qbloxWaitDone(RfqQbloxCluster cluster, RfqClusterInstructions instructions, long timeoutMs) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
-            MemorySegment instructionsNative = uses.acquire(instructions);
+        try (Memory.Uses uses = new Memory.Uses(cluster, instructions)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
+            MemorySegment instructionsNative = uses.getPointer(instructions);
             check(Native.rfq_qblox_wait_done(clusterNative, instructionsNative, Memory.toU32(timeoutMs)));
         }
     }
@@ -1573,8 +1573,8 @@ public final class RfqApi {
      * `timeout_ms`.
      */
     public static RfqSequencerReport qbloxWaitForSequencer(RfqQbloxCluster cluster, long slot, long sequencer, long timeoutMs) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment clusterNative = uses.acquire(cluster);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
+            MemorySegment clusterNative = uses.getPointer(cluster);
             MemorySegment reportNative = arena.allocate(8L, 8L);
             check(Native.rfq_qblox_wait_for_sequencer(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), Memory.toU32(timeoutMs), reportNative));
             return new RfqSequencerReport(reportNative.get(ADDRESS, 0));
@@ -1586,8 +1586,8 @@ public final class RfqApi {
      * that has a ramp, or `rfq_spi_rack_set_dacs_zero`.
      */
     public static boolean rampControlIsRamping(RfqRampControl control) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment controlNative = uses.acquire(control);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(control)) {
+            MemorySegment controlNative = uses.getPointer(control);
             MemorySegment isRampingNative = arena.allocate(1L, 1L);
             check(Native.rfq_ramp_control_is_ramping(controlNative, isRampingNative));
             return isRampingNative.get(JAVA_BOOLEAN, 0);
@@ -1600,8 +1600,8 @@ public final class RfqApi {
      * as a whole. Does nothing if no ramp is under way.
      */
     public static void rampControlStop(RfqRampControl control) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment controlNative = uses.acquire(control);
+        try (Memory.Uses uses = new Memory.Uses(control)) {
+            MemorySegment controlNative = uses.getPointer(control);
             check(Native.rfq_ramp_control_stop(controlNative));
         }
     }
@@ -1611,8 +1611,8 @@ public final class RfqApi {
      * in their order as strings. Its pointers are valid until the results are freed.
      */
     public static RfqAcquisitionResult resultsGet(RfqResults results, long index) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment resultsNative = uses.acquire(results);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(results)) {
+            MemorySegment resultsNative = uses.getPointer(results);
             MemorySegment resultNative = arena.allocate(RfqAcquisitionResult.SIZE, RfqAcquisitionResult.ALIGNMENT);
             check(Native.rfq_results_get(resultsNative, index, resultNative));
             return RfqAcquisitionResult.read(resultNative, 0);
@@ -1623,8 +1623,8 @@ public final class RfqApi {
      * Writes to `*count` how many acquisition labels the results hold.
      */
     public static long resultsGetCount(RfqResults results) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment resultsNative = uses.acquire(results);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(results)) {
+            MemorySegment resultsNative = uses.getPointer(results);
             MemorySegment countNative = arena.allocate(8L, 8L);
             check(Native.rfq_results_get_count(resultsNative, countNative));
             return countNative.get(JAVA_LONG, 0);
@@ -1638,9 +1638,9 @@ public final class RfqApi {
      * against is one an operation has is checked when the schedule is built.
      */
     public static void scheduleBuilderAdd(RfqScheduleBuilder builder, RfqOperation operation, RfqPlacement placement, RfqTimingConstraint[] constraints) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment builderNative = uses.acquire(builder);
-            MemorySegment operationNative = uses.acquire(operation);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(builder, operation)) {
+            MemorySegment builderNative = uses.getPointer(builder);
+            MemorySegment operationNative = uses.getPointer(operation);
             MemorySegment placementNative = MemorySegment.NULL;
             if (placement != null) {
                 placementNative = arena.allocate(RfqPlacement.SIZE, RfqPlacement.ALIGNMENT);
@@ -1662,8 +1662,8 @@ public final class RfqApi {
      * On success `*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.
      */
     public static RfqSchedule scheduleBuilderBuild(RfqScheduleBuilder builder) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment builderNative = uses.acquire(builder);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(builder)) {
+            MemorySegment builderNative = uses.getPointer(builder);
             MemorySegment scheduleNative = arena.allocate(8L, 8L);
             check(Native.rfq_schedule_builder_build(builderNative, scheduleNative));
             return new RfqSchedule(scheduleNative.get(ADDRESS, 0));
@@ -1689,8 +1689,8 @@ public final class RfqApi {
      * configuration's.
      */
     public static void scheduleBuilderSetClock(RfqScheduleBuilder builder, String clock, double frequency) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment builderNative = uses.acquire(builder);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(builder)) {
+            MemorySegment builderNative = uses.getPointer(builder);
             check(Native.rfq_schedule_builder_set_clock(builderNative, Memory.text(arena, clock), frequency));
         }
     }
@@ -1700,8 +1700,8 @@ public final class RfqApi {
      * waits for all of it.
      */
     public static void scheduleBuilderSetDuration(RfqScheduleBuilder builder, double duration) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment builderNative = uses.acquire(builder);
+        try (Memory.Uses uses = new Memory.Uses(builder)) {
+            MemorySegment builderNative = uses.getPointer(builder);
             check(Native.rfq_schedule_builder_set_duration(builderNative, duration));
         }
     }
@@ -1722,8 +1722,8 @@ public final class RfqApi {
      * Writes a schedule to `*json`. Free it with `rfq_free_string`.
      */
     public static String scheduleToJson(RfqSchedule schedule) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment scheduleNative = uses.acquire(schedule);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(schedule)) {
+            MemorySegment scheduleNative = uses.getPointer(schedule);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_schedule_to_json(scheduleNative, jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
@@ -1767,8 +1767,8 @@ public final class RfqApi {
      * freed.
      */
     public static RfqSequencerStatus sequencerReportGet(RfqSequencerReport report) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment reportNative = uses.acquire(report);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(report)) {
+            MemorySegment reportNative = uses.getPointer(report);
             MemorySegment statusNative = arena.allocate(RfqSequencerStatus.SIZE, RfqSequencerStatus.ALIGNMENT);
             check(Native.rfq_sequencer_report_get(reportNative, statusNative));
             return RfqSequencerStatus.read(statusNative, 0);
@@ -1780,8 +1780,8 @@ public final class RfqApi {
      * Nothing they output changes. A module is added before its DACs are used.
      */
     public static void spiRackAddSpiModule(RfqSpiRack rack, int address, RfqSpiModuleType moduleType) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             check(Native.rfq_spi_rack_add_spi_module(rackNative, Memory.toU8(address), moduleType.value));
         }
     }
@@ -1790,8 +1790,8 @@ public final class RfqApi {
      * Makes a DAC go to each new value at once, which is how a DAC starts.
      */
     public static void spiRackClearRamp(RfqSpiRack rack, int module, int dac) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             check(Native.rfq_spi_rack_clear_ramp(rackNative, Memory.toU8(module), Memory.toU8(dac)));
         }
     }
@@ -1821,8 +1821,8 @@ public final class RfqApi {
      * `*negative`.
      */
     public static SpiRackGetBatteryVoltagesResult spiRackGetBatteryVoltages(RfqSpiRack rack) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment positiveNative = arena.allocate(8L, 8L);
             MemorySegment negativeNative = arena.allocate(8L, 8L);
             check(Native.rfq_spi_rack_get_battery_voltages(rackNative, positiveNative, negativeNative));
@@ -1834,8 +1834,8 @@ public final class RfqApi {
      * Writes the current, in amperes, that a DAC of an S4g outputs to `*current`.
      */
     public static double spiRackGetCurrent(RfqSpiRack rack, int module, int dac) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment currentNative = arena.allocate(8L, 8L);
             check(Native.rfq_spi_rack_get_current(rackNative, Memory.toU8(module), Memory.toU8(dac), currentNative));
             return currentNative.get(JAVA_DOUBLE, 0);
@@ -1847,8 +1847,8 @@ public final class RfqApi {
      * `rfq_free_string`.
      */
     public static String spiRackGetFirmwareVersion(RfqSpiRack rack) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment textNative = arena.allocate(8L, 8L);
             check(Native.rfq_spi_rack_get_firmware_version(rackNative, textNative));
             return takeText(textNative.get(ADDRESS, 0));
@@ -1859,8 +1859,8 @@ public final class RfqApi {
      * Writes the modules that were added to `*modules`.
      */
     public static RfqSpiModules spiRackGetModules(RfqSpiRack rack) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment modulesNative = arena.allocate(RfqSpiModules.SIZE, RfqSpiModules.ALIGNMENT);
             check(Native.rfq_spi_rack_get_modules(rackNative, modulesNative));
             return RfqSpiModules.read(modulesNative, 0);
@@ -1875,8 +1875,8 @@ public final class RfqApi {
      * Writes the ramp of a DAC to `*rate` and `*max_step`; both are 0 for a DAC with no ramp.
      */
     public static SpiRackGetRampResult spiRackGetRamp(RfqSpiRack rack, int module, int dac) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment rateNative = arena.allocate(8L, 8L);
             MemorySegment maxStepNative = arena.allocate(8L, 8L);
             check(Native.rfq_spi_rack_get_ramp(rackNative, Memory.toU8(module), Memory.toU8(dac), rateNative, maxStepNative));
@@ -1892,8 +1892,8 @@ public final class RfqApi {
      * holds it until it is done. The control is then used from another thread.
      */
     public static RfqRampControl spiRackGetRampControl(RfqSpiRack rack) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment controlNative = arena.allocate(8L, 8L);
             check(Native.rfq_spi_rack_get_ramp_control(rackNative, controlNative));
             return new RfqRampControl(controlNative.get(ADDRESS, 0));
@@ -1904,8 +1904,8 @@ public final class RfqApi {
      * Writes the span of a DAC to `*span`.
      */
     public static RfqSpan spiRackGetSpan(RfqSpiRack rack, int module, int dac) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment spanNative = arena.allocate(4L, 4L);
             check(Native.rfq_spi_rack_get_span(rackNative, Memory.toU8(module), Memory.toU8(dac), spanNative));
             return RfqSpan.of(spanNative.get(JAVA_INT, 0));
@@ -1916,8 +1916,8 @@ public final class RfqApi {
      * Writes the smallest change a DAC makes in its span, in amperes or volts, to `*stepsize`.
      */
     public static double spiRackGetStepsize(RfqSpiRack rack, int module, int dac) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment stepsizeNative = arena.allocate(8L, 8L);
             check(Native.rfq_spi_rack_get_stepsize(rackNative, Memory.toU8(module), Memory.toU8(dac), stepsizeNative));
             return stepsizeNative.get(JAVA_DOUBLE, 0);
@@ -1928,8 +1928,8 @@ public final class RfqApi {
      * Writes the temperature of the controller, in degrees Celsius, to `*temperature`.
      */
     public static double spiRackGetTemperature(RfqSpiRack rack) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment temperatureNative = arena.allocate(8L, 8L);
             check(Native.rfq_spi_rack_get_temperature(rackNative, temperatureNative));
             return temperatureNative.get(JAVA_DOUBLE, 0);
@@ -1940,8 +1940,8 @@ public final class RfqApi {
      * Writes the voltage, in volts, that a DAC of a D5a outputs to `*voltage`.
      */
     public static double spiRackGetVoltage(RfqSpiRack rack, int module, int dac) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             MemorySegment voltageNative = arena.allocate(8L, 8L);
             check(Native.rfq_spi_rack_get_voltage(rackNative, Memory.toU8(module), Memory.toU8(dac), voltageNative));
             return voltageNative.get(JAVA_DOUBLE, 0);
@@ -1954,8 +1954,8 @@ public final class RfqApi {
      * done.
      */
     public static void spiRackSetCurrent(RfqSpiRack rack, int module, int dac, double current) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             check(Native.rfq_spi_rack_set_current(rackNative, Memory.toU8(module), Memory.toU8(dac), current));
         }
     }
@@ -1964,8 +1964,8 @@ public final class RfqApi {
      * Sets every DAC of every module that was added to 0, each by its ramp if it has one.
      */
     public static void spiRackSetDacsZero(RfqSpiRack rack) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             check(Native.rfq_spi_rack_set_dacs_zero(rackNative));
         }
     }
@@ -1976,8 +1976,8 @@ public final class RfqApi {
      * to cross the widest span of the module is taken for a mistake, and refused.
      */
     public static void spiRackSetRamp(RfqSpiRack rack, int module, int dac, double rate, double maxStep) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             check(Native.rfq_spi_rack_set_ramp(rackNative, Memory.toU8(module), Memory.toU8(dac), rate, maxStep));
         }
     }
@@ -1987,8 +1987,8 @@ public final class RfqApi {
      * hold that.
      */
     public static void spiRackSetSpan(RfqSpiRack rack, int module, int dac, RfqSpan span) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             check(Native.rfq_spi_rack_set_span(rackNative, Memory.toU8(module), Memory.toU8(dac), span.value));
         }
     }
@@ -1998,8 +1998,8 @@ public final class RfqApi {
      * be within the span of the DAC. If the DAC has a ramp, this returns when the ramp is done.
      */
     public static void spiRackSetVoltage(RfqSpiRack rack, int module, int dac, double voltage) {
-        try (Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment rackNative = uses.acquire(rack);
+        try (Memory.Uses uses = new Memory.Uses(rack)) {
+            MemorySegment rackNative = uses.getPointer(rack);
             check(Native.rfq_spi_rack_set_voltage(rackNative, Memory.toU8(module), Memory.toU8(dac), voltage));
         }
     }
@@ -2019,8 +2019,8 @@ public final class RfqApi {
      * Writes a timed schedule to `*json`. Free it with `rfq_free_string`.
      */
     public static String timedScheduleToJson(RfqTimedSchedule schedule) {
-        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses()) {
-            MemorySegment scheduleNative = uses.acquire(schedule);
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(schedule)) {
+            MemorySegment scheduleNative = uses.getPointer(schedule);
             MemorySegment jsonNative = arena.allocate(8L, 8L);
             check(Native.rfq_timed_schedule_to_json(scheduleNative, jsonNative));
             return takeText(jsonNative.get(ADDRESS, 0));
