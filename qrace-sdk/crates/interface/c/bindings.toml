@@ -1,0 +1,26 @@
+# What the generator of wrappers, rfqontrol-bindgen, cannot read from the source of alqontrol-ffi.
+
+# What every generated file starts with.
+header = """
+This code is part of alqontrol.
+
+(C) Copyright Chalmers Next Labs 2026
+
+This code is licensed under the Apache License, Version 2.0. You may
+obtain a copy of this license in the LICENSE file in the root directory
+of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+
+Any modifications or derivative works of this code must retain this
+copyright notice, and modified files need to carry a notice indicating
+that they have been altered from the originals.
+"""
+
+# The functions that may take long, by what a circuit does or how large it is: a wrapper for a
+# language with an event loop runs them off it.
+long = [
+  "alq_simulate",
+  "alq_get_statevector",
+  "alq_draw",
+  "alq_draw_svg",
+  "alq_draw_histogram_svg",
+]

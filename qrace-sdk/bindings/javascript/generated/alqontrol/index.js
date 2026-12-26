@@ -1,0 +1,941 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Generated from the abi.json of alqontrol by rfqontrol-bindgen. Do not edit.
+
+'use strict';
+
+const { join } = require('node:path');
+
+/** The version of the library this was generated from. */
+const version = '2026.12.0';
+
+/**
+ * The addon: the file the environment variable ALQONTROL_ADDON names, or else
+ * alqontrol.node beside this file.
+ */
+function loadAddon() {
+  const path = process.env.ALQONTROL_ADDON ?? join(__dirname, 'alqontrol.node');
+  const loaded = { exports: {} };
+  process.dlopen(loaded, path);
+  return loaded.exports;
+}
+
+const addon = loadAddon();
+
+/** What the message of a failure of the library starts with; the rest is JSON. */
+const ERROR_MARK = 'alqontrol-error:';
+
+/** Where a handle keeps what the addon gave for it. */
+const NATIVE = Symbol('native');
+
+/** A call the library refused or failed. */
+class AlqError extends Error {
+  constructor(fields) {
+    super(fields.message);
+    this.name = 'AlqError';
+    this.kind = fields.kind;
+    this.line = fields.line;
+    this.column = fields.column;
+    this.detail = fields.detail;
+  }
+}
+
+/** The error to throw for one the addon threw: the library's own, if it is one. */
+function convert(error) {
+  if (error instanceof Error && error.message.startsWith(ERROR_MARK)) {
+    return new AlqError(JSON.parse(error.message.slice(ERROR_MARK.length)));
+  }
+  return error;
+}
+
+/**
+ * Something the library keeps. It is freed when it is closed, or when nothing holds it any
+ * more; closing it twice is safe, and one that is closed cannot be passed on.
+ */
+class AlqHandle {
+  constructor(native) {
+    if (!(native instanceof addon.NativeHandle)) {
+      throw new TypeError(`a ${new.target.name} is made by a function of the library`);
+    }
+    this[NATIVE] = native;
+  }
+
+  get isClosed() {
+    return this[NATIVE].isClosed;
+  }
+
+  /** Frees it now, or when the calls that are using it have returned. */
+  close() {
+    this[NATIVE].close();
+  }
+
+  [Symbol.dispose]() {
+    this.close();
+  }
+}
+
+/** What the addon takes for a handle: null for none, and nothing but a handle of the type. */
+function unwrap(handle, type, name) {
+  if (handle === null || handle === undefined) {
+    return null;
+  }
+  if (!(handle instanceof type)) {
+    throw new TypeError(`${name} is not a ${type.name}`);
+  }
+  return handle[NATIVE];
+}
+
+const AlqStatus = Object.freeze({
+  OK: 0,
+  UNSUPPORTED: 5,
+  INVALID_INPUT: 6,
+  INTERNAL_ERROR: 7,
+});
+
+const AlqTheme = Object.freeze({
+  LIGHT: 0,
+  DARK: 1,
+});
+
+class AlqCounts extends AlqHandle {}
+
+class AlqDrawOptions extends AlqHandle {}
+
+class AlqFittedCircuit extends AlqHandle {}
+
+class AlqHistogramOptions extends AlqHandle {}
+
+class AlqMeasuredBits extends AlqHandle {}
+
+class AlqNoiseModel extends AlqHandle {}
+
+class AlqQuantumCircuit extends AlqHandle {}
+
+class AlqSimulationOptions extends AlqHandle {}
+
+class AlqSimulationResult extends AlqHandle {}
+
+class AlqSparsePauliOp extends AlqHandle {}
+
+class AlqStatevector extends AlqHandle {}
+
+class AlqSvgOptions extends AlqHandle {}
+
+class AlqTarget extends AlqHandle {}
+
+class AlqTranspileOptions extends AlqHandle {}
+
+function convertQasm2(qasm) {
+  try {
+    return addon.alqConvertQasm2(qasm);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function countsGet(counts, index) {
+  try {
+    return addon.alqCountsGet(unwrap(counts, AlqCounts, 'counts'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function countsGetCount(counts) {
+  try {
+    return addon.alqCountsGetCount(unwrap(counts, AlqCounts, 'counts'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function draw(circuit, options) {
+  try {
+    return await addon.alqDraw(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(options, AlqDrawOptions, 'options'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function drawHistogramSvg(counts, options) {
+  try {
+    return await addon.alqDrawHistogramSvg(unwrap(counts, AlqCounts, 'counts'), unwrap(options, AlqHistogramOptions, 'options'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function drawOptionsNew() {
+  try {
+    return new AlqDrawOptions(addon.alqDrawOptionsNew());
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function drawOptionsSetFold(options, fold) {
+  try {
+    return addon.alqDrawOptionsSetFold(unwrap(options, AlqDrawOptions, 'options'), fold);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function drawSvg(circuit, options) {
+  try {
+    return await addon.alqDrawSvg(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(options, AlqSvgOptions, 'options'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function fittedCircuitGetCircuit(fitted) {
+  try {
+    return new AlqQuantumCircuit(addon.alqFittedCircuitGetCircuit(unwrap(fitted, AlqFittedCircuit, 'fitted')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function fittedCircuitGetFinalLayout(fitted) {
+  try {
+    return addon.alqFittedCircuitGetFinalLayout(unwrap(fitted, AlqFittedCircuit, 'fitted'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function fittedCircuitGetInitialLayout(fitted) {
+  try {
+    return addon.alqFittedCircuitGetInitialLayout(unwrap(fitted, AlqFittedCircuit, 'fitted'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function formatQasm(qasm) {
+  try {
+    return addon.alqFormatQasm(qasm);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function getCountsOfShots(circuit, measured) {
+  try {
+    return new AlqCounts(addon.alqGetCountsOfShots(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(measured, AlqMeasuredBits, 'measured')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function getExpectationValueOfCounts(counts, observable) {
+  try {
+    return addon.alqGetExpectationValueOfCounts(unwrap(counts, AlqCounts, 'counts'), unwrap(observable, AlqSparsePauliOp, 'observable'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function getStatevector(circuit) {
+  try {
+    return new AlqStatevector(await addon.alqGetStatevector(unwrap(circuit, AlqQuantumCircuit, 'circuit')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function histogramOptionsNew() {
+  try {
+    return new AlqHistogramOptions(addon.alqHistogramOptionsNew());
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function histogramOptionsSetScale(options, scale) {
+  try {
+    return addon.alqHistogramOptionsSetScale(unwrap(options, AlqHistogramOptions, 'options'), scale);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function histogramOptionsSetTheme(options, theme) {
+  try {
+    return addon.alqHistogramOptionsSetTheme(unwrap(options, AlqHistogramOptions, 'options'), theme);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function measuredBitsNew() {
+  try {
+    return new AlqMeasuredBits(addon.alqMeasuredBitsNew());
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function measuredBitsSet(measured, name, values) {
+  try {
+    return addon.alqMeasuredBitsSet(unwrap(measured, AlqMeasuredBits, 'measured'), name, values);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function noiseModelNew() {
+  try {
+    return new AlqNoiseModel(addon.alqNoiseModelNew());
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function noiseModelSetBitFlip(noise, chance) {
+  try {
+    return addon.alqNoiseModelSetBitFlip(unwrap(noise, AlqNoiseModel, 'noise'), chance);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function noiseModelSetDepolarizing(noise, chance) {
+  try {
+    return addon.alqNoiseModelSetDepolarizing(unwrap(noise, AlqNoiseModel, 'noise'), chance);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function noiseModelSetDepolarizingTwoQubit(noise, chance) {
+  try {
+    return addon.alqNoiseModelSetDepolarizingTwoQubit(unwrap(noise, AlqNoiseModel, 'noise'), chance);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function noiseModelSetPhaseFlip(noise, chance) {
+  try {
+    return addon.alqNoiseModelSetPhaseFlip(unwrap(noise, AlqNoiseModel, 'noise'), chance);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function noiseModelSetReadout0As1(noise, chance) {
+  try {
+    return addon.alqNoiseModelSetReadout0As1(unwrap(noise, AlqNoiseModel, 'noise'), chance);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function noiseModelSetReadout1As0(noise, chance) {
+  try {
+    return addon.alqNoiseModelSetReadout1As0(unwrap(noise, AlqNoiseModel, 'noise'), chance);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function noiseModelSetRelaxation(noise, t1, t2, gateSeconds) {
+  try {
+    return addon.alqNoiseModelSetRelaxation(unwrap(noise, AlqNoiseModel, 'noise'), t1, t2, gateSeconds);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitAddClassicalRegister(circuit, size, name) {
+  try {
+    return addon.alqQuantumCircuitAddClassicalRegister(unwrap(circuit, AlqQuantumCircuit, 'circuit'), size, name);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitAddQuantumRegister(circuit, size, name) {
+  try {
+    return addon.alqQuantumCircuitAddQuantumRegister(unwrap(circuit, AlqQuantumCircuit, 'circuit'), size, name);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitAppend(circuit, name, params, qubits) {
+  try {
+    return addon.alqQuantumCircuitAppend(unwrap(circuit, AlqQuantumCircuit, 'circuit'), name, params, qubits);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitAssignParameters(circuit, names, values) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQuantumCircuitAssignParameters(unwrap(circuit, AlqQuantumCircuit, 'circuit'), names, values));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitBarrier(circuit, qubits) {
+  try {
+    return addon.alqQuantumCircuitBarrier(unwrap(circuit, AlqQuantumCircuit, 'circuit'), qubits);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitCompose(circuit, other, qubits, clbits) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQuantumCircuitCompose(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(other, AlqQuantumCircuit, 'other'), qubits, clbits));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitControl(circuit, numCtrlQubits) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQuantumCircuitControl(unwrap(circuit, AlqQuantumCircuit, 'circuit'), numCtrlQubits));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitCountOps(circuit) {
+  try {
+    return new AlqCounts(addon.alqQuantumCircuitCountOps(unwrap(circuit, AlqQuantumCircuit, 'circuit')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitDelay(circuit, duration, qubits, unit) {
+  try {
+    return addon.alqQuantumCircuitDelay(unwrap(circuit, AlqQuantumCircuit, 'circuit'), duration, qubits, unit);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitDepth(circuit) {
+  try {
+    return addon.alqQuantumCircuitDepth(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitFromQasm(qasm) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQuantumCircuitFromQasm(qasm));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitFromQasmFile(path) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQuantumCircuitFromQasmFile(path));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitGetCreg(circuit, index) {
+  try {
+    return addon.alqQuantumCircuitGetCreg(unwrap(circuit, AlqQuantumCircuit, 'circuit'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitGetCregCount(circuit) {
+  try {
+    return addon.alqQuantumCircuitGetCregCount(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitGetParameter(circuit, index) {
+  try {
+    return addon.alqQuantumCircuitGetParameter(unwrap(circuit, AlqQuantumCircuit, 'circuit'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitGetParameterCount(circuit) {
+  try {
+    return addon.alqQuantumCircuitGetParameterCount(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitGetQreg(circuit, index) {
+  try {
+    return addon.alqQuantumCircuitGetQreg(unwrap(circuit, AlqQuantumCircuit, 'circuit'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitGetQregCount(circuit) {
+  try {
+    return addon.alqQuantumCircuitGetQregCount(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitInverse(circuit) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQuantumCircuitInverse(unwrap(circuit, AlqQuantumCircuit, 'circuit')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitMeasure(circuit, qubit, clbit) {
+  try {
+    return addon.alqQuantumCircuitMeasure(unwrap(circuit, AlqQuantumCircuit, 'circuit'), qubit, clbit);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitMeasureAll(circuit) {
+  try {
+    return addon.alqQuantumCircuitMeasureAll(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitNew(numQubits, numClbits) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQuantumCircuitNew(numQubits, numClbits));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitNumClbits(circuit) {
+  try {
+    return addon.alqQuantumCircuitNumClbits(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitNumQubits(circuit) {
+  try {
+    return addon.alqQuantumCircuitNumQubits(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitPower(circuit, exponent) {
+  try {
+    return new AlqQuantumCircuit(addon.alqQuantumCircuitPower(unwrap(circuit, AlqQuantumCircuit, 'circuit'), exponent));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitReset(circuit, qubit) {
+  try {
+    return addon.alqQuantumCircuitReset(unwrap(circuit, AlqQuantumCircuit, 'circuit'), qubit);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitSize(circuit) {
+  try {
+    return addon.alqQuantumCircuitSize(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitToQasm(circuit) {
+  try {
+    return addon.alqQuantumCircuitToQasm(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function simulate(circuit, options) {
+  try {
+    return new AlqSimulationResult(await addon.alqSimulate(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(options, AlqSimulationOptions, 'options')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function simulationOptionsNew() {
+  try {
+    return new AlqSimulationOptions(addon.alqSimulationOptionsNew());
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function simulationOptionsSetMaxQubits(options, maxQubits) {
+  try {
+    return addon.alqSimulationOptionsSetMaxQubits(unwrap(options, AlqSimulationOptions, 'options'), maxQubits);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function simulationOptionsSetNoise(options, noise) {
+  try {
+    return addon.alqSimulationOptionsSetNoise(unwrap(options, AlqSimulationOptions, 'options'), unwrap(noise, AlqNoiseModel, 'noise'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function simulationOptionsSetSeed(options, seed) {
+  try {
+    return addon.alqSimulationOptionsSetSeed(unwrap(options, AlqSimulationOptions, 'options'), seed);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function simulationOptionsSetShots(options, shots) {
+  try {
+    return addon.alqSimulationOptionsSetShots(unwrap(options, AlqSimulationOptions, 'options'), shots);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function simulationResultGetCounts(result) {
+  try {
+    return new AlqCounts(addon.alqSimulationResultGetCounts(unwrap(result, AlqSimulationResult, 'result')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function simulationResultGetSeed(result) {
+  try {
+    return addon.alqSimulationResultGetSeed(unwrap(result, AlqSimulationResult, 'result'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function simulationResultGetShots(result) {
+  try {
+    return addon.alqSimulationResultGetShots(unwrap(result, AlqSimulationResult, 'result'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function sparsePauliOpFromList(labels, coefficients) {
+  try {
+    return new AlqSparsePauliOp(addon.alqSparsePauliOpFromList(labels, coefficients));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function sparsePauliOpGetTerm(observable, index) {
+  try {
+    return addon.alqSparsePauliOpGetTerm(unwrap(observable, AlqSparsePauliOp, 'observable'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function sparsePauliOpGetTermCount(observable) {
+  try {
+    return addon.alqSparsePauliOpGetTermCount(unwrap(observable, AlqSparsePauliOp, 'observable'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function sparsePauliOpNumQubits(observable) {
+  try {
+    return addon.alqSparsePauliOpNumQubits(unwrap(observable, AlqSparsePauliOp, 'observable'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function statevectorExpectationValue(statevector, observable) {
+  try {
+    return addon.alqStatevectorExpectationValue(unwrap(statevector, AlqStatevector, 'statevector'), unwrap(observable, AlqSparsePauliOp, 'observable'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function statevectorGetAmplitudes(statevector) {
+  try {
+    return addon.alqStatevectorGetAmplitudes(unwrap(statevector, AlqStatevector, 'statevector'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function statevectorGetProbabilities(statevector) {
+  try {
+    return addon.alqStatevectorGetProbabilities(unwrap(statevector, AlqStatevector, 'statevector'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function statevectorNumQubits(statevector) {
+  try {
+    return addon.alqStatevectorNumQubits(unwrap(statevector, AlqStatevector, 'statevector'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function svgOptionsNew() {
+  try {
+    return new AlqSvgOptions(addon.alqSvgOptionsNew());
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function svgOptionsSetFold(options, fold) {
+  try {
+    return addon.alqSvgOptionsSetFold(unwrap(options, AlqSvgOptions, 'options'), fold);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function svgOptionsSetScale(options, scale) {
+  try {
+    return addon.alqSvgOptionsSetScale(unwrap(options, AlqSvgOptions, 'options'), scale);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function svgOptionsSetTheme(options, theme) {
+  try {
+    return addon.alqSvgOptionsSetTheme(unwrap(options, AlqSvgOptions, 'options'), theme);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function targetFromDeviceConfig(text) {
+  try {
+    return new AlqTarget(addon.alqTargetFromDeviceConfig(text));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function targetGetCoupling(target, index) {
+  try {
+    return addon.alqTargetGetCoupling(unwrap(target, AlqTarget, 'target'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function targetGetCouplingCount(target) {
+  try {
+    return addon.alqTargetGetCouplingCount(unwrap(target, AlqTarget, 'target'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function targetGetQubits(target) {
+  try {
+    return addon.alqTargetGetQubits(unwrap(target, AlqTarget, 'target'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function targetNew(numQubits, couplings, basisGates) {
+  try {
+    return new AlqTarget(addon.alqTargetNew(numQubits, couplings, basisGates));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function transpile(circuit, target, options) {
+  try {
+    return new AlqFittedCircuit(addon.alqTranspile(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(target, AlqTarget, 'target'), unwrap(options, AlqTranspileOptions, 'options')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function transpileOptionsNew() {
+  try {
+    return new AlqTranspileOptions(addon.alqTranspileOptionsNew());
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function transpileOptionsSetInitialLayout(options, qubits) {
+  try {
+    return addon.alqTranspileOptionsSetInitialLayout(unwrap(options, AlqTranspileOptions, 'options'), qubits);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function transpileOptionsSetOptimizationLevel(options, level) {
+  try {
+    return addon.alqTranspileOptionsSetOptimizationLevel(unwrap(options, AlqTranspileOptions, 'options'), level);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function transpileOptionsSetShouldResetQubits(options, shouldResetQubits) {
+  try {
+    return addon.alqTranspileOptionsSetShouldResetQubits(unwrap(options, AlqTranspileOptions, 'options'), shouldResetQubits);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+module.exports = {
+  version,
+  AlqError,
+  AlqHandle,
+  AlqStatus,
+  AlqTheme,
+  AlqCounts,
+  AlqDrawOptions,
+  AlqFittedCircuit,
+  AlqHistogramOptions,
+  AlqMeasuredBits,
+  AlqNoiseModel,
+  AlqQuantumCircuit,
+  AlqSimulationOptions,
+  AlqSimulationResult,
+  AlqSparsePauliOp,
+  AlqStatevector,
+  AlqSvgOptions,
+  AlqTarget,
+  AlqTranspileOptions,
+  convertQasm2,
+  countsGet,
+  countsGetCount,
+  draw,
+  drawHistogramSvg,
+  drawOptionsNew,
+  drawOptionsSetFold,
+  drawSvg,
+  fittedCircuitGetCircuit,
+  fittedCircuitGetFinalLayout,
+  fittedCircuitGetInitialLayout,
+  formatQasm,
+  getCountsOfShots,
+  getExpectationValueOfCounts,
+  getStatevector,
+  histogramOptionsNew,
+  histogramOptionsSetScale,
+  histogramOptionsSetTheme,
+  measuredBitsNew,
+  measuredBitsSet,
+  noiseModelNew,
+  noiseModelSetBitFlip,
+  noiseModelSetDepolarizing,
+  noiseModelSetDepolarizingTwoQubit,
+  noiseModelSetPhaseFlip,
+  noiseModelSetReadout0As1,
+  noiseModelSetReadout1As0,
+  noiseModelSetRelaxation,
+  quantumCircuitAddClassicalRegister,
+  quantumCircuitAddQuantumRegister,
+  quantumCircuitAppend,
+  quantumCircuitAssignParameters,
+  quantumCircuitBarrier,
+  quantumCircuitCompose,
+  quantumCircuitControl,
+  quantumCircuitCountOps,
+  quantumCircuitDelay,
+  quantumCircuitDepth,
+  quantumCircuitFromQasm,
+  quantumCircuitFromQasmFile,
+  quantumCircuitGetCreg,
+  quantumCircuitGetCregCount,
+  quantumCircuitGetParameter,
+  quantumCircuitGetParameterCount,
+  quantumCircuitGetQreg,
+  quantumCircuitGetQregCount,
+  quantumCircuitInverse,
+  quantumCircuitMeasure,
+  quantumCircuitMeasureAll,
+  quantumCircuitNew,
+  quantumCircuitNumClbits,
+  quantumCircuitNumQubits,
+  quantumCircuitPower,
+  quantumCircuitReset,
+  quantumCircuitSize,
+  quantumCircuitToQasm,
+  simulate,
+  simulationOptionsNew,
+  simulationOptionsSetMaxQubits,
+  simulationOptionsSetNoise,
+  simulationOptionsSetSeed,
+  simulationOptionsSetShots,
+  simulationResultGetCounts,
+  simulationResultGetSeed,
+  simulationResultGetShots,
+  sparsePauliOpFromList,
+  sparsePauliOpGetTerm,
+  sparsePauliOpGetTermCount,
+  sparsePauliOpNumQubits,
+  statevectorExpectationValue,
+  statevectorGetAmplitudes,
+  statevectorGetProbabilities,
+  statevectorNumQubits,
+  svgOptionsNew,
+  svgOptionsSetFold,
+  svgOptionsSetScale,
+  svgOptionsSetTheme,
+  targetFromDeviceConfig,
+  targetGetCoupling,
+  targetGetCouplingCount,
+  targetGetQubits,
+  targetNew,
+  transpile,
+  transpileOptionsNew,
+  transpileOptionsSetInitialLayout,
+  transpileOptionsSetOptimizationLevel,
+  transpileOptionsSetShouldResetQubits,
+};

@@ -15,6 +15,7 @@ alqontrol.workspace = true
 
 [dev-dependencies]
 cbindgen.workspace = true
+rfqontrol-bindgen.workspace = true
 
 # The one crate where unsafe code is allowed: pointers cross the boundary here.
 [lints.clippy]

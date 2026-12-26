@@ -1,0 +1,876 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Generated from the abi.json of alqontrol by rfqontrol-bindgen. Do not edit.
+
+/** The version of the library this was generated from. */
+export declare const version: string;
+
+/** A call the library refused or failed. */
+export declare class AlqError extends Error {
+  /** What kind of failure it is. */
+  readonly kind: AlqStatus;
+  /** The line of the program's text the failure is at, from 1, or 0 if it is at none. */
+  readonly line: number;
+  /** The column of that line, from 1, or 0. */
+  readonly column: number;
+  /** What a program was refused for, as JSON text, or null. */
+  readonly detail: string | null;
+}
+
+/**
+ * Something the library keeps. It is freed when it is closed, or when nothing holds it
+ * any more; closing it twice is safe, and one that is closed cannot be passed on.
+ */
+export declare class AlqHandle {
+  protected constructor(native: never);
+  readonly isClosed: boolean;
+  /** Frees it now, or when the calls that are using it have returned. */
+  close(): void;
+  [Symbol.dispose](): void;
+}
+
+/**
+ * What a call came to. Anything but `ALQ_OK` is a failure.
+ *
+ * The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
+ * instrument to fail.
+ */
+export declare const AlqStatus: {
+  readonly OK: 0;
+  /**
+   * What is asked is not supported: a statement that is not simulated yet, or a circuit of
+   * more qubits than fit in memory.
+   */
+  readonly UNSUPPORTED: 5;
+  /**
+   * The caller passed a value that cannot be used.
+   */
+  readonly INVALID_INPUT: 6;
+  /**
+   * A fault in alqontrol itself.
+   */
+  readonly INTERNAL_ERROR: 7;
+};
+export type AlqStatus = (typeof AlqStatus)[keyof typeof AlqStatus];
+
+/**
+ * The page a drawing is made for.
+ */
+export declare const AlqTheme: {
+  /**
+   * Dark lines on white.
+   */
+  readonly LIGHT: 0;
+  /**
+   * Light lines on near black.
+   */
+  readonly DARK: 1;
+};
+export type AlqTheme = (typeof AlqTheme)[keyof typeof AlqTheme];
+
+/**
+ * A count for each key, in the order of the keys as text: how many shots measured each value
+ * of the bits, or how many of each operation a circuit has.
+ */
+export declare class AlqCounts extends AlqHandle {
+  private readonly type: 'AlqCounts';
+}
+
+/**
+ * How a circuit is drawn.
+ *
+ * Each option is set by a function of its own, so that an option added later is one more
+ * function, and a caller of the ones there are is not changed.
+ */
+export declare class AlqDrawOptions extends AlqHandle {
+  private readonly type: 'AlqDrawOptions';
+}
+
+/**
+ * A circuit fitted to a device, and where its qubits are.
+ */
+export declare class AlqFittedCircuit extends AlqHandle {
+  private readonly type: 'AlqFittedCircuit';
+}
+
+/**
+ * How counts are drawn as SVG. Each option is set by a function of its own.
+ */
+export declare class AlqHistogramOptions extends AlqHandle {
+  private readonly type: 'AlqHistogramOptions';
+}
+
+/**
+ * What each bit of a circuit was measured as in every shot, by the name of the bit.
+ */
+export declare class AlqMeasuredBits extends AlqHandle {
+  private readonly type: 'AlqMeasuredBits';
+}
+
+/**
+ * How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
+ * own.
+ *
+ * A chance is from 0 to 1. What is set is checked when a circuit is simulated with it.
+ */
+export declare class AlqNoiseModel extends AlqHandle {
+  private readonly type: 'AlqNoiseModel';
+}
+
+/**
+ * A quantum circuit: an OpenQASM 3 program, and what is added to it.
+ *
+ * A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
+ * of its place among the bits.
+ */
+export declare class AlqQuantumCircuit extends AlqHandle {
+  private readonly type: 'AlqQuantumCircuit';
+}
+
+/**
+ * What is asked of a simulation.
+ *
+ * Each option is set by a function of its own, so that an option added later is one more
+ * function, and a caller of the ones there are is not changed.
+ */
+export declare class AlqSimulationOptions extends AlqHandle {
+  private readonly type: 'AlqSimulationOptions';
+}
+
+/**
+ * What a simulation gives: its counts, and the shots and the seed it ran with.
+ */
+export declare class AlqSimulationResult extends AlqHandle {
+  private readonly type: 'AlqSimulationResult';
+}
+
+/**
+ * A sum of Pauli strings, each with a number: `ZZ + 0.5 * XI`.
+ *
+ * A string has a letter a qubit, `I`, `X`, `Y` or `Z`, with qubit 0 last, as the bits of a
+ * count's key are and as Qiskit writes one.
+ */
+export declare class AlqSparsePauliOp extends AlqHandle {
+  private readonly type: 'AlqSparsePauliOp';
+}
+
+/**
+ * The state of the qubits of a circuit: an amplitude for each value they can have.
+ */
+export declare class AlqStatevector extends AlqHandle {
+  private readonly type: 'AlqStatevector';
+}
+
+/**
+ * How a circuit is drawn as SVG. Each option is set by a function of its own.
+ */
+export declare class AlqSvgOptions extends AlqHandle {
+  private readonly type: 'AlqSvgOptions';
+}
+
+/**
+ * A device, as the transpiler sees it.
+ */
+export declare class AlqTarget extends AlqHandle {
+  private readonly type: 'AlqTarget';
+}
+
+/**
+ * How a circuit is fitted to a device. Each option is set by a function of its own.
+ */
+export declare class AlqTranspileOptions extends AlqHandle {
+  private readonly type: 'AlqTranspileOptions';
+}
+
+/**
+ * A complex number: a real and an imaginary part.
+ */
+export interface AlqComplex {
+  re: number;
+  im: number;
+}
+
+/**
+ * One key and its count: a value of the bits and how many shots measured it, or the name of
+ * an operation and how many of it a circuit has.
+ */
+export interface AlqCount {
+  /**
+   * A value of the bits is written as Qiskit writes it: a character a bit, the first bit of
+   * a register last, and the registers apart by a space, the first register last.
+   * Zero-terminated text the counts own, valid until the counts are freed.
+   */
+  key?: string;
+  count: bigint;
+}
+
+/**
+ * Two qubits of a device that a gate can be on, whichever is the first.
+ */
+export interface AlqCoupling {
+  qubit1: number;
+  qubit2: number;
+}
+
+/**
+ * One Pauli string of an observable, and the number it is multiplied by.
+ */
+export interface AlqPauliTerm {
+  /**
+   * Zero-terminated text the observable owns, valid until the observable is freed.
+   */
+  label?: string;
+  coefficient: number;
+}
+
+/**
+ * Qubits or bits declared under one name.
+ */
+export interface AlqRegister {
+  /**
+   * Zero-terminated text the circuit owns, valid until the circuit is freed.
+   */
+  name?: string;
+  size: number;
+  /**
+   * Whether it is declared with a size, as `qubit[2] q;`, so that its members are `q[0]` and
+   * `q[1]`. One declared without, as `qubit q;`, is `q`.
+   */
+  isIndexed: boolean;
+}
+
+/**
+ * Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
+ * becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
+ * lacks and the program uses.
+ *
+ * On success `*converted` is text to free with `alq_free_string`; on failure it is null. A
+ * program that does not say it is OpenQASM 2 is `ALQ_INVALID_INPUT`, and one with an `opaque`
+ * gate `ALQ_UNSUPPORTED`.
+ */
+export declare function convertQasm2(qasm: string | null): string | null;
+
+/**
+ * Writes to `*entry` the key at `index`, from 0, and its count. The keys are in their order
+ * as text: `00` before `01`.
+ */
+export declare function countsGet(counts: AlqCounts | null, index: number): AlqCount;
+
+/**
+ * Writes to `*count` how many keys the counts have: how many values of the bits were
+ * measured, or how many operations of different names a circuit has.
+ */
+export declare function countsGetCount(counts: AlqCounts | null): number;
+
+/**
+ * Draws a circuit as text for a terminal, as Qiskit draws one: a line a qubit, a double line
+ * a register of bits. Each line ends with a line break.
+ *
+ * `options` is null, or how to draw it. On success `*drawing` is text to free with
+ * `alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is
+ * `ALQ_UNSUPPORTED`.
+ */
+export declare function draw(circuit: AlqQuantumCircuit | null, options: AlqDrawOptions | null): Promise<string | null>;
+
+/**
+ * Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
+ * high as its count. It is one `<svg>` element that needs no other file.
+ *
+ * `options` is null, or how to draw it. On success `*svg` is text to free with
+ * `alq_free_string`; on failure it is null.
+ */
+export declare function drawHistogramSvg(counts: AlqCounts | null, options: AlqHistogramOptions | null): Promise<string | null>;
+
+/**
+ * Makes the options a drawing has unless told otherwise: lines of at most 80 characters.
+ *
+ * On success `*options` is a handle to free with `alq_draw_options_free`; on failure it is
+ * null.
+ */
+export declare function drawOptionsNew(): AlqDrawOptions;
+
+/**
+ * Sets the most characters a line has: a longer drawing goes on below, marked with `»` and
+ * `«`. A `fold` of -1 is for lines as long as the circuit.
+ */
+export declare function drawOptionsSetFold(options: AlqDrawOptions | null, fold: number): void;
+
+/**
+ * Draws a circuit as the text of an SVG file, for a page: one `<svg>` element that needs no
+ * other file, with in each column what `alq_draw` has in it.
+ *
+ * `options` is null, or how to draw it. On success `*svg` is text to free with
+ * `alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is
+ * `ALQ_UNSUPPORTED`.
+ */
+export declare function drawSvg(circuit: AlqQuantumCircuit | null, options: AlqSvgOptions | null): Promise<string | null>;
+
+/**
+ * Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it
+ * is null. It may outlive the fitted circuit.
+ */
+export declare function fittedCircuitGetCircuit(fitted: AlqFittedCircuit | null): AlqQuantumCircuit;
+
+/**
+ * Writes to `*qubits` the qubit of the device that each qubit of the circuit is on at the end,
+ * and to `*qubit_count` how many there are. The array is the fitted circuit's, and valid until it
+ * is freed. On a failure neither is written.
+ */
+export declare function fittedCircuitGetFinalLayout(fitted: AlqFittedCircuit | null): number[];
+
+/**
+ * Writes to `*qubits` the qubit of the device that each qubit of the circuit starts on, and to
+ * `*qubit_count` how many there are. The array is the fitted circuit's, and valid until it is
+ * freed. On a failure neither is written.
+ */
+export declare function fittedCircuitGetInitialLayout(fitted: AlqFittedCircuit | null): number[];
+
+/**
+ * Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks
+ * indented by four spaces. Comments are not kept. An OpenQASM 2 program is written as
+ * OpenQASM 3.
+ *
+ * On success `*formatted` is text to free with `alq_free_string`; on failure it is null.
+ */
+export declare function formatQasm(qasm: string | null): string | null;
+
+/**
+ * Counts what the bits of a circuit were at the end of each shot, under the keys a simulation
+ * counts them under. The circuit is the one that ran: that of a fitted circuit.
+ *
+ * On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. A bit
+ * that is measured into and has no values, or not as many as the others, is
+ * `ALQ_INVALID_INPUT`. A circuit that measures into a bit, or sets one, in an `if` on what it
+ * measures is `ALQ_UNSUPPORTED`.
+ */
+export declare function getCountsOfShots(circuit: AlqQuantumCircuit | null, measured: AlqMeasuredBits | null): AlqCounts;
+
+/**
+ * Writes to `*value` the mean of an observable over the shots that were counted.
+ *
+ * The observable is of `I` and `Z` only, since a count says what each qubit was and nothing of
+ * its phase: one with an `X` or a `Y` is `ALQ_INVALID_INPUT`. The last character of a key is
+ * the bit of qubit 0, so qubit `i` is to be measured into bit `i`.
+ */
+export declare function getExpectationValueOfCounts(counts: AlqCounts | null, observable: AlqSparsePauliOp | null): number;
+
+/**
+ * Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
+ *
+ * On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+ * null. Any other circuit is `ALQ_INVALID_INPUT`, since it leaves a different
+ * state from shot to shot, and one of more than 28 qubits is `ALQ_UNSUPPORTED`.
+ */
+export declare function getStatevector(circuit: AlqQuantumCircuit | null): Promise<AlqStatevector>;
+
+/**
+ * Makes the options a histogram has unless told otherwise: its own size, for a light page.
+ *
+ * On success `*options` is a handle to free with `alq_histogram_options_free`; on failure it
+ * is null.
+ */
+export declare function histogramOptionsNew(): AlqHistogramOptions;
+
+/**
+ * Sets how many times its own size the chart is shown at: 2 for twice as large. A scale that
+ * is not above 0, or is above 1000, is refused.
+ */
+export declare function histogramOptionsSetScale(options: AlqHistogramOptions | null, scale: number): void;
+
+/**
+ * Sets whether the chart is for a light page or a dark one.
+ */
+export declare function histogramOptionsSetTheme(options: AlqHistogramOptions | null, theme: AlqTheme): void;
+
+/**
+ * Makes measured bits with no bit in them.
+ *
+ * On success `*measured` is a handle to free with `alq_measured_bits_free`; on failure it
+ * is null.
+ */
+export declare function measuredBitsNew(): AlqMeasuredBits;
+
+/**
+ * Sets what a bit was measured as: under its name, `c[0]`, a 0 or a 1 for every measurement into
+ * it, shot by shot, as rfqontrol gives it. The bits take a copy.
+ */
+export declare function measuredBitsSet(measured: AlqMeasuredBits | null, name: string | null, values: number[]): void;
+
+/**
+ * Makes a noise model without noise, to set the noise of.
+ *
+ * On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
+ */
+export declare function noiseModelNew(): AlqNoiseModel;
+
+/**
+ * Sets the chance that a gate flips a qubit it is on: an X after it.
+ */
+export declare function noiseModelSetBitFlip(noise: AlqNoiseModel | null, chance: number): void;
+
+/**
+ * Sets the chance that a gate on one qubit is followed by an X, a Y or a Z, each as likely.
+ */
+export declare function noiseModelSetDepolarizing(noise: AlqNoiseModel | null, chance: number): void;
+
+/**
+ * Sets the same chance as `alq_noise_model_set_depolarizing` for a gate on two qubits or more,
+ * for each of its qubits.
+ */
+export declare function noiseModelSetDepolarizingTwoQubit(noise: AlqNoiseModel | null, chance: number): void;
+
+/**
+ * Sets the chance that a gate flips the phase of a qubit it is on: a Z after it.
+ */
+export declare function noiseModelSetPhaseFlip(noise: AlqNoiseModel | null, chance: number): void;
+
+/**
+ * Sets the chance that a qubit at 0 is read as 1.
+ */
+export declare function noiseModelSetReadout0As1(noise: AlqNoiseModel | null, chance: number): void;
+
+/**
+ * Sets the chance that a qubit at 1 is read as 0.
+ */
+export declare function noiseModelSetReadout1As0(noise: AlqNoiseModel | null, chance: number): void;
+
+/**
+ * Sets how a qubit loses its state as time passes, during a `delay` and during each gate. All
+ * three times are in seconds.
+ *
+ * `t1` is how long a qubit at 1 takes to have fallen to 0 with a chance of 63%, `t2` how long
+ * the phase between 0 and 1 takes to fade to 37%, at most twice `t1`, and `gate_seconds` how
+ * long a gate lasts, 0 for gates that take no time. A qubit keeps its state unless this is set.
+ */
+export declare function noiseModelSetRelaxation(noise: AlqNoiseModel | null, t1: number, t2: number, gateSeconds: number): void;
+
+/**
+ * Adds `size` bits under a name. They are numbered after the bits there are.
+ */
+export declare function quantumCircuitAddClassicalRegister(circuit: AlqQuantumCircuit | null, size: number, name: string | null): void;
+
+/**
+ * Adds `size` qubits under a name. They are numbered after the qubits there are.
+ */
+export declare function quantumCircuitAddQuantumRegister(circuit: AlqQuantumCircuit | null, size: number, name: string | null): void;
+
+/**
+ * Applies a gate by its name: `U`, a gate of `stdgates.inc`, or one the program defines. It is
+ * what the `h`, `cx` and `rz` of a wrapper call.
+ *
+ * `params` are the angles of the gate, in radians, and `qubits` what it is on, in Qiskit's
+ * order: controls before targets. `rz` is `("rz", &phi, 1, &qubit, 1)`.
+ */
+export declare function quantumCircuitAppend(circuit: AlqQuantumCircuit | null, name: string | null, params: number[], qubits: number[]): void;
+
+/**
+ * Makes the circuit with parameters given values: `values[i]` is for the parameter
+ * `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
+ *
+ * An integer is given as a whole number, and a `bool` or a `bit` as 0 or 1. On success
+ * `*assigned` is a handle to free with `alq_quantum_circuit_free`; on failure it is null. A
+ * name that is no parameter of the circuit is `ALQ_INVALID_INPUT`, and so are names and values
+ * that are not as many.
+ */
+export declare function quantumCircuitAssignParameters(circuit: AlqQuantumCircuit | null, names: (string | null)[], values: number[]): AlqQuantumCircuit;
+
+/**
+ * Keeps what is before it on these qubits apart from what is after it, in a drawing and when
+ * gates are merged. With no qubits, `qubit_count` 0, it is on all of them.
+ */
+export declare function quantumCircuitBarrier(circuit: AlqQuantumCircuit | null, qubits: number[]): void;
+
+/**
+ * Makes a circuit with another after it: qubit `n` of `other` is `qubits[n]` of `circuit`, and
+ * bit `n` is `clbits[n]`. With no qubits given they are the first of `circuit`, and so with the
+ * bits.
+ *
+ * `circuit` keeps its program and its parameters. `other` is written as the instructions it
+ * comes to, so its parameters need values. On success `*composed` is a handle to free with
+ * `alq_quantum_circuit_free`; on failure it is null. A `circuit` that defines a gate of
+ * `stdgates.inc` itself is `ALQ_UNSUPPORTED`, and one with an `end` is `ALQ_INVALID_INPUT`.
+ */
+export declare function quantumCircuitCompose(circuit: AlqQuantumCircuit | null, other: AlqQuantumCircuit | null, qubits: number[], clbits: number[]): AlqQuantumCircuit;
+
+/**
+ * Makes the circuit that does what another does where `num_ctrl_qubits` more qubits are all 1.
+ * They are its first qubits, in a register `control`. A circuit that measures, resets, sets a
+ * bit or has an `if` on what it measures is `ALQ_INVALID_INPUT`.
+ *
+ * On success `*controlled` is a handle to free with `alq_quantum_circuit_free`; on failure it
+ * is null.
+ */
+export declare function quantumCircuitControl(circuit: AlqQuantumCircuit | null, numCtrlQubits: number): AlqQuantumCircuit;
+
+/**
+ * Gives how many of each operation the circuit has, by name: 1 for the key `cx`, 2 for
+ * `measure`. A barrier is counted too. The circuit is evaluated for it.
+ *
+ * On success `*counts` is a handle to read as the counts of a simulation are and to free with
+ * `alq_counts_free`; on failure it is null.
+ */
+export declare function quantumCircuitCountOps(circuit: AlqQuantumCircuit | null): AlqCounts;
+
+/**
+ * Makes these qubits wait for a duration in a unit: `ns`, `us`, `ms` or `s`. With no qubits,
+ * `qubit_count` 0, all of them wait. A duration below 0, or one that is no number, is refused.
+ */
+export declare function quantumCircuitDelay(circuit: AlqQuantumCircuit | null, duration: number, qubits: number[], unit: string | null): void;
+
+/**
+ * Writes to `*depth` how many steps the circuit takes if operations on different qubits are
+ * done at once: the longest row of operations that each wait for the one before. A barrier is
+ * no step.
+ *
+ * The circuit is evaluated for it, so a circuit that cannot be is refused as it is when it is
+ * drawn.
+ */
+export declare function quantumCircuitDepth(circuit: AlqQuantumCircuit | null): number;
+
+/**
+ * Reads the circuit an OpenQASM 3 program is. All of the program is kept. An OpenQASM 2 program
+ * is read too, converted first as `alq_convert_qasm2` converts one.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null.
+ */
+export declare function quantumCircuitFromQasm(qasm: string | null): AlqQuantumCircuit;
+
+/**
+ * Reads the circuit of an OpenQASM 3 program in a file. A file the program includes is read
+ * from beside it, and its statements are part of the circuit.
+ *
+ * `path` is where the file is, as UTF-8 text. On success `*circuit` is a handle to free with
+ * `alq_quantum_circuit_free`; on failure it is null. A mistake in an included file is at the
+ * line and column of the `include`, and its message names the file and the place in it. A
+ * program that holds a zero byte, where a text of C ends, is refused.
+ */
+export declare function quantumCircuitFromQasmFile(path: string | null): AlqQuantumCircuit;
+
+/**
+ * Writes to `*creg` the classical register at `index`, from 0. The registers are in the order
+ * of their bits.
+ */
+export declare function quantumCircuitGetCreg(circuit: AlqQuantumCircuit | null, index: number): AlqRegister;
+
+/**
+ * Writes to `*count` how many classical registers the circuit has.
+ */
+export declare function quantumCircuitGetCregCount(circuit: AlqQuantumCircuit | null): number;
+
+/**
+ * Writes to `*name` the name of the parameter at `index`, from 0. The parameters are in the
+ * order the program declares them.
+ *
+ * The name is zero-terminated text the circuit owns: do not free it. It is valid until the
+ * circuit is freed.
+ */
+export declare function quantumCircuitGetParameter(circuit: AlqQuantumCircuit | null, index: number): string | null;
+
+/**
+ * Writes to `*count` how many parameters the circuit has: the inputs of its program that are
+ * yet to be given a value, as `input float theta;`.
+ */
+export declare function quantumCircuitGetParameterCount(circuit: AlqQuantumCircuit | null): number;
+
+/**
+ * Writes to `*qreg` the quantum register at `index`, from 0. The registers are in the order
+ * of their qubits: those of a program that names hardware qubits come first, `$0` and up.
+ */
+export declare function quantumCircuitGetQreg(circuit: AlqQuantumCircuit | null, index: number): AlqRegister;
+
+/**
+ * Writes to `*count` how many quantum registers the circuit has.
+ */
+export declare function quantumCircuitGetQregCount(circuit: AlqQuantumCircuit | null): number;
+
+/**
+ * Makes the circuit that undoes another: the inverse of each gate, the last first. A circuit that
+ * measures, resets, sets a bit or has an `if` on what it measures is `ALQ_INVALID_INPUT`.
+ *
+ * On success `*inverse` is a handle to free with `alq_quantum_circuit_free`; on failure it
+ * is null.
+ */
+export declare function quantumCircuitInverse(circuit: AlqQuantumCircuit | null): AlqQuantumCircuit;
+
+/**
+ * Measures a qubit into a bit.
+ */
+export declare function quantumCircuitMeasure(circuit: AlqQuantumCircuit | null, qubit: number, clbit: number): void;
+
+/**
+ * Measures every qubit into a new register of bits, `meas`, after a barrier.
+ */
+export declare function quantumCircuitMeasureAll(circuit: AlqQuantumCircuit | null): void;
+
+/**
+ * Makes a circuit of `num_qubits` qubits in a register `q` and `num_clbits` bits in a register
+ * `c`, with the gates of `stdgates.inc`.
+ *
+ * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+ * null. More than 65536 qubits, or as many bits, is `ALQ_INVALID_INPUT`.
+ */
+export declare function quantumCircuitNew(numQubits: number, numClbits: number): AlqQuantumCircuit;
+
+/**
+ * Writes to `*num_clbits` how many bits the circuit has.
+ */
+export declare function quantumCircuitNumClbits(circuit: AlqQuantumCircuit | null): number;
+
+/**
+ * Writes to `*num_qubits` how many qubits the circuit has.
+ */
+export declare function quantumCircuitNumQubits(circuit: AlqQuantumCircuit | null): number;
+
+/**
+ * Makes the circuit that does another `exponent` times, or its inverse if that is below 0. One of
+ * more than 1,000,000 instructions is `ALQ_UNSUPPORTED`.
+ *
+ * On success `*power` is a handle to free with `alq_quantum_circuit_free`; on failure it
+ * is null.
+ */
+export declare function quantumCircuitPower(circuit: AlqQuantumCircuit | null, exponent: number): AlqQuantumCircuit;
+
+/**
+ * Puts a qubit back to 0.
+ */
+export declare function quantumCircuitReset(circuit: AlqQuantumCircuit | null, qubit: number): void;
+
+/**
+ * Writes to `*size` how many operations the circuit has: its gates, measurements, resets and
+ * delays. The circuit is evaluated for it.
+ */
+export declare function quantumCircuitSize(circuit: AlqQuantumCircuit | null): number;
+
+/**
+ * Writes the circuit as the text of an OpenQASM 3 program.
+ *
+ * On success `*qasm` is text to free with `alq_free_string`; on failure it is null.
+ */
+export declare function quantumCircuitToQasm(circuit: AlqQuantumCircuit | null): string | null;
+
+/**
+ * Runs a circuit shot by shot, with the noise of the options if they have any, and counts what
+ * its bits measured.
+ *
+ * `options` is null, or what is asked of the run. On success `*result` is a handle to free
+ * with `alq_simulation_result_free`; on failure it is null. A circuit of more qubits than the
+ * options allow is `ALQ_UNSUPPORTED`, and noise whose chances are not from 0 to 1, or whose
+ * times are not possible, is `ALQ_INVALID_INPUT`.
+ */
+export declare function simulate(circuit: AlqQuantumCircuit | null, options: AlqSimulationOptions | null): Promise<AlqSimulationResult>;
+
+/**
+ * Makes the options a simulation has unless told otherwise: 1024 shots, a seed of its own for
+ * each run, at most 28 qubits, and no noise.
+ *
+ * On success `*options` is a handle to free with `alq_simulation_options_free`; on failure it
+ * is null.
+ */
+export declare function simulationOptionsNew(): AlqSimulationOptions;
+
+/**
+ * Sets the most qubits a circuit may have. A state takes 16 bytes times 2 to the power of its
+ * qubits, so each qubit more doubles it: the 28 it is unless set are 4 GiB.
+ */
+export declare function simulationOptionsSetMaxQubits(options: AlqSimulationOptions | null, maxQubits: number): void;
+
+/**
+ * Sets how noisy the qubits are. The options take a copy, so the noise model may be changed or
+ * freed after. Gates are exact unless this is set.
+ */
+export declare function simulationOptionsSetNoise(options: AlqSimulationOptions | null, noise: AlqNoiseModel | null): void;
+
+/**
+ * Sets what the random numbers start from: the same seed gives the same counts. Options whose
+ * seed is not set give each run a seed of its own, which its result names.
+ */
+export declare function simulationOptionsSetSeed(options: AlqSimulationOptions | null, seed: bigint): void;
+
+/**
+ * Sets how many times the circuit is run. A simulation with no shots is refused.
+ */
+export declare function simulationOptionsSetShots(options: AlqSimulationOptions | null, shots: bigint): void;
+
+/**
+ * Gives how many shots measured each value of the bits, as counts of their own.
+ *
+ * On success `*counts` is a handle to free with `alq_counts_free`, which may outlive the
+ * result; on failure it is null.
+ */
+export declare function simulationResultGetCounts(result: AlqSimulationResult | null): AlqCounts;
+
+/**
+ * Writes to `*seed` the seed the run used: given again, it gives the same counts again.
+ */
+export declare function simulationResultGetSeed(result: AlqSimulationResult | null): bigint;
+
+/**
+ * Writes to `*shots` how many times the circuit was run.
+ */
+export declare function simulationResultGetShots(result: AlqSimulationResult | null): bigint;
+
+/**
+ * Makes the sum of some Pauli strings: `labels[i]` is multiplied by `coefficients[i]`.
+ *
+ * The strings are as long as one another, of 1 to 64 letters. On success `*observable` is a
+ * handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
+ */
+export declare function sparsePauliOpFromList(labels: (string | null)[], coefficients: number[]): AlqSparsePauliOp;
+
+/**
+ * Writes to `*term` the Pauli string at `index`, from 0, and its number. They are in the order
+ * they were given in.
+ */
+export declare function sparsePauliOpGetTerm(observable: AlqSparsePauliOp | null, index: number): AlqPauliTerm;
+
+/**
+ * Writes to `*count` how many Pauli strings the observable is the sum of.
+ */
+export declare function sparsePauliOpGetTermCount(observable: AlqSparsePauliOp | null): number;
+
+/**
+ * Writes to `*num_qubits` how many qubits the observable is on: how many letters each of its
+ * strings has.
+ */
+export declare function sparsePauliOpNumQubits(observable: AlqSparsePauliOp | null): number;
+
+/**
+ * Writes to `*value` what a state is expected to measure of an observable: its mean over many
+ * shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
+ */
+export declare function statevectorExpectationValue(statevector: AlqStatevector | null, observable: AlqSparsePauliOp | null): number;
+
+/**
+ * Writes to `*amplitudes` the amplitudes of the state, and to `*amplitude_count` how many
+ * there are: 2 to the power of the qubits.
+ *
+ * The amplitude at an index is that of the value of the qubits whose number the index is,
+ * where bit `q` of the number is qubit `q`. The array is the state's, and valid until the
+ * state is freed. On a failure neither is written.
+ */
+export declare function statevectorGetAmplitudes(statevector: AlqStatevector | null): AlqComplex[];
+
+/**
+ * Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
+ * `*probabilities_count` how many there are: 2 to the power of the qubits.
+ *
+ * The probability at an index is that of the value whose number the index is, as with
+ * `alq_statevector_get_amplitudes`. The array is the state's, and valid until the state is
+ * freed. The first call works it out, and takes half as much memory again as the state does.
+ * On a failure neither is written.
+ */
+export declare function statevectorGetProbabilities(statevector: AlqStatevector | null): number[];
+
+/**
+ * Writes to `*num_qubits` how many qubits the state is of.
+ */
+export declare function statevectorNumQubits(statevector: AlqStatevector | null): number;
+
+/**
+ * Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in
+ * its own size, for a light page.
+ *
+ * On success `*options` is a handle to free with `alq_svg_options_free`; on failure it is
+ * null.
+ */
+export declare function svgOptionsNew(): AlqSvgOptions;
+
+/**
+ * Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,
+ * marked with `»` and `«`. A `fold` of -1 is for one row as long as the circuit.
+ */
+export declare function svgOptionsSetFold(options: AlqSvgOptions | null, fold: number): void;
+
+/**
+ * Sets how many times its own size the drawing is shown at: 2 for twice as large. A scale
+ * that is not above 0, or is above 1000, is refused.
+ */
+export declare function svgOptionsSetScale(options: AlqSvgOptions | null, scale: number): void;
+
+/**
+ * Sets whether the drawing is for a light page or a dark one.
+ */
+export declare function svgOptionsSetTheme(options: AlqSvgOptions | null, theme: AlqTheme): void;
+
+/**
+ * Makes the device a device configuration of rfqontrol describes, from the text of its JSON or
+ * YAML file. Qubits and couplings that are not calibrated are left out.
+ *
+ * On success `*target` is a handle to free with `alq_target_free`; on failure it
+ * is null.
+ */
+export declare function targetFromDeviceConfig(text: string | null): AlqTarget;
+
+/**
+ * Writes to `*coupling` the coupling at an index.
+ */
+export declare function targetGetCoupling(target: AlqTarget | null, index: number): AlqCoupling;
+
+/**
+ * Writes to `*count` how many couplings the device has.
+ */
+export declare function targetGetCouplingCount(target: AlqTarget | null): number;
+
+/**
+ * Writes to `*qubits` the numbers of the device's qubits, and to `*qubit_count` how many there
+ * are. The array is the target's, and valid until the target is freed. On a failure neither is
+ * written.
+ */
+export declare function targetGetQubits(target: AlqTarget | null): number[];
+
+/**
+ * Makes a device of `num_qubits` qubits, counted from 0, with these couplings and gates. A gate
+ * has its name in `stdgates.inc`, or is `U`. More than 2048 qubits are `ALQ_UNSUPPORTED`.
+ *
+ * On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+ */
+export declare function targetNew(numQubits: number, couplings: AlqCoupling[], basisGates: (string | null)[]): AlqTarget;
+
+/**
+ * Fits a circuit to a device: gives one that does the same, but for a phase of the whole state,
+ * with the gates of the device only, on qubits it couples.
+ *
+ * `options` is null, or how it is fitted. On success `*fitted` is a handle to free with
+ * `alq_fitted_circuit_free`; on failure it is null. A circuit the device has no room for is
+ * `ALQ_INVALID_INPUT`.
+ */
+export declare function transpile(circuit: AlqQuantumCircuit | null, target: AlqTarget | null, options: AlqTranspileOptions | null): AlqFittedCircuit;
+
+/**
+ * Makes the options a circuit is fitted with unless told otherwise: optimization level 2, a
+ * layout that is chosen, and a reset of the qubits it uses at its start.
+ *
+ * On success `*options` is a handle to free with `alq_transpile_options_free`; on failure it
+ * is null.
+ */
+export declare function transpileOptionsNew(): AlqTranspileOptions;
+
+/**
+ * Sets the qubit of the device that each qubit of the circuit starts on. The options take a copy.
+ */
+export declare function transpileOptionsSetInitialLayout(options: AlqTranspileOptions | null, qubits: number[]): void;
+
+/**
+ * Sets how much is done to make the circuit short, from 0 to 3. `alq_transpile` refuses another
+ * level.
+ */
+export declare function transpileOptionsSetOptimizationLevel(options: AlqTranspileOptions | null, level: number): void;
+
+/**
+ * Sets whether the circuit starts by resetting the qubits it uses. A device starts a shot with
+ * them as its last one left them.
+ */
+export declare function transpileOptionsSetShouldResetQubits(options: AlqTranspileOptions | null, shouldResetQubits: boolean): void;

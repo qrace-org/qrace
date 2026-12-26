@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*/*"]
+members = ["crates/*/*", "bindings/javascript/generated/*/addon"]
 
 [workspace.package]
 version = "2026.12.0"
@@ -12,6 +12,8 @@ alqontrol = { path = "crates/interface/rust", version = "2026.12.0" }
 alqontrol-circuit = { path = "crates/circuits/circuit", version = "2026.12.0" }
 alqontrol-diagram = { path = "crates/drawing/diagram", version = "2026.12.0" }
 alqontrol-evaluator = { path = "crates/circuits/evaluator", version = "2026.12.0" }
+# The C ABI, which the generated addon for JavaScript links.
+alqontrol-ffi = { path = "crates/interface/c", version = "2026.12.0" }
 alqontrol-observables = { path = "crates/simulation/observables", version = "2026.12.0" }
 alqontrol-simulator = { path = "crates/simulation/simulator", version = "2026.12.0" }
 alqontrol-transpiler = { path = "crates/compiler/transpiler", version = "2026.12.0" }
@@ -22,10 +24,17 @@ rfqontrol-gates = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahind
 rfqontrol-qasm = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
 rfqontrol-emulator = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
 rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
+# The generator of wrappers, at a commit of its own: only a test uses it.
+rfqontrol-bindgen = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "d1b77b362396a55ff202b2c50daa9f9d190d6486" }
 cbindgen = { version = "0.29", default-features = false }
 rfqontrol-schedule = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "c3e5ed3364cca989f1f56d3d0edce051a3742072" }
 clap = { version = "4", features = ["derive"] }
+# Node-API, with the BigInt of its version 6: the generated addon for JavaScript.
+napi = { version = "3", features = ["napi6"] }
+napi-build = "2"
+napi-derive = "3"
 num-complex = "0.4"
+serde_json = "1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
