@@ -325,7 +325,10 @@ impl SpiRack {
     /// Fails with `Stopped` if it was [stopped](RampControl::stop): the DAC that was ramping
     /// stays where it is, and those after it are as they were.
     pub fn set_dacs_zero(&mut self) -> Result<()> {
+        // A clone of the same control: the guard would otherwise borrow `self`, which
+        // `set_value` changes.
         let control = self.ramp_control.clone();
+        // Until this is dropped, when the function returns, a call that ramps is under way.
         let _under_way = control.begin();
         for (module, module_type) in self.get_modules() {
             for dac in 0..module_type.get_dac_count() {
@@ -340,6 +343,26 @@ impl SpiRack {
                 }
                 self.set_value(module, dac, module_type, 0.0)?;
             }
+        }
+        Ok(())
+    }
+
+    /// Checks that a module can be added at an address.
+    fn check_is_free_address(&self, address: u8) -> Result<()> {
+        if address == CONTROLLER_ADDRESS || address > MAX_ADDRESS {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!("a module is at address 1 to {MAX_ADDRESS}, not {address}"),
+            ));
+        }
+        if let Some(module) = self.modules.get(&address) {
+            return Err(Error::new(
+                ErrorKind::InvalidInput,
+                format!(
+                    "module {address} was already added, as {}",
+                    get_name_with_article(module.module_type)
+                ),
+            ));
         }
         Ok(())
     }
@@ -363,7 +386,7 @@ impl SpiRack {
             // To the step the DAC ends on: one that is on it already has nowhere to go.
             let is_done = self.ramp(location, span, present, span.get_value(code), ramp)?;
             if !is_done {
-                return Err(self.get_stopped_error(module_type, module, dac, value)?);
+                return Err(self.read_stopped_error(module_type, module, dac, value)?);
             }
         }
         dac::write_code(&mut self.controller, location, code)?;
@@ -378,7 +401,7 @@ impl SpiRack {
 
     /// The error for a ramp to `value` that was stopped, which says where the DAC was left.
     /// Fails if that cannot be read.
-    fn get_stopped_error(
+    fn read_stopped_error(
         &mut self,
         module_type: ModuleType,
         module: u8,
@@ -443,13 +466,13 @@ impl SpiRack {
         }
         let duration = get_ramp_duration(change, ramp.rate)?;
         let step_count = step_count as u32;
+        // Until this is dropped, on any return, the ramp is under way.
+        let _under_way = self.ramp_control.begin();
         // Each step has its moment, so that what a step takes does not add up.
-        let control = self.ramp_control.clone();
-        let _under_way = control.begin();
         let begin = Instant::now();
         for step in 1..=step_count {
             let part = f64::from(step) / f64::from(step_count);
-            if control.wait_until(begin + duration.mul_f64(part)) {
+            if self.ramp_control.wait_until(begin + duration.mul_f64(part)) {
                 return Ok(false);
             }
             if step < step_count
@@ -483,24 +506,20 @@ impl SpiRack {
         Ok((span, span.get_value(code)))
     }
 
-    /// Checks that a module can be added at an address.
-    fn check_is_free_address(&self, address: u8) -> Result<()> {
-        if address == CONTROLLER_ADDRESS || address > MAX_ADDRESS {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!("a module is at address 1 to {MAX_ADDRESS}, not {address}"),
-            ));
-        }
-        if let Some(module) = self.modules.get(&address) {
+    fn get_module_type_as(&self, module: u8, dac: u8, expected: ModuleType) -> Result<ModuleType> {
+        let module_type = self.get_module_type(module, dac)?;
+        if module_type != expected {
             return Err(Error::new(
                 ErrorKind::InvalidInput,
                 format!(
-                    "module {address} was already added, as {}",
-                    get_name_with_article(module.module_type)
+                    "module {module} is {}, which outputs {}, not {}",
+                    get_name_with_article(module_type),
+                    get_quantity(module_type),
+                    get_quantity(expected)
                 ),
             ));
         }
-        Ok(())
+        Ok(module_type)
     }
 
     /// The type of a module that was added, having checked that it has the DAC.
@@ -519,22 +538,6 @@ impl SpiRack {
                     "{} has dacs 0 to {}, not {dac}",
                     get_name_with_article(module_type),
                     module_type.get_dac_count() - 1
-                ),
-            ));
-        }
-        Ok(module_type)
-    }
-
-    fn get_module_type_as(&self, module: u8, dac: u8, expected: ModuleType) -> Result<ModuleType> {
-        let module_type = self.get_module_type(module, dac)?;
-        if module_type != expected {
-            return Err(Error::new(
-                ErrorKind::InvalidInput,
-                format!(
-                    "module {module} is {}, which outputs {}, not {}",
-                    get_name_with_article(module_type),
-                    get_quantity(module_type),
-                    get_quantity(expected)
                 ),
             ));
         }

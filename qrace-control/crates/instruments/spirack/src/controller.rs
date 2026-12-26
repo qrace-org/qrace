@@ -187,7 +187,7 @@ impl Controller {
 
     pub(crate) fn get_firmware_version(&mut self) -> Result<String> {
         self.send(b"v")?;
-        let line = self.receive_line()?;
+        let line = self.receive_version_line()?;
         match String::from_utf8(line) {
             Ok(version) => Ok(version.trim_end().to_owned()),
             Err(error) => Err(Error::new(
@@ -255,13 +255,8 @@ impl Controller {
 
     /// One write for each command: the controller takes a command as one USB packet.
     fn send(&mut self, bytes: &[u8]) -> Result<()> {
-        self.write_and_flush(bytes).map_err(get_write_error)
-    }
-
-    /// Writes bytes and sends them on at once.
-    fn write_and_flush(&mut self, bytes: &[u8]) -> io::Result<()> {
-        self.stream.write_all(bytes)?;
-        self.stream.flush()
+        self.stream.write_all(bytes).map_err(get_write_error)?;
+        self.stream.flush().map_err(get_write_error)
     }
 
     fn receive(&mut self, length: usize) -> Result<Vec<u8>> {
@@ -271,7 +266,7 @@ impl Controller {
     }
 
     /// The bytes of the version the rack sends, up to the end of its line.
-    fn receive_line(&mut self) -> Result<Vec<u8>> {
+    fn receive_version_line(&mut self) -> Result<Vec<u8>> {
         let mut line = Vec::new();
         loop {
             let byte = self.receive(1)?[0];
