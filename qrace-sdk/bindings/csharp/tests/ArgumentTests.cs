@@ -38,6 +38,13 @@ public class ArgumentTests
         AssertOutOfRange("index", () => state.Amplitude(-1));
         AssertOutOfRange("couplingMap", () => new Target(2, [(0, -1)], []));
         AssertOutOfRange("numQubits", () => new Target(-1, [], []));
+        AssertOutOfRange("numQubits", () => Algorithms.Qft(-1));
+        AssertOutOfRange("numEvaluationQubits", () => Algorithms.PhaseEstimation(-1, circuit));
+        AssertOutOfRange("numSolutions", () => Algorithms.OptimalNumIterations(-1, 2));
+        AssertOutOfRange("reps", () => Algorithms.RealAmplitudes(2, reps: -1));
+        AssertOutOfRange("entanglement", () => Algorithms.EfficientSu2(2, (Entanglement)4));
+        AssertOutOfRange("numStateQubits", () => Algorithms.Adder(-1));
+        AssertOutOfRange("numStateQubits", () => Algorithms.Multiplier(-1));
         AssertOutOfRange("counts", () => Counts.DrawHistogramSvg(new Dictionary<string, long> { ["0"] = -1 }));
         Assert.Equal(0, circuit.Size());
     }
@@ -93,6 +100,12 @@ public class ArgumentTests
         AssertNull("unit", () => circuit.Delay(1, 0, null!));
         AssertNull("values", () => circuit.AssignParameters(null!));
         AssertNull("other", () => circuit.Compose(null!));
+        AssertNull("unitary", () => Algorithms.PhaseEstimation(1, null!));
+        AssertNull("markedStates", () => Algorithms.GroverOracle(null!));
+        AssertNull("markedStates", () => Algorithms.GroverOracle([null!]));
+        AssertNull("oracle", () => Algorithms.GroverOperator(null!));
+        AssertNull("costOperator", () => Algorithms.QaoaAnsatz(null!));
+        AssertNull("amplitudes", () => Algorithms.PrepareState(null!));
         AssertNull("circuit", () => Simulator.Simulate(null!));
         AssertNull("circuit", () => Simulator.GetStatevector(null!));
         AssertNull("observable", () => state.ExpectationValue(null!));

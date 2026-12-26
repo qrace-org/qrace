@@ -161,6 +161,39 @@ Console.WriteLine(state.ExpectationValue(observable));
 | `state.ProbabilitiesDict()` | A dictionary of the values that can be measured, for 20 qubits at most |
 | `state.ExpectationValue(observable)`, `Counts.GetExpectationValue(counts, observable)` | What an observable is expected to measure |
 
+## Ready-made circuits
+
+[Ready-made circuits](algorithms.md) says what each is for. In C# they are the methods of `Algorithms`, and each gives
+a `QuantumCircuit`:
+
+```csharp
+using Alqontrol;
+
+using var oracle = Algorithms.GroverOracle(["10110"]);
+using var step = Algorithms.GroverOperator(oracle);
+var numSteps = Algorithms.OptimalNumIterations(1, 5); // 1 value marked, of the 32 of 5 qubits
+
+using var start = new QuantumCircuit(5);
+for (var qubit = 0; qubit < 5; qubit++)
+{
+    start.H(qubit);
+}
+using var steps = step.Power(numSteps);
+using var search = start.Compose(steps);
+using var state = Simulator.GetStatevector(search);
+Console.WriteLine(state.ProbabilitiesDict()["10110"]);
+```
+
+| | |
+|---|---|
+| `Qft(numQubits)`, `PhaseEstimation(numEvaluationQubits, unitary)` | |
+| `GroverOracle(markedStates)`, `GroverOperator(oracle, statePreparation)` | The values are texts, as keys of counts. The search starts from every value alike if `statePreparation` is left out |
+| `OptimalNumIterations(numSolutions, numQubits)` | An `int` |
+| `RealAmplitudes(numQubits, entanglement, reps)`, `EfficientSu2(numQubits, entanglement, reps)` | The entanglement is `Entanglement.ReverseLinear`, as if left out, `Linear`, `Circular` or `Full`. There are 3 `reps` if left out |
+| `QaoaAnsatz(costOperator, reps)` | The cost is a `SparsePauliOp`. There is 1 of `reps` if left out |
+| `Adder(numStateQubits)`, `Multiplier(numStateQubits)` | |
+| `PrepareState(amplitudes)` | Any `IEnumerable<Complex>`, such as what `state.Amplitudes()` gives |
+
 ## Fitting a circuit to a device
 
 ```csharp
