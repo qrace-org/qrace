@@ -143,3 +143,30 @@ fn get_status(kind: ErrorKind) -> AlqStatus {
 fn get_message(message: &str) -> CString {
     CString::new(message.replace('\0', " ")).unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::CStr;
+
+    use alqontrol::Position;
+
+    use super::*;
+
+    fn get_last_message() -> String {
+        // SAFETY: the message is zero-terminated, and valid until this thread next fails.
+        let message = unsafe { CStr::from_ptr(alq_last_error_message()) };
+        message.to_str().unwrap().to_owned()
+    }
+
+    #[test]
+    fn a_panic_is_an_internal_error_at_no_place() {
+        let position = Position { line: 3, column: 4 };
+        run(|| Err(Error::at(ErrorKind::InvalidInput, position, "refused")));
+
+        let status = run(|| panic!("a fault of the library"));
+
+        assert_eq!(status, AlqStatus::ALQ_INTERNAL_ERROR);
+        assert_eq!(get_last_message(), PANIC_MESSAGE);
+        assert_eq!((alq_last_error_line(), alq_last_error_column()), (0, 0));
+    }
+}
