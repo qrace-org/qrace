@@ -21,6 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   was written gate by gate before.
 - `alqontrol`: a circuit with an `if` or a `switch` on what it measures is drawn, as text and as SVG, with its
   condition and both sides. It was `Unsupported` before.
+- `bindings/csharp`: a package for .NET 8 and later that builds, draws and simulates circuits with Qiskit's names, as
+  `MeasureAll`, fits them to a device and counts what it measured. A C# program had to declare the C ABI by hand
+  before.
 - `bindings/javascript`: a package for Node, with types for TypeScript, that builds, draws and simulates circuits
   with Qiskit's names, as `measureAll`, fits them to a device and counts what it measured. A JavaScript program had
   no way to call the library before.

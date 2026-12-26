@@ -90,13 +90,19 @@ Where alqontrol departs:
   Rust, which has one function a name.
 - **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG and `draw_histogram_svg` for
   counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In JavaScript `draw`
-  takes an `output` too: `'text'` or `'svg'`.
+  takes an `output` too: `'text'` or `'svg'`. In C# they are the methods `Draw` and `DrawSvg` of a circuit.
 - **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes
   and methods. How an ansatz ties its qubits is an `Entanglement`, not a text.
 - **The parameters of an ansatz are `theta_0`, `beta_0` and `gamma_0`**, as an input of a program is named, where
   Qiskit's are `θ[0]`.
 - **What may take long gives a promise in JavaScript**: `simulate`, `getStatevector` and `transpile`. Each works on
   the circuit as it was when it was called.
+- **C# has no function outside a class**, so each is in one named for its topic: `Simulator.Simulate`,
+  `Simulator.GetStatevector`, `Transpiler.Transpile`, `Qasm.Format`, `Counts.FromShots`, `Counts.GetExpectationValue`.
+  None has an `Async` form, which [.NET's guidance][tap] keeps for what waits, not for what computes: `Task.Run` puts
+  a call on another thread.
+
+[tap]: https://learn.microsoft.com/en-us/dotnet/standard/asynchronous-programming-patterns/implementing-the-task-based-asynchronous-pattern
 
 ## The simulator
 
@@ -151,7 +157,8 @@ is for tests and examples only.
   writes each language's low layer. A thin layer in the language's own idiom is written on top of it. A function
   added to the C ABI then reaches every language.
 - **A wrapper runs what it was asked, or refuses.** An argument of another type, or an option there is none of, is an
-  error that names it, and is never made into a number or left out.
+  error that names it, and is never made into a number or left out. It is the error the language has for that, if it
+  has one: C#'s `ArgumentOutOfRangeException` for a qubit below 0.
 - **A state is not listed as objects past 20 qubits** in a language that makes an object for each value: a million
   fit in its memory, and many more do not. The probabilities are an array of numbers for a state of any size, and one
   amplitude is asked for by its index.

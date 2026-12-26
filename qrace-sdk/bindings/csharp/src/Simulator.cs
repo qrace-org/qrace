@@ -1,0 +1,87 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+using Alqontrol.Generated;
+
+namespace Alqontrol;
+
+/// <summary>
+/// Simulates circuits. A call may take long and cannot be stopped: a program that has other work to do
+/// meanwhile gives it to <see cref="Task.Run(Action)"/>. Other threads can use the circuit while it is
+/// simulated as it was.
+/// </summary>
+public static class Simulator
+{
+    /// <summary>Runs a circuit some times and counts what its bits were at the end of each.</summary>
+    public static SimulationResult Simulate(QuantumCircuit circuit, SimulationOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(circuit);
+        using var handleOfOptions = WriteOptions(options ?? new SimulationOptions());
+        // A circuit is used by one call at a time: a copy leaves this one to other threads.
+        using var copy = circuit.Copy();
+        using var result = AlqApi.Simulate(copy.Handle, handleOfOptions);
+        return new SimulationResult(result);
+    }
+
+    /// <summary>
+    /// Gives the state a circuit that neither measures nor resets leaves, with exact gates: 28 qubits at
+    /// most.
+    /// </summary>
+    public static Statevector GetStatevector(QuantumCircuit circuit)
+    {
+        ArgumentNullException.ThrowIfNull(circuit);
+        using var copy = circuit.Copy();
+        return new Statevector(AlqApi.GetStatevector(copy.Handle));
+    }
+
+    /// <summary>Copies options into the library, for the caller to dispose of.</summary>
+    private static AlqSimulationOptions WriteOptions(SimulationOptions options)
+    {
+        var handle = AlqApi.SimulationOptionsNew();
+        if (options.Shots is long shots)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(shots, nameof(options.Shots));
+            AlqApi.SimulationOptionsSetShots(handle, (ulong)shots);
+        }
+        if (options.Seed is ulong seed)
+        {
+            AlqApi.SimulationOptionsSetSeed(handle, seed);
+        }
+        if (options.MaxQubits is int maxQubits)
+        {
+            AlqApi.SimulationOptionsSetMaxQubits(handle, Arguments.CheckCount(maxQubits, nameof(options.MaxQubits)));
+        }
+        if (options.Noise is NoiseModel noise)
+        {
+            using var handleOfNoise = WriteNoise(noise);
+            AlqApi.SimulationOptionsSetNoise(handle, handleOfNoise);
+        }
+        return handle;
+    }
+
+    /// <summary>Copies a noise model into the library, for the caller to dispose of.</summary>
+    private static AlqNoiseModel WriteNoise(NoiseModel noise)
+    {
+        var handle = AlqApi.NoiseModelNew();
+        AlqApi.NoiseModelSetBitFlip(handle, noise.BitFlip);
+        AlqApi.NoiseModelSetPhaseFlip(handle, noise.PhaseFlip);
+        AlqApi.NoiseModelSetDepolarizing(handle, noise.Depolarizing);
+        AlqApi.NoiseModelSetDepolarizingTwoQubit(handle, noise.DepolarizingTwoQubit);
+        AlqApi.NoiseModelSetReadout0As1(handle, noise.Readout0As1);
+        AlqApi.NoiseModelSetReadout1As0(handle, noise.Readout1As0);
+        if (noise.Relaxation is Relaxation relaxation)
+        {
+            AlqApi.NoiseModelSetRelaxation(handle, relaxation.T1, relaxation.T2, relaxation.GateSeconds);
+        }
+        return handle;
+    }
+}

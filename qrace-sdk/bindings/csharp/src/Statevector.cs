@@ -1,0 +1,142 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+using System.Collections.Immutable;
+using System.Numerics;
+using Alqontrol.Generated;
+
+namespace Alqontrol;
+
+/// <summary>
+/// The state of some qubits, which <see cref="Simulator.GetStatevector"/> gives. Its memory is given back
+/// when it is disposed of, or some time after nothing uses it any more.
+/// </summary>
+public sealed class Statevector : IDisposable
+{
+    /// <summary>The most qubits a state may have to be given as an object for each value: about a million.</summary>
+    private const int MaxListedQubits = 20;
+
+    private const long BytesOfAmplitude = 16;
+
+    private readonly AlqStatevector handle;
+    private readonly long byteCount;
+
+    internal Statevector(AlqStatevector handle)
+    {
+        this.handle = handle;
+        NumQubits = (int)AlqApi.StatevectorNumQubits(handle);
+        byteCount = BytesOfAmplitude << NumQubits;
+        // The garbage collector does not see the memory of the library, and would be in no hurry.
+        GC.AddMemoryPressure(byteCount);
+    }
+
+    /// <summary>Tells the garbage collector that the memory of a state nobody disposed of is given back.</summary>
+    ~Statevector()
+    {
+        GC.RemoveMemoryPressure(byteCount);
+    }
+
+    /// <summary>How many qubits the state is of.</summary>
+    public int NumQubits { get; }
+
+    internal AlqStatevector Handle
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(handle.IsClosed, this);
+            return handle;
+        }
+    }
+
+    /// <summary>
+    /// Gives the amplitude of each value of the qubits, at the index the value is as a number: bit q of the
+    /// index is qubit q. For a state of 20 qubits at most.
+    /// </summary>
+    public Complex[] Amplitudes()
+    {
+        CheckIsListed(nameof(Amplitudes));
+        return Array.ConvertAll(AlqApi.StatevectorGetAmplitudes(Handle), ToComplex);
+    }
+
+    /// <summary>
+    /// Gives one amplitude: the one at <paramref name="index"/> of <see cref="Amplitudes"/>, for a state of
+    /// any size.
+    /// </summary>
+    public Complex Amplitude(int index)
+    {
+        return ToComplex(AlqApi.StatevectorGetAmplitude(Handle, Arguments.CheckCount(index, nameof(index))));
+    }
+
+    /// <summary>
+    /// Gives how likely each value of the qubits is to be measured, at the index its amplitude has.
+    /// </summary>
+    public double[] Probabilities()
+    {
+        return AlqApi.StatevectorGetProbabilities(Handle);
+    }
+
+    /// <summary>
+    /// Gives how likely each value of the qubits is to be measured, by the value as a key of counts writes
+    /// it: qubit 0 last. A value that is never measured is left out. For a state of 20 qubits at most.
+    /// </summary>
+    public IReadOnlyDictionary<string, double> ProbabilitiesDict()
+    {
+        CheckIsListed(nameof(ProbabilitiesDict));
+        var likely = ImmutableSortedDictionary.CreateBuilder<string, double>(StringComparer.Ordinal);
+        var probabilities = Probabilities();
+        for (var index = 0; index < probabilities.Length; index++)
+        {
+            if (probabilities[index] > 0)
+            {
+                var key = Convert.ToString(index, toBase: 2).PadLeft(NumQubits, '0');
+                likely.Add(key, probabilities[index]);
+            }
+        }
+        return likely.ToImmutable();
+    }
+
+    /// <summary>
+    /// Gives what the state is expected to measure of an observable: its mean over many shots.
+    /// </summary>
+    public double ExpectationValue(SparsePauliOp observable)
+    {
+        ArgumentNullException.ThrowIfNull(observable);
+        return AlqApi.StatevectorExpectationValue(Handle, observable.Handle);
+    }
+
+    /// <summary>Gives the memory of the state back now.</summary>
+    public void Dispose()
+    {
+        if (!handle.IsClosed)
+        {
+            handle.Dispose();
+            GC.RemoveMemoryPressure(byteCount);
+            GC.SuppressFinalize(this);
+        }
+    }
+
+    private static Complex ToComplex(AlqComplex amplitude)
+    {
+        return new Complex(amplitude.Re, amplitude.Im);
+    }
+
+    /// <summary>Refuses a state whose values, each as an object, would fill the memory.</summary>
+    private void CheckIsListed(string method)
+    {
+        if (NumQubits > MaxListedQubits)
+        {
+            var message = $"unsupported: {method}() is for {MaxListedQubits} qubits at most, and the state has "
+                + $"{NumQubits}: use Probabilities(), or Amplitude(index) for one";
+            throw new AlqontrolException(message, ErrorKind.Unsupported);
+        }
+    }
+}
