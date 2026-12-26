@@ -20,7 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `alqontrol`: an OpenQASM 2 program is read wherever a program is, and `convert_qasm2` writes one as
   OpenQASM 3, with the gates of `qelib1.inc`. A program of version 2 was refused before.
 - `alqontrol`: `SparsePauliOp` is a sum of Pauli strings, and a `Statevector` or the counts of a simulation
-  give what it is expected to measure. `get_statevector` gives a `Statevector`, where it gave its amplitudes.
+  give what it is expected to measure. Nothing gave an expectation value before.
 - `alqontrol`: `SimulationOptions` has a `noise`: a `NoiseModel` of bit and phase flips, depolarizing,
   relaxation by T1 and T2 during gates and delays, and readout errors. A simulation was exact only before.
 - `alqontrol`: a gate that only a `defcal` defines is refused in words that say so. It was refused as a gate
@@ -28,17 +28,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `alqontrol`: `QuantumCircuit::from_qasm_file` reads a program with the files it includes, and `alq` reads
   its file so, with a mistake in an included file told by its file, line and column. An `include` of a file
   other than `stdgates.inc` was refused before.
-- `alqontrol`: the `input`s of a program are the parameters of its circuit: `QuantumCircuit::parameters` and
-  `assign_parameters`, and `alq draw` and `alq run` take `--input name=value`. An `output` is evaluated. A
-  program with either was refused before.
+- `alqontrol`: the `input`s of a program are the parameters of its circuit, given values by
+  `assign_parameters` or `--input name=value` of `alq`, and an `output` is evaluated. A program with either
+  was refused before.
 - `alqontrol`: arrays of one dimension are evaluated: declared, read and given at an index, looped over, and
   counted by `sizeof`. An array was refused before.
 - `alqontrol`: aliases (`let`), durations and `delay` are evaluated, and a delay is drawn as a box. They were
   refused before.
 - `alqontrol`: subroutines are evaluated: `def`, its calls and `return`, with values and qubits as arguments.
   A program with a `def` was refused before.
-- `alqontrol`: an `int[n]` and a `uint[n]` wrap around as `n` bits do, where they held any 64-bit number
-  before. Bits declared in a block are evaluated, and measured into in a run; they were refused.
+- `alqontrol`: bits declared in a block are evaluated, and measured into in a run. They were refused before.
 - `alqontrol`: gates under `inv`, `pow`, `ctrl` and `negctrl` are evaluated, simulated and drawn, an open
   control as `o`. A gate with a modifier was refused before.
 - `alqontrol::simulate` runs programs whose gates depend on what they measure: an `if`, a `while` or a `switch`
@@ -57,6 +56,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   numbered qubits and bits, with its loops run and its gate definitions opened. `get_registers` reads the
   qubits and bits it declares.
 - The design, the roadmap, `CONTRIBUTING.md` and `AGENTS.md`.
+
+### Changed
+
+- `alqontrol`: `get_statevector` gives a `Statevector`, whose `amplitudes` are what it gave before.
+- `alqontrol`: an `int[n]` and a `uint[n]` wrap around as `n` bits do. They held any 64-bit number before.
+- `alqontrol-simulator`: `simulate` and `get_statevector` take a program and run it. They took its
+  evaluation before, which a program that branches on what it measures has none of.
+- `alqontrol-evaluator`: an `Instruction` may be a `Delay` or a `SetClbit`, and a `Gate` has `open_controls`.
+  Code that matches every instruction, or builds a gate, names them now.
 
 ### Fixed
 

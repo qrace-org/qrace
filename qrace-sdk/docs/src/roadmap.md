@@ -14,7 +14,7 @@ prototypes grow into is in [the design](./design.md).
 
 - Arrays of more than one dimension, a slice of an array, an array given to a subroutine, and a member of
   bits a block declares: `b[0]`.
-- Durations in `dt`, `stretch`, `durationof`, a gate with a duration, and durations compared, divided by one
+- Durations in `dt`, `stretch`, `durationof`, a gate or a `box` with a duration, and durations compared, divided by one
   another, in an array and looped over.
 - `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, and a
   measurement given to an integer.
@@ -30,7 +30,8 @@ prototypes grow into is in [the design](./design.md).
 - What a noisy circuit is expected to measure of an X or a Y, by turning its qubits before they are measured.
 - Noise that differs from qubit to qubit and from gate to gate, and an error on both qubits of a gate at once.
 - The simulator compared with Qiskit Aer on fixtures, which Python writes.
-- A `Statevector` with Qiskit's methods, in place of a list of amplitudes.
+- The rest of Qiskit's methods of a `Statevector`: a state from a label, `evolve`, `sample_counts` and
+  `measure`.
 - An OpenQASM 2 program that includes files of its own, each converted as the program is.
 - Comments kept by the parser and the printer, and `alq fmt --write` and `--check` with them.
 

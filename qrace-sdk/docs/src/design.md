@@ -45,15 +45,14 @@ Inside alqontrol:
 
 ```
 QuantumCircuit ◄──── OpenQASM 3 text       read and written without loss
-  │  evaluate                              (uses: the values of its parameters)
-  ▼
-instructions                               gates on numbered qubits, measurements, and what branches on them
-  │  simulate                              (uses: shots, a seed, a noise model)
-  ▼
-counts
+  │
+  ├─ evaluate ──► instructions             gates, measurements, resets and delays on numbered qubits: what is
+  │                                        drawn. For a program that does not depend on what it measures
+  └─ simulate ──► counts                   the program run shot by shot, with what it measures and branches on
+                                           (uses: shots, a seed, a noise model)
 ```
 
-Each arrow is a function that can be called on its own.
+Each arrow is a function that can be called on its own. A circuit with parameters is given their values first.
 
 ## A circuit is an OpenQASM 3 program
 
@@ -94,7 +93,8 @@ Where alqontrol departs:
 
 ## The simulator
 
-The simulator runs the instructions of a program on a state of its qubits, shot by shot.
+The simulator runs a program on a state of its qubits, shot by shot: the evaluator walks the program, and
+each gate, measurement and reset is done on the state as the program reaches it.
 
 - **It is exact unless told otherwise.** Gates are their matrices. Noise is asked for, with a model.
 - **It runs the whole language**, a loop on what is measured among it, which a controller cannot: a controller

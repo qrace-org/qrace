@@ -1,7 +1,8 @@
 # What a program comes to
 
 Before a circuit is simulated or drawn, its program is evaluated: `alqontrol_evaluator::evaluate` gives the
-gates, measurements, resets and barriers it does, in order, on qubits and bits that are numbered.
+gates, measurements, resets, barriers and delays it does and the bits it sets, in order, on qubits and bits
+that are numbered.
 
 ```rust
 let program = rfqontrol_qasm::parse("qubit[2] q; for int i in [0:1] { h q[i]; }")?;
@@ -28,6 +29,7 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
   among its numbers: `[0:2]` is 0, 1 and 2.
 - **Conditions are decided**: an `if`, a `while` and a `switch` on constants, variables and bits the program
   gave a value.
+- **A `box` is the statements in it.** Its duration, as in `box[100us] { x q; }`, is not kept.
 - **Values are worked out**: `int`, `uint`, `float`, `angle` and `bool`, their operators, casts, `pi`, `tau`,
   `euler`, and the functions `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`,
   `ceiling`, `mod` and `pow`. Two integers divide to an integer: `1 / 2` is 0.
@@ -89,6 +91,22 @@ A phase of the whole state under a control is a phase gate: `ctrl @ gphase(a) q;
 A gate is named for what it became, as Qiskit names it: `sdg` for the inverse of `s`, `rx(-a)` for that of
 `rx(a)`, `U_dg` for that of `U`, `x^0.5` for a power, and `cx` for a controlled `x`.
 
+## Instructions
+
+An `Evaluation` has the registers of the program, `qregs` and `cregs`, and its `instructions`:
+
+| Instruction | What it is |
+|---|---|
+| `Gate` | A gate on qubits: its `name`, the `base` gate under its modifiers, its `params`, `controls`, `open_controls` and `targets`, and its `operation` on the targets |
+| `GlobalPhase` | A phase of the whole state, in radians: `gphase` |
+| `Measure` | A qubit measured into a bit, or into none |
+| `Reset` | A qubit put back to 0 |
+| `Barrier` | A line across qubits, which does nothing to them |
+| `Delay` | Qubits left alone for some seconds |
+| `SetClbit` | A bit given a value the program works out: `c[0] = 1;` |
+
+A gate is applied where its `controls` are 1 and its `open_controls` are 0.
+
 ## What depends on a measurement
 
 A program that reads a bit it has measured, as `if (c) { x q; }` does, comes to no one list: what it does is
@@ -103,6 +121,9 @@ let runner = alqontrol_evaluator::Runner::new(&program)?;
 let bits = runner.run(&mut device)?;
 // bits: what each bit of the program was at its end
 ```
+
+A `Device` has five methods: `apply` for a gate, `add_phase` for a `gphase`, `measure`, which gives what the
+qubit was, `reset` and `delay`. A barrier and a bit the program sets are not told to it.
 
 ## Refused
 
