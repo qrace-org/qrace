@@ -34,6 +34,7 @@ use serde::Serialize;
 pub use crate::values::*;
 use crate::values::{ChipView, Names, WiringView, get_start};
 
+// Each thread has its own message; `RefCell` lets it be replaced through a shared handle.
 thread_local! {
     static LAST_ERROR_MESSAGE: RefCell<CString> = RefCell::new(CString::default());
 }
@@ -192,24 +193,8 @@ impl RfqTwin {
         let others = emulators.get_other_addresses();
         let mut names = Names::default();
         let cluster = names.add(&cluster)?;
-        let racks = racks
-            .iter()
-            .map(|(name, address)| {
-                Ok(RfqTwinRack {
-                    name: names.add(name)?,
-                    address: names.add(address)?,
-                })
-            })
-            .collect::<Result<_, Failure>>()?;
-        let other_clusters = others
-            .iter()
-            .map(|(name, address)| {
-                Ok(RfqTwinClusterAddress {
-                    name: names.add(name)?,
-                    address: names.add(address)?,
-                })
-            })
-            .collect::<Result<_, Failure>>()?;
+        let racks = add_racks(&mut names, &racks)?;
+        let other_clusters = add_cluster_addresses(&mut names, &others)?;
         Ok(Self {
             _emulators: emulators,
             _names: names,
@@ -220,6 +205,37 @@ impl RfqTwin {
     }
 }
 
+/// The C structs of the racks' addresses, their strings kept in `names`.
+fn add_racks(
+    names: &mut Names,
+    racks: &BTreeMap<String, String>,
+) -> Result<Vec<RfqTwinRack>, Failure> {
+    let mut added = Vec::new();
+    for (name, address) in racks {
+        added.push(RfqTwinRack {
+            name: names.add(name)?,
+            address: names.add(address)?,
+        });
+    }
+    Ok(added)
+}
+
+/// The C structs of the further clusters' addresses, their strings kept in `names`.
+fn add_cluster_addresses(
+    names: &mut Names,
+    others: &BTreeMap<String, String>,
+) -> Result<Vec<RfqTwinClusterAddress>, Failure> {
+    let mut added = Vec::new();
+    for (name, address) in others {
+        added.push(RfqTwinClusterAddress {
+            name: names.add(name)?,
+            address: names.add(address)?,
+        });
+    }
+    Ok(added)
+}
+
+/// Why a call failed: its status and message. `Err(Failure)` is returned as that status.
 type Failure = (RfqTwinStatus, String);
 
 /// Reads a chip from text of a format, and checks it: that it has the attributes of a chip and no
@@ -350,20 +366,7 @@ pub unsafe extern "C" fn rfq_twin_start(
     unsafe {
         put(twin, "twin", || {
             let (chip, wiring) = (get(chip, "chip")?, get(wiring, "wiring")?);
-            let options = match options.as_ref() {
-                Some(options) => get_options(options)?,
-                None => Options::default(),
-            };
-            let emulators =
-                Twin::start_with_options(chip.chip.clone(), wiring.wiring.clone(), &options)
-                    .map_err(|error| {
-                        if error.is_listening() {
-                            listening(error)
-                        } else {
-                            invalid(error)
-                        }
-                    })?;
-            RfqTwin::new(emulators)
+            start_twin(chip, wiring, options.as_ref())
         })
     }
 }
@@ -439,6 +442,32 @@ pub unsafe extern "C" fn rfq_twin_free_string(text: *mut c_char) {
     drop(unsafe { CString::from_raw(text) });
 }
 
+/// Starts a twin of what the handles hold, with the defaults if there are no options.
+///
+/// # Safety
+///
+/// As `rfq_twin_start` requires of `options`.
+unsafe fn start_twin(
+    chip: &RfqTwinChip,
+    wiring: &RfqTwinWiring,
+    options: Option<&RfqTwinOptions>,
+) -> Result<RfqTwin, Failure> {
+    let options = match options {
+        // SAFETY: as the caller guarantees.
+        Some(options) => unsafe { get_options(options) }?,
+        None => Options::default(),
+    };
+    let started = Twin::start_with_options(chip.chip.clone(), wiring.wiring.clone(), &options);
+    let emulators = started.map_err(|error| {
+        if error.is_listening() {
+            listening(error)
+        } else {
+            invalid(error)
+        }
+    })?;
+    RfqTwin::new(emulators)
+}
+
 /// Runs `action`, turning its failure or panic into a status and a last error message.
 fn run(action: impl FnOnce() -> Result<(), Failure> + UnwindSafe) -> RfqTwinStatus {
     let (status, message) = match catch_unwind(action) {
@@ -452,7 +481,8 @@ fn run(action: impl FnOnce() -> Result<(), Failure> + UnwindSafe) -> RfqTwinStat
     status
 }
 
-/// Makes a value, and writes it boxed to `*output`, or null if it cannot be made.
+/// Makes a value, and writes it boxed to `*output`, or null if it cannot be made. Generic over
+/// the handle's type `T`; `Box` puts the value where the caller's pointer can own it.
 ///
 /// # Safety
 ///
@@ -475,7 +505,7 @@ unsafe fn put<T>(
     }))
 }
 
-/// Borrows what a handle holds.
+/// Borrows what a handle holds, for the lifetime `'a` that the caller picks.
 ///
 /// # Safety
 ///
@@ -485,6 +515,8 @@ unsafe fn get<'a, H>(handle: *const H, name: &str) -> Result<&'a H, Failure> {
     unsafe { handle.as_ref() }.ok_or_else(|| get_null_failure(name))
 }
 
+/// Frees what a handle holds.
+///
 /// # Safety
 ///
 /// `handle` must be null or a handle that was boxed by this library and not freed before.
@@ -552,6 +584,41 @@ unsafe fn get_array<'a, T>(values: *const T, count: usize, name: &str) -> Result
 unsafe fn get_options(options: &RfqTwinOptions) -> Result<Options, Failure> {
     // SAFETY: the caller guarantees `modules` points to `module_count` modules.
     let given = unsafe { get_modules(options.modules, options.module_count) }?;
+    // SAFETY: the caller guarantees what `get_options` requires of `options`.
+    let other_clusters = unsafe { get_other_clusters(options) }?;
+    // SAFETY: the caller guarantees each string is null or zero-terminated, and `seed` null or a
+    // number.
+    let (cluster, idn, seed) = unsafe {
+        (
+            get_optional_text(options.cluster, "cluster")?,
+            get_optional_text(options.idn, "idn")?,
+            options.seed.as_ref().copied(),
+        )
+    };
+    let mut chosen = Options {
+        port: options.port,
+        seed,
+        modules: given,
+        other_clusters,
+        ..Options::default()
+    };
+    if let Some(cluster) = cluster {
+        chosen.cluster = cluster.to_owned();
+    }
+    if let Some(idn) = idn {
+        chosen.idn = idn.to_owned();
+    }
+    Ok(chosen)
+}
+
+/// The further clusters of the options of the C ABI, by name.
+///
+/// # Safety
+///
+/// As `rfq_twin_start` requires of `options`.
+unsafe fn get_other_clusters(
+    options: &RfqTwinOptions,
+) -> Result<BTreeMap<String, ClusterOptions>, Failure> {
     // SAFETY: the caller guarantees the array holds its count.
     let others = unsafe {
         get_array(
@@ -578,25 +645,7 @@ unsafe fn get_options(options: &RfqTwinOptions) -> Result<Options, Failure> {
             return Err(invalid(format!("two clusters are named {name}")));
         }
     }
-    let defaults = Options::default();
-    // SAFETY: the caller guarantees each string is null or zero-terminated, and `seed` null or a
-    // number.
-    let (cluster, idn, seed) = unsafe {
-        (
-            get_optional_text(options.cluster, "cluster")?,
-            get_optional_text(options.idn, "idn")?,
-            options.seed.as_ref().copied(),
-        )
-    };
-    Ok(Options {
-        cluster: cluster.map_or(defaults.cluster, str::to_owned),
-        port: options.port,
-        seed,
-        modules: given,
-        idn: idn.map_or(defaults.idn, str::to_owned),
-        other_clusters,
-        ..Options::default()
-    })
+    Ok(other_clusters)
 }
 
 /// The type of each module by its slot.
@@ -612,13 +661,7 @@ unsafe fn get_modules(
     let modules = unsafe { get_array(modules, count, "modules") }?;
     let mut given = BTreeMap::new();
     for module in modules {
-        let name = match module.module_type {
-            RfqTwinModuleType::RFQ_TWIN_QCM => "qcm",
-            RfqTwinModuleType::RFQ_TWIN_QCM_RF => "qcm-rf",
-            RfqTwinModuleType::RFQ_TWIN_QRM => "qrm",
-            RfqTwinModuleType::RFQ_TWIN_QRM_RF => "qrm-rf",
-            RfqTwinModuleType::RFQ_TWIN_QTM => "qtm",
-        };
+        let name = get_module_type_name(module.module_type);
         if given.insert(module.slot, name.to_owned()).is_some() {
             return Err(invalid(format!(
                 "slot {} is given two modules",
@@ -627,6 +670,17 @@ unsafe fn get_modules(
         }
     }
     Ok(given)
+}
+
+/// The name the options of the twin crate give a module type.
+fn get_module_type_name(module_type: RfqTwinModuleType) -> &'static str {
+    match module_type {
+        RfqTwinModuleType::RFQ_TWIN_QCM => "qcm",
+        RfqTwinModuleType::RFQ_TWIN_QCM_RF => "qcm-rf",
+        RfqTwinModuleType::RFQ_TWIN_QRM => "qrm",
+        RfqTwinModuleType::RFQ_TWIN_QRM_RF => "qrm-rf",
+        RfqTwinModuleType::RFQ_TWIN_QTM => "qtm",
+    }
 }
 
 fn get_format(format: RfqFormat) -> Format {

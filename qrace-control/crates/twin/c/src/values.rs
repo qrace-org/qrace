@@ -355,9 +355,14 @@ impl Names {
     pub(crate) fn add(&mut self, name: &str) -> Result<*const c_char, Failure> {
         let name = CString::new(name)
             .map_err(|_| invalid(format!("the name {name:?} holds a zero byte")))?;
+        // A `CString`'s bytes stay where they are when it moves into the vector.
         let pointer = name.as_ptr();
         self.0.push(name);
         Ok(pointer)
+    }
+
+    fn add_all(&mut self, names: &[String]) -> Result<Vec<*const c_char>, Failure> {
+        names.iter().map(|name| self.add(name)).collect()
     }
 }
 
@@ -373,84 +378,9 @@ pub(crate) struct ChipView {
 impl ChipView {
     pub(crate) fn new(chip: &Chip) -> Result<Self, Failure> {
         let mut names = Names::default();
-        let mut transmons = Vec::new();
-        for (name, transmon) in &chip.transmons {
-            // Every attribute is named, so that one the library gains is not left behind.
-            let &Transmon {
-                frequency,
-                anharmonicity,
-                rabi_frequency,
-                t1,
-                t2,
-                phase_direction,
-                residual_population,
-                frequency_drift,
-            } = transmon;
-            transmons.push(RfqTwinTransmon {
-                name: names.add(name)?,
-                frequency,
-                anharmonicity,
-                rabi_frequency,
-                t1,
-                t2,
-                phase_direction: match phase_direction {
-                    PhaseDirection::Ahead => RfqTwinPhaseDirection::RFQ_TWIN_PHASE_AHEAD,
-                    PhaseDirection::Behind => RfqTwinPhaseDirection::RFQ_TWIN_PHASE_BEHIND,
-                },
-                residual_population,
-                frequency_drift,
-            });
-        }
-        let mut resonators = Vec::new();
-        for (name, resonator) in &chip.resonators {
-            let &Resonator {
-                frequency,
-                dispersive_shift,
-                bare_frequency,
-                critical_amplitude,
-                internal_quality,
-                coupling_quality,
-            } = resonator;
-            resonators.push(RfqTwinResonator {
-                name: names.add(name)?,
-                frequency,
-                dispersive_shift,
-                bare_frequency,
-                critical_amplitude,
-                internal_quality,
-                coupling_quality,
-            });
-        }
-        let mut couplers = Vec::new();
-        for (name, coupler) in &chip.couplers {
-            let Coupler {
-                transmons,
-                max_frequency,
-                asymmetry,
-                anharmonicity,
-                couplings,
-                direct_coupling,
-                t1,
-                t2,
-                flux_offset,
-                flux_per_current,
-                flux_per_amplitude,
-            } = coupler;
-            couplers.push(RfqTwinCoupler {
-                name: names.add(name)?,
-                transmons: [names.add(&transmons[0])?, names.add(&transmons[1])?],
-                max_frequency: *max_frequency,
-                asymmetry: *asymmetry,
-                anharmonicity: *anharmonicity,
-                couplings: *couplings,
-                direct_coupling: *direct_coupling,
-                t1: get_pointer(t1),
-                t2: get_pointer(t2),
-                flux_offset: *flux_offset,
-                flux_per_current: *flux_per_current,
-                flux_per_amplitude: *flux_per_amplitude,
-            });
-        }
+        let transmons = get_transmon_values(chip, &mut names)?;
+        let resonators = get_resonator_values(chip, &mut names)?;
+        let couplers = get_coupler_values(chip, &mut names)?;
         Ok(Self {
             _names: names,
             transmons,
@@ -476,85 +406,12 @@ pub(crate) struct WiringView {
 impl WiringView {
     pub(crate) fn new(wiring: &Wiring) -> Result<Self, Failure> {
         let mut names = Names::default();
-        let mut drives = Vec::new();
-        for (transmon, connector) in &wiring.drives {
-            drives.push(RfqTwinDrive {
-                transmon: names.add(transmon)?,
-                connector: get_connector(connector, &mut names)?,
-            });
-        }
-        let (mut hung, mut feedlines) = (Vec::new(), Vec::new());
-        for line in &wiring.feedlines {
-            let Feedline {
-                transmons,
-                source,
-                sink,
-                noise,
-                delay,
-            } = line;
-            let transmons = transmons
-                .iter()
-                .map(|transmon| names.add(transmon))
-                .collect::<Result<Vec<_>, _>>()?;
-            feedlines.push(RfqTwinFeedline {
-                transmons: get_start(&transmons),
-                transmon_count: transmons.len(),
-                source: get_connector(source, &mut names)?,
-                sink: get_connector(sink, &mut names)?,
-                noise: *noise,
-                delay: *delay,
-            });
-            // Moving a vector leaves its values where they are.
-            hung.push(transmons);
-        }
-        let mut fluxes = Vec::new();
-        for (coupler, line) in &wiring.fluxes {
-            let FluxLine {
-                port,
-                mixer_frequency,
-            } = line;
-            fluxes.push(RfqTwinFluxLine {
-                coupler: names.add(coupler)?,
-                port: get_connector(port, &mut names)?,
-                mixer_frequency: get_pointer(mixer_frequency),
-            });
-        }
-        let mut biases = Vec::new();
-        for (coupler, line) in &wiring.biases {
-            let BiasLine {
-                component,
-                module,
-                dac,
-                resistance,
-            } = line;
-            biases.push(RfqTwinBiasLine {
-                coupler: names.add(coupler)?,
-                component: names.add(component)?,
-                module: *module,
-                dac: *dac,
-                resistance: get_pointer(resistance),
-            });
-        }
-        let mut crosstalk = Vec::new();
-        for value in &wiring.crosstalk {
-            let Crosstalk {
-                line,
-                transmon,
-                gain,
-                phase,
-            } = value;
-            crosstalk.push(RfqTwinCrosstalk {
-                line: names.add(line)?,
-                transmon: names.add(transmon)?,
-                gain: *gain,
-                phase: *phase,
-            });
-        }
-        let synq = wiring
-            .synq
-            .iter()
-            .map(|cluster| names.add(cluster))
-            .collect::<Result<_, _>>()?;
+        let drives = get_drive_values(wiring, &mut names)?;
+        let (hung, feedlines) = get_feedline_values(wiring, &mut names)?;
+        let fluxes = get_flux_line_values(wiring, &mut names)?;
+        let biases = get_bias_line_values(wiring, &mut names)?;
+        let crosstalk = get_crosstalk_values(wiring, &mut names)?;
+        let synq = names.add_all(&wiring.synq)?;
         Ok(Self {
             _names: names,
             _hung: hung,
@@ -566,6 +423,200 @@ impl WiringView {
             synq,
         })
     }
+}
+
+/// The C structs of a chip's transmons, their names kept in `names`.
+fn get_transmon_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinTransmon>, Failure> {
+    let mut transmons = Vec::new();
+    for (name, transmon) in &chip.transmons {
+        // Every attribute is named, so that one the library gains is not left behind.
+        let &Transmon {
+            frequency,
+            anharmonicity,
+            rabi_frequency,
+            t1,
+            t2,
+            phase_direction,
+            residual_population,
+            frequency_drift,
+        } = transmon;
+        transmons.push(RfqTwinTransmon {
+            name: names.add(name)?,
+            frequency,
+            anharmonicity,
+            rabi_frequency,
+            t1,
+            t2,
+            phase_direction: match phase_direction {
+                PhaseDirection::Ahead => RfqTwinPhaseDirection::RFQ_TWIN_PHASE_AHEAD,
+                PhaseDirection::Behind => RfqTwinPhaseDirection::RFQ_TWIN_PHASE_BEHIND,
+            },
+            residual_population,
+            frequency_drift,
+        });
+    }
+    Ok(transmons)
+}
+
+fn get_resonator_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinResonator>, Failure> {
+    let mut resonators = Vec::new();
+    for (name, resonator) in &chip.resonators {
+        let &Resonator {
+            frequency,
+            dispersive_shift,
+            bare_frequency,
+            critical_amplitude,
+            internal_quality,
+            coupling_quality,
+        } = resonator;
+        resonators.push(RfqTwinResonator {
+            name: names.add(name)?,
+            frequency,
+            dispersive_shift,
+            bare_frequency,
+            critical_amplitude,
+            internal_quality,
+            coupling_quality,
+        });
+    }
+    Ok(resonators)
+}
+
+fn get_coupler_values(chip: &Chip, names: &mut Names) -> Result<Vec<RfqTwinCoupler>, Failure> {
+    let mut couplers = Vec::new();
+    for (name, coupler) in &chip.couplers {
+        let Coupler {
+            transmons,
+            max_frequency,
+            asymmetry,
+            anharmonicity,
+            couplings,
+            direct_coupling,
+            t1,
+            t2,
+            flux_offset,
+            flux_per_current,
+            flux_per_amplitude,
+        } = coupler;
+        couplers.push(RfqTwinCoupler {
+            name: names.add(name)?,
+            transmons: [names.add(&transmons[0])?, names.add(&transmons[1])?],
+            max_frequency: *max_frequency,
+            asymmetry: *asymmetry,
+            anharmonicity: *anharmonicity,
+            couplings: *couplings,
+            direct_coupling: *direct_coupling,
+            t1: get_pointer(t1),
+            t2: get_pointer(t2),
+            flux_offset: *flux_offset,
+            flux_per_current: *flux_per_current,
+            flux_per_amplitude: *flux_per_amplitude,
+        });
+    }
+    Ok(couplers)
+}
+
+fn get_drive_values(wiring: &Wiring, names: &mut Names) -> Result<Vec<RfqTwinDrive>, Failure> {
+    let mut drives = Vec::new();
+    for (transmon, connector) in &wiring.drives {
+        drives.push(RfqTwinDrive {
+            transmon: names.add(transmon)?,
+            connector: get_connector(connector, names)?,
+        });
+    }
+    Ok(drives)
+}
+
+/// The names of the transmons of each feedline, and the feedlines that point to them.
+type FeedlineValues = (Vec<Vec<*const c_char>>, Vec<RfqTwinFeedline>);
+
+fn get_feedline_values(wiring: &Wiring, names: &mut Names) -> Result<FeedlineValues, Failure> {
+    let (mut hung, mut feedlines) = (Vec::new(), Vec::new());
+    for line in &wiring.feedlines {
+        let Feedline {
+            transmons,
+            source,
+            sink,
+            noise,
+            delay,
+        } = line;
+        let transmons = names.add_all(transmons)?;
+        feedlines.push(RfqTwinFeedline {
+            transmons: get_start(&transmons),
+            transmon_count: transmons.len(),
+            source: get_connector(source, names)?,
+            sink: get_connector(sink, names)?,
+            noise: *noise,
+            delay: *delay,
+        });
+        // Moving a vector leaves its values where they are.
+        hung.push(transmons);
+    }
+    Ok((hung, feedlines))
+}
+
+fn get_flux_line_values(
+    wiring: &Wiring,
+    names: &mut Names,
+) -> Result<Vec<RfqTwinFluxLine>, Failure> {
+    let mut fluxes = Vec::new();
+    for (coupler, line) in &wiring.fluxes {
+        let FluxLine {
+            port,
+            mixer_frequency,
+        } = line;
+        fluxes.push(RfqTwinFluxLine {
+            coupler: names.add(coupler)?,
+            port: get_connector(port, names)?,
+            mixer_frequency: get_pointer(mixer_frequency),
+        });
+    }
+    Ok(fluxes)
+}
+
+fn get_bias_line_values(
+    wiring: &Wiring,
+    names: &mut Names,
+) -> Result<Vec<RfqTwinBiasLine>, Failure> {
+    let mut biases = Vec::new();
+    for (coupler, line) in &wiring.biases {
+        let BiasLine {
+            component,
+            module,
+            dac,
+            resistance,
+        } = line;
+        biases.push(RfqTwinBiasLine {
+            coupler: names.add(coupler)?,
+            component: names.add(component)?,
+            module: *module,
+            dac: *dac,
+            resistance: get_pointer(resistance),
+        });
+    }
+    Ok(biases)
+}
+
+fn get_crosstalk_values(
+    wiring: &Wiring,
+    names: &mut Names,
+) -> Result<Vec<RfqTwinCrosstalk>, Failure> {
+    let mut crosstalk = Vec::new();
+    for value in &wiring.crosstalk {
+        let Crosstalk {
+            line,
+            transmon,
+            gain,
+            phase,
+        } = value;
+        crosstalk.push(RfqTwinCrosstalk {
+            line: names.add(line)?,
+            transmon: names.add(transmon)?,
+            gain: *gain,
+            phase: *phase,
+        });
+    }
+    Ok(crosstalk)
 }
 
 fn get_connector(connector: &Connector, names: &mut Names) -> Result<RfqTwinConnector, Failure> {
@@ -585,7 +636,11 @@ fn get_connector(connector: &Connector, names: &mut Names) -> Result<RfqTwinConn
 
 /// A pointer to a number that may be left out, or null if it is.
 fn get_pointer<T>(value: &Option<T>) -> *const T {
-    value.as_ref().map_or(ptr::null(), ptr::from_ref)
+    // The pointer is into the `Option` itself, which must outlive its use.
+    match value {
+        Some(value) => value,
+        None => ptr::null(),
+    }
 }
 
 /// A pointer to the start of an array, or null if it is empty.
@@ -737,13 +792,43 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
         crosstalk: Vec::new(),
         synq: Vec::new(),
     };
-    // SAFETY: the caller guarantees the array holds its count.
-    let synq = unsafe { get_array(values.synq, values.synq_count, "synq") }?;
-    for cluster in synq {
-        // SAFETY: the caller guarantees each string is zero-terminated.
-        let cluster = unsafe { get_text(*cluster, "synq") }?;
-        wiring.synq.push(cluster.to_owned());
+    // SAFETY: the caller guarantees what each helper requires.
+    unsafe {
+        wiring.synq = read_names(values.synq, values.synq_count, "synq")?;
+        add_drives(&mut wiring, drives)?;
+        add_feedlines(&mut wiring, feedlines)?;
+        add_flux_lines(&mut wiring, fluxes)?;
+        add_bias_lines(&mut wiring, biases)?;
+        add_crosstalk(&mut wiring, crosstalk)?;
     }
+    Ok(wiring)
+}
+
+/// Copies of an array of names.
+///
+/// # Safety
+///
+/// `names` must be null or point to `count` zero-terminated strings.
+unsafe fn read_names(
+    names: *const *const c_char,
+    count: usize,
+    kind: &str,
+) -> Result<Vec<String>, Failure> {
+    // SAFETY: the caller guarantees the array holds its count.
+    let names = unsafe { get_array(names, count, kind) }?;
+    let mut read = Vec::new();
+    for name in names {
+        // SAFETY: the caller guarantees each string is zero-terminated.
+        let name = unsafe { get_text(*name, kind) }?;
+        read.push(name.to_owned());
+    }
+    Ok(read)
+}
+
+/// # Safety
+///
+/// Each string must be zero-terminated.
+unsafe fn add_drives(wiring: &mut Wiring, drives: &[RfqTwinDrive]) -> Result<(), Failure> {
     for drive in drives {
         // SAFETY: the caller guarantees each string is zero-terminated.
         let (transmon, connector) = unsafe {
@@ -754,14 +839,7 @@ unsafe fn read_wiring(values: &RfqTwinWiringValues) -> Result<Wiring, Failure> {
         };
         insert(&mut wiring.drives, transmon, connector, "drive lines")?;
     }
-    // SAFETY: the caller guarantees what each helper requires.
-    unsafe {
-        add_feedlines(&mut wiring, feedlines)?;
-        add_flux_lines(&mut wiring, fluxes)?;
-        add_bias_lines(&mut wiring, biases)?;
-        add_crosstalk(&mut wiring, crosstalk)?;
-    }
-    Ok(wiring)
+    Ok(())
 }
 
 /// # Safety
@@ -773,10 +851,7 @@ unsafe fn add_feedlines(wiring: &mut Wiring, feedlines: &[RfqTwinFeedline]) -> R
         // zero-terminated.
         let feedline = unsafe {
             Feedline {
-                transmons: get_array(line.transmons, line.transmon_count, "transmons")?
-                    .iter()
-                    .map(|transmon| get_text(*transmon, "transmons").map(str::to_owned))
-                    .collect::<Result<_, _>>()?,
+                transmons: read_names(line.transmons, line.transmon_count, "transmons")?,
                 source: read_connector(&line.source)?,
                 sink: read_connector(&line.sink)?,
                 noise: line.noise,
