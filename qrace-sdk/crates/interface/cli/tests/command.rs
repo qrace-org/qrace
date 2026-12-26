@@ -1,0 +1,145 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The `alq` command is run as a user runs it, on the Bell pair of the examples.
+
+use std::io::Write;
+use std::process::{Command, Output, Stdio};
+
+const BELL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/bell.qasm");
+
+/// Runs `alq` with some arguments. Cargo builds the command before the tests, and says where.
+fn run_alq(arguments: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_alq"))
+        .args(arguments)
+        .output()
+        .expect("alq to run")
+}
+
+/// Runs `alq` with a program piped in.
+fn pipe_into_alq(arguments: &[&str], program: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_alq"))
+        .args(arguments)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("alq to start");
+    let mut stdin = child.stdin.take().expect("a pipe into alq");
+    stdin.write_all(program.as_bytes()).expect("alq to read");
+    // Closing the pipe tells alq that the program has ended.
+    drop(stdin);
+    child.wait_with_output().expect("alq to end")
+}
+
+fn get_stdout(output: &Output) -> String {
+    String::from_utf8(output.stdout.clone()).expect("text")
+}
+
+fn get_stderr(output: &Output) -> String {
+    String::from_utf8(output.stderr.clone()).expect("text")
+}
+
+#[test]
+fn draw_prints_the_circuit() {
+    let output = run_alq(&["draw", BELL]);
+
+    let expected = [
+        "     ┌───┐     ┌─┐",
+        "q_0: ┤ H ├──■──┤M├───",
+        "     └───┘┌─┴─┐└╥┘┌─┐",
+        "q_1: ─────┤ X ├─╫─┤M├",
+        "          └───┘ ║ └╥┘",
+        "c: 2/═══════════╩══╩═",
+        "                0  1",
+        "",
+    ];
+    assert!(output.status.success());
+    assert_eq!(get_stdout(&output), expected.join("\n"));
+}
+
+#[test]
+fn draw_folds_at_the_width_it_is_given_or_not_at_all() {
+    let folded = run_alq(&["draw", BELL, "--fold", "15"]);
+    let whole = run_alq(&["draw", BELL, "--no-fold"]);
+
+    assert!(get_stdout(&folded).contains('»'));
+    assert_eq!(get_stdout(&whole).lines().count(), 7);
+}
+
+#[test]
+fn run_counts_a_bell_pair_as_00_and_11_alone() {
+    let output = run_alq(&["run", BELL, "--shots", "1000", "--seed", "7"]);
+
+    let text = get_stdout(&output);
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 3, "{text}");
+    assert_eq!(lines[0], "1000 shots, seed 7");
+    let mut total = 0;
+    for (line, bits) in lines[1..].iter().zip(["00", "11"]) {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        let count: u64 = words[1].parse().expect("a count");
+        assert_eq!(words[0], bits);
+        // Half of 1000 shots, give or take five times the spread of chance.
+        assert!((420..=580).contains(&count), "{text}");
+        total += count;
+    }
+    assert_eq!(total, 1000);
+}
+
+#[test]
+fn run_counts_the_same_for_the_same_seed() {
+    let arguments = ["run", BELL, "--seed", "3"];
+
+    assert_eq!(
+        get_stdout(&run_alq(&arguments)),
+        get_stdout(&run_alq(&arguments))
+    );
+}
+
+#[test]
+fn fmt_writes_a_statement_a_line_and_leaves_what_it_wrote_as_it_is() {
+    let output = pipe_into_alq(&["fmt", "-"], "qubit[2] q; for int i in [0:1] { h q[i]; }");
+
+    let formatted = get_stdout(&output);
+    assert_eq!(
+        formatted,
+        "qubit[2] q;\nfor int i in [0:1] {\n    h q[i];\n}\n"
+    );
+    assert_eq!(
+        get_stdout(&pipe_into_alq(&["fmt", "-"], &formatted)),
+        formatted
+    );
+}
+
+#[test]
+fn a_mistake_in_a_program_is_said_with_its_file_line_and_column() {
+    let output = pipe_into_alq(&["run", "-"], "qubit q;\nbit c;\nh q\nc = measure q;");
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(get_stdout(&output), "");
+    assert_eq!(
+        get_stderr(&output),
+        "error: <stdin>:4:1: expected ';' after a gate, found 'c'\n"
+    );
+}
+
+#[test]
+fn a_file_that_is_not_there_and_a_circuit_with_no_bits_are_refused() {
+    let missing = run_alq(&["draw", "no-such-file.qasm"]);
+    let no_bits = pipe_into_alq(&["run", "-"], "qubit q; h q;");
+
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(get_stderr(&missing).starts_with("error: no-such-file.qasm cannot be read: "));
+    assert_eq!(no_bits.status.code(), Some(1));
+    assert!(get_stderr(&no_bits).starts_with("error: <stdin>: the circuit has no bits to count"));
+}

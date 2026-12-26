@@ -8,7 +8,9 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 1: a Bell pair in Rust and the terminal
 
-- The `alq` command: `alq draw`, `alq run` and `alq fmt` on a file.
+- rfqontrol's crates pinned to a commit in place of the checkout beside this one, once that commit is pushed:
+  until then the checks run on a developer's machine only.
+- The documentation built with mdBook in the checks.
 
 ## Prototype 2: the whole language
 
@@ -26,6 +28,8 @@ prototypes grow into is in [the design](./design.md).
 - The simulator compared with Qiskit Aer on fixtures, which Python writes.
 - A `Statevector` with Qiskit's methods, in place of a list of amplitudes.
 - Circuits and histograms of counts as SVG.
+- Comments kept by the parser and the printer, and `alq fmt --write` and `--check` with them.
+- `alq run --json`, for a program that reads the counts.
 
 ## Prototype 3: JavaScript, C# and Java
 

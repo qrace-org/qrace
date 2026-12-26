@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The `alq` command: `alq draw`, `alq run` and `alq fmt` draw, simulate and format the OpenQASM 3 program of a
+  file, or of what is piped in. `alqontrol::format_qasm` formats a program from Rust.
 - `alqontrol::draw` draws a circuit as text for a terminal, as Qiskit draws one, and folds a circuit wider than
   80 characters onto further lines.
 - `alqontrol::simulate` runs a circuit shot by shot on a state vector with exact gates and gives its counts,

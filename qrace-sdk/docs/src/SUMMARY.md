@@ -2,6 +2,7 @@
 
 [Introduction](README.md)
 
+- [Getting started](getting-started.md)
 - [Design](design.md)
 - [Roadmap](roadmap.md)
 - [Reference]()
@@ -9,5 +10,6 @@
   - [What a program comes to](reference/evaluation.md)
   - [Simulating](reference/simulator.md)
   - [Drawing](reference/drawing.md)
+  - [The alq command](reference/cli.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)

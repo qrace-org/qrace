@@ -1,0 +1,93 @@
+# Getting started
+
+The library is used from Rust and from a terminal. Other languages come with
+[prototype 3](roadmap.md#prototype-3-javascript-c-and-java).
+
+## From a terminal
+
+`examples/bell.qasm` is a Bell pair: two qubits that are always measured alike.
+
+```qasm
+OPENQASM 3.0;
+include "stdgates.inc";
+
+qubit[2] q;
+bit[2] c;
+
+h q[0];
+cx q[0], q[1];
+c = measure q;
+```
+
+Install the `alq` command, draw the program and run it:
+
+```bash
+cargo install --path crates/interface/cli
+```
+
+```bash
+alq draw examples/bell.qasm
+```
+
+```text
+     ┌───┐     ┌─┐
+q_0: ┤ H ├──■──┤M├───
+     └───┘┌─┴─┐└╥┘┌─┐
+q_1: ─────┤ X ├─╫─┤M├
+          └───┘ ║ └╥┘
+c: 2/═══════════╩══╩═
+                0  1
+```
+
+```bash
+alq run examples/bell.qasm --shots 1000
+```
+
+```text
+1000 shots, seed 7310009167461101624
+00  503  ████████████████████████████████████████
+11  497  ████████████████████████████████████████
+```
+
+Only `00` and `11` are counted, each about half the time. [The alq command](reference/cli.md) has the rest.
+
+## From Rust
+
+The same circuit is built with Qiskit's methods:
+
+```rust
+use alqontrol::{DrawOptions, QuantumCircuit, SimulationOptions, draw, simulate};
+
+fn main() -> alqontrol::Result<()> {
+    let mut circuit = QuantumCircuit::new(2, 2);
+    circuit.h(0)?;
+    circuit.cx(0, 1)?;
+    circuit.measure(0, 0)?;
+    circuit.measure(1, 1)?;
+
+    print!("{}", draw(&circuit, &DrawOptions::default())?);
+
+    let options = SimulationOptions { shots: 1000, ..SimulationOptions::default() };
+    let result = simulate(&circuit, &options)?;
+    for (bits, count) in &result.counts {
+        println!("{bits}: {count}");
+    }
+
+    print!("{}", circuit.to_qasm());
+    Ok(())
+}
+```
+
+```bash
+cargo run -p alqontrol --example bell
+```
+
+`to_qasm` gives the OpenQASM 3 program the circuit is, which is what
+[rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) runs on a cluster.
+
+## Next
+
+- [Circuits](reference/circuit.md): every gate and method.
+- [Simulating](reference/simulator.md): shots, seeds, counts and memory.
+- [Drawing](reference/drawing.md): what each mark of a drawing means.
+- [What a program comes to](reference/evaluation.md): the OpenQASM 3 that is understood so far.

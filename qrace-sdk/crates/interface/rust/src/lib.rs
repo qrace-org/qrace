@@ -64,3 +64,10 @@ pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Vec<Complex64>> {
     let evaluation = alqontrol_evaluator::evaluate(circuit.get_program())?;
     alqontrol_simulator::get_statevector(&evaluation)
 }
+
+/// A program written the one way the library writes OpenQASM 3: a statement a line, blocks
+/// indented by four spaces. Comments are not kept.
+pub fn format_qasm(text: &str) -> Result<String> {
+    let program = rfqontrol_qasm::parse(text)?;
+    Ok(program.to_string())
+}

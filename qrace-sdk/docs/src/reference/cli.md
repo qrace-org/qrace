@@ -1,0 +1,76 @@
+# The alq command
+
+`alq` draws, runs and formats an OpenQASM 3 program from a terminal.
+
+```bash
+cargo install --path crates/interface/cli
+```
+
+Each command takes the file of a program, or `-` to read what is piped in:
+
+```bash
+cat examples/bell.qasm | alq draw -
+```
+
+## alq draw
+
+Draws the circuit of a program, as [`draw`](drawing.md) does.
+
+```bash
+alq draw examples/bell.qasm
+```
+
+```text
+     ┌───┐     ┌─┐
+q_0: ┤ H ├──■──┤M├───
+     └───┘┌─┴─┐└╥┘┌─┐
+q_1: ─────┤ X ├─╫─┤M├
+          └───┘ ║ └╥┘
+c: 2/═══════════╩══╩═
+                0  1
+```
+
+| Option | Default | |
+|---|---|---|
+| `--fold <CHARACTERS>` | 80 | The most characters a line has, before the drawing goes on below |
+| `--no-fold` | | Lines as long as the circuit |
+
+## alq run
+
+Simulates a program with exact gates, as [`simulate`](simulator.md) does, and prints what it counted: the
+shots and the seed, then a line for each value of the bits with its count and a bar.
+
+```bash
+alq run examples/bell.qasm --shots 1000
+```
+
+```text
+1000 shots, seed 7310009167461101624
+00  503  ████████████████████████████████████████
+11  497  ████████████████████████████████████████
+```
+
+| Option | Default | |
+|---|---|---|
+| `--shots <SHOTS>` | 1024 | How many times the program is run |
+| `--seed <SEED>` | a new one each run | What the random numbers start from. The same seed counts the same |
+| `--max-qubits <QUBITS>` | 28 | The most qubits simulated. Each one more doubles the memory |
+
+## alq fmt
+
+Prints a program a statement a line, with blocks indented by four spaces.
+
+```bash
+alq fmt examples/bell.qasm
+```
+
+Comments are not kept, so the command prints the program and leaves the file as it is.
+
+## Errors
+
+A command that fails prints one line and ends with status 1. A mistake in a program is given with its file,
+line and column, as a compiler gives one:
+
+```text
+error: bell.qasm:4:1: expected ';' after a gate, found 'c'
+```

@@ -11,6 +11,7 @@ alqontrol-diagram.workspace = true
 alqontrol-evaluator.workspace = true
 alqontrol-simulator.workspace = true
 rfqontrol-error.workspace = true
+rfqontrol-qasm.workspace = true
 
 [lints]
 workspace = true
