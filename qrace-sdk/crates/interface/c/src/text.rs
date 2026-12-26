@@ -54,6 +54,26 @@ pub(crate) unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a
     }
 }
 
+/// Borrows an array the caller passed in. An array of none may be null.
+///
+/// # Safety
+///
+/// `values` must be null or point to `count` values that outlive `'a`.
+pub(crate) unsafe fn get_array<'a, T>(
+    values: *const T,
+    count: usize,
+    name: &str,
+) -> Result<&'a [T]> {
+    if count == 0 {
+        return Ok(&[]);
+    }
+    if values.is_null() {
+        return Err(get_null_error(name));
+    }
+    // SAFETY: `values` is not null, and the caller guarantees it points to `count` values.
+    Ok(unsafe { std::slice::from_raw_parts(values, count) })
+}
+
 /// Makes text and gives it to the caller through `*output`, to free with `alq_free_string`.
 /// `*output` is null if it fails.
 ///

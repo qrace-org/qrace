@@ -47,6 +47,16 @@ fn a_failure_leaves_its_message_kind_line_and_column() {
 }
 
 #[test]
+fn a_circuit_is_made_added_to_read_and_written() {
+    run_program("circuit");
+}
+
+#[test]
+fn null_and_text_that_is_not_utf8_are_refused() {
+    run_program("nulls");
+}
+
+#[test]
 fn the_example_of_the_reference_page_runs() {
     let page = fs::read_to_string(Path::new(CRATE_DIR).join(REFERENCE_PAGE)).unwrap();
     let source = Path::new(WORK_DIR).join("example.c");

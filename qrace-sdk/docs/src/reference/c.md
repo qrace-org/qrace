@@ -42,17 +42,37 @@ reads both libraries.
   where in the text of a program the failure is, from 1, or 0 if it is at no place in one.
 - **The last error is the calling thread's.** Read it on the thread that made the failing call. The library
   owns the message, which is valid until that thread's next call that fails.
-- **The result is the last argument**: a pointer to where it is written. On a failure, a text is set to null.
-- **Free what the library gives.** A `char **` output is yours to free with `alq_free_string`, which accepts
-  null.
+- **The result is the last argument**: a pointer to where it is written.
+- **A circuit is a handle**: a pointer to a value the library keeps. `alq_quantum_circuit_new` and
+  `alq_quantum_circuit_from_qasm` give one, and `alq_quantum_circuit_free` frees it.
+- **Free what the library gives.** A handle is yours to free with the `_free` of its type, and a `char **`
+  output with `alq_free_string`. Both accept null. On a failure, the output is set to null, so there is
+  nothing to free.
+- **An array comes with its count**: `qubits` with `qubit_count`. An array of none may be null.
+- **A struct points into its handle.** The name of an `AlqRegister` is the circuit's, and valid until the
+  circuit is freed.
 - **Null is an error, not a crash**, and so is text that is not UTF-8: both give `ALQ_INVALID_INPUT`. Text ends
   with a zero byte.
+- **One thread at a time per handle.** Different handles may be used from different threads.
 - **No panic leaves the library.** A fault of its own is `ALQ_INTERNAL_ERROR`.
 
 ## Functions
 
 | Function | Does |
 | --- | --- |
+| `alq_quantum_circuit_new(num_qubits, num_clbits, &circuit)` | A [circuit](./circuit.md) of qubits in a register `q` and bits in a register `c`. |
+| `alq_quantum_circuit_from_qasm(qasm, &circuit)` | The circuit an OpenQASM 3 program is. All of the program is kept. |
+| `alq_quantum_circuit_add_quantum_register`, `_add_classical_register` `(circuit, size, name)` | Adds qubits, or bits, under a name, numbered after the ones there are. |
+| `alq_quantum_circuit_append(circuit, name, params, param_count, qubits, qubit_count)` | Applies a gate by its name, `U`, a gate of `stdgates.inc` or one the program defines, with its angles in radians, on qubits in Qiskit's order. It is what the `h`, `cx` and `rz` of a wrapper call. |
+| `alq_quantum_circuit_measure(circuit, qubit, clbit)` | Measures a qubit into a bit. |
+| `alq_quantum_circuit_measure_all(circuit)` | Measures every qubit into a new register of bits, `meas`, after a barrier. |
+| `alq_quantum_circuit_reset(circuit, qubit)` | Puts a qubit back to 0. |
+| `alq_quantum_circuit_barrier(circuit, qubits, qubit_count)` | A barrier on qubits, or on all of them if there are none. |
+| `alq_quantum_circuit_num_qubits(circuit, &num_qubits)`, `alq_quantum_circuit_num_clbits(circuit, &num_clbits)` | How many qubits, and bits, the circuit has. |
+| `alq_quantum_circuit_get_qreg_count(circuit, &count)`, `alq_quantum_circuit_get_qreg(circuit, index, &qreg)` | The quantum registers, in the order of their qubits, as `AlqRegister`s: a `name`, a `size`, and `is_indexed`, which is false for one declared without a size, as `qubit q;`. |
+| `alq_quantum_circuit_get_creg_count(circuit, &count)`, `alq_quantum_circuit_get_creg(circuit, index, &creg)` | The classical registers, in the order of their bits. |
+| `alq_quantum_circuit_to_qasm(circuit, &qasm)` | The circuit as the text of an OpenQASM 3 program. |
+| `alq_quantum_circuit_free(circuit)` | Frees a circuit. |
 | `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3. Comments are not kept. |
 | `alq_version()` | The version of the library, as `2026.12.0`. The library owns the text. |
 | `alq_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |
@@ -64,7 +84,7 @@ reads both libraries.
 | --- | --- | --- |
 | `ALQ_OK` | 0 | The call did what it was asked. |
 | `ALQ_UNSUPPORTED` | 5 | What is asked is not supported. |
-| `ALQ_INVALID_INPUT` | 6 | A value cannot be used: a program that is not OpenQASM 3, or a null pointer. |
+| `ALQ_INVALID_INPUT` | 6 | A value cannot be used: a program that is not OpenQASM 3, a qubit the circuit lacks, or a null pointer. |
 | `ALQ_INTERNAL_ERROR` | 7 | A fault in alqontrol itself. |
 
 The values are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no instrument to fail.

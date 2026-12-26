@@ -1,0 +1,112 @@
+/*
+ * This code is part of alqontrol.
+ *
+ * (C) Copyright Chalmers Next Labs 2026
+ *
+ * This code is licensed under the Apache License, Version 2.0. You may
+ * obtain a copy of this license in the LICENSE file in the root directory
+ * of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+ *
+ * Any modifications or derivative works of this code must retain this
+ * copyright notice, and modified files need to carry a notice indicating
+ * that they have been altered from the originals.
+ */
+
+/* A null pointer, or text that is not UTF-8, is refused with a status and never a crash. */
+
+#include <string.h>
+
+#include "check.h"
+
+/* Text no program can be: 0xff is in no UTF-8 text. */
+static const char *NOT_UTF8 = "q\xff";
+
+/* Whether the last call was refused for a null argument of some name. */
+static bool is_refused_as_null(AlqStatus status, const char *name) {
+    char expected[64];
+    snprintf(expected, sizeof expected, "invalid input: '%s' is null", name);
+    return status == ALQ_INVALID_INPUT && strcmp(alq_last_error_message(), expected) == 0;
+}
+
+static bool is_refused_as_not_utf8(AlqStatus status, const char *name) {
+    char expected[64];
+    snprintf(expected, sizeof expected, "invalid input: '%s' is not UTF-8 text", name);
+    return status == ALQ_INVALID_INPUT && strcmp(alq_last_error_message(), expected) == 0;
+}
+
+static void a_circuit_is_not_made_into_null(void) {
+    CHECK(is_refused_as_null(alq_quantum_circuit_new(1, 1, NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_from_qasm("qubit q;", NULL), "circuit"));
+}
+
+static void a_circuit_is_not_read_from_null_or_from_what_is_not_utf8(void) {
+    AlqQuantumCircuit *circuit = NULL;
+
+    CHECK(is_refused_as_null(alq_quantum_circuit_from_qasm(NULL, &circuit), "qasm"));
+    CHECK(is_refused_as_not_utf8(alq_quantum_circuit_from_qasm(NOT_UTF8, &circuit), "qasm"));
+    CHECK(circuit == NULL);
+}
+
+static void a_null_circuit_is_refused_by_every_function(void) {
+    size_t number = 0;
+    AlqRegister reg;
+    char *qasm = NULL;
+
+    CHECK(is_refused_as_null(alq_quantum_circuit_add_quantum_register(NULL, 1, "a"), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_add_classical_register(NULL, 1, "a"), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_append(NULL, "h", NULL, 0, &number, 1), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_measure(NULL, 0, 0), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_measure_all(NULL), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_reset(NULL, 0), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_barrier(NULL, NULL, 0), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_num_qubits(NULL, &number), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_num_clbits(NULL, &number), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_qreg_count(NULL, &number), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_qreg(NULL, 0, &reg), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_creg_count(NULL, &number), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_creg(NULL, 0, &reg), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_to_qasm(NULL, &qasm), "circuit"));
+    alq_quantum_circuit_free(NULL);
+}
+
+static void what_is_added_to_a_circuit_is_not_null_or_what_is_not_utf8(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    CHECK(alq_quantum_circuit_new(2, 2, &circuit) == ALQ_OK);
+    size_t qubit = 0;
+
+    CHECK(is_refused_as_null(alq_quantum_circuit_add_quantum_register(circuit, 1, NULL), "name"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_add_classical_register(circuit, 1, NULL), "name"));
+    CHECK(is_refused_as_not_utf8(alq_quantum_circuit_add_quantum_register(circuit, 1, NOT_UTF8),
+                                 "name"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_append(circuit, NULL, NULL, 0, &qubit, 1), "name"));
+    CHECK(is_refused_as_not_utf8(alq_quantum_circuit_append(circuit, NOT_UTF8, NULL, 0, &qubit, 1),
+                                 "name"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_append(circuit, "rz", NULL, 1, &qubit, 1),
+                             "params"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_append(circuit, "h", NULL, 0, NULL, 1), "qubits"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_barrier(circuit, NULL, 2), "qubits"));
+    alq_quantum_circuit_free(circuit);
+}
+
+static void what_is_read_of_a_circuit_is_not_written_to_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    CHECK(alq_quantum_circuit_new(2, 2, &circuit) == ALQ_OK);
+
+    CHECK(is_refused_as_null(alq_quantum_circuit_num_qubits(circuit, NULL), "num_qubits"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_num_clbits(circuit, NULL), "num_clbits"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_qreg_count(circuit, NULL), "count"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_qreg(circuit, 0, NULL), "qreg"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_creg_count(circuit, NULL), "count"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_creg(circuit, 0, NULL), "creg"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_to_qasm(circuit, NULL), "qasm"));
+    alq_quantum_circuit_free(circuit);
+}
+
+int main(void) {
+    a_circuit_is_not_made_into_null();
+    a_circuit_is_not_read_from_null_or_from_what_is_not_utf8();
+    a_null_circuit_is_refused_by_every_function();
+    what_is_added_to_a_circuit_is_not_null_or_what_is_not_utf8();
+    what_is_read_of_a_circuit_is_not_written_to_null();
+    return 0;
+}

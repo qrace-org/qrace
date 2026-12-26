@@ -60,8 +60,13 @@ fn nothing_is_left_once_every_text_and_handle_is_freed() {
     assert_eq!(LIVE_BLOCKS.get(), live_blocks_before);
 }
 
-/// Calls every function that allocates, one that fails among them, and frees what each gave.
+/// Calls every function that allocates, some that fail among them, and frees what each gave.
 fn use_the_library() {
+    format_a_program();
+    use_a_circuit();
+}
+
+fn format_a_program() {
     let mut formatted: *mut c_char = ptr::null_mut();
     // SAFETY: the text is zero-terminated, `formatted` can be written to, and what it is given
     // is freed once.
@@ -73,6 +78,41 @@ fn use_the_library() {
         alq_free_string(formatted);
         assert_eq!(
             alq_format_qasm(c"qubit q; h q".as_ptr(), &mut formatted),
+            AlqStatus::ALQ_INVALID_INPUT
+        );
+    }
+}
+
+fn use_a_circuit() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut read: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut qasm: *mut c_char = ptr::null_mut();
+    let qubits = [0, 1];
+    // SAFETY: each text is zero-terminated, each output can be written to, the array has the
+    // length it is passed with, and each handle and text is freed once.
+    unsafe {
+        alq_quantum_circuit_new(2, 2, &mut circuit);
+        alq_quantum_circuit_add_quantum_register(circuit, 2, c"ancilla".as_ptr());
+        alq_quantum_circuit_add_quantum_register(circuit, 2, c"ancilla".as_ptr());
+        alq_quantum_circuit_add_classical_register(circuit, 1, c"flag".as_ptr());
+        alq_quantum_circuit_append(circuit, c"cx".as_ptr(), ptr::null(), 0, qubits.as_ptr(), 2);
+        alq_quantum_circuit_barrier(circuit, qubits.as_ptr(), 2);
+        alq_quantum_circuit_reset(circuit, 0);
+        alq_quantum_circuit_measure(circuit, 0, 0);
+        alq_quantum_circuit_measure_all(circuit);
+        assert_eq!(
+            alq_quantum_circuit_to_qasm(circuit, &mut qasm),
+            AlqStatus::ALQ_OK
+        );
+        assert_eq!(
+            alq_quantum_circuit_from_qasm(qasm, &mut read),
+            AlqStatus::ALQ_OK
+        );
+        alq_free_string(qasm);
+        alq_quantum_circuit_free(read);
+        alq_quantum_circuit_free(circuit);
+        assert_eq!(
+            alq_quantum_circuit_from_qasm(c"qubit".as_ptr(), &mut read),
             AlqStatus::ALQ_INVALID_INPUT
         );
     }

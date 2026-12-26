@@ -1,0 +1,330 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! A circuit across the boundary: made, added to, and written as OpenQASM 3.
+
+use std::ffi::{CString, c_char};
+
+use alqontrol::{QuantumCircuit, Register, Result};
+
+use crate::error::{AlqStatus, run};
+use crate::handles::{free, get, get_mut, put, set};
+use crate::text::{get_array, get_c_string, get_text, put_text};
+
+/// A quantum circuit: an OpenQASM 3 program, and what is added to it.
+///
+/// A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
+/// of its place among the bits.
+pub struct AlqQuantumCircuit {
+    pub(crate) circuit: QuantumCircuit,
+    /// The names of the registers as C reads text, which an `AlqRegister` points to.
+    pub(crate) qreg_names: Vec<CString>,
+    pub(crate) creg_names: Vec<CString>,
+}
+
+/// Makes a circuit of `num_qubits` qubits in a register `q` and `num_clbits` bits in a register
+/// `c`, with the gates of `stdgates.inc`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null. More than 65536 qubits, or as many bits, is `ALQ_INVALID_INPUT`.
+///
+/// # Safety
+///
+/// `circuit` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_new(
+    num_qubits: usize,
+    num_clbits: usize,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            AlqQuantumCircuit::new(QuantumCircuit::new(num_qubits, num_clbits)?)
+        })
+    }
+}
+
+/// Reads the circuit an OpenQASM 3 program is. All of the program is kept.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `qasm` must be zero-terminated text, and `circuit` must point to memory a pointer can be
+/// written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_from_qasm(
+    qasm: *const c_char,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            let qasm = get_text(qasm, "qasm")?;
+            AlqQuantumCircuit::new(QuantumCircuit::from_qasm(qasm)?)
+        })
+    }
+}
+
+/// Adds `size` qubits under a name. They are numbered after the qubits there are.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit that nothing else is using, and `name`
+/// zero-terminated text.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_add_quantum_register(
+    circuit: *mut AlqQuantumCircuit,
+    size: usize,
+    name: *const c_char,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        change(circuit, |circuit| {
+            let name = get_text(name, "name")?;
+            circuit.add_quantum_register(size, name)
+        })
+    }
+}
+
+/// Adds `size` bits under a name. They are numbered after the bits there are.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit that nothing else is using, and `name`
+/// zero-terminated text.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_add_classical_register(
+    circuit: *mut AlqQuantumCircuit,
+    size: usize,
+    name: *const c_char,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        change(circuit, |circuit| {
+            let name = get_text(name, "name")?;
+            circuit.add_classical_register(size, name)
+        })
+    }
+}
+
+/// Applies a gate by its name: `U`, a gate of `stdgates.inc`, or one the program defines. It is
+/// what the `h`, `cx` and `rz` of a wrapper call.
+///
+/// `params` are the angles of the gate, in radians, and `qubits` what it is on, in Qiskit's
+/// order: controls before targets. `rz` is `("rz", &phi, 1, &qubit, 1)`.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit that nothing else is using, `name` zero-terminated
+/// text, `params` an array of `param_count` doubles and `qubits` one of `qubit_count` numbers.
+/// An array of none may be null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_append(
+    circuit: *mut AlqQuantumCircuit,
+    name: *const c_char,
+    params: *const f64,
+    param_count: usize,
+    qubits: *const usize,
+    qubit_count: usize,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        change(circuit, |circuit| {
+            let name = get_text(name, "name")?;
+            let params = get_array(params, param_count, "params")?;
+            let qubits = get_array(qubits, qubit_count, "qubits")?;
+            circuit.append(name, params, qubits)
+        })
+    }
+}
+
+/// Measures a qubit into a bit.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit that nothing else is using.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_measure(
+    circuit: *mut AlqQuantumCircuit,
+    qubit: usize,
+    clbit: usize,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe { change(circuit, |circuit| circuit.measure(qubit, clbit)) }
+}
+
+/// Measures every qubit into a new register of bits, `meas`, after a barrier.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit that nothing else is using.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_measure_all(
+    circuit: *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe { change(circuit, QuantumCircuit::measure_all) }
+}
+
+/// Puts a qubit back to 0.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit that nothing else is using.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_reset(
+    circuit: *mut AlqQuantumCircuit,
+    qubit: usize,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe { change(circuit, |circuit| circuit.reset(qubit)) }
+}
+
+/// Keeps what is before it on these qubits apart from what is after it, in a drawing and when
+/// gates are merged. With no qubits, `qubit_count` 0, it is on all of them.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit that nothing else is using, and `qubits` an array of
+/// `qubit_count` numbers, which may be null if there are none.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_barrier(
+    circuit: *mut AlqQuantumCircuit,
+    qubits: *const usize,
+    qubit_count: usize,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        change(circuit, |circuit| {
+            let qubits = get_array(qubits, qubit_count, "qubits")?;
+            circuit.barrier(qubits)
+        })
+    }
+}
+
+/// Writes to `*num_qubits` how many qubits the circuit has.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit, and `num_qubits` must point to memory a `size_t`
+/// can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_num_qubits(
+    circuit: *const AlqQuantumCircuit,
+    num_qubits: *mut usize,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(circuit, "circuit") }?;
+        // SAFETY: as the caller guarantees.
+        unsafe { set(num_qubits, "num_qubits", handle.circuit.num_qubits()) }
+    })
+}
+
+/// Writes to `*num_clbits` how many bits the circuit has.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit, and `num_clbits` must point to memory a `size_t`
+/// can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_num_clbits(
+    circuit: *const AlqQuantumCircuit,
+    num_clbits: *mut usize,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(circuit, "circuit") }?;
+        // SAFETY: as the caller guarantees.
+        unsafe { set(num_clbits, "num_clbits", handle.circuit.num_clbits()) }
+    })
+}
+
+/// Writes the circuit as the text of an OpenQASM 3 program.
+///
+/// On success `*qasm` is text to free with `alq_free_string`; on failure it is null.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit, and `qasm` must point to memory a pointer can be
+/// written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_to_qasm(
+    circuit: *const AlqQuantumCircuit,
+    qasm: *mut *mut c_char,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put_text(qasm, "qasm", || {
+            let handle = get(circuit, "circuit")?;
+            Ok(handle.circuit.to_qasm())
+        })
+    }
+}
+
+/// Frees a circuit. Passing null does nothing.
+///
+/// # Safety
+///
+/// `circuit` must be null or a handle of a circuit that was not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_free(circuit: *mut AlqQuantumCircuit) {
+    // SAFETY: as the caller guarantees.
+    unsafe { free(circuit) }
+}
+
+impl AlqQuantumCircuit {
+    fn new(circuit: QuantumCircuit) -> Result<Self> {
+        let mut handle = Self {
+            circuit,
+            qreg_names: Vec::new(),
+            creg_names: Vec::new(),
+        };
+        handle.name_new_registers()?;
+        Ok(handle)
+    }
+
+    /// Keeps the names of the registers that have none kept yet. A circuit is only ever given
+    /// more registers, after the ones it has.
+    fn name_new_registers(&mut self) -> Result<()> {
+        add_names(&mut self.qreg_names, self.circuit.qregs())?;
+        add_names(&mut self.creg_names, self.circuit.cregs())
+    }
+}
+
+/// Changes a circuit, and keeps the names of the registers the change added.
+///
+/// # Safety
+///
+/// `circuit` must be null or a handle of a circuit that nothing else is using.
+unsafe fn change(
+    circuit: *mut AlqQuantumCircuit,
+    action: impl FnOnce(&mut QuantumCircuit) -> Result<()>,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get_mut(circuit, "circuit") }?;
+        let outcome = action(&mut handle.circuit);
+        handle.name_new_registers()?;
+        outcome
+    })
+}
+
+fn add_names(names: &mut Vec<CString>, registers: &[Register]) -> Result<()> {
+    for register in &registers[names.len()..] {
+        names.push(get_c_string(&register.name)?);
+    }
+    Ok(())
+}
