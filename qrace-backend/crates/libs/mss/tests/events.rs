@@ -20,6 +20,7 @@ use bcc_db::{Db, migrate};
 use bcc_mss::{DeviceEvent, EventData, SwitchData, kept, send_kept_mss_events, send_mss_event};
 use common::mss::MockMss;
 
+/// A migrated database in the folder
 async fn database(folder: &tempfile::TempDir) -> Db {
     let db = Db::connect(&format!("sqlite:///{}/bcc.db", folder.path().display()))
         .await
@@ -28,6 +29,7 @@ async fn database(folder: &tempfile::TempDir) -> Db {
     db
 }
 
+/// An event of the device being switched on
 fn switched_on() -> DeviceEvent {
     DeviceEvent::new(EventData::SwitchedOn(SwitchData {
         date: chrono::Utc::now(),

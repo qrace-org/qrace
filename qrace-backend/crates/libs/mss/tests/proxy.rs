@@ -56,6 +56,7 @@ async fn start_proxy(status: &'static str) -> (String, Arc<Mutex<Vec<String>>>) 
     (address, requests)
 }
 
+/// A client of the mock MSS, given these proxy variables
 fn client(mss: &MockMss, variables: &[(&str, &str)]) -> MssClient {
     let proxies = Proxies::from_vars(
         variables
@@ -76,6 +77,7 @@ fn client(mss: &MockMss, variables: &[(&str, &str)]) -> MssClient {
     )
 }
 
+/// Sends an event, and gets its id once MSS has taken it
 async fn send(client: &MssClient) -> Result<String, MssError> {
     let event = DeviceEvent::new(EventData::SwitchedOn(SwitchData {
         date: chrono::Utc::now(),

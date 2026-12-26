@@ -21,6 +21,8 @@ use bcc_db::{Db, DbError};
 use chrono::{DateTime, Utc};
 use serde::{Serialize, Serializer};
 
+use crate::client::Connection;
+use crate::kept::KeptEvent;
 use crate::{MssClient, MssError, kept};
 
 /// What an event carries, which names it
@@ -40,26 +42,14 @@ pub struct SwitchData {
     pub date: DateTime<Utc>,
 }
 
-fn serialize_time<S: Serializer>(time: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(&format_utc(*time))
-}
-
-impl EventData {
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Initialized(_) => "initialized",
-            Self::Recalibrated(_) => "recalibrated",
-            Self::SwitchedOff(_) => "switched_off",
-            Self::SwitchedOn(_) => "switched_on",
-        }
-    }
-}
-
 // a trait, so that this lib can send events whose data it does not know
 /// An event to send MSS, written as `{"id": ..., "name": ..., "data": ...}`; the job updates,
 /// whose data this lib does not know, are the jobs service's
 pub trait Event: Serialize {
+    /// The id MSS's reply names
     fn id(&self) -> &str;
+
+    /// The name MSS knows its kind by
     fn name(&self) -> &'static str;
 }
 
@@ -71,7 +61,20 @@ pub struct DeviceEvent {
     pub data: EventData,
 }
 
+impl EventData {
+    /// The name MSS knows this kind of event by
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Initialized(_) => "initialized",
+            Self::Recalibrated(_) => "recalibrated",
+            Self::SwitchedOff(_) => "switched_off",
+            Self::SwitchedOn(_) => "switched_on",
+        }
+    }
+}
+
 impl DeviceEvent {
+    /// An event carrying `data`, with an id of its own
     pub fn new(data: EventData) -> Self {
         Self {
             id: uuid::Uuid::new_v4().to_string(),
@@ -79,16 +82,19 @@ impl DeviceEvent {
         }
     }
 
+    /// The event as it is sent to MSS
     pub fn to_json(&self) -> serde_json::Result<String> {
         to_model_json(self)
     }
 }
 
 impl Event for DeviceEvent {
+    /// The id MSS's reply names
     fn id(&self) -> &str {
         &self.id
     }
 
+    /// The name of its data's kind
     fn name(&self) -> &'static str {
         self.data.name()
     }
@@ -104,29 +110,14 @@ pub async fn send_mss_event(
     event: &impl Event,
 ) -> Result<(), DbError> {
     let device = client.device();
-    let (id, name) = (event.id(), event.name());
-    let json = to_model_json(event).map_err(|error| DbError::Sql(sqlx_encode_error(error)))?;
+    let json = to_model_json(event).map_err(to_db_error)?;
     // held from the look at what is kept to the sending or keeping, so that no event of
     // this process overtakes another
-    let mut connection = client.connection().await;
+    let mut connection = client.take_connection().await;
     if kept::is_any_kept(db, device).await? {
-        return kept::keep(db, device, id, name, &json).await;
+        return kept::keep(db, device, event.id(), event.name(), &json).await;
     }
-    match connection.send_event_json(id, &json, "", None).await {
-        Ok(_) => {}
-        Err(MssError::Timeout(error)) => {
-            tracing::warn!("kept {name} event {} for MSS: {error}", id);
-            kept::keep(db, device, id, name, &json).await?;
-        }
-        Err(MssError::Rejected(error)) => {
-            tracing::error!("MSS refused {name} event {}: {error}", id);
-        }
-    }
-    Ok(())
-}
-
-fn sqlx_encode_error(error: serde_json::Error) -> bcc_db::SqlError {
-    bcc_db::SqlError::Encode(Box::new(error))
+    send_now(db, &mut connection, device, event, &json).await
 }
 
 /// Sends MSS the device's kept events, oldest first, until it cannot be reached, unless
@@ -137,37 +128,85 @@ pub async fn send_kept_mss_events(
     client: &MssClient,
     max_reconnections: Option<i64>,
 ) -> Result<bool, DbError> {
-    // past it, a sender is taken to have died, so its claim lapses
-    let claim_ttl = Duration::try_from_secs_f64(2.0 * client.response_timeout())
-        .unwrap_or(Duration::MAX.min(Duration::from_secs(u32::MAX.into())));
+    let claim_ttl = get_claim_ttl(client);
     loop {
         let Some(event) = kept::claim_oldest(db, client.device(), claim_ttl).await? else {
             return Ok(true);
         };
-        let sent = client
-            .connection()
-            .await
-            .send_event_json(&event.id, &event.data, "", max_reconnections)
-            .await;
-        match sent {
-            Ok(_) => {}
-            Err(MssError::Timeout(error)) => {
-                tracing::warn!(
-                    "MSS cannot take the kept {} event {}: {error}",
-                    event.name,
-                    event.id
-                );
-                kept::release(db, event.sequence).await?;
-                return Ok(false);
-            }
-            Err(MssError::Rejected(error)) => {
-                tracing::error!(
-                    "MSS refused the kept {} event {}: {error}",
-                    event.name,
-                    event.id
-                );
-            }
+        if !send_kept_event(db, client, &event, max_reconnections).await? {
+            return Ok(false);
         }
-        kept::delete(db, event.sequence).await?;
     }
+}
+
+/// Writes a time as the backend writes its times
+fn serialize_time<S: Serializer>(time: &DateTime<Utc>, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&format_utc(*time))
+}
+
+/// The database's error of an event that cannot be written as JSON
+fn to_db_error(error: serde_json::Error) -> DbError {
+    DbError::Sql(bcc_db::SqlError::Encode(Box::new(error)))
+}
+
+/// Sends the event, keeping it if MSS cannot be reached
+async fn send_now(
+    db: &Db,
+    connection: &mut Connection<'_>,
+    device: &str,
+    event: &impl Event,
+    json: &str,
+) -> Result<(), DbError> {
+    let (id, name) = (event.id(), event.name());
+    match connection.send_event_json(id, json, "", None).await {
+        Ok(_) => {}
+        Err(MssError::Timeout(error)) => {
+            tracing::warn!("kept {name} event {} for MSS: {error}", id);
+            kept::keep(db, device, id, name, json).await?;
+        }
+        Err(MssError::Rejected(error)) => {
+            tracing::error!("MSS refused {name} event {}: {error}", id);
+        }
+    }
+    Ok(())
+}
+
+/// How long a claim on a kept event holds: past it, its sender is taken to have died
+fn get_claim_ttl(client: &MssClient) -> Duration {
+    Duration::try_from_secs_f64(2.0 * client.response_timeout())
+        .unwrap_or(Duration::MAX.min(Duration::from_secs(u32::MAX.into())))
+}
+
+/// Sends a claimed event, then forgets it, or releases it if MSS cannot be reached. Gives
+/// whether MSS could be reached.
+async fn send_kept_event(
+    db: &Db,
+    client: &MssClient,
+    event: &KeptEvent,
+    max_reconnections: Option<i64>,
+) -> Result<bool, DbError> {
+    let sent = client
+        .send_event_json(&event.id, &event.data, "", max_reconnections)
+        .await;
+    match sent {
+        Ok(_) => {}
+        Err(MssError::Timeout(error)) => {
+            tracing::warn!(
+                "MSS cannot take the kept {} event {}: {error}",
+                event.name,
+                event.id
+            );
+            kept::release(db, event.sequence).await?;
+            return Ok(false);
+        }
+        Err(MssError::Rejected(error)) => {
+            tracing::error!(
+                "MSS refused the kept {} event {}: {error}",
+                event.name,
+                event.id
+            );
+        }
+    }
+    kept::delete(db, event.sequence).await?;
+    Ok(true)
 }

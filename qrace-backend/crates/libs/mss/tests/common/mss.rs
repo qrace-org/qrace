@@ -34,10 +34,12 @@ pub fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+/// The private key of the fixture of this name
 pub fn private_key(name: &str) -> PrivateKey {
     PrivateKey::load(&fixture(name), None).expect("a test key")
 }
 
+/// What one connection to the mock MSS saw
 #[derive(Debug, Default)]
 pub struct Connection {
     pub events: Vec<Value>,
@@ -47,6 +49,7 @@ pub struct Connection {
     pub is_open: bool,
 }
 
+/// The connections made so far, and how the mock is to misbehave
 #[derive(Debug, Default)]
 pub struct State {
     pub connections: Vec<Connection>,
@@ -59,6 +62,7 @@ pub struct State {
     pub refused_handshakes: usize,
 }
 
+/// A websocket server on the loopback that takes events as MSS does
 pub struct MockMss {
     pub state: Arc<Mutex<State>>,
     pub url: String,
@@ -66,6 +70,7 @@ pub struct MockMss {
 }
 
 impl MockMss {
+    /// A mock MSS that accepts connections until the test ends
     pub async fn start() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
         let url = format!("ws://{}", listener.local_addr().expect("an address"));
@@ -120,6 +125,7 @@ impl MockMss {
             .collect()
     }
 
+    /// The events of every connection, in order
     pub fn sent_events(&self) -> Vec<Value> {
         let state = self.state.lock().unwrap();
         state
@@ -147,6 +153,7 @@ impl MockMss {
     }
 }
 
+/// Checks the connection's signature, then answers each event it sends
 #[allow(clippy::result_large_err)]
 async fn serve(
     stream: TcpStream,

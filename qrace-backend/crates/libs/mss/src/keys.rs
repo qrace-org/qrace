@@ -44,16 +44,6 @@ pub enum KeyError {
     Rsa(#[from] rsa::Error),
 }
 
-/// The salt that leaves no room for padding in the key's signatures
-fn max_salt_length(key: &impl PublicKeyParts) -> usize {
-    let encoded_length = (key.n().bits() - 1).div_ceil(8);
-    encoded_length.saturating_sub(<Sha256 as Digest>::output_size() + 2)
-}
-
-fn pss(key: &impl PublicKeyParts) -> Pss {
-    Pss::new_with_salt::<Sha256>(max_salt_length(key))
-}
-
 /// This BCC's private key
 #[derive(Debug, Clone)]
 pub struct PrivateKey(RsaPrivateKey);
@@ -62,66 +52,34 @@ pub struct PrivateKey(RsaPrivateKey);
 #[derive(Debug, Clone)]
 pub struct PublicKey(RsaPublicKey);
 
-fn read(path: &Path) -> Result<String, KeyError> {
-    fs::read_to_string(path).map_err(|error| KeyError::Io {
-        path: path.display().to_string(),
-        error,
-    })
-}
-
-fn invalid(error: impl std::fmt::Display) -> KeyError {
-    KeyError::Invalid(error.to_string())
-}
-
 impl PrivateKey {
+    /// Reads the key of a PEM file, with its password if it is encrypted
     pub fn load(path: &Path, password: Option<&[u8]>) -> Result<Self, KeyError> {
-        Self::from_pem(&read(path)?, password)
+        Self::from_pem(&read_pem_file(path)?, password)
     }
 
     /// Reads a key in PKCS#8 or in the traditional PEM of PKCS#1, encrypted or not
     pub fn from_pem(pem: &str, password: Option<&[u8]>) -> Result<Self, KeyError> {
         let pem = pem.trim_start();
         if pem.starts_with("-----BEGIN ENCRYPTED PRIVATE KEY-----") {
-            let password = password.ok_or(KeyError::PasswordMissing)?;
-            return RsaPrivateKey::from_pkcs8_encrypted_pem(pem, password)
-                .map(Self)
-                .map_err(|_| KeyError::PasswordWrong);
+            return Self::from_encrypted_pkcs8(pem, password);
         }
         if pem.starts_with("-----BEGIN RSA PRIVATE KEY-----") {
             if pem.contains("Proc-Type: 4,ENCRYPTED") {
-                let password = password.ok_or(KeyError::PasswordMissing)?;
-                let der = decrypt_traditional(pem, password)?;
-                return RsaPrivateKey::from_pkcs1_der(&der)
-                    .map(Self)
-                    .map_err(|_| KeyError::PasswordWrong);
+                return Self::from_encrypted_pkcs1(pem, password);
             }
-            return Self::unencrypted(
-                RsaPrivateKey::from_pkcs1_pem(pem).map_err(invalid),
-                password,
-            );
+            let key = RsaPrivateKey::from_pkcs1_pem(pem).map_err(to_invalid);
+            return Self::from_unencrypted(key, password);
         }
-        Self::unencrypted(
-            RsaPrivateKey::from_pkcs8_pem(pem).map_err(invalid),
-            password,
-        )
-    }
-
-    /// A key read without a password, refused if one was given for it
-    fn unencrypted(
-        key: Result<RsaPrivateKey, KeyError>,
-        password: Option<&[u8]>,
-    ) -> Result<Self, KeyError> {
-        match password {
-            Some(password) if !password.is_empty() => Err(KeyError::PasswordUnwanted),
-            _ => key.map(Self),
-        }
+        let key = RsaPrivateKey::from_pkcs8_pem(pem).map_err(to_invalid);
+        Self::from_unencrypted(key, password)
     }
 
     /// The signature of the message, in base64
     pub fn sign(&self, message: &[u8]) -> Result<String, KeyError> {
         let signature = self.0.sign_with_rng(
             &mut rand::rngs::OsRng,
-            pss(&self.0),
+            get_pss(&self.0),
             &Sha256::digest(message),
         )?;
         Ok(STANDARD.encode(signature))
@@ -134,22 +92,53 @@ impl PrivateKey {
             .decrypt_blinded(&mut rand::rngs::OsRng, Oaep::new::<Sha256>(), encrypted)?)
     }
 
+    /// The key that verifies this key's signatures
     pub fn public_key(&self) -> PublicKey {
         PublicKey(self.0.to_public_key())
+    }
+
+    /// A key of an encrypted PKCS#8 PEM
+    fn from_encrypted_pkcs8(pem: &str, password: Option<&[u8]>) -> Result<Self, KeyError> {
+        let password = password.ok_or(KeyError::PasswordMissing)?;
+        RsaPrivateKey::from_pkcs8_encrypted_pem(pem, password)
+            .map(Self)
+            .map_err(refuse_password)
+    }
+
+    /// A key of an encrypted PKCS#1 PEM
+    fn from_encrypted_pkcs1(pem: &str, password: Option<&[u8]>) -> Result<Self, KeyError> {
+        let password = password.ok_or(KeyError::PasswordMissing)?;
+        let der = decrypt_traditional(pem, password)?;
+        RsaPrivateKey::from_pkcs1_der(&der)
+            .map(Self)
+            .map_err(refuse_password)
+    }
+
+    /// A key read without a password, refused if one was given for it
+    fn from_unencrypted(
+        key: Result<RsaPrivateKey, KeyError>,
+        password: Option<&[u8]>,
+    ) -> Result<Self, KeyError> {
+        match password {
+            Some(password) if !password.is_empty() => Err(KeyError::PasswordUnwanted),
+            _ => key.map(Self),
+        }
     }
 }
 
 impl PublicKey {
+    /// Reads the key of a PEM file
     pub fn load(path: &Path) -> Result<Self, KeyError> {
-        Self::from_pem(&read(path)?)
+        Self::from_pem(&read_pem_file(path)?)
     }
 
+    /// Reads a key of a PKCS#1 PEM or of a `PUBLIC KEY` PEM
     pub fn from_pem(pem: &str) -> Result<Self, KeyError> {
         let pem = pem.trim_start();
         let key = if pem.starts_with("-----BEGIN RSA PUBLIC KEY-----") {
-            RsaPublicKey::from_pkcs1_pem(pem).map_err(invalid)
+            RsaPublicKey::from_pkcs1_pem(pem).map_err(to_invalid)
         } else {
-            RsaPublicKey::from_public_key_pem(pem).map_err(invalid)
+            RsaPublicKey::from_public_key_pem(pem).map_err(to_invalid)
         };
         key.map(Self)
     }
@@ -162,7 +151,7 @@ impl PublicKey {
         signature.len() == self.0.size()
             && self
                 .0
-                .verify(pss(&self.0), &Sha256::digest(message), &signature)
+                .verify(get_pss(&self.0), &Sha256::digest(message), &signature)
                 .is_ok()
     }
 
@@ -173,6 +162,35 @@ impl PublicKey {
             .encrypt(&mut rand::rngs::OsRng, Oaep::new::<Sha256>(), message)?;
         Ok(STANDARD.encode(encrypted))
     }
+}
+
+/// Reads a key's file, naming it in the error if it cannot be read
+fn read_pem_file(path: &Path) -> Result<String, KeyError> {
+    fs::read_to_string(path).map_err(|error| KeyError::Io {
+        path: path.display().to_string(),
+        error,
+    })
+}
+
+/// The error of a key that cannot be read
+fn to_invalid(error: impl std::fmt::Display) -> KeyError {
+    KeyError::Invalid(error.to_string())
+}
+
+/// The error of a key that its password does not open, whatever failed
+fn refuse_password<E>(_: E) -> KeyError {
+    KeyError::PasswordWrong
+}
+
+/// The signature scheme of a key
+fn get_pss(key: &impl PublicKeyParts) -> Pss {
+    Pss::new_with_salt::<Sha256>(get_max_salt_length(key))
+}
+
+/// The salt that leaves no room for padding in the key's signatures
+fn get_max_salt_length(key: &impl PublicKeyParts) -> usize {
+    let encoded_length = (key.n().bits() - 1).div_ceil(8);
+    encoded_length.saturating_sub(<Sha256 as Digest>::output_size() + 2)
 }
 
 /// Reads base64 as Python's `b64decode`, which skips what is not of its alphabet
@@ -187,8 +205,8 @@ fn decode_base64(text: &str) -> Option<Vec<u8>> {
 /// Decrypts a traditional PEM, whose key OpenSSL derives from the password with MD5
 fn decrypt_traditional(pem: &str, password: &[u8]) -> Result<Vec<u8>, KeyError> {
     let (name, iv, body) = read_encrypted_pem(pem)?;
-    let data = STANDARD.decode(body).map_err(invalid)?;
-    let key = derive_key(password, &iv, key_length(name)?);
+    let data = STANDARD.decode(body).map_err(to_invalid)?;
+    let key = derive_key(password, &iv, get_key_length(name)?);
     decrypt_cbc(name, &key, &iv, data)
 }
 
@@ -203,10 +221,10 @@ fn read_encrypted_pem(pem: &str) -> Result<(&str, Vec<u8>, String), KeyError> {
             body.push_str(line);
         }
     }
-    let (name, iv) = cipher.ok_or_else(|| invalid("an encrypted key without DEK-Info"))?;
+    let (name, iv) = cipher.ok_or_else(|| to_invalid("an encrypted key without DEK-Info"))?;
     let iv = match read_hex(iv) {
         Some(iv) if iv.len() >= 8 => iv,
-        _ => return Err(invalid("a bad initialisation vector")),
+        _ => return Err(to_invalid("a bad initialisation vector")),
     };
     Ok((name, iv, body))
 }
@@ -221,12 +239,13 @@ fn read_hex(text: &str) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-fn key_length(cipher_name: &str) -> Result<usize, KeyError> {
+/// The bytes of a key of the cipher
+fn get_key_length(cipher_name: &str) -> Result<usize, KeyError> {
     match cipher_name {
         "AES-128-CBC" => Ok(16),
         "AES-192-CBC" | "DES-EDE3-CBC" => Ok(24),
         "AES-256-CBC" => Ok(32),
-        other => Err(invalid(format!("the cipher {other} is not supported"))),
+        other => Err(to_invalid(format!("the cipher {other} is not supported"))),
     }
 }
 
@@ -248,6 +267,7 @@ fn derive_key(password: &[u8], iv: &[u8], key_length: usize) -> Vec<u8> {
     key
 }
 
+/// Decrypts the data with the named cipher in CBC mode
 fn decrypt_cbc(
     cipher_name: &str,
     key: &[u8],
@@ -258,9 +278,9 @@ fn decrypt_cbc(
     macro_rules! decrypt {
         ($cipher:ty) => {
             cbc::Decryptor::<$cipher>::new_from_slices(key, iv)
-                .map_err(invalid)?
+                .map_err(to_invalid)?
                 .decrypt_padded_mut::<Pkcs7>(&mut data)
-                .map_err(|_| KeyError::PasswordWrong)?
+                .map_err(refuse_password)?
                 .len()
         };
     }

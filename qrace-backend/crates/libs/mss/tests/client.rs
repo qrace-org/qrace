@@ -23,12 +23,14 @@ use common::mss::MockMss;
 use serde_json::Value;
 use tokio::net::TcpListener;
 
+/// An event of the device being switched on
 fn switched_on() -> DeviceEvent {
     DeviceEvent::new(EventData::SwitchedOn(SwitchData {
         date: chrono::Utc::now(),
     }))
 }
 
+/// Sends the event, and gets MSS's reply
 async fn send(client: &MssClient, event: &DeviceEvent) -> Result<Value, MssError> {
     client
         .send_event_json(&event.id, &event.to_json().unwrap(), "", None)
