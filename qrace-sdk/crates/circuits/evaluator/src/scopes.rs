@@ -31,8 +31,11 @@ pub(crate) enum Binding {
     },
     Qubits(Members),
     Clbits(Members),
-    /// A length of time, in seconds.
-    Duration(f64),
+    /// A length of time. A constant one keeps what it was declared with.
+    Duration {
+        seconds: f64,
+        is_constant: bool,
+    },
     /// An array of one dimension, and the type of each of its values.
     Array {
         value_type: ValueType,
@@ -133,6 +136,7 @@ impl Scopes {
         let is_hardware_qubit = name.starts_with(HARDWARE_QUBIT_MARK);
         match self.scopes[0].bindings.get(name) {
             Some(Binding::Constant(_)) => Some(0),
+            Some(Binding::Duration { is_constant, .. }) if *is_constant => Some(0),
             Some(Binding::Qubits(_)) if is_hardware_qubit => Some(0),
             _ => None,
         }

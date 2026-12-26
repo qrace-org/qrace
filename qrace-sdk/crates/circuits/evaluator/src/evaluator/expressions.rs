@@ -157,7 +157,7 @@ impl Evaluator<'_> {
                 return self.read_clbits(span, &clbits);
             }
             Some(Binding::Qubits(_)) => format!("'{name}' is a qubit, and has no value"),
-            Some(Binding::Duration(_)) => format!("'{name}' is a duration, and no number"),
+            Some(Binding::Duration { .. }) => format!("'{name}' is a duration, and no number"),
             Some(Binding::Array { .. }) => {
                 format!("'{name}' is an array, and has a value at each index")
             }

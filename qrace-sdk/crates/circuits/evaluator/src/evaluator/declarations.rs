@@ -70,7 +70,7 @@ impl Evaluator<'_> {
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a variable is declared")?;
         if classical_type.kind == ClassicalTypeKind::DurationType {
-            return self.declare_duration(name, initial);
+            return self.declare_duration(name, initial, false);
         }
         if let ClassicalTypeKind::ArrayType {
             base_type,
@@ -134,7 +134,7 @@ impl Evaluator<'_> {
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a constant is declared")?;
         if classical_type.kind == ClassicalTypeKind::DurationType {
-            return self.declare_duration(name, Some(initial));
+            return self.declare_duration(name, Some(initial), true);
         }
         if let ClassicalTypeKind::ArrayType {
             base_type,
@@ -158,8 +158,8 @@ impl Evaluator<'_> {
         if self.names_clbits(target) {
             return self.assign_clbits(target, op, value);
         }
-        if self.names_duration(target) && op == AssignmentOperator::Assign {
-            return self.assign_duration(target, value);
+        if self.names_duration(target) {
+            return self.assign_duration(target, op, value);
         }
         let name = match target {
             Operand::Identifier(name) => name,
@@ -310,8 +310,8 @@ impl Evaluator<'_> {
                 format!("'{}' is a constant, and keeps its value", name.name)
             }
             Some(Binding::Qubits(_)) => format!("'{}' is a qubit, and has no value", name.name),
-            Some(Binding::Duration(_)) => {
-                format!("'{}' is a duration, and is only given one", name.name)
+            Some(Binding::Duration { .. }) => {
+                format!("'{}' is a duration, and no variable", name.name)
             }
             Some(Binding::Array { .. }) => {
                 format!(

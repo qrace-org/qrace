@@ -14,8 +14,8 @@
 
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
-    self, BinaryOperator, Expression, ExpressionKind, Identifier, Operand, Span, TimeUnit,
-    UnaryOperator,
+    self, AssignmentOperator, BinaryOperator, Expression, ExpressionKind, Identifier, Operand,
+    Span, TimeUnit, UnaryOperator,
 };
 
 use crate::errors::get_invalid;
@@ -29,6 +29,7 @@ impl Evaluator<'_> {
         &mut self,
         name: &Identifier,
         initial: Option<&ast::Value>,
+        is_constant: bool,
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a duration is declared")?;
         let seconds = match initial {
@@ -38,7 +39,11 @@ impl Evaluator<'_> {
                 return refuse(name.span, "a measurement given to what is no bit");
             }
         };
-        self.declare(name, Binding::Duration(seconds))
+        let duration = Binding::Duration {
+            seconds,
+            is_constant,
+        };
+        self.declare(name, duration)
     }
 
     /// Whether the target of an assignment is a duration.
@@ -46,19 +51,55 @@ impl Evaluator<'_> {
         let Operand::Identifier(name) = target else {
             return false;
         };
-        matches!(self.scopes.get(&name.name), Some(Binding::Duration(_)))
+        matches!(self.scopes.get(&name.name), Some(Binding::Duration { .. }))
     }
 
-    /// `name = value;` for a duration.
-    pub(super) fn assign_duration(&mut self, target: &Operand, value: &Expression) -> Result<()> {
-        let seconds = self.get_duration(value)?;
+    /// `name = value;` for a duration, or `name += value;` and the like: a duration is added
+    /// and taken away, and a number multiplies and divides.
+    pub(super) fn assign_duration(
+        &mut self,
+        target: &Operand,
+        op: AssignmentOperator,
+        value: &Expression,
+    ) -> Result<()> {
         let Operand::Identifier(name) = target else {
             return Ok(());
         };
-        if let Some(Binding::Duration(old)) = self.scopes.get_mut(&name.name) {
-            *old = seconds;
+        let old = self.get_variable_duration(name)?;
+        let new = match op {
+            AssignmentOperator::Assign => self.get_duration(value)?,
+            AssignmentOperator::Add => old + self.get_duration(value)?,
+            AssignmentOperator::Subtract => old - self.get_duration(value)?,
+            AssignmentOperator::Multiply => old * self.get_float(value)?,
+            AssignmentOperator::Divide => divide(value.span, old, self.get_float(value)?)?,
+            _ => {
+                return Err(get_invalid(
+                    value.span,
+                    "this operator is not for durations",
+                ));
+            }
+        };
+        if let Some(Binding::Duration { seconds, .. }) = self.scopes.get_mut(&name.name) {
+            *seconds = new;
         }
         Ok(())
+    }
+
+    /// What a duration that may be changed lasts. A constant one is refused.
+    fn get_variable_duration(&self, name: &Identifier) -> Result<f64> {
+        match self.scopes.get(&name.name) {
+            Some(Binding::Duration {
+                is_constant: true, ..
+            }) => {
+                let message = format!("'{}' is a constant, and keeps its value", name.name);
+                Err(get_invalid(name.span, message))
+            }
+            Some(Binding::Duration { seconds, .. }) => Ok(*seconds),
+            _ => Err(get_invalid(
+                name.span,
+                format!("'{}' is not a duration", name.name),
+            )),
+        }
     }
 
     /// `delay[duration] qubits;`, or `delay[duration];` for every qubit.
@@ -98,7 +139,7 @@ impl Evaluator<'_> {
 
     fn get_named_duration(&self, span: Span, name: &str) -> Result<f64> {
         match self.scopes.get(name) {
-            Some(Binding::Duration(seconds)) => Ok(*seconds),
+            Some(Binding::Duration { seconds, .. }) => Ok(*seconds),
             Some(_) => Err(get_invalid(span, format!("'{name}' is not a duration"))),
             None => Err(get_invalid(
                 span,
@@ -130,10 +171,7 @@ impl Evaluator<'_> {
     fn divide_duration(&mut self, span: Span, lhs: &Expression, rhs: &Expression) -> Result<f64> {
         let seconds = self.get_duration(lhs)?;
         let divisor = self.get_float(rhs)?;
-        if divisor == 0.0 {
-            return Err(get_invalid(span, "a division by zero"));
-        }
-        Ok(seconds / divisor)
+        divide(span, seconds, divisor)
     }
 
     /// Whether an expression is a length of time, from how it is written.
@@ -141,7 +179,7 @@ impl Evaluator<'_> {
         match &expression.kind {
             ExpressionKind::DurationLiteral { .. } => true,
             ExpressionKind::Identifier { name } => {
-                matches!(self.scopes.get(name), Some(Binding::Duration(_)))
+                matches!(self.scopes.get(name), Some(Binding::Duration { .. }))
             }
             ExpressionKind::UnaryExpression { expression, .. } => self.is_duration(expression),
             ExpressionKind::BinaryExpression { lhs, rhs, .. } => {
@@ -150,6 +188,13 @@ impl Evaluator<'_> {
             _ => false,
         }
     }
+}
+
+fn divide(span: Span, seconds: f64, divisor: f64) -> Result<f64> {
+    if divisor == 0.0 {
+        return Err(get_invalid(span, "a division by zero"));
+    }
+    Ok(seconds / divisor)
 }
 
 /// A number of a unit of time, in seconds.

@@ -428,6 +428,18 @@ fn what_a_program_may_not_say_is_invalid() {
         ),
         ("qubit q; rz(1 / 0) q;", "a division by zero"),
         (
+            "const duration d = 10ns; d = 5ns;",
+            "'d' is a constant, and keeps its value",
+        ),
+        (
+            "duration d = 10ns; d &= 2;",
+            "this operator is not for durations",
+        ),
+        (
+            "int n = 9223372036854775807; n += 1;",
+            "the result is too large for an integer",
+        ),
+        (
             "gate U(a, b, c) q { } qubit q;",
             "'U' is built in and cannot be defined",
         ),
@@ -585,6 +597,43 @@ fn a_sized_integer_wraps_around_and_a_plain_one_does_not() {
     ";
 
     assert_eq!(run(program), ["x 0", "y 0", "z 0"]);
+}
+
+#[test]
+fn a_constant_duration_is_seen_in_a_subroutine() {
+    let program = "
+        qubit q;
+        const duration step = 10ns;
+        def wait(qubit a) { delay[2 * step] a; }
+        wait(q);
+    ";
+
+    let evaluation = evaluate_text(program);
+
+    let [Instruction::Delay { seconds, .. }] = evaluation.instructions.as_slice() else {
+        panic!("{:?} is not one delay", evaluation.instructions);
+    };
+    assert!((seconds - 20e-9).abs() < 1e-18);
+}
+
+#[test]
+fn a_duration_is_added_to_taken_from_and_scaled() {
+    let program = "
+        qubit q;
+        duration wait = 10ns;
+        wait += 30ns;
+        wait -= 20ns;
+        wait *= 4;
+        wait /= 4;
+        delay[wait] q;
+    ";
+
+    let evaluation = evaluate_text(program);
+
+    let [Instruction::Delay { seconds, .. }] = evaluation.instructions.as_slice() else {
+        panic!("{:?} is not one delay", evaluation.instructions);
+    };
+    assert!((seconds - 20e-9).abs() < 1e-18);
 }
 
 #[test]
