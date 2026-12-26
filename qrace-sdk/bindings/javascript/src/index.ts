@@ -38,7 +38,11 @@ export { getGradient } from './gradient.js';
 export { Target, transpile } from './transpile.js';
 export type { FittedCircuit, TranspileOptions } from './transpile.js';
 export { getCountsOfShots, type MeasuredBits } from './measured.js';
-export { SparsePauliOp, getExpectationValueOfCounts } from './observables.js';
+export {
+  SparsePauliOp,
+  getExpectationValue,
+  getExpectationValueOfCounts,
+} from './observables.js';
 export { drawHistogramSvg } from './drawing.js';
 export type {
   DrawOptions,

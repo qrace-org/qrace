@@ -21,6 +21,7 @@ import {
   Statevector,
   drawHistogramSvg,
   formatQasm,
+  getExpectationValue,
   getExpectationValueOfCounts,
   getStatevector,
   simulate,
@@ -103,6 +104,9 @@ test('what is no circuit, observable or text is refused by the name of the argum
     message: 'invalid input: circuit must be a QuantumCircuit, not null',
   });
   await assert.rejects(getStatevector(nothing), /circuit must be a QuantumCircuit, not null/);
+  await assert.rejects(getExpectationValue(nothing, nothing), /circuit must be a QuantumCircuit/);
+  const one = new QuantumCircuit(1);
+  await assert.rejects(getExpectationValue(one, nothing), /observable must be a SparsePauliOp/);
   assertRefused(() => state.expectationValue(nothing), /observable must be a SparsePauliOp/);
   assertRefused(() => QuantumCircuit.fromQasm(nothing), /qasm must be a text, not null/);
   assertRefused(() => QuantumCircuit.fromQasmFile(nothing), /path must be a text, not null/);

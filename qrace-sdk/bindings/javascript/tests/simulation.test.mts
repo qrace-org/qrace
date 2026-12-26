@@ -16,6 +16,7 @@ import {
   AlqontrolError,
   QuantumCircuit,
   SparsePauliOp,
+  getExpectationValue,
   getExpectationValueOfCounts,
   getStatevector,
   simulate,
@@ -167,4 +168,23 @@ test('an observable is asked of a state and of counts', async () => {
   ]);
   assert.ok(Math.abs(state.expectationValue(observable) - 1.5) < 1e-12);
   assert.ok(Math.abs(getExpectationValueOfCounts(measured, parity) - 0.8) < 1e-12);
+});
+
+test('a circuit of 500 qubits has an expectation value, though no state', async () => {
+  const circuit = new QuantumCircuit(500);
+  circuit.h(0);
+  for (let qubit = 0; qubit < 499; qubit++) {
+    circuit.cx(qubit, qubit + 1);
+  }
+  const parity = SparsePauliOp.fromList([['X'.repeat(500), 2]]);
+
+  const running = getExpectationValue(circuit, parity);
+  circuit.t(0);
+  parity.toList();
+  parity.close();
+
+  assert.equal(await running, 2);
+  // A state of 500 qubits fits in no memory, and a `t` needs one.
+  const same = SparsePauliOp.fromList([['X'.repeat(500), 2]]);
+  await assert.rejects(getExpectationValue(circuit, same), { kind: 'unsupported' });
 });

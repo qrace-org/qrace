@@ -19,6 +19,7 @@ import {
   checkOpen,
   checkText,
 } from './arguments.js';
+import { QuantumCircuit } from './circuit.js';
 import { writeCounts } from './counts.js';
 import { native } from './native.js';
 
@@ -77,6 +78,23 @@ export class SparsePauliOp {
   [Symbol.dispose](): void {
     this.close();
   }
+}
+
+/**
+ * What an observable is expected to measure of the state a circuit leaves: its mean over many
+ * shots, exactly.
+ *
+ * The circuit neither measures nor resets, and uses 28 qubits at most, or 10,000 if its gates are
+ * Clifford gates alone, as `h`, `s` and `cx` are.
+ */
+export async function getExpectationValue(
+  circuit: QuantumCircuit,
+  observable: SparsePauliOp,
+): Promise<number> {
+  using copy = checkInstance(circuit, QuantumCircuit, 'circuit').copy();
+  const terms = checkInstance(observable, SparsePauliOp, 'observable').handle;
+  using copyOfTerms = native.sparsePauliOpCopy(terms);
+  return await native.getExpectationValue(copy.handle, copyOfTerms);
 }
 
 /**
