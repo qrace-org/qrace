@@ -9,9 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `alqontrol-ffi`: a C ABI with the generated header `alqontrol.h`, which does what the Rust API does: circuits,
-  OpenQASM, drawings, simulation with noise, parameters and observables. alqontrol could be used from Rust only
-  before.
+- `alqontrol-ffi`: a C ABI with the generated header `alqontrol.h`, for circuits, OpenQASM, drawings,
+  simulation with noise, parameters and observables. alqontrol could be used from Rust only before.
 - `alqontrol`: `alq draw --svg` draws an SVG, and `alq run` prints JSON with `--json`, an SVG histogram with
   `--svg`, and takes noise as options. The command printed text only, with exact gates, before.
 - `alqontrol`: a circuit has `delay`, and `depth`, `size` and `count_ops` of what its program comes to. Before,
