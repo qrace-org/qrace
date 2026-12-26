@@ -52,6 +52,29 @@ pub(crate) fn read_program(path: &Path) -> Result<(Program, Sources)> {
     Ok((program, sources))
 }
 
+/// Refuses an OpenQASM 2 program that includes a file. Its `qelib1.inc` is `stdgates.inc` by
+/// now, and a file of its own would be read as OpenQASM 3, where `1/2` is 0.
+fn check_includes_no_file(program: &Program) -> Result<()> {
+    for statement in &program.statements {
+        if let Some(filename) = get_included_file(statement) {
+            let message = format!(
+                "an OpenQASM 2 program includes \"qelib1.inc\" only: \"{filename}\" is not read"
+            );
+            let position = get_position(statement);
+            return Err(Error::at(ErrorKind::Unsupported, position, message));
+        }
+    }
+    Ok(())
+}
+
+/// The name of the file a statement includes, if it includes one that is to be read.
+fn get_included_file(statement: &Statement) -> Option<&str> {
+    match &statement.kind {
+        StatementKind::Include { filename } if filename != STANDARD_LIBRARY => Some(filename),
+        _ => None,
+    }
+}
+
 /// Statements with those of each included file in place of its `include`.
 ///
 /// `outer_include` is where the program's own file includes the file these statements are
@@ -76,14 +99,6 @@ fn include_files(
         }
     }
     Ok(with_included)
-}
-
-/// The name of the file a statement includes, if it includes one that is to be read.
-fn get_included_file(statement: &Statement) -> Option<&str> {
-    match &statement.kind {
-        StatementKind::Include { filename } if filename != STANDARD_LIBRARY => Some(filename),
-        _ => None,
-    }
 }
 
 fn read_included(
@@ -132,21 +147,6 @@ fn place_in_included(error: Error, filename: &str, include: Position, sources: &
     }
     let message = format!("in \"{filename}\": {}", error.message);
     Error::at(error.kind, include, message)
-}
-
-/// Refuses an OpenQASM 2 program that includes a file. Its `qelib1.inc` is `stdgates.inc` by
-/// now, and a file of its own would be read as OpenQASM 3, where `1/2` is 0.
-fn check_includes_no_file(program: &Program) -> Result<()> {
-    for statement in &program.statements {
-        if let Some(filename) = get_included_file(statement) {
-            let message = format!(
-                "an OpenQASM 2 program includes \"qelib1.inc\" only: \"{filename}\" is not read"
-            );
-            let position = get_position(statement);
-            return Err(Error::at(ErrorKind::Unsupported, position, message));
-        }
-    }
-    Ok(())
 }
 
 /// Where a statement starts. A span counts columns from 0, and a position from 1.

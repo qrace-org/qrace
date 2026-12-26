@@ -72,6 +72,53 @@ fn format(file: &str) -> Result<String, String> {
     alqontrol::format_qasm(&text).map_err(|error| describe(file, &error))
 }
 
+/// The circuit of a file, with the inputs of its program given the values of `--input`.
+fn read_circuit(file: &str, inputs: &[Input]) -> Result<QuantumCircuit, String> {
+    // Read here first, so that a file that cannot be read is said so as this command says it.
+    let text = read_text(file)?;
+    let circuit = if file == PIPED_IN {
+        QuantumCircuit::from_qasm(&text)
+    } else {
+        QuantumCircuit::from_qasm_file(Path::new(file))
+    };
+    let circuit = circuit.map_err(|error| describe(file, &error))?;
+    let mut values = Vec::with_capacity(inputs.len());
+    for input in inputs {
+        values.push((input.name.as_str(), input.value));
+    }
+    circuit
+        .assign_parameters(&values)
+        .map_err(|error| describe(file, &error))
+}
+
+fn read_text(file: &str) -> Result<String, String> {
+    if file != PIPED_IN {
+        return std::fs::read_to_string(file)
+            .map_err(|error| format!("{file} cannot be read: {error}"));
+    }
+    let mut text = String::new();
+    match std::io::stdin().read_to_string(&mut text) {
+        Ok(_) => Ok(text),
+        Err(error) => Err(format!("{PIPED_IN_NAME} cannot be read: {error}")),
+    }
+}
+
+/// An error as compilers write one, `file:line:column: message`, which an editor can open.
+fn describe(file: &str, error: &Error) -> String {
+    let file = if file == PIPED_IN {
+        PIPED_IN_NAME
+    } else {
+        file
+    };
+    match error.position {
+        Some(position) => format!(
+            "{file}:{}:{}: {}",
+            position.line, position.column, error.message
+        ),
+        None => format!("{file}: {}", error.message),
+    }
+}
+
 /// How a text drawing folds: at the width asked for, at 80 characters, or not at all.
 fn get_draw_options(arguments: &DrawArguments) -> DrawOptions {
     let default = DrawOptions::default();
@@ -121,52 +168,5 @@ fn get_noise(arguments: &NoiseArguments) -> NoiseModel {
         relaxation,
         readout_0_as_1: arguments.readout_error,
         readout_1_as_0: arguments.readout_error,
-    }
-}
-
-/// The circuit of a file, with the inputs of its program given the values of `--input`.
-fn read_circuit(file: &str, inputs: &[Input]) -> Result<QuantumCircuit, String> {
-    // Read here first, so that a file that cannot be read is said so as this command says it.
-    let text = read_text(file)?;
-    let circuit = if file == PIPED_IN {
-        QuantumCircuit::from_qasm(&text)
-    } else {
-        QuantumCircuit::from_qasm_file(Path::new(file))
-    };
-    let circuit = circuit.map_err(|error| describe(file, &error))?;
-    let mut values = Vec::with_capacity(inputs.len());
-    for input in inputs {
-        values.push((input.name.as_str(), input.value));
-    }
-    circuit
-        .assign_parameters(&values)
-        .map_err(|error| describe(file, &error))
-}
-
-fn read_text(file: &str) -> Result<String, String> {
-    if file != PIPED_IN {
-        return std::fs::read_to_string(file)
-            .map_err(|error| format!("{file} cannot be read: {error}"));
-    }
-    let mut text = String::new();
-    match std::io::stdin().read_to_string(&mut text) {
-        Ok(_) => Ok(text),
-        Err(error) => Err(format!("{PIPED_IN_NAME} cannot be read: {error}")),
-    }
-}
-
-/// An error as compilers write one, `file:line:column: message`, which an editor can open.
-fn describe(file: &str, error: &Error) -> String {
-    let file = if file == PIPED_IN {
-        PIPED_IN_NAME
-    } else {
-        file
-    };
-    match error.position {
-        Some(position) => format!(
-            "{file}:{}:{}: {}",
-            position.line, position.column, error.message
-        ),
-        None => format!("{file}: {}", error.message),
     }
 }

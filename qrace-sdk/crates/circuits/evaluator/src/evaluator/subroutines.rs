@@ -121,27 +121,6 @@ impl Evaluator<'_> {
         Ok(Flow::Return)
     }
 
-    /// Runs the body in a scope that has its arguments, and sees no name around the call but
-    /// the constants of the program. A `break` in it leaves no loop that the call is in.
-    fn run_body(
-        &mut self,
-        subroutine: &Subroutine,
-        bindings: Vec<(String, Binding)>,
-    ) -> Result<Flow> {
-        self.scopes.enter_body();
-        for (name, binding) in bindings {
-            self.scopes.declare(&name, binding);
-        }
-        let loop_depth = self.loop_depth;
-        self.loop_depth = 0;
-        self.call_depth += 1;
-        let flow = self.run_statements(&subroutine.body);
-        self.call_depth -= 1;
-        self.loop_depth = loop_depth;
-        self.scopes.leave();
-        flow
-    }
-
     fn count_call(&mut self, span: Span) -> Result<()> {
         if self.call_depth == MAX_DEPTH {
             let message = format!(
@@ -221,6 +200,27 @@ impl Evaluator<'_> {
             is_indexed: argument.size.is_some(),
         };
         Ok((name.clone(), Binding::Qubits(members)))
+    }
+
+    /// Runs the body in a scope that has its arguments, and sees no name around the call but
+    /// the constants of the program. A `break` in it leaves no loop that the call is in.
+    fn run_body(
+        &mut self,
+        subroutine: &Subroutine,
+        bindings: Vec<(String, Binding)>,
+    ) -> Result<Flow> {
+        self.scopes.enter_body();
+        for (name, binding) in bindings {
+            self.scopes.declare(&name, binding);
+        }
+        let loop_depth = self.loop_depth;
+        self.loop_depth = 0;
+        self.call_depth += 1;
+        let flow = self.run_statements(&subroutine.body);
+        self.call_depth -= 1;
+        self.loop_depth = loop_depth;
+        self.scopes.leave();
+        flow
     }
 
     /// What a subroutine returned, as a value of the type it says it returns.

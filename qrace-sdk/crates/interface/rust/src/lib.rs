@@ -60,7 +60,8 @@ pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String
 }
 
 /// Runs a circuit `shots` times, with the noise of the options if they have any, and counts
-/// what its bits were at the end of each. A circuit whose gates depend on what it measures is run anew for every shot.
+/// what its bits were at the end of each. A circuit whose gates depend on what it measures is
+/// run anew for every shot.
 ///
 /// A key of the counts has a character a bit, the first bit last: a circuit that flips qubit 0
 /// of two and measures both counts `01`.
