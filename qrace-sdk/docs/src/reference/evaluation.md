@@ -15,7 +15,8 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
 - A qubit is numbered by where it is declared: the first qubit of the first `qubit` declaration is 0.
 - Hardware qubits come before those: `$3` is qubit 3, and a program that names `$3` has `$0` to `$3`.
 - A bit is numbered the same way among the `bit` declarations outside every block.
-- A bit starts at 0, and has what was last measured into it or given to it: `c[0] = 1;`, `bit[2] c = "10";`.
+- A bit starts at 0, or at what a circuit before it left when it is [composed](circuit.md#circuits-of-circuits),
+  and has what was last measured into it or given to it: `c[0] = 1;`, `bit[2] c = "10";`.
   A register is read as a number whose lowest bit is its first: `c == 2` is true when `c[1]` alone is 1.
 - Bits a block declares are a value of that block, as an `int` is, and no part of what the program measures
   out. A qubit is measured into them only in a run: see [below](#what-depends-on-a-measurement).

@@ -12,7 +12,7 @@
 
 //! Circuits made of others: one after another, undone, controlled and repeated.
 
-use alqontrol_evaluator::{Evaluation, Register, get_standard_gate};
+use alqontrol_evaluator::{Evaluation, Register, evaluate_after_another, get_standard_gate};
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::StatementKind;
 
@@ -53,7 +53,7 @@ impl QuantumCircuit {
             instructions: Vec::new(),
         };
         let mut composed = self.clone();
-        for instruction in &other.evaluate()?.instructions {
+        for instruction in &other.evaluate_after_another()?.instructions {
             let placed = place(instruction, &qubits, &clbits);
             for statement in get_statements(&placed, &registers)? {
                 composed.add(statement)?;
@@ -63,7 +63,7 @@ impl QuantumCircuit {
     }
 
     /// The circuit that undoes this one: the inverse of each gate, the last first. One that
-    /// measures, resets or sets a bit cannot be undone.
+    /// measures, resets, sets a bit or has an `if` on what it measures cannot be undone.
     pub fn inverse(&self) -> Result<Self> {
         self.check_has_no_calibrations()?;
         let mut evaluation = self.evaluate()?;
@@ -103,8 +103,12 @@ impl QuantumCircuit {
         } else {
             self.clone()
         };
-        let mut evaluation = once.evaluate()?;
         let times = exponent.unsigned_abs() as usize;
+        let mut evaluation = if times > 1 {
+            once.evaluate_after_another()?
+        } else {
+            once.evaluate()?
+        };
         if evaluation.instructions.len().saturating_mul(times) > MAX_REPEATED {
             let message = format!(
                 "a circuit of {} instructions done {times} times has more than {MAX_REPEATED}",
@@ -119,6 +123,12 @@ impl QuantumCircuit {
         let passes = vec![evaluation.instructions; times];
         evaluation.instructions = passes.into_iter().flatten().collect();
         Self::from_evaluation(&evaluation)
+    }
+
+    /// What the circuit comes to where its bits may be anything at its start, as after another
+    /// circuit, or after itself.
+    fn evaluate_after_another(&self) -> Result<Evaluation> {
+        evaluate_after_another(&self.program).map_err(|error| self.place_error(error))
     }
 
     /// Refuses a circuit whose gates are the pulses its program gives them, which would be lost.

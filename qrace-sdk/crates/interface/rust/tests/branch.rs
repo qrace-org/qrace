@@ -169,6 +169,20 @@ fn a_condition_on_many_bits_is_written_short() {
     }
 }
 
+#[test]
+fn a_circuit_added_to_another_reads_the_bits_as_the_other_left_them() {
+    let flip = read("qubit q; bit c; x q; c = measure q;");
+    let correct = read("qubit q; bit c; if (c) { x q; } c = measure q;");
+
+    let composed = flip.compose(&correct, &[], &[]).unwrap();
+    let repeated = read("qubit q; bit c; if (!c) { x q; } c = measure q;")
+        .power(2)
+        .unwrap();
+
+    assert_eq!(count(&composed).get("0"), Some(&500));
+    assert_eq!(count(&repeated).get("1"), Some(&500));
+}
+
 /// A circuit of 10 qubits, all measured, and then some instructions.
 fn measure_then(block: Vec<Instruction>) -> Evaluation {
     let register = |name: &str| Register {

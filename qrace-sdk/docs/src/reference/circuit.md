@@ -138,8 +138,10 @@ let circuit = circuit.compose(&turn.power(4)?.control(1)?, &[], &[])?;  // four 
 - **They are written as the gates they come to**, without loops or gate definitions, so parameters need values
   first. The circuit that `compose` is called on is the exception: its program stays as it is, parameters too.
 - **The phase of the whole state is kept**, since it is one between qubits once the circuit is controlled.
-- **A circuit that measures, resets or sets a bit** has no inverse and is not controlled. It is composed, and
-  repeated.
+- **A circuit that measures, resets, sets a bit or has an `if` on what it measures** has no inverse and is not
+  controlled. It is composed, and repeated.
+- **An `if` on a bit reads what is in it by then**: a circuit that reads a bit before it measures into it reads
+  what the circuit before it left there.
 - **`compose` refuses a circuit that defines a gate of `stdgates.inc` itself**: the gates added to it would become
   that one.
 - **A circuit with `cal` or `defcal`** is refused, since its pulses would be lost. `compose` adds to one, and its

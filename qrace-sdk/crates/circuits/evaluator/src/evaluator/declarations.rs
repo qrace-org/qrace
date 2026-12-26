@@ -241,7 +241,8 @@ impl Evaluator<'_> {
     fn declare_clbits(&mut self, name: &Identifier, size: Option<&Expression>) -> Result<()> {
         let size = self.get_register_size(size)?;
         let members = add_register(&mut self.cregs, name.span, &name.name, size)?;
-        self.clbits.resize(get_size(&self.cregs), Some(false));
+        self.clbits
+            .resize(get_size(&self.cregs), self.first_clbit_value);
         self.declare(name, Binding::Clbits(members))
     }
 

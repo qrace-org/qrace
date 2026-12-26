@@ -57,6 +57,17 @@ pub fn evaluate(program: &Program) -> Result<Evaluation> {
     Ok(evaluator.into_evaluation())
 }
 
+/// What a program comes to where another has run before it on the same bits, which are then
+/// anything at its start. Alone, a program starts with every bit 0.
+pub fn evaluate_after_another(program: &Program) -> Result<Evaluation> {
+    let mut evaluator = Evaluator::new(None);
+    evaluator.is_branching = true;
+    evaluator.first_clbit_value = None;
+    evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
+    evaluator.run_statements(&program.statements)?;
+    Ok(evaluator.into_evaluation())
+}
+
 /// What a program comes to, if that is the same every time it runs. None for a program that
 /// reads a bit it has measured, as `if (c) { x q; }` does.
 pub fn evaluate_static(program: &Program) -> Result<Option<Evaluation>> {
@@ -138,6 +149,8 @@ struct Evaluator<'device> {
     cregs: Vec<Register>,
     /// What each bit is. None for a bit that was measured with no device to say what it gave.
     clbits: Vec<Option<bool>>,
+    /// What each bit is before the program gives it a value.
+    first_clbit_value: Option<bool>,
     /// Whether the program read a bit whose value only a run can tell.
     is_run_needed: bool,
     /// Whether an `if` on what is measured is written down with both its sides.
@@ -230,6 +243,7 @@ impl<'device> Evaluator<'device> {
             qregs: Vec::new(),
             cregs: Vec::new(),
             clbits: Vec::new(),
+            first_clbit_value: Some(false),
             is_run_needed: false,
             is_branching: false,
             unknown_clbit: None,
