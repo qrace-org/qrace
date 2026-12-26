@@ -11,6 +11,7 @@ gives is a circuit as any other: `compose` puts it into yours, and `inverse`, `c
 | `grover_operator(oracle, state_preparation)` | One step of Grover's search |
 | `real_amplitudes(num_qubits, entanglement, reps)`, `efficient_su2(…)` | An ansatz for VQE |
 | `qaoa_ansatz(cost_operator, reps)` | The ansatz of QAOA |
+| `prepare_state(amplitudes)` | A given state, made of qubits at 0 |
 
 Numbers are read as everywhere in alqontrol: qubit 0 is the lowest bit.
 
@@ -141,3 +142,24 @@ assert!((expected + 2.0).abs() < 1e-9); // 3 of the 4 edges are cut on average
 
 A cost whose Pauli strings do not commute is done string by string, in their order. An ansatz of more than
 100,000 gates is `Unsupported`.
+
+## Preparing a state
+
+`prepare_state` gives the circuit that makes a state of qubits at 0. It is given the amplitude of each value, in the
+order `Statevector::amplitudes` has them.
+
+```rust
+use alqontrol::{Complex64, get_statevector, prepare_state};
+
+let half = Complex64::from(0.5);
+let state = [half, half * Complex64::I, Complex64::ZERO, Complex64::from(0.5_f64.sqrt())];
+
+let circuit = prepare_state(&state)?;
+
+let amplitudes = get_statevector(&circuit)?.into_amplitudes();
+assert!((amplitudes[1] - state[1]).norm() < 1e-9);
+```
+
+The squares of the sizes have to add up to 1, or the state is `InvalidInput`. The gates double with each qubit, to
+about `2^(n + 2)`: a state of more than 16 qubits is `Unsupported`. A state with a pattern, such as every value alike,
+takes far fewer gates written by hand.

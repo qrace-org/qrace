@@ -17,7 +17,7 @@ use std::f64::consts::{PI, TAU};
 use alqontrol::{
     Complex64, Entanglement, ErrorKind, QuantumCircuit, SparsePauliOp, efficient_su2,
     get_statevector, grover_operator, grover_oracle, optimal_num_iterations, phase_estimation,
-    qaoa_ansatz, qft, real_amplitudes,
+    prepare_state, qaoa_ansatz, qft, real_amplitudes,
 };
 
 /// A circuit that leaves its qubits as the number `value`, qubit 0 its lowest bit.
@@ -376,4 +376,70 @@ fn an_ansatz_on_no_qubit_or_with_too_many_gates_is_refused() {
     ] {
         assert_eq!(get_kind(refused), ErrorKind::Unsupported);
     }
+}
+
+/// A state with no pattern, with a zero here and there.
+fn get_uneven_state(num_qubits: usize) -> Vec<Complex64> {
+    let mut amplitudes = Vec::new();
+    for value in 0..1_usize << num_qubits {
+        let size = if value % 5 == 3 {
+            0.0
+        } else {
+            (value as f64 * 1.7).sin() + 0.2
+        };
+        amplitudes.push(Complex64::from_polar(size.abs(), value as f64 * 2.3));
+    }
+    let total: f64 = amplitudes.iter().map(Complex64::norm_sqr).sum();
+    amplitudes
+        .iter()
+        .map(|amplitude| amplitude / total.sqrt())
+        .collect()
+}
+
+#[test]
+fn a_state_is_prepared_with_the_amplitudes_and_the_phases_it_is_given() {
+    let mut states: Vec<Vec<Complex64>> = (1..=7).map(get_uneven_state).collect();
+    states.push(vec![Complex64::ZERO, -Complex64::I]);
+    states.push(vec![
+        -Complex64::ONE,
+        Complex64::ZERO,
+        Complex64::ZERO,
+        Complex64::ZERO,
+    ]);
+
+    for expected in states {
+        let state = get_statevector(&prepare_state(&expected).unwrap()).unwrap();
+
+        for (amplitude, expected) in state.amplitudes().iter().zip(&expected) {
+            assert!(
+                (amplitude - expected).norm() < 1e-12,
+                "{amplitude} not {expected}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_state_with_no_phases_is_prepared_with_no_gate_that_makes_one() {
+    let half = Complex64::from(0.5);
+    let circuit = prepare_state(&[half; 4]).unwrap();
+
+    assert!(!circuit.count_ops().unwrap().contains_key("rz"));
+}
+
+#[test]
+fn what_is_no_state_is_not_prepared() {
+    let nan = Complex64::from(f64::NAN);
+    for amplitudes in [
+        vec![],
+        vec![Complex64::ONE],
+        vec![Complex64::ONE; 2],
+        vec![Complex64::ONE, Complex64::ZERO, Complex64::ZERO],
+        vec![Complex64::ONE, nan],
+    ] {
+        let refusal = prepare_state(&amplitudes).unwrap_err();
+        assert_eq!(refusal.kind, ErrorKind::InvalidInput, "{amplitudes:?}");
+    }
+    let refusal = prepare_state(&vec![Complex64::ZERO; 1 << 17]).unwrap_err();
+    assert_eq!(refusal.kind, ErrorKind::Unsupported);
 }

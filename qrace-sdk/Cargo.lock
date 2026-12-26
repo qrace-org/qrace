@@ -25,6 +25,7 @@ name = "alqontrol-algorithms"
 version = "2026.12.0"
 dependencies = [
  "alqontrol-circuit",
+ "num-complex",
  "rfqontrol-error",
 ]
 
