@@ -13,7 +13,7 @@
     "column": "rfq_last_error_column"
   },
   "error_classes": {
-    "cpp": null,
+    "cpp": "rfqontrol/error.hpp#rfqontrol::detail::LibraryError",
     "csharp": "Rfqontrol.RfqontrolException",
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#LibraryError"

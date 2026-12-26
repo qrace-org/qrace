@@ -22,7 +22,7 @@
 #include <vector>
 
 #include <rfqontrol_twin.h>
-#include "error.hpp"
+#include <rfqontrol/error.hpp>
 
 #include "enums.hpp"
 #include "handles.hpp"
@@ -39,7 +39,7 @@ inline void check(::RfqTwinStatus status) {
         return;
     }
     const std::string message = from_native<std::optional<std::string>>(::rfq_twin_last_error_message()).value_or("");
-    throw Error(
+    throw ::rfqontrol::detail::TwinLibraryError(
         static_cast<std::int32_t>(status),
         message,
         0,

@@ -18,6 +18,7 @@
   - [Python](reference/python.md)
   - [Go](reference/go.md)
   - [JavaScript and TypeScript](reference/javascript.md)
+  - [C++](reference/cpp.md)
   - [C#](reference/csharp.md)
   - [Java](reference/java.md)
   - [C ABI](reference/c-abi.md)

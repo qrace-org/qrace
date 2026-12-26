@@ -21,6 +21,7 @@ long = ["rfq_twin_start"]
 
 # The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
 [errors]
+cpp = "rfqontrol/error.hpp#rfqontrol::detail::TwinLibraryError"
 csharp = "Rfqontrol.RfqontrolException"
 java = "rfqontrol.RfqontrolException"
 javascript = "../../dist/errors.js#TwinLibraryError"

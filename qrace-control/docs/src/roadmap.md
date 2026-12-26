@@ -41,19 +41,21 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 
 ## Wrappers in other languages
 
-The [wrapper generator](reference/bindgen.md) writes the low layer of C#, Java, and JavaScript with TypeScript
-from the C ABI of rfqontrol and of the twin. A low layer is the C ABI in the language, not what a user of the
-language is meant to call. [JavaScript](reference/javascript.md), [C#](reference/csharp.md) and
-[Java](reference/java.md) have a wrapper over it, which compiles a program, runs it on a cluster and starts a twin.
+The [wrapper generator](reference/bindgen.md) writes the low layer of C++, C#, Java, and JavaScript with
+TypeScript from the C ABI of rfqontrol and of the twin. A low layer is the C ABI in the language, not what a user of
+the language is meant to call. [JavaScript](reference/javascript.md), [C++](reference/cpp.md),
+[C#](reference/csharp.md) and [Java](reference/java.md) have a wrapper over it, which compiles a program, runs it on
+a cluster and starts a twin.
 
 - Hide the generated layer of the C# package, and of the Java package where it is not used as a module: every class
   of it is public, though no user is meant to call one.
-- In all three, what the Python wrapper has besides: schedules built in code, sequencers run one by one, SPI racks,
+- In all four, what the Python wrapper has besides: schedules built in code, sequencers run one by one, SPI racks,
   the outputs of a program and the bits of a register joined, a chip made of values, and a twin of
   several clusters.
 - Package each: NuGet, Maven and npm, with the library or the addon built for each system, so that a user
   installs a package and builds nothing. The npm package holds the addons of the system it is built on.
-- Run the tests of the three languages in CI, in the toolchain image. They are run by hand, and on
+- Find the C++ package with CMake, as with pkg-config: the image has no CMake to test it with.
+- Run the tests of the four languages in CI, in the toolchain image. They are run by hand, and on
   linux/arm64 only: the image builds for linux/amd64 too, and no test has run in it there.
 - Run the JavaScript layer on Bun and on Deno, which load Node-API addons. Neither is in the image.
 - A way to ask the loaded library its version, in the generator and the C ABIs together. A low layer has

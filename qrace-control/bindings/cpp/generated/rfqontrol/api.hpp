@@ -22,7 +22,7 @@
 #include <vector>
 
 #include <rfqontrol.h>
-#include "error.hpp"
+#include <rfqontrol/error.hpp>
 
 #include "enums.hpp"
 #include "handles.hpp"
@@ -42,7 +42,7 @@ inline void check(::RfqStatus status) {
         return;
     }
     const std::string message = from_native<std::optional<std::string>>(::rfq_last_error_message()).value_or("");
-    throw Error(
+    throw ::rfqontrol::detail::LibraryError(
         static_cast<std::int32_t>(status),
         message,
         ::rfq_last_error_line(),

@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The generator writes the low layer of C++, as headers for C++17, in `bindings/cpp/generated`: C++ had only the C ABI,
   whose memory a program frees by hand.
+- A package for C++17 or later, in `bindings/cpp`: it compiles a program, runs it on a cluster, reads the results and
+  starts a twin. Before, C++ had only the generated layer, which is the C ABI as it is.
 - A package for JavaScript and TypeScript, in `bindings/javascript`: it compiles a program, runs it on a cluster,
   reads the results and starts a twin. Before, Node had only the generated layer, which is the C ABI as it is.
 - A package for C#, in `bindings/csharp`: it compiles a program, runs it on a cluster, reads the results and starts a

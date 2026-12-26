@@ -270,8 +270,8 @@ using namespace rfqontrol::generated;
 const Schedule schedule = convert_to_schedule(program, nullptr);
 try {
     qasm_parse("qubit q;\n\n  ¤");
-} catch (const Error& error) {
-    std::cout << error.line << ":" << error.column << ": " << error.what() << "\n";
+} catch (const rfqontrol::Error& error) {
+    std::cout << error.line() << ":" << error.column() << ": " << error.what() << "\n";
 }
 ```
 
