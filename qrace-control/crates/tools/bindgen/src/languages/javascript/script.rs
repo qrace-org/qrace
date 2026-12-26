@@ -15,12 +15,11 @@
 //! long. And `index.d.ts`, which says the same to TypeScript.
 
 use super::Context;
-use super::types::get_script_name;
+use super::types::{get_constant_name, get_function_name, get_script_name};
 use super::types::{get_parameter_name, get_script_field, get_script_member_type};
 use crate::abi::{Abi, Function, Parameter, Pass, Returns, Struct, ValueType, is_called_by_users};
 use crate::languages::code::{Code, get_template_body};
-use crate::languages::names::{get_constant_words, get_function_words, get_variant_words};
-use crate::languages::names::{to_camel_case, to_upper_snake_case};
+use crate::languages::names::{get_variant_words, to_upper_snake_case};
 use crate::languages::plan::{Plan, get_plan};
 
 const SCRIPT_RUNTIME: &str = include_str!("runtime.js");
@@ -61,7 +60,7 @@ fn write_runtime(code: &mut Code, context: &Context) {
 
 fn write_constants(code: &mut Code, abi: &Abi, exports: &mut Vec<String>) {
     for constant in &abi.constants {
-        let name = to_upper_snake_case(&get_constant_words(abi, &constant.name));
+        let name = get_constant_name(abi, &constant.name);
         code.line("");
         code.line(&format!("const {name} = {};", constant.value));
         exports.push(name);
@@ -100,7 +99,7 @@ fn write_functions(code: &mut Code, abi: &Abi, exports: &mut Vec<String>) {
         if is_called_by_users(abi, function) {
             code.line("");
             write_function(code, abi, function);
-            exports.push(to_camel_case(&get_function_words(abi, &function.name)));
+            exports.push(get_function_name(abi, &function.name));
         }
     }
 }
@@ -118,7 +117,7 @@ fn write_exports(code: &mut Code, exports: &[String]) {
 /// wraps the handle it gets back.
 fn write_function(code: &mut Code, abi: &Abi, function: &Function) {
     let plan = get_plan(function);
-    let name = to_camel_case(&get_function_words(abi, &function.name));
+    let name = get_function_name(abi, &function.name);
     let parameters: Vec<String> = (plan.inputs.iter())
         .map(|input| get_parameter_name(&input.name))
         .collect();
@@ -196,7 +195,7 @@ fn declare_constants(code: &mut Code, abi: &Abi) {
     code.line("/** The version of the library this was generated from. */");
     code.line("export declare const version: string;");
     for constant in &abi.constants {
-        let name = to_upper_snake_case(&get_constant_words(abi, &constant.name));
+        let name = get_constant_name(abi, &constant.name);
         code.line("");
         write_docs(code, &constant.docs);
         code.line(&format!("export declare const {name}: {};", constant.value));
@@ -293,7 +292,7 @@ fn write_interface(code: &mut Code, item: &Struct) {
 
 fn write_declaration(code: &mut Code, abi: &Abi, function: &Function) {
     let plan = get_plan(function);
-    let name = to_camel_case(&get_function_words(abi, &function.name));
+    let name = get_function_name(abi, &function.name);
     let parameters: Vec<String> = (plan.inputs.iter())
         .map(|input| {
             let script_type = get_script_member_type(&input.value, &input.pass);

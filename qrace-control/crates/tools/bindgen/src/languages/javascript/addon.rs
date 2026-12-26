@@ -15,8 +15,8 @@
 //! the ABI, which runs off the event loop if it may take long.
 
 use super::Context;
-use super::types::to_native;
 use super::types::{READ_SAFETY, from_native, get_addon_member_type, get_addon_type};
+use super::types::{get_addon_name, to_native};
 use super::types::{get_c_member_type, get_c_type, get_c_zero, get_script_name, get_values_name};
 use crate::abi::is_called_by_users;
 use crate::abi::{Abi, Field, Function, Parameter, Pass, Returns, Struct, ValueType};
@@ -453,14 +453,14 @@ fn write_exported_function(code: &mut Code, function: &Function, plan: &Plan, re
     let mut parameters = Vec::new();
     let mut arguments = Vec::new();
     for input in &plan.inputs {
-        let input_name = &input.name;
+        let input_name = get_addon_name(&input.name);
         if is_handle(input) {
             parameters.push(format!("{input_name}: Option<&NativeHandle>"));
         } else {
             let addon_type = get_addon_member_type(&input.value, &input.pass);
             parameters.push(format!("{input_name}: {addon_type}"));
         }
-        arguments.push(input_name.clone());
+        arguments.push(input_name);
     }
     if has_handles(plan) {
         // Whether the call waits for a handle another call is using: a long one does.
@@ -480,7 +480,8 @@ fn write_exported_function(code: &mut Code, function: &Function, plan: &Plan, re
     ));
     for input in &plan.inputs {
         if is_handle(input) {
-            code.line(&format!("let {} = share({});", input.name, input.name));
+            let handle = get_addon_name(&input.name);
+            code.line(&format!("let {handle} = share({handle});"));
         }
     }
     let call = format!("call_{name}({})", arguments.join(", "));
@@ -505,7 +506,7 @@ fn write_calling_function(
     let mut parameters = Vec::new();
     let mut is_arena_used = false;
     for input in &plan.inputs {
-        let input_name = &input.name;
+        let input_name = get_addon_name(&input.name);
         if is_handle(input) {
             parameters.push(format!("{input_name}: Option<Arc<Handle>>"));
         } else {
@@ -560,7 +561,10 @@ fn write_holds(code: &mut Code, handles: &[&Parameter]) {
     let mut given = Vec::new();
     for handle in handles {
         if let ValueType::Handle(type_name) = &handle.value {
-            given.push(format!("(&{}, \"{type_name}\")", handle.name));
+            given.push(format!(
+                "(&{}, \"{type_name}\")",
+                get_addon_name(&handle.name)
+            ));
         }
     }
     code.line(&format!(
@@ -612,22 +616,23 @@ fn get_return_type(function: &Function, result_name: &str, plan: &Plan) -> Strin
 /// it: what C reads of an argument, or the place a result is written to.
 fn write_argument_setup(code: &mut Code, function: &Function, parameter: &Parameter) -> Result<()> {
     let name = &parameter.name;
+    let given = &get_addon_name(name);
     let local = format!("{name}_native");
     let c_type = get_c_type(&parameter.value);
     match (&parameter.pass, &parameter.value) {
         (Pass::Value, ValueType::Handle(_)) => {
-            code.line(&format!("let {local} = holds.get_pointer(&{name});"));
+            code.line(&format!("let {local} = holds.get_pointer(&{given});"));
         }
         (Pass::Value, value) => {
-            let native = to_native(value, name, false, name)?;
+            let native = to_native(value, given, false, name)?;
             code.line(&format!("let {local} = {native};"));
         }
-        (Pass::Optional, value) => write_optional_to_native(code, value, name, &local, name)?,
-        (Pass::Array { .. }, value) => write_array_to_native(code, value, name, &local, name)?,
+        (Pass::Optional, value) => write_optional_to_native(code, value, given, &local, name)?,
+        (Pass::Array { .. }, value) => write_array_to_native(code, value, given, &local, name)?,
         (Pass::Length, _) => {
             let arrays = get_arrays_counted_by(function, name);
             let lengths: Vec<String> = (arrays.iter())
-                .map(|array| format!("{array}.len()"))
+                .map(|array| format!("{}.len()", get_addon_name(array)))
                 .collect();
             code.line(&format!(
                 "let {local} = get_length(\"{name}\", &[{}])?;",

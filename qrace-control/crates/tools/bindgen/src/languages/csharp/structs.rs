@@ -15,7 +15,7 @@
 
 use super::arrays::{write_array_from_native, write_array_to_native, write_loop};
 use super::types::{from_native, get_managed_member_type, get_managed_type, get_native_local_name};
-use super::types::{get_property_name, to_native};
+use super::types::{get_native_field_name, get_property_name, to_native};
 use super::{Context, start_file, write_docs};
 use crate::abi::{Field, Pass, Struct, ValueType};
 use crate::error::Result;
@@ -81,7 +81,7 @@ fn write_to_native(code: &mut Code, item: &Struct) -> Result<()> {
 
 fn write_field_to_native(code: &mut Code, item: &Struct, field: &Field) -> Result<()> {
     let property = get_property_name(&field.name);
-    let target = format!("native.{}", field.name);
+    let target = format!("native.{}", get_native_field_name(&field.name));
     let local = get_native_local_name(&field.name);
     match &field.pass {
         Pass::Value => {
@@ -159,7 +159,7 @@ fn write_from_native(code: &mut Code, item: &Struct) -> Result<()> {
 
 /// Reads a field of the local `native` into a new local `read`.
 fn write_field_from_native(code: &mut Code, field: &Field, read: &str) -> Result<()> {
-    let source = format!("native.{}", field.name);
+    let source = format!("native.{}", get_native_field_name(&field.name));
     match &field.pass {
         Pass::Value => {
             code.line(&format!(
@@ -175,12 +175,15 @@ fn write_field_from_native(code: &mut Code, field: &Field, read: &str) -> Result
             ));
         }
         Pass::Array { length } => {
-            let count = format!("native.{length}");
+            let count = format!("native.{}", get_native_field_name(length));
             write_array_from_native(code, &field.value, &source, &count, read)?;
         }
         Pass::FixedArray { size, length } => {
             let count = match length {
-                Some(length) => format!("(int)Math.Min(native.{length}, {size})"),
+                Some(length) => {
+                    let length = get_native_field_name(length);
+                    format!("(int)Math.Min(native.{length}, {size})")
+                }
                 None => size.to_string(),
             };
             let first = format!("{read}First");

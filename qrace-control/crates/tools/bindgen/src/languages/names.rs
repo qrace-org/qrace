@@ -50,6 +50,15 @@ pub fn to_upper_snake_case(words: &[String]) -> String {
     upper.join("_")
 }
 
+/// The name, or the name with a `_` after it if one of the lists has it: a word the language
+/// keeps for itself, or a name the generated code uses where this one goes.
+pub fn escape_name(name: String, taken: &[&[&str]]) -> String {
+    if taken.iter().any(|names| names.contains(&name.as_str())) {
+        return format!("{name}_");
+    }
+    name
+}
+
 /// Fails if a type the layer adds of its own has the name of a type of the ABI.
 pub fn check_own_names(abi: &Abi, own_names: &[String]) -> Result<()> {
     let handles = abi.handles.iter().map(|handle| &handle.name);

@@ -15,14 +15,14 @@
 //! failed, and returns what the function gives.
 
 use super::arrays::{write_array_from_native, write_array_to_native};
-use super::types::{from_native, get_alignment, get_local_name, get_managed_member_type};
+use super::types::{from_native, get_alignment, get_constant_name, get_function_name};
+use super::types::{get_local_name, get_managed_member_type};
 use super::types::{get_native_local_name, get_size, read_value, to_native, write_value};
 use super::{Context, start_file, write_docs};
 use crate::abi::{Function, Parameter, Pass, Returns, ValueType, is_called_by_users};
 use crate::error::Result;
 use crate::languages::code::Code;
-use crate::languages::names::{check_own_names, get_constant_words, get_function_words};
-use crate::languages::names::{to_camel_case, to_pascal_case, to_upper_snake_case};
+use crate::languages::names::{check_own_names, get_function_words, to_pascal_case};
 use crate::languages::plan::{Plan, get_arrays_counted_by, get_handles_taken, get_plan};
 
 /// The file of the class that has a static method for each function of the ABI.
@@ -41,21 +41,16 @@ pub fn write_functions(context: &Context) -> Result<String> {
         if !is_called_by_users(abi, function) {
             continue;
         }
+        let name = get_function_name(abi, &function.name);
         let words = get_function_words(abi, &function.name);
         let result_name = format!("{}Result", to_pascal_case(&words));
         let plan = get_plan(function);
         code.line("");
         if plan.results.len() > 1 {
             check_own_names(abi, std::slice::from_ref(&result_name))?;
-            write_result_record(&mut code, &to_camel_case(&words), &result_name, &plan);
+            write_result_record(&mut code, &name, &result_name, &plan);
         }
-        write_function(
-            &mut code,
-            function,
-            &to_camel_case(&words),
-            &result_name,
-            &plan,
-        )?;
+        write_function(&mut code, function, &name, &result_name, &plan)?;
     }
     write_check(&mut code, context);
     write_take_text(&mut code, context);
@@ -73,7 +68,7 @@ fn write_constants(code: &mut Code, context: &Context) {
     code.line("");
     for constant in &abi.constants {
         write_docs(code, &constant.docs);
-        let name = to_upper_snake_case(&get_constant_words(abi, &constant.name));
+        let name = get_constant_name(abi, &constant.name);
         code.line(&format!(
             "public static final int {name} = {};",
             constant.value

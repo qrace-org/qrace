@@ -15,10 +15,49 @@
 
 use crate::abi::{Abi, Pass, ValueType};
 use crate::error::{Error, Result};
+use crate::languages::names::{escape_name, get_constant_words, get_function_words};
 use crate::languages::names::{split_words, to_camel_case, to_upper_snake_case};
 
-/// The words JavaScript keeps for itself in a module, any of which a parameter of the ABI
-/// may be named.
+/// What `index.js` has at its top and uses from there: no function of the ABI may take its
+/// place.
+const MODULE_NAMES: [&str; 10] = [
+    "addon",
+    "convert",
+    "exports",
+    "join",
+    "loadAddon",
+    "module",
+    "process",
+    "require",
+    "undefined",
+    "unwrap",
+];
+const MODULE_CONSTANTS: [&str; 3] = ["ERROR_MARK", "JSON", "NATIVE"];
+/// What a function of `index.js` uses, which no parameter of its own may hide.
+const FUNCTION_NAMES: [&str; 3] = ["addon", "convert", "unwrap"];
+/// The locals of a function of the addon, and the functions it calls.
+const ADDON_NAMES: [&str; 19] = [
+    "arena",
+    "check",
+    "check_enum",
+    "from_usize",
+    "get_length",
+    "holds",
+    "is_waiting",
+    "make_handle",
+    "read_array",
+    "read_text",
+    "share",
+    "take_text",
+    "to_i32",
+    "to_i64",
+    "to_u16",
+    "to_u32",
+    "to_u64",
+    "to_u8",
+    "to_usize",
+];
+/// The words JavaScript keeps for itself in a module, any of which a name of the ABI may be.
 const KEYWORDS: [&str; 48] = [
     "arguments",
     "await",
@@ -282,13 +321,27 @@ pub fn get_script_name(name: &str) -> String {
     to_camel_case(&split_words(name))
 }
 
-/// The name of a parameter of a function, which no word of JavaScript's may be.
+/// The name of a parameter of a function: `new_` for `new`.
 pub fn get_parameter_name(name: &str) -> String {
-    let script_name = get_script_name(name);
-    if KEYWORDS.contains(&script_name.as_str()) {
-        return format!("{script_name}_");
-    }
-    script_name
+    escape_name(get_script_name(name), &[&KEYWORDS, &FUNCTION_NAMES])
+}
+
+/// The name of a function of `index.js`: `getLine` for `abc_get_line`, and `delete_` for
+/// `abc_delete`.
+pub fn get_function_name(abi: &Abi, name: &str) -> String {
+    let function_name = to_camel_case(&get_function_words(abi, name));
+    escape_name(function_name, &[&KEYWORDS, &MODULE_NAMES])
+}
+
+/// The name of a constant: `MAX_TAGS` for `ABC_MAX_TAGS`.
+pub fn get_constant_name(abi: &Abi, name: &str) -> String {
+    let constant_name = to_upper_snake_case(&get_constant_words(abi, name));
+    escape_name(constant_name, &[&MODULE_CONSTANTS])
+}
+
+/// The name of a parameter in the Rust of the addon: C's own, or `arena_` for `arena`.
+pub fn get_addon_name(name: &str) -> String {
+    escape_name(name.to_owned(), &[&ADDON_NAMES])
 }
 
 fn get_unwritten_error(value: &ValueType) -> Error {

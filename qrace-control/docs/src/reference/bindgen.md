@@ -224,7 +224,9 @@ Every language keeps the same rules:
 Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in
 Java and `qasmParse` in JavaScript; `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C# and
 `RfqStatus.INVALID_INPUT` in the others. The variants of an enum lose the words they all start
-with.
+with. A name that the language keeps for itself, or that the layer has for something of its own,
+has a `_` after it: `abc_new` is `new_` in Java and JavaScript. A parameter in C# has C#'s own mark
+instead, `@operator`.
 
 ### C\#
 

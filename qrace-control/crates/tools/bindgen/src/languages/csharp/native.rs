@@ -12,7 +12,7 @@
 
 //! `Native.cs`: the functions and structs as C declares them.
 
-use super::types::{get_native_member_type, get_native_type};
+use super::types::{get_native_field_name, get_native_member_type, get_native_type};
 use super::{Context, start_file};
 use crate::abi::{Pass, Returns, Struct};
 use crate::languages::code::Code;
@@ -68,7 +68,10 @@ fn write_native_struct(code: &mut Code, item: &Struct) {
                     code.line(&format!("public {native} {}_{index};", field.name));
                 }
             }
-            _ => code.line(&format!("public {native} {};", field.name)),
+            _ => {
+                let name = get_native_field_name(&field.name);
+                code.line(&format!("public {native} {name};"));
+            }
         }
     }
     code.close("}");

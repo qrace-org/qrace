@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 use super::generate;
+use super::types::{get_addon_name, get_constant_name, get_function_name, get_parameter_name};
 use crate::abi::Abi;
 use crate::languages::tests::get_small_abi;
 
@@ -167,4 +168,18 @@ fn a_type_with_the_name_of_one_the_layer_adds_is_refused() {
         "{}",
         error.message
     );
+}
+
+#[test]
+fn a_name_that_is_taken_is_escaped() {
+    let abi = get_small_abi();
+
+    assert_eq!(get_function_name(&abi, "abc_new"), "new_");
+    assert_eq!(get_function_name(&abi, "abc_delete"), "delete_");
+    assert_eq!(get_function_name(&abi, "abc_addon"), "addon_");
+    assert_eq!(get_function_name(&abi, "abc_convert"), "convert_");
+    assert_eq!(get_function_name(&abi, "abc_unwrap"), "unwrap_");
+    assert_eq!(get_constant_name(&abi, "ABC_NATIVE"), "NATIVE_");
+    assert_eq!(get_parameter_name("unwrap"), "unwrap_");
+    assert_eq!(get_addon_name("arena"), "arena_");
 }

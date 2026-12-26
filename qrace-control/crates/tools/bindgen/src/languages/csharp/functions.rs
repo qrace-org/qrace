@@ -15,13 +15,14 @@
 
 use super::arrays::{write_array_from_native, write_array_to_native};
 use super::types::{from_native, get_local_name, get_managed_member_type, get_native_local_name};
-use super::types::{get_native_type, get_property_name, to_native};
+use super::types::{
+    get_constant_name, get_function_name, get_native_type, get_property_name, to_native,
+};
 use super::{Context, start_file, write_docs};
 use crate::abi::{Function, Parameter, Pass, Returns, ValueType, is_called_by_users};
 use crate::error::Result;
 use crate::languages::code::Code;
-use crate::languages::names::to_pascal_case;
-use crate::languages::names::{check_own_names, get_constant_words, get_function_words};
+use crate::languages::names::check_own_names;
 use crate::languages::plan::{Plan, get_arrays_counted_by, get_handles_taken, get_plan};
 
 /// The file of the static class that has a method for each function of the ABI.
@@ -43,7 +44,7 @@ pub fn write_functions(context: &Context) -> Result<String> {
         if !is_called_by_users(abi, function) {
             continue;
         }
-        let name = to_pascal_case(&get_function_words(abi, &function.name));
+        let name = get_function_name(abi, &function.name);
         let plan = get_plan(function);
         let result_name = format!("{}{name}Result", context.prefix);
         if plan.results.len() > 1 {
@@ -72,7 +73,7 @@ fn write_constants(code: &mut Code, context: &Context) {
     code.line("");
     for constant in &abi.constants {
         write_docs(code, &constant.docs);
-        let name = to_pascal_case(&get_constant_words(abi, &constant.name));
+        let name = get_constant_name(abi, &constant.name);
         code.line(&format!("public const int {name} = {};", constant.value));
         code.line("");
     }

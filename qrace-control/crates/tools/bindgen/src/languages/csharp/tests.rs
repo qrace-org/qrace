@@ -11,6 +11,8 @@
 // that they have been altered from the originals.
 
 use super::generate;
+use super::types::{get_constant_name, get_function_name, get_local_name};
+use super::types::{get_native_field_name, get_property_name};
 use crate::abi::Abi;
 use crate::languages::tests::get_small_abi;
 
@@ -137,4 +139,18 @@ fn a_type_with_the_name_of_one_the_layer_adds_is_refused() {
         "{}",
         error.message
     );
+}
+
+#[test]
+fn a_name_that_is_taken_is_escaped() {
+    let abi = get_small_abi();
+
+    assert_eq!(get_function_name(&abi, "abc_new"), "New");
+    assert_eq!(get_function_name(&abi, "abc_check"), "Check_");
+    assert_eq!(get_function_name(&abi, "abc_to_string"), "ToString_");
+    assert_eq!(get_constant_name(&abi, "ABC_VERSION"), "Version_");
+    assert_eq!(get_property_name("clone"), "Clone_");
+    assert_eq!(get_local_name("arena"), "arena_");
+    assert_eq!(get_local_name("event"), "@event");
+    assert_eq!(get_native_field_name("event"), "@event");
 }

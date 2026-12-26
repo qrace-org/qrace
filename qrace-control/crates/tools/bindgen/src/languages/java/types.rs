@@ -13,15 +13,14 @@
 //! The Java type of each value of the ABI, where C reads it and where a user does, and the
 //! code that reads and writes one in memory.
 
-use crate::abi::{Pass, ValueType};
+use crate::abi::{Abi, Pass, ValueType};
 use crate::error::{Error, Result};
-use crate::languages::names::{split_words, to_camel_case};
+use crate::languages::names::{escape_name, get_constant_words, get_function_words};
+use crate::languages::names::{split_words, to_camel_case, to_upper_snake_case};
 
-/// The words Java keeps for itself, and the locals the generated code has, any of which a
-/// parameter of the ABI may be named.
-const TAKEN_NAMES: [&str; 56] = [
+/// The words Java keeps for itself, any of which a name of the ABI may be.
+const KEYWORDS: [&str; 53] = [
     "abstract",
-    "arena",
     "assert",
     "boolean",
     "break",
@@ -44,7 +43,6 @@ const TAKEN_NAMES: [&str; 56] = [
     "float",
     "for",
     "goto",
-    "i",
     "if",
     "implements",
     "import",
@@ -72,11 +70,36 @@ const TAKEN_NAMES: [&str; 56] = [
     "transient",
     "true",
     "try",
-    "uses",
     "void",
     "volatile",
     "while",
 ];
+/// The methods every class of Java has, which a static method or a field of a record may not
+/// be named as.
+const OBJECT_METHODS: [&str; 8] = [
+    "clone",
+    "finalize",
+    "getClass",
+    "hashCode",
+    "notify",
+    "notifyAll",
+    "toString",
+    "wait",
+];
+/// What the class of the functions has of its own.
+const API_METHODS: [&str; 2] = ["check", "takeText"];
+const API_CONSTANTS: [&str; 8] = [
+    "ADDRESS",
+    "JAVA_BOOLEAN",
+    "JAVA_BYTE",
+    "JAVA_DOUBLE",
+    "JAVA_INT",
+    "JAVA_LONG",
+    "JAVA_SHORT",
+    "VERSION",
+];
+/// The locals of a generated method.
+const LOCALS: [&str; 4] = ["arena", "error", "i", "uses"];
 
 /// The type a value has where it is passed to C by value, or returned by it.
 pub fn get_native_type(value: &ValueType) -> &'static str {
@@ -207,14 +230,23 @@ pub fn read_value(value: &ValueType, memory: &str, offset: &str) -> Result<Strin
     from_native(value, &format!("{memory}.get({layout}, {offset})"))
 }
 
+/// The name of a function: `getLine` for `abc_get_line`, and `new_` for `abc_new`.
+pub fn get_function_name(abi: &Abi, name: &str) -> String {
+    let function_name = to_camel_case(&get_function_words(abi, name));
+    escape_name(function_name, &[&KEYWORDS, &OBJECT_METHODS, &API_METHODS])
+}
+
+/// The name of a constant: `MAX_TAGS` for `ABC_MAX_TAGS`.
+pub fn get_constant_name(abi: &Abi, name: &str) -> String {
+    let constant_name = to_upper_snake_case(&get_constant_words(abi, name));
+    escape_name(constant_name, &[&API_CONSTANTS])
+}
+
 /// The name of a parameter, a field of a record or a local: `relTime` for `rel_time`, and
 /// `default_` for `default`.
 pub fn get_local_name(name: &str) -> String {
     let local = to_camel_case(&split_words(name));
-    if TAKEN_NAMES.contains(&local.as_str()) {
-        return format!("{local}_");
-    }
-    local
+    escape_name(local, &[&KEYWORDS, &OBJECT_METHODS, &LOCALS])
 }
 
 /// The name of the local that holds what C reads or writes for a parameter or a field.

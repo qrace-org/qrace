@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 use super::generate;
+use super::types::{get_constant_name, get_function_name, get_local_name};
 use crate::abi::Abi;
 use crate::languages::tests::get_small_abi;
 
@@ -178,4 +179,16 @@ fn a_type_with_the_name_of_one_the_layer_adds_is_refused() {
         "{}",
         error.message
     );
+}
+
+#[test]
+fn a_name_that_is_taken_is_escaped() {
+    let abi = get_small_abi();
+
+    assert_eq!(get_function_name(&abi, "abc_new"), "new_");
+    assert_eq!(get_function_name(&abi, "abc_check"), "check_");
+    assert_eq!(get_function_name(&abi, "abc_wait"), "wait_");
+    assert_eq!(get_constant_name(&abi, "ABC_VERSION"), "VERSION_");
+    assert_eq!(get_local_name("error"), "error_");
+    assert_eq!(get_local_name("hash_code"), "hashCode_");
 }
