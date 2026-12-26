@@ -285,6 +285,44 @@ uint32_t alq_last_error_line(void);
 // characters, or 0 as alq_last_error_line is.
 uint32_t alq_last_error_column(void);
 
+// Writes to *count how many parameters the circuit has: the inputs of its program that are
+// yet to be given a value, as input float theta;.
+//
+// circuit must be a handle of a circuit, and count must point to memory a size_t can be
+// written to.
+AlqStatus alq_quantum_circuit_get_parameter_count(const struct AlqQuantumCircuit *circuit,
+                                                  size_t *count);
+
+// Writes to *name the name of the parameter at index, from 0. The parameters are in the
+// order the program declares them.
+//
+// The name is zero-terminated text the circuit owns: do not free it. It is valid until the
+// circuit is freed.
+//
+// circuit must be a handle of a circuit, and name must point to memory a pointer can be
+// written to.
+AlqStatus alq_quantum_circuit_get_parameter(const struct AlqQuantumCircuit *circuit,
+                                            size_t index,
+                                            const char **name);
+
+// Makes the circuit with parameters given values: values[i] is for the parameter
+// names[i]. The parameters it is not given stay parameters, and circuit is not changed.
+//
+// An integer is given as a whole number, and a bool or a bit as 0 or 1. On success
+// *assigned is a handle to free with alq_quantum_circuit_free; on failure it is null. A
+// name that is no parameter of the circuit is ALQ_INVALID_INPUT, and so are names and values
+// that are not as many.
+//
+// circuit must be a handle of a circuit, names must point to name_count pointers to
+// zero-terminated text, values to value_count doubles, and assigned to memory a pointer
+// can be written to.
+AlqStatus alq_quantum_circuit_assign_parameters(const struct AlqQuantumCircuit *circuit,
+                                                const char *const *names,
+                                                size_t name_count,
+                                                const double *values,
+                                                size_t value_count,
+                                                struct AlqQuantumCircuit **assigned);
+
 // Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks
 // indented by four spaces. Comments are not kept. An OpenQASM 2 program is written as
 // OpenQASM 3.

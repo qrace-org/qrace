@@ -104,7 +104,10 @@ reads both libraries.
 - **On a failure, a handle or a `char **` output is set to null**, so there is nothing to free. An output that
   is a number or a struct, such as a `size_t` or an `AlqRegister`, is left as it was.
 - **An array comes with its count**: `qubits` with `qubit_count`, and `amplitudes` with `amplitude_count`. An
-  array of none may be null.
+  array of none may be null. Two arrays that go together, as `names` and `values`, each have a count, and the
+  counts must be equal.
+- **A `const char **` output is text the library keeps**, as the name of a parameter is the circuit's: do not
+  free it. It is valid until its handle is freed, and is left as it was on a failure.
 - **A struct points into its handle.** The name of an `AlqRegister` is the circuit's, the key of an `AlqCount`
   the counts', and the amplitudes the state's: each is valid until its handle is freed.
 - **Null is an error, not a crash**, and so is text that is not UTF-8: both give `ALQ_INVALID_INPUT`. Text ends
@@ -130,6 +133,8 @@ reads both libraries.
 | `alq_quantum_circuit_num_qubits(circuit, &num_qubits)`, `alq_quantum_circuit_num_clbits(circuit, &num_clbits)` | How many qubits, and bits, the circuit has. |
 | `alq_quantum_circuit_get_qreg_count(circuit, &count)`, `alq_quantum_circuit_get_qreg(circuit, index, &qreg)` | The quantum registers, in the order of their qubits, as `AlqRegister`s: a `name`, a `size`, and `is_indexed`, which is false for one declared without a size, as `qubit q;`. |
 | `alq_quantum_circuit_get_creg_count(circuit, &count)`, `alq_quantum_circuit_get_creg(circuit, index, &creg)` | The classical registers, in the order of their bits. |
+| `alq_quantum_circuit_get_parameter_count(circuit, &count)`, `alq_quantum_circuit_get_parameter(circuit, index, &name)` | The [parameters](./circuit.md#parameters) of the circuit, the inputs of its program that have no value yet, by name, in the order they are declared. |
+| `alq_quantum_circuit_assign_parameters(circuit, names, name_count, values, value_count, &assigned)` | A new circuit with these parameters given values, `values[i]` for `names[i]`. The others stay parameters. |
 | `alq_quantum_circuit_to_qasm(circuit, &qasm)` | The circuit as the text of an OpenQASM 3 program. |
 | `alq_quantum_circuit_free(circuit)` | Frees a circuit. |
 | `alq_draw(circuit, options, &drawing)` | The circuit [drawn](./drawing.md) as text for a terminal. `options` may be null. |

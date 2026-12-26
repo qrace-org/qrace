@@ -59,6 +59,11 @@ fn a_circuit_is_read_from_a_file_and_the_files_it_includes() {
 }
 
 #[test]
+fn the_parameters_of_a_circuit_are_read_and_given_values() {
+    run_program("parameters");
+}
+
+#[test]
 fn a_circuit_is_drawn_folded_or_not() {
     run_program("draw");
 }

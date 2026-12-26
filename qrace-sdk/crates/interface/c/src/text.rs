@@ -18,6 +18,7 @@ use std::ptr;
 
 use alqontrol::Result;
 
+use crate::arrays::get_array;
 use crate::error::{AlqStatus, get_internal_error, get_invalid, get_null_error, run};
 
 const ZERO_BYTE_MESSAGE: &str = "a text the library made holds a zero byte";
@@ -54,6 +55,28 @@ pub(crate) unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a
         Ok(text) => Ok(text),
         Err(_) => Err(get_invalid(format!("'{name}' is not UTF-8 text"))),
     }
+}
+
+/// Borrows each text of an array the caller passed in. A text that is refused is named by its
+/// place: `names[1]`.
+///
+/// # Safety
+///
+/// `texts` must be null or point to `count` pointers, each null or to zero-terminated text
+/// that outlives `'a`.
+pub(crate) unsafe fn get_texts<'a>(
+    texts: *const *const c_char,
+    count: usize,
+    name: &str,
+) -> Result<Vec<&'a str>> {
+    // SAFETY: as the caller guarantees.
+    let pointers = unsafe { get_array(texts, count, name) }?;
+    let mut borrowed = Vec::with_capacity(pointers.len());
+    for (index, pointer) in pointers.iter().enumerate() {
+        // SAFETY: as the caller guarantees of each pointer.
+        borrowed.push(unsafe { get_text(*pointer, &format!("{name}[{index}]")) }?);
+    }
+    Ok(borrowed)
 }
 
 /// Makes text and gives it to the caller through `*output`, to free with `alq_free_string`.

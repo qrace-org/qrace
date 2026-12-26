@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_quantum_circuit_get_parameter_count` and `_get_parameter` name the parameters of a
+  circuit, and `alq_quantum_circuit_assign_parameters` gives a circuit with values for them. A program with an
+  `input` could be read from C and not run before.
 - `alqontrol-ffi`: `alq_convert_qasm2` writes an OpenQASM 2 program as OpenQASM 3. A C caller could read such
   a program as a circuit, and not get its text converted, before.
 - `alqontrol-ffi`: `alq_quantum_circuit_from_qasm_file` reads the circuit of a program in a file, with the

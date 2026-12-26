@@ -70,6 +70,7 @@ fn use_the_library() {
     convert_a_program();
     use_a_circuit();
     read_a_circuit_from_a_file();
+    assign_the_parameters_of_a_circuit();
     draw_a_circuit();
     simulate_a_circuit();
     read_the_state_of_a_circuit();
@@ -160,6 +161,43 @@ fn read_a_circuit_from_a_file() {
             alq_quantum_circuit_from_qasm_file(missing_path.as_ptr(), &mut circuit),
             AlqStatus::ALQ_INVALID_INPUT
         );
+    }
+}
+
+fn assign_the_parameters_of_a_circuit() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut assigned: *mut AlqQuantumCircuit = ptr::null_mut();
+    let names = [c"theta".as_ptr()];
+    let unknown_names = [c"phi".as_ptr()];
+    let values = [0.5];
+    // SAFETY: each text is zero-terminated, each array has the length it is passed with, each
+    // output can be written to, and each handle is freed once.
+    unsafe {
+        alq_quantum_circuit_from_qasm(c"input float theta; qubit q;".as_ptr(), &mut circuit);
+        assert_eq!(
+            alq_quantum_circuit_assign_parameters(
+                circuit,
+                names.as_ptr(),
+                1,
+                values.as_ptr(),
+                1,
+                &mut assigned
+            ),
+            AlqStatus::ALQ_OK
+        );
+        alq_quantum_circuit_free(assigned);
+        assert_eq!(
+            alq_quantum_circuit_assign_parameters(
+                circuit,
+                unknown_names.as_ptr(),
+                1,
+                values.as_ptr(),
+                1,
+                &mut assigned
+            ),
+            AlqStatus::ALQ_INVALID_INPUT
+        );
+        alq_quantum_circuit_free(circuit);
     }
 }
 

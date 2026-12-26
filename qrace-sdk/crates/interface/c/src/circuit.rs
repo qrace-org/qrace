@@ -31,6 +31,9 @@ pub struct AlqQuantumCircuit {
     /// The names of the registers as C reads text, which an `AlqRegister` points to.
     pub(crate) qreg_names: Vec<CString>,
     pub(crate) creg_names: Vec<CString>,
+    /// The names of the parameters, which a caller is given as they are here. A circuit that
+    /// is added to is given no parameter, so they are those it was made with.
+    pub(crate) parameter_names: Vec<CString>,
 }
 
 /// Makes a circuit of `num_qubits` qubits in a register `q` and `num_clbits` bits in a register
@@ -314,11 +317,16 @@ pub unsafe extern "C" fn alq_quantum_circuit_free(circuit: *mut AlqQuantumCircui
 }
 
 impl AlqQuantumCircuit {
-    fn new(circuit: QuantumCircuit) -> Result<Self> {
+    pub(crate) fn new(circuit: QuantumCircuit) -> Result<Self> {
+        let mut parameter_names = Vec::new();
+        for name in circuit.parameters() {
+            parameter_names.push(get_c_string(&name)?);
+        }
         let mut handle = Self {
             circuit,
             qreg_names: Vec::new(),
             creg_names: Vec::new(),
+            parameter_names,
         };
         handle.name_new_registers()?;
         Ok(handle)

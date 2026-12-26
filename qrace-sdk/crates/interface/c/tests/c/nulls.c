@@ -63,6 +63,8 @@ static void a_null_circuit_is_refused_by_every_function(void) {
     size_t number = 0;
     AlqRegister reg;
     char *qasm = NULL;
+    const char *name = NULL;
+    AlqQuantumCircuit *made = NULL;
 
     CHECK(is_refused_as_null(alq_quantum_circuit_add_quantum_register(NULL, 1, "a"), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_add_classical_register(NULL, 1, "a"), "circuit"));
@@ -78,6 +80,10 @@ static void a_null_circuit_is_refused_by_every_function(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_get_creg_count(NULL, &number), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_get_creg(NULL, 0, &reg), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_to_qasm(NULL, &qasm), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_parameter_count(NULL, &number), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_parameter(NULL, 0, &name), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_assign_parameters(NULL, NULL, 0, NULL, 0, &made),
+                             "circuit"));
     alq_quantum_circuit_free(NULL);
 }
 
@@ -113,6 +119,33 @@ static void what_is_read_of_a_circuit_is_not_written_to_null(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_get_creg_count(circuit, NULL), "count"));
     CHECK(is_refused_as_null(alq_quantum_circuit_get_creg(circuit, 0, NULL), "creg"));
     CHECK(is_refused_as_null(alq_quantum_circuit_to_qasm(circuit, NULL), "qasm"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_parameter_count(circuit, NULL), "count"));
+    alq_quantum_circuit_free(circuit);
+}
+
+static void parameters_are_not_read_into_null_or_named_by_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    AlqQuantumCircuit *assigned = NULL;
+    CHECK(alq_quantum_circuit_from_qasm("input float theta; qubit q;", &circuit) == ALQ_OK);
+    const char *no_name[] = {NULL};
+    const char *not_utf8[] = {"theta", NOT_UTF8};
+    const char *names[] = {"theta"};
+    double values[] = {0.5, 0.5};
+
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_parameter(circuit, 0, NULL), "name"));
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_assign_parameters(circuit, NULL, 1, values, 1, &assigned), "names"));
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_assign_parameters(circuit, no_name, 1, values, 1, &assigned),
+        "names[0]"));
+    CHECK(is_refused_as_not_utf8(
+        alq_quantum_circuit_assign_parameters(circuit, not_utf8, 2, values, 2, &assigned),
+        "names[1]"));
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_assign_parameters(circuit, names, 1, NULL, 1, &assigned), "values"));
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_assign_parameters(circuit, names, 1, values, 1, NULL), "assigned"));
+    CHECK(assigned == NULL);
     alq_quantum_circuit_free(circuit);
 }
 
@@ -212,6 +245,7 @@ int main(void) {
     a_null_circuit_is_refused_by_every_function();
     what_is_added_to_a_circuit_is_not_null_or_what_is_not_utf8();
     what_is_read_of_a_circuit_is_not_written_to_null();
+    parameters_are_not_read_into_null_or_named_by_null();
     a_drawing_is_not_made_of_null_or_into_null();
     a_simulation_is_not_run_on_null_or_into_null();
     a_result_is_not_read_from_null_or_into_null();
