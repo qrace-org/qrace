@@ -124,6 +124,45 @@ console.log(state.expectationValue(observable));
 | `state.probabilitiesDict()` | A `Map` of the values that can be measured, for 20 qubits at most |
 | `state.expectationValue(observable)`, `getExpectationValueOfCounts(counts, observable)` | What an observable is expected to measure |
 
+## Ready-made circuits
+
+[Ready-made circuits](algorithms.md) says what each is for. In JavaScript each is a function that gives a
+`QuantumCircuit`:
+
+```js
+import {
+  getStatevector,
+  groverOperator,
+  groverOracle,
+  optimalNumIterations,
+  QuantumCircuit,
+} from '@placeholder/alqontrol';
+
+const step = groverOperator(groverOracle(['10110']));
+const numSteps = optimalNumIterations(1, 5); // 1 value marked, of the 32 of 5 qubits
+
+const start = new QuantumCircuit(5);
+for (let qubit = 0; qubit < 5; qubit++) {
+  start.h(qubit);
+}
+const state = await getStatevector(start.compose(step.power(numSteps)));
+console.log(state.probabilitiesDict().get('10110'));
+```
+
+| | |
+|---|---|
+| `qft(numQubits)`, `phaseEstimation(numEvaluationQubits, unitary)` | |
+| `groverOracle(markedStates)`, `groverOperator(oracle, statePreparation)` | The values are texts, as keys of counts. The search starts from every value alike if `statePreparation` is left out |
+| `optimalNumIterations(numSolutions, numQubits)` | A number |
+| `realAmplitudes(numQubits, entanglement, reps)`, `efficientSu2(numQubits, entanglement, reps)` | The entanglement is `'reverse_linear'`, as if left out, `'linear'`, `'circular'` or `'full'`. There are 3 `reps` if left out |
+| `qaoaAnsatz(costOperator, reps)` | The cost is a `SparsePauliOp`. There is 1 of `reps` if left out |
+| `adder(numStateQubits)`, `multiplier(numStateQubits)` | |
+| `prepareState(amplitudes)` | An array of `{ re, im }`, as `state.amplitudes()` gives |
+
+They are made at once, without a promise, and the largest hold a server up: a `multiplier` of 128 qubits a number
+takes seconds. A large one may take gigabytes of memory too: a `qft` of 1,024 qubits does, and so do a
+`phaseEstimation` and a `groverOperator` near the most they take.
+
 ## Fitting a circuit to a device
 
 ```js

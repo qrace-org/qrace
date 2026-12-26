@@ -16,6 +16,20 @@
 /** Quantum circuits as OpenQASM 3 programs: built, drawn and simulated. */
 
 export { QuantumCircuit, type Register } from './circuit.js';
+export {
+  adder,
+  efficientSu2,
+  groverOperator,
+  groverOracle,
+  multiplier,
+  optimalNumIterations,
+  phaseEstimation,
+  prepareState,
+  qaoaAnsatz,
+  qft,
+  realAmplitudes,
+  type Entanglement,
+} from './algorithms.js';
 export { simulate, SimulationResult, type SimulationOptions } from './simulation.js';
 export type { NoiseModel, Relaxation } from './noise.js';
 export type { Counts } from './counts.js';

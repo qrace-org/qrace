@@ -96,11 +96,13 @@ Where alqontrol departs:
 - **LaTeX is drawn by the package quantikz**, where Qiskit writes qcircuit: its source is short enough to edit by hand
   in a paper.
 - **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes
-  and methods. How an ansatz ties its qubits is an `Entanglement`, not a text.
+  and methods. How an ansatz ties its qubits is an `Entanglement`, not a text, except in JavaScript, where it is
+  Qiskit's: `'reverse_linear'`.
 - **The parameters of an ansatz are `theta_0`, `beta_0` and `gamma_0`**, as an input of a program is named, where
   Qiskit's are `θ[0]`.
-- **What may take long gives a promise in JavaScript**: `simulate`, `getStatevector` and `transpile`. Each works on
-  the circuit as it was when it was called.
+- **What may take long gives a promise in JavaScript**: `simulate`, `getStatevector` and `transpile`. Each works on the
+  circuit as it was when it was called. The ready-made circuits are the exception: the call itself makes them, though a
+  large one takes seconds.
 - **C# and Java have no function outside a class**, so each is in one named for its topic. In C# they are
   `Simulator.Simulate`, `Simulator.GetStatevector`, `Transpiler.Transpile`, `Qasm.Format`, `Counts.FromShots` and
   `Counts.GetExpectationValue`, and in Java the same with a small first letter. None in C# has
