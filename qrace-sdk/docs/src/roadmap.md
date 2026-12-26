@@ -45,8 +45,14 @@ prototypes grow into is in [the design](./design.md).
 - A way to ask the loaded library its version, added to the generator and to both C ABIs together: a wrapper
   has the version as a constant, and the C ABI has no function for it.
 - The generator of wrappers, in rfqontrol's repository, and one image with every language's tools.
-- The three packages, each with its examples, built for Linux (x86_64 and arm64) and macOS (arm64).
-- One set of cases that every wrapper passes.
+- The packages for C# and Java, each with its examples, built for Linux (x86_64 and arm64) and macOS (arm64), and
+  passing the cases every wrapper does.
+- The packages built in CI on all three systems: the jobs are there, and need the toolchain image in a registry,
+  and runners for Linux on arm64 and for macOS.
+- The JavaScript package on Linux with a glibc older than 2.34, or with musl, as Alpine has.
+- An argument of the wrong type refused in JavaScript with the name of the argument: `circuit.h()` now says only
+  that `undefined` is no number. And the memory of a state told to the garbage collector, which frees one that
+  nobody closed later than it would.
 
 ## Prototype 4: from a circuit to hardware
 

@@ -24,7 +24,7 @@ import {
 
 import { newBellPair } from './utils/circuits.mts';
 
-const LONG_RUN = { shots: 200_000, noise: { bitFlip: 0.01 } };
+const LONG_RUN = { shots: 1_000_000, noise: { bitFlip: 0.01 } };
 
 test('a Bell pair is measured alike, and a seed gives the same counts again', async () => {
   const circuit = newBellPair();

@@ -1,6 +1,6 @@
 # Getting started
 
-The library is used from Rust and from a terminal. Other languages come with
+The library is used from a terminal, from Rust, from JavaScript and from [C](reference/c.md). C# and Java come with
 [prototype 3](roadmap.md#prototype-3-javascript-c-and-java).
 
 ## From a terminal
@@ -84,6 +84,24 @@ cargo run -p alqontrol --example bell
 
 `to_qasm` gives the OpenQASM 3 program the circuit is, which is what
 [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) runs on a cluster.
+
+## From JavaScript
+
+```js
+import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+
+const circuit = new QuantumCircuit(2, 2);
+circuit.h(0);
+circuit.cx(0, 1);
+circuit.measure([0, 1], [0, 1]);
+console.log(await circuit.draw());
+
+const result = await simulate(circuit, { shots: 1000 });
+console.log(result.getCounts());
+```
+
+[JavaScript and TypeScript](reference/javascript.md) says how to make the package, which is not published yet, and
+what else it has.
 
 ## Next
 
