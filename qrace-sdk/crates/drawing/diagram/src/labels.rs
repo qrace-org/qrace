@@ -84,8 +84,9 @@ fn get_numerator(angle: f64, denominator: i64) -> Option<i64> {
     let parts = angle * denominator as f64 / PI;
     let nearest = parts.round();
     let is_whole = (parts - nearest).abs() < CLOSE;
-    let is_small = nearest.abs() <= MAX_NUMERATOR as f64;
-    if is_whole && is_small {
+    // An angle that is not 0 is not written as no parts of π, however small it is.
+    let is_in_range = nearest != 0.0 && nearest.abs() <= MAX_NUMERATOR as f64;
+    if is_whole && is_in_range {
         Some(nearest as i64)
     } else {
         None
@@ -135,6 +136,8 @@ mod tests {
             (-1.25, "-1.25"),
             (1.0 / 3.0, "0.3333"),
             (1e-7, "1.0e-7"),
+            (-1e-9, "-1.0e-9"),
+            (1e-12, "1.0e-12"),
         ];
 
         for (angle, expected) in cases {
