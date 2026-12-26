@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 alqontrol-evaluator.workspace = true
 rfqontrol-error.workspace = true
+rfqontrol-gates.workspace = true
 rfqontrol-qasm.workspace = true
 
 [lints]

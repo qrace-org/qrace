@@ -14,9 +14,10 @@
 
 use alqontrol_evaluator::Register;
 use rfqontrol_qasm::ast::{
-    ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, IndexElement,
-    IndexItem, IndexedIdentifier, Measurement, Operand, Program, QuantumMeasurement, Span,
-    Statement, StatementKind, TimeUnit, UnaryOperator,
+    AssignmentOperator, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind,
+    GateModifierName, Identifier, IndexElement, IndexItem, IndexedIdentifier, Measurement, Operand,
+    Program, QuantumGateModifier, QuantumMeasurement, Span, Statement, StatementKind, TimeUnit,
+    UnaryOperator,
 };
 
 /// The place of what a circuit builds: it is in no text.
@@ -27,6 +28,14 @@ pub(crate) const NOWHERE: Span = Span {
     end_column: 0,
 };
 
+/// How many controls a gate has: `ctrl(closed) @ negctrl(open) @`. They come first among its
+/// qubits, those that must be 1 before those that must be 0.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Controls {
+    pub(crate) closed: usize,
+    pub(crate) open: usize,
+}
+
 /// `include "filename";`
 pub(crate) fn get_include(filename: &str) -> Statement {
     get_statement(StatementKind::Include {
@@ -34,20 +43,21 @@ pub(crate) fn get_include(filename: &str) -> Statement {
     })
 }
 
-/// `qubit[size] name;`
+/// `qubit[size] name;`, or `qubit name;`
 pub(crate) fn get_qubit_declaration(register: &Register) -> Statement {
     get_statement(StatementKind::QubitDeclaration {
         qubit: get_identifier(&register.name),
-        size: Some(get_integer(register.size)),
+        size: get_size_expression(register),
     })
 }
 
-/// `bit[size] name;`
+/// `bit[size] name;`, or `bit name;`
 pub(crate) fn get_bit_declaration(register: &Register) -> Statement {
-    let size = Box::new(get_integer(register.size));
     let bits = ClassicalType {
         span: NOWHERE,
-        kind: ClassicalTypeKind::BitType { size: Some(size) },
+        kind: ClassicalTypeKind::BitType {
+            size: get_size_expression(register).map(Box::new),
+        },
     };
     get_statement(StatementKind::ClassicalDeclaration {
         classical_type: bits,
@@ -58,8 +68,18 @@ pub(crate) fn get_bit_declaration(register: &Register) -> Statement {
 
 /// `name(params) qubits;`
 pub(crate) fn get_gate(name: &str, params: &[f64], qubits: Vec<Operand>) -> Statement {
+    get_controlled_gate(name, params, &Controls::default(), qubits)
+}
+
+/// `ctrl(2) @ negctrl(1) @ name(params) qubits;`
+pub(crate) fn get_controlled_gate(
+    name: &str,
+    params: &[f64],
+    controls: &Controls,
+    qubits: Vec<Operand>,
+) -> Statement {
     get_statement(StatementKind::QuantumGate {
-        modifiers: Vec::new(),
+        modifiers: get_modifiers(controls),
         name: get_identifier(name),
         arguments: params.iter().map(|param| get_float(*param)).collect(),
         qubits,
@@ -67,15 +87,33 @@ pub(crate) fn get_gate(name: &str, params: &[f64], qubits: Vec<Operand>) -> Stat
     })
 }
 
-/// `clbit = measure qubit;`
-pub(crate) fn get_measurement(qubit: Operand, clbit: Operand) -> Statement {
+/// `gphase(angle);`, or `ctrl(2) @ gphase(angle) qubits;`
+pub(crate) fn get_phase(angle: f64, controls: &Controls, qubits: Vec<Operand>) -> Statement {
+    get_statement(StatementKind::QuantumPhase {
+        modifiers: get_modifiers(controls),
+        argument: get_float(angle),
+        qubits,
+    })
+}
+
+/// `clbit = 1;`
+pub(crate) fn get_bit_assignment(clbit: Operand, value: bool) -> Statement {
+    get_statement(StatementKind::ClassicalAssignment {
+        lvalue: clbit,
+        op: AssignmentOperator::Assign,
+        rvalue: get_integer(usize::from(value)),
+    })
+}
+
+/// `clbit = measure qubit;`, or `measure qubit;`
+pub(crate) fn get_measurement(qubit: Operand, clbit: Option<Operand>) -> Statement {
     let measure = Measurement::QuantumMeasurement(QuantumMeasurement {
         span: NOWHERE,
         qubit,
     });
     get_statement(StatementKind::QuantumMeasurementStatement {
         measure,
-        target: Some(clbit),
+        target: clbit,
     })
 }
 
@@ -150,6 +188,34 @@ fn get_declared_name(statement: &Statement) -> Option<&str> {
         _ => return None,
     };
     Some(&name.name)
+}
+
+/// The size a register is declared with, if it has one.
+fn get_size_expression(register: &Register) -> Option<Expression> {
+    if register.is_indexed {
+        Some(get_integer(register.size))
+    } else {
+        None
+    }
+}
+
+/// `ctrl(closed) @ negctrl(open) @`, without what there are none of.
+fn get_modifiers(controls: &Controls) -> Vec<QuantumGateModifier> {
+    let kinds = [
+        (GateModifierName::Ctrl, controls.closed),
+        (GateModifierName::Negctrl, controls.open),
+    ];
+    let mut modifiers = Vec::new();
+    for (modifier, count) in kinds {
+        if count > 0 {
+            modifiers.push(QuantumGateModifier {
+                span: NOWHERE,
+                modifier,
+                argument: Some(get_integer(count)),
+            });
+        }
+    }
+    modifiers
 }
 
 fn get_statement(kind: StatementKind) -> Statement {

@@ -27,6 +27,7 @@ use rfqontrol_qasm::ast::{Operand, Program, Statement, TimeUnit};
 use crate::reading::{self, parse_with_sources};
 use crate::sources::Sources;
 use crate::syntax::{self, NOWHERE};
+use crate::writing;
 
 const VERSION: &str = "3.0";
 const STANDARD_LIBRARY: &str = "stdgates.inc";
@@ -95,6 +96,23 @@ impl QuantumCircuit {
             cregs: registers.cregs,
             sources: Sources::default(),
         })
+    }
+
+    /// The circuit of instructions one after the other, on the qubits and bits of an
+    /// evaluation: loops, variables and gate definitions are gone from its program.
+    ///
+    /// A gate that `stdgates.inc` has is written by its name, and any other as a `U` or a `swap`
+    /// with controls. Hardware qubits, `$0`, are used without being declared.
+    pub fn from_evaluation(evaluation: &Evaluation) -> Result<Self> {
+        let mut program = Self::get_empty().program;
+        program
+            .statements
+            .extend(writing::get_declarations(evaluation));
+        for instruction in &evaluation.instructions {
+            let statements = writing::get_statements(instruction, evaluation)?;
+            program.statements.extend(statements);
+        }
+        Self::from_program(program)
     }
 
     /// The gates, measurements and other instructions the circuit's program comes to.
@@ -178,7 +196,7 @@ impl QuantumCircuit {
         check_are_angles(name, params)?;
         check_are_distinct(name, qubits)?;
         check_counts(name, params.len(), qubits.len())?;
-        let operands = self.get_qubit_operands(qubits)?;
+        let operands = get_operands(&self.qregs, qubits)?;
         self.add(syntax::get_gate(name, params, operands));
         Ok(())
     }
@@ -187,7 +205,7 @@ impl QuantumCircuit {
     pub fn measure(&mut self, qubit: usize, clbit: usize) -> Result<()> {
         let qubit = get_operand(&self.qregs, qubit, "qubit")?;
         let clbit = get_operand(&self.cregs, clbit, "bit")?;
-        self.add(syntax::get_measurement(qubit, clbit));
+        self.add(syntax::get_measurement(qubit, Some(clbit)));
         Ok(())
     }
 
@@ -216,7 +234,7 @@ impl QuantumCircuit {
     /// Keeps what is before it on these qubits apart from what is after it, in a drawing and
     /// when gates are merged. With no qubits, it is on all of them.
     pub fn barrier(&mut self, qubits: &[usize]) -> Result<()> {
-        let operands = self.get_qubit_operands(qubits)?;
+        let operands = get_operands(&self.qregs, qubits)?;
         self.add(syntax::get_barrier(operands));
         Ok(())
     }
@@ -229,7 +247,7 @@ impl QuantumCircuit {
             return Err(get_invalid(message));
         }
         let unit = get_time_unit(unit)?;
-        let operands = self.get_qubit_operands(qubits)?;
+        let operands = get_operands(&self.qregs, qubits)?;
         self.add(syntax::get_delay(duration, unit, operands));
         Ok(())
     }
@@ -293,14 +311,29 @@ impl QuantumCircuit {
         }
         Ok(())
     }
+}
 
-    fn get_qubit_operands(&self, qubits: &[usize]) -> Result<Vec<Operand>> {
-        let mut operands = Vec::with_capacity(qubits.len());
-        for qubit in qubits {
-            operands.push(get_operand(&self.qregs, *qubit, "qubit")?);
+/// The qubit or bit of a number, as the program names it: `q[1]`.
+pub(crate) fn get_operand(registers: &[Register], number: usize, kind: &str) -> Result<Operand> {
+    let mut first = 0;
+    for register in registers {
+        let place = number - first;
+        if place < register.size {
+            return Ok(syntax::get_member(register, place));
         }
-        Ok(operands)
+        first += register.size;
     }
+    let message = format!("there is no {kind} {number}: the circuit has {first}");
+    Err(get_invalid(message))
+}
+
+/// Qubits as the program names them.
+pub(crate) fn get_operands(qregs: &[Register], qubits: &[usize]) -> Result<Vec<Operand>> {
+    let mut operands = Vec::with_capacity(qubits.len());
+    for qubit in qubits {
+        operands.push(get_operand(qregs, *qubit, "qubit")?);
+    }
+    Ok(operands)
 }
 
 /// Refuses a register that gives a circuit more qubits, or more bits, than a program may have.
@@ -321,20 +354,6 @@ fn get_register(size: usize, name: &str) -> Register {
         size,
         is_indexed: true,
     }
-}
-
-/// The qubit or bit of a number, as the program names it: `q[1]`.
-fn get_operand(registers: &[Register], number: usize, kind: &str) -> Result<Operand> {
-    let mut first = 0;
-    for register in registers {
-        let place = number - first;
-        if place < register.size {
-            return Ok(syntax::get_member(register, place));
-        }
-        first += register.size;
-    }
-    let message = format!("there is no {kind} {number}: the circuit has {first}");
-    Err(get_invalid(message))
 }
 
 /// The unit of time a name is of: `ns`, `us`, `ms` or `s`.

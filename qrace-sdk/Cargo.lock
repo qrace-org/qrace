@@ -21,6 +21,7 @@ version = "2026.12.0"
 dependencies = [
  "alqontrol-evaluator",
  "rfqontrol-error",
+ "rfqontrol-gates",
  "rfqontrol-qasm",
 ]
 

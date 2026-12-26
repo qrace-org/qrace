@@ -46,6 +46,10 @@ when the circuit is run.
 `evaluate()` gives the instructions the program comes to, as [the evaluator](evaluation.md) does, with a
 mistake placed so. `place_error(error)` places one from a function that was given `get_program()`.
 
+`from_evaluation(&evaluation)` goes the other way: the circuit of such instructions one after the other, with
+no loop, variable or gate definition. A gate that `stdgates.inc` has is written by its name, and any other as a
+`U` or a `swap` with controls.
+
 ### OpenQASM 2
 
 A program that starts with `OPENQASM 2.0;` is read by the same functions, and is OpenQASM 3 from then on:
