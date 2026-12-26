@@ -65,6 +65,52 @@ let value = get_expectation_value_of_counts(&result.counts, &parity)?;
   measure qubit `i` into bit `i`, as `measure_all` does.
 - **A key has as many bits as the operator has qubits**, the spaces between registers aside.
 
+## Gradients
+
+`get_gradient` gives how fast the value of an operator grows with each parameter of a circuit, for an optimizer that
+goes downhill, as VQE's does.
+
+```rust
+use alqontrol::{Entanglement, SparsePauliOp, get_gradient, get_statevector, real_amplitudes};
+
+let energy = SparsePauliOp::from_list(&[("ZZ", 1.0), ("XI", 0.5), ("IX", 0.5)])?;
+let ansatz = real_amplitudes(2, Entanglement::Linear, 1)?;
+let names = ansatz.parameters();
+let mut angles = vec![0.1; names.len()];
+for _ in 0..200 {
+    let values: Vec<(&str, f64)> = names.iter().map(String::as_str).zip(angles.clone()).collect();
+    let gradient = get_gradient(&ansatz, &values, &energy)?;
+    for (angle, slope) in angles.iter_mut().zip(&gradient) {
+        *angle -= 0.2 * slope;
+    }
+}
+
+let values: Vec<(&str, f64)> = names.iter().map(String::as_str).zip(angles).collect();
+let state = get_statevector(&ansatz.assign_parameters(&values)?)?;
+assert!((state.expectation_value(&energy)? + 2.0_f64.sqrt()).abs() < 1e-3); // the least there is
+```
+
+- **A number a parameter**, in the order of `circuit.parameters()`. Every parameter is given a value.
+- **It is not a rough slope between two values.** The parameter shift rule puts large turns into the circuit, and the
+  slope follows from them, to about nine digits where an angle grows evenly with its parameter, as `2 * a` does, and to
+  about six where it bends, as `sin(100 * a)` does.
+- **An angle may be any expression of parameters**: `rx(2 * a)`, `ctrl @ U(a, a, 0)`, `rz(sin(a * b))`, and one
+  parameter in many gates.
+- **The rest of the circuit is run at least twice for each gate a parameter turns**: up to 6 times for a gate without
+  controls and 16 for one with, as a turn about each axis is tried.
+- **The program is worked out four times more for each parameter**, so a thousand parameters in a thousand gates take
+  seconds even on one qubit.
+
+These have no gradient, and are `InvalidInput`:
+
+- A gate that jumps at the value of the parameter, or closer to it than a millionth: after an `if` on it, say. A jump of
+  an angle too small to change the slope by a hundredth is not noticed.
+- A parameter that is a whole number, or a power that is one: `pow(a) @ x q` is one gate for `a` at 1.9, and two at 2.
+- An angle that grows about 10⁹ times as fast as its parameter, or less for a parameter far from 0: about 10³ times
+  for one at a million. Give a time in microseconds and not in seconds. Past 10¹² times, a slope may be wrong and not
+  refused.
+- A parameter above 1,000,000, or below -1,000,000.
+
 ## Refused
 
 Each as `InvalidInput`: an operator with no strings, with strings of different lengths, or with a letter that

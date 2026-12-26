@@ -50,6 +50,11 @@ impl State {
         self.amplitudes[0] = Complex64::ONE;
     }
 
+    /// Becomes the state of `other`, which is of as many qubits.
+    pub(crate) fn copy_from(&mut self, other: &Self) {
+        self.amplitudes.copy_from_slice(&other.amplitudes);
+    }
+
     pub(crate) fn apply(&mut self, gate: &Gate) {
         let ones = get_mask(&gate.controls);
         let controls = Controls {
@@ -121,6 +126,10 @@ impl State {
     /// How likely each value of the qubits is, by the number the value is.
     pub(crate) fn get_probabilities(&self) -> Vec<f64> {
         self.amplitudes.iter().map(Complex64::norm_sqr).collect()
+    }
+
+    pub(crate) fn amplitudes(&self) -> &[Complex64] {
+        &self.amplitudes
     }
 
     pub(crate) fn into_amplitudes(self) -> Vec<Complex64> {

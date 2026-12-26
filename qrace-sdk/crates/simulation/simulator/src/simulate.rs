@@ -101,10 +101,15 @@ pub fn simulate(program: &Program, options: &SimulationOptions) -> Result<Simula
 /// used: one that does leaves a different state from shot to shot.
 pub fn get_statevector(program: &Program) -> Result<Statevector> {
     let evaluation = evaluate(program)?;
-    check_has_one_state(&evaluation)?;
-    check_fits(&evaluation.qregs, DEFAULT_MAX_QUBITS)?;
+    check_has_state(&evaluation)?;
     let state = shots::play_gates(&evaluation)?;
     Ok(Statevector::new(state.into_amplitudes()))
+}
+
+/// Refuses a circuit that does not leave one state, or one too large to simulate.
+pub(crate) fn check_has_state(evaluation: &Evaluation) -> Result<()> {
+    check_has_one_state(evaluation)?;
+    check_fits(&evaluation.qregs, DEFAULT_MAX_QUBITS)
 }
 
 /// Counts the shots of a circuit that does the same gates in every shot.

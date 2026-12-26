@@ -117,13 +117,18 @@ pub(crate) fn run_program_every_shot(
 pub(crate) fn play_gates(evaluation: &Evaluation) -> Result<State> {
     let mut state = State::new(get_size(&evaluation.qregs))?;
     for instruction in &evaluation.instructions {
-        match instruction {
-            Instruction::Gate(gate) => state.apply(gate),
-            Instruction::GlobalPhase { angle } => state.add_phase(*angle),
-            _ => {}
-        }
+        play(&mut state, instruction);
     }
     Ok(state)
+}
+
+/// Does an instruction on a state if it is a gate or a phase, and nothing if not.
+pub(crate) fn play(state: &mut State, instruction: &Instruction) {
+    match instruction {
+        Instruction::Gate(gate) => state.apply(gate),
+        Instruction::GlobalPhase { angle } => state.add_phase(*angle),
+        _ => {}
+    }
 }
 
 /// Runs one shot on a device with every qubit at 0, and gives what its bits were measured as.

@@ -110,6 +110,22 @@ pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
         .map_err(|error| circuit.place_error(error))
 }
 
+/// How fast the value of `operator` that a circuit is expected to measure grows with each of its
+/// parameters, where they have `values`: a number a parameter, in the order of
+/// `circuit.parameters()`.
+///
+/// The parameter shift rule gives it, to about six digits or better: for each gate that a parameter
+/// turns, the rest of the circuit is run two times or more. The circuit is one that
+/// [`get_statevector`] takes, whose gates change smoothly with its parameters.
+pub fn get_gradient(
+    circuit: &QuantumCircuit,
+    values: &[(&str, f64)],
+    operator: &SparsePauliOp,
+) -> Result<Vec<f64>> {
+    alqontrol_simulator::get_gradient(circuit.get_program(), values, operator)
+        .map_err(|error| circuit.place_error(error))
+}
+
 /// A circuit that does what `circuit` does with the gates of a target, on qubits it couples,
 /// and where the circuit's qubits are on it.
 ///

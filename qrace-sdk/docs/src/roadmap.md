@@ -60,7 +60,9 @@ prototypes grow into is in [the design](./design.md).
 ## Prototype 5: algorithms and scale
 
 - The ready-made circuits in the C ABI and in the languages with a package. They are in Rust only.
-- Gradients by the parameter shift rule.
+- Gradients in the C ABI and in the languages with a package.
+- Gradients in one pass forth and one back, for a circuit with many parameters: the parameter shift rule runs a circuit
+  twice or more for each gate a parameter turns.
 - The loops over a state on several threads, and only the qubits a circuit uses simulated.
 - A stabilizer simulator, for circuits of Clifford gates on many qubits.
 - Circuits as LaTeX.

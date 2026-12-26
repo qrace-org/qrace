@@ -134,7 +134,7 @@ that needs it:
 | `circuits/circuit` | `alqontrol-circuit` | A circuit, its registers and parameters, and the methods that build it |
 | `circuits/evaluator` | `alqontrol-evaluator` | What a program comes to: its instructions on numbered qubits |
 | `circuits/algorithms` | `alqontrol-algorithms` | Ready-made circuits |
-| `simulation/simulator` | `alqontrol-simulator` | States, gates on them, noise, and counts |
+| `simulation/simulator` | `alqontrol-simulator` | States, gates on them, noise, counts, and gradients |
 | `simulation/observables` | `alqontrol-observables` | Pauli operators and what they are expected to measure |
 | `compiler/transpiler` | `alqontrol-transpiler` | A circuit fitted to a device |
 | `drawing/diagram` | `alqontrol-diagram` | Circuits and results as text, SVG and LaTeX |
