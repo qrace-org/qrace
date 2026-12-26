@@ -105,7 +105,7 @@ fn sum_signs(outcomes: &[Outcome], signs: u64) -> f64 {
 
 /// 1 if an even number of the qubits a mask names are at 1, and -1 if an odd number are.
 fn get_sign(bits: u64, mask: u64) -> f64 {
-    if (bits & mask).count_ones() % 2 == 0 {
+    if (bits & mask).count_ones().is_multiple_of(2) {
         1.0
     } else {
         -1.0
