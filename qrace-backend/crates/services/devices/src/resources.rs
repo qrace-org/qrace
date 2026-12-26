@@ -72,6 +72,7 @@ impl DeviceResources {
             .join(".quantum-executor.lock")
     }
 
+    /// The device's name
     pub fn name(&self) -> &str {
         &self.settings.default_prefix
     }
@@ -89,11 +90,7 @@ impl DeviceResources {
 pub async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, StartupError> {
     create_device_folders(settings)?;
     let db = connect_db(settings).await?;
-    let password = settings
-        .private_key_password
-        .as_ref()
-        .map(|password| password.expose().as_bytes());
-    let private_key = PrivateKey::load(&settings.private_key_file, password)?;
+    let private_key = load_private_key(settings)?;
     // read though no worker checks a signature, so that a missing key stops it too
     PublicKey::load(&settings.mss_public_key_path)?;
     let backend_config =
@@ -107,20 +104,6 @@ pub async fn connect(settings: &DeviceSettings) -> Result<DeviceResources, Start
         db,
         settings: settings.clone(),
     })
-}
-
-/// Connects to the device's database, and brings its schema up to date
-async fn connect_db(settings: &DeviceSettings) -> Result<Db, StartupError> {
-    // as the API may not have yet, under the lock it migrates under
-    let lock_file = settings.start_up_lock_file();
-    let path = lock_file.clone();
-    let _lock = tokio::task::spawn_blocking(move || FileLock::acquire(&path))
-        .await
-        .map_err(|error| StartupError::Other(error.to_string()))?
-        .map_err(|error| StartupError::Other(format!("{}: {error}", lock_file.display())))?;
-    let db = Db::connect(&settings.booking_db_url).await?;
-    migrate(&db, Some(&settings.default_prefix)).await?;
-    Ok(db)
 }
 
 /// Starts the device's executor, which gives the backend config, and gets the calibration
@@ -141,4 +124,27 @@ pub async fn start_executor(
     let calibration = executor.add_pulse_calibration(calibration)?;
     device.executor = Some(share(executor));
     Ok(calibration)
+}
+
+/// Connects to the device's database, and brings its schema up to date
+async fn connect_db(settings: &DeviceSettings) -> Result<Db, StartupError> {
+    // as the API may not have yet, under the lock it migrates under
+    let lock_file = settings.start_up_lock_file();
+    let path = lock_file.clone();
+    let _lock = tokio::task::spawn_blocking(move || FileLock::acquire(&path))
+        .await
+        .map_err(|error| StartupError::Other(error.to_string()))?
+        .map_err(|error| StartupError::Other(format!("{}: {error}", lock_file.display())))?;
+    let db = Db::connect(&settings.booking_db_url).await?;
+    migrate(&db, Some(&settings.default_prefix)).await?;
+    Ok(db)
+}
+
+/// The key that signs what the device sends MSS
+fn load_private_key(settings: &DeviceSettings) -> Result<PrivateKey, KeyError> {
+    let password = settings
+        .private_key_password
+        .as_ref()
+        .map(|password| password.expose().as_bytes());
+    PrivateKey::load(&settings.private_key_file, password)
 }

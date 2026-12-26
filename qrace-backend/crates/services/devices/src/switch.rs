@@ -14,6 +14,7 @@
 
 use bcc_db::{Db, DbError};
 
+/// Whether the device is switched off
 pub async fn is_off(db: &Db, device_name: &str) -> Result<bool, DbError> {
     let rows = db
         .fetch(
@@ -24,6 +25,7 @@ pub async fn is_off(db: &Db, device_name: &str) -> Result<bool, DbError> {
     Ok(!rows.is_empty())
 }
 
+/// Switches the device off
 pub async fn turn_off(db: &Db, device_name: &str) -> Result<(), DbError> {
     db.execute(
         "INSERT INTO switched_off_device (device_name) VALUES ($1) \
@@ -34,6 +36,7 @@ pub async fn turn_off(db: &Db, device_name: &str) -> Result<(), DbError> {
     Ok(())
 }
 
+/// Switches the device on
 pub async fn turn_on(db: &Db, device_name: &str) -> Result<(), DbError> {
     db.execute(
         "DELETE FROM switched_off_device WHERE device_name = $1",
