@@ -53,6 +53,17 @@ npm test
 npm run test:package   # the example, run from the package installed apart from the checkout
 ```
 
+A change to the C ABI or to `bindings/csharp` passes those of the C# package, with the .NET 8 SDK:
+
+```shell
+cd bindings/csharp
+scripts/build-library.sh
+dotnet format src --verify-no-changes
+dotnet format tests --verify-no-changes
+dotnet test tests
+scripts/test-package.sh   # the example, run from the package installed in a new project
+```
+
 ### Layout
 
 The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off

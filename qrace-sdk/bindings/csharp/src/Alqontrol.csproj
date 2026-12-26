@@ -7,6 +7,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The library counts in 64 bits: a count that is no int is an error, not another number. -->
     <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
+    <!-- The package does not say in which folder it was built. -->
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/alqontrol</PathMap>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -15,6 +17,7 @@
     <Authors>Chalmers Next Labs</Authors>
     <Description>Quantum circuits as OpenQASM 3 programs: built, drawn and simulated.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageOutputPath>../packages</PackageOutputPath>
   </PropertyGroup>
 
@@ -24,6 +27,7 @@
 
   <!-- The library of each system: .NET loads the one of its own from there in an installed package. -->
   <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
     <None Include="../runtimes/**" Pack="true" PackagePath="runtimes" LinkBase="runtimes" />
   </ItemGroup>
 
