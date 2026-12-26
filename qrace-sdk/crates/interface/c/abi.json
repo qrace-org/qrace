@@ -2198,6 +2198,33 @@
       ]
     },
     {
+      "name": "alq_statevector_get_amplitude",
+      "docs": "Writes to `*amplitude` one amplitude of the state: the one at `index` of the array\n`alq_statevector_get_amplitudes` gives.\n\nAn index past the last amplitude is `ALQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "amplitude",
+          "type": {
+            "struct": "AlqComplex"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_statevector_get_amplitudes",
       "docs": "Writes to `*amplitudes` the amplitudes of the state, and to `*amplitude_count` how many\nthere are: 2 to the power of the qubits.\n\nThe amplitude at an index is that of the value of the qubits whose number the index is,\nwhere bit `q` of the number is qubit `q`. The array is the state's, and valid until the\nstate is freed. On a failure neither is written.",
       "is_long": false,
@@ -2239,6 +2266,45 @@
           "type": {
             "handle": "AlqStatevector"
           },
+          "pass": "value"
+        },
+        {
+          "name": "probabilities",
+          "type": "f64",
+          "pass": {
+            "out_array": {
+              "length": "probabilities_count"
+            }
+          }
+        },
+        {
+          "name": "probabilities_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_get_probabilities_between",
+      "docs": "Writes to `*probabilities` a part of what `alq_statevector_get_probabilities` gives, from the\nindex `first` up to, and not with, the index `end`, and to `*probabilities_count` how many\nthey are.\n\nIt is for a language that copies an array, and has no room for all of it at once. The array\nis the state's, and valid until the state is freed. A part that is not within the\nprobabilities is `ALQ_INVALID_INPUT`. On a failure neither is written.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "first",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "end",
+          "type": "usize",
           "pass": "value"
         },
         {

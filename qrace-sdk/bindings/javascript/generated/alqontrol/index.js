@@ -711,6 +711,14 @@ function statevectorExpectationValue(statevector, observable) {
   }
 }
 
+function statevectorGetAmplitude(statevector, index) {
+  try {
+    return addon.alqStatevectorGetAmplitude(unwrap(statevector, AlqStatevector, 'statevector'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function statevectorGetAmplitudes(statevector) {
   try {
     return addon.alqStatevectorGetAmplitudes(unwrap(statevector, AlqStatevector, 'statevector'));
@@ -722,6 +730,14 @@ function statevectorGetAmplitudes(statevector) {
 function statevectorGetProbabilities(statevector) {
   try {
     return addon.alqStatevectorGetProbabilities(unwrap(statevector, AlqStatevector, 'statevector'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function statevectorGetProbabilitiesBetween(statevector, first, end) {
+  try {
+    return addon.alqStatevectorGetProbabilitiesBetween(unwrap(statevector, AlqStatevector, 'statevector'), first, end);
   } catch (error) {
     throw convert(error);
   }
@@ -939,8 +955,10 @@ module.exports = {
   sparsePauliOpGetTermCount,
   sparsePauliOpNumQubits,
   statevectorExpectationValue,
+  statevectorGetAmplitude,
   statevectorGetAmplitudes,
   statevectorGetProbabilities,
+  statevectorGetProbabilitiesBetween,
   statevectorNumQubits,
   svgOptionsNew,
   svgOptionsSetFold,

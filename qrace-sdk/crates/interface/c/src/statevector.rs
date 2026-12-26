@@ -18,7 +18,7 @@ use alqontrol::{Complex64, Statevector};
 
 use crate::arrays::set_array;
 use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, run};
+use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, put, set};
 
 /// `AlqComplex` is read from the memory of a `Complex64`, so the two must be as large.
@@ -38,6 +38,13 @@ pub struct AlqStatevector {
     /// Worked out on the first call that asks for them, which `OnceLock` keeps, so that the
     /// array a caller is given is valid as long as the state.
     probabilities: OnceLock<Vec<f64>>,
+}
+
+impl AlqStatevector {
+    fn get_probabilities(&self) -> &[f64] {
+        self.probabilities
+            .get_or_init(|| self.statevector.probabilities())
+    }
 }
 
 /// Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
@@ -117,6 +124,39 @@ pub unsafe extern "C" fn alq_statevector_get_amplitudes(
     })
 }
 
+/// Writes to `*amplitude` one amplitude of the state: the one at `index` of the array
+/// `alq_statevector_get_amplitudes` gives.
+///
+/// An index past the last amplitude is `ALQ_INVALID_INPUT`.
+///
+/// # Safety
+///
+/// `statevector` must be a handle of a state, and `amplitude` must point to memory an
+/// `AlqComplex` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_statevector_get_amplitude(
+    statevector: *const AlqStatevector,
+    index: usize,
+    amplitude: *mut AlqComplex,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(statevector, "statevector") }?;
+        let values = handle.statevector.amplitudes();
+        let Some(value) = values.get(index) else {
+            let count = values.len();
+            let message = format!("there is no amplitude {index}: the state has {count}");
+            return Err(get_invalid(message));
+        };
+        let found = AlqComplex {
+            re: value.re,
+            im: value.im,
+        };
+        // SAFETY: as the caller guarantees.
+        unsafe { set(amplitude, "amplitude", found) }
+    })
+}
+
 /// Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
 /// `*probabilities_count` how many there are: 2 to the power of the qubits.
 ///
@@ -138,9 +178,7 @@ pub unsafe extern "C" fn alq_statevector_get_probabilities(
     run(|| {
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(statevector, "statevector") }?;
-        let values = handle
-            .probabilities
-            .get_or_init(|| handle.statevector.probabilities());
+        let values = handle.get_probabilities();
         let names = ["probabilities", "probabilities_count"];
         // SAFETY: as the caller guarantees.
         unsafe {
@@ -150,6 +188,49 @@ pub unsafe extern "C" fn alq_statevector_get_probabilities(
                 names,
                 values.as_ptr(),
                 values.len(),
+            )
+        }
+    })
+}
+
+/// Writes to `*probabilities` a part of what `alq_statevector_get_probabilities` gives, from the
+/// index `first` up to, and not with, the index `end`, and to `*probabilities_count` how many
+/// they are.
+///
+/// It is for a language that copies an array, and has no room for all of it at once. The array
+/// is the state's, and valid until the state is freed. A part that is not within the
+/// probabilities is `ALQ_INVALID_INPUT`. On a failure neither is written.
+///
+/// # Safety
+///
+/// `statevector` must be a handle of a state, and `probabilities` and `probabilities_count` must
+/// point to memory a pointer and a `size_t` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_statevector_get_probabilities_between(
+    statevector: *const AlqStatevector,
+    first: usize,
+    end: usize,
+    probabilities: *mut *const f64,
+    probabilities_count: *mut usize,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(statevector, "statevector") }?;
+        let values = handle.get_probabilities();
+        let Some(part) = values.get(first..end) else {
+            let count = values.len();
+            let message = format!("{first} to {end} is no part of the {count} probabilities");
+            return Err(get_invalid(message));
+        };
+        let names = ["probabilities", "probabilities_count"];
+        // SAFETY: as the caller guarantees.
+        unsafe {
+            set_array(
+                probabilities,
+                probabilities_count,
+                names,
+                part.as_ptr(),
+                part.len(),
             )
         }
     })

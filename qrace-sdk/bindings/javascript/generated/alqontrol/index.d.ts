@@ -772,6 +772,14 @@ export declare function sparsePauliOpNumQubits(observable: AlqSparsePauliOp | nu
 export declare function statevectorExpectationValue(statevector: AlqStatevector | null, observable: AlqSparsePauliOp | null): number;
 
 /**
+ * Writes to `*amplitude` one amplitude of the state: the one at `index` of the array
+ * `alq_statevector_get_amplitudes` gives.
+ *
+ * An index past the last amplitude is `ALQ_INVALID_INPUT`.
+ */
+export declare function statevectorGetAmplitude(statevector: AlqStatevector | null, index: number): AlqComplex;
+
+/**
  * Writes to `*amplitudes` the amplitudes of the state, and to `*amplitude_count` how many
  * there are: 2 to the power of the qubits.
  *
@@ -791,6 +799,17 @@ export declare function statevectorGetAmplitudes(statevector: AlqStatevector | n
  * On a failure neither is written.
  */
 export declare function statevectorGetProbabilities(statevector: AlqStatevector | null): number[];
+
+/**
+ * Writes to `*probabilities` a part of what `alq_statevector_get_probabilities` gives, from the
+ * index `first` up to, and not with, the index `end`, and to `*probabilities_count` how many
+ * they are.
+ *
+ * It is for a language that copies an array, and has no room for all of it at once. The array
+ * is the state's, and valid until the state is freed. A part that is not within the
+ * probabilities is `ALQ_INVALID_INPUT`. On a failure neither is written.
+ */
+export declare function statevectorGetProbabilitiesBetween(statevector: AlqStatevector | null, first: number, end: number): number[];
 
 /**
  * Writes to `*num_qubits` how many qubits the state is of.

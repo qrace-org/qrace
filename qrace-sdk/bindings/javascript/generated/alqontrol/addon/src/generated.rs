@@ -538,8 +538,10 @@ mod library {
         pub fn alq_sparse_pauli_op_num_qubits(observable: *mut c_void, num_qubits: *mut usize) -> i32;
         pub fn alq_statevector_expectation_value(statevector: *mut c_void, observable: *mut c_void, value: *mut f64) -> i32;
         pub fn alq_statevector_free(statevector: *mut c_void);
+        pub fn alq_statevector_get_amplitude(statevector: *mut c_void, index: usize, amplitude: *mut AlqComplexNative) -> i32;
         pub fn alq_statevector_get_amplitudes(statevector: *mut c_void, amplitudes: *mut *const AlqComplexNative, amplitude_count: *mut usize) -> i32;
         pub fn alq_statevector_get_probabilities(statevector: *mut c_void, probabilities: *mut *const f64, probabilities_count: *mut usize) -> i32;
+        pub fn alq_statevector_get_probabilities_between(statevector: *mut c_void, first: usize, end: usize, probabilities: *mut *const f64, probabilities_count: *mut usize) -> i32;
         pub fn alq_statevector_num_qubits(statevector: *mut c_void, num_qubits: *mut usize) -> i32;
         pub fn alq_svg_options_free(options: *mut c_void);
         pub fn alq_svg_options_new(options: *mut *mut c_void) -> i32;
@@ -2120,6 +2122,25 @@ fn call_alq_statevector_expectation_value(statevector: Option<Arc<Handle>>, obse
     Ok(value_read)
 }
 
+#[napi(js_name = "alqStatevectorGetAmplitude")]
+pub fn alq_statevector_get_amplitude(statevector: Option<&NativeHandle>, index: f64) -> Result<AlqComplex> {
+    let statevector = share(statevector);
+    call_alq_statevector_get_amplitude(statevector, index, false)
+}
+
+fn call_alq_statevector_get_amplitude(statevector: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<AlqComplex> {
+    let holds = Holds::new(&[(&statevector, "AlqStatevector")], is_waiting)?;
+    let statevector_native = holds.get_pointer(&statevector);
+    let index_native = to_usize("index", index)?;
+    let mut amplitude_native: AlqComplexNative = AlqComplexNative::zeroed();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_statevector_get_amplitude(statevector_native, index_native, &mut amplitude_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let amplitude_read = unsafe { AlqComplex::from_native(&amplitude_native)? };
+    Ok(amplitude_read)
+}
+
 #[napi(js_name = "alqStatevectorGetAmplitudes")]
 pub fn alq_statevector_get_amplitudes(statevector: Option<&NativeHandle>) -> Result<Vec<AlqComplex>> {
     let statevector = share(statevector);
@@ -2158,6 +2179,32 @@ fn call_alq_statevector_get_probabilities(statevector: Option<Arc<Handle>>, is_w
     let mut probabilities_count_native: usize = 0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_statevector_get_probabilities(statevector_native, &mut probabilities_native, &mut probabilities_count_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let probabilities_read_native = unsafe { read_array(probabilities_native, probabilities_count_native) };
+    let mut probabilities_read = Vec::new();
+    for item in &probabilities_read_native {
+        let read = *item;
+        probabilities_read.push(read);
+    }
+    Ok(probabilities_read)
+}
+
+#[napi(js_name = "alqStatevectorGetProbabilitiesBetween")]
+pub fn alq_statevector_get_probabilities_between(statevector: Option<&NativeHandle>, first: f64, end: f64) -> Result<Vec<f64>> {
+    let statevector = share(statevector);
+    call_alq_statevector_get_probabilities_between(statevector, first, end, false)
+}
+
+fn call_alq_statevector_get_probabilities_between(statevector: Option<Arc<Handle>>, first: f64, end: f64, is_waiting: bool) -> Result<Vec<f64>> {
+    let holds = Holds::new(&[(&statevector, "AlqStatevector")], is_waiting)?;
+    let statevector_native = holds.get_pointer(&statevector);
+    let first_native = to_usize("first", first)?;
+    let end_native = to_usize("end", end)?;
+    let mut probabilities_native: *const f64 = ptr::null();
+    let mut probabilities_count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_statevector_get_probabilities_between(statevector_native, first_native, end_native, &mut probabilities_native, &mut probabilities_count_native) };
     check(status)?;
     // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
     let probabilities_read_native = unsafe { read_array(probabilities_native, probabilities_count_native) };
