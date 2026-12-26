@@ -287,6 +287,14 @@ fn what_a_program_may_not_say_is_invalid() {
             "the gate 'cx' is on 'q[1]' twice",
         ),
         ("qubit[2] q; x q[2];", "'q' has 2 members, and none at 2"),
+        (
+            "qubit[2] q; x q[0:99999999999];",
+            "'q' has 2 members, and the index names 100000000000",
+        ),
+        (
+            "qubit q; gate g a { end; } g q;",
+            "the body of a gate only applies gates: it neither ends the program nor leaves a loop",
+        ),
         ("qubit q; x q[0];", "'q' is one qubit, with no members"),
         ("qubit q; x r;", "there is no qubit named 'r'"),
         ("qubit q; bit c; x c;", "'c' is not a qubit"),

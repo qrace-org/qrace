@@ -12,6 +12,8 @@
 
 //! Qubits, bits, variables, constants and gates: what gives a name its meaning.
 
+use std::rc::Rc;
+
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     self, AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
@@ -34,11 +36,15 @@ impl Evaluator {
     /// Makes a qubit of each hardware qubit up to the highest the program names, so that `$3`
     /// is qubit 3.
     pub(super) fn declare_hardware_qubits(&mut self, program: &Program) -> Result<()> {
+        // The parser finds hardware qubits in text, so the program is written out for it.
         let Some(highest) = get_highest_hardware_qubit(&program.to_string())? else {
             return Ok(());
         };
-        let count =
-            usize::try_from(highest).map_or(usize::MAX, |highest| highest.saturating_add(1));
+        // One more than the highest. A number too large for this machine is refused below.
+        let count = match usize::try_from(highest) {
+            Ok(highest) => highest.saturating_add(1),
+            Err(_) => usize::MAX,
+        };
         check_fits(NOWHERE, count)?;
         for number in 0..count {
             let name = format!("${number}");
@@ -148,7 +154,8 @@ impl Evaluator {
             qubits: get_names_of(qubits),
             body: body.to_vec(),
         };
-        self.definitions.insert(name.name.clone(), definition);
+        self.definitions
+            .insert(name.name.clone(), Rc::new(definition));
         Ok(())
     }
 

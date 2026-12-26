@@ -18,6 +18,7 @@ mod flow;
 mod quantum;
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{Program, QuantumGateModifier, Span, Statement, StatementKind};
@@ -26,11 +27,6 @@ use crate::errors::get_unsupported;
 use crate::evaluation::{Evaluation, Instruction, Register, Registers};
 use crate::scopes::Scopes;
 
-/// The most instructions a program may come to: more than a circuit that can be simulated has,
-/// and few enough to fit in memory.
-const MAX_INSTRUCTIONS: usize = 10_000_000;
-/// The most times the bodies of loops are run in all. A loop that never ends stops here.
-const MAX_LOOP_PASSES: u64 = 100_000_000;
 /// The most qubits a program may have, and the most bits.
 const MAX_REGISTER_MEMBERS: usize = 1 << 16;
 /// How deep a gate may apply gates that apply gates. One that applies itself stops here.
@@ -67,13 +63,28 @@ pub fn get_registers(program: &Program) -> Result<Registers> {
     })
 }
 
+/// How much a program may do before it is stopped, so that none runs without end or takes
+/// all the memory there is.
+#[derive(Debug, Clone, Copy)]
+struct Limits {
+    /// The most instructions a program may come to. A million of them take about 300 MB.
+    instructions: usize,
+    /// The most times the bodies of loops are run in all. A loop that never ends stops here.
+    loop_passes: u64,
+    /// The most times defined gates are applied in all. Gates that each apply others twice
+    /// stop here.
+    gate_applications: u64,
+}
+
 /// What is known of a program at the statement being run.
 struct Evaluator {
+    limits: Limits,
     scopes: Scopes,
     qregs: Vec<Register>,
     cregs: Vec<Register>,
-    /// The gates the program defines, by name.
-    definitions: BTreeMap<String, Definition>,
+    /// The gates the program defines, by name. `Rc` is a shared pointer: a copy of it is a
+    /// second pointer to the same definition, and not a copy of the gate's body.
+    definitions: BTreeMap<String, Rc<Definition>>,
     instructions: Vec<Instruction>,
     has_standard_library: bool,
     /// How many gate definitions are being applied, one inside the other.
@@ -82,6 +93,8 @@ struct Evaluator {
     loop_depth: usize,
     /// How many times the bodies of loops were run so far.
     loop_passes: u64,
+    /// How many times defined gates were applied so far.
+    gate_applications: u64,
 }
 
 /// A gate a program defines: `gate name(params) qubits { body }`.
@@ -105,9 +118,20 @@ enum Flow {
     End,
 }
 
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            instructions: 1_000_000,
+            loop_passes: 100_000_000,
+            gate_applications: 1_000_000,
+        }
+    }
+}
+
 impl Evaluator {
     fn new() -> Self {
         Self {
+            limits: Limits::default(),
             scopes: Scopes::new(),
             qregs: Vec::new(),
             cregs: Vec::new(),
@@ -117,6 +141,7 @@ impl Evaluator {
             gate_depth: 0,
             loop_depth: 0,
             loop_passes: 0,
+            gate_applications: 0,
         }
     }
 
@@ -261,8 +286,11 @@ impl Evaluator {
 
     /// Writes down an instruction as the next the program does.
     fn add(&mut self, span: Span, instruction: Instruction) -> Result<()> {
-        if self.instructions.len() == MAX_INSTRUCTIONS {
-            let message = format!("the program comes to more than {MAX_INSTRUCTIONS} instructions");
+        if self.instructions.len() == self.limits.instructions {
+            let message = format!(
+                "the program comes to more than {} instructions",
+                self.limits.instructions
+            );
             return Err(get_unsupported(span, message));
         }
         self.instructions.push(instruction);
@@ -283,4 +311,79 @@ fn refuse<T>(span: Span, what: &str) -> Result<T> {
         span,
         format!("{what} is not evaluated yet"),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use rfqontrol_error::ErrorKind;
+
+    use super::*;
+
+    /// How many instructions a program comes to within some limits, or why it is stopped.
+    fn evaluate_within(limits: Limits, text: &str) -> Result<usize> {
+        let program = rfqontrol_qasm::parse(text).expect("a program that parses");
+        let mut evaluator = Evaluator::new();
+        evaluator.limits = limits;
+        evaluator.declare_hardware_qubits(&program)?;
+        evaluator.run_statements(&program.statements)?;
+        Ok(evaluator.instructions.len())
+    }
+
+    fn get_small_limits() -> Limits {
+        Limits {
+            instructions: 5,
+            loop_passes: 20,
+            gate_applications: 10,
+        }
+    }
+
+    fn get_stop(text: &str) -> String {
+        let stop =
+            evaluate_within(get_small_limits(), text).expect_err("a program that is stopped");
+        assert_eq!(stop.kind, ErrorKind::Unsupported, "{text}");
+        stop.message
+    }
+
+    #[test]
+    fn a_program_within_its_limits_is_evaluated() {
+        let program = "qubit q; gate g a { x a; } for int i in [0:4] { g q; }";
+
+        assert_eq!(evaluate_within(get_small_limits(), program).unwrap(), 5);
+    }
+
+    #[test]
+    fn a_program_of_too_many_instructions_is_stopped() {
+        let program = "qubit q; for int i in [0:5] { x q; }";
+
+        assert_eq!(
+            get_stop(program),
+            "the program comes to more than 5 instructions"
+        );
+    }
+
+    #[test]
+    fn a_loop_that_never_ends_is_stopped() {
+        let message = "the loops of the program run more than 20 times: one of them may never end";
+
+        assert_eq!(get_stop("while (true) { }"), message);
+        // A range of a hundred billion numbers is counted and never listed.
+        assert_eq!(get_stop("for int i in [0:99999999999] { }"), message);
+    }
+
+    #[test]
+    fn gates_that_each_apply_others_twice_are_stopped() {
+        let program = "
+            qubit q;
+            gate g0 a { }
+            gate g1 a { g0 a; g0 a; }
+            gate g2 a { g1 a; g1 a; }
+            gate g3 a { g2 a; g2 a; }
+            g3 q;
+        ";
+
+        assert_eq!(
+            get_stop(program),
+            "the program applies the gates it defines more than 10 times"
+        );
+    }
 }

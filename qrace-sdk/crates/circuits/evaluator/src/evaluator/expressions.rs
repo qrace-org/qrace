@@ -16,9 +16,27 @@ use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{ClassicalType, Expression, ExpressionKind, RangeDefinition, Span};
 
 use crate::errors::{get_invalid, get_unsupported};
-use crate::evaluator::{Evaluator, MAX_LOOP_PASSES, refuse};
+use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
 use crate::values::{self, Value};
+
+/// The whole numbers of `start:step:end`, its end among them: `[0:2]` is 0, 1 and 2. They are
+/// counted and not listed, so that a range of a billion numbers takes no memory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Range {
+    start: i64,
+    step: i64,
+    pub(super) count: u64,
+}
+
+impl Range {
+    /// The number at a place of the range, the first at place 0.
+    pub(super) fn get(&self, place: u64) -> i64 {
+        // A place within the range is a number between its start and its end, so this fits.
+        let offset = i128::from(place) * i128::from(self.step);
+        (i128::from(self.start) + offset) as i64
+    }
+}
 
 impl Evaluator {
     pub(super) fn get_value(&self, expression: &Expression) -> Result<Value> {
@@ -69,18 +87,25 @@ impl Evaluator {
         values::is_true(value).map_err(|fault| get_invalid(condition.span, fault))
     }
 
-    /// The whole numbers `start:step:end` runs over, its end among them. A part left out is
-    /// `first` or `last`; with neither given, it has to be written.
-    pub(super) fn get_range_values(
+    /// The whole numbers `start:step:end` runs over. A part left out is `first` or `last`;
+    /// with neither given, it has to be written.
+    pub(super) fn get_range(
         &self,
         range: &RangeDefinition,
         first: Option<i64>,
         last: Option<i64>,
-    ) -> Result<Vec<i64>> {
+    ) -> Result<Range> {
         let start = self.get_range_part(range.span, range.start.as_ref(), first)?;
         let end = self.get_range_part(range.span, range.end.as_ref(), last)?;
         let step = self.get_range_part(range.span, range.step.as_ref(), Some(1))?;
-        count_up(range.span, start, end, step)
+        if step == 0 {
+            return Err(get_invalid(range.span, "a range has a step that is not 0"));
+        }
+        Ok(Range {
+            start,
+            step,
+            count: count_steps(start, end, step),
+        })
     }
 
     fn get_values(&self, expressions: &[Expression]) -> Result<Vec<Value>> {
@@ -153,25 +178,17 @@ fn get_integer_literal(value: u64) -> std::result::Result<Value, values::Fault> 
     }
 }
 
-/// The numbers from `start` to `end` in steps of `step`, which may go down.
-fn count_up(span: Span, start: i64, end: i64, step: i64) -> Result<Vec<i64>> {
-    if step == 0 {
-        return Err(get_invalid(span, "a range has a step that is not 0"));
+/// How many numbers there are from `start` to `end` in steps of `step`, the end among them.
+/// The step may go down. There are none if the step leads away from the end.
+fn count_steps(start: i64, end: i64, step: i64) -> u64 {
+    // In 128 bits, the distance between any two 64-bit numbers fits.
+    let distance = i128::from(end) - i128::from(start);
+    let leads_away = (distance > 0 && step < 0) || (distance < 0 && step > 0);
+    if leads_away {
+        return 0;
     }
-    let mut numbers = Vec::new();
-    let mut number = start;
-    while (step > 0 && number <= end) || (step < 0 && number >= end) {
-        if numbers.len() as u64 == MAX_LOOP_PASSES {
-            let message = format!("a range has {MAX_LOOP_PASSES} numbers at most");
-            return Err(get_unsupported(span, message));
-        }
-        numbers.push(number);
-        let Some(next) = number.checked_add(step) else {
-            break;
-        };
-        number = next;
-    }
-    Ok(numbers)
+    let steps = distance / i128::from(step);
+    u64::try_from(steps + 1).unwrap_or(u64::MAX)
 }
 
 fn get_measured(span: Span, name: &str) -> rfqontrol_error::Error {
@@ -180,4 +197,38 @@ fn get_measured(span: Span, name: &str) -> rfqontrol_error::Error {
          evaluated yet"
     );
     get_unsupported(span, message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_range_is_counted_with_its_end_whichever_way_it_goes() {
+        let cases = [
+            ((0, 2, 1), 3),
+            ((2, 0, -1), 3),
+            ((0, 5, 2), 3),
+            ((0, 0, 7), 1),
+            ((0, -1, 1), 0),
+            ((0, -1, 2), 0),
+            ((0, 1, -3), 0),
+            ((i64::MIN, i64::MAX, 1), u64::MAX),
+        ];
+
+        for ((start, end, step), count) in cases {
+            assert_eq!(count_steps(start, end, step), count, "{start}:{step}:{end}");
+        }
+    }
+
+    #[test]
+    fn a_range_gives_the_number_at_each_place() {
+        let range = Range {
+            start: 5,
+            step: -2,
+            count: 3,
+        };
+
+        assert_eq!([range.get(0), range.get(1), range.get(2)], [5, 3, 1]);
+    }
 }

@@ -16,9 +16,32 @@ use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{ClassicalType, Expression, Identifier, SetDeclaration, Span, Statement};
 
 use crate::errors::{get_invalid, get_unsupported};
-use crate::evaluator::{Evaluator, Flow, MAX_LOOP_PASSES, refuse};
+use crate::evaluator::expressions::Range;
+use crate::evaluator::{Evaluator, Flow, refuse};
 use crate::scopes::Binding;
 use crate::values::{self, Value, ValueType};
+
+/// The values a `for` loop runs over: a range, or the members of a set.
+enum LoopValues {
+    Range(Range),
+    Listed(Vec<Value>),
+}
+
+impl LoopValues {
+    fn count(&self) -> u64 {
+        match self {
+            LoopValues::Range(range) => range.count,
+            LoopValues::Listed(values) => values.len() as u64,
+        }
+    }
+
+    fn get(&self, place: u64) -> Value {
+        match self {
+            LoopValues::Range(range) => Value::Integer(range.get(place)),
+            LoopValues::Listed(values) => values[place as usize],
+        }
+    }
+}
 
 impl Evaluator {
     /// Runs statements in a scope of their own, so that what they declare ends with them.
@@ -65,8 +88,9 @@ impl Evaluator {
         block: &[Statement],
     ) -> Result<Flow> {
         let value_type = get_loop_type(classical_type)?;
-        for value in self.get_loop_values(values)? {
-            let flow = self.run_for_pass(name, value_type, value, block)?;
+        let values = self.get_loop_values(values)?;
+        for place in 0..values.count() {
+            let flow = self.run_for_pass(name, value_type, values.get(place), block)?;
             if flow != Flow::Next {
                 return Ok(get_flow_after_loop(flow));
             }
@@ -117,10 +141,10 @@ impl Evaluator {
     }
 
     fn count_loop_pass(&mut self, span: Span) -> Result<()> {
-        if self.loop_passes == MAX_LOOP_PASSES {
+        if self.loop_passes == self.limits.loop_passes {
             let message = format!(
-                "the loops of the program run more than {MAX_LOOP_PASSES} times: one of them may \
-                 never end"
+                "the loops of the program run more than {} times: one of them may never end",
+                self.limits.loop_passes
             );
             return Err(get_unsupported(span, message));
         }
@@ -128,18 +152,17 @@ impl Evaluator {
         Ok(())
     }
 
-    fn get_loop_values(&self, values: &SetDeclaration) -> Result<Vec<Value>> {
+    fn get_loop_values(&self, values: &SetDeclaration) -> Result<LoopValues> {
         match values {
             SetDeclaration::RangeDefinition(range) => {
-                let numbers = self.get_range_values(range, None, None)?;
-                Ok(numbers.into_iter().map(Value::Integer).collect())
+                Ok(LoopValues::Range(self.get_range(range, None, None)?))
             }
             SetDeclaration::DiscreteSet(set) => {
                 let mut members = Vec::with_capacity(set.values.len());
                 for member in &set.values {
                     members.push(self.get_value(member)?);
                 }
-                Ok(members)
+                Ok(LoopValues::Listed(members))
             }
             SetDeclaration::Expression(array) => refuse(array.span, "a loop over an array"),
         }

@@ -12,14 +12,17 @@
 
 //! Gates, measurements, resets and barriers: what a program does to its qubits.
 
+use std::rc::Rc;
+
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     Expression, Identifier, IndexElement, IndexItem, Measurement, Operand, Span,
 };
 
-use crate::errors::get_invalid;
+use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluation::{Gate, Instruction, get_names, get_size};
-use crate::evaluator::{Definition, Evaluator, MAX_GATE_DEPTH, refuse};
+use crate::evaluator::expressions::Range;
+use crate::evaluator::{Definition, Evaluator, Flow, MAX_GATE_DEPTH, refuse};
 use crate::scopes::{Binding, Members};
 use crate::standard_gates::{StandardGate, get_operation, get_standard_gate};
 use crate::values::Value;
@@ -34,7 +37,7 @@ struct Selection {
 
 /// What a gate's name stands for.
 enum Callee {
-    Defined(Definition),
+    Defined(Rc<Definition>),
     Standard(StandardGate),
 }
 
@@ -127,8 +130,9 @@ impl Evaluator {
     /// A gate the program defines comes before a standard gate of the same name.
     fn find_gate(&self, name: &Identifier) -> Result<Callee> {
         if let Some(definition) = self.definitions.get(&name.name) {
-            // A copy, so that the body can be run while `self` is changed by it.
-            return Ok(Callee::Defined(definition.clone()));
+            // A second pointer to the definition, so that its body can be run while `self` is
+            // changed by it.
+            return Ok(Callee::Defined(Rc::clone(definition)));
         }
         if let Some(gate) = get_standard_gate(&name.name) {
             return Ok(Callee::Standard(gate));
@@ -187,10 +191,27 @@ impl Evaluator {
             );
             return Err(get_invalid(span, message));
         }
+        self.count_gate_application(span)?;
         self.enter_gate_body(definition, params, qubits);
         let flow = self.run_statements(&definition.body);
         self.leave_gate_body();
-        flow?;
+        if flow? != Flow::Next {
+            let message = "the body of a gate only applies gates: it neither ends the program \
+                           nor leaves a loop";
+            return Err(get_invalid(span, message));
+        }
+        Ok(())
+    }
+
+    fn count_gate_application(&mut self, span: Span) -> Result<()> {
+        if self.gate_applications == self.limits.gate_applications {
+            let message = format!(
+                "the program applies the gates it defines more than {} times",
+                self.limits.gate_applications
+            );
+            return Err(get_unsupported(span, message));
+        }
+        self.gate_applications += 1;
         Ok(())
     }
 
@@ -312,8 +333,8 @@ impl Evaluator {
                 [IndexItem::Expression(position)] => Ok((vec![self.get_integer(position)?], true)),
                 [IndexItem::RangeDefinition(range)] => {
                     let last = size as i64 - 1;
-                    let positions = self.get_range_values(range, Some(0), Some(last))?;
-                    Ok((positions, false))
+                    let range = self.get_range(range, Some(0), Some(last))?;
+                    Ok((list_positions(name, &range, size)?, false))
                 }
                 _ => refuse(name.span, "an index of several parts"),
             },
@@ -326,6 +347,19 @@ impl Evaluator {
             }
         }
     }
+}
+
+/// The positions a range names in a register of `size`. A range of more positions than the
+/// register has members is refused before it is listed.
+fn list_positions(name: &Identifier, range: &Range, size: usize) -> Result<Vec<i64>> {
+    if range.count > size as u64 {
+        let message = format!(
+            "'{}' has {size} members, and the index names {}",
+            name.name, range.count
+        );
+        return Err(get_invalid(name.span, message));
+    }
+    Ok((0..range.count).map(|place| range.get(place)).collect())
 }
 
 fn split_operand(operand: &Operand) -> (&Identifier, &[IndexElement]) {

@@ -50,5 +50,7 @@ and nothing of what it does.
 ## Limits
 
 - 65,536 qubits, and as many bits.
-- 10,000,000 instructions.
+- 1,000,000 instructions, which take about 300 MB.
 - 100,000,000 passes of loops in all, so that a loop that never ends is stopped.
+- 1,000,000 applications of the gates a program defines, and gates applying gates 64 deep, so that a gate
+  that applies itself is stopped.
