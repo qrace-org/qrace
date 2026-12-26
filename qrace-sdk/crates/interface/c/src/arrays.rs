@@ -14,7 +14,7 @@
 
 use alqontrol::Result;
 
-use crate::error::get_null_error;
+use crate::error::{get_invalid, get_null_error};
 
 /// Borrows an array the caller passed in. An array of none may be null.
 ///
@@ -32,6 +32,14 @@ pub(crate) unsafe fn get_array<'a, T>(
     if values.is_null() {
         return Err(get_null_error(name));
     }
-    // SAFETY: `values` is not null, and the caller guarantees it points to `count` values.
+    // No array takes more bytes than `isize::MAX`, and a slice that did would be undefined
+    // behaviour: a count that says so is a mistake of the caller.
+    let max_count = isize::MAX.unsigned_abs() / size_of::<T>().max(1);
+    if count > max_count {
+        let message = format!("'{name}' cannot have {count} values: no array is that long");
+        return Err(get_invalid(message));
+    }
+    // SAFETY: `values` is not null, the caller guarantees it points to `count` values, and
+    // they take no more bytes than a slice may.
     Ok(unsafe { std::slice::from_raw_parts(values, count) })
 }

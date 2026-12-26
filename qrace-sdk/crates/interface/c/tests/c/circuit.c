@@ -181,6 +181,16 @@ static void a_gate_given_too_few_angles_is_refused(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void an_array_said_to_be_longer_than_memory_is_refused(void) {
+    AlqQuantumCircuit *circuit = new_circuit(2, 0);
+    size_t both[] = {0, 1};
+
+    CHECK(alq_quantum_circuit_barrier(circuit, both, SIZE_MAX) == ALQ_INVALID_INPUT);
+
+    CHECK(strstr(alq_last_error_message(), "no array is that long") != NULL);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void a_register_at_an_index_the_circuit_lacks_is_refused(void) {
     AlqQuantumCircuit *circuit = new_circuit(2, 0);
     AlqRegister creg;
@@ -215,6 +225,7 @@ int main(void) {
     measure_all_adds_a_register_of_bits();
     a_gate_on_a_qubit_the_circuit_lacks_is_refused();
     a_gate_given_too_few_angles_is_refused();
+    an_array_said_to_be_longer_than_memory_is_refused();
     a_register_at_an_index_the_circuit_lacks_is_refused();
     a_program_that_is_no_openqasm_gives_no_circuit_and_its_place();
     return 0;
