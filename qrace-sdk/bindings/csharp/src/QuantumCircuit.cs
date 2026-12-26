@@ -379,13 +379,8 @@ public sealed class QuantumCircuit : IDisposable
     /// </summary>
     public QuantumCircuit AssignParameters(IReadOnlyDictionary<string, double> values)
     {
-        ArgumentNullException.ThrowIfNull(values);
-        var names = new List<string>();
-        foreach (var name in values.Keys)
-        {
-            names.Add(Arguments.CheckText(name, nameof(values)));
-        }
-        return new QuantumCircuit(AlqApi.QuantumCircuitAssignParameters(Handle, [.. names], [.. values.Values]));
+        var (names, numbers) = Arguments.CheckNamedNumbers(values, nameof(values));
+        return new QuantumCircuit(AlqApi.QuantumCircuitAssignParameters(Handle, names, numbers));
     }
 
     /// <summary>

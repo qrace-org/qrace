@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/csharp`: `Simulator.GetGradient` gives how fast an expectation value grows with each parameter of a circuit.
+  A program had to work out a rough slope from values close together.
 - `bindings/csharp`: `Algorithms` makes the ready-made circuits, from `Algorithms.Qft` to `Algorithms.PrepareState`.
   Each was written gate by gate, or as OpenQASM, before.
 - `bindings/javascript`: `getExpectationValue` gives what an observable is expected to measure of a circuit, even one of

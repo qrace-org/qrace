@@ -53,7 +53,7 @@ prototypes grow into is in [the design](./design.md).
 ## Prototype 5: algorithms and scale
 
 - The ready-made circuits in Java. They are in Rust, C, JavaScript and C#.
-- Gradients in the C ABI and in the languages with a package.
+- Gradients in Java. They are in Rust, C, JavaScript and C#.
 - `get_expectation_value` in the C ABI and in the languages with a package.
 - Circuits as LaTeX in the C ABI and in the languages with a package.
 

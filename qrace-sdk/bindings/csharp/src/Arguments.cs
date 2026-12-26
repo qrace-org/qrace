@@ -44,6 +44,22 @@ internal static class Arguments
         return [.. checkedCounts];
     }
 
+    /// <summary>The names and the numbers of a dictionary, such as the values of parameters.</summary>
+    internal static (string[] Names, double[] Numbers) CheckNamedNumbers(
+        IReadOnlyDictionary<string, double> values,
+        string name)
+    {
+        ArgumentNullException.ThrowIfNull(values, name);
+        var names = new List<string>();
+        var numbers = new List<double>();
+        foreach (var (itemName, number) in values)
+        {
+            names.Add(CheckText(itemName, name));
+            numbers.Add(number);
+        }
+        return ([.. names], [.. numbers]);
+    }
+
     /// <summary>A text without a zero character.</summary>
     internal static string CheckText(string text, string name)
     {

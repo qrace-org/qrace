@@ -117,9 +117,9 @@ options)` draws them as an SVG chart: those of a simulation, or any dictionary o
 
 ### In a program that does other work
 
-`Simulator.Simulate`, `Simulator.GetStatevector` and `Transpiler.Transpile` may take long, and work until they are done.
-They have no `Async` form, as .NET's own guidance is for a method that only computes. `Task.Run` puts one on another
-thread, so that a window or a server goes on answering:
+`Simulator.Simulate`, `Simulator.GetStatevector`, `Simulator.GetGradient` and `Transpiler.Transpile` may take long, and
+work until they are done. They have no `Async` form, as .NET's own guidance is for a method that only computes.
+`Task.Run` puts one on another thread, so that a window or a server goes on answering:
 
 ```csharp
 using Alqontrol;
@@ -132,7 +132,7 @@ var result = await Task.Run(() => Simulator.Simulate(circuit));
 Console.WriteLine(result.Shots);
 ```
 
-A circuit is used by one call at a time, and a call on another thread waits for its turn. These three work on a copy,
+A circuit is used by one call at a time, and a call on another thread waits for its turn. These four work on a copy,
 so nothing waits for them to end. A simulation cannot be stopped once it runs.
 
 ## States and observables
@@ -160,6 +160,33 @@ Console.WriteLine(state.ExpectationValue(observable));
 | `state.Amplitudes()`, `state.Amplitude(index)` | An array of `System.Numerics.Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.ProbabilitiesDict()` | A dictionary of the values that can be measured, for 20 qubits at most |
 | `state.ExpectationValue(observable)`, `Counts.GetExpectationValue(counts, observable)` | What an observable is expected to measure |
+
+### Gradients
+
+`Simulator.GetGradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes
+downhill:
+
+```csharp
+using Alqontrol;
+
+using var energy = SparsePauliOp.FromList([("ZZ", 1), ("XI", 0.5), ("IX", 0.5)]);
+using var ansatz = Algorithms.RealAmplitudes(2, Entanglement.Linear, 1);
+
+var names = ansatz.Parameters;
+var angles = names.ToDictionary(name => name, _ => 0.1);
+for (var step = 0; step < 200; step++)
+{
+    var gradient = Simulator.GetGradient(ansatz, angles, energy);
+    for (var index = 0; index < names.Count; index++)
+    {
+        angles[names[index]] -= 0.2 * gradient[index];
+    }
+}
+Console.WriteLine(string.Join(", ", angles));
+```
+
+It is a `double[]` with a number a parameter, in the order of `circuit.Parameters`. Every parameter is given a value.
+[Gradients](observables.md#gradients) says which circuits have one.
 
 ## Ready-made circuits
 

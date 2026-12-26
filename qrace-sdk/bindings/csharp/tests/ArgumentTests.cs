@@ -86,6 +86,7 @@ public class ArgumentTests
         using var observable = SparsePauliOp.FromList([("Z", 1)]);
         using var state = Simulator.GetStatevector(circuit);
         var counts = new Dictionary<string, long>();
+        var values = new Dictionary<string, double>();
 
         AssertNull("qasm", () => QuantumCircuit.FromQasm(null!));
         AssertNull("path", () => QuantumCircuit.FromQasmFile(null!));
@@ -108,6 +109,9 @@ public class ArgumentTests
         AssertNull("amplitudes", () => Algorithms.PrepareState(null!));
         AssertNull("circuit", () => Simulator.Simulate(null!));
         AssertNull("circuit", () => Simulator.GetStatevector(null!));
+        AssertNull("circuit", () => Simulator.GetGradient(null!, values, observable));
+        AssertNull("values", () => Simulator.GetGradient(circuit, null!, observable));
+        AssertNull("observable", () => Simulator.GetGradient(circuit, values, null!));
         AssertNull("observable", () => state.ExpectationValue(null!));
         AssertNull("observable", () => Counts.GetExpectationValue(counts, null!));
         AssertNull("counts", () => Counts.GetExpectationValue(null!, observable));

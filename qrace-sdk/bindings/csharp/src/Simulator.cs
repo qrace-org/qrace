@@ -43,6 +43,29 @@ public static class Simulator
         return new Statevector(AlqApi.GetStatevector(copy.Handle));
     }
 
+    /// <summary>
+    /// Works out how fast the value of an observable that a circuit is expected to measure grows with each of
+    /// its parameters, where they have these values: a number a parameter, in the order of
+    /// <see cref="QuantumCircuit.Parameters"/>.
+    /// </summary>
+    /// <remarks>
+    /// The circuit neither measures nor resets, and is run once forward and once back however many parameters
+    /// it has.
+    /// </remarks>
+    public static double[] GetGradient(
+        QuantumCircuit circuit,
+        IReadOnlyDictionary<string, double> values,
+        SparsePauliOp observable)
+    {
+        ArgumentNullException.ThrowIfNull(circuit);
+        var (names, numbers) = Arguments.CheckNamedNumbers(values, nameof(values));
+        ArgumentNullException.ThrowIfNull(observable);
+        using var copy = circuit.Copy();
+        using var copyOfObservable = AlqApi.SparsePauliOpCopy(observable.Handle);
+        using var gradient = AlqApi.GetGradient(copy.Handle, names, numbers, copyOfObservable);
+        return AlqApi.GradientGetValues(gradient);
+    }
+
     /// <summary>Copies options into the library, for the caller to dispose of.</summary>
     private static AlqSimulationOptions WriteOptions(SimulationOptions options)
     {
