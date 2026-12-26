@@ -51,6 +51,13 @@ fn a_search_finds_the_same_value_on_the_twin() {
     assert_twin_agrees(search);
 }
 
+#[test]
+fn a_qubit_is_flipped_on_the_twin_only_where_another_was_1() {
+    let copied = "qubit[2] q; bit[2] c; h q[0]; c[0] = measure q[0]; if (c[0]) { x q[1]; }
+        c[1] = measure q[1];";
+    assert_twin_agrees(copied);
+}
+
 /// Asserts that at most one shot in ten differs between a simulation and the twin, whose gates
 /// and readout are as good as a chip's.
 fn assert_twin_agrees(program: &str) {

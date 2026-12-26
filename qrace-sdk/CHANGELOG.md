@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `transpile` fits a circuit with an `if` or a `switch` on what it measures. It was `Unsupported`
+  before.
 - `alqontrol`: a circuit with an `if` or a `switch` on what it measures is evaluated, to a `Branch` with both
   sides, so it can be counted, composed and written out. It was `Unsupported` before.
 - `alqontrol-ffi`: the C ABI composes, undoes, controls and repeats circuits, fits them to a device, and counts

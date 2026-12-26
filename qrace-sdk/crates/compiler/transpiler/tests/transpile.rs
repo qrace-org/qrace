@@ -12,7 +12,6 @@
 
 use alqontrol_circuit::QuantumCircuit;
 use alqontrol_transpiler::{FittedCircuit, Target, TranspileOptions, transpile};
-use rfqontrol_error::ErrorKind;
 
 const HEADER: &str = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\n";
 const BASIS: [&str; 4] = ["rx", "ry", "rz", "cz"];
@@ -167,12 +166,39 @@ fn a_circuit_that_does_not_fit_is_refused() {
 }
 
 #[test]
-fn a_circuit_that_branches_on_a_measurement_is_not_supported() {
-    let program = "qubit q; bit c; c = measure q; if (c) { x q; }";
+fn a_branch_is_fitted_on_each_of_its_sides() {
+    let program = "qubit q; bit c; c = measure q; if (c) { x q; x q; x q; } else { y q; }";
 
-    let error = transpile(&read(program), &get_row(1), &TranspileOptions::default()).unwrap_err();
+    let fitted = fit(program, &get_row(1));
 
-    assert_eq!(error.kind, ErrorKind::Unsupported);
+    assert_eq!(
+        get_body(&fitted),
+        "bit c;\nc = measure $0;\nif (c) {\n    rx(3.141592653589793) $0;\n} else {\n    \
+         ry(3.141592653589793) $0;\n}\n"
+    );
+}
+
+#[test]
+fn a_branch_that_comes_to_nothing_is_left_out() {
+    let program = "qubit q; bit c; c = measure q; if (c) { x q; x q; }";
+
+    assert_eq!(
+        get_body(&fit(program, &get_row(1))),
+        "bit c;\nc = measure $0;\n"
+    );
+}
+
+#[test]
+fn both_sides_of_a_branch_leave_each_qubit_in_one_place() {
+    let program = "qubit[4] q; bit c; c = measure q[0]; if (c) { cx q[0], q[3]; }";
+    let options = TranspileOptions {
+        initial_layout: Some(vec![0, 1, 2, 3]),
+        ..TranspileOptions::default()
+    };
+
+    let fitted = transpile(&read(program), &get_row(4), &options).unwrap();
+
+    assert_eq!(fitted.final_layout, fitted.initial_layout);
 }
 
 #[test]

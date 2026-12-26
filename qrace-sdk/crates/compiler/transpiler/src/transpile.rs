@@ -74,8 +74,9 @@ pub struct FittedCircuit {
 /// of `target` only, on qubits it couples. The same circuit always gives the same one.
 ///
 /// The bits keep their names. Loops, variables and gate definitions are gone, and parameters
-/// must have values. A circuit whose gates depend on what it measures is refused, and so is one
-/// with calibrations, whose gates mean something else than the target's.
+/// must have values. An `if` on what is measured is fitted on both its sides, which leave each
+/// qubit in the same place. A circuit with calibrations is refused: its gates mean something
+/// else than the target's.
 pub fn transpile(
     circuit: &QuantumCircuit,
     target: &Target,

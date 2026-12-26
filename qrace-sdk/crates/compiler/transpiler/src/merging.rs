@@ -18,7 +18,7 @@ use rfqontrol_gates::one_qubit::multiply;
 use rfqontrol_gates::two_qubits::{self, TwoQubitMatrix};
 
 use crate::controls::get_step;
-use crate::step::{Step, get_qubits};
+use crate::step::{Step, get_qubits, get_qubits_of_steps};
 
 const ZERO: Complex64 = Complex64::new(0.0, 0.0);
 const ONE: Complex64 = Complex64::new(1.0, 0.0);
@@ -74,6 +74,22 @@ impl Merger {
                     self.write_waiting(qubit);
                 }
                 self.merged.push(Step::Other(instruction));
+            }
+            Step::Branch {
+                condition,
+                if_steps,
+                else_steps,
+            } => {
+                let mut qubits = get_qubits_of_steps(&if_steps);
+                qubits.extend(get_qubits_of_steps(&else_steps));
+                for qubit in qubits {
+                    self.write_waiting(qubit);
+                }
+                self.merged.push(Step::Branch {
+                    condition,
+                    if_steps: merge_blocks(if_steps, self.waiting.len()),
+                    else_steps: merge_blocks(else_steps, self.waiting.len()),
+                });
             }
         }
     }
@@ -186,7 +202,7 @@ fn get_block_matrix(block: &Block) -> TwoQubitMatrix {
         match step {
             Step::Turn { qubit, matrix } => product = turn(&product, matrix, get_bit(*qubit)),
             Step::Flip { control, .. } => product = flip(&product, get_bit(*control)),
-            Step::Other(_) => {}
+            Step::Other(_) | Step::Branch { .. } => {}
         }
     }
     product

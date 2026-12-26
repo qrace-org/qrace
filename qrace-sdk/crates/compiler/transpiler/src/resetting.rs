@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 
 use alqontrol_evaluator::Instruction;
 
-use crate::step;
+use crate::step::get_qubits;
 
 /// The instructions after a reset of every qubit they use, but for those they reset first.
 pub(crate) fn reset_used_qubits(instructions: Vec<Instruction>) -> Vec<Instruction> {
@@ -53,12 +53,4 @@ fn get_qubits_to_reset(instructions: &[Instruction]) -> Vec<usize> {
         }
     }
     to_reset.into_iter().collect()
-}
-
-/// The qubits an instruction is on.
-fn get_qubits(instruction: &Instruction) -> Vec<usize> {
-    match instruction {
-        Instruction::Gate(gate) => [&gate.controls[..], &gate.targets].concat(),
-        other => step::get_qubits(other),
-    }
 }

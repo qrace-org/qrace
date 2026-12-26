@@ -124,9 +124,19 @@ fn assert_is_same_state(fitted: &FittedCircuit, expected: &[Complex64], program:
 }
 
 fn assert_fits(fitted: &FittedCircuit, target: &Target) {
-    for instruction in &fitted.circuit.evaluate().unwrap().instructions {
-        let Instruction::Gate(gate) = instruction else {
-            continue;
+    assert_instructions_fit(&fitted.circuit.evaluate().unwrap().instructions, target);
+}
+
+fn assert_instructions_fit(instructions: &[Instruction], target: &Target) {
+    for instruction in instructions {
+        let gate = match instruction {
+            Instruction::Gate(gate) => gate,
+            Instruction::Branch(branch) => {
+                assert_instructions_fit(&branch.if_block, target);
+                assert_instructions_fit(&branch.else_block, target);
+                continue;
+            }
+            _ => continue,
         };
         assert!(target.basis_gates.contains(&gate.name), "{}", gate.name);
         if let ([control], [other]) = (gate.controls.as_slice(), gate.targets.as_slice()) {
@@ -202,4 +212,46 @@ fn a_fitted_circuit_counts_what_the_circuit_counts() {
         expected
     );
     assert_eq!(expected.keys().collect::<Vec<_>>(), ["1101"]);
+}
+
+#[test]
+fn a_circuit_that_branches_counts_what_it_did() {
+    let branches = [
+        "if (c[0]) { x q[3]; }",
+        "if (c[0]) { cx q[0], q[3]; } else { cx q[1], q[4]; h q[2]; }",
+        "if (c[0] != c[1]) { swap q[0], q[4]; cx q[4], q[2]; } cx q[0], q[4];",
+        "if (c[1]) { ccx q[0], q[2], q[4]; if (c[0]) { cx q[4], q[1]; } cx q[1], q[3]; }",
+        "switch (c) { case 1 { cx q[0], q[4]; } case 2 { ch q[1], q[3]; } default { x q[2]; } }",
+        "if (c[0]) { e[0] = measure q[2]; if (e[0]) { cx q[2], q[4]; } } else { reset q[3]; }",
+        "for int i in [0:1] { if (c[i]) { cx q[i], q[4]; h q[4]; } cx q[4], q[i]; }",
+    ];
+    let options = SimulationOptions {
+        shots: 300,
+        seed: Some(11),
+        ..SimulationOptions::default()
+    };
+    for branch in branches {
+        let program = format!(
+            "bit[2] c; bit[1] e; bit[5] d; {START} cx q[0], q[4]; c[0] = measure q[0]; \
+             c[1] = measure q[1]; {branch} h q; d = measure q;"
+        );
+        let circuit = read(&program);
+        let expected = simulate(&circuit, &options).unwrap().counts;
+        for target in get_targets(BASES[0]) {
+            for level in LEVELS {
+                // A reset takes a random number, and the seed then gives other shots.
+                let transpile_options = TranspileOptions {
+                    optimization_level: level,
+                    should_reset_qubits: false,
+                    ..TranspileOptions::default()
+                };
+
+                let fitted = transpile(&circuit, &target, &transpile_options).unwrap();
+
+                assert_fits(&fitted, &target);
+                let counts = simulate(&fitted.circuit, &options).unwrap().counts;
+                assert_eq!(counts, expected, "level {level}: {branch}");
+            }
+        }
+    }
 }

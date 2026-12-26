@@ -26,18 +26,28 @@ const MAX_STEPS: usize = 10_000_000;
 
 /// The steps instructions come to. A phase of the whole state is left out.
 pub(crate) fn open_gates(instructions: &[Instruction]) -> Result<Vec<Step>> {
+    let mut step_count = 0;
+    open_block(instructions, &mut step_count)
+}
+
+/// Opens the instructions of a circuit, or of a side of a branch, and adds how many steps they
+/// come to to `step_count`.
+fn open_block(instructions: &[Instruction], step_count: &mut usize) -> Result<Vec<Step>> {
     let mut steps = Vec::with_capacity(instructions.len());
     for instruction in instructions {
+        let count_before = steps.len();
         match instruction {
             Instruction::Gate(gate) => open_gate(gate, &mut steps)?,
             Instruction::GlobalPhase { .. } => {}
-            Instruction::Branch(_) => {
-                let message = "a circuit whose gates depend on what it measures is not fitted yet";
-                return Err(Error::new(ErrorKind::Unsupported, message));
-            }
+            Instruction::Branch(branch) => steps.push(Step::Branch {
+                condition: branch.condition.clone(),
+                if_steps: open_block(&branch.if_block, step_count)?,
+                else_steps: open_block(&branch.else_block, step_count)?,
+            }),
             _ => steps.push(Step::Other(instruction.clone())),
         }
-        if steps.len() > MAX_STEPS {
+        *step_count += steps.len() - count_before;
+        if *step_count > MAX_STEPS {
             let message = format!("the circuit comes to more than {MAX_STEPS} gates");
             return Err(Error::new(ErrorKind::Unsupported, message));
         }

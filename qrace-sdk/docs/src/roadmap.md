@@ -48,7 +48,6 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 4: from a circuit to hardware
 
-- `transpile` for circuits whose gates depend on what they measure.
 - One circuit run on the simulator and on rfqontrol's twin from the three languages, as it is from Rust.
 
 ## Prototype 5: algorithms and scale

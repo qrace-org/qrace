@@ -14,12 +14,12 @@
 
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
-use alqontrol_evaluator::{Gate, Instruction, Matrix, get_operation, get_standard_gate};
+use alqontrol_evaluator::{Branch, Gate, Instruction, Matrix, get_operation, get_standard_gate};
 use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_gates::one_qubit::{Rotations, get_matrix, get_rotations, multiply};
 
-use crate::step::{Step, get_qubits};
+use crate::step::{Step, get_qubits, get_qubits_of_steps};
 
 /// How close to 0 or to a whole turn an angle is no rotation, in radians.
 const SMALLEST_ANGLE: f64 = 1e-9;
@@ -136,8 +136,32 @@ impl Writer {
                 }
                 self.instructions.push(instruction.clone());
             }
+            Step::Branch {
+                condition,
+                if_steps,
+                else_steps,
+            } => {
+                let mut qubits = get_qubits_of_steps(if_steps);
+                qubits.extend(get_qubits_of_steps(else_steps));
+                for qubit in qubits {
+                    self.write_turn(qubit);
+                }
+                let branch = Branch {
+                    condition: condition.clone(),
+                    if_block: self.write_side(if_steps)?,
+                    else_block: self.write_side(else_steps)?,
+                };
+                if !branch.if_block.is_empty() || !branch.else_block.is_empty() {
+                    self.instructions.push(Instruction::Branch(branch));
+                }
+            }
         }
         Ok(())
+    }
+
+    /// The instructions of one side of a branch.
+    fn write_side(&self, steps: &[Step]) -> Result<Vec<Instruction>> {
+        write_in_basis(steps, self.basis, self.waiting.len(), self.is_merging)
     }
 
     /// Writes a `cx`: as itself, or as a `cz` with an `h` on the target before and after it.

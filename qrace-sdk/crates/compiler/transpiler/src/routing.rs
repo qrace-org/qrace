@@ -69,37 +69,87 @@ pub(crate) fn route(
     places: &[usize],
     couplings: &Couplings,
 ) -> Routing {
-    let mut placement = Placement::new(places, couplings);
-    let mut routed = Vec::with_capacity(steps.len());
-    let mut pairs_left = pairs;
-    for step in steps {
-        match step {
-            Step::Turn { qubit, matrix } => routed.push(Step::Turn {
-                qubit: placement.places[*qubit],
-                matrix: *matrix,
-            }),
-            Step::Flip { control, target } => {
-                for (place1, place2) in bring_together(pairs_left, &mut placement, couplings) {
-                    add_cx(place1, place2, &mut routed);
-                    add_cx(place2, place1, &mut routed);
-                    add_cx(place1, place2, &mut routed);
+    let mut router = Router {
+        couplings,
+        placement: Placement::new(places, couplings),
+        pairs_left: pairs,
+        swaps: Vec::new(),
+    };
+    let steps = router.route_steps(steps);
+    Routing {
+        steps,
+        places: router.placement.places,
+    }
+}
+
+/// `'circuit` is a lifetime: the router borrows the couplings and the pairs, and is not kept
+/// longer than they are.
+struct Router<'circuit> {
+    couplings: &'circuit Couplings,
+    placement: Placement,
+    /// The pairs of the `cx` that are yet to come.
+    pairs_left: &'circuit [(usize, usize)],
+    /// The qubits of the device that were swapped so far.
+    swaps: Vec<(usize, usize)>,
+}
+
+impl Router<'_> {
+    fn route_steps(&mut self, steps: &[Step]) -> Vec<Step> {
+        let mut routed = Vec::with_capacity(steps.len());
+        for step in steps {
+            match step {
+                Step::Turn { qubit, matrix } => routed.push(Step::Turn {
+                    qubit: self.placement.places[*qubit],
+                    matrix: *matrix,
+                }),
+                Step::Flip { control, target } => self.route_flip(*control, *target, &mut routed),
+                Step::Other(instruction) => {
+                    let moved = move_instruction(instruction, &self.placement.places);
+                    routed.push(Step::Other(moved));
                 }
-                let (control, target) = (placement.places[*control], placement.places[*target]);
-                add_cx(control, target, &mut routed);
-                pairs_left = &pairs_left[1..];
-            }
-            Step::Other(instruction) => {
-                routed.push(Step::Other(move_instruction(
-                    instruction,
-                    &placement.places,
-                )));
+                Step::Branch {
+                    condition,
+                    if_steps,
+                    else_steps,
+                } => routed.push(Step::Branch {
+                    condition: condition.clone(),
+                    if_steps: self.route_side(if_steps),
+                    else_steps: self.route_side(else_steps),
+                }),
             }
         }
+        routed
     }
-    Routing {
-        steps: routed,
-        places: placement.places,
+
+    /// Adds a `cx`, after the swaps that bring its qubits together.
+    fn route_flip(&mut self, control: usize, target: usize, routed: &mut Vec<Step>) {
+        let swaps = bring_together(self.pairs_left, &mut self.placement, self.couplings);
+        for (place1, place2) in &swaps {
+            add_swap(*place1, *place2, routed);
+        }
+        self.swaps.extend(swaps);
+        let places = &self.placement.places;
+        add_cx(places[control], places[target], routed);
+        self.pairs_left = &self.pairs_left[1..];
     }
+
+    /// Routes one side of a branch, and swaps its qubits back to where they were before it:
+    /// what comes after has them in one place, whichever side was done.
+    fn route_side(&mut self, steps: &[Step]) -> Vec<Step> {
+        let swaps_before = self.swaps.len();
+        let mut routed = self.route_steps(steps);
+        for (place1, place2) in self.swaps.split_off(swaps_before).into_iter().rev() {
+            self.placement.swap(place1, place2);
+            add_swap(place1, place2, &mut routed);
+        }
+        routed
+    }
+}
+
+fn add_swap(place1: usize, place2: usize, steps: &mut Vec<Step>) {
+    add_cx(place1, place2, steps);
+    add_cx(place2, place1, steps);
+    add_cx(place1, place2, steps);
 }
 
 /// How many swaps it takes to do `cx` on pairs of qubits in order, and where the qubits then
