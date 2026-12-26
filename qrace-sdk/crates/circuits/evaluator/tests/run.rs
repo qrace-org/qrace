@@ -218,7 +218,26 @@ fn measuring_into_a_bit_of_a_block_needs_a_run() {
     assert_eq!(refusal.kind, ErrorKind::Unsupported);
     assert_eq!(
         refusal.message,
-        "this measures into a bit that a block declares, which is known only in a run"
+        "this measures into a bit that is in no register of the program, which is known only in a run"
     );
     assert_eq!(evaluate_static(&parsed), Ok(None));
+}
+
+#[test]
+fn a_subroutine_returns_what_it_measured() {
+    let program = "
+        qubit[2] q; bit c; bit[2] both;
+        def measure_x(qubit target) -> bit { h target; return measure target; }
+        def measure_pair(qubit[2] pair) -> bit[2] {
+            bit[2] seen = measure pair;
+            return seen;
+        }
+        c = measure_x(q[1]);
+        both = measure_pair(q);
+    ";
+
+    let (done, bits) = run_on_device(program, &[true, false, true]);
+
+    assert_eq!(done, ["h [1]", "measure 1", "measure 0", "measure 1"]);
+    assert_eq!(bits, [true, false, true]);
 }

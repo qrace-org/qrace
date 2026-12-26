@@ -97,3 +97,19 @@ fn bits_the_program_gives_a_value_are_counted_with_those_it_measures() {
     assert_eq!(list(&count(fixed, 10, 1)), [("1 10", 10)]);
     assert_eq!(list(&count(overwritten, 10, 1)), [("0", 10)]);
 }
+
+#[test]
+fn a_subroutine_that_measures_is_run_anew_for_each_shot() {
+    let program = "
+        qubit q; bit c; bit d;
+        def flip_until_one(qubit target) -> bit {
+            bit seen;
+            while (!seen) { h target; seen = measure target; }
+            return seen;
+        }
+        c = flip_until_one(q);
+        d = measure q;
+    ";
+
+    assert_eq!(list(&count(program, 200, 3)), [("1 1", 200)]);
+}

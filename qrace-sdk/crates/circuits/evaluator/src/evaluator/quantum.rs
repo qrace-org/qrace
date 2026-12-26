@@ -23,7 +23,7 @@ use rfqontrol_qasm::ast::{
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluation::{Gate, Instruction, get_names, get_size};
 use crate::evaluator::expressions::Range;
-use crate::evaluator::{Definition, Evaluator, Flow, MAX_GATE_DEPTH, refuse};
+use crate::evaluator::{Definition, Evaluator, Flow, MAX_DEPTH, refuse};
 use crate::modifiers::{Modifier, count_controls, modify};
 use crate::scopes::{Binding, Members};
 use crate::standard_gates::{StandardGate, get_operation, get_standard_gate};
@@ -115,7 +115,7 @@ impl Evaluator<'_> {
         target: Option<&Operand>,
     ) -> Result<()> {
         if let Some((variable, bit_count)) = self.find_block_bits(target) {
-            let value = self.measure_to_value(span, measurement, bit_count)?;
+            let value = self.measure_to_value(span, measurement, Some(bit_count))?;
             self.set_variable(&variable, value);
             return Ok(());
         }
@@ -127,25 +127,23 @@ impl Evaluator<'_> {
         Ok(())
     }
 
-    /// Measures qubits into as many bits of a block, and gives those bits as a number.
+    /// Measures qubits, and gives what they were as one number, the first its lowest bit.
+    /// `bit_count` is how many bits of a block they go into, and is none for a `return`.
     ///
-    /// Bits of a block are in no register, so there is nowhere to write down that they were
+    /// Such bits are in no register, so there is nowhere to write down that they were
     /// measured into: this is done only where there is a device.
     pub(super) fn measure_to_value(
         &mut self,
         span: Span,
         measurement: &Measurement,
-        bit_count: u32,
+        bit_count: Option<u32>,
     ) -> Result<Value> {
         let qubits = self.select_measured(span, measurement)?;
-        if qubits.len() != bit_count as usize {
-            let message = format!("{} qubits are measured into {bit_count} bits", qubits.len());
-            return Err(get_invalid(span, message));
-        }
+        check_measured_count(span, qubits.len(), bit_count)?;
         let Some(device) = self.device.as_mut() else {
             self.reads_measured_bits = true;
-            let message = "this measures into a bit that a block declares, which is known \
-                           only in a run";
+            let message = "this measures into a bit that is in no register of the program, \
+                           which is known only in a run";
             return Err(get_unsupported(span, message));
         };
         let mut number = 0;
@@ -153,6 +151,11 @@ impl Evaluator<'_> {
             number |= i64::from(device.measure(*qubit)) << place;
         }
         Ok(Value::Integer(number))
+    }
+
+    /// The qubits an operand names: `q`, `q[0]` or `q[0:1]`.
+    pub(super) fn select_qubits(&mut self, operand: &Operand) -> Result<Vec<usize>> {
+        Ok(self.select(operand, Kind::Qubit)?.indices)
     }
 
     /// The bits an operand names: `c`, `c[0]` or `c[0:1]`.
@@ -426,9 +429,9 @@ impl Evaluator<'_> {
         params: &[f64],
         qubits: &[usize],
     ) -> Result<()> {
-        if self.gate_depth == MAX_GATE_DEPTH {
+        if self.gate_depth == MAX_DEPTH {
             let message = format!(
-                "gates apply gates more than {MAX_GATE_DEPTH} deep: one of them may apply itself"
+                "gates apply gates more than {MAX_DEPTH} deep: one of them may apply itself"
             );
             return Err(get_invalid(span, message));
         }
@@ -457,7 +460,7 @@ impl Evaluator<'_> {
     }
 
     fn enter_gate_body(&mut self, definition: &Definition, params: &[f64], qubits: &[usize]) {
-        self.scopes.enter_gate_body();
+        self.scopes.enter_body();
         for (name, param) in definition.params.iter().zip(params) {
             let angle = Binding::Constant(Value::Float(*param));
             self.scopes.declare(name, angle);
@@ -617,6 +620,21 @@ fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Result<i64> {
         return Err(get_invalid(span, message));
     }
     Ok(number)
+}
+
+/// Checks that measured qubits are as many as the bits they go into, or, where none are
+/// named, few enough to be one number.
+fn check_measured_count(span: Span, qubit_count: usize, bit_count: Option<u32>) -> Result<()> {
+    let message = match bit_count {
+        Some(bit_count) if qubit_count != bit_count as usize => {
+            format!("{qubit_count} qubits are measured into {bit_count} bits")
+        }
+        None if qubit_count > MAX_BITS_IN_NUMBER => {
+            format!("more than {MAX_BITS_IN_NUMBER} qubits are not measured into one number")
+        }
+        _ => return Ok(()),
+    };
+    Err(get_invalid(span, message))
 }
 
 fn split_operand(operand: &Operand) -> (&Identifier, &[IndexElement]) {

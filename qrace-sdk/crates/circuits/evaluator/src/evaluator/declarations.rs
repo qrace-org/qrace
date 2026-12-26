@@ -248,7 +248,7 @@ impl Evaluator<'_> {
                 let ValueType::Bits { count } = value_type else {
                     return refuse(span, "a measurement given to what is no bit");
                 };
-                self.measure_to_value(span, measurement, count)
+                self.measure_to_value(span, measurement, Some(count))
             }
         }
     }

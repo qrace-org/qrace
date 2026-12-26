@@ -16,6 +16,9 @@ use std::collections::BTreeMap;
 
 use crate::values::{Value, ValueType};
 
+/// What the name of a hardware qubit starts with: `$0`.
+const HARDWARE_QUBIT_MARK: char = '$';
+
 /// What a name stands for.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Binding {
@@ -47,8 +50,9 @@ pub(crate) struct Scopes {
 #[derive(Debug, Default)]
 struct Scope {
     bindings: BTreeMap<String, Binding>,
-    /// The body of a gate sees its own names and the constants of the program, and no other.
-    is_gate_body: bool,
+    /// The body of a gate or a subroutine sees its own names, the constants of the program
+    /// and its hardware qubits, and no other.
+    is_body: bool,
 }
 
 impl Scopes {
@@ -62,10 +66,10 @@ impl Scopes {
         self.scopes.push(Scope::default());
     }
 
-    pub(crate) fn enter_gate_body(&mut self) {
+    pub(crate) fn enter_body(&mut self) {
         self.scopes.push(Scope {
             bindings: BTreeMap::new(),
-            is_gate_body: true,
+            is_body: true,
         });
     }
 
@@ -110,16 +114,19 @@ impl Scopes {
             if scope.bindings.contains_key(name) {
                 return Some(depth);
             }
-            if scope.is_gate_body {
-                return self.find_program_constant(name);
+            if scope.is_body {
+                return self.find_seen_everywhere(name);
             }
         }
         None
     }
 
-    fn find_program_constant(&self, name: &str) -> Option<usize> {
+    /// The program's own scope, if it has the name as a constant or a hardware qubit.
+    fn find_seen_everywhere(&self, name: &str) -> Option<usize> {
+        let is_hardware_qubit = name.starts_with(HARDWARE_QUBIT_MARK);
         match self.scopes[0].bindings.get(name) {
             Some(Binding::Constant(_)) => Some(0),
+            Some(Binding::Qubits(_)) if is_hardware_qubit => Some(0),
             _ => None,
         }
     }
@@ -168,7 +175,7 @@ mod tests {
         scopes.declare("count", get_variable());
         scopes.enter_block();
         scopes.declare("inner", TWO);
-        scopes.enter_gate_body();
+        scopes.enter_body();
 
         assert_eq!(scopes.get("n"), Some(&ONE));
         assert_eq!(scopes.get("count"), None);

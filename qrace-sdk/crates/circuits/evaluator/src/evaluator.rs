@@ -16,23 +16,28 @@ mod declarations;
 mod expressions;
 mod flow;
 mod quantum;
+mod subroutines;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use rfqontrol_error::Result;
-use rfqontrol_qasm::ast::{Program, Span, Statement, StatementKind};
+use rfqontrol_qasm::ast::{
+    ClassicalType, Program, Span, Statement, StatementKind, SubroutineArgument,
+};
 use rfqontrol_qasm::get_highest_hardware_qubit;
 
 use crate::device::Device;
 use crate::errors::get_unsupported;
 use crate::evaluation::{Evaluation, Instruction, Register, Registers};
 use crate::scopes::Scopes;
+use crate::values::Value;
 
 /// The most qubits a program may have, and the most bits.
 const MAX_REGISTER_MEMBERS: usize = 1 << 16;
-/// How deep a gate may apply gates that apply gates. One that applies itself stops here.
-const MAX_GATE_DEPTH: usize = 64;
+/// How deep a gate may apply gates that apply gates, and a subroutine call subroutines. One
+/// that applies or calls itself stops here.
+const MAX_DEPTH: usize = 64;
 const STANDARD_LIBRARY: &str = "stdgates.inc";
 
 /// What a program comes to: the gates, measurements, resets and barriers it does, in order.
@@ -84,6 +89,8 @@ struct Limits {
     /// The most times defined gates are applied in all. Gates that each apply others twice
     /// stop here.
     gate_applications: u64,
+    /// The most times subroutines are called in all.
+    calls: u64,
 }
 
 /// A program made ready to be run many times, each run on a device.
@@ -130,6 +137,8 @@ struct Evaluator<'device> {
     /// The gates the program defines, by name. `Rc` is a shared pointer: a copy of it is a
     /// second pointer to the same definition, and not a copy of the gate's body.
     definitions: BTreeMap<String, Rc<Definition>>,
+    /// The subroutines the program defines, by name.
+    subroutines: BTreeMap<String, Rc<Subroutine>>,
     instructions: Vec<Instruction>,
     /// What gates under modifiers come to before their modifiers change it: one list for
     /// each such gate being worked out, the innermost last.
@@ -143,6 +152,20 @@ struct Evaluator<'device> {
     loop_passes: u64,
     /// How many times defined gates were applied so far.
     gate_applications: u64,
+    /// How many subroutines are being run, one called by the other.
+    call_depth: usize,
+    /// How many times subroutines were called so far.
+    calls: u64,
+    /// What the `return` that was just run gave, until the call takes it.
+    returned: Option<Value>,
+}
+
+/// A subroutine a program defines: `def name(arguments) -> return_type { body }`.
+#[derive(Debug, Clone)]
+struct Subroutine {
+    arguments: Vec<SubroutineArgument>,
+    return_type: Option<ClassicalType>,
+    body: Vec<Statement>,
 }
 
 /// A gate a program defines: `gate name(params) qubits { body }`.
@@ -162,6 +185,8 @@ enum Flow {
     Break,
     /// The next pass of the loop it is in: `continue`.
     Continue,
+    /// What follows the call of the subroutine it is in: `return`.
+    Return,
     /// Nothing: `end`.
     End,
 }
@@ -172,6 +197,7 @@ impl Default for Limits {
             instructions: 1_000_000,
             loop_passes: 100_000_000,
             gate_applications: 1_000_000,
+            calls: 1_000_000,
         }
     }
 }
@@ -187,6 +213,7 @@ impl<'device> Evaluator<'device> {
             clbits: Vec::new(),
             reads_measured_bits: false,
             definitions: BTreeMap::new(),
+            subroutines: BTreeMap::new(),
             instructions: Vec::new(),
             recordings: Vec::new(),
             has_standard_library: false,
@@ -194,6 +221,9 @@ impl<'device> Evaluator<'device> {
             loop_depth: 0,
             loop_passes: 0,
             gate_applications: 0,
+            call_depth: 0,
+            calls: 0,
+            returned: None,
         }
     }
 
@@ -273,7 +303,7 @@ impl<'device> Evaluator<'device> {
             StatementKind::QuantumReset { qubits } => self.reset(span, qubits)?,
             StatementKind::QuantumBarrier { qubits } => self.add_barrier(span, qubits)?,
             StatementKind::ExpressionStatement { expression } => {
-                self.get_value(expression)?;
+                self.run_expression(expression)?;
             }
             StatementKind::CompoundStatement { statements } => return self.run_block(statements),
             StatementKind::Box { body, .. } => return self.run_block(body),
@@ -308,8 +338,15 @@ impl<'device> Evaluator<'device> {
             | StatementKind::CalibrationDefinition { .. } => {}
             StatementKind::ExternDeclaration { .. } => return refuse(span, "an extern"),
             StatementKind::IODeclaration { .. } => return refuse(span, "an input or an output"),
-            StatementKind::SubroutineDefinition { .. } => return refuse(span, "a subroutine"),
-            StatementKind::ReturnStatement { .. } => return refuse(span, "a return"),
+            StatementKind::SubroutineDefinition {
+                name,
+                arguments,
+                body,
+                return_type,
+            } => self.define_subroutine(name, arguments, return_type.as_ref(), body)?,
+            StatementKind::ReturnStatement { expression } => {
+                return self.run_return(span, expression.as_ref());
+            }
             StatementKind::DelayInstruction { .. } => return refuse(span, "a delay"),
             StatementKind::AliasStatement { .. } => return refuse(span, "an alias"),
         }
@@ -438,6 +475,7 @@ mod tests {
             instructions: 5,
             loop_passes: 20,
             gate_applications: 10,
+            calls: 10,
         }
     }
 

@@ -288,6 +288,46 @@ fn what_a_program_may_not_say_is_invalid() {
         ),
         ("qubit[2] q; x q[2];", "'q' has 2 members, and none at 2"),
         (
+            "def f(int n) { } f(1, 2);",
+            "'f' takes 1 arguments, and is given 2",
+        ),
+        (
+            "def f() { } def f() { }",
+            "the subroutine 'f' is defined already",
+        ),
+        (
+            "qubit q; def f() { } rx(f()) q;",
+            "'f' returns nothing to use here",
+        ),
+        (
+            "def f() -> int { } f();",
+            "'f' ends without the value it says it returns",
+        ),
+        (
+            "def f() { return 1; } f();",
+            "'f' returns a value, and says it returns none",
+        ),
+        (
+            "def f() -> int { return f(); } f();",
+            "subroutines call subroutines more than 64 deep: one of them may call itself without end",
+        ),
+        (
+            "qubit[2] q; def f(qubit[2] pair) { } f(q[0]);",
+            "the argument 'pair' takes 2 qubits, and is given 1",
+        ),
+        (
+            "qubit q; def f(qubit target) { } f(1);",
+            "the argument 'target' is given qubits by their name",
+        ),
+        (
+            "int v = 1; def f() -> int { return v; } f();",
+            "there is no variable named 'v'",
+        ),
+        (
+            "qubit q; gate g a { f(); } def f() { } g q;",
+            "a subroutine is called in the body of a gate, which only applies gates",
+        ),
+        (
             "qubit[2] q; ctrl @ x q[0];",
             "the gate 'x' takes 0 angles and 2 qubits, 1 of them for its modifiers to control, and is given 0 and 1",
         ),
@@ -374,7 +414,14 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "qubit q; pow(1000000000) @ x q;",
             "a power comes to more than 1000000 instructions",
         ),
-        ("def f() { }", "a subroutine is not evaluated yet"),
+        (
+            "def f() { end; } f();",
+            "an end in a subroutine is not evaluated yet",
+        ),
+        (
+            "def f(duration d) { } f(10ns);",
+            "an argument of this type is not evaluated yet",
+        ),
         (
             "input float theta;",
             "an input or an output is not evaluated yet",
@@ -503,4 +550,53 @@ fn bits_of_a_block_are_a_value_and_no_part_of_what_is_measured_out() {
 
     assert_eq!(list(&evaluation), ["x 0", "set 0 = 1", "set 1 = 0"]);
     assert_eq!(evaluation.cregs, [get_register("c", 2, true)]);
+}
+
+#[test]
+fn a_subroutine_is_run_where_it_is_called_with_what_it_is_given() {
+    let program = "
+        qubit[3] q; qubit a;
+        const int turns = 2;
+        def spin(qubit target, int times) { for int i in [1:times] { x target; } }
+        def entangle(qubit[2] pair) { h pair[0]; cx pair[0], pair[1]; }
+        def double(int n) -> int { return 2 * n; }
+        def find(int n) -> int {
+            for int i in [0:10] { if (i == n) { return i * turns; } }
+            return -1;
+        }
+        spin(a, double(1));
+        entangle(q[0:1]);
+        if (find(3) == 6 && find(11) == -1) { z q[2]; }
+        rz(double(2)) q[2];
+    ";
+
+    let expected = ["x 3", "x 3", "h 0", "cx 0 1", "z 2", "rz(4) 2"];
+    assert_eq!(run(program), expected);
+}
+
+#[test]
+fn a_subroutine_has_its_own_copy_of_a_value_and_may_call_itself() {
+    let program = "
+        qubit q;
+        int n = 1;
+        def raise(int n) { n += 1; }
+        def get_factorial(int n) -> int {
+            if (n <= 1) { return 1; }
+            return n * get_factorial(n - 1);
+        }
+        def narrow(int n) -> uint[2] { return n; }
+        raise(n);
+        if (n == 1) { x q; }
+        rx(get_factorial(4)) q;
+        rz(narrow(7)) q;
+    ";
+
+    assert_eq!(run(program), ["x 0", "rx(24) 0", "rz(3) 0"]);
+}
+
+#[test]
+fn a_subroutine_sees_the_hardware_qubits_and_the_constants_of_the_program() {
+    let program = "const float theta = 0.5; def turn() { rx(theta) $1; } turn();";
+
+    assert_eq!(run(program), ["rx(0.5) 1"]);
 }

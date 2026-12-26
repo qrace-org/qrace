@@ -61,7 +61,7 @@ impl Evaluator<'_> {
                 }
             }
             ExpressionKind::FunctionCall { name, arguments } => {
-                values::call_function(&name.name, &self.get_values(arguments)?)
+                return self.call(span, name, arguments);
             }
             ExpressionKind::Cast {
                 classical_type,
@@ -114,6 +114,21 @@ impl Evaluator<'_> {
             step,
             count: count_steps(start, end, step),
         })
+    }
+
+    /// `name(arguments)`: a subroutine of the program, or a function of the language.
+    fn call(&mut self, span: Span, name: &Identifier, arguments: &[Expression]) -> Result<Value> {
+        if let Some(subroutine) = self.find_subroutine(&name.name) {
+            return match self.call_subroutine(span, name, &subroutine, arguments)? {
+                Some(value) => Ok(value),
+                None => {
+                    let message = format!("'{}' returns nothing to use here", name.name);
+                    Err(get_invalid(span, message))
+                }
+            };
+        }
+        let values = self.get_values(arguments)?;
+        values::call_function(&name.name, &values).map_err(|fault| get_invalid(span, fault))
     }
 
     fn get_values(&mut self, expressions: &[Expression]) -> Result<Vec<Value>> {

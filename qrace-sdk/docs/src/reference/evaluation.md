@@ -33,6 +33,9 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
   `int` or a `uint` without a size is kept in 64 bits, and going past them is an error. A `float` or an `angle`
   of any size is a 64-bit float, and an angle is not kept within a turn.
 - **Gate definitions are opened**, down to `U` and the gates of `stdgates.inc`.
+- **Subroutines are run where they are called.** A `def` takes values, which it has its own copy of, and
+  qubits, which it acts on. Its body sees its arguments, the constants of the program and its hardware qubits,
+  and no other name. It may call itself.
 - **A gate on registers is applied to each member**: `cx q, r;` is a `cx` for each pair.
 
 ## Gates
@@ -64,7 +67,8 @@ A gate is named for what it became, as Qiskit names it: `sdg` for the inverse of
 ## What depends on a measurement
 
 A program that reads a bit it has measured, as `if (c) { x q; }` does, comes to no one list: what it does is
-known only as it runs. So does one that measures into a bit a block declares. `evaluate` refuses it as `Unsupported`, and `evaluate_static` gives `None` for it.
+known only as it runs. So does one that measures into a bit a block declares, or returns a measurement from a
+subroutine: `return measure q;`. `evaluate` refuses it as `Unsupported`, and `evaluate_static` gives `None` for it.
 
 Such a program is run with a `Runner`, on a `Device`: the runner does each gate, measurement and reset on the
 device as the program reaches it, and puts what the device measured in the bit. The simulator is such a device.
@@ -81,8 +85,8 @@ A program is `InvalidInput` for what the language does not allow, such as a gate
 `Unsupported` for what is not evaluated yet. Both say the line and the column.
 
 Not evaluated yet, and listed in [the roadmap](../roadmap.md): `delay`, aliases, arrays,
-durations, subroutines, externs, `input` and `output`, a member of bits a block declares, and files other than
-`stdgates.inc`.
+durations, externs, `input` and `output`, a member of bits a block declares, an array given to a subroutine,
+an `end` in a subroutine, and files other than `stdgates.inc`.
 
 `cal` and `defcal` blocks, `pragma`, `nop` and `defcalgrammar` are passed over: they say how a gate is played,
 and nothing of what it does.
@@ -95,3 +99,4 @@ and nothing of what it does.
 - 100,000,000 passes of loops in all, so that a loop that never ends is stopped.
 - 1,000,000 applications of the gates a program defines, and gates applying gates 64 deep, so that a gate
   that applies itself is stopped.
+- 1,000,000 calls of subroutines, and subroutines calling subroutines 64 deep.

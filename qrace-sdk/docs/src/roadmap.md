@@ -14,7 +14,7 @@ prototypes grow into is in [the design](./design.md).
 
 - `delay`, aliases, arrays, durations, and a member of bits a block declares: `b[0]`.
 - A program whose gates depend on what it measures, drawn.
-- Subroutines, externs, and the `input`s of a program as the parameters of a circuit.
+- Externs, an `end` in a subroutine, and the `input`s of a program as the parameters of a circuit.
 - Files a program includes besides `stdgates.inc`, and OpenQASM 2 read.
 - An `angle` kept within a turn, and integers of 64 bits and more that wrap.
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them

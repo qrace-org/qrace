@@ -195,10 +195,12 @@ impl Evaluator<'_> {
     }
 }
 
-/// A `break` ends with its loop. An `end` goes on ending the program.
+/// A `break` ends with its loop. An `end` goes on ending the program, and a `return` the
+/// subroutine.
 fn get_flow_after_loop(flow: Flow) -> Flow {
     match flow {
         Flow::End => Flow::End,
-        _ => Flow::Next,
+        Flow::Return => Flow::Return,
+        Flow::Break | Flow::Continue | Flow::Next => Flow::Next,
     }
 }
