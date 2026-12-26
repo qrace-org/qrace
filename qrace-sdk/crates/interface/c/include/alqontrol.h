@@ -476,7 +476,7 @@ AlqStatus alq_get_statevector(const struct AlqQuantumCircuit *circuit,
 //
 // The amplitude at an index is that of the value of the qubits whose number the index is,
 // where bit `q` of the number is qubit `q`. The array is the state's, and valid until the
-// state is freed.
+// state is freed. On a failure neither is written.
 //
 // # Safety
 //

@@ -15,8 +15,8 @@
 use alqontrol::{Complex64, Statevector};
 
 use crate::circuit::AlqQuantumCircuit;
-use crate::error::{AlqStatus, run};
-use crate::handles::{free, get, put, set};
+use crate::error::{AlqStatus, get_null_error, run};
+use crate::handles::{free, get, put};
 
 /// `AlqComplex` is read from the memory of a `Complex64`, so the two must be as large.
 const _: () = assert!(size_of::<AlqComplex>() == size_of::<Complex64>());
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn alq_get_statevector(
 ///
 /// The amplitude at an index is that of the value of the qubits whose number the index is,
 /// where bit `q` of the number is qubit `q`. The array is the state's, and valid until the
-/// state is freed.
+/// state is freed. On a failure neither is written.
 ///
 /// # Safety
 ///
@@ -77,15 +77,22 @@ pub unsafe extern "C" fn alq_statevector_get_amplitudes(
     run(|| {
         // SAFETY: as the caller guarantees.
         let statevector = unsafe { get(statevector, "statevector") }?;
+        if amplitudes.is_null() {
+            return Err(get_null_error("amplitudes"));
+        }
+        if amplitude_count.is_null() {
+            return Err(get_null_error("amplitude_count"));
+        }
         // A `Complex64` is laid out as C lays out a struct of a real and an imaginary double,
         // which is what an `AlqComplex` is: the amplitudes are read where they are, not copied.
         let values = statevector.0.amplitudes();
         let first = values.as_ptr().cast::<AlqComplex>();
-        // SAFETY: as the caller guarantees.
+        // SAFETY: neither is null, and the caller guarantees both can be written to.
         unsafe {
-            set(amplitudes, "amplitudes", first)?;
-            set(amplitude_count, "amplitude_count", values.len())
+            amplitudes.write(first);
+            amplitude_count.write(values.len());
         }
+        Ok(())
     })
 }
 
