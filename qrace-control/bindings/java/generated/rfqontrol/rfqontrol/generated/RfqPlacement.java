@@ -51,10 +51,10 @@ public record RfqPlacement(String label, double relTime, String refOp, long refP
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, label));
-        memory.set(JAVA_DOUBLE, offset + 8, relTime);
-        memory.set(ADDRESS, offset + 16, Memory.text(arena, refOp));
-        memory.set(JAVA_INT, offset + 24, Memory.toU32(refPt));
-        memory.set(JAVA_INT, offset + 28, Memory.toU32(refPtNew));
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.label));
+        memory.set(JAVA_DOUBLE, offset + 8, this.relTime);
+        memory.set(ADDRESS, offset + 16, Memory.text(arena, this.refOp));
+        memory.set(JAVA_INT, offset + 24, Memory.toU32(this.refPt));
+        memory.set(JAVA_INT, offset + 28, Memory.toU32(this.refPtNew));
     }
 }

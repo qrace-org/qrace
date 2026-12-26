@@ -55,24 +55,24 @@ public record RfqTwinOptions(String cluster, int port, Long seed, RfqTwinModule[
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, cluster));
-        memory.set(JAVA_SHORT, offset + 8, Memory.toU16(port));
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.cluster));
+        memory.set(JAVA_SHORT, offset + 8, Memory.toU16(this.port));
         MemorySegment seedNative = MemorySegment.NULL;
-        if (seed != null) {
+        if (this.seed != null) {
             seedNative = arena.allocate(8L, 8L);
-            seedNative.set(JAVA_LONG, 0, seed);
+            seedNative.set(JAVA_LONG, 0, this.seed);
         }
         memory.set(ADDRESS, offset + 16, seedNative);
-        MemorySegment modulesNative = Memory.allocate(arena, RfqTwinModule.SIZE, RfqTwinModule.ALIGNMENT, modules.length);
-        for (int i = 0; i < modules.length; i++) {
-            modules[i].write(modulesNative, i * RfqTwinModule.SIZE, arena);
+        MemorySegment modulesNative = Memory.allocate(arena, RfqTwinModule.SIZE, RfqTwinModule.ALIGNMENT, this.modules.length);
+        for (int i = 0; i < this.modules.length; i++) {
+            this.modules[i].write(modulesNative, i * RfqTwinModule.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 24, modulesNative);
         memory.set(JAVA_LONG, offset + 32, Memory.length("module_count", modules.length));
-        memory.set(ADDRESS, offset + 40, Memory.text(arena, idn));
-        MemorySegment otherClustersNative = Memory.allocate(arena, RfqTwinCluster.SIZE, RfqTwinCluster.ALIGNMENT, otherClusters.length);
-        for (int i = 0; i < otherClusters.length; i++) {
-            otherClusters[i].write(otherClustersNative, i * RfqTwinCluster.SIZE, arena);
+        memory.set(ADDRESS, offset + 40, Memory.text(arena, this.idn));
+        MemorySegment otherClustersNative = Memory.allocate(arena, RfqTwinCluster.SIZE, RfqTwinCluster.ALIGNMENT, this.otherClusters.length);
+        for (int i = 0; i < this.otherClusters.length; i++) {
+            this.otherClusters[i].write(otherClustersNative, i * RfqTwinCluster.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 48, otherClustersNative);
         memory.set(JAVA_LONG, offset + 56, Memory.length("other_cluster_count", otherClusters.length));

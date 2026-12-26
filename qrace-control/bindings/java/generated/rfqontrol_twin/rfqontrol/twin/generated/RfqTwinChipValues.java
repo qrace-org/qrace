@@ -53,40 +53,40 @@ public record RfqTwinChipValues(RfqTwinTransmon[] transmons, RfqTwinResonator[] 
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        MemorySegment transmonsNative = Memory.allocate(arena, RfqTwinTransmon.SIZE, RfqTwinTransmon.ALIGNMENT, transmons.length);
-        for (int i = 0; i < transmons.length; i++) {
-            transmons[i].write(transmonsNative, i * RfqTwinTransmon.SIZE, arena);
+        MemorySegment transmonsNative = Memory.allocate(arena, RfqTwinTransmon.SIZE, RfqTwinTransmon.ALIGNMENT, this.transmons.length);
+        for (int i = 0; i < this.transmons.length; i++) {
+            this.transmons[i].write(transmonsNative, i * RfqTwinTransmon.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 0, transmonsNative);
         memory.set(JAVA_LONG, offset + 8, Memory.length("transmon_count", transmons.length));
-        MemorySegment resonatorsNative = Memory.allocate(arena, RfqTwinResonator.SIZE, RfqTwinResonator.ALIGNMENT, resonators.length);
-        for (int i = 0; i < resonators.length; i++) {
-            resonators[i].write(resonatorsNative, i * RfqTwinResonator.SIZE, arena);
+        MemorySegment resonatorsNative = Memory.allocate(arena, RfqTwinResonator.SIZE, RfqTwinResonator.ALIGNMENT, this.resonators.length);
+        for (int i = 0; i < this.resonators.length; i++) {
+            this.resonators[i].write(resonatorsNative, i * RfqTwinResonator.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 16, resonatorsNative);
         memory.set(JAVA_LONG, offset + 24, Memory.length("resonator_count", resonators.length));
-        MemorySegment couplersNative = Memory.allocate(arena, RfqTwinCoupler.SIZE, RfqTwinCoupler.ALIGNMENT, couplers.length);
-        for (int i = 0; i < couplers.length; i++) {
-            couplers[i].write(couplersNative, i * RfqTwinCoupler.SIZE, arena);
+        MemorySegment couplersNative = Memory.allocate(arena, RfqTwinCoupler.SIZE, RfqTwinCoupler.ALIGNMENT, this.couplers.length);
+        for (int i = 0; i < this.couplers.length; i++) {
+            this.couplers[i].write(couplersNative, i * RfqTwinCoupler.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 32, couplersNative);
         memory.set(JAVA_LONG, offset + 40, Memory.length("coupler_count", couplers.length));
         MemorySegment staticZzNative = MemorySegment.NULL;
-        if (staticZz != null) {
+        if (this.staticZz != null) {
             staticZzNative = arena.allocate(1L, 1L);
-            staticZzNative.set(JAVA_BOOLEAN, 0, staticZz);
+            staticZzNative.set(JAVA_BOOLEAN, 0, this.staticZz);
         }
         memory.set(ADDRESS, offset + 48, staticZzNative);
         MemorySegment noiseSeedNative = MemorySegment.NULL;
-        if (noiseSeed != null) {
+        if (this.noiseSeed != null) {
             noiseSeedNative = arena.allocate(8L, 8L);
-            noiseSeedNative.set(JAVA_LONG, 0, noiseSeed);
+            noiseSeedNative.set(JAVA_LONG, 0, this.noiseSeed);
         }
         memory.set(ADDRESS, offset + 56, noiseSeedNative);
         MemorySegment fluxPhaseBinsNative = MemorySegment.NULL;
-        if (fluxPhaseBins != null) {
+        if (this.fluxPhaseBins != null) {
             fluxPhaseBinsNative = arena.allocate(4L, 4L);
-            fluxPhaseBinsNative.set(JAVA_INT, 0, Memory.toU32(fluxPhaseBins));
+            fluxPhaseBinsNative.set(JAVA_INT, 0, Memory.toU32(this.fluxPhaseBins));
         }
         memory.set(ADDRESS, offset + 64, fluxPhaseBinsNative);
     }

@@ -45,15 +45,15 @@ public record RfqChannelMap(long[] path0, long[] path1) {
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        MemorySegment path0Native = Memory.allocate(arena, 4L, 4L, path0.length);
-        for (int i = 0; i < path0.length; i++) {
-            path0Native.set(JAVA_INT, i * 4L, Memory.toU32(path0[i]));
+        MemorySegment path0Native = Memory.allocate(arena, 4L, 4L, this.path0.length);
+        for (int i = 0; i < this.path0.length; i++) {
+            path0Native.set(JAVA_INT, i * 4L, Memory.toU32(this.path0[i]));
         }
         memory.set(ADDRESS, offset + 0, path0Native);
         memory.set(JAVA_LONG, offset + 8, Memory.length("path0_length", path0.length));
-        MemorySegment path1Native = Memory.allocate(arena, 4L, 4L, path1.length);
-        for (int i = 0; i < path1.length; i++) {
-            path1Native.set(JAVA_INT, i * 4L, Memory.toU32(path1[i]));
+        MemorySegment path1Native = Memory.allocate(arena, 4L, 4L, this.path1.length);
+        for (int i = 0; i < this.path1.length; i++) {
+            path1Native.set(JAVA_INT, i * 4L, Memory.toU32(this.path1[i]));
         }
         memory.set(ADDRESS, offset + 16, path1Native);
         memory.set(JAVA_LONG, offset + 24, Memory.length("path1_length", path1.length));

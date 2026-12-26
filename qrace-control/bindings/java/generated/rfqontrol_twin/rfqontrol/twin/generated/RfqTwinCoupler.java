@@ -63,34 +63,34 @@ public record RfqTwinCoupler(String name, String[] transmons, double maxFrequenc
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, name));
-        Memory.checkSize("transmons", transmons.length, 2, true);
-        for (int i = 0; i < transmons.length; i++) {
-            memory.set(ADDRESS, offset + 8 + i * 8L, Memory.text(arena, transmons[i]));
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.name));
+        Memory.checkSize("transmons", this.transmons.length, 2, true);
+        for (int i = 0; i < this.transmons.length; i++) {
+            memory.set(ADDRESS, offset + 8 + i * 8L, Memory.text(arena, this.transmons[i]));
         }
-        memory.set(JAVA_DOUBLE, offset + 24, maxFrequency);
-        memory.set(JAVA_DOUBLE, offset + 32, asymmetry);
-        memory.set(JAVA_DOUBLE, offset + 40, anharmonicity);
-        Memory.checkSize("couplings", couplings.length, 2, true);
-        for (int i = 0; i < couplings.length; i++) {
-            memory.set(JAVA_DOUBLE, offset + 48 + i * 8L, couplings[i]);
+        memory.set(JAVA_DOUBLE, offset + 24, this.maxFrequency);
+        memory.set(JAVA_DOUBLE, offset + 32, this.asymmetry);
+        memory.set(JAVA_DOUBLE, offset + 40, this.anharmonicity);
+        Memory.checkSize("couplings", this.couplings.length, 2, true);
+        for (int i = 0; i < this.couplings.length; i++) {
+            memory.set(JAVA_DOUBLE, offset + 48 + i * 8L, this.couplings[i]);
         }
-        memory.set(JAVA_DOUBLE, offset + 64, directCoupling);
+        memory.set(JAVA_DOUBLE, offset + 64, this.directCoupling);
         MemorySegment t1Native = MemorySegment.NULL;
-        if (t1 != null) {
+        if (this.t1 != null) {
             t1Native = arena.allocate(8L, 8L);
-            t1Native.set(JAVA_DOUBLE, 0, t1);
+            t1Native.set(JAVA_DOUBLE, 0, this.t1);
         }
         memory.set(ADDRESS, offset + 72, t1Native);
         MemorySegment t2Native = MemorySegment.NULL;
-        if (t2 != null) {
+        if (this.t2 != null) {
             t2Native = arena.allocate(8L, 8L);
-            t2Native.set(JAVA_DOUBLE, 0, t2);
+            t2Native.set(JAVA_DOUBLE, 0, this.t2);
         }
         memory.set(ADDRESS, offset + 80, t2Native);
-        memory.set(JAVA_DOUBLE, offset + 88, fluxOffset);
-        memory.set(JAVA_DOUBLE, offset + 96, fluxPerCurrent);
-        memory.set(JAVA_DOUBLE, offset + 104, fluxPerAmplitude);
+        memory.set(JAVA_DOUBLE, offset + 88, this.fluxOffset);
+        memory.set(JAVA_DOUBLE, offset + 96, this.fluxPerCurrent);
+        memory.set(JAVA_DOUBLE, offset + 104, this.fluxPerAmplitude);
     }
 
     /** Reads one from where C wrote it, with a copy of all it points to. */

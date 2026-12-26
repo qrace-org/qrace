@@ -42,7 +42,7 @@ public record RfqComplex(double re, double im) {
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(JAVA_DOUBLE, offset + 0, re);
-        memory.set(JAVA_DOUBLE, offset + 8, im);
+        memory.set(JAVA_DOUBLE, offset + 0, this.re);
+        memory.set(JAVA_DOUBLE, offset + 8, this.im);
     }
 }

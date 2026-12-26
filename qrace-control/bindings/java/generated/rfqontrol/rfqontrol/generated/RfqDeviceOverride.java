@@ -50,10 +50,10 @@ public record RfqDeviceOverride(String name, long kind, double number, String te
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, name));
-        memory.set(JAVA_INT, offset + 8, Memory.toU32(kind));
-        memory.set(JAVA_DOUBLE, offset + 16, number);
-        memory.set(ADDRESS, offset + 24, Memory.text(arena, text));
-        memory.set(JAVA_BOOLEAN, offset + 32, flag);
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.name));
+        memory.set(JAVA_INT, offset + 8, Memory.toU32(this.kind));
+        memory.set(JAVA_DOUBLE, offset + 16, this.number);
+        memory.set(ADDRESS, offset + 24, Memory.text(arena, this.text));
+        memory.set(JAVA_BOOLEAN, offset + 32, this.flag);
     }
 }

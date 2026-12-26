@@ -53,39 +53,39 @@ public record RfqTwinWiringValues(RfqTwinDrive[] drives, RfqTwinFeedline[] feedl
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        MemorySegment drivesNative = Memory.allocate(arena, RfqTwinDrive.SIZE, RfqTwinDrive.ALIGNMENT, drives.length);
-        for (int i = 0; i < drives.length; i++) {
-            drives[i].write(drivesNative, i * RfqTwinDrive.SIZE, arena);
+        MemorySegment drivesNative = Memory.allocate(arena, RfqTwinDrive.SIZE, RfqTwinDrive.ALIGNMENT, this.drives.length);
+        for (int i = 0; i < this.drives.length; i++) {
+            this.drives[i].write(drivesNative, i * RfqTwinDrive.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 0, drivesNative);
         memory.set(JAVA_LONG, offset + 8, Memory.length("drive_count", drives.length));
-        MemorySegment feedlinesNative = Memory.allocate(arena, RfqTwinFeedline.SIZE, RfqTwinFeedline.ALIGNMENT, feedlines.length);
-        for (int i = 0; i < feedlines.length; i++) {
-            feedlines[i].write(feedlinesNative, i * RfqTwinFeedline.SIZE, arena);
+        MemorySegment feedlinesNative = Memory.allocate(arena, RfqTwinFeedline.SIZE, RfqTwinFeedline.ALIGNMENT, this.feedlines.length);
+        for (int i = 0; i < this.feedlines.length; i++) {
+            this.feedlines[i].write(feedlinesNative, i * RfqTwinFeedline.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 16, feedlinesNative);
         memory.set(JAVA_LONG, offset + 24, Memory.length("feedline_count", feedlines.length));
-        MemorySegment fluxesNative = Memory.allocate(arena, RfqTwinFluxLine.SIZE, RfqTwinFluxLine.ALIGNMENT, fluxes.length);
-        for (int i = 0; i < fluxes.length; i++) {
-            fluxes[i].write(fluxesNative, i * RfqTwinFluxLine.SIZE, arena);
+        MemorySegment fluxesNative = Memory.allocate(arena, RfqTwinFluxLine.SIZE, RfqTwinFluxLine.ALIGNMENT, this.fluxes.length);
+        for (int i = 0; i < this.fluxes.length; i++) {
+            this.fluxes[i].write(fluxesNative, i * RfqTwinFluxLine.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 32, fluxesNative);
         memory.set(JAVA_LONG, offset + 40, Memory.length("flux_count", fluxes.length));
-        MemorySegment biasesNative = Memory.allocate(arena, RfqTwinBiasLine.SIZE, RfqTwinBiasLine.ALIGNMENT, biases.length);
-        for (int i = 0; i < biases.length; i++) {
-            biases[i].write(biasesNative, i * RfqTwinBiasLine.SIZE, arena);
+        MemorySegment biasesNative = Memory.allocate(arena, RfqTwinBiasLine.SIZE, RfqTwinBiasLine.ALIGNMENT, this.biases.length);
+        for (int i = 0; i < this.biases.length; i++) {
+            this.biases[i].write(biasesNative, i * RfqTwinBiasLine.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 48, biasesNative);
         memory.set(JAVA_LONG, offset + 56, Memory.length("bias_count", biases.length));
-        MemorySegment crosstalkNative = Memory.allocate(arena, RfqTwinCrosstalk.SIZE, RfqTwinCrosstalk.ALIGNMENT, crosstalk.length);
-        for (int i = 0; i < crosstalk.length; i++) {
-            crosstalk[i].write(crosstalkNative, i * RfqTwinCrosstalk.SIZE, arena);
+        MemorySegment crosstalkNative = Memory.allocate(arena, RfqTwinCrosstalk.SIZE, RfqTwinCrosstalk.ALIGNMENT, this.crosstalk.length);
+        for (int i = 0; i < this.crosstalk.length; i++) {
+            this.crosstalk[i].write(crosstalkNative, i * RfqTwinCrosstalk.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 64, crosstalkNative);
         memory.set(JAVA_LONG, offset + 72, Memory.length("crosstalk_count", crosstalk.length));
-        MemorySegment synqNative = Memory.allocate(arena, 8L, 8L, synq.length);
-        for (int i = 0; i < synq.length; i++) {
-            synqNative.set(ADDRESS, i * 8L, Memory.text(arena, synq[i]));
+        MemorySegment synqNative = Memory.allocate(arena, 8L, 8L, this.synq.length);
+        for (int i = 0; i < this.synq.length; i++) {
+            synqNative.set(ADDRESS, i * 8L, Memory.text(arena, this.synq[i]));
         }
         memory.set(ADDRESS, offset + 80, synqNative);
         memory.set(JAVA_LONG, offset + 88, Memory.length("synq_count", synq.length));

@@ -44,12 +44,12 @@ public record RfqTwinFluxLine(String coupler, RfqTwinConnector port, Double mixe
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, coupler));
-        port.write(memory, offset + 8, arena);
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.coupler));
+        this.port.write(memory, offset + 8, arena);
         MemorySegment mixerFrequencyNative = MemorySegment.NULL;
-        if (mixerFrequency != null) {
+        if (this.mixerFrequency != null) {
             mixerFrequencyNative = arena.allocate(8L, 8L);
-            mixerFrequencyNative.set(JAVA_DOUBLE, 0, mixerFrequency);
+            mixerFrequencyNative.set(JAVA_DOUBLE, 0, this.mixerFrequency);
         }
         memory.set(ADDRESS, offset + 32, mixerFrequencyNative);
     }

@@ -51,16 +51,16 @@ public record RfqTwinFeedline(String[] transmons, RfqTwinConnector source, RfqTw
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        MemorySegment transmonsNative = Memory.allocate(arena, 8L, 8L, transmons.length);
-        for (int i = 0; i < transmons.length; i++) {
-            transmonsNative.set(ADDRESS, i * 8L, Memory.text(arena, transmons[i]));
+        MemorySegment transmonsNative = Memory.allocate(arena, 8L, 8L, this.transmons.length);
+        for (int i = 0; i < this.transmons.length; i++) {
+            transmonsNative.set(ADDRESS, i * 8L, Memory.text(arena, this.transmons[i]));
         }
         memory.set(ADDRESS, offset + 0, transmonsNative);
         memory.set(JAVA_LONG, offset + 8, Memory.length("transmon_count", transmons.length));
-        source.write(memory, offset + 16, arena);
-        sink.write(memory, offset + 40, arena);
-        memory.set(JAVA_DOUBLE, offset + 64, noise);
-        memory.set(JAVA_LONG, offset + 72, delay);
+        this.source.write(memory, offset + 16, arena);
+        this.sink.write(memory, offset + 40, arena);
+        memory.set(JAVA_DOUBLE, offset + 64, this.noise);
+        memory.set(JAVA_LONG, offset + 72, this.delay);
     }
 
     /** Reads one from where C wrote it, with a copy of all it points to. */

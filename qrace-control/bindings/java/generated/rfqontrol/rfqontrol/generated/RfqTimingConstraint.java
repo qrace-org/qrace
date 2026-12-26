@@ -46,9 +46,9 @@ public record RfqTimingConstraint(double relTime, String refSchedulable, long re
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(JAVA_DOUBLE, offset + 0, relTime);
-        memory.set(ADDRESS, offset + 8, Memory.text(arena, refSchedulable));
-        memory.set(JAVA_INT, offset + 16, Memory.toU32(refPt));
-        memory.set(JAVA_INT, offset + 20, Memory.toU32(refPtNew));
+        memory.set(JAVA_DOUBLE, offset + 0, this.relTime);
+        memory.set(ADDRESS, offset + 8, Memory.text(arena, this.refSchedulable));
+        memory.set(JAVA_INT, offset + 16, Memory.toU32(this.refPt));
+        memory.set(JAVA_INT, offset + 20, Memory.toU32(this.refPtNew));
     }
 }

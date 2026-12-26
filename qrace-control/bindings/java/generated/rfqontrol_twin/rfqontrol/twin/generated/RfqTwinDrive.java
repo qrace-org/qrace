@@ -42,8 +42,8 @@ public record RfqTwinDrive(String transmon, RfqTwinConnector connector) {
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, transmon));
-        connector.write(memory, offset + 8, arena);
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.transmon));
+        this.connector.write(memory, offset + 8, arena);
     }
 
     /** Reads one from where C wrote it, with a copy of all it points to. */

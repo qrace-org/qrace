@@ -101,7 +101,9 @@ fn write_to_native(code: &mut Code, item: &Struct, layout: &StructLayout) -> Res
 }
 
 fn write_field_to_native(code: &mut Code, item: &Struct, field: &Field, place: &str) -> Result<()> {
-    let name = get_local_name(&field.name);
+    // With `this`, a field named as a parameter or a local of `write`, as `offset` is, is
+    // still the field.
+    let name = format!("this.{}", get_local_name(&field.name));
     let local = get_native_local_name(&field.name);
     match &field.pass {
         Pass::Value => code.line(&write_value(&field.value, "memory", place, &name)?),

@@ -51,13 +51,13 @@ public record RfqTwinResonator(String name, double frequency, double dispersiveS
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, name));
-        memory.set(JAVA_DOUBLE, offset + 8, frequency);
-        memory.set(JAVA_DOUBLE, offset + 16, dispersiveShift);
-        memory.set(JAVA_DOUBLE, offset + 24, bareFrequency);
-        memory.set(JAVA_DOUBLE, offset + 32, criticalAmplitude);
-        memory.set(JAVA_DOUBLE, offset + 40, internalQuality);
-        memory.set(JAVA_DOUBLE, offset + 48, couplingQuality);
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.name));
+        memory.set(JAVA_DOUBLE, offset + 8, this.frequency);
+        memory.set(JAVA_DOUBLE, offset + 16, this.dispersiveShift);
+        memory.set(JAVA_DOUBLE, offset + 24, this.bareFrequency);
+        memory.set(JAVA_DOUBLE, offset + 32, this.criticalAmplitude);
+        memory.set(JAVA_DOUBLE, offset + 40, this.internalQuality);
+        memory.set(JAVA_DOUBLE, offset + 48, this.couplingQuality);
     }
 
     /** Reads one from where C wrote it, with a copy of all it points to. */

@@ -57,15 +57,15 @@ public record RfqTwinTransmon(String name, double frequency, double anharmonicit
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, name));
-        memory.set(JAVA_DOUBLE, offset + 8, frequency);
-        memory.set(JAVA_DOUBLE, offset + 16, anharmonicity);
-        memory.set(JAVA_DOUBLE, offset + 24, rabiFrequency);
-        memory.set(JAVA_DOUBLE, offset + 32, t1);
-        memory.set(JAVA_DOUBLE, offset + 40, t2);
-        memory.set(JAVA_INT, offset + 48, phaseDirection.value);
-        memory.set(JAVA_DOUBLE, offset + 56, residualPopulation);
-        memory.set(JAVA_DOUBLE, offset + 64, frequencyDrift);
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.name));
+        memory.set(JAVA_DOUBLE, offset + 8, this.frequency);
+        memory.set(JAVA_DOUBLE, offset + 16, this.anharmonicity);
+        memory.set(JAVA_DOUBLE, offset + 24, this.rabiFrequency);
+        memory.set(JAVA_DOUBLE, offset + 32, this.t1);
+        memory.set(JAVA_DOUBLE, offset + 40, this.t2);
+        memory.set(JAVA_INT, offset + 48, this.phaseDirection.value);
+        memory.set(JAVA_DOUBLE, offset + 56, this.residualPopulation);
+        memory.set(JAVA_DOUBLE, offset + 64, this.frequencyDrift);
     }
 
     /** Reads one from where C wrote it, with a copy of all it points to. */

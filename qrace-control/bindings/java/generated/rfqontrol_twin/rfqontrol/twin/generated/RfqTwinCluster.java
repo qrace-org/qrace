@@ -48,11 +48,11 @@ public record RfqTwinCluster(String name, int port, RfqTwinModule[] modules) {
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, name));
-        memory.set(JAVA_SHORT, offset + 8, Memory.toU16(port));
-        MemorySegment modulesNative = Memory.allocate(arena, RfqTwinModule.SIZE, RfqTwinModule.ALIGNMENT, modules.length);
-        for (int i = 0; i < modules.length; i++) {
-            modules[i].write(modulesNative, i * RfqTwinModule.SIZE, arena);
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.name));
+        memory.set(JAVA_SHORT, offset + 8, Memory.toU16(this.port));
+        MemorySegment modulesNative = Memory.allocate(arena, RfqTwinModule.SIZE, RfqTwinModule.ALIGNMENT, this.modules.length);
+        for (int i = 0; i < this.modules.length; i++) {
+            this.modules[i].write(modulesNative, i * RfqTwinModule.SIZE, arena);
         }
         memory.set(ADDRESS, offset + 16, modulesNative);
         memory.set(JAVA_LONG, offset + 24, Memory.length("module_count", modules.length));

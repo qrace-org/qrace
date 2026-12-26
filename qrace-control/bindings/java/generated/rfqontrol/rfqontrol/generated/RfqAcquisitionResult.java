@@ -61,36 +61,36 @@ public record RfqAcquisitionResult(String label, RfqAcquisitionProtocol protocol
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, label));
-        memory.set(JAVA_INT, offset + 8, protocol.value);
-        memory.set(JAVA_INT, offset + 12, binMode.value);
-        memory.set(JAVA_INT, offset + 16, Memory.toU32(repetitions));
-        memory.set(JAVA_INT, offset + 20, kind.value);
-        MemorySegment valuesNative = Memory.allocate(arena, 8L, 8L, values.length);
-        for (int i = 0; i < values.length; i++) {
-            valuesNative.set(JAVA_DOUBLE, i * 8L, values[i]);
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.label));
+        memory.set(JAVA_INT, offset + 8, this.protocol.value);
+        memory.set(JAVA_INT, offset + 12, this.binMode.value);
+        memory.set(JAVA_INT, offset + 16, Memory.toU32(this.repetitions));
+        memory.set(JAVA_INT, offset + 20, this.kind.value);
+        MemorySegment valuesNative = Memory.allocate(arena, 8L, 8L, this.values.length);
+        for (int i = 0; i < this.values.length; i++) {
+            valuesNative.set(JAVA_DOUBLE, i * 8L, this.values[i]);
         }
         memory.set(ADDRESS, offset + 24, valuesNative);
-        MemorySegment imaginaryNative = Memory.allocate(arena, 8L, 8L, imaginary.length);
-        for (int i = 0; i < imaginary.length; i++) {
-            imaginaryNative.set(JAVA_DOUBLE, i * 8L, imaginary[i]);
+        MemorySegment imaginaryNative = Memory.allocate(arena, 8L, 8L, this.imaginary.length);
+        for (int i = 0; i < this.imaginary.length; i++) {
+            imaginaryNative.set(JAVA_DOUBLE, i * 8L, this.imaginary[i]);
         }
         memory.set(ADDRESS, offset + 32, imaginaryNative);
         memory.set(JAVA_LONG, offset + 40, Memory.length("length", values.length, imaginary.length));
-        MemorySegment countsNative = Memory.allocate(arena, 4L, 4L, counts.length);
-        for (int i = 0; i < counts.length; i++) {
-            countsNative.set(JAVA_INT, i * 4L, Memory.toU32(counts[i]));
+        MemorySegment countsNative = Memory.allocate(arena, 4L, 4L, this.counts.length);
+        for (int i = 0; i < this.counts.length; i++) {
+            countsNative.set(JAVA_INT, i * 4L, Memory.toU32(this.counts[i]));
         }
         memory.set(ADDRESS, offset + 48, countsNative);
-        MemorySegment occurrencesNative = Memory.allocate(arena, 4L, 4L, occurrences.length);
-        for (int i = 0; i < occurrences.length; i++) {
-            occurrencesNative.set(JAVA_INT, i * 4L, Memory.toU32(occurrences[i]));
+        MemorySegment occurrencesNative = Memory.allocate(arena, 4L, 4L, this.occurrences.length);
+        for (int i = 0; i < this.occurrences.length; i++) {
+            occurrencesNative.set(JAVA_INT, i * 4L, Memory.toU32(this.occurrences[i]));
         }
         memory.set(ADDRESS, offset + 56, occurrencesNative);
         memory.set(JAVA_LONG, offset + 64, Memory.length("distribution_length", counts.length, occurrences.length));
-        MemorySegment traceEndsNative = Memory.allocate(arena, 8L, 8L, traceEnds.length);
-        for (int i = 0; i < traceEnds.length; i++) {
-            traceEndsNative.set(JAVA_LONG, i * 8L, traceEnds[i]);
+        MemorySegment traceEndsNative = Memory.allocate(arena, 8L, 8L, this.traceEnds.length);
+        for (int i = 0; i < this.traceEnds.length; i++) {
+            traceEndsNative.set(JAVA_LONG, i * 8L, this.traceEnds[i]);
         }
         memory.set(ADDRESS, offset + 72, traceEndsNative);
         memory.set(JAVA_LONG, offset + 80, Memory.length("trace_count", traceEnds.length));

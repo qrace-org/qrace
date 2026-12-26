@@ -47,10 +47,10 @@ public record RfqTwinConnector(String component, long slot, long index, double g
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, component));
-        memory.set(JAVA_INT, offset + 8, Memory.toU32(slot));
-        memory.set(JAVA_INT, offset + 12, Memory.toU32(index));
-        memory.set(JAVA_DOUBLE, offset + 16, gain);
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.component));
+        memory.set(JAVA_INT, offset + 8, Memory.toU32(this.slot));
+        memory.set(JAVA_INT, offset + 12, Memory.toU32(this.index));
+        memory.set(JAVA_DOUBLE, offset + 16, this.gain);
     }
 
     /** Reads one from where C wrote it, with a copy of all it points to. */

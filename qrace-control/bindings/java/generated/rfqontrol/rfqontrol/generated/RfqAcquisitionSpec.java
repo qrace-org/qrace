@@ -46,12 +46,12 @@ public record RfqAcquisitionSpec(String name, long numBins, Long index) {
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, name));
-        memory.set(JAVA_INT, offset + 8, Memory.toU32(numBins));
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.name));
+        memory.set(JAVA_INT, offset + 8, Memory.toU32(this.numBins));
         MemorySegment indexNative = MemorySegment.NULL;
-        if (index != null) {
+        if (this.index != null) {
             indexNative = arena.allocate(4L, 4L);
-            indexNative.set(JAVA_INT, 0, Memory.toU32(index));
+            indexNative.set(JAVA_INT, 0, Memory.toU32(this.index));
         }
         memory.set(ADDRESS, offset + 16, indexNative);
     }

@@ -50,14 +50,14 @@ public record RfqTwinBiasLine(String coupler, String component, int module, int 
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, coupler));
-        memory.set(ADDRESS, offset + 8, Memory.text(arena, component));
-        memory.set(JAVA_BYTE, offset + 16, Memory.toU8(module));
-        memory.set(JAVA_BYTE, offset + 17, Memory.toU8(dac));
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.coupler));
+        memory.set(ADDRESS, offset + 8, Memory.text(arena, this.component));
+        memory.set(JAVA_BYTE, offset + 16, Memory.toU8(this.module));
+        memory.set(JAVA_BYTE, offset + 17, Memory.toU8(this.dac));
         MemorySegment resistanceNative = MemorySegment.NULL;
-        if (resistance != null) {
+        if (this.resistance != null) {
             resistanceNative = arena.allocate(8L, 8L);
-            resistanceNative.set(JAVA_DOUBLE, 0, resistance);
+            resistanceNative.set(JAVA_DOUBLE, 0, this.resistance);
         }
         memory.set(ADDRESS, offset + 24, resistanceNative);
     }

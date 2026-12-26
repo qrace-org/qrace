@@ -56,6 +56,21 @@ fn every_class_has_a_file_in_the_folder_of_its_package() {
 }
 
 #[test]
+fn a_field_named_as_a_parameter_of_write_is_still_written() {
+    let mut abi = get_small_abi();
+    let point = abi.structs.iter_mut().find(|item| item.name == "AbcPoint");
+    point.unwrap().fields[0].name = "offset".to_owned();
+
+    let point = get_text(&abi, "AbcPoint");
+
+    assert!(point.contains("void write(MemorySegment memory, long offset, Arena arena) {"));
+    assert!(
+        point.contains("memory.set(JAVA_DOUBLE, offset + 0, this.offset);"),
+        "{point}"
+    );
+}
+
+#[test]
 fn a_handle_closes_itself_with_its_own_function() {
     let handle = get_text(&get_small_abi(), "AbcDrawing");
 
@@ -128,8 +143,10 @@ fn a_struct_is_a_record_read_and_written_at_the_offsets_of_c() {
     ));
     assert!(line.contains("MemoryLayout.sequenceLayout(2, JAVA_BYTE)"));
     assert!(line.contains("MemoryLayout.paddingLayout(1));"));
-    assert!(line.contains("memory.set(JAVA_INT, offset + 16, color.value);"));
-    assert!(line.contains("memory.set(JAVA_BYTE, offset + 20 + i * 1L, Memory.toU8(tags[i]));"));
+    assert!(line.contains("memory.set(JAVA_INT, offset + 16, this.color.value);"));
+    assert!(
+        line.contains("memory.set(JAVA_BYTE, offset + 20 + i * 1L, Memory.toU8(this.tags[i]));")
+    );
     assert!(line.contains("boolean isClosedNativeRead = memory.get(JAVA_BOOLEAN, offset + 22);"));
 }
 

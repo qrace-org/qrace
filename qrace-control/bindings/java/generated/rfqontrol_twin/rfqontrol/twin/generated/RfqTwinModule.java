@@ -42,7 +42,7 @@ public record RfqTwinModule(long slot, RfqTwinModuleType moduleType) {
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(JAVA_INT, offset + 0, Memory.toU32(slot));
-        memory.set(JAVA_INT, offset + 4, moduleType.value);
+        memory.set(JAVA_INT, offset + 0, Memory.toU32(this.slot));
+        memory.set(JAVA_INT, offset + 4, this.moduleType.value);
     }
 }

@@ -48,10 +48,10 @@ public record RfqTwinCrosstalk(String line, String transmon, double gain, double
 
     /** Writes this where C reads it. What it points to lives as long as the arena. */
     void write(MemorySegment memory, long offset, Arena arena) {
-        memory.set(ADDRESS, offset + 0, Memory.text(arena, line));
-        memory.set(ADDRESS, offset + 8, Memory.text(arena, transmon));
-        memory.set(JAVA_DOUBLE, offset + 16, gain);
-        memory.set(JAVA_DOUBLE, offset + 24, phase);
+        memory.set(ADDRESS, offset + 0, Memory.text(arena, this.line));
+        memory.set(ADDRESS, offset + 8, Memory.text(arena, this.transmon));
+        memory.set(JAVA_DOUBLE, offset + 16, this.gain);
+        memory.set(JAVA_DOUBLE, offset + 24, this.phase);
     }
 
     /** Reads one from where C wrote it, with a copy of all it points to. */
