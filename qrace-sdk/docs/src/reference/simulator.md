@@ -23,7 +23,7 @@ let result = simulate(&circuit, &options)?;
 |---|---|---|
 | `shots` | 1024 | How many times the circuit is run |
 | `seed` | none | What the random numbers start from. The same seed gives the same counts |
-| `max_qubits` | 28 | The most qubits a circuit may have |
+| `max_qubits` | 28 | The most qubits a circuit may have. More than 58 are never simulated |
 
 Without a seed, each run has a seed of its own. The result names it in `seed`, so a run can be had again.
 
@@ -41,7 +41,7 @@ writes it:
 
 `get_statevector` gives the state a circuit leaves: an amplitude for each value of its qubits, at the index
 whose bit `q` is the value of qubit `q`. It is for a circuit that neither measures nor resets, since one that
-does leaves a different state from shot to shot.
+does leaves a different state from shot to shot. It is given for 28 qubits at most.
 
 ## How shots are run
 

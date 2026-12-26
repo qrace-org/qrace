@@ -29,13 +29,13 @@ c: 2/═══════════╩══╩═
 ```
 
 ```bash
-cargo run -p alqontrol-cli -- run examples/bell.qasm --shots 1000
+cargo run -p alqontrol-cli -- run examples/bell.qasm --shots 1000 --seed 7
 ```
 
 ```text
-1000 shots, seed 7310009167461101624
-00  503  ████████████████████████████████████████
-11  497  ████████████████████████████████████████
+1000 shots, seed 7
+00  506  ████████████████████████████████████████
+11  494  ███████████████████████████████████████
 ```
 
 Until rfqontrol's crates are pinned to a commit, building needs a checkout of rfqontrol beside this one.

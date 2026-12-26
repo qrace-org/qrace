@@ -41,13 +41,13 @@ Simulates a program with exact gates, as [`simulate`](simulator.md) does, and pr
 shots and the seed, then a line for each value of the bits with its count and a bar.
 
 ```bash
-alq run examples/bell.qasm --shots 1000
+alq run examples/bell.qasm --shots 1000 --seed 7
 ```
 
 ```text
-1000 shots, seed 7310009167461101624
-00  503  ████████████████████████████████████████
-11  497  ████████████████████████████████████████
+1000 shots, seed 7
+00  506  ████████████████████████████████████████
+11  494  ███████████████████████████████████████
 ```
 
 | Option | Default | |
@@ -68,7 +68,9 @@ Comments are not kept, so the command prints the program and leaves the file as 
 
 ## Errors
 
-A command that fails prints one line and ends with status 1. A mistake in a program is given with its file,
+A command that fails on its program prints one line and ends with status 1. One that is typed wrongly, as
+with an option it does not have, prints how it is used and ends with status 2. A mistake in a program is given
+with its file,
 line and column, as a compiler gives one:
 
 ```text

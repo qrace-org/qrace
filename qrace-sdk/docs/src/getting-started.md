@@ -40,13 +40,13 @@ c: 2/═══════════╩══╩═
 ```
 
 ```bash
-alq run examples/bell.qasm --shots 1000
+alq run examples/bell.qasm --shots 1000 --seed 7
 ```
 
 ```text
-1000 shots, seed 7310009167461101624
-00  503  ████████████████████████████████████████
-11  497  ████████████████████████████████████████
+1000 shots, seed 7
+00  506  ████████████████████████████████████████
+11  494  ███████████████████████████████████████
 ```
 
 Only `00` and `11` are counted, each about half the time. [The alq command](reference/cli.md) has the rest.
