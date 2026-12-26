@@ -75,11 +75,52 @@ for (const [bit, result] of results) {
 console.log(getCountsOfShots(fitted, measured));
 ```
 
+In C#, likewise with the package of rfqontrol:
+
+```csharp
+using Alqontrol;
+using Rfqontrol;
+
+using var circuit = new QuantumCircuit(2, 2);
+circuit.H(0);
+circuit.Cx(0, 1);
+circuit.Measure([0, 1], [0, 1]);
+
+// 1. Fit the circuit to the device.
+using var target = Target.FromDeviceConfig(File.ReadAllText("device.json"));
+using var fitted = Transpiler.Transpile(circuit, target).Circuit;
+
+// 2. Compile its program for the cluster.
+using var device = DeviceConfig.FromFile("device.json");
+using var hardware = HardwareConfig.FromFile("hardware.json");
+var options = new CompileOptions { Repetitions = 500 };
+using var compiled = Compiler.Compile(fitted.ToQasm(), device, hardware, options);
+
+// 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
+using var chip = Chip.FromFile("chip.toml");
+using var wiring = Wiring.FromFile("wiring.toml");
+using var twin = Twin.Start(chip, wiring);
+using var cluster = Cluster.Connect(twin.ClusterAddress);
+var results = cluster.Run(compiled.Clusters["cluster"]);
+
+// 4. Count what each bit was measured as, shot by shot.
+var measured = new Dictionary<string, double[]>();
+foreach (var (bit, result) in results)
+{
+    measured[bit] = [.. ((ThresholdedResult)result).Values];
+}
+foreach (var (value, count) in Counts.FromShots(fitted, measured))
+{
+    Console.WriteLine($"{value}: {count}");
+}
+```
+
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
-`examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware configuration,
-and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `bindings/javascript/scripts/test-on-twin.sh` does
-from JavaScript: a Bell pair of 500 shots gives `00` and `11`, but for a few shots, in about a second.
+`examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware
+configuration, and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `scripts/test-on-twin.sh` of
+`bindings/javascript` and of `bindings/csharp` does from its language: a Bell pair of 500 shots gives `00` and
+`11`, but for a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit
   with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options). Each needs its

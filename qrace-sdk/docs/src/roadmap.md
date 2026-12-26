@@ -52,8 +52,7 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 4: from a circuit to hardware
 
-- One circuit run on the simulator and on rfqontrol's twin from Java and C#, as it is from Rust and JavaScript. It
-  needs their packages of rfqontrol.
+- One circuit run on the simulator and on rfqontrol's twin from Java, as it is from Rust, JavaScript and C#.
 
 ## Prototype 5: algorithms and scale
 

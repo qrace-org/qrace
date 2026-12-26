@@ -14,5 +14,5 @@ csharp_style_var_elsewhere = true
 dotnet_diagnostic.CS1591.severity = none
 
 # The name of a test is a sentence.
-[tests/**.cs]
+[{tests,tests-on-twin}/**.cs]
 dotnet_diagnostic.CA1707.severity = none

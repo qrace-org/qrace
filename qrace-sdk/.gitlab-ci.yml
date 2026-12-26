@@ -195,6 +195,14 @@ csharp library linux arm64:
 csharp library macos arm64:
   extends: [.macos-arm64-dotnet, .csharp-library]
 
+# The same as the JavaScript job of this name.
+csharp twin linux x86_64:
+  extends: .linux-x86_64
+  stage: package
+  needs: [csharp library linux x86_64]
+  script:
+    - bindings/csharp/scripts/test-on-twin.sh
+
 # One package with the library of every system that was built. Nothing is published.
 csharp package:
   extends: .linux-x86_64

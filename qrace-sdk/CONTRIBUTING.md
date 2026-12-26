@@ -63,6 +63,7 @@ dotnet format src --verify-no-changes
 dotnet format tests --verify-no-changes
 dotnet test tests
 scripts/test-package.sh   # the example, run from the package installed in a new project
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
 ```
 
 A change to the C ABI or to `bindings/java` passes those of the Java package, with a JDK of version 22 or later:

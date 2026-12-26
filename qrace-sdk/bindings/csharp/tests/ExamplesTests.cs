@@ -10,28 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-using System.Reflection;
 using System.Text.RegularExpressions;
 using Alqontrol.Tests.Utils;
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 
 namespace Alqontrol.Tests;
 
 /// <summary>Every example in C# of the docs is a program that compiles and runs by itself.</summary>
 public class ExamplesTests
 {
-    /// <summary>The namespaces a new console project uses without saying so.</summary>
-    private const string ImplicitUsings = """
-        global using System;
-        global using System.Collections.Generic;
-        global using System.IO;
-        global using System.Linq;
-        global using System.Net.Http;
-        global using System.Threading;
-        global using System.Threading.Tasks;
-        """;
-
     private static readonly Regex Example =
         new("^```csharp\n(.*?)^```$", RegexOptions.Multiline | RegexOptions.Singleline);
 
@@ -63,9 +49,9 @@ public class ExamplesTests
     [MemberData(nameof(Places))]
     public void An_example_runs_by_itself_and_prints_what_it_shows(string page, int line)
     {
-        var program = Compile(ReadExamples(page)[line]);
+        var program = Programs.Compile(ReadExamples(page)[line]);
 
-        Assert.NotEqual("", Run(program));
+        Assert.NotEqual("", Programs.Run(program));
     }
 
     /// <summary>The code of each block of C# on a page, by the line of the page it starts at.</summary>
@@ -80,44 +66,5 @@ public class ExamplesTests
         }
         Assert.True(examples.Count > 0, $"{page} has no example in C#");
         return examples;
-    }
-
-    private static Assembly Compile(string code)
-    {
-        var compilation = CSharpCompilation.Create(
-            "Example",
-            [CSharpSyntaxTree.ParseText(ImplicitUsings), CSharpSyntaxTree.ParseText(code)],
-            GetReferences(),
-            new CSharpCompilationOptions(
-                OutputKind.ConsoleApplication,
-                nullableContextOptions: NullableContextOptions.Enable));
-        using var program = new MemoryStream();
-        var result = compilation.Emit(program);
-        Assert.Empty(result.Diagnostics.Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning));
-        return Assembly.Load(program.ToArray());
-    }
-
-    /// <summary>What this program was started with: the libraries of .NET, and alqontrol.</summary>
-    private static IEnumerable<MetadataReference> GetReferences()
-    {
-        var paths = (string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!;
-        return paths.Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path));
-    }
-
-    /// <summary>Runs a program from its start to its end, and gives what it prints.</summary>
-    private static string Run(Assembly program)
-    {
-        var console = Console.Out;
-        using var output = new StringWriter();
-        Console.SetOut(output);
-        try
-        {
-            program.EntryPoint!.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [Array.Empty<string>()], null);
-        }
-        finally
-        {
-            Console.SetOut(console);
-        }
-        return output.ToString();
     }
 }
