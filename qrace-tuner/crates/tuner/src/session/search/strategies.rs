@@ -50,10 +50,16 @@ impl Round<'_> {
         let mut previous: Option<usize> = None;
         loop {
             self.measure_at(session, &[position])?;
-            let is_moving = match previous {
-                Some(previous) => self.fill_behind(session, search, previous, position)?,
-                None => false,
-            };
+            let mut is_moving = false;
+            if let Some(previous) = previous {
+                let behind = self.look_behind(search, previous, position)?;
+                if behind.is_flagged {
+                    self.fill_stride(session, previous, position)?;
+                }
+                // The strides behind this one are settled against both sides, while the sweep is near them.
+                self.settle(session, search, previous)?;
+                is_moving = behind.is_moving;
+            }
             if position == count - 1 {
                 break;
             }
@@ -111,23 +117,18 @@ impl Round<'_> {
         Ok((Strategy::Coarse, next))
     }
 
-    /// Fills in the stride from the point at `previous` to the one at `position` if a level is flagged over it,
-    /// and settles what is behind it: whether a level moves enough over it to go on by single steps.
-    fn fill_behind(
+    /// Measures, from the top down, the points between the measured ones at `previous` and `position`.
+    fn fill_stride(
         &mut self,
         session: &mut Session,
-        search: Search,
         previous: usize,
         position: usize,
-    ) -> Result<bool, Error> {
-        let behind = self.look_behind(search, previous, position)?;
-        if behind.is_flagged && position - previous > 1 {
+    ) -> Result<(), Error> {
+        if position - previous > 1 {
             let inside: Vec<usize> = (previous + 1..position).rev().collect();
             self.measure_at(session, &inside)?;
         }
-        // The strides behind this one are settled against both sides, while the sweep is near them.
-        self.settle(session, search, previous)?;
-        Ok(behind.is_moving)
+        Ok(())
     }
 
     /// Measures, from the top down, every point up to `limit` that the search flags, until it flags none.

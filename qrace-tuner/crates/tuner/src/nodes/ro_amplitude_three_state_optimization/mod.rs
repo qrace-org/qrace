@@ -118,7 +118,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
 }
 
 /// The discriminant of one amplitude's shots.
-struct Discriminant {
+struct AmplitudeDiscriminant {
     /// The amplitude's place in the sweep.
     amplitude: usize,
     states: ThreeStates,
@@ -130,12 +130,12 @@ struct Discriminant {
 fn get_discriminants(
     values: &[Complex64],
     count: usize,
-) -> Result<(Vec<Discriminant>, Option<Error>), Error> {
+) -> Result<(Vec<AmplitudeDiscriminant>, Option<Error>), Error> {
     let mut discriminants = Vec::new();
     let mut failure = None;
     for (amplitude, shots) in values.chunks(3 * count).enumerate() {
         match get_discriminant(shots, count) {
-            Ok((states, fidelity)) => discriminants.push(Discriminant {
+            Ok((states, fidelity)) => discriminants.push(AmplitudeDiscriminant {
                 amplitude,
                 states,
                 fidelity,

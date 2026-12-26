@@ -89,7 +89,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     let signal = get_projection(values);
     let fitted = fit_rabi(amplitudes, &signal)?;
     let error = check_oscillation(&fitted, signal.len())?;
-    get_pi_amplitude(fitted, amplitudes, error)
+    add_pi_amplitude(fitted, amplitudes, error)
 }
 
 /// The cosine fitted to the readout over the amplitudes.
@@ -101,8 +101,8 @@ fn fit_rabi(amplitudes: &[f64], signal: &[f64]) -> Result<Fitted, Error> {
     Ok(oscillation::fit_cosine(amplitudes, signal, &parameters)?)
 }
 
-/// The cosine's fits with `amp180`, half its period, whose error follows from the frequency's `error`.
-fn get_pi_amplitude(fitted: Fitted, amplitudes: &[f64], error: f64) -> Result<Fits, Error> {
+/// Adds `amp180`, half the cosine's period, to its fits; its error follows from the frequency's `error`.
+fn add_pi_amplitude(fitted: Fitted, amplitudes: &[f64], error: f64) -> Result<Fits, Error> {
     let frequency = fitted.parameters["frequency"];
     let amp180 = 1.0 / (2.0 * frequency.value);
     if !(amplitudes[0]..=amplitudes[amplitudes.len() - 1]).contains(&amp180) {
