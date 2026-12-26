@@ -53,7 +53,6 @@ fn main() -> ExitCode {
 /// Compiles the program, runs it and prints the counts.
 fn run(arguments: &[String]) -> Result<()> {
     let usage = || Error::new(ErrorKind::InvalidInput, USAGE);
-    // `rest @ ..` takes the arguments left over, as `*rest` does in Python.
     let [address, program_path, device_path, hardware_path, rest @ ..] = arguments else {
         return Err(usage());
     };

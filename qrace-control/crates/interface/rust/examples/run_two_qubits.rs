@@ -65,7 +65,6 @@ fn main() -> ExitCode {
 
 /// Compiles the program, sets the biases, runs the program and prints the counts.
 fn run(arguments: &[String]) -> Result<()> {
-    // `currents @ ..` takes the arguments left over, as `*currents` does in Python.
     let [
         address,
         port,
@@ -139,7 +138,6 @@ fn set_biases(port: &str, module: u8, currents: &[f64]) -> Result<()> {
 /// ramped back to what they were.
 fn ramp_to_currents(rack: &mut SpiRack, module: u8, currents: &[f64]) -> Result<()> {
     let mut previous = Vec::new();
-    // `0..` counts up without end; `zip` stops with the currents, as Python's `enumerate` does.
     for (dac, current) in (0..).zip(currents) {
         rack.set_ramp(module, dac, Some(RAMP))?;
         previous.push(rack.get_current(module, dac)?);

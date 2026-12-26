@@ -122,7 +122,7 @@ pub fn compute_outputs(
     let (_, outputs) = schedule::convert_to_schedule_with_outputs(&tree, options)?;
 
     // The schedule crate knows nothing of Qblox results, so it asks for each bit it needs
-    // through this closure (Python's `lambda`).
+    // through this closure.
     outputs.compute(repetitions, |label, index, count, repetition| {
         get_bit(results, repetitions, label, index, count, repetition)
     })
