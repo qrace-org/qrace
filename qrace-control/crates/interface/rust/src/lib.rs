@@ -96,9 +96,7 @@ pub fn compile_with(
     // A loop has limits that the same written out does not: a pulse with crosstalk in it is
     // one. It is then written out.
     if compiled.is_err() && has_loop {
-        options.loop_strategy = Some(schedule::LoopStrategy::Unrolled);
-        let unrolled = schedule::convert_to_schedule_with(&tree, &options)?;
-        return compile_converted(unrolled, repetitions, device, hardware);
+        return compile_unrolled(&tree, options, repetitions, device, hardware);
     }
     compiled
 }
@@ -136,6 +134,19 @@ fn is_looping(schedule: &schedule::Schedule) -> bool {
     operations.any(|operation| matches!(operation.operation, schedule::Operation::Loop(_)))
 }
 
+/// Compiles a program with every loop written out, pass after pass.
+fn compile_unrolled(
+    tree: &qasm::Program,
+    mut options: schedule::ConversionOptions,
+    repetitions: u32,
+    device: &schedule::QuantumDevice,
+    hardware: &qblox::HardwareConfig,
+) -> Result<qblox::CompiledInstructions> {
+    options.loop_strategy = Some(schedule::LoopStrategy::Unrolled);
+    let unrolled = schedule::convert_to_schedule_with(tree, &options)?;
+    compile_converted(unrolled, repetitions, device, hardware)
+}
+
 /// Compiles the schedule that a program was converted to.
 fn compile_converted(
     mut schedule: schedule::Schedule,
@@ -144,18 +155,16 @@ fn compile_converted(
     hardware: &qblox::HardwareConfig,
 ) -> Result<qblox::CompiledInstructions> {
     if schedule.operations.is_empty() {
-        return Err(Error::new(
-            ErrorKind::InvalidInput,
-            "the program has nothing to run: no gate, reset, delay or measurement",
+        return Err(get_invalid_input(
+            "the program has nothing to run: no gate, reset, delay or measurement".to_owned(),
         ));
     }
     schedule.repetitions = repetitions;
     let timed = schedule::compile_to_device(&schedule, device)?;
     let compiled = qblox::compile(&timed, hardware)?;
     if compiled.clusters.is_empty() {
-        return Err(Error::new(
-            ErrorKind::InvalidInput,
-            "the program has nothing to run: it plays no pulse and measures nothing",
+        return Err(get_invalid_input(
+            "the program has nothing to run: it plays no pulse and measures nothing".to_owned(),
         ));
     }
     Ok(compiled)
@@ -170,15 +179,36 @@ fn get_bit(
     count: u32,
     repetition: u32,
 ) -> Result<bool> {
-    let invalid = |message: String| Error::new(ErrorKind::InvalidInput, message);
+    let values = get_bit_values(results, repetitions, label, count)?;
+    let position = repetition as usize * count as usize + index as usize;
+    match values[position] {
+        0.0 => Ok(false),
+        1.0 => Ok(true),
+        value => Err(get_invalid_input(format!(
+            "'{label}' is {value} in repetition {repetition}, not 0 or 1: was it acquired?"
+        ))),
+    }
+}
+
+/// The values of a label that holds bits: `count` of them for each repetition, one repetition
+/// after the other.
+// `'a`: the values are borrowed from `results`, not copied, so they live as long as it does.
+fn get_bit_values<'a>(
+    results: &'a BTreeMap<String, qblox::AcquisitionResult>,
+    repetitions: u32,
+    label: &str,
+    count: u32,
+) -> Result<&'a [f64]> {
     let Some(result) = results.get(label) else {
-        return Err(invalid(format!("the results have no bit '{label}'")));
+        let message = format!("the results have no bit '{label}'");
+        return Err(get_invalid_input(message));
     };
     let qblox::AcquisitionValues::Thresholded(values) = &result.values else {
-        return Err(invalid(format!("the result '{label}' is not a bit")));
+        let message = format!("the result '{label}' is not a bit");
+        return Err(get_invalid_input(message));
     };
     if result.bin_mode != qblox::BinMode::Append {
-        return Err(invalid(format!(
+        return Err(get_invalid_input(format!(
             "'{label}' is averaged over the repetitions: an output is worked out from the bit \
              of each repetition"
         )));
@@ -187,18 +217,17 @@ fn get_bit(
     if result.repetitions as usize != repetitions
         || Some(values.len()) != count.checked_mul(repetitions)
     {
-        return Err(invalid(format!(
+        return Err(get_invalid_input(format!(
             "'{label}' has {} values of {} repetitions, where the program has {count} in each \
              of {repetitions}",
             values.len(),
             result.repetitions
         )));
     }
-    match values[repetition as usize * count + index as usize] {
-        0.0 => Ok(false),
-        1.0 => Ok(true),
-        value => Err(invalid(format!(
-            "'{label}' is {value} in repetition {repetition}, not 0 or 1: was it acquired?"
-        ))),
-    }
+    Ok(values)
+}
+
+/// An error of kind `InvalidInput`.
+fn get_invalid_input(message: String) -> Error {
+    Error::new(ErrorKind::InvalidInput, message)
 }

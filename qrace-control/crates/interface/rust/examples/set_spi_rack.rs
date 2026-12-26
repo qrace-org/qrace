@@ -30,6 +30,7 @@ use rfqontrol::{Error, ErrorKind, Result};
 const TIMEOUT: Duration = Duration::from_secs(1);
 const USAGE: &str = "usage: set_spi_rack <port> <module address> <S4g or D5a> <dac> <value>";
 
+/// Runs the example and prints why it failed, if it did.
 fn main() -> ExitCode {
     let arguments: Vec<String> = env::args().skip(1).collect();
     match run(&arguments) {
@@ -41,6 +42,7 @@ fn main() -> ExitCode {
     }
 }
 
+/// Sets the DAC that the arguments name and prints what it reads back.
 fn run(arguments: &[String]) -> Result<()> {
     let usage = || Error::new(ErrorKind::InvalidInput, USAGE);
     let [port, module, module_type, dac, value] = arguments else {
@@ -65,18 +67,30 @@ fn run(arguments: &[String]) -> Result<()> {
         span.get_name(),
         span.get_stepsize()
     );
-    let (before, after) = match module_type {
+    let (before, after) = set_output(&mut rack, module_type, module, dac, value)?;
+    println!("dac {dac} of module {module}: {before} {unit} -> {after} {unit}");
+    Ok(())
+}
+
+/// Sets what a DAC outputs, a current or a voltage by its module's type, and returns what it
+/// output before and what it outputs now.
+fn set_output(
+    rack: &mut SpiRack,
+    module_type: ModuleType,
+    module: u8,
+    dac: u8,
+    value: f64,
+) -> Result<(f64, f64)> {
+    match module_type {
         ModuleType::S4g => {
             let before = rack.get_current(module, dac)?;
             rack.set_current(module, dac, value)?;
-            (before, rack.get_current(module, dac)?)
+            Ok((before, rack.get_current(module, dac)?))
         }
         ModuleType::D5a => {
             let before = rack.get_voltage(module, dac)?;
             rack.set_voltage(module, dac, value)?;
-            (before, rack.get_voltage(module, dac)?)
+            Ok((before, rack.get_voltage(module, dac)?))
         }
-    };
-    println!("dac {dac} of module {module}: {before} {unit} -> {after} {unit}");
-    Ok(())
+    }
 }
