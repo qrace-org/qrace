@@ -57,8 +57,8 @@ fn get_language_dir(abi: &Abi, language_folder: &str) -> std::path::PathBuf {
         .join(&abi.name)
 }
 
-/// Fails if a file of the folder is not as generated, or, in a folder that holds generated
-/// files only, if it holds any other.
+/// Fails if a file of the folder is not as generated, or, in a folder of a language's layer,
+/// if it holds a file the generator wrote once and does not write any more.
 fn check_folder(folder: &Path, files: &[GeneratedFile], is_all_generated: bool) {
     if env::var_os(UPDATE_VARIABLE).is_some() {
         write_files(folder, files).unwrap();

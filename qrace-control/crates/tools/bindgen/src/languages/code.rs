@@ -12,6 +12,8 @@
 
 //! Lines of code being written, each indented as deep as the block it is in.
 
+use crate::files::GENERATED_MARK;
+
 pub struct Code {
     text: String,
     indent: &'static str,
@@ -67,7 +69,7 @@ pub fn get_file_header(header: &str, abi_name: &str, mark: &str) -> String {
         code.line(mark);
     }
     code.line(&format!(
-        "{mark} Generated from the abi.json of {abi_name} by rfqontrol-bindgen. Do not edit."
+        "{mark} Generated from the abi.json of {abi_name} {GENERATED_MARK}"
     ));
     code.finish()
 }

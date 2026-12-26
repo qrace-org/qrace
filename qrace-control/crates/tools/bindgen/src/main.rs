@@ -18,8 +18,8 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use rfqontrol_bindgen::error::{Error, Result};
-use rfqontrol_bindgen::files::{GeneratedFile, find_changed_files, find_leftover_files};
-use rfqontrol_bindgen::files::{remove_leftover_files, write_files};
+use rfqontrol_bindgen::files::{GeneratedFile, find_changed_files, find_foreign_files};
+use rfqontrol_bindgen::files::{find_leftover_files, remove_leftover_files, write_files};
 use rfqontrol_bindgen::languages::{LANGUAGES, find_language, generate};
 use rfqontrol_bindgen::{get_abi_file, read_abi, read_abi_file};
 
@@ -51,8 +51,8 @@ enum Command {
         /// The language, by the name of its folder under `bindings/`, such as `csharp`.
         #[arg(long)]
         language: String,
-        /// The folder to write into, which holds nothing else: a file there that is not
-        /// generated any more is removed.
+        /// The folder to write into. A file there that the generator wrote once and does not
+        /// write any more is removed; any other file is left, and named.
         #[arg(long)]
         output: PathBuf,
         /// Write nothing, and fail if the folder is not what would be written.
@@ -110,8 +110,17 @@ fn write_language(abi: &Path, language: &str, output: &Path, is_check: bool) -> 
         )));
     }
     write_or_check(output, &files, is_check)?;
-    if !is_check {
-        remove_leftover_files(output, &files)?;
+    if is_check {
+        return Ok(());
+    }
+    remove_leftover_files(output, &files)?;
+    let foreign = find_foreign_files(output, &files)?;
+    if !foreign.is_empty() {
+        eprintln!(
+            "{}: left as they are, not being generated: {}",
+            output.display(),
+            foreign.join(", ")
+        );
     }
     Ok(())
 }

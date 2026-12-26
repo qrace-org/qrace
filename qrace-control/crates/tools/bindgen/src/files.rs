@@ -17,6 +17,10 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
 
+/// What a file the generator wrote says of itself, in a comment among its first lines. A
+/// file without it is somebody else's, and is never removed.
+pub const GENERATED_MARK: &str = "by rfqontrol-bindgen. Do not edit.";
+
 /// A file to write: its path below the folder it goes into, and its text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeneratedFile {
@@ -37,23 +41,28 @@ pub fn find_changed_files(folder: &Path, files: &[GeneratedFile]) -> Vec<String>
     changed
 }
 
-/// The paths of the files in `folder`, and the folders below it, that are not generated any
-/// more. Only a folder that holds nothing but generated files has such leftovers.
+/// The paths of the files in `folder`, and the folders below it, that the generator wrote
+/// once and does not write any more.
 pub fn find_leftover_files(folder: &Path, files: &[GeneratedFile]) -> Result<Vec<String>> {
-    let mut on_disk = Vec::new();
-    if folder.exists() {
-        list_files(folder, &mut on_disk)?;
-    }
     let mut leftovers = Vec::new();
-    for path in on_disk {
-        let relative = path.strip_prefix(folder).unwrap_or(&path);
-        let relative = relative.to_string_lossy().replace('\\', "/");
-        if !files.iter().any(|file| file.path == relative) {
+    for (relative, path) in find_files_not_written(folder, files)? {
+        if is_generated(&path) {
             leftovers.push(relative);
         }
     }
-    leftovers.sort();
     Ok(leftovers)
+}
+
+/// The paths of the files in `folder`, and the folders below it, that the generator never
+/// wrote: it leaves them alone.
+pub fn find_foreign_files(folder: &Path, files: &[GeneratedFile]) -> Result<Vec<String>> {
+    let mut foreign = Vec::new();
+    for (relative, path) in find_files_not_written(folder, files)? {
+        if !is_generated(&path) {
+            foreign.push(relative);
+        }
+    }
+    Ok(foreign)
 }
 
 /// Writes the files into `folder`, making the folders they need.
@@ -70,7 +79,7 @@ pub fn write_files(folder: &Path, files: &[GeneratedFile]) -> Result<()> {
     Ok(())
 }
 
-/// Removes the files in `folder` that are not generated any more.
+/// Removes the files in `folder` that the generator wrote once and does not write any more.
 pub fn remove_leftover_files(folder: &Path, files: &[GeneratedFile]) -> Result<()> {
     for leftover in find_leftover_files(folder, files)? {
         let path = folder.join(leftover);
@@ -78,6 +87,36 @@ pub fn remove_leftover_files(folder: &Path, files: &[GeneratedFile]) -> Result<(
             .map_err(|error| Error::new(format!("{}: {error}", path.display())))?;
     }
     Ok(())
+}
+
+/// The files on disk that are not among `files`, sorted: the path of each below `folder`,
+/// and its whole path.
+fn find_files_not_written(
+    folder: &Path,
+    files: &[GeneratedFile],
+) -> Result<Vec<(String, PathBuf)>> {
+    let mut on_disk = Vec::new();
+    if folder.exists() {
+        list_files(folder, &mut on_disk)?;
+    }
+    let mut not_written = Vec::new();
+    for path in on_disk {
+        let relative = path.strip_prefix(folder).unwrap_or(&path);
+        let relative = relative.to_string_lossy().replace('\\', "/");
+        if !files.iter().any(|file| file.path == relative) {
+            not_written.push((relative, path));
+        }
+    }
+    not_written.sort();
+    Ok(not_written)
+}
+
+/// Whether a file says that the generator wrote it. One that is no text does not.
+fn is_generated(path: &Path) -> bool {
+    match fs::read_to_string(path) {
+        Ok(text) => text.contains(GENERATED_MARK),
+        Err(_) => false,
+    }
 }
 
 fn list_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
@@ -94,4 +133,51 @@ fn list_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::env;
+    use std::process;
+
+    use super::*;
+
+    /// An empty folder of this test's own, under the system's folder for temporary files.
+    fn make_folder(name: &str) -> PathBuf {
+        let folder = env::temp_dir().join(format!("rfqontrol-bindgen-{}-{name}", process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(folder.join("inner")).unwrap();
+        folder
+    }
+
+    #[test]
+    fn only_a_file_the_generator_wrote_is_a_leftover_and_removed() {
+        let folder = make_folder("leftovers");
+        let generated = format!("// Generated from the abi.json of abc {GENERATED_MARK}\n");
+        fs::write(folder.join("Kept.cs"), &generated).unwrap();
+        fs::write(folder.join("inner/Old.cs"), &generated).unwrap();
+        fs::write(folder.join("inner/Notes.md"), "Written by hand.\n").unwrap();
+        fs::write(folder.join("abc.node"), [0xff, 0xfe, 0x00]).unwrap();
+        let files = [GeneratedFile {
+            path: "Kept.cs".to_owned(),
+            text: generated,
+        }];
+
+        assert_eq!(
+            find_leftover_files(&folder, &files).unwrap(),
+            ["inner/Old.cs"]
+        );
+        assert_eq!(
+            find_foreign_files(&folder, &files).unwrap(),
+            ["abc.node", "inner/Notes.md"]
+        );
+
+        remove_leftover_files(&folder, &files).unwrap();
+
+        assert!(!folder.join("inner/Old.cs").exists());
+        assert!(folder.join("inner/Notes.md").exists());
+        assert!(folder.join("abc.node").exists());
+        assert!(folder.join("Kept.cs").exists());
+        fs::remove_dir_all(&folder).unwrap();
+    }
 }

@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   same shape, could be taken for the one that frees it.
 - The generator refuses a function that returns a value and also writes a result, whose result every layer
   dropped, and one named `<prefix>version`, the name every layer gives the version it was generated from.
+- `rfqontrol-bindgen generate` removes from its output folder only files that say they are generated, and
+  names the others it leaves. Before, it deleted every file there that it had not written.
 - An image with the compiler and package tool of every language a wrapper is written in, each at one version:
   `tools/toolchains/Dockerfile`, built and used with `tools/toolchains/image.sh`. Before, testing a wrapper
   meant installing its language by hand, and .NET, R and a JDK of 22 or later were on no developer's machine.

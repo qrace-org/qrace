@@ -185,8 +185,8 @@ A function, with its `docs` and two of its parameters left out here:
 A language's low layer is the whole C ABI in that language and nothing more: a function for each
 function, a record for each struct, an enum for each enum, a class for each handle. It is what a
 wrapper written by hand is built on, not what a user of the language is meant to call. It goes to
-`bindings/<language>/generated/<name>`, a folder that holds generated files only, each starting
-with the `header` and a line that says it is generated.
+`bindings/<language>/generated/<name>`, a folder kept for generated files, each starting with the
+`header` and a line that says it is generated.
 
 Every language keeps the same rules:
 
@@ -352,7 +352,9 @@ A language is a folder in `crates/tools/bindgen/src/languages`, with one functio
 
 The `abi.json` of each C ABI and what each language is given from it are checked in, and
 `cargo test` fails if one is not what the generator writes from the source now, or if a generated
-folder holds a file the generator no longer writes. After changing a C ABI, write them again:
+folder holds a file the generator wrote once and no longer writes. Such a file is removed when
+the folder is written again. A file without the line that says it is generated is not the
+generator's: it is left where it is, and `generate` names it. After changing a C ABI, write them again:
 
 ```sh
 RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated
