@@ -70,7 +70,8 @@ assert_eq!(counts["011"], 1024); // 3, so 3/8 of a turn
 
 With `n` evaluation qubits the answer is a number of `2ⁿ`ths of a turn. A phase between two of them gives most
 often one of the two. Each evaluation qubit more makes the answer twice as fine and the circuit twice as long,
-as `unitary` is done `2ⁿ - 1` times in all.
+as `unitary` is done `2ⁿ - 1` times in all. More than 30 evaluation qubits are `InvalidInput`, and a circuit with
+more than 900,000 gates of `unitary` is `Unsupported`.
 
 The circuit has two registers: `evaluation`, whose qubits come first, and `q`, the qubits of `unitary`.
 
@@ -103,7 +104,8 @@ assert!(counts["10110"] > 950); // of 1,024
 - **The search starts from every value alike**, an `h` on each qubit. A search that starts elsewhere gives
   `grover_operator` the circuit that prepares its start, `Some(&start)`, and begins with it.
 - **More steps are not better.** Each turns the state on by the same angle, past the marked values if it is done too
-  often. `optimal_num_iterations(num_solutions, num_qubits)` is the number that comes nearest.
+  often. `optimal_num_iterations(num_solutions, num_qubits)` is the number that comes nearest, for up to 52 qubits.
+- **An oracle marks up to 400,000 digits**: 20,000 values of 20 qubits, say. More are `Unsupported`.
 - **The step has the sign of the textbook**, so `phase_estimation` of it counts how many values are marked.
 
 ## Ansatzes: VQE and QAOA
@@ -164,7 +166,7 @@ assert!((amplitudes[1] - state[1]).norm() < 1e-9);
 ```
 
 The squares of the sizes have to add up to 1, or the state is `InvalidInput`. The gates double with each qubit, to
-about `2^(n + 2)`: a state of more than 16 qubits is `Unsupported`. A state with a pattern, such as every value alike,
+about `6 * 2^n`: a state of more than 16 qubits is `Unsupported`. A state with a pattern, such as every value alike,
 takes far fewer gates written by hand.
 
 ## Sums and products

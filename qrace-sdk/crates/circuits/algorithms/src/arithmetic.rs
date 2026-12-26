@@ -26,6 +26,13 @@ const MAX_ADDER_QUBITS: usize = 10_000;
 /// The most qubits of a number that is multiplied. The gates grow as their square.
 const MAX_MULTIPLIER_QUBITS: usize = 128;
 
+/// The qubits that one bit of a sum is worked out on.
+struct Column {
+    carry_in: usize,
+    b: usize,
+    a: usize,
+}
+
 /// Adds a number to another: `b` becomes `a + b`, and `a` stays.
 ///
 /// The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
@@ -40,18 +47,13 @@ pub fn adder(num_state_qubits: usize) -> Result<QuantumCircuit> {
     circuit.add_quantum_register(1, CARRY_NAME)?;
     circuit.add_quantum_register(1, HELPER_NAME)?;
 
-    let get_a = |bit: usize| bit;
-    let get_b = |bit: usize| num_state_qubits + bit;
-    let carry_out = 2 * num_state_qubits;
-    let helper = carry_out + 1;
-    // The carry into each bit is kept in `a` of the bit before, and into the first in `helper`.
-    let get_carry_in = |bit: usize| if bit == 0 { helper } else { get_a(bit - 1) };
-    for bit in 0..num_state_qubits {
-        carry(&mut circuit, get_carry_in(bit), get_b(bit), get_a(bit))?;
+    let columns = get_columns(num_state_qubits);
+    for column in &columns {
+        carry(&mut circuit, column)?;
     }
-    circuit.cx(get_a(num_state_qubits - 1), carry_out)?;
-    for bit in (0..num_state_qubits).rev() {
-        uncarry_and_add(&mut circuit, get_carry_in(bit), get_b(bit), get_a(bit))?;
+    circuit.cx(num_state_qubits - 1, 2 * num_state_qubits)?;
+    for column in columns.iter().rev() {
+        uncarry_and_add(&mut circuit, column)?;
     }
     Ok(circuit)
 }
@@ -94,21 +96,29 @@ fn check_size(num_state_qubits: usize, most: usize) -> Result<()> {
     Ok(())
 }
 
+/// The column of each bit, the lowest first. The carry into a bit is kept in `a` of the bit
+/// before it, and the one into the first in `helper`.
+fn get_columns(num_state_qubits: usize) -> Vec<Column> {
+    let mut carry_in = 2 * num_state_qubits + 1;
+    let mut columns = Vec::with_capacity(num_state_qubits);
+    for a in 0..num_state_qubits {
+        let b = num_state_qubits + a;
+        columns.push(Column { carry_in, b, a });
+        carry_in = a;
+    }
+    columns
+}
+
 /// Makes `a` the carry out of a bit: 1 where two or more of the three are.
-fn carry(circuit: &mut QuantumCircuit, carry_in: usize, b: usize, a: usize) -> Result<()> {
-    circuit.cx(a, b)?;
-    circuit.cx(a, carry_in)?;
-    circuit.ccx(carry_in, b, a)
+fn carry(circuit: &mut QuantumCircuit, column: &Column) -> Result<()> {
+    circuit.cx(column.a, column.b)?;
+    circuit.cx(column.a, column.carry_in)?;
+    circuit.ccx(column.carry_in, column.b, column.a)
 }
 
 /// Undoes [`carry`], but for `b`, which becomes the bit of the sum.
-fn uncarry_and_add(
-    circuit: &mut QuantumCircuit,
-    carry_in: usize,
-    b: usize,
-    a: usize,
-) -> Result<()> {
-    circuit.ccx(carry_in, b, a)?;
-    circuit.cx(a, carry_in)?;
-    circuit.cx(carry_in, b)
+fn uncarry_and_add(circuit: &mut QuantumCircuit, column: &Column) -> Result<()> {
+    circuit.ccx(column.carry_in, column.b, column.a)?;
+    circuit.cx(column.a, column.carry_in)?;
+    circuit.cx(column.carry_in, column.b)
 }

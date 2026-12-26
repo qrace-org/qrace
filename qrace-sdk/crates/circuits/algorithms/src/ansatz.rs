@@ -16,9 +16,10 @@
 use alqontrol_circuit::QuantumCircuit;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
+use crate::program::get_circuit;
+
 /// The most gates an ansatz is written with.
 const MAX_GATES: usize = 100_000;
-const HEADER: &str = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\n";
 
 /// Which qubits a layer of an ansatz ties together, each pair with a `cx`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -67,15 +68,14 @@ pub fn efficient_su2(
 pub fn qaoa_ansatz(cost_terms: &[(String, f64)], reps: usize) -> Result<QuantumCircuit> {
     let num_qubits = cost_terms.first().map_or(0, |(label, _)| label.len());
     check_qubits(num_qubits)?;
-    // A string has up to 6 gates a qubit: a turn of its axis and a `cx`, done and undone.
-    let gates_in_cost = cost_terms.len().saturating_mul(6 * num_qubits + 1);
+    let gates_a_layer = count_cost_gates(cost_terms) + num_qubits;
     check_gates(
-        gates_in_cost
-            .saturating_add(num_qubits)
-            .saturating_mul(reps),
+        gates_a_layer
+            .saturating_mul(reps)
+            .saturating_add(num_qubits),
     )?;
 
-    let mut program = HEADER.to_owned();
+    let mut program = String::new();
     program.push_str(&declare_inputs("beta", reps));
     program.push_str(&declare_inputs("gamma", reps));
     program.push_str(&format!("qubit[{num_qubits}] q;\nh q;\n"));
@@ -85,7 +85,7 @@ pub fn qaoa_ansatz(cost_terms: &[(String, f64)], reps: usize) -> Result<QuantumC
         }
         program.push_str(&format!("rx(2 * beta_{layer}) q;\n"));
     }
-    QuantumCircuit::from_qasm(&program)
+    get_circuit(&program)
 }
 
 /// An ansatz that starts and ends with a layer of rotations, one gate of each name on each
@@ -99,10 +99,10 @@ fn get_layered_ansatz(
     check_qubits(num_qubits)?;
     let num_layers = reps.saturating_add(1);
     let num_parameters = (num_qubits * rotations.len()).saturating_mul(num_layers);
-    check_gates(num_parameters)?;
-    check_gates(count_pairs(num_qubits, entanglement).saturating_mul(reps))?;
+    let num_ties = count_pairs(num_qubits, entanglement).saturating_mul(reps);
+    check_gates(num_parameters.saturating_add(num_ties))?;
 
-    let mut program = HEADER.to_owned();
+    let mut program = String::new();
     program.push_str(&declare_inputs("theta", num_parameters));
     program.push_str(&format!("qubit[{num_qubits}] q;\n"));
     let mut parameter = 0;
@@ -119,7 +119,7 @@ fn get_layered_ansatz(
             }
         }
     }
-    QuantumCircuit::from_qasm(&program)
+    get_circuit(&program)
 }
 
 fn check_qubits(num_qubits: usize) -> Result<()> {
@@ -138,47 +138,24 @@ fn check_gates(count: usize) -> Result<()> {
     Err(Error::new(ErrorKind::Unsupported, message))
 }
 
+/// How many gates [`evolve`] writes for all the strings of a cost.
+fn count_cost_gates(cost_terms: &[(String, f64)]) -> usize {
+    let mut count = 0;
+    for (label, _) in cost_terms {
+        let count_of = |letter: char| label.chars().filter(|other| *other == letter).count();
+        let num_turns = 2 * count_of('X') + 4 * count_of('Y');
+        let num_tied = label.len() - count_of('I');
+        count += num_turns + 2 * num_tied.saturating_sub(1) + 1;
+    }
+    count
+}
+
 fn declare_inputs(name: &str, count: usize) -> String {
     let mut declarations = String::new();
     for number in 0..count {
         declarations.push_str(&format!("input float {name}_{number};\n"));
     }
     declarations
-}
-
-/// How many pairs [`get_pairs`] gives at most.
-fn count_pairs(num_qubits: usize, entanglement: Entanglement) -> usize {
-    match entanglement {
-        Entanglement::Full => num_qubits * (num_qubits - 1) / 2,
-        Entanglement::Linear | Entanglement::ReverseLinear | Entanglement::Circular => num_qubits,
-    }
-}
-
-/// The pairs of qubits that a layer ties, in the order it does.
-fn get_pairs(num_qubits: usize, entanglement: Entanglement) -> Vec<(usize, usize)> {
-    let neighbours = (1..num_qubits).map(|qubit| (qubit - 1, qubit));
-    match entanglement {
-        Entanglement::Linear => neighbours.collect(),
-        Entanglement::ReverseLinear => neighbours.rev().collect(),
-        Entanglement::Circular => {
-            let mut pairs = Vec::new();
-            // The last of two qubits is tied to the first already.
-            if num_qubits > 2 {
-                pairs.push((num_qubits - 1, 0));
-            }
-            pairs.extend(neighbours);
-            pairs
-        }
-        Entanglement::Full => {
-            let mut pairs = Vec::new();
-            for first in 0..num_qubits {
-                for second in first + 1..num_qubits {
-                    pairs.push((first, second));
-                }
-            }
-            pairs
-        }
-    }
 }
 
 /// The gates of `e^(-i·time·coefficient·P)` for a Pauli string `P`. Each qubit's axis is turned
@@ -218,4 +195,42 @@ fn evolve(label: &str, coefficient: f64, time: &str) -> Result<String> {
     let scatter = ties.concat();
     let turn = format!("rz(2 * ({coefficient:?}) * {time}) q[{last}];\n");
     Ok([turns, gather, turn, scatter, turns_back].concat())
+}
+
+/// How many pairs [`get_pairs`] gives.
+fn count_pairs(num_qubits: usize, entanglement: Entanglement) -> usize {
+    match entanglement {
+        Entanglement::Full => num_qubits * (num_qubits - 1) / 2,
+        Entanglement::Circular if num_qubits > 2 => num_qubits,
+        Entanglement::Linear | Entanglement::ReverseLinear | Entanglement::Circular => {
+            num_qubits - 1
+        }
+    }
+}
+
+/// The pairs of qubits that a layer ties, in the order it does.
+fn get_pairs(num_qubits: usize, entanglement: Entanglement) -> Vec<(usize, usize)> {
+    let neighbours = (1..num_qubits).map(|qubit| (qubit - 1, qubit));
+    match entanglement {
+        Entanglement::Linear => neighbours.collect(),
+        Entanglement::ReverseLinear => neighbours.rev().collect(),
+        Entanglement::Circular => {
+            let mut pairs = Vec::new();
+            // The last of two qubits is tied to the first already.
+            if num_qubits > 2 {
+                pairs.push((num_qubits - 1, 0));
+            }
+            pairs.extend(neighbours);
+            pairs
+        }
+        Entanglement::Full => {
+            let mut pairs = Vec::new();
+            for first in 0..num_qubits {
+                for second in first + 1..num_qubits {
+                    pairs.push((first, second));
+                }
+            }
+            pairs
+        }
+    }
 }

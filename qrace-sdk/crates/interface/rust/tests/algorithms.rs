@@ -550,3 +550,40 @@ fn a_part_may_declare_bits_it_does_not_use() {
     assert!(grover_operator(&oracle, Some(&oracle)).is_ok());
     assert!(phase_estimation(1, &oracle).is_ok());
 }
+
+/// 100,000 gates at most, counted as they are written.
+#[test]
+fn the_gates_of_an_ansatz_are_counted_before_they_are_written() {
+    let ring: Vec<String> = (0..64)
+        .map(|node| {
+            let is_end = |qubit| qubit == node || qubit == (node + 1) % 64;
+            (0..64)
+                .map(|qubit| if is_end(qubit) { 'Z' } else { 'I' })
+                .collect()
+        })
+        .collect();
+    let terms: Vec<(&str, f64)> = ring.iter().map(|label| (label.as_str(), 1.0)).collect();
+    let cost = SparsePauliOp::from_list(&terms).unwrap();
+    let size = give_values(&qaoa_ansatz(&cost, 5).unwrap()).0.size();
+    // An `h` a qubit, and then five times three gates an edge and an `rx` a qubit.
+    assert_eq!(size.unwrap(), 64 + 5 * (3 * 64 + 64));
+
+    assert!(real_amplitudes(2, Entanglement::Linear, 33_332).is_ok());
+    let refusal = real_amplitudes(2, Entanglement::Linear, 33_333).unwrap_err();
+    assert_eq!(refusal.kind, ErrorKind::Unsupported);
+}
+
+#[test]
+fn a_circuit_that_would_be_too_long_is_refused_before_it_is_made() {
+    let mut turn = QuantumCircuit::new(1, 0).unwrap();
+    turn.p(1.0, 0).unwrap();
+    let state = "0".repeat(400_001);
+
+    for refused in [
+        phase_estimation(20, &turn),
+        phase_estimation(30, &qft(100).unwrap()),
+        grover_oracle(&[&state]),
+    ] {
+        assert_eq!(refused.unwrap_err().kind, ErrorKind::Unsupported);
+    }
+}

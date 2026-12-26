@@ -21,8 +21,11 @@ use crate::given::get_gates_alone;
 /// The names of the registers: of the qubits that are measured, and of those the circuit is on.
 const EVALUATION_NAME: &str = "evaluation";
 const STATE_NAME: &str = "q";
-/// The circuit is done up to 2 to the power of this many times.
+/// With this many the circuit is done 2^30 times, far more than there may be gates.
 const MAX_EVALUATION_QUBITS: usize = 30;
+/// The most gates that the unitary comes to in all. A program may come to 1,000,000, which
+/// leaves room for the transform.
+const MAX_GATES: usize = 900_000;
 
 /// Estimates the phase of `unitary`, on qubits prepared in a state that it turns by `φ` of a
 /// whole turn and changes in no other way.
@@ -32,13 +35,14 @@ const MAX_EVALUATION_QUBITS: usize = 30;
 /// The qubits of `unitary` follow them.
 ///
 /// `unitary` is done `2^num_evaluation_qubits - 1` times, so each qubit more doubles the
-/// circuit.
+/// circuit. More than 900,000 gates of it are refused.
 pub fn phase_estimation(
     num_evaluation_qubits: usize,
     unitary: &QuantumCircuit,
 ) -> Result<QuantumCircuit> {
     check_evaluation_qubits(num_evaluation_qubits)?;
     let controlled = get_gates_alone(unitary, "the unitary")?.control(1)?;
+    check_gates(num_evaluation_qubits, &controlled)?;
     let mut circuit = QuantumCircuit::new(0, 0)?;
     circuit.add_quantum_register(num_evaluation_qubits, EVALUATION_NAME)?;
     circuit.add_quantum_register(unitary.num_qubits(), STATE_NAME)?;
@@ -59,6 +63,19 @@ fn check_evaluation_qubits(count: usize) -> Result<()> {
         "a phase is estimated with 1 to {MAX_EVALUATION_QUBITS} evaluation qubits, not {count}"
     );
     Err(Error::new(ErrorKind::InvalidInput, message))
+}
+
+fn check_gates(num_evaluation_qubits: usize, controlled: &QuantumCircuit) -> Result<()> {
+    let num_times = (1_usize << num_evaluation_qubits) - 1;
+    let num_gates = controlled.evaluate()?.instructions.len();
+    if num_gates.saturating_mul(num_times) <= MAX_GATES {
+        return Ok(());
+    }
+    let message = format!(
+        "with {num_evaluation_qubits} evaluation qubits the {num_gates} gates of the unitary are \
+         done {num_times} times, and at most {MAX_GATES} gates are written"
+    );
+    Err(Error::new(ErrorKind::Unsupported, message))
 }
 
 /// Adds the controlled unitary, with an evaluation qubit as its control, as many times as that

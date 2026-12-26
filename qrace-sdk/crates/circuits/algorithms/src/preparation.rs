@@ -16,6 +16,8 @@ use alqontrol_circuit::QuantumCircuit;
 use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
+use crate::program::get_circuit;
+
 /// The most qubits of a state: each qubit more doubles the gates, and these have about 400,000.
 const MAX_QUBITS: usize = 16;
 /// How far from 1 the chances of all values may add up to.
@@ -32,22 +34,12 @@ struct Split {
 /// each value of the qubits, by the number it is with qubit 0 the lowest bit, as
 /// `Statevector::amplitudes` gives them.
 ///
-/// The state is made in all exactness, the phase of the whole included, with about `2^(n + 2)`
-/// gates for `n` qubits.
+/// The state is made in all exactness, the phase of the whole included, with about `6 * 2^n`
+/// gates for `n` qubits, and 16 qubits at most.
 pub fn prepare_state(amplitudes: &[Complex64]) -> Result<QuantumCircuit> {
     let num_qubits = get_qubit_count(amplitudes)?;
-    // The state is taken apart qubit by qubit, from qubit 0 on, until one amplitude is left.
-    let mut splits = Vec::with_capacity(num_qubits);
-    let mut joined = amplitudes.to_vec();
-    for _ in 0..num_qubits {
-        let split = get_split(&joined);
-        joined = join_pairs(&joined);
-        splits.push(split);
-    }
-
-    let phase = format!("OPENQASM 3.0; gphase({:?});", joined[0].arg());
-    let mut circuit = QuantumCircuit::new(num_qubits, 0)?;
-    circuit = circuit.compose(&QuantumCircuit::from_qasm(&phase)?, &[], &[])?;
+    let (splits, phase) = take_apart(amplitudes);
+    let mut circuit = get_circuit(&format!("qubit[{num_qubits}] q;\ngphase({phase:?});\n"))?;
     for (target, split) in splits.iter().enumerate().rev() {
         turn_by_upper_qubits(&mut circuit, "ry", &split.ry_angles, target)?;
         turn_by_upper_qubits(&mut circuit, "rz", &split.rz_angles, target)?;
@@ -77,6 +69,18 @@ fn get_qubit_count(amplitudes: &[Complex64]) -> Result<usize> {
     Ok(num_qubits)
 }
 
+/// How each qubit splits the amplitudes, qubit 0 first, and the phase of the one amplitude that
+/// is left in the end.
+fn take_apart(amplitudes: &[Complex64]) -> (Vec<Split>, f64) {
+    let mut splits = Vec::new();
+    let mut joined = amplitudes.to_vec();
+    while joined.len() > 1 {
+        splits.push(get_split(&joined));
+        joined = join_pairs(&joined);
+    }
+    (splits, get_phase(joined[0]))
+}
+
 fn get_split(amplitudes: &[Complex64]) -> Split {
     let mut split = Split {
         ry_angles: Vec::new(),
@@ -86,7 +90,9 @@ fn get_split(amplitudes: &[Complex64]) -> Split {
         split
             .ry_angles
             .push(2.0 * pair[1].norm().atan2(pair[0].norm()));
-        split.rz_angles.push(pair[1].arg() - pair[0].arg());
+        split
+            .rz_angles
+            .push(get_phase(pair[1]) - get_phase(pair[0]));
     }
     split
 }
@@ -97,10 +103,18 @@ fn join_pairs(amplitudes: &[Complex64]) -> Vec<Complex64> {
     let mut joined = Vec::with_capacity(amplitudes.len() / 2);
     for pair in amplitudes.chunks(2) {
         let size = pair[0].norm().hypot(pair[1].norm());
-        let phase = f64::midpoint(pair[0].arg(), pair[1].arg());
+        let phase = f64::midpoint(get_phase(pair[0]), get_phase(pair[1]));
         joined.push(Complex64::from_polar(size, phase));
     }
     joined
+}
+
+/// The phase of an amplitude, and none for 0, which has the phase of its sign if that is minus.
+fn get_phase(amplitude: Complex64) -> f64 {
+    if amplitude == Complex64::ZERO {
+        return 0.0;
+    }
+    amplitude.arg()
 }
 
 /// Turns the qubit `target` by the angle that the number in the qubits above it picks.

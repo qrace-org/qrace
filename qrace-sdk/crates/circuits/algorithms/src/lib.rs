@@ -28,6 +28,7 @@ mod given;
 mod grover;
 mod phase;
 mod preparation;
+mod program;
 
 pub use ansatz::{Entanglement, efficient_su2, qaoa_ansatz, real_amplitudes};
 pub use arithmetic::{adder, multiplier};

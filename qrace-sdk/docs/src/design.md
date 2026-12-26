@@ -91,6 +91,10 @@ Where alqontrol departs:
 - **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG and `draw_histogram_svg` for
   counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In JavaScript `draw`
   takes an `output` too: `'text'` or `'svg'`.
+- **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes
+  and methods. How an ansatz ties its qubits is an `Entanglement`, not a text.
+- **The parameters of an ansatz are `theta_0`, `beta_0` and `gamma_0`**, as an input of a program is named, where
+  Qiskit's are `θ[0]`.
 - **What may take long gives a promise in JavaScript**: `simulate`, `getStatevector` and `transpile`. Each works on
   the circuit as it was when it was called.
 

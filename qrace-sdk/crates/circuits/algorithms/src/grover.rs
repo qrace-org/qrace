@@ -12,15 +12,18 @@
 
 //! Grover's search: makes the values that are looked for likely to be measured.
 
+use std::collections::BTreeSet;
+
 use alqontrol_circuit::QuantumCircuit;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
 use crate::given::get_gates_alone;
+use crate::program::get_circuit;
 
 /// The most qubits a search is counted for: beyond them the count is no whole `f64`.
 const MAX_SEARCH_QUBITS: usize = 52;
-/// Turns the sign of every amplitude.
-const SIGN_FLIP: &str = "OPENQASM 3.0; gphase(pi);";
+/// The most digits that marked values have together. An oracle has up to two gates for each.
+const MAX_MARKED_DIGITS: usize = 400_000;
 
 /// The circuit that turns the sign of the amplitude of each marked value, and of no other: what
 /// [`grover_operator`] looks for. A value is written as a key of counts is, qubit 0 last:
@@ -30,16 +33,18 @@ pub fn grover_oracle(marked_states: &[&str]) -> Result<QuantumCircuit> {
         return Err(get_invalid("an oracle marks 1 value or more"));
     };
     let num_qubits = first.len();
-    let mut oracle = QuantumCircuit::new(num_qubits, 0)?;
-    for (index, state) in marked_states.iter().enumerate() {
+    check_digits(num_qubits.saturating_mul(marked_states.len()))?;
+    let mut program = format!("qubit[{num_qubits}] q;\n");
+    let mut marked = BTreeSet::new();
+    for state in marked_states {
         check_state(state, num_qubits)?;
         // The sign of a value marked twice would be turned back.
-        if marked_states[..index].contains(state) {
+        if !marked.insert(state) {
             return Err(get_invalid(format!("'{state}' is marked twice")));
         }
-        oracle = oracle.compose(&get_marker(state)?, &[], &[])?;
+        program.push_str(&mark(state));
     }
-    Ok(oracle)
+    get_circuit(&program)
 }
 
 /// One step of a search: `oracle`, and then what turns the state about the one the search
@@ -93,6 +98,17 @@ pub fn optimal_num_iterations(num_solutions: u64, num_qubits: usize) -> Result<u
     Ok(steps.round() as u32)
 }
 
+fn check_digits(count: usize) -> Result<()> {
+    if count <= MAX_MARKED_DIGITS {
+        return Ok(());
+    }
+    let message = format!(
+        "the marked values have {count} digits together, and an oracle is made of at most \
+         {MAX_MARKED_DIGITS}"
+    );
+    Err(Error::new(ErrorKind::Unsupported, message))
+}
+
 fn check_state(state: &str, num_qubits: usize) -> Result<()> {
     let is_binary = state.chars().all(|digit| digit == '0' || digit == '1');
     if state.is_empty() || !is_binary {
@@ -106,42 +122,33 @@ fn check_state(state: &str, num_qubits: usize) -> Result<()> {
     Ok(())
 }
 
-/// Turns the sign of one value: its zeros become ones, the sign is turned where all are one,
-/// and they become zeros again.
-fn get_marker(state: &str) -> Result<QuantumCircuit> {
-    let mut flips = QuantumCircuit::new(state.len(), 0)?;
+/// The gates that turn the sign of one value of `q`: its zeros become ones, the sign is turned
+/// where all are one, and they become zeros again.
+fn mark(state: &str) -> String {
+    let mut flips = String::new();
+    let mut qubits = Vec::with_capacity(state.len());
     for (qubit, digit) in state.chars().rev().enumerate() {
         if digit == '0' {
-            flips.x(qubit)?;
+            flips.push_str(&format!("x q[{qubit}];\n"));
         }
+        qubits.push(format!("q[{qubit}]"));
     }
-    let marker = flips.compose(&get_marker_of_ones(state.len())?, &[], &[])?;
-    marker.compose(&flips, &[], &[])
-}
-
-/// A `z` on the last qubit, controlled by all the others.
-fn get_marker_of_ones(num_qubits: usize) -> Result<QuantumCircuit> {
-    let mut z = QuantumCircuit::new(1, 0)?;
-    z.z(0)?;
-    if num_qubits == 1 {
-        return Ok(z);
-    }
-    z.control(num_qubits - 1)
-}
-
-/// Turns the sign of every value but 0.
-fn get_reflection_about_zero(num_qubits: usize) -> Result<QuantumCircuit> {
-    let zero = "0".repeat(num_qubits);
-    get_marker(&zero)?.compose(&QuantumCircuit::from_qasm(SIGN_FLIP)?, &[], &[])
+    let gate = match qubits.len() {
+        1 => "z".to_owned(),
+        count => format!("ctrl({}) @ z", count - 1),
+    };
+    format!("{flips}{gate} {};\n{flips}", qubits.join(", "))
 }
 
 /// Every value alike: an `h` on each qubit.
 fn get_even_start(num_qubits: usize) -> Result<QuantumCircuit> {
-    let mut start = QuantumCircuit::new(num_qubits, 0)?;
-    for qubit in 0..num_qubits {
-        start.h(qubit)?;
-    }
-    Ok(start)
+    get_circuit(&format!("qubit[{num_qubits}] q;\nh q;\n"))
+}
+
+/// Turns the sign of every value but 0.
+fn get_reflection_about_zero(num_qubits: usize) -> Result<QuantumCircuit> {
+    let marker = mark(&"0".repeat(num_qubits));
+    get_circuit(&format!("qubit[{num_qubits}] q;\n{marker}gphase(pi);\n"))
 }
 
 fn get_invalid(message: impl Into<String>) -> Error {
