@@ -368,6 +368,14 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "duration d = 10ns;",
             "a variable of this type is not evaluated yet",
         ),
+        (
+            "qubit[65536] q; qubit r;",
+            "a program has 65536 qubits at most, and as many bits",
+        ),
+        (
+            "bit[65537] c;",
+            "a program has 65536 qubits at most, and as many bits",
+        ),
     ];
 
     for (program, message) in cases {

@@ -18,6 +18,9 @@ prototypes grow into is in [the design](./design.md).
 - Subroutines, externs, and the `input`s of a program as the parameters of a circuit.
 - Files a program includes besides `stdgates.inc`, and OpenQASM 2 read.
 - The sizes of types: an `int[8]` that wraps, and an `angle` kept within a turn.
+- Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
+  in, each time it is evaluated.
+- A range that ends below its start, as `q[0:-1]`, checked against the language: it now names nothing.
 - `cal` and `defcal` carried through, and a gate that only a `defcal` defines refused by the simulator in words
   that say so.
 - More of a circuit: `Parameter`, `compose`, `inverse`, `control`, `power`, `depth` and `count_ops`, and `delay`.
