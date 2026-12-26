@@ -40,7 +40,13 @@ export type { FittedCircuit, TranspileOptions } from './transpile.js';
 export { getCountsOfShots, type MeasuredBits } from './measured.js';
 export { SparsePauliOp, getExpectationValueOfCounts } from './observables.js';
 export { drawHistogramSvg } from './drawing.js';
-export type { DrawOptions, HistogramOptions, SvgOptions, Theme } from './drawing.js';
+export type {
+  DrawOptions,
+  HistogramOptions,
+  LatexOptions,
+  SvgOptions,
+  Theme,
+} from './drawing.js';
 export { convertQasm2, formatQasm } from './qasm.js';
 export { AlqontrolError, type ErrorKind } from './errors.js';
 export { version } from './native.js';

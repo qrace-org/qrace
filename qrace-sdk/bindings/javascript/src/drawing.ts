@@ -33,6 +33,12 @@ export interface SvgOptions {
   theme?: Theme;
 }
 
+/** How a circuit is drawn as LaTeX. */
+export interface LatexOptions {
+  /** The most columns of the circuit a row has, or -1 for one row: 25 if left out. */
+  fold?: number;
+}
+
 /** How counts are drawn. */
 export interface HistogramOptions {
   /** How many times its own size the chart is shown at. */
@@ -72,6 +78,20 @@ export function drawSvg(circuit: AlqQuantumCircuit, options: SvgOptions): string
     native.svgOptionsSetTheme(handle, getTheme(options.theme));
   }
   return native.drawSvg(circuit, handle)!;
+}
+
+/**
+ * What `QuantumCircuit.draw` gives for `'latex'`.
+ *
+ * @internal
+ */
+export function drawLatex(circuit: AlqQuantumCircuit, options: LatexOptions): string {
+  checkOptions(options, 'options', ['fold']);
+  using handle = native.latexOptionsNew();
+  if (options.fold !== undefined) {
+    native.latexOptionsSetFold(handle, checkFold(options.fold, 'fold'));
+  }
+  return native.drawLatex(circuit, handle)!;
 }
 
 /** Counts as the text of an SVG chart: a bar for each key, as high as its count. */

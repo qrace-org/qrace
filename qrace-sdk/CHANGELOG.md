@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/javascript`: `circuit.draw('latex')` gives a circuit as LaTeX, for a paper. It was drawn as text and as SVG
+  only.
 - `bindings/javascript`: `getGradient` gives how fast an expectation value grows with each parameter of a circuit, on
   another thread. A program had to work out a rough slope from values close together.
 - `bindings/javascript`: `qft`, `groverOperator`, `realAmplitudes`, `prepareState` and the other ready-made circuits.

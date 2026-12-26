@@ -32,13 +32,14 @@ test('a circuit is drawn as text unless told otherwise', () => {
 
 test('the kind of drawing can be chosen while the program runs', () => {
   const circuit = newBellPair();
-  const outputs: ('text' | 'svg')[] = ['text', 'svg'];
+  const outputs: ('text' | 'svg' | 'latex')[] = ['text', 'svg', 'latex'];
 
   const drawings = outputs.map((output) => circuit.draw(output, { fold: 10 }));
 
   assert.deepEqual(drawings, [
     circuit.draw('text', { fold: 10 }),
     circuit.draw('svg', { fold: 10 }),
+    circuit.draw('latex', { fold: 10 }),
   ]);
 });
 
@@ -67,6 +68,19 @@ test('a circuit is drawn as SVG, in a size and for a page', () => {
   assert.equal(getWidth(large), 2 * getWidth(svg));
 });
 
+test('a circuit is drawn as LaTeX, in rows of as many columns as asked for', () => {
+  const circuit = newBellPair();
+
+  const latex = circuit.draw('latex');
+  const folded = circuit.draw('latex', { fold: 2 });
+  const inOneRow = circuit.draw('latex', { fold: -1 });
+
+  assert.match(latex, /\\documentclass/);
+  assert.equal(countRows(latex), 1);
+  assert.equal(countRows(folded), 2);
+  assert.equal(inOneRow, latex);
+});
+
 test('counts are drawn as SVG', () => {
   const svg = drawHistogramSvg(COUNTS);
   const large = drawHistogramSvg(COUNTS, { scale: 2, theme: 'dark' });
@@ -79,10 +93,16 @@ test('a kind of drawing or a theme there is none of is refused', () => {
   const circuit = newBellPair();
 
   // @ts-expect-error: TypeScript refuses it too.
-  assert.throws(() => circuit.draw('latex'), /as 'text' or 'svg', not as 'latex'/);
+  assert.throws(() => circuit.draw('mpl'), /as 'text', 'svg' or 'latex', not as 'mpl'/);
+  // @ts-expect-error: TypeScript refuses it too.
+  assert.throws(() => circuit.draw('latex', { scale: 2 }), /options has no 'scale', only fold/);
   // @ts-expect-error: TypeScript refuses it too.
   assert.throws(() => drawHistogramSvg(COUNTS, { theme: 'blue' }), /'light' or 'dark'/);
 });
+
+function countRows(latex: string): number {
+  return latex.split('\\begin{quantikz}').length - 1;
+}
 
 function getWidth(svg: string): number {
   return Number(/width="([\d.]+)"/.exec(svg)?.[1]);

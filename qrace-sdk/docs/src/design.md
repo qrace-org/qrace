@@ -91,8 +91,8 @@ Where alqontrol departs:
   Rust, which has one function a name.
 - **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG, `draw_latex` for LaTeX and
   `draw_histogram_svg` for counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In
-  JavaScript `draw` takes an `output` too: `'text'` or `'svg'`. In C# they are the methods `Draw` and `DrawSvg` of a
-  circuit, and in Java `draw` and `drawSvg`.
+  JavaScript `draw` takes an `output` too: `'text'`, `'svg'` or `'latex'`. In C# they are the methods `Draw` and
+  `DrawSvg` of a circuit, and in Java `draw` and `drawSvg`.
 - **LaTeX is drawn by the package quantikz**, where Qiskit writes qcircuit: its source is short enough to edit by hand
   in a paper.
 - **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes

@@ -24,7 +24,14 @@ import {
   refuse,
 } from './arguments.js';
 import { readCounts } from './counts.js';
-import { type DrawOptions, drawSvg, drawText, type SvgOptions } from './drawing.js';
+import {
+  type DrawOptions,
+  drawLatex,
+  drawSvg,
+  drawText,
+  type LatexOptions,
+  type SvgOptions,
+} from './drawing.js';
 import { native } from './native.js';
 
 /** Some qubits, or some bits, under one name. */
@@ -398,18 +405,27 @@ export class QuantumCircuit {
     return native.quantumCircuitToQasm(this.handle)!;
   }
 
-  /** The circuit drawn as text for a terminal, or as the text of an SVG file for a page. */
+  /**
+   * The circuit drawn as text for a terminal, as the text of an SVG file for a page, or as that of
+   * a LaTeX file for a paper, which uses the package quantikz.
+   */
   draw(output?: 'text', options?: DrawOptions): string;
   draw(output: 'svg', options?: SvgOptions): string;
-  draw(output: 'text' | 'svg', options?: DrawOptions): string;
-  draw(output: 'text' | 'svg' = 'text', options: DrawOptions | SvgOptions = {}): string {
+  draw(output: 'latex', options?: LatexOptions): string;
+  draw(output: 'text' | 'svg' | 'latex', options?: DrawOptions): string;
+  draw(
+    output: 'text' | 'svg' | 'latex' = 'text',
+    options: DrawOptions | SvgOptions | LatexOptions = {},
+  ): string {
     switch (output) {
       case 'text':
         return drawText(this.handle, options);
       case 'svg':
         return drawSvg(this.handle, options);
+      case 'latex':
+        return drawLatex(this.handle, options);
       default:
-        throw refuse(`a circuit is drawn as 'text' or 'svg', not as '${output}'`);
+        throw refuse(`a circuit is drawn as 'text', 'svg' or 'latex', not as '${output}'`);
     }
   }
 
