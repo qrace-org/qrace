@@ -36,7 +36,7 @@ def main(arguments: list[str]) -> int:
 
 
 def run(arguments: list[str]) -> None:
-    """Does what the command line asks for."""
+    """Runs the sequence file on the sequencer given and prints its status and results."""
     if len(arguments) != 4:
         raise ValueError(USAGE)
     address, slot, sequencer, path = arguments

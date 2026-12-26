@@ -74,7 +74,7 @@ impl Field for OutputValues {
 
 /// Puts the values of a result in the form its type has.
 fn read_values(result: &mut RustOutputResult) -> PyResult<()> {
-    // Takes the values out, leaving an empty list, so that they can be moved and not copied.
+    // Moved out rather than copied.
     let values = std::mem::replace(&mut result.values, OutputValues::Bool(Vec::new()));
     result.values = fit_values(result.kind, values)?;
     Ok(())

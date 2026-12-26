@@ -263,7 +263,23 @@ impl Twin {
         idn: Option<&Bound<'_, PyAny>>,
         other_clusters: Option<BTreeMap<String, PyRef<'_, OtherCluster>>>,
     ) -> PyResult<Self> {
-        let options = get_options(py, cluster, port, seed, modules, idn, other_clusters)?;
+        let mut options = Options::default();
+        if let Some(cluster) = cluster {
+            options.cluster = get_argument(cluster, "cluster")?;
+        }
+        if let Some(port) = get_port(port)? {
+            options.port = port;
+        }
+        if let Some(seed) = seed {
+            options.seed = get_argument(seed, "seed")?;
+        }
+        options.modules = get_modules(py, modules)?;
+        if let Some(idn) = idn {
+            options.idn = get_argument(idn, "idn")?;
+        }
+        for (name, other) in other_clusters.unwrap_or_default() {
+            options.other_clusters.insert(name, other.inner.clone());
+        }
         let chip = chip.get().inner.clone();
         let wiring = wiring.get().inner.clone();
         let emulators = py
@@ -335,36 +351,6 @@ fn get_running(emulators: &Option<Emulators>) -> PyResult<&Emulators> {
         Some(emulators) => Ok(emulators),
         None => Err(get_invalid_input_err("the twin is stopped")),
     }
-}
-
-/// The options of a twin, of the arguments of `Twin.start`.
-fn get_options(
-    py: Python<'_>,
-    cluster: Option<&Bound<'_, PyAny>>,
-    port: Option<&Bound<'_, PyAny>>,
-    seed: Option<&Bound<'_, PyAny>>,
-    modules: Option<&Bound<'_, PyAny>>,
-    idn: Option<&Bound<'_, PyAny>>,
-    other_clusters: Option<BTreeMap<String, PyRef<'_, OtherCluster>>>,
-) -> PyResult<Options> {
-    let mut options = Options::default();
-    if let Some(cluster) = cluster {
-        options.cluster = get_argument(cluster, "cluster")?;
-    }
-    if let Some(port) = get_port(port)? {
-        options.port = port;
-    }
-    if let Some(seed) = seed {
-        options.seed = get_argument(seed, "seed")?;
-    }
-    options.modules = get_modules(py, modules)?;
-    if let Some(idn) = idn {
-        options.idn = get_argument(idn, "idn")?;
-    }
-    for (name, other) in other_clusters.unwrap_or_default() {
-        options.other_clusters.insert(name, other.inner.clone());
-    }
-    Ok(options)
 }
 
 /// A twin that cannot listen is a failure of connecting, and any other of its input.

@@ -261,13 +261,13 @@ impl SpiRack {
         let (result, interrupt) = py.detach(|| {
             // A scope waits for its thread before it ends, so the thread may borrow `self`.
             thread::scope(|scope| {
-                // A channel hands the thread's result back to this one.
+                // A channel, unlike joining the thread, can be waited on a while at a time.
                 let (sender, receiver) = mpsc::channel();
                 scope.spawn(move || {
                     // The receiver waits until this is sent.
                     let _ = sender.send(self.run_locked(action));
                 });
-                self.stop_on_interrupt(&receiver)
+                self.wait_for_ramp(&receiver)
             })
         });
         if let Some(interrupt) = interrupt {
@@ -288,7 +288,7 @@ impl SpiRack {
 
     /// Waits for the result of a ramp on another thread, and stops the ramp if Python is
     /// interrupted meanwhile. Returns the result, and the interrupt if one came.
-    fn stop_on_interrupt(
+    fn wait_for_ramp(
         &self,
         receiver: &Receiver<std::result::Result<(), Failure>>,
     ) -> (std::result::Result<(), Failure>, Option<PyErr>) {

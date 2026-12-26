@@ -59,7 +59,7 @@ def main(arguments: list[str]) -> int:
 
 
 def run(arguments: list[str]) -> None:
-    """Does what the command line asks for."""
+    """Compiles the program, sets the flux biases, runs it and prints the bit counts."""
     if not 7 <= len(arguments) <= 6 + S4G_DAC_COUNT:
         raise ValueError(USAGE)
     address, port, module_text, program_path, device_path, hardware_path = arguments[:6]

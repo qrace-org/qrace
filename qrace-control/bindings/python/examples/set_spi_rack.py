@@ -38,7 +38,7 @@ def main(arguments: list[str]) -> int:
 
 
 def run(arguments: list[str]) -> None:
-    """Does what the command line asks for."""
+    """Sets the DAC given to its value and prints what it read before and after."""
     if len(arguments) != 5:
         raise ValueError(USAGE)
     port, module_type = arguments[0], MODULE_TYPES.get(arguments[2])

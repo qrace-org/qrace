@@ -53,7 +53,7 @@ def main(arguments: list[str]) -> int:
 
 
 def run(arguments: list[str]) -> None:
-    """Does what the command line asks for."""
+    """Runs the program on the cluster at the address given and prints each bit's counts."""
     address, program_path, device_path, hardware_path, shots = read_arguments(arguments)
     name, instructions = compile_for_cluster(program_path, device_path, hardware_path, shots)
     print(f"{shots} shots on {name}")

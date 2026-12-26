@@ -53,7 +53,7 @@ pub(crate) trait PyEnum: Copy + PartialEq + 'static {
 
 /// The Python class of an enum.
 pub(crate) fn get_class<T: PyEnum>(py: Python<'_>) -> PyResult<&Bound<'_, PyType>> {
-    // The cell is empty until the first call makes the class, and keeps it from then on.
+    // Made once, so that every call gives the same class.
     let class = T::get_cell().get_or_try_init(py, || make_class::<T>(py))?;
     Ok(class.bind(py))
 }

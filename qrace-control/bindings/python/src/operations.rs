@@ -804,15 +804,21 @@ impl ScheduleBuilder {
         ref_pt_new: Option<&Bound<'_, PyAny>>,
         timing_constraints: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<()> {
-        let schedulable = get_schedulable(
-            operation,
-            label,
-            rel_time,
-            ref_op,
-            ref_pt,
-            ref_pt_new,
-            timing_constraints,
-        )?;
+        let mut schedulable = Schedulable::new(get_argument::<Operation>(operation, "operation")?);
+        schedulable.label = get_optional_argument(label, "label")?;
+        schedulable.ref_op = get_optional_argument(ref_op, "ref_op")?;
+        if let Some(rel_time) = rel_time {
+            schedulable.rel_time = get_argument(rel_time, "rel_time")?;
+        }
+        if let Some(ref_pt) = ref_pt {
+            schedulable.ref_pt = get_argument::<Option<ReferencePoint>>(ref_pt, "ref_pt")?;
+        }
+        if let Some(ref_pt_new) = ref_pt_new {
+            schedulable.ref_pt_new = get_argument(ref_pt_new, "ref_pt_new")?;
+        }
+        if let Some(constraints) = timing_constraints {
+            schedulable.timing_constraints = get_argument(constraints, "timing_constraints")?;
+        }
         (schedulable.check())
             .map_err(|fault| get_invalid_input_err(&format!("the operation {fault}")))?;
         self.check_label_is_free(&schedulable)?;
@@ -856,32 +862,4 @@ impl ScheduleBuilder {
         }
         Ok(())
     }
-}
-
-/// An operation and where it goes, of the arguments of `ScheduleBuilder.add`.
-fn get_schedulable(
-    operation: &Bound<'_, PyAny>,
-    label: Option<&Bound<'_, PyAny>>,
-    rel_time: Option<&Bound<'_, PyAny>>,
-    ref_op: Option<&Bound<'_, PyAny>>,
-    ref_pt: Option<&Bound<'_, PyAny>>,
-    ref_pt_new: Option<&Bound<'_, PyAny>>,
-    timing_constraints: Option<&Bound<'_, PyAny>>,
-) -> PyResult<Schedulable> {
-    let mut schedulable = Schedulable::new(get_argument::<Operation>(operation, "operation")?);
-    schedulable.label = get_optional_argument(label, "label")?;
-    schedulable.ref_op = get_optional_argument(ref_op, "ref_op")?;
-    if let Some(rel_time) = rel_time {
-        schedulable.rel_time = get_argument(rel_time, "rel_time")?;
-    }
-    if let Some(ref_pt) = ref_pt {
-        schedulable.ref_pt = get_argument::<Option<ReferencePoint>>(ref_pt, "ref_pt")?;
-    }
-    if let Some(ref_pt_new) = ref_pt_new {
-        schedulable.ref_pt_new = get_argument(ref_pt_new, "ref_pt_new")?;
-    }
-    if let Some(constraints) = timing_constraints {
-        schedulable.timing_constraints = get_argument(constraints, "timing_constraints")?;
-    }
-    Ok(schedulable)
 }

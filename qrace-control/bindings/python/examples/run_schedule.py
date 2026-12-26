@@ -53,7 +53,7 @@ def main(arguments: list[str]) -> int:
 
 
 def run(arguments: list[str]) -> None:
-    """Does what the command line asks for."""
+    """Compiles the schedule given, runs it on the cluster and prints what was measured."""
     if len(arguments) not in (3, 4):
         raise ValueError(USAGE)
     address, schedule_path, config_path, *device_path = arguments

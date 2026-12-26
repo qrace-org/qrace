@@ -75,8 +75,7 @@ fn get_py_err(kind: ErrorKind, message: &str, place: Option<(u32, u32)>) -> PyEr
 /// Gives the exception the error's own reason and detail, in place of what `get_py_err` set.
 fn set_reason_and_detail(exception: &PyErr, error: &Error) {
     Python::attach(|py| {
-        // As with the kind and the place, an exception without these is still the right one:
-        // `let _` drops a failure to set them.
+        // As with the kind and the place, an exception without these is still the right one.
         let value = exception.value(py);
         let _ = value.setattr("reason", &error.message);
         let detail = match error.detail.as_deref() {
