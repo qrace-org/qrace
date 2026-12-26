@@ -48,7 +48,8 @@ prototypes grow into is in [the design](./design.md).
   passing the cases every wrapper does.
 - The packages built in CI on all three systems: the jobs are there, and need the toolchain image in a registry,
   and runners for Linux on arm64 and for macOS.
-- The JavaScript package on Linux with musl, as Alpine has. It runs on glibc 2.34 or later.
+- The packages on Linux with musl, as Alpine has, and with a glibc older than 2.35, as RHEL 9 has: only the function
+  `hypot` needs 2.35, and nothing else more than 2.34.
 - The memory of a state told to JavaScript's garbage collector, which frees one that nobody closed later than it
   would.
 
