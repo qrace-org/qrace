@@ -240,8 +240,15 @@ fn get_ordering(lhs: Value, rhs: Value) -> Result<Ordering, Fault> {
     match (lhs, rhs) {
         (Value::Integer(lhs), Value::Integer(rhs)) => Ok(lhs.cmp(&rhs)),
         (Value::Boolean(lhs), Value::Boolean(rhs)) => Ok(lhs.cmp(&rhs)),
-        _ => Ok(get_number(lhs)?.total_cmp(&get_number(rhs)?)),
+        _ => compare_numbers(get_number(lhs)?, get_number(rhs)?),
     }
+}
+
+/// Floats compared as numbers, so that `-0.0` equals `0.0`.
+fn compare_numbers(lhs: f64, rhs: f64) -> Result<Ordering, Fault> {
+    // `partial_cmp` gives None only for what is not a number, which no value here is.
+    lhs.partial_cmp(&rhs)
+        .ok_or_else(|| "what is not a number is not compared".to_owned())
 }
 
 fn combine_bits(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
@@ -404,6 +411,14 @@ mod tests {
             Ok(Value::Boolean(false))
         );
         assert!(is_less(Value::Boolean(true), Value::Integer(2)).is_err());
+    }
+
+    #[test]
+    fn minus_zero_is_zero() {
+        let compare = |op| apply_binary(op, Value::Float(-0.0), Value::Integer(0));
+
+        assert_eq!(compare(BinaryOperator::Equal), Ok(Value::Boolean(true)));
+        assert_eq!(compare(BinaryOperator::Less), Ok(Value::Boolean(false)));
     }
 
     #[test]
