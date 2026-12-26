@@ -14,6 +14,7 @@
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 
+/// how SQLite keeps a time, six digits to the second's fraction
 const FORMAT: &str = "%Y-%m-%d %H:%M:%S%.6f";
 
 /// The time as SQLite keeps it
