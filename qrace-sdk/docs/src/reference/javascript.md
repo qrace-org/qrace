@@ -42,6 +42,10 @@ npm pack
 `simulate` and `getStatevector` may take long, so each gives a promise and runs on another thread: a server goes on
 answering meanwhile. Everything else gives its result at once.
 
+They run on the threads Node keeps for work of this kind, which reading a file uses too: there are 4, or as many as
+the environment variable `UV_THREADPOOL_SIZE` says when Node starts. While as many simulations run, a file read
+waits for one of them to end. A simulation cannot be stopped once it runs.
+
 A circuit is simulated as it is when the function is called. It may be added to, or closed, before the
 promise is kept.
 
@@ -71,10 +75,16 @@ promise is kept.
 ## Simulating
 
 ```js
+import { QuantumCircuit, simulate } from '@placeholder/alqontrol';
+
+const circuit = new QuantumCircuit(2);
+circuit.h(0);
+circuit.cx(0, 1);
+circuit.measureAll();
+
 const noise = { depolarizing: 0.001, relaxation: { t1: 50e-6, t2: 70e-6, gateSeconds: 20e-9 } };
 const result = await simulate(circuit, { shots: 1000, seed: 7, noise });
-const counts = result.getCounts();
-counts.get('00');
+console.log(result.getCounts().get('00'));
 ```
 
 | Option | |
@@ -93,11 +103,16 @@ the same shape.
 ## States and observables
 
 ```js
-import { getStatevector, SparsePauliOp } from '@placeholder/alqontrol';
+import { getStatevector, QuantumCircuit, SparsePauliOp } from '@placeholder/alqontrol';
 
-using state = await getStatevector(circuit);
-using observable = SparsePauliOp.fromList([['ZZ', 1], ['XX', 0.5]]);
-state.expectationValue(observable);
+const circuit = new QuantumCircuit(2);
+circuit.h(0);
+circuit.cx(0, 1);
+
+const state = await getStatevector(circuit);
+const observable = SparsePauliOp.fromList([['ZZ', 1], ['XX', 0.5]]);
+console.log(state.probabilitiesDict());
+console.log(state.expectationValue(observable));
 ```
 
 | | |
@@ -113,14 +128,15 @@ state.expectationValue(observable);
 What the library refuses is thrown as an `AlqontrolError`:
 
 ```js
-import { AlqontrolError } from '@placeholder/alqontrol';
+import { AlqontrolError, QuantumCircuit } from '@placeholder/alqontrol';
 
 try {
   QuantumCircuit.fromQasm('qubit q;\nh q');
 } catch (error) {
-  if (error instanceof AlqontrolError) {
-    console.log(`${error.line}:${error.column}: ${error.message}`);
+  if (!(error instanceof AlqontrolError)) {
+    throw error;
   }
+  console.log(`${error.line}:${error.column}: ${error.message}`);
 }
 ```
 
@@ -134,7 +150,23 @@ refused.
 ## Memory
 
 The library keeps circuits, states and observables outside JavaScript's own memory. Each is freed some time after
-nothing uses it, so a program need not close any.
+nothing uses it, so a short program need not close any. Two are worth closing, with `close()` or with `using`, which
+needs TypeScript or Node 24:
 
-A state of many qubits is worth closing, with `using` or `close()`: one of 20 qubits takes 16 MiB, and the garbage
-collector does not see how much memory it holds, so it may be in no hurry. `using` needs TypeScript, or Node 24.
+- **What a long loop makes.** Node frees what is no longer used only when the loop lets it do other work, at an
+  `await` that waits. A loop that makes circuits without one keeps them all until it ends.
+- **A state of many qubits.** One of 20 qubits takes 16 MiB, and the garbage collector does not see how much memory
+  it holds, so it may be in no hurry.
+
+```js
+import { QuantumCircuit } from '@placeholder/alqontrol';
+
+let gateCount = 0;
+for (let numQubits = 1; numQubits <= 1000; numQubits++) {
+  const circuit = new QuantumCircuit(numQubits);
+  circuit.h(0);
+  gateCount += circuit.size();
+  circuit.close();
+}
+console.log(gateCount);
+```
