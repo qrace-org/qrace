@@ -59,6 +59,7 @@ pub async fn verify(
     claim_nonce(db, device_name, request.nonce, nonce_ttl).await
 }
 
+/// Refuses a signature that MSS's key did not make of the request
 fn check_signature(key: &PublicKey, request: &SignedRequest<'_>) -> Result<(), SignatureError> {
     let message = format!(
         "{}|{}|{}|{}|{}|{}",
@@ -78,7 +79,7 @@ fn check_signature(key: &PublicKey, request: &SignedRequest<'_>) -> Result<(), S
 /// Refuses a request signed longer ago than a nonce is kept, or in the future
 fn check_age(timestamp: &str, nonce_ttl: f64) -> Result<(), SignatureError> {
     let now = Utc::now().timestamp_micros() as f64 / 1e6;
-    let age = now - seconds(timestamp).ok_or(SignatureError::Refused)?;
+    let age = now - parse_seconds(timestamp).ok_or(SignatureError::Refused)?;
     if age > nonce_ttl || age < 0.0 {
         tracing::error!("the nonce of timestamp {timestamp} is {age}s old");
         return Err(SignatureError::Refused);
@@ -86,6 +87,7 @@ fn check_age(timestamp: &str, nonce_ttl: f64) -> Result<(), SignatureError> {
     Ok(())
 }
 
+/// Refuses a nonce that another request has used
 async fn claim_nonce(
     db: &Db,
     device_name: &str,
@@ -101,6 +103,6 @@ async fn claim_nonce(
 }
 
 /// Seconds as Python's `float` reads them
-fn seconds(text: &str) -> Option<f64> {
+fn parse_seconds(text: &str) -> Option<f64> {
     text.trim().replace('_', "").parse().ok()
 }

@@ -33,20 +33,6 @@ pub struct Claims {
 #[error("not authenticated")]
 pub struct InvalidToken;
 
-fn mac(secret: &str, message: &str) -> Hmac<Sha256> {
-    let mut mac =
-        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC takes a key of any length");
-    mac.update(message.as_bytes());
-    mac
-}
-
-fn sign(secret: &str, payload: &Value) -> String {
-    let header = URL_SAFE_NO_PAD.encode(r#"{"alg":"HS256","typ":"JWT"}"#);
-    let message = format!("{header}.{}", URL_SAFE_NO_PAD.encode(payload.to_string()));
-    let signature = mac(secret, &message).finalize().into_bytes();
-    format!("{message}.{}", URL_SAFE_NO_PAD.encode(signature))
-}
-
 /// A token of the claims that expires in `ttl` seconds
 pub fn encode(claims: &Claims, secret: &str, ttl: f64) -> String {
     let now = Utc::now().timestamp_micros() as f64 / 1e6;
@@ -61,50 +47,25 @@ pub fn encode(claims: &Claims, secret: &str, ttl: f64) -> String {
     )
 }
 
-fn part(text: &str) -> Result<Vec<u8>, InvalidToken> {
-    URL_SAFE_NO_PAD
-        .decode(text.trim_end_matches('='))
-        .map_err(|_| InvalidToken)
-}
-
-/// A claim of a time, as Python's `int` reads it
-fn seconds(value: &Value) -> Result<f64, InvalidToken> {
-    match value {
-        Value::Number(number) => number.as_f64().map(f64::trunc),
-        Value::String(text) => text.trim().parse::<i64>().ok().map(|time| time as f64),
-        Value::Bool(flag) => Some(f64::from(u8::from(*flag))),
-        _ => None,
-    }
-    .ok_or(InvalidToken)
-}
-
-fn is_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null => false,
-        Value::Bool(flag) => *flag,
-        Value::Number(number) => number.as_f64() != Some(0.0),
-        Value::String(text) => !text.is_empty(),
-        Value::Array(items) => !items.is_empty(),
-        Value::Object(entries) => !entries.is_empty(),
-    }
-}
-
 /// The claims of the token, if it was signed with the secret and holds now
 pub fn decode(token: &str, secret: &str) -> Result<Claims, InvalidToken> {
     let (message, signature) = token.rsplit_once('.').ok_or(InvalidToken)?;
     let (header, payload) = message.split_once('.').ok_or(InvalidToken)?;
     check_header(header)?;
-    mac(secret, message)
-        .verify_slice(&part(signature)?)
+    get_mac(secret, message)
+        .verify_slice(&decode_part(signature)?)
         .map_err(|_| InvalidToken)?;
     let payload = read_json(payload)?;
     check_times(&payload)?;
     read_claims(&payload)
 }
 
-/// The JSON of a base64 part of a token
-fn read_json(text: &str) -> Result<Value, InvalidToken> {
-    serde_json::from_slice(&part(text)?).map_err(|_| InvalidToken)
+/// A token of the payload, signed with the secret
+fn sign(secret: &str, payload: &Value) -> String {
+    let header = URL_SAFE_NO_PAD.encode(r#"{"alg":"HS256","typ":"JWT"}"#);
+    let message = format!("{header}.{}", URL_SAFE_NO_PAD.encode(payload.to_string()));
+    let signature = get_mac(secret, &message).finalize().into_bytes();
+    format!("{message}.{}", URL_SAFE_NO_PAD.encode(signature))
 }
 
 /// Refuses a token that says it is signed another way
@@ -118,24 +79,56 @@ fn check_header(header: &str) -> Result<(), InvalidToken> {
     Ok(())
 }
 
+/// The JSON of a base64 part of a token
+fn read_json(text: &str) -> Result<Value, InvalidToken> {
+    serde_json::from_slice(&decode_part(text)?).map_err(|_| InvalidToken)
+}
+
+/// The bytes of a base64 part of a token
+fn decode_part(text: &str) -> Result<Vec<u8>, InvalidToken> {
+    URL_SAFE_NO_PAD
+        .decode(text.trim_end_matches('='))
+        .map_err(|_| InvalidToken)
+}
+
+/// The HMAC of the message with the secret
+fn get_mac(secret: &str, message: &str) -> Hmac<Sha256> {
+    let mut mac =
+        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC takes a key of any length");
+    mac.update(message.as_bytes());
+    mac
+}
+
 /// Refuses a token from the future or expired
 fn check_times(payload: &Value) -> Result<(), InvalidToken> {
     let now = Utc::now().timestamp_micros() as f64 / 1e6;
     for name in ["iat", "nbf"] {
         if let Some(value) = payload.get(name)
-            && seconds(value)? > now
+            && read_seconds(value)? > now
         {
             return Err(InvalidToken);
         }
     }
     if let Some(value) = payload.get("exp")
-        && seconds(value)? <= now
+        && read_seconds(value)? <= now
     {
         return Err(InvalidToken);
     }
     Ok(())
 }
 
+/// A claim of a time, as Python's `int` reads it
+fn read_seconds(value: &Value) -> Result<f64, InvalidToken> {
+    match value {
+        Value::Number(number) => number.as_f64().map(f64::trunc),
+        Value::String(text) => text.trim().parse::<i64>().ok().map(|time| time as f64),
+        Value::Bool(flag) => Some(f64::from(u8::from(*flag))),
+        _ => None,
+    }
+    .ok_or(InvalidToken)
+}
+
+/// What the payload of a job's token says
 fn read_claims(payload: &Value) -> Result<Claims, InvalidToken> {
     let claim = |name: &str| payload.get(name);
     if claim("aud").is_some_and(is_truthy) || claim("jti").is_some_and(|jti| !jti.is_string()) {
@@ -152,10 +145,23 @@ fn read_claims(payload: &Value) -> Result<Claims, InvalidToken> {
     })
 }
 
+/// Whether Python would take the claim as true
+fn is_truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(flag) => *flag,
+        Value::Number(number) => number.as_f64() != Some(0.0),
+        Value::String(text) => !text.is_empty(),
+        Value::Array(items) => !items.is_empty(),
+        Value::Object(entries) => !entries.is_empty(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// A token's claims, pulse-level allowed
     fn claims() -> Claims {
         Claims {
             job_id: "a job".to_owned(),
