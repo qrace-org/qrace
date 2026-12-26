@@ -22,4 +22,5 @@ long = ["alq_simulate", "alq_get_statevector", "alq_transpile"]
 # The class a wrapper throws what the library refuses as, by the language. For JavaScript it is in
 # a module, seen from where the package keeps index.js: native/<system>.
 [errors]
+csharp = "Alqontrol.AlqontrolException"
 javascript = "../../dist/errors.js#LibraryError"
