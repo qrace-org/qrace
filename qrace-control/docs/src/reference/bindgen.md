@@ -94,7 +94,7 @@ AbcThing = "abc_thing_release"
 | `header` | The notice every generated file starts with, as a comment: the licence. |
 | `long` | The functions that may take long, by name: those that talk to an instrument, parse or compile. A `*` stands for any run of characters. A wrapper for a language with an event loop runs these off it. |
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
-| `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer and one beside it is named as a length. `index` above is one number that may be left out, beside `num_bins`. |
+| `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. `index` above is one number that may be left out, beside `num_bins`. |
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
@@ -119,6 +119,9 @@ than write a wrapper that may be wrong:
   value.
 - A pointer to `uint8_t` that nothing counts, which is a text or a buffer more often than one
   byte, until `values` lists it.
+- An integer named for a text with `_length`, `_len`, `_count` or `_size`: `text_length` beside
+  `text`. Text ends with a zero here and is passed with no length, so the function reads it some
+  other way, until `values` lists the integer as counting something else.
 - An array of texts, or an array the function gives, with no length.
 - A result with a parameter that is not a result after it, and a function that both returns a
   value and writes a result: a layer returns the one or the others.

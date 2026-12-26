@@ -304,6 +304,47 @@ fn a_pointer_to_bytes_that_nothing_counts_is_refused_until_the_settings_say_it_i
 }
 
 #[test]
+fn a_length_named_for_a_text_is_refused_until_the_settings_say_it_counts_something_else() {
+    let functions = [
+        "fn abc_text(text: *const c_char, text_length: usize)",
+        "fn abc_text(text: *const c_char, text_len: u32)",
+        "fn abc_text(text: *mut *const c_char, text_size: *mut usize)",
+        "fn abc_text(text: *mut *mut c_char, text_count: *mut i32)",
+    ];
+    for function in functions {
+        let text = format!(
+            r#"
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" {function} -> AbcStatus {{ todo!() }}
+            #[unsafe(no_mangle)]
+            pub unsafe extern "C" fn abc_free_string(text: *mut c_char) {{}}
+            "#
+        );
+
+        let message = get_message(classify_text(&text, ""));
+
+        assert!(message.contains("abc_text: `text_"), "{message}");
+        assert!(
+            message.contains("the length of the text `text`"),
+            "{message}"
+        );
+    }
+
+    let text = r#"
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_find(word: *const c_char, word_count: usize) -> AbcStatus { todo!() }
+    "#;
+    let abi = classify_text(text, r#"values.abc_find = ["word_count"]"#).unwrap();
+    assert_eq!(
+        get_passes(get_function(&abi, "abc_find")),
+        [
+            (ValueType::Text, Pass::Value),
+            (ValueType::Usize, Pass::Value)
+        ]
+    );
+}
+
+#[test]
 fn an_array_the_library_keeps_is_given_with_a_length_it_writes() {
     let abi = classify_text(
         r#"

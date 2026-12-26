@@ -65,6 +65,7 @@ pub fn classify_members(
     }
     check_no_array_is_taken_for_a_value(members, &classified, &lengths, stated_values)?;
     check_no_bytes_are_taken_for_a_value(members, &classified, stated_values)?;
+    check_no_text_is_counted(members, &classified, &lengths, stated_values)?;
     Ok(classified)
 }
 
@@ -386,6 +387,36 @@ fn check_no_bytes_are_taken_for_a_value(
                  one byte is listed under [values] there",
                 member.name
             )));
+        }
+    }
+    Ok(())
+}
+
+/// Text ends with a zero, so an ABI that says how long one is may not end it so, and a
+/// wrapper would pass the length as a number its caller makes up.
+fn check_no_text_is_counted(
+    members: &[Member],
+    classified: &[(ValueType, Pass)],
+    lengths: &BTreeMap<String, String>,
+    stated_values: &[String],
+) -> Result<()> {
+    for (member, (value, pass)) in members.iter().zip(classified) {
+        let is_one = matches!(pass, Pass::Value | Pass::Out);
+        if !is_one || !matches!(value, ValueType::Text | ValueType::OwnedText) {
+            continue;
+        }
+        for ending in COUNT_ENDINGS {
+            let count = format!("{}{ending}", member.name);
+            let is_integer = find_member(members, &count).is_some_and(reads_as_count);
+            let is_length = lengths.values().any(|name| *name == count);
+            if is_integer && !is_length && !stated_values.contains(&count) {
+                return Err(Error::new(format!(
+                    "`{count}`: it reads as the length of the text `{}`, which ends with a \
+                     zero and is passed with no length. If it counts something else, list it \
+                     under [values] in bindings.toml",
+                    member.name
+                )));
+            }
         }
     }
     Ok(())
