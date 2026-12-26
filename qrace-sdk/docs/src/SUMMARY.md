@@ -18,5 +18,6 @@
   - [C ABI](reference/c.md)
   - [JavaScript and TypeScript](reference/javascript.md)
   - [C#](reference/csharp.md)
+  - [Java](reference/java.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)

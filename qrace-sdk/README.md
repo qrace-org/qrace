@@ -10,11 +10,11 @@ wherever Qiskit has one, so what is known from there carries over. A circuit run
 
 ## Status
 
-The first two prototypes work, in Rust, in C, in JavaScript, in C# and in a terminal: a circuit is built or read
-from OpenQASM 3 or 2, drawn as text, SVG or LaTeX, and simulated, exactly or with noise, with what it measures and
-branches on. It is fitted to a device's gates and couplings, and what the device measures is counted as a
-simulation is. The packages for JavaScript and C# are built from this repository and not published yet. One for
-Java is on the [roadmap](./docs/src/roadmap.md).
+The first two prototypes work, in Rust, in C, in JavaScript, in C#, in Java and in a terminal: a circuit is built
+or read from OpenQASM 3 or 2, drawn as text, SVG or LaTeX, and simulated, exactly or with noise, with what it measures
+and branches on. It is fitted to a device's gates and couplings, and what the device measures is counted as a
+simulation is. The packages for JavaScript, C# and Java are built from this repository and not published yet. What
+comes next is on the [roadmap](./docs/src/roadmap.md).
 
 ```bash
 cargo run -p alqontrol-cli -- draw examples/bell.qasm
@@ -47,6 +47,7 @@ cargo run -p alqontrol-cli -- run examples/bell.qasm --shots 1000 --seed 7
 - [C ABI](./docs/src/reference/c.md): the functions other languages call, with a Bell pair in C.
 - [JavaScript and TypeScript](./docs/src/reference/javascript.md): the package for Node.
 - [C#](./docs/src/reference/csharp.md): the package for .NET.
+- [Java](./docs/src/reference/java.md): the package for the JVM.
 - [Design](./docs/src/design.md): what the library does and how its parts fit.
 - [Roadmap](./docs/src/roadmap.md): the prototypes still to be built.
 - [Changelog](./CHANGELOG.md): what changed in each release.

@@ -1,7 +1,6 @@
 # Getting started
 
-The library is used from a terminal, from Rust, from JavaScript, from C# and from [C](reference/c.md). Java comes with
-[prototype 3](roadmap.md#prototype-3-javascript-c-and-java).
+The library is used from a terminal, from Rust, from JavaScript, from C#, from Java and from [C](reference/c.md).
 
 ## From a terminal
 
@@ -122,6 +121,31 @@ foreach (var (bits, count) in result.GetCounts())
 ```
 
 [C#](reference/csharp.md) says how to make the package, which is not published yet either, and what else it has.
+
+## From Java
+
+```java
+import alqontrol.QuantumCircuit;
+import alqontrol.SimulationOptions;
+import alqontrol.Simulator;
+import java.util.List;
+
+public class Bell {
+    public static void main(String[] args) {
+        try (QuantumCircuit circuit = new QuantumCircuit(2, 2)) {
+            circuit.h(0);
+            circuit.cx(0, 1);
+            circuit.measure(List.of(0, 1), List.of(0, 1));
+            System.out.println(circuit.draw());
+
+            var result = Simulator.simulate(circuit, new SimulationOptions().withShots(1000));
+            result.getCounts().forEach((bits, count) -> System.out.println(bits + ": " + count));
+        }
+    }
+}
+```
+
+[Java](reference/java.md) says how to make the package, which is not published yet either, and what else it has.
 
 ## Next
 
