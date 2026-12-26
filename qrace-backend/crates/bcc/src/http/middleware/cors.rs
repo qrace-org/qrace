@@ -17,6 +17,7 @@ use axum::http::{Method, StatusCode};
 use crate::http::reply::Reply;
 use crate::http::request::Request;
 
+/// The methods an origin may use
 const METHODS: &str = "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT, QUERY";
 
 /// The origins that may read the API's answers, with credentials, any method and header
@@ -32,6 +33,7 @@ impl Cors {
         (!origins.is_empty()).then_some(Self { origins })
     }
 
+    /// Whether the origin may read the API's answers
     fn is_allowed(&self, origin: &str) -> bool {
         self.origins
             .iter()
@@ -45,16 +47,21 @@ impl Cors {
         }
         let origin = request.header("origin")?;
         let method = request.header("access-control-request-method")?;
-        let failures = self.refused_parts(request, &origin, &method);
-        let mut reply = preflight_reply(&failures);
-        for (name, value) in self.preflight_headers(request, origin) {
+        let failures = self.list_refused_parts(request, &origin, &method);
+        let mut reply = get_preflight_reply(&failures);
+        for (name, value) in self.list_preflight_headers(request, origin) {
             reply = reply.header(name, value);
         }
         Some(reply)
     }
 
     /// What of the request a preflight asks about is not allowed
-    fn refused_parts(&self, request: &Request, origin: &str, method: &str) -> Vec<&'static str> {
+    fn list_refused_parts(
+        &self,
+        request: &Request,
+        origin: &str,
+        method: &str,
+    ) -> Vec<&'static str> {
         let mut failures = Vec::new();
         if !self.is_allowed(origin) {
             failures.push("origin");
@@ -72,7 +79,11 @@ impl Cors {
     }
 
     /// The headers of the answer to a preflight
-    fn preflight_headers(&self, request: &Request, origin: String) -> Vec<(&'static str, String)> {
+    fn list_preflight_headers(
+        &self,
+        request: &Request,
+        origin: String,
+    ) -> Vec<(&'static str, String)> {
         let mut headers = vec![
             (
                 "vary",
@@ -110,7 +121,7 @@ impl Cors {
 }
 
 /// The answer to a preflight, which refuses it if anything of it is not allowed
-fn preflight_reply(failures: &[&str]) -> Reply {
+fn get_preflight_reply(failures: &[&str]) -> Reply {
     if failures.is_empty() {
         return Reply::text(StatusCode::OK, "OK");
     }

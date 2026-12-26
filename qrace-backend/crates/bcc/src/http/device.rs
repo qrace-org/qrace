@@ -35,6 +35,7 @@ pub enum StartError {
     Io(String, std::io::Error),
 }
 
+/// A device that the API serves, and what it serves it with
 pub(crate) struct Device {
     pub settings: DeviceSettings,
     pub db: Db,
@@ -51,6 +52,7 @@ impl Device {
         &self.settings.default_prefix
     }
 
+    /// Wakes the device's heavy worker, as there may be work for it
     pub fn wake_heavy_worker(&self) {
         wake_workers(&self.settings, "heavy");
     }
@@ -64,11 +66,7 @@ impl Device {
         let _lock = lock_start_up(&settings).await?;
         let db = Db::connect(&settings.booking_db_url).await?;
         migrate(&db, Some(&settings.default_prefix)).await?;
-        let password = settings
-            .private_key_password
-            .as_ref()
-            .map(|password| password.expose().as_bytes());
-        let private_key = PrivateKey::load(&settings.private_key_file, password)?;
+        let private_key = load_private_key(&settings)?;
         let backend_config =
             BackendConfig::from_toml(&settings.backend_settings, &settings.calibration_seed)?;
         bcc_executor::check_recipes(&backend_config, settings.calibrator)?;
@@ -80,10 +78,16 @@ impl Device {
             db,
             settings,
         };
-        bcc_recalibration::restart(&device.db, &device.settings).await?;
-        let recipes = &device.backend_config.recipes;
-        bcc_recalibration::sync_recipes(&device.db, &device.settings, recipes).await?;
+        device.schedule_recalibrations().await?;
         Ok(device)
+    }
+
+    /// Restarts the device's recalibration, and makes its recipes' schedules follow its
+    /// config
+    async fn schedule_recalibrations(&self) -> Result<(), DbError> {
+        bcc_recalibration::restart(&self.db, &self.settings).await?;
+        let recipes = &self.backend_config.recipes;
+        bcc_recalibration::sync_recipes(&self.db, &self.settings, recipes).await
     }
 }
 
@@ -100,4 +104,13 @@ async fn lock_start_up(settings: &DeviceSettings) -> Result<FileLock, StartError
         Err(error) => Err(io::Error::other(error)),
     };
     lock.map_err(|error| StartError::Io(lock_file.display().to_string(), error))
+}
+
+/// The key that signs what the device sends MSS
+fn load_private_key(settings: &DeviceSettings) -> Result<PrivateKey, KeyError> {
+    let password = settings
+        .private_key_password
+        .as_ref()
+        .map(|password| password.expose().as_bytes());
+    PrivateKey::load(&settings.private_key_file, password)
 }

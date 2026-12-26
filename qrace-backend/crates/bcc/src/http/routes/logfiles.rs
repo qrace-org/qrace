@@ -16,7 +16,7 @@ use bcc_validation::json::Json;
 use bcc_validation::values::Detail;
 
 use crate::http::device::Device;
-use crate::http::middleware::auth::job_claims;
+use crate::http::middleware::auth::verify_job_claims;
 use crate::http::reply::{ApiError, Reply, file, not_found};
 use crate::http::request::Request;
 use crate::http::router::{Route, routes};
@@ -25,9 +25,20 @@ pub(super) const ROUTES: &[Route] = routes![
     GET "/logfiles/{logfile_id}" => download(device, request, logfile_id),
 ];
 
+/// The log file of a job, for whoever holds the job's token
 async fn download(device: &Device, request: &Request, logfile_id: &str) -> Result<Reply, ApiError> {
-    job_claims(device, request, logfile_id, true).await?;
-    let id = uuid::Uuid::try_parse(logfile_id).map_err(|error| {
+    verify_job_claims(device, request, logfile_id, true).await?;
+    let id = parse_logfile_id(logfile_id)?;
+    let path = device.settings.log_file_pool().join(format!("{id}.hdf5"));
+    if tokio::fs::try_exists(&path).await? {
+        return file::respond(&path, request).await;
+    }
+    Err(not_found(format!("logfile {id} not found")))
+}
+
+/// The id in the path, which must be a UUID
+fn parse_logfile_id(logfile_id: &str) -> Result<uuid::Uuid, ApiError> {
+    uuid::Uuid::try_parse(logfile_id).map_err(|error| {
         let detail = Detail::new(
             "uuid_parsing",
             &["path", "logfile_id"],
@@ -37,10 +48,5 @@ async fn download(device: &Device, request: &Request, logfile_id: &str) -> Resul
         ApiError::Validation(vec![
             detail.with_context("error", Json::Str(error.to_string())),
         ])
-    })?;
-    let path = device.settings.log_file_pool().join(format!("{id}.hdf5"));
-    if tokio::fs::try_exists(&path).await? {
-        return file::respond(&path, request).await;
-    }
-    Err(not_found(format!("logfile {id} not found")))
+    })
 }

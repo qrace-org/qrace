@@ -16,6 +16,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
 use axum::Router;
+use axum::body::{Body, Bytes};
 use axum::extract::{ConnectInfo, Request as HttpRequest, State};
 use axum::http::request::Parts;
 use axum::http::{Method, StatusCode};
@@ -23,6 +24,7 @@ use axum::response::Response;
 use bcc_circuits::CircuitPool;
 use bcc_config::Devices;
 use indexmap::IndexMap;
+use tokio::net::TcpListener;
 
 use crate::http::device::{Device, StartError};
 use crate::http::middleware::cors::Cors;
@@ -30,6 +32,9 @@ use crate::http::openapi::Openapi;
 use crate::http::reply::{ApiError, Reply};
 use crate::http::request::{Request, percent_decode};
 use crate::http::router::{self, Call, Matched};
+
+/// The target of the lines that log each request served
+pub const ACCESS_LOG: &str = "uvicorn.access";
 
 /// Why the API could not be served
 #[derive(Debug, thiserror::Error)]
@@ -63,7 +68,7 @@ pub struct Api {
 impl Api {
     /// Starts each of the devices
     pub async fn start(devices: &Devices) -> Result<Self, StartError> {
-        let cors = cors_of(devices);
+        let cors = get_cors(devices);
         let mut started = IndexMap::new();
         for settings in devices.iter() {
             let name = settings.default_prefix.clone();
@@ -88,75 +93,32 @@ impl Api {
             .with_state(Arc::new(self))
     }
 
-    /// The device the path names, the prefix that named it and the rest of the path
-    // the rest returned is a part of `path` itself, not a copy: the lifetime `'p` says so
-    fn route<'p>(&self, path: &'p str) -> Option<(&Device, String, &'p str)> {
-        let segment = path
-            .strip_prefix('/')
-            .and_then(|path| path.split('/').next())
-            .unwrap_or_default();
-        match self.devices.get(segment) {
-            Some(device) => {
-                let prefix = format!("/{segment}");
-                let rest = &path[prefix.len()..];
-                Some((device, prefix, rest))
-            }
-            None => Some((self.devices.first()?.1, String::new(), path)),
-        }
-    }
-
-    fn scheme(&self, request: &Request, client: Option<IpAddr>) -> &'static str {
-        let is_trusted = self.forwarded_allow_ips.split(',').any(|trusted| {
-            let trusted = trusted.trim();
-            trusted == "*" || client.is_some_and(|client| trusted.parse() == Ok(client))
-        });
-        let forwarded = if is_trusted {
-            request.header("x-forwarded-proto")
-        } else {
-            None
+    /// Answers a request, with what the Python backend's middleware adds
+    async fn answer(&self, request: Request, client: Option<IpAddr>) -> Response {
+        let preflight = self.cors.as_ref().and_then(|cors| cors.preflight(&request));
+        let outcome = match preflight {
+            Some(reply) => Ok(reply),
+            None => self.dispatch(&request, client).await,
         };
-        match forwarded.as_deref().map(str::trim) {
-            Some("https" | "wss") => "https",
-            _ => "http",
-        }
+        // an internal error is one that no middleware of the Python backend's handles, so
+        // its reply gets neither the CORS headers nor a request id
+        let reply = match outcome {
+            Err(error @ ApiError::Internal(_)) => return error.into_reply().into_response(),
+            Ok(reply) if is_preflight_request(&request) => reply,
+            Ok(reply) => self.add_cors_headers(&request, reply),
+            Err(error) => self.add_cors_headers(&request, error.into_reply()),
+        };
+        let id = request
+            .header("x-mss-request-id")
+            .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+        let reply = reply.header("x-request-id", id);
+        reply.into_response()
     }
 
-    /// The answer to a path no route has: a redirect to the path with its trailing slash
-    /// added or removed, if a route has that
-    fn not_found(
-        &self,
-        request: &Request,
-        client: Option<IpAddr>,
-        prefix: &str,
-        rest: &str,
-    ) -> Result<Reply, ApiError> {
-        if rest != "/" {
-            let path = if rest.ends_with('/') {
-                request.path.trim_end_matches('/').to_owned()
-            } else {
-                format!("{}/", request.path)
-            };
-            let other = path.strip_prefix(prefix).unwrap_or(&path);
-            if router::has_path(other) {
-                let host = request.header("host").unwrap_or_default();
-                let mut url = format!("{}://{host}{path}", self.scheme(request, client));
-                if !request.query.is_empty() {
-                    url = format!("{url}?{}", request.query);
-                }
-                return Ok(Reply::empty(StatusCode::TEMPORARY_REDIRECT)
-                    .header("content-length", "0")
-                    .header("location", quote(&url)));
-            }
-        }
-        Err(ApiError::Status(
-            StatusCode::NOT_FOUND,
-            "Not Found".to_owned(),
-        ))
-    }
-
+    /// Answers the request by the route of its path and method
     async fn dispatch(&self, request: &Request, client: Option<IpAddr>) -> Result<Reply, ApiError> {
         let (device, prefix, rest) = self
-            .route(&request.path)
+            .find_device(&request.path)
             .ok_or_else(|| ApiError::Internal("no device is served".to_owned()))?;
         match router::find(&request.method, rest) {
             Matched::Route(route, parameter) => {
@@ -173,58 +135,106 @@ impl Api {
                 let body = "{\"detail\":\"Method Not Allowed\"}".to_owned();
                 Ok(Reply::json(StatusCode::METHOD_NOT_ALLOWED, body).header("allow", allowed))
             }
-            Matched::None => self.not_found(request, client, &prefix, rest),
+            Matched::None => self.answer_unknown_path(request, client, &prefix, rest),
         }
     }
 
-    /// Answers a request, with what the Python backend's middleware adds
-    async fn answer(&self, request: Request, client: Option<IpAddr>) -> Response {
-        let preflight = self.cors.as_ref().and_then(|cors| cors.preflight(&request));
-        let outcome = match preflight {
-            Some(reply) => Ok(reply),
-            None => self.dispatch(&request, client).await,
-        };
-        let (mut reply, is_unhandled) = match outcome {
-            Ok(reply) => {
-                let is_preflight = request.method == Method::OPTIONS
-                    && request.header("access-control-request-method").is_some()
-                    && request.header("origin").is_some();
-                match &self.cors {
-                    Some(cors) if !is_preflight => (cors.apply(&request, reply), false),
-                    _ => (reply, false),
-                }
+    /// The device the path names, the prefix that named it and the rest of the path
+    // the rest returned is a part of `path` itself, not a copy: the lifetime `'p` says so
+    fn find_device<'p>(&self, path: &'p str) -> Option<(&Device, String, &'p str)> {
+        let segment = path
+            .strip_prefix('/')
+            .and_then(|path| path.split('/').next())
+            .unwrap_or_default();
+        match self.devices.get(segment) {
+            Some(device) => {
+                let prefix = format!("/{segment}");
+                let rest = &path[prefix.len()..];
+                Some((device, prefix, rest))
             }
-            Err(error @ ApiError::Internal(_)) => (error.into_reply(), true),
-            Err(error) => {
-                let reply = error.into_reply();
-                match &self.cors {
-                    Some(cors) => (cors.apply(&request, reply), false),
-                    None => (reply, false),
-                }
-            }
-        };
-        if !is_unhandled {
-            let id = request
-                .header("x-mss-request-id")
-                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-            reply = reply.header("x-request-id", id);
+            None => Some((self.devices.first()?.1, String::new(), path)),
         }
-        reply.into_response()
+    }
+
+    /// The answer to a path no route has: a redirect to the path with its trailing slash
+    /// added or removed, if a route has that
+    fn answer_unknown_path(
+        &self,
+        request: &Request,
+        client: Option<IpAddr>,
+        prefix: &str,
+        rest: &str,
+    ) -> Result<Reply, ApiError> {
+        if let Some(path) = find_slash_redirect(&request.path, prefix, rest) {
+            let host = request.header("host").unwrap_or_default();
+            let mut url = format!("{}://{host}{path}", self.get_scheme(request, client));
+            if !request.query.is_empty() {
+                url = format!("{url}?{}", request.query);
+            }
+            return Ok(Reply::empty(StatusCode::TEMPORARY_REDIRECT)
+                .header("content-length", "0")
+                .header("location", quote_url(&url)));
+        }
+        Err(ApiError::Status(
+            StatusCode::NOT_FOUND,
+            "Not Found".to_owned(),
+        ))
+    }
+
+    /// The scheme the client used, as a proxy that is trusted says
+    fn get_scheme(&self, request: &Request, client: Option<IpAddr>) -> &'static str {
+        let is_trusted = self.forwarded_allow_ips.split(',').any(|trusted| {
+            let trusted = trusted.trim();
+            trusted == "*" || client.is_some_and(|client| trusted.parse() == Ok(client))
+        });
+        let forwarded = if is_trusted {
+            request.header("x-forwarded-proto")
+        } else {
+            None
+        };
+        match forwarded.as_deref().map(str::trim) {
+            Some("https" | "wss") => "https",
+            _ => "http",
+        }
+    }
+
+    /// The reply with the CORS headers the request gets, if any origin is allowed at all
+    fn add_cors_headers(&self, request: &Request, reply: Reply) -> Reply {
+        match &self.cors {
+            Some(cors) => cors.apply(request, reply),
+            None => reply,
+        }
     }
 }
 
-/// The URL with what a URL may not hold escaped
-fn quote(url: &str) -> String {
-    const SAFE: &[u8] = b"_.-~:/%#?=@[]!$&'()*+,;";
-    url.bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || SAFE.contains(&byte) {
-                char::from(byte).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect()
+/// Starts the devices and serves their API until the process is told to stop
+pub async fn serve(devices: &Devices, options: &ServeOptions) -> Result<(), ServeError> {
+    let mut api = Api::start(devices).await?;
+    if let Some(trusted) = &options.forwarded_allow_ips {
+        api.forwarded_allow_ips.clone_from(trusted);
+    }
+    let port = options.port.unwrap_or(devices.default_device().port);
+    let address = format!("{}:{port}", options.host);
+    let failed = |error| ServeError::Io(address.clone(), error);
+    let listener = listen(&options.host, port).await.map_err(failed)?;
+    tracing::info!("starting app at {}", bcc_config::datetime::utc_now_str());
+    tracing::info!("serving on http://{address}");
+    let service = api
+        .router()
+        .into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, service)
+        .with_graceful_shutdown(wait_for_stop_signal())
+        .await
+        .map_err(failed)
+}
+
+/// The CORS answers, over the origins of every device
+fn get_cors(devices: &Devices) -> Option<Cors> {
+    let mut origins = Vec::new();
+    for settings in devices.iter() {
+        origins.extend(settings.cors_origins.clone());
+    }
+    Cors::new(origins)
 }
 
 /// The threads that read the circuits of uploads, one for each processor
@@ -235,15 +245,6 @@ fn start_circuit_threads() -> Result<CircuitPool, StartError> {
     };
     CircuitPool::new(processors)
         .map_err(|error| StartError::Io("circuit threads".to_owned(), error))
-}
-
-/// The CORS answers, over the origins of every device
-fn cors_of(devices: &Devices) -> Option<Cors> {
-    let mut origins = Vec::new();
-    for settings in devices.iter() {
-        origins.extend(settings.cors_origins.clone());
-    }
-    Cors::new(origins)
 }
 
 /// Answers every request the server gets, and logs it
@@ -264,19 +265,13 @@ async fn serve_request(State(api): State<Arc<Api>>, request: HttpRequest) -> Res
 async fn answer_in_task(
     api: Arc<Api>,
     parts: Parts,
-    body: axum::body::Body,
+    body: Body,
     client: Option<SocketAddr>,
 ) -> Response {
     let task = tokio::spawn(async move {
         // the client gave up on the body, so nothing is to be done
         let body = axum::body::to_bytes(body, usize::MAX).await.ok()?;
-        let request = Request {
-            method: parts.method,
-            path: percent_decode(parts.uri.path()),
-            query: parts.uri.query().unwrap_or_default().to_owned(),
-            headers: parts.headers,
-            body,
-        };
+        let request = get_request(parts, body);
         Some(api.answer(request, client.map(|client| client.ip())).await)
     });
     match task.await {
@@ -285,6 +280,17 @@ async fn answer_in_task(
         Err(error) => ApiError::Internal(error.to_string())
             .into_reply()
             .into_response(),
+    }
+}
+
+/// The request as the routes read it
+fn get_request(parts: Parts, body: Bytes) -> Request {
+    Request {
+        method: parts.method,
+        path: percent_decode(parts.uri.path()),
+        query: parts.uri.query().unwrap_or_default().to_owned(),
+        headers: parts.headers,
+        body,
     }
 }
 
@@ -302,11 +308,50 @@ fn log_served(client: Option<SocketAddr>, line: &str, status: StatusCode) {
     );
 }
 
-/// The target of the lines that log each request served
-pub const ACCESS_LOG: &str = "uvicorn.access";
+/// Whether the browser only asks if it may send a request
+fn is_preflight_request(request: &Request) -> bool {
+    request.method == Method::OPTIONS
+        && request.header("access-control-request-method").is_some()
+        && request.header("origin").is_some()
+}
+
+/// The path with its trailing slash added or removed, if a route has that
+fn find_slash_redirect(path: &str, prefix: &str, rest: &str) -> Option<String> {
+    if rest == "/" {
+        return None;
+    }
+    let path = if rest.ends_with('/') {
+        path.trim_end_matches('/').to_owned()
+    } else {
+        format!("{path}/")
+    };
+    let other = path.strip_prefix(prefix).unwrap_or(&path);
+    router::has_path(other).then_some(path)
+}
+
+/// The URL with what a URL may not hold escaped
+fn quote_url(url: &str) -> String {
+    const SAFE: &[u8] = b"_.-~:/%#?=@[]!$&'()*+,;";
+    url.bytes()
+        .map(|byte| {
+            if byte.is_ascii_alphanumeric() || SAFE.contains(&byte) {
+                char::from(byte).to_string()
+            } else {
+                format!("%{byte:02X}")
+            }
+        })
+        .collect()
+}
+
+/// A socket listening on the host and port
+async fn listen(host: &str, port: i64) -> std::io::Result<TcpListener> {
+    let port =
+        u16::try_from(port).map_err(|_| std::io::Error::other("the port is out of range"))?;
+    TcpListener::bind((host, port)).await
+}
 
 /// Resolves when the process is told to stop
-async fn stop_signal() {
+async fn wait_for_stop_signal() {
     use tokio::signal::unix::{SignalKind, signal};
 
     let terminate = signal(SignalKind::terminate());
@@ -322,29 +367,4 @@ async fn stop_signal() {
             let _ = interrupted.await;
         }
     }
-}
-
-/// Starts the devices and serves their API until the process is told to stop
-pub async fn serve(devices: &Devices, options: &ServeOptions) -> Result<(), ServeError> {
-    let mut api = Api::start(devices).await?;
-    if let Some(trusted) = &options.forwarded_allow_ips {
-        api.forwarded_allow_ips.clone_from(trusted);
-    }
-    let port = options.port.unwrap_or(devices.default_device().port);
-    let address = format!("{}:{port}", options.host);
-    let failed = |error| ServeError::Io(address.clone(), error);
-    let port = u16::try_from(port)
-        .map_err(|_| failed(std::io::Error::other("the port is out of range")))?;
-    let listener = tokio::net::TcpListener::bind((options.host.as_str(), port))
-        .await
-        .map_err(failed)?;
-    tracing::info!("starting app at {}", bcc_config::datetime::utc_now_str());
-    tracing::info!("serving on http://{address}");
-    let service = api
-        .router()
-        .into_make_service_with_connect_info::<SocketAddr>();
-    axum::serve(listener, service)
-        .with_graceful_shutdown(stop_signal())
-        .await
-        .map_err(failed)
 }

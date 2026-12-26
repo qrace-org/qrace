@@ -18,7 +18,7 @@ use chrono::Utc;
 use serde::Serialize;
 
 use crate::http::device::Device;
-use crate::http::middleware::auth::{check_online, mss_admin, mss_user};
+use crate::http::middleware::auth::{check_online, verify_mss_admin, verify_mss_user};
 use crate::http::reply::{ApiError, Reply, plain, success};
 use crate::http::request::Request;
 use crate::http::router::{Route, routes};
@@ -29,6 +29,42 @@ pub(super) const ROUTES: &[Route] = routes![
     GET "/switch/status" => status(device, request),
 ];
 
+/// Switches the device off and tells MSS, for an admin
+async fn off(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+    verify_mss_admin(device, request).await?;
+    check_online(device).await?;
+    switch::turn_off(&device.db, device.name()).await?;
+    let data = EventData::SwitchedOff(SwitchData { date: Utc::now() });
+    tell_mss(device, data, "error sending switch off data: ").await?;
+    success(None)
+}
+
+/// Switches the device on and tells MSS, for an admin
+async fn on(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+    verify_mss_admin(device, request).await?;
+    switch::turn_on(&device.db, device.name()).await?;
+    let data = EventData::SwitchedOn(SwitchData { date: Utc::now() });
+    tell_mss(device, data, "error sending switch on data: ").await?;
+    device.wake_heavy_worker();
+    success(None)
+}
+
+/// Whether the device is on
+#[derive(Serialize)]
+struct Status {
+    status: &'static str,
+}
+
+/// Whether the device is on
+async fn status(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+    verify_mss_user(device, request).await?;
+    let is_off = switch::is_off(&device.db, device.name()).await?;
+    plain(&Status {
+        status: if is_off { "OFF" } else { "ON" },
+    })
+}
+
+/// Sends MSS the event now; an error if MSS does not take it
 async fn tell_mss(device: &Device, data: EventData, error_prefix: &str) -> Result<(), ApiError> {
     let event = DeviceEvent::new(data);
     let json = event.to_json()?;
@@ -37,35 +73,4 @@ async fn tell_mss(device: &Device, data: EventData, error_prefix: &str) -> Resul
         .send_event_json(&event.id, &json, error_prefix, None)
         .await?;
     Ok(())
-}
-
-async fn off(device: &Device, request: &Request) -> Result<Reply, ApiError> {
-    mss_admin(device, request).await?;
-    check_online(device).await?;
-    switch::turn_off(&device.db, device.name()).await?;
-    let data = EventData::SwitchedOff(SwitchData { date: Utc::now() });
-    tell_mss(device, data, "error sending switch off data: ").await?;
-    success(None)
-}
-
-async fn on(device: &Device, request: &Request) -> Result<Reply, ApiError> {
-    mss_admin(device, request).await?;
-    switch::turn_on(&device.db, device.name()).await?;
-    let data = EventData::SwitchedOn(SwitchData { date: Utc::now() });
-    tell_mss(device, data, "error sending switch on data: ").await?;
-    device.wake_heavy_worker();
-    success(None)
-}
-
-#[derive(Serialize)]
-struct Status {
-    status: &'static str,
-}
-
-async fn status(device: &Device, request: &Request) -> Result<Reply, ApiError> {
-    mss_user(device, request).await?;
-    let is_off = switch::is_off(&device.db, device.name()).await?;
-    plain(&Status {
-        status: if is_off { "OFF" } else { "ON" },
-    })
 }

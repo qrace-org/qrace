@@ -86,6 +86,7 @@ macro_rules! argument {
 
 pub(crate) use {argument, routes};
 
+/// What the routes make of a request's method and path
 pub(crate) enum Matched<'p> {
     Route(&'static Route, &'p str),
     /// the methods of the first route of the path
@@ -96,14 +97,14 @@ pub(crate) enum Matched<'p> {
 /// The route that answers the method on the path, or why none does
 pub(crate) fn find<'p>(method: &Method, path: &'p str) -> Matched<'p> {
     let mut wrong_method = None;
-    for route in every_route() {
-        let Some(parameter) = matches(route, path) else {
+    for route in iter_routes() {
+        let Some(parameter) = match_path(route, path) else {
             continue;
         };
         if route.methods.contains(method) {
             return Matched::Route(route, parameter);
         }
-        wrong_method.get_or_insert_with(|| allowed(route));
+        wrong_method.get_or_insert_with(|| list_methods(route));
     }
     match wrong_method {
         Some(allowed) => Matched::WrongMethod(allowed),
@@ -113,15 +114,16 @@ pub(crate) fn find<'p>(method: &Method, path: &'p str) -> Matched<'p> {
 
 /// Whether any route has the path
 pub(crate) fn has_path(path: &str) -> bool {
-    every_route().any(|route| matches(route, path).is_some())
+    iter_routes().any(|route| match_path(route, path).is_some())
 }
 
-fn every_route() -> impl Iterator<Item = &'static Route> {
+/// Every route, in the order they are matched in
+fn iter_routes() -> impl Iterator<Item = &'static Route> {
     TABLES.iter().flat_map(|table| table.iter())
 }
 
 /// The route's parameter, empty if it has none, if the path is the route's
-fn matches<'p>(route: &Route, path: &'p str) -> Option<&'p str> {
+fn match_path<'p>(route: &Route, path: &'p str) -> Option<&'p str> {
     let mut segments = path.split('/');
     let mut parameter = "";
     for expected in route.path.split('/') {
@@ -135,7 +137,8 @@ fn matches<'p>(route: &Route, path: &'p str) -> Option<&'p str> {
     segments.next().is_none().then_some(parameter)
 }
 
-fn allowed(route: &Route) -> String {
+/// The methods of the route, as an `allow` header writes them
+fn list_methods(route: &Route) -> String {
     let methods: Vec<&str> = route.methods.iter().map(Method::as_str).collect();
     methods.join(", ")
 }

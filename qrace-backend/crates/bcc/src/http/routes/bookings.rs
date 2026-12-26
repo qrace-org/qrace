@@ -19,23 +19,79 @@ use bcc_validation::values::{Detail, python_time, to_datetime, to_int};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 
-use super::users::{Page, get_or_create};
+use super::users::{Page, get_or_create_user};
 use crate::http::device::Device;
-use crate::http::middleware::auth::{check_online, is_mss_admin, mss_user};
+use crate::http::middleware::auth::{check_online, is_mss_admin, verify_mss_user};
 use crate::http::reply::{ApiError, Reply, bad_request, model, not_found, success};
 use crate::http::request::Request;
 use crate::http::request::body::{self, Fields, Query};
 use crate::http::router::{Route, routes};
 
 pub(super) const ROUTES: &[Route] = routes![
-    POST "/bookings" => create(device, request),
-    POST "/bookings/{booking_id}/cancel" => cancel(device, request, booking_id),
-    GET "/bookings" => view(device, request),
-    GET "/bookings/config" => config(device, request),
+    POST "/bookings" => create_booking(device, request),
+    POST "/bookings/{booking_id}/cancel" => cancel_booking(device, request, booking_id),
+    GET "/bookings" => view_bookings(device, request),
+    GET "/bookings/config" => view_limits(device, request),
 ];
 
+/// The limits a booking must keep to
+#[derive(Serialize)]
+struct BookingsConfig {
+    max_time_slot_length: f64,
+    min_time_slot_length: f64,
+    max_slots_per_day: i64,
+    max_idle_time: i64,
+}
+
+/// Books the device for MSS's user, adding the user if new, and wakes the heavy worker
+async fn create_booking(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+    let body = body::read(request)?;
+    check_online(device).await?;
+    let user_id = verify_mss_user(device, request).await?;
+    let (start, end) = read_booking_times(body)?;
+    get_or_create_user(device, &user_id).await?;
+    let booking = bcc_bookings::book(&device.db, &device.settings, user_id, start, end).await?;
+    device.wake_heavy_worker();
+    model(&booking)
+}
+
+/// Cancels a booking of the user's, or anyone's for an admin
+async fn cancel_booking(
+    device: &Device,
+    request: &Request,
+    booking_id: &str,
+) -> Result<Reply, ApiError> {
+    check_online(device).await?;
+    let user_id = verify_mss_user(device, request).await?;
+    let is_admin = check_is_admin(device, request, &user_id).await?;
+    bcc_bookings::cancel(&device.db, &device.settings, booking_id, &user_id, is_admin).await?;
+    device.wake_heavy_worker();
+    success(format!("Booking of id {booking_id} cancelled"))
+}
+
+/// A page of everyone's bookings of the device, filtered as the query asks
+async fn view_bookings(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+    verify_mss_user(device, request).await?;
+    let filters = read_booking_query(request)?;
+    let data = bcc_bookings::list(&device.db, device.name(), &filters).await?;
+    let (skip, limit) = (filters.skip, filters.limit);
+    model(&Page { skip, limit, data })
+}
+
+/// The device's limits on bookings
+async fn view_limits(device: &Device, request: &Request) -> Result<Reply, ApiError> {
+    verify_mss_user(device, request).await?;
+    let settings = &device.settings;
+    model(&BookingsConfig {
+        max_time_slot_length: settings.max_time_slot_length,
+        min_time_slot_length: settings.min_time_slot_length,
+        max_slots_per_day: settings.max_slots_per_day,
+        max_idle_time: settings.max_idle_time,
+    })
+}
+
 /// The start and end a new booking asks for
-fn times(body: Option<Json>) -> Result<(DateTime<Utc>, DateTime<Utc>), ApiError> {
+fn read_booking_times(body: Option<Json>) -> Result<(DateTime<Utc>, DateTime<Utc>), ApiError> {
     let mut fields = Fields::of(body)?;
     let start = fields.required("start_utc", to_datetime);
     let end = fields.required("end_utc", to_datetime);
@@ -44,17 +100,7 @@ fn times(body: Option<Json>) -> Result<(DateTime<Utc>, DateTime<Utc>), ApiError>
     if let (Some(start), Some(end)) = (start, end)
         && end < start
     {
-        let message = format!(
-            "Value error, end_utc ({}) comes earlier than start_utc ({})",
-            python_time(end),
-            python_time(start)
-        );
-        let input = fields.value("end_utc");
-        let context = Json::Object(Default::default());
-        fields.errors.push(
-            Detail::new("value_error", &["body", "end_utc"], message, input)
-                .with_context("error", context),
-        );
+        refuse_early_end(&mut fields, start, end);
     }
     match (start, end) {
         (Some(start), Some(end)) if fields.errors.is_empty() => Ok((start, end)),
@@ -62,34 +108,57 @@ fn times(body: Option<Json>) -> Result<(DateTime<Utc>, DateTime<Utc>), ApiError>
     }
 }
 
-async fn create(device: &Device, request: &Request) -> Result<Reply, ApiError> {
-    let body = body::read(request)?;
-    check_online(device).await?;
-    let user_id = mss_user(device, request).await?;
-    let (start, end) = times(body)?;
-    get_or_create(device, &user_id).await?;
-    let booking = bcc_bookings::book(&device.db, &device.settings, user_id, start, end).await?;
-    device.wake_heavy_worker();
-    model(&booking)
-}
-
-async fn cancel(device: &Device, request: &Request, booking_id: &str) -> Result<Reply, ApiError> {
-    check_online(device).await?;
-    let user_id = mss_user(device, request).await?;
+/// Whether the user may cancel others' bookings; an unknown user is refused, unless an admin
+/// of MSS
+async fn check_is_admin(
+    device: &Device,
+    request: &Request,
+    user_id: &str,
+) -> Result<bool, ApiError> {
     let is_mss_admin = is_mss_admin(request);
-    let user = users::get(&device.db, &user_id).await?;
+    let user = users::get(&device.db, user_id).await?;
     if user.is_none() && !is_mss_admin {
         return Err(not_found(format!("the user of id {user_id} was not found")));
     }
     // MSS knows its admins before they have used this device
-    let is_admin = is_mss_admin || user.is_some_and(|user| user.is_admin);
-    bcc_bookings::cancel(&device.db, &device.settings, booking_id, &user_id, is_admin).await?;
-    device.wake_heavy_worker();
-    success(format!("Booking of id {booking_id} cancelled"))
+    Ok(is_mss_admin || user.is_some_and(|user| user.is_admin))
+}
+
+/// Which bookings the request's query asks for
+fn read_booking_query(request: &Request) -> Result<BookingQuery, ApiError> {
+    let mut query = Query::of(request);
+    let skip = query.read("skip", to_int).unwrap_or(0);
+    let limit = query.read("limit", to_int);
+    let min_start_utc = query.read("min_start_utc", to_datetime);
+    let max_start_utc = query.read("max_start_utc", to_datetime);
+    query.finish()?;
+    Ok(BookingQuery {
+        min_start_utc: min_start_utc.map(|time| time.to_utc()),
+        max_start_utc: max_start_utc.map(|time| time.to_utc()),
+        user_id: request.query_value("user_id"),
+        skip,
+        limit,
+        sort: parse_sort(&request.query_all("sort"))?,
+    })
+}
+
+/// Adds pydantic's error of an end before the start to the body's errors
+fn refuse_early_end(fields: &mut Fields, start: DateTime<Utc>, end: DateTime<Utc>) {
+    let message = format!(
+        "Value error, end_utc ({}) comes earlier than start_utc ({})",
+        python_time(end),
+        python_time(start)
+    );
+    let input = fields.value("end_utc");
+    let context = Json::Object(Default::default());
+    fields.errors.push(
+        Detail::new("value_error", &["body", "end_utc"], message, input)
+            .with_context("error", context),
+    );
 }
 
 /// The columns to sort by, one written `-name` descending
-fn sort(fields: &[String]) -> Result<Vec<(BookingColumn, bool)>, ApiError> {
+fn parse_sort(fields: &[String]) -> Result<Vec<(BookingColumn, bool)>, ApiError> {
     fields
         .iter()
         .map(|field| {
@@ -104,43 +173,4 @@ fn sort(fields: &[String]) -> Result<Vec<(BookingColumn, bool)>, ApiError> {
             Ok((column, is_descending))
         })
         .collect()
-}
-
-async fn view(device: &Device, request: &Request) -> Result<Reply, ApiError> {
-    mss_user(device, request).await?;
-    let mut query = Query::of(request);
-    let skip = query.read("skip", to_int).unwrap_or(0);
-    let limit = query.read("limit", to_int);
-    let min_start_utc = query.read("min_start_utc", to_datetime);
-    let max_start_utc = query.read("max_start_utc", to_datetime);
-    query.finish()?;
-    let filters = BookingQuery {
-        min_start_utc: min_start_utc.map(|time| time.to_utc()),
-        max_start_utc: max_start_utc.map(|time| time.to_utc()),
-        user_id: request.query_value("user_id"),
-        skip,
-        limit,
-        sort: sort(&request.query_all("sort"))?,
-    };
-    let data = bcc_bookings::list(&device.db, device.name(), &filters).await?;
-    model(&Page { skip, limit, data })
-}
-
-#[derive(Serialize)]
-struct BookingsConfig {
-    max_time_slot_length: f64,
-    min_time_slot_length: f64,
-    max_slots_per_day: i64,
-    max_idle_time: i64,
-}
-
-async fn config(device: &Device, request: &Request) -> Result<Reply, ApiError> {
-    mss_user(device, request).await?;
-    let settings = &device.settings;
-    model(&BookingsConfig {
-        max_time_slot_length: settings.max_time_slot_length,
-        min_time_slot_length: settings.min_time_slot_length,
-        max_slots_per_day: settings.max_slots_per_day,
-        max_idle_time: settings.max_idle_time,
-    })
 }
