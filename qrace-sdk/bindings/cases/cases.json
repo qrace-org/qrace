@@ -65,7 +65,6 @@
     "name": "a program that acts on what it measures",
     "qasm": "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[2] q;\nbit[2] c;\nh q[0];\nc[0] = measure q[0];\nif (c[0]) {\n    x q[1];\n}\nc[1] = measure q[1];\n",
     "calls": [],
-    "is_drawn": false,
     "run": {"shots": 500, "seed": 3}
   },
   {
@@ -247,7 +246,6 @@
       {"method": "compose", "qasm": "qubit q; bit c; if (c) { x q; } c = measure q;", "qubits": [1], "clbits": [0]},
       {"method": "power", "exponent": 2}
     ],
-    "is_drawn": false,
     "run": {"shots": 300, "seed": 4}
   },
   {
@@ -296,7 +294,6 @@
   {
     "name": "a circuit with an if on a measurement, fitted to a device configuration",
     "qasm": "qubit[2] q; bit[2] c; ry(1.0) q[1]; c[0] = measure q[1]; if (c[0]) { cx q[1], q[0]; } else { h q[0]; } c[1] = measure q[0];",
-    "is_drawn": false,
     "run": {"shots": 300, "seed": 8},
     "fit": {"device_config": "../../examples/device.json"}
   },
@@ -308,7 +305,6 @@
   {
     "name": "the shots a device measured",
     "qasm": "bit[2] c; bit d; c[0] = measure $0; c[1] = measure $1; if (c[0]) { x $2; } d = measure $2; c[1] = measure $1;",
-    "is_drawn": false,
     "measured": {"c[0]": [0, 1, 1, 0], "c[1]": [1, 0, 0, 1, 1, 1, 0, 0], "d": [0, 1, 1, 0], "e": [5]}
   },
   {

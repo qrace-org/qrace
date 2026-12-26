@@ -33,7 +33,6 @@ export interface Case {
   calls_on_copy?: Call[];
   combinations?: Combination[];
   values?: Record<string, number>;
-  is_drawn?: boolean;
   drawings?: Drawing[];
   run?: Run;
   fit?: Fit;

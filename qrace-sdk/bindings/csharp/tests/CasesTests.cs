@@ -117,12 +117,9 @@ public class CasesTests
         }
         AddCircuit(outcome, unassigned);
         using var circuit = unassigned.AssignParameters(testCase.Values);
-        if (testCase.IsDrawn)
-        {
-            outcome["text"] = circuit.Draw();
-            outcome["svg"] = circuit.DrawSvg();
-            outcome["drawings"] = testCase.Drawings.Select(drawing => Draw(circuit, drawing)).ToList();
-        }
+        outcome["text"] = circuit.Draw();
+        outcome["svg"] = circuit.DrawSvg();
+        outcome["drawings"] = testCase.Drawings.Select(drawing => Draw(circuit, drawing)).ToList();
         AddSize(outcome, circuit);
         if (testCase.Run is not null)
         {

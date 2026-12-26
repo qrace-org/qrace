@@ -46,9 +46,6 @@ pub struct Case {
     /// Values for the parameters of the circuit.
     #[serde(default)]
     pub values: BTreeMap<String, f64>,
-    /// False for a circuit whose gates depend on what it measures, which has no drawing.
-    #[serde(default = "get_true")]
-    pub is_drawn: bool,
     /// Drawings with options of their own.
     #[serde(default)]
     pub drawings: Vec<Drawing>,
@@ -186,8 +183,4 @@ pub fn read_cases() -> Vec<Case> {
 
 pub fn get_cases_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../bindings/cases")
-}
-
-fn get_true() -> bool {
-    true
 }

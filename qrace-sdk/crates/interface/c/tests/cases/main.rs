@@ -96,9 +96,7 @@ fn get_outcome(case: &Case) -> Result<Map<String, Value>> {
     describe_circuit(&circuit, &mut outcome);
 
     let circuit = assign_values(&circuit, case)?;
-    if case.is_drawn {
-        draw_circuit(&circuit, case, &mut outcome)?;
-    }
+    draw_circuit(&circuit, case, &mut outcome)?;
     measure_size(&circuit, &mut outcome)?;
     if let Some(run) = &case.run {
         run_circuit(&circuit, run, case, &mut outcome)?;

@@ -103,7 +103,7 @@ async function getOutcome(testCase: Case): Promise<Outcome> {
     ...(testCase.calls_on_copy && changeCopy(unassigned, testCase.calls_on_copy)),
     ...(testCase.combinations && combineCircuit(unassigned, testCase.combinations)),
     ...describeCircuit(unassigned),
-    ...((testCase.is_drawn ?? true) && drawCircuit(circuit, testCase)),
+    ...drawCircuit(circuit, testCase),
     ...measureSize(circuit),
     ...(testCase.run && (await runCircuit(circuit, testCase.run, testCase))),
     ...(testCase.has_state && (await describeState(circuit, testCase))),

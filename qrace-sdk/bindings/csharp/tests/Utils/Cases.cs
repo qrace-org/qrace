@@ -62,8 +62,6 @@ internal sealed record Case
 
     public Dictionary<string, double> Values { get; init; } = [];
 
-    public bool IsDrawn { get; init; } = true;
-
     public Drawing[] Drawings { get; init; } = [];
 
     public Run? Run { get; init; }
