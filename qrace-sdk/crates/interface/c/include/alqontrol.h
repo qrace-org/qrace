@@ -307,10 +307,6 @@ void alq_draw_options_free(struct AlqDrawOptions *options);
 // thread that fails. Never null.
 const char *alq_last_error_message(void);
 
-// The kind of the last failure on the calling thread: the status its call returned, or
-// `ALQ_OK` if the thread has had no failure.
-AlqStatus alq_last_error_kind(void);
-
 // The line of the program that the last failure on the calling thread is in, from 1, or 0 if
 // the failure is not at a place in a program.
 uint32_t alq_last_error_line(void);

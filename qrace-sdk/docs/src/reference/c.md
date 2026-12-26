@@ -85,8 +85,8 @@ reads both libraries.
 
 - **Every function that can fail returns an `AlqStatus`.** `ALQ_OK` is 0. On anything else, `alq_last_error_message()` is the
   reason: the kind of the failure, its line and column if it is in a program, and what is wrong.
-  `alq_last_error_kind()` is the status again, and `alq_last_error_line()` and `alq_last_error_column()` are
-  where in the text of a program the failure is, from 1, or 0 if it is at no place in one.
+  `alq_last_error_line()` and `alq_last_error_column()` are where in the text of a program the failure is,
+  from 1, or 0 if it is at no place in one. The kind of a failure is the status its call returned.
 - **The last error is the calling thread's.** Read it on the thread that made the failing call. The library
   owns the message, which is valid until that thread's next call that fails.
 - **The result is the last argument**: a pointer to where it is written.
@@ -145,7 +145,6 @@ reads both libraries.
 | `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3. Comments are not kept. |
 | `alq_version()` | The version of the library, as `2026.12.0`. The library owns the text. |
 | `alq_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |
-| `alq_last_error_kind()` | The status of that failure, or `ALQ_OK`. |
 | `alq_last_error_line()`, `alq_last_error_column()` | Where in a program that failure is, or 0. |
 | `alq_free_string(text)` | Frees a text the library gave. |
 

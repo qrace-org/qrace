@@ -162,7 +162,6 @@ static void a_circuit_of_more_qubits_than_allowed_is_unsupported(void) {
     CHECK(alq_simulate(circuit, options, &result) == ALQ_UNSUPPORTED);
 
     CHECK(result == NULL);
-    CHECK(alq_last_error_kind() == ALQ_UNSUPPORTED);
     alq_simulation_options_free(options);
     alq_quantum_circuit_free(circuit);
 }

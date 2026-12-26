@@ -42,7 +42,7 @@ fn a_program_is_formatted() {
 }
 
 #[test]
-fn a_failure_leaves_its_message_kind_line_and_column() {
+fn a_failure_leaves_its_message_line_and_column() {
     run_program("errors");
 }
 

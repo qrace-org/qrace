@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `alqontrol-c`: a C ABI with the generated header `alqontrol.h`, which builds a circuit, reads and writes it as
   OpenQASM 3, draws it, simulates it and formats a program. A function returns a status, and the last error's
-  message, kind, line and column are read on the thread that failed.
+  message, line and column are read on the thread that failed.
 - `alqontrol`: `alq draw --svg` draws an SVG, and `alq run` prints JSON with `--json`, an SVG histogram with
   `--svg`, and takes noise as options. The command printed text only, with exact gates, before.
 - `alqontrol`: a circuit has `delay`, and `depth`, `size` and `count_ops` of what its program comes to. Before,

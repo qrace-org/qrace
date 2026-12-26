@@ -35,10 +35,7 @@ mod version;
 pub use circuit::*;
 pub use counts::*;
 pub use draw::*;
-pub use error::{
-    AlqStatus, alq_last_error_column, alq_last_error_kind, alq_last_error_line,
-    alq_last_error_message,
-};
+pub use error::{AlqStatus, alq_last_error_column, alq_last_error_line, alq_last_error_message};
 pub use qasm::alq_format_qasm;
 pub use registers::*;
 pub use simulate::*;

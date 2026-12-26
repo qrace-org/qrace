@@ -21,7 +21,6 @@
 
 static void a_thread_that_has_not_failed_has_no_error(void) {
     CHECK(strcmp(alq_last_error_message(), "") == 0);
-    CHECK(alq_last_error_kind() == ALQ_OK);
     CHECK(alq_last_error_line() == 0);
     CHECK(alq_last_error_column() == 0);
 }
@@ -32,7 +31,6 @@ static void a_syntax_error_gives_its_line_and_column(void) {
     AlqStatus status = alq_format_qasm("qubit q;\nh q", &formatted);
 
     CHECK(status == ALQ_INVALID_INPUT);
-    CHECK(alq_last_error_kind() == ALQ_INVALID_INPUT);
     CHECK(alq_last_error_line() == 2);
     CHECK(alq_last_error_column() == 4);
     const char *expected =

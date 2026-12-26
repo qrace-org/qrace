@@ -54,13 +54,6 @@ pub extern "C" fn alq_last_error_message() -> *const c_char {
     LAST_ERROR.with_borrow(|last| last.message.as_ptr())
 }
 
-/// The kind of the last failure on the calling thread: the status its call returned, or
-/// `ALQ_OK` if the thread has had no failure.
-#[unsafe(no_mangle)]
-pub extern "C" fn alq_last_error_kind() -> AlqStatus {
-    LAST_ERROR.with_borrow(|last| last.status)
-}
-
 /// The line of the program that the last failure on the calling thread is in, from 1, or 0 if
 /// the failure is not at a place in a program.
 #[unsafe(no_mangle)]
@@ -81,19 +74,17 @@ pub(crate) fn run(action: impl FnOnce() -> Result<()>) -> AlqStatus {
     // A panic that went on into C would be undefined behaviour, so it is caught here.
     // `AssertUnwindSafe` accepts that a handle the action was changing may be left half
     // changed: the caller is told so by `ALQ_INTERNAL_ERROR`.
-    let failure = match catch_unwind(AssertUnwindSafe(action)) {
+    let (status, failure) = match catch_unwind(AssertUnwindSafe(action)) {
         Ok(Ok(())) => return AlqStatus::ALQ_OK,
-        Ok(Err(error)) => LastError::from_error(&error),
-        Err(_) => LastError::from_panic(),
+        Ok(Err(error)) => (get_status(error.kind), LastError::from_error(&error)),
+        Err(_) => (AlqStatus::ALQ_INTERNAL_ERROR, LastError::from_panic()),
     };
-    let status = failure.status;
     LAST_ERROR.set(failure);
     status
 }
 
 /// The last failure of a thread, as C reads it.
 struct LastError {
-    status: AlqStatus,
     message: CString,
     /// The line and the column of a program the failure is at, or zeros if it is at none.
     line: u32,
@@ -104,7 +95,6 @@ impl LastError {
     /// What a thread reads before a call of its own has failed.
     fn new() -> Self {
         Self {
-            status: AlqStatus::ALQ_OK,
             message: CString::default(),
             line: 0,
             column: 0,
@@ -117,7 +107,6 @@ impl LastError {
             None => (0, 0),
         };
         Self {
-            status: get_status(error.kind),
             message: get_message(&error.to_string()),
             line,
             column,
@@ -126,7 +115,6 @@ impl LastError {
 
     fn from_panic() -> Self {
         Self {
-            status: AlqStatus::ALQ_INTERNAL_ERROR,
             message: get_message(PANIC_MESSAGE),
             line: 0,
             column: 0,
