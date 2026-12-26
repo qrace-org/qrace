@@ -46,8 +46,8 @@ pub unsafe extern "C" fn alq_format_qasm(
 /// lacks and the program uses.
 ///
 /// On success `*converted` is text to free with `alq_free_string`; on failure it is null. A
-/// program that does not say it is OpenQASM 2, or one with an `opaque` gate, is
-/// `ALQ_INVALID_INPUT`.
+/// program that does not say it is OpenQASM 2 is `ALQ_INVALID_INPUT`, and one with an `opaque`
+/// gate `ALQ_UNSUPPORTED`.
 ///
 /// # Safety
 ///

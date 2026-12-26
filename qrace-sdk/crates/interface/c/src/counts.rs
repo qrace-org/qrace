@@ -103,6 +103,7 @@ pub unsafe extern "C" fn alq_counts_free(counts: *mut AlqCounts) {
 }
 
 impl AlqCounts {
+    /// Counts with the keys C borrows from their handle.
     pub(crate) fn new(counts: Counts) -> Result<Self> {
         let mut entries = Vec::with_capacity(counts.len());
         for (key, count) in &counts {

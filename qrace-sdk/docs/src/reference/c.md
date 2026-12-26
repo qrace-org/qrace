@@ -101,8 +101,8 @@ reads both libraries.
   output with `alq_free_string`. Both accept null.
 - **A text is freed as it was given.** Do not shorten it by writing a zero byte into it before
   `alq_free_string`: the library frees as many bytes as it gave.
-- **On a failure, a handle or a `char **` output is set to null**, so there is nothing to free. An output that
-  is a number or a struct, such as a `size_t` or an `AlqRegister`, is left as it was.
+- **On a failure, a handle or a `char **` output is set to null**, so there is nothing to free. Any other
+  output is left as it was: a number, a struct such as an `AlqRegister`, and an array with its count.
 - **An array comes with its count**: `qubits` with `qubit_count`, and `amplitudes` with `amplitude_count`. An
   array of none may be null. Two arrays that go together, as `names` and `values`, each have a count, and the
   counts must be equal.
@@ -149,7 +149,7 @@ reads both libraries.
 | `alq_draw_svg(circuit, options, &svg)` | The circuit [drawn as SVG](./drawing.md) for a page: the text of one `<svg>` element. `options` may be null. |
 | `alq_svg_options_new(&options)`, `alq_svg_options_free(options)` | The options of an SVG drawing: rows of at most 25 columns, in its own size, for a light page. |
 | `alq_svg_options_set_fold(options, fold)` | The most columns of the circuit a row has, or -1 for one row. |
-| `alq_svg_options_set_scale(options, scale)`, `alq_svg_options_set_theme(options, theme)` | How many times its own size the drawing is shown at, and `ALQ_THEME_LIGHT` or `ALQ_THEME_DARK`. |
+| `alq_svg_options_set_scale(options, scale)`, `alq_svg_options_set_theme(options, theme)` | How many times its own size the drawing is shown at, above 0 and at most 1000, and `ALQ_THEME_LIGHT` or `ALQ_THEME_DARK`. |
 | `alq_draw_histogram_svg(counts, options, &svg)` | Counts drawn as SVG: a bar for each key, as high as its count. `options` may be null. |
 | `alq_histogram_options_new(&options)`, `alq_histogram_options_free(options)` | The options of a histogram: its own size, for a light page. |
 | `alq_histogram_options_set_scale(options, scale)`, `alq_histogram_options_set_theme(options, theme)` | As those of an SVG drawing. |
@@ -182,7 +182,7 @@ reads both libraries.
 | `alq_convert_qasm2(qasm, &converted)` | An OpenQASM 2 program [as OpenQASM 3](./circuit.md#openqasm-2), each statement on the line it was on. |
 | `alq_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |
 | `alq_last_error_line()`, `alq_last_error_column()` | Where in a program that failure is, or 0. |
-| `alq_free_string(text)` | Frees a text the library gave. |
+| `alq_free_string(text)` | Frees a text the library gave through a `char **`. |
 
 Rust's `probabilities_dict` has no function here: its key for an index of `probabilities` is the index in
 binary, with `num_qubits` digits, and it leaves out the values of probability 0.

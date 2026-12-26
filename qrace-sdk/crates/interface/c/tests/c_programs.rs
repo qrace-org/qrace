@@ -135,6 +135,7 @@ fn run_program_with(name: &str, folder: &Path) -> Output {
     get_output(command, &source)
 }
 
+/// Compiles and runs a C file, which must end with success.
 fn run(source: &Path) -> Output {
     let command = Command::new(compile(source));
     get_output(command, source)
@@ -147,6 +148,7 @@ fn get_output(mut command: Command, source: &Path) -> Output {
     output
 }
 
+/// What a program printed.
 fn get_stdout(output: &Output) -> String {
     String::from_utf8(output.stdout.clone()).expect("text")
 }

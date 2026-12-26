@@ -23,6 +23,9 @@ use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, get_mut, put};
 use crate::text::put_text;
 
+/// The largest scale a drawing is given: past it, its size is no number a page can use.
+const MAX_SCALE: f64 = 1000.0;
+
 /// The page a drawing is made for.
 #[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,7 +82,7 @@ pub unsafe extern "C" fn alq_svg_options_set_fold(
 }
 
 /// Sets how many times its own size the drawing is shown at: 2 for twice as large. A scale
-/// that is not above 0 is refused.
+/// that is not above 0, or is above 1000, is refused.
 ///
 /// # Safety
 ///
@@ -177,7 +180,7 @@ pub unsafe extern "C" fn alq_histogram_options_new(
 }
 
 /// Sets how many times its own size the chart is shown at: 2 for twice as large. A scale that
-/// is not above 0 is refused.
+/// is not above 0, or is above 1000, is refused.
 ///
 /// # Safety
 ///
@@ -256,13 +259,14 @@ pub unsafe extern "C" fn alq_histogram_options_free(options: *mut AlqHistogramOp
 
 /// A scale, unless nothing can be shown at it.
 fn get_scale(scale: f64) -> Result<f64> {
-    if scale.is_finite() && scale > 0.0 {
+    if scale > 0.0 && scale <= MAX_SCALE {
         return Ok(scale);
     }
-    let message = format!("a scale is a number above 0, and is given as {scale}");
+    let message = format!("a scale is above 0 and at most {MAX_SCALE}, and is given as {scale}");
     Err(get_invalid(message))
 }
 
+/// The theme a value of the C enum names.
 fn get_theme(theme: AlqTheme) -> Theme {
     match theme {
         AlqTheme::ALQ_THEME_LIGHT => Theme::Light,

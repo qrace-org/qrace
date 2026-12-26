@@ -175,7 +175,8 @@ AlqStatus alq_quantum_circuit_from_qasm(const char *qasm, struct AlqQuantumCircu
 //
 // path is where the file is, as UTF-8 text. On success *circuit is a handle to free with
 // alq_quantum_circuit_free; on failure it is null. A mistake in an included file is at the
-// line and column of the include, and its message names the file and the place in it.
+// line and column of the include, and its message names the file and the place in it. A
+// program that holds a zero byte, where a text of C ends, is refused.
 //
 // path must be zero-terminated text, and circuit must point to memory a pointer can be
 // written to.
@@ -514,8 +515,8 @@ AlqStatus alq_format_qasm(const char *qasm, char **formatted);
 // lacks and the program uses.
 //
 // On success *converted is text to free with alq_free_string; on failure it is null. A
-// program that does not say it is OpenQASM 2, or one with an opaque gate, is
-// ALQ_INVALID_INPUT.
+// program that does not say it is OpenQASM 2 is ALQ_INVALID_INPUT, and one with an opaque
+// gate ALQ_UNSUPPORTED.
 //
 // qasm must be zero-terminated text, and converted must point to memory a pointer can be
 // written to.
@@ -729,7 +730,7 @@ AlqStatus alq_svg_options_new(struct AlqSvgOptions **options);
 AlqStatus alq_svg_options_set_fold(struct AlqSvgOptions *options, int32_t fold);
 
 // Sets how many times its own size the drawing is shown at: 2 for twice as large. A scale
-// that is not above 0 is refused.
+// that is not above 0, or is above 1000, is refused.
 //
 // options must be a handle of SVG options that nothing else is using.
 AlqStatus alq_svg_options_set_scale(struct AlqSvgOptions *options, double scale);
@@ -766,7 +767,7 @@ void alq_svg_options_free(struct AlqSvgOptions *options);
 AlqStatus alq_histogram_options_new(struct AlqHistogramOptions **options);
 
 // Sets how many times its own size the chart is shown at: 2 for twice as large. A scale that
-// is not above 0 is refused.
+// is not above 0, or is above 1000, is refused.
 //
 // options must be a handle of histogram options that nothing else is using.
 AlqStatus alq_histogram_options_set_scale(struct AlqHistogramOptions *options, double scale);
@@ -794,9 +795,10 @@ AlqStatus alq_draw_histogram_svg(const struct AlqCounts *counts,
 // options must be null or a handle of histogram options that was not freed before.
 void alq_histogram_options_free(struct AlqHistogramOptions *options);
 
-// Frees text this library gave through an output argument. Passing null does nothing.
+// Frees text this library gave through a char ** argument. Passing null does nothing. A
+// name given through a const char ** is not freed: it belongs to the handle it is of.
 //
-// text must be null or text this library gave through an output argument, and not freed
+// text must be null or text this library gave through a char ** argument, and not freed
 // before.
 void alq_free_string(char *text);
 

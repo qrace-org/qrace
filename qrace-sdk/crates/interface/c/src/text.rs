@@ -23,11 +23,12 @@ use crate::error::{AlqStatus, get_internal_error, get_invalid, get_null_error, r
 
 const ZERO_BYTE_MESSAGE: &str = "a text the library made holds a zero byte";
 
-/// Frees text this library gave through an output argument. Passing null does nothing.
+/// Frees text this library gave through a `char **` argument. Passing null does nothing. A
+/// name given through a `const char **` is not freed: it belongs to the handle it is of.
 ///
 /// # Safety
 ///
-/// `text` must be null or text this library gave through an output argument, and not freed
+/// `text` must be null or text this library gave through a `char **` argument, and not freed
 /// before.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn alq_free_string(text: *mut c_char) {

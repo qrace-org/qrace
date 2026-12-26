@@ -18,7 +18,7 @@ use std::path::Path;
 use alqontrol::{QuantumCircuit, Register, Result};
 
 use crate::arrays::get_array;
-use crate::error::{AlqStatus, run};
+use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, get_mut, put, set};
 use crate::text::{get_c_string, get_text, put_text};
 
@@ -88,7 +88,8 @@ pub unsafe extern "C" fn alq_quantum_circuit_from_qasm(
 ///
 /// `path` is where the file is, as UTF-8 text. On success `*circuit` is a handle to free with
 /// `alq_quantum_circuit_free`; on failure it is null. A mistake in an included file is at the
-/// line and column of the `include`, and its message names the file and the place in it.
+/// line and column of the `include`, and its message names the file and the place in it. A
+/// program that holds a zero byte, where a text of C ends, is refused.
 ///
 /// # Safety
 ///
@@ -103,7 +104,9 @@ pub unsafe extern "C" fn alq_quantum_circuit_from_qasm_file(
     unsafe {
         put(circuit, "circuit", || {
             let path = get_text(path, "path")?;
-            AlqQuantumCircuit::new(QuantumCircuit::from_qasm_file(Path::new(path))?)
+            let read = QuantumCircuit::from_qasm_file(Path::new(path))?;
+            check_fits_in_text(&read)?;
+            AlqQuantumCircuit::new(read)
         })
     }
 }
@@ -342,6 +345,7 @@ pub unsafe extern "C" fn alq_quantum_circuit_free(circuit: *mut AlqQuantumCircui
 }
 
 impl AlqQuantumCircuit {
+    /// A circuit with the names C borrows from its handle.
     pub(crate) fn new(circuit: QuantumCircuit) -> Result<Self> {
         let mut parameter_names = Vec::new();
         for name in circuit.parameters() {
@@ -383,6 +387,15 @@ unsafe fn change(
     })
 }
 
+/// Refuses a circuit whose program cannot be given to C as text.
+fn check_fits_in_text(circuit: &QuantumCircuit) -> Result<()> {
+    if circuit.to_qasm().contains('\0') {
+        return Err(get_invalid("the program holds a zero byte".to_owned()));
+    }
+    Ok(())
+}
+
+/// Adds the names of the registers that come after those named already.
 fn add_names(names: &mut Vec<CString>, registers: &[Register]) -> Result<()> {
     for register in &registers[names.len()..] {
         names.push(get_c_string(&register.name)?);

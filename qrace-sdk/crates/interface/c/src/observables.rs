@@ -203,6 +203,7 @@ pub unsafe extern "C" fn alq_get_expectation_value_of_counts(
 }
 
 impl AlqSparsePauliOp {
+    /// An operator with the labels C borrows from its handle.
     fn new(operator: SparsePauliOp) -> Result<Self> {
         let mut terms = Vec::new();
         for (label, coefficient) in operator.to_list() {

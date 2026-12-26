@@ -69,11 +69,22 @@ static void a_file_that_is_missing_is_refused(void) {
     CHECK(alq_last_error_line() == 0);
 }
 
+static void a_program_with_a_zero_byte_is_refused(void) {
+    AlqQuantumCircuit *circuit = NULL;
+
+    CHECK(read_file("zero_byte.qasm", &circuit) == ALQ_INVALID_INPUT);
+
+    CHECK(circuit == NULL);
+    const char *expected = "invalid input: the program holds a zero byte";
+    CHECK(strcmp(alq_last_error_message(), expected) == 0);
+}
+
 int main(int argc, char **argv) {
     CHECK(argc == 2);
     folder = argv[1];
     the_gates_of_an_included_file_are_the_circuit_s();
     a_mistake_in_an_included_file_names_the_file();
     a_file_that_is_missing_is_refused();
+    a_program_with_a_zero_byte_is_refused();
     return 0;
 }

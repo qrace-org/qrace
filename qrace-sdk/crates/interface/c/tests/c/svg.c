@@ -154,12 +154,13 @@ static void counts_are_drawn_with_a_bar_a_key(void) {
 static void a_scale_nothing_is_shown_at_is_refused(void) {
     AlqSvgOptions *svg_options = new_svg_options();
     AlqHistogramOptions *histogram_options = new_histogram_options();
-    const char *expected = "invalid input: a scale is a number above 0, and is given as 0";
+    const char *expected = "invalid input: a scale is above 0 and at most 1000, and is given as 0";
 
     CHECK(alq_svg_options_set_scale(svg_options, 0.0) == ALQ_INVALID_INPUT);
     CHECK(strcmp(alq_last_error_message(), expected) == 0);
     CHECK(alq_svg_options_set_scale(svg_options, -1.0) == ALQ_INVALID_INPUT);
     CHECK(alq_svg_options_set_scale(svg_options, NAN) == ALQ_INVALID_INPUT);
+    CHECK(alq_svg_options_set_scale(svg_options, 1000.5) == ALQ_INVALID_INPUT);
     CHECK(alq_histogram_options_set_scale(histogram_options, INFINITY) == ALQ_INVALID_INPUT);
 
     alq_histogram_options_free(histogram_options);

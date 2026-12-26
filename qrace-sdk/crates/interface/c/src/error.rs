@@ -113,6 +113,7 @@ impl LastError {
         }
     }
 
+    /// An error as C reads it.
     fn from_error(error: &Error) -> Self {
         let (line, column) = match error.position {
             Some(position) => (position.line, position.column),
@@ -129,6 +130,7 @@ impl LastError {
         }
     }
 
+    /// What a caught panic is told as.
     fn from_panic() -> Self {
         Self {
             message: get_message(&get_fault_message(PANIC_REASON)),
@@ -138,10 +140,12 @@ impl LastError {
     }
 }
 
+/// The error of an argument that is null and may not be.
 pub(crate) fn get_null_error(name: &str) -> Error {
     get_invalid(format!("'{name}' is null"))
 }
 
+/// The error of a value that cannot be used.
 pub(crate) fn get_invalid(message: String) -> Error {
     Error::new(ErrorKind::InvalidInput, message)
 }
@@ -154,6 +158,7 @@ pub(crate) fn get_internal_error(message: &str) -> Error {
     Error::new(ErrorKind::Protocol, message)
 }
 
+/// The status a kind of error is told as.
 fn get_status(kind: ErrorKind) -> AlqStatus {
     match kind {
         ErrorKind::Unsupported => AlqStatus::ALQ_UNSUPPORTED,
@@ -165,6 +170,7 @@ fn get_status(kind: ErrorKind) -> AlqStatus {
     }
 }
 
+/// The message of a fault of the library.
 fn get_fault_message(reason: &str) -> String {
     format!("{INTERNAL_LABEL}: {reason}")
 }
