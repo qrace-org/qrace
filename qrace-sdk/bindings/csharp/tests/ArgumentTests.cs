@@ -110,6 +110,8 @@ public class ArgumentTests
         AssertNull("amplitudes", () => Algorithms.PrepareState(null!));
         AssertNull("circuit", () => Simulator.Simulate(null!));
         AssertNull("circuit", () => Simulator.GetStatevector(null!));
+        AssertNull("circuit", () => Simulator.GetExpectationValue(null!, observable));
+        AssertNull("observable", () => Simulator.GetExpectationValue(circuit, null!));
         AssertNull("circuit", () => Simulator.GetGradient(null!, values, observable));
         AssertNull("values", () => Simulator.GetGradient(circuit, null!, observable));
         AssertNull("observable", () => Simulator.GetGradient(circuit, values, null!));

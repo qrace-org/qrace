@@ -177,6 +177,38 @@ public class SimulationTests
         Assert.Equal(0.8, Counts.GetExpectationValue(measured, parity), tolerance: 1e-12);
     }
 
+    [Fact]
+    public void A_circuit_of_500_qubits_has_an_expectation_value_though_no_state()
+    {
+        using var circuit = new QuantumCircuit(500);
+        circuit.H(0);
+        for (var qubit = 0; qubit < 499; qubit++)
+        {
+            circuit.Cx(qubit, qubit + 1);
+        }
+        using var parity = SparsePauliOp.FromList([(new string('X', 500), 2)]);
+
+        Assert.Equal(2, Simulator.GetExpectationValue(circuit, parity));
+
+        // A state of 500 qubits fits in no memory, and a T needs one.
+        circuit.T(0);
+        var refusal = Assert.Throws<AlqontrolException>(() => Simulator.GetExpectationValue(circuit, parity));
+        Assert.Equal(ErrorKind.Unsupported, refusal.Kind);
+    }
+
+    [Fact]
+    public async Task Another_thread_can_use_what_an_expectation_value_is_worked_out_of()
+    {
+        using var circuit = Circuits.NewLayers(20, 20);
+        using var observable = SparsePauliOp.FromList([(new string('Z', 20), 1)]);
+
+        await Threads.AssertUsableDuring(() => Simulator.GetExpectationValue(circuit, observable), () =>
+        {
+            Assert.Equal(20, circuit.NumQubits);
+            Assert.Equal(20, observable.NumQubits);
+        });
+    }
+
     private static void AssertRefused(SimulationOptions options, ErrorKind kind, string message)
     {
         using var circuit = Circuits.NewBellPair();

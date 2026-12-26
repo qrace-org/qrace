@@ -44,6 +44,23 @@ public static class Simulator
     }
 
     /// <summary>
+    /// Works out what an observable is expected to measure of the state a circuit leaves: its mean over many
+    /// shots, exactly.
+    /// </summary>
+    /// <remarks>
+    /// The circuit neither measures nor resets, and uses 28 qubits at most, or 10,000 if its gates are Clifford
+    /// gates alone, as <c>H</c>, <c>S</c> and <c>Cx</c> are.
+    /// </remarks>
+    public static double GetExpectationValue(QuantumCircuit circuit, SparsePauliOp observable)
+    {
+        ArgumentNullException.ThrowIfNull(circuit);
+        ArgumentNullException.ThrowIfNull(observable);
+        using var copy = circuit.Copy();
+        using var copyOfObservable = AlqApi.SparsePauliOpCopy(observable.Handle);
+        return AlqApi.GetExpectationValue(copy.Handle, copyOfObservable);
+    }
+
+    /// <summary>
     /// Works out how fast the value of an observable that a circuit is expected to measure grows with each of
     /// its parameters, where they have these values: a number a parameter, in the order of
     /// <see cref="QuantumCircuit.Parameters"/>.

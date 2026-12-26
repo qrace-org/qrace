@@ -118,9 +118,9 @@ options)` draws them as an SVG chart: those of a simulation, or any dictionary o
 
 ### In a program that does other work
 
-`Simulator.Simulate`, `Simulator.GetStatevector`, `Simulator.GetGradient` and `Transpiler.Transpile` may take long, and
-work until they are done. They have no `Async` form, as .NET's own guidance is for a method that only computes.
-`Task.Run` puts one on another thread, so that a window or a server goes on answering:
+The methods of `Simulator`, and `Transpiler.Transpile`, may take long, and work until they are done. They have no
+`Async` form, as .NET's own guidance is for a method that only computes. `Task.Run` puts one on another thread, so that
+a window or a server goes on answering:
 
 ```csharp
 using Alqontrol;
@@ -133,8 +133,8 @@ var result = await Task.Run(() => Simulator.Simulate(circuit));
 Console.WriteLine(result.Shots);
 ```
 
-A circuit is used by one call at a time, and a call on another thread waits for its turn. These four work on a copy,
-so nothing waits for them to end. A simulation cannot be stopped once it runs.
+A circuit is used by one call at a time, and a call on another thread waits for its turn. These methods work on a
+copy, so nothing waits for them to end. A simulation cannot be stopped once it runs.
 
 ## States and observables
 
@@ -160,6 +160,7 @@ Console.WriteLine(state.ExpectationValue(observable));
 | `state.Probabilities()` | An array of `double`, for a state of any size |
 | `state.Amplitudes()`, `state.Amplitude(index)` | An array of `System.Numerics.Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.ProbabilitiesDict()` | A dictionary of the values that can be measured, for 20 qubits at most |
+| `Simulator.GetExpectationValue(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
 | `state.ExpectationValue(observable)`, `Counts.GetExpectationValue(counts, observable)` | What an observable is expected to measure |
 
 ### Gradients

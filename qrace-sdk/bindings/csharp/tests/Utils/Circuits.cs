@@ -24,4 +24,21 @@ internal static class Circuits
         circuit.Measure([0, 1], [0, 1]);
         return circuit;
     }
+
+    /// <summary>
+    /// Layers of an <c>H</c> and a <c>T</c> on each qubit: a circuit whose state takes long to work out.
+    /// </summary>
+    internal static QuantumCircuit NewLayers(int numQubits, int numLayers)
+    {
+        var circuit = new QuantumCircuit(numQubits);
+        for (var layer = 0; layer < numLayers; layer++)
+        {
+            for (var qubit = 0; qubit < numQubits; qubit++)
+            {
+                circuit.H(qubit);
+                circuit.T(qubit);
+            }
+        }
+        return circuit;
+    }
 }
