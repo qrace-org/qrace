@@ -449,8 +449,7 @@ impl<'a> Core<'a> {
         // The phase up to now turned at the frequency that applied until now.
         self.accumulated_phase = self.get_accumulated_phase();
         self.phase_time = self.time;
-        // `mem::take` moves the list out and leaves an empty one, so that `self` can be changed
-        // while the list is walked.
+        // Taken out of `self`, so that `self` can be changed while the list is walked.
         for pending in std::mem::take(&mut self.pending) {
             self.apply(pending);
         }
@@ -497,7 +496,8 @@ impl<'a> Core<'a> {
     }
 }
 
-/// Whether the emulator runs an instruction.
+/// Whether an instruction is among those the emulator runs: a program with any other is not
+/// played.
 fn is_played(mnemonic: &str) -> bool {
     matches!(
         mnemonic,

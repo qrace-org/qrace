@@ -93,7 +93,6 @@ impl Rack {
 
     /// What a DAC outputs; `None` if there is no such DAC.
     pub fn get_dac(&self, module: u8, dac: u8) -> Option<DacState> {
-        // `?` gives `None` at once if there is no module there.
         let found = self.modules.get(&module)?;
         if dac >= get_dac_count(found.module_type) {
             return None;
@@ -128,7 +127,7 @@ impl Rack {
             if self.pending.len() < length {
                 break;
             }
-            // `drain` takes the whole command out of `pending`; `skip` passes over its letter.
+            // The command's letter is no part of its data.
             let data: Vec<u8> = self.pending.drain(..length).skip(1).collect();
             self.run_command(command, &data, &mut answer);
         }
@@ -194,7 +193,6 @@ impl Rack {
 
     /// Passes a word to a DAC chip of a module.
     fn transfer_to_module(&mut self, module: u8, chip: u8, data: &[u8]) -> Vec<u8> {
-        // `try_from` gives the data as a word if it is as long as one.
         if let Some(module) = self.modules.get_mut(&module)
             && let Some(chip) = module.chips.get_mut(&chip)
             && let Ok(word) = <[u8; WORD_LENGTH]>::try_from(data)

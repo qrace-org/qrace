@@ -148,7 +148,7 @@ type ErrorGroup = (usize, Vec<AssemblyError>);
 
 /// Assembles a program for a sequencer that holds `max_instruction_count` instructions.
 pub fn assemble(source: &str, max_instruction_count: usize) -> Result<Program, Vec<AssemblyError>> {
-    // `?` returns the errors of a pass at once, so that the passes after it do not run.
+    // The passes after one that finds errors do not run.
     let statements = read_statements(source)?;
     check_instructions(&statements)?;
     let calls = get_matched_calls(&statements);
@@ -253,7 +253,7 @@ fn check_instructions(statements: &[Statement]) -> Result<(), Vec<AssemblyError>
 
 /// The error of a call that no instruction has the name of, or none in the form it is written in.
 fn get_unknown_error(statement: &Statement) -> Option<AssemblyError> {
-    // `?` gives `None`, no error, for a line without an instruction.
+    // A line without an instruction has no error.
     let call = statement.call.as_ref()?;
     let Some(definition) = get_definition(&call.mnemonic) else {
         return Some(AssemblyError {

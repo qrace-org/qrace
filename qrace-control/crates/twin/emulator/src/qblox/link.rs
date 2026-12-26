@@ -191,7 +191,6 @@ fn carry_tone(tone: Tone, cable: &Cable) -> Tone {
     Tone {
         start: tone.start + cable.delay,
         envelope,
-        // The other fields are those of the tone that was sent.
         ..tone
     }
 }

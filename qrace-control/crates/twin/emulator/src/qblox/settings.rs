@@ -93,7 +93,6 @@ impl ClusterSettings {
             return Some(reply);
         }
         let name = header.strip_suffix('?').unwrap_or(header);
-        // `?` gives `None`, "not mine", for a header that is no setting of the cluster.
         let (name, default) = get_cluster_setting(name)?;
         if header.ends_with('?') {
             let value = self.values.get(name).map_or(default, String::as_str);
@@ -231,7 +230,6 @@ impl IoChannel {
             "STATus?" => Some(get_json_reply(&json!({"io_monitor": 0}))),
             // The scope gives what it recorded once.
             "SCOpe:DATA?" => {
-                // `mem::replace` takes what was recorded and leaves an empty list.
                 let recorded = std::mem::replace(&mut self.scope_data, json!([]));
                 Some(get_json_reply(&recorded))
             }

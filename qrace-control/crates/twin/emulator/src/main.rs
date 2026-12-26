@@ -206,7 +206,6 @@ fn run_rack(
 fn find_repeated_address(modules: &[(u8, spirack::ModuleType)]) -> Option<u8> {
     let mut addresses = BTreeSet::new();
     for (address, _) in modules {
-        // `insert` says false for what the set already holds.
         if !addresses.insert(*address) {
             return Some(*address);
         }

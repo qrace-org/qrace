@@ -195,7 +195,6 @@ impl<'a> Cursor<'a> {
             let error = self.get_spurious_error(self.position);
             // Only a `^` is marked with what it is written onto.
             let width = if first == CARET { error.width } else { 1 };
-            // `..error` takes the other fields from the error.
             return Err(AssemblyError { width, ..error });
         }
         Ok(())
@@ -326,7 +325,6 @@ impl<'a> Cursor<'a> {
         found: usize,
     ) -> Result<ArgumentValue, AssemblyError> {
         let width = token.len();
-        // The patterns take the text apart: `[LABEL_PREFIX, name @ ..]` is an `@` and the rest.
         match token {
             [LABEL_PREFIX] => Err(self.get_invalid_error(found, width)),
             [LABEL_PREFIX, name @ ..] if is_name(name) => Ok(ArgumentValue::Label {

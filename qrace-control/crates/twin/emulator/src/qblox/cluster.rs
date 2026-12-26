@@ -260,7 +260,10 @@ impl Bench {
         // Sequencers that are started one by one still run from one start: the run waits for
         // the first command that is not one to arm or to start, or a client's check of the
         // error queue after each of them.
-        if !is_gathering(&message.header) {
+        let header = &message.header;
+        let is_gathering =
+            header.ends_with(":ARM") || header.ends_with(":START") || header == ERROR_COUNT;
+        if !is_gathering {
             self.run_pending(cluster);
         }
         let reply = self.clusters[cluster].handle(&message);
@@ -275,11 +278,12 @@ impl Bench {
     /// running, until every armed one of those clusters that does so has been started.
     fn run_pending(&mut self, cluster: usize) {
         let members = self.get_members(cluster);
-        let is_any_awaited = members
-            .iter()
-            .any(|member| self.clusters[*member].has_awaited_sequencer());
+        let is_any_awaited = members.iter().any(|member| {
+            let mut modules = self.clusters[*member].modules.values();
+            modules.any(Module::has_awaited_sequencer)
+        });
         // Those with a sequencer at a `wait_sync` play from one start; each other cluster, on
-        // its own. `partition` puts those the test holds for first, and the rest second.
+        // its own.
         let (joined, alone): (Vec<usize>, Vec<usize>) = members
             .into_iter()
             .partition(|member| self.clusters[*member].has_synchronizing_sequencer(is_any_awaited));
@@ -358,11 +362,6 @@ impl State {
             &mut self.errors,
             self.module_errors.entry(slot).or_default(),
         );
-    }
-
-    /// Whether a sequencer that synchronizes is armed and not yet started.
-    fn has_awaited_sequencer(&self) -> bool {
-        self.modules.values().any(Module::has_awaited_sequencer)
     }
 
     /// Whether a sequencer that can play does so from a `wait_sync`.
@@ -534,7 +533,6 @@ fn bind_clusters(configs: &[ClusterConfig]) -> io::Result<Vec<(TcpListener, Sock
 /// Binds the port of the module in a slot.
 fn bind_module_port(slot: u32) -> io::Result<(TcpListener, SocketAddr)> {
     let port = get_module_port(slot)?;
-    // `map_err` adds which port it was to the error, and `?` returns it.
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|error| {
         io::Error::new(
             error.kind(),
@@ -568,11 +566,6 @@ fn address_to_module(message: &mut Message, slot: u32) {
         message.header.insert_str(0, SLOT_PREFIX);
         message.numbers.insert(0, slot);
     }
-}
-
-/// Whether a command leaves the run waiting for more sequencers to be started.
-fn is_gathering(header: &str) -> bool {
-    header.ends_with(":ARM") || header.ends_with(":START") || header == ERROR_COUNT
 }
 
 /// Serves each client of a port on a thread of its own, until the emulator stops.

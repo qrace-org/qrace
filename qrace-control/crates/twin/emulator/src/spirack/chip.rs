@@ -12,6 +12,8 @@
 
 //! The LTC2758: two 18-bit DACs behind one chip select, spoken to in 32-bit words.
 
+use std::ops::Range;
+
 use super::{DacState, POWER_UP_CODE, POWER_UP_SPAN};
 
 pub(crate) const WORD_LENGTH: usize = 4;
@@ -82,13 +84,13 @@ impl Chip {
     pub(crate) fn transfer(&mut self, word: [u8; WORD_LENGTH]) -> [u8; WORD_LENGTH] {
         let (command, address) = (word[0] >> 4, word[0] & 0x0f);
         let selected = get_selected_dacs(address);
-        for &index in selected {
+        for index in selected.clone() {
             self.write_input(index, command, word);
         }
-        self.update_outputs(command, selected);
+        self.update_outputs(command, selected.clone());
         // A read of both DACs answers for the first.
-        match selected.first() {
-            Some(&index) => get_read_answer(self.dacs[index], command),
+        match selected.into_iter().next() {
+            Some(index) => get_read_answer(self.dacs[index], command),
             None => [0; WORD_LENGTH],
         }
     }
@@ -108,9 +110,9 @@ impl Chip {
     }
 
     /// Takes inputs to outputs as the command asks: of the selected DACs, or of all of them.
-    fn update_outputs(&mut self, command: u8, selected: &[usize]) {
+    fn update_outputs(&mut self, command: u8, selected: Range<usize>) {
         if matches!(command, UPDATE | WRITE_SPAN_UPDATE | WRITE_CODE_UPDATE) {
-            for &index in selected {
+            for index in selected {
                 self.dacs[index].output = self.dacs[index].input;
             }
         }
@@ -126,12 +128,12 @@ impl Chip {
 }
 
 /// The DACs that the address of a word names.
-fn get_selected_dacs(address: u8) -> &'static [usize] {
+fn get_selected_dacs(address: u8) -> Range<usize> {
     match address {
-        ALL_DACS => &[0, 1],
-        0b0000 => &[0],
-        0b0010 => &[1],
-        _ => &[],
+        ALL_DACS => 0..DAC_COUNT,
+        0b0000 => 0..1,
+        0b0010 => 1..2,
+        _ => 0..0,
     }
 }
 

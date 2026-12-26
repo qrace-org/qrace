@@ -137,7 +137,7 @@ struct StoredAcquisition {
 }
 
 impl Module {
-    /// A module before anything is set.
+    /// A module of a type, with every setting at its default and nothing uploaded.
     pub(crate) fn new(module_type: ModuleType) -> Self {
         Self {
             module_type,
@@ -604,22 +604,13 @@ impl Sequencer {
             "NEW" if self.acquisitions.contains_key(&name) => {
                 errors.push(format!("Acquisition {name} already in acquisition list."));
             }
-            "NEW" => {
-                let bin_count = get_number(arguments, 1) as usize;
-                let index = get_free_index(self.acquisitions.values().map(|stored| stored.index));
-                let stored = StoredAcquisition {
-                    index,
-                    bins: vec![RawBin::default(); bin_count],
-                    scope: None,
-                };
-                self.acquisitions.insert(name, stored);
-            }
+            "NEW" => self.add_acquisition(name, get_number(arguments, 1) as usize),
             "DELete" if name.eq_ignore_ascii_case(ALL_NAMES) => self.acquisitions.clear(),
-            "DATA:DELete" if name.eq_ignore_ascii_case(ALL_NAMES) => {
-                for stored in self.acquisitions.values_mut() {
-                    stored.bins.fill(RawBin::default());
-                    stored.scope = None;
-                }
+            "DATA:DELete"
+                if name.eq_ignore_ascii_case(ALL_NAMES)
+                    || self.acquisitions.contains_key(&name) =>
+            {
+                self.delete_acquired(&name);
             }
             "DELete" | "INDex" | "DATA" | "DATA:DELete"
                 if !self.acquisitions.contains_key(&name) =>
@@ -631,12 +622,6 @@ impl Sequencer {
             "DELete" => {
                 self.acquisitions.remove(&name);
             }
-            "DATA:DELete" => {
-                if let Some(stored) = self.acquisitions.get_mut(&name) {
-                    stored.bins.fill(RawBin::default());
-                    stored.scope = None;
-                }
-            }
             // The trace the scope recorded is moved into the acquisition.
             "DATA" => {
                 if let Some(stored) = self.acquisitions.get_mut(&name) {
@@ -645,20 +630,52 @@ impl Sequencer {
             }
             "INDex" => {
                 let index = get_number(arguments, 1);
-                let taken_by = self
-                    .acquisitions
-                    .iter()
-                    .find(|(other, stored)| stored.index == index && **other != name);
-                if let Some((other, _)) = taken_by {
+                if let Err(other) = self.set_acquisition_index(&name, index) {
                     errors.push(format!(
                         "Acquisition index {name} already in use by {other}."
                     ));
-                } else if let Some(stored) = self.acquisitions.get_mut(&name) {
-                    stored.index = index;
                 }
             }
             _ => errors.push(format!("Unknown acquisition command {action}.")),
         }
+    }
+
+    /// Adds an acquisition of empty bins to the list, at the lowest free index.
+    fn add_acquisition(&mut self, name: String, bin_count: usize) {
+        let index = get_free_index(self.acquisitions.values().map(|stored| stored.index));
+        let stored = StoredAcquisition {
+            index,
+            bins: vec![RawBin::default(); bin_count],
+            scope: None,
+        };
+        self.acquisitions.insert(name, stored);
+    }
+
+    /// Empties the bins and forgets the trace of the acquisition of a name, or of every one
+    /// for the name `all`.
+    fn delete_acquired(&mut self, name: &str) {
+        let is_every = name.eq_ignore_ascii_case(ALL_NAMES);
+        for (other, stored) in &mut self.acquisitions {
+            if is_every || other == name {
+                stored.bins.fill(RawBin::default());
+                stored.scope = None;
+            }
+        }
+    }
+
+    /// Gives an acquisition an index, unless another has it: the error is that one's name.
+    fn set_acquisition_index(&mut self, name: &str, index: u32) -> Result<(), String> {
+        let taken_by = self
+            .acquisitions
+            .iter()
+            .find(|(other, stored)| stored.index == index && *other != name);
+        if let Some((other, _)) = taken_by {
+            return Err(other.clone());
+        }
+        if let Some(stored) = self.acquisitions.get_mut(name) {
+            stored.index = index;
+        }
+        Ok(())
     }
 
     /// The count, then per acquisition: name, index, the two paths of the scope, and the bins.
@@ -681,7 +698,6 @@ impl Sequencer {
     /// tells whether anything was. What was set is then forgotten.
     fn acquire_next_bins(&mut self) -> bool {
         let mut is_set = false;
-        // `mem::take` moves the map out and leaves an empty one.
         let mut next_bins = std::mem::take(&mut self.next_bins);
         for (name, stored) in &mut self.acquisitions {
             if let Some(bins) = next_bins.remove(name) {
@@ -854,39 +870,72 @@ fn handle_waveform_list(
             waveforms.remove(&name);
         }
         "DATA" => {
-            // `as_chunks` splits the bytes into fours, and leaves out an incomplete last one.
-            let (samples, _) = block.unwrap_or_default().as_chunks::<SAMPLE_LENGTH>();
-            let samples: Vec<f64> = samples
-                .iter()
-                .map(|sample| f64::from(f32::from_le_bytes(*sample)))
-                .collect();
-            let others = waveforms.iter().filter(|(other, _)| **other != name);
-            let held: usize = others.map(|(_, stored)| stored.samples.len()).sum();
-            if samples.iter().any(|sample| !(-1.0..=1.0).contains(sample)) {
-                errors.push(format!("{kind} {name} has a sample outside -1 to 1."));
-            } else if held + samples.len() > MAX_SAMPLE_COUNT {
-                errors.push(format!(
-                    "{kind} {name} does not fit: the {list}s of a sequencer hold \
-                     {MAX_SAMPLE_COUNT} samples."
-                ));
-            } else if let Some(stored) = waveforms.get_mut(&name) {
-                stored.samples = samples;
+            let samples = get_uploaded_samples(block.unwrap_or_default());
+            if let Err(problem) = set_samples(waveforms, &name, samples, &list) {
+                errors.push(format!("{kind} {name} {problem}"));
             }
         }
         "INDex" => {
             let index = get_number(arguments, 1);
-            let taken_by = waveforms
-                .iter()
-                .find(|(other, stored)| stored.index == index && **other != name);
-            if let Some((other, _)) = taken_by {
+            if let Err(other) = set_waveform_index(waveforms, &name, index) {
                 errors.push(format!("{kind} index {name} already in use by {other}."));
-            } else if let Some(stored) = waveforms.get_mut(&name) {
-                stored.index = index;
             }
         }
         _ => errors.push(format!("Unknown {list} command {action}.")),
     }
     Reply::None
+}
+
+/// The samples of the bytes a client uploads: 32-bit floats, little end first.
+fn get_uploaded_samples(block: &[u8]) -> Vec<f64> {
+    // An incomplete last sample is left out.
+    let (samples, _) = block.as_chunks::<SAMPLE_LENGTH>();
+    samples
+        .iter()
+        .map(|sample| f64::from(f32::from_le_bytes(*sample)))
+        .collect()
+}
+
+/// Gives a waveform or a weight of the list of kind `list` its samples, unless one is out of
+/// range or they do not fit beside the others: the error says which, after its name.
+fn set_samples(
+    waveforms: &mut BTreeMap<String, StoredWaveform>,
+    name: &str,
+    samples: Vec<f64>,
+    list: &str,
+) -> Result<(), String> {
+    let others = waveforms.iter().filter(|(other, _)| *other != name);
+    let held: usize = others.map(|(_, stored)| stored.samples.len()).sum();
+    if samples.iter().any(|sample| !(-1.0..=1.0).contains(sample)) {
+        return Err("has a sample outside -1 to 1.".to_owned());
+    }
+    if held + samples.len() > MAX_SAMPLE_COUNT {
+        return Err(format!(
+            "does not fit: the {list}s of a sequencer hold {MAX_SAMPLE_COUNT} samples."
+        ));
+    }
+    if let Some(stored) = waveforms.get_mut(name) {
+        stored.samples = samples;
+    }
+    Ok(())
+}
+
+/// Gives a waveform or a weight an index, unless another has it: the error is that one's name.
+fn set_waveform_index(
+    waveforms: &mut BTreeMap<String, StoredWaveform>,
+    name: &str,
+    index: u32,
+) -> Result<(), String> {
+    let taken_by = waveforms
+        .iter()
+        .find(|(other, stored)| stored.index == index && *other != name);
+    if let Some((other, _)) = taken_by {
+        return Err(other.clone());
+    }
+    if let Some(stored) = waveforms.get_mut(name) {
+        stored.index = index;
+    }
+    Ok(())
 }
 
 /// Refuses a command that the emulator does not know.

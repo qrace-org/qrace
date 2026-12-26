@@ -45,6 +45,8 @@ impl TcpRackEmulator {
     pub fn start(config: &RackConfig, port: u16) -> io::Result<Self> {
         let rack = Rack::new(config)
             .map_err(|message| io::Error::new(ErrorKind::InvalidInput, message))?;
+        // `Arc` shares the rack and the flag with the threads, which outlive this call; the
+        // `Mutex` lets one thread at a time use the rack.
         let rack = Arc::new(Mutex::new(rack));
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port))?;
         let address = listener.local_addr()?;
@@ -130,7 +132,6 @@ fn take_rack(is_busy: &AtomicBool) -> bool {
     while is_busy.load(Ordering::SeqCst) && begin.elapsed() < BUSY_WAIT {
         thread::sleep(BUSY_INTERVAL);
     }
-    // `swap` gives what was there before.
     !is_busy.swap(true, Ordering::SeqCst)
 }
 

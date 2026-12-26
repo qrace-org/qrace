@@ -124,7 +124,6 @@ impl SequencerOutput<'_> {
             if play_count != previous_count {
                 waves = self.get_waves(play_count);
             }
-            // `checked_sub` gives `None` while nothing has played.
             let elapsed = match play_count.checked_sub(1) {
                 Some(index) => (time - plays[index].time) as usize,
                 None => 0,

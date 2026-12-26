@@ -93,7 +93,6 @@ impl Drop for RackEmulator {
 
 /// Opens a pseudo-terminal, and gives both of its ends and the path of the client's.
 fn open_terminal() -> io::Result<(File, File, String)> {
-    // Each `?` returns the error of a step that fails.
     let controller_end = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
     grantpt(&controller_end)?;
     unlockpt(&controller_end)?;
