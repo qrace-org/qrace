@@ -158,8 +158,9 @@ fn get_status(kind: ErrorKind) -> AlqStatus {
     match kind {
         ErrorKind::Unsupported => AlqStatus::ALQ_UNSUPPORTED,
         ErrorKind::InvalidInput => AlqStatus::ALQ_INVALID_INPUT,
-        // The other kinds are failures of instruments, which alqontrol has none of: one of
-        // them is a fault of the library.
+        // The kind `get_internal_error` gives.
+        ErrorKind::Protocol => AlqStatus::ALQ_INTERNAL_ERROR,
+        // A kind this library does not know is reported as internal too: rfqontrol may add one.
         _ => AlqStatus::ALQ_INTERNAL_ERROR,
     }
 }
