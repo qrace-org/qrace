@@ -15,17 +15,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
-from pathlib import Path
 from typing import Any
 
 import pytest
 from rfqontrol.qblox import HardwareConfig
 from rfqontrol.twin import Chip, Twin, Wiring
 from rfqontrol_tuner import DeviceConfig, NodeConfig, Session
+from utils.files import CHIP
 
-REPOSITORY = Path(__file__).resolve().parents[3]
-CHIP = REPOSITORY / "crates/tuner/tests/chips/two_transmons"
-DATA = REPOSITORY / "crates/tuner/tests/data"
 CLUSTER = "cluster0"
 
 
@@ -44,6 +41,7 @@ def open_session(twin: Twin) -> Iterator[Callable[..., Session]]:
     sessions: list[Session] = []
 
     def open_one(**arguments: Any) -> Session:
+        """Opens a session of q06, with the arguments given in place of its own."""
         fields: dict[str, Any] = {
             "qubits": ["q06"],
             "device_config": DeviceConfig.from_file(CHIP / "device_config.toml"),
@@ -58,7 +56,3 @@ def open_session(twin: Twin) -> Iterator[Callable[..., Session]]:
     yield open_one
     for session in sessions:
         session.close()
-
-
-def read(name: str) -> str:
-    return (CHIP / name).read_text()

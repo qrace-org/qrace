@@ -19,7 +19,6 @@ import enum
 import pickle
 
 import pytest
-from conftest import CHIP, read
 from rfqontrol_tuner import (
     DeviceConfig,
     DeviceState,
@@ -29,6 +28,7 @@ from rfqontrol_tuner import (
     Status,
     TunerError,
 )
+from utils.files import CHIP, read
 
 DOCUMENTS = [
     (DeviceConfig, "device_config.toml"),

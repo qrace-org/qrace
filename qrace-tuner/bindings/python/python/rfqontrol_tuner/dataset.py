@@ -53,6 +53,7 @@ class Dataset:
     attributes: dict[str, Any] = field(default_factory=dict)
 
     def __getitem__(self, name: str) -> Variable:
+        """The variable of that name."""
         return self.variables[name]
 
 
@@ -71,9 +72,15 @@ def to_dataset(data: tuple[dict[str, Any], dict[str, Any], dict[str, Any]]) -> D
         name: Axis(np.frombuffer(values, dtype="<f8"), axis_attributes)
         for name, (values, axis_attributes) in axes_data.items()
     }
-    variables = {}
-    for name, (variable_axes, values, is_complex, variable_attributes) in variables_data.items():
-        shape = tuple(len(axes[axis].values) for axis in variable_axes)
-        array = np.frombuffer(values, dtype="<c16" if is_complex else "<f8").reshape(shape)
-        variables[name] = Variable(tuple(variable_axes), array, variable_attributes)
+    variables = {name: _to_variable(variable, axes) for name, variable in variables_data.items()}
     return Dataset(axes, variables, attributes)
+
+
+def _to_variable(
+    data: tuple[list[str], bytes, bool, dict[str, Any]], axes: dict[str, Axis]
+) -> Variable:
+    """The variable of the native module's tuple, shaped by the lengths of its axes."""
+    names, values, is_complex, attributes = data
+    shape = tuple(len(axes[name].values) for name in names)
+    array = np.frombuffer(values, dtype="<c16" if is_complex else "<f8").reshape(shape)
+    return Variable(tuple(names), array, attributes)

@@ -17,11 +17,12 @@ use std::collections::BTreeMap;
 use pyo3::prelude::*;
 use pyo3::types::PyBytes;
 use pythonize::pythonize;
-use rfqontrol_tuner::fit::dataset::{Dataset, Values};
-use rfqontrol_tuner::{Fits, NodeRun};
+use rfqontrol_tuner::fit::dataset::{Axis, Dataset, Values, Variable};
+use rfqontrol_tuner::{Error, Fits, NodeRun, Progress};
 
-use crate::enums::get_error_kind;
+use crate::enums::{get_error_kind, get_event};
 
+/// `{name: (value, error)}`.
 pub(crate) fn to_py_fits(fits: &Fits) -> BTreeMap<String, (f64, Option<f64>)> {
     (fits.iter())
         .map(|(name, fit)| (name.clone(), (fit.value, fit.error)))
@@ -30,13 +31,13 @@ pub(crate) fn to_py_fits(fits: &Fits) -> BTreeMap<String, (f64, Option<f64>)> {
 
 /// `[(node, fits, dataset)]`.
 pub(crate) fn to_py_runs(py: Python<'_>, runs: &[(String, NodeRun)]) -> PyResult<Py<PyAny>> {
-    let runs = (runs.iter())
-        .map(|(node, run)| {
-            let (fits, dataset) = to_py_parts(py, run)?;
-            Ok((node, fits, dataset).into_pyobject(py)?.into_any().unbind())
-        })
-        .collect::<PyResult<Vec<_>>>()?;
-    Ok(runs.into_pyobject(py)?.into_any().unbind())
+    let mut entries = Vec::with_capacity(runs.len());
+    for (node, run) in runs {
+        let (fits, dataset) = to_py_parts(py, run)?;
+        let entry = (node, fits, dataset).into_pyobject(py)?;
+        entries.push(entry.into_any().unbind());
+    }
+    Ok(entries.into_pyobject(py)?.into_any().unbind())
 }
 
 /// `(fits, dataset)`.
@@ -44,11 +45,37 @@ pub(crate) fn to_py_run(py: Python<'_>, run: &NodeRun) -> PyResult<Py<PyAny>> {
     Ok(to_py_parts(py, run)?.into_pyobject(py)?.into_any().unbind())
 }
 
-/// A run's fits, `{element: ("fits", {name: (value, error)})}` or `{element: ("error", kind, message)}`,
-/// with `kind` an `ErrorKind`, and its dataset.
-pub(crate) fn to_py_parts(py: Python<'_>, run: &NodeRun) -> PyResult<(Py<PyAny>, Py<PyAny>)> {
+/// `(Event.STARTED, node, elements)` or `(Event.FINISHED, node, fits, dataset)`.
+pub(crate) fn to_py_event(py: Python<'_>, progress: Progress<'_>) -> PyResult<Py<PyAny>> {
+    let event = match progress {
+        Progress::Started { node, elements } => (get_event(py, true)?, node, elements.to_vec())
+            .into_pyobject(py)?
+            .into_any(),
+        Progress::Finished { node, run } => {
+            let (fits, dataset) = to_py_parts(py, run)?;
+            (get_event(py, false)?, node, fits, dataset)
+                .into_pyobject(py)?
+                .into_any()
+        }
+    };
+    Ok(event.unbind())
+}
+
+/// A run's fits, as `to_py_element_fits` gives them, and its dataset.
+fn to_py_parts(py: Python<'_>, run: &NodeRun) -> PyResult<(Py<PyAny>, Py<PyAny>)> {
+    let fits = to_py_element_fits(py, &run.fits)?;
+    let dataset = to_py_dataset(py, &run.dataset)?;
+    Ok((fits, dataset))
+}
+
+/// `{element: ("fits", {name: (value, error)})}` or `{element: ("error", kind, message)}`, with `kind`
+/// an `ErrorKind`.
+fn to_py_element_fits(
+    py: Python<'_>,
+    results: &BTreeMap<String, Result<Fits, Error>>,
+) -> PyResult<Py<PyAny>> {
     let mut fits = BTreeMap::new();
-    for (element, result) in &run.fits {
+    for (element, result) in results {
         let entry = match result {
             Ok(found) => ("fits", to_py_fits(found)).into_pyobject(py)?.into_any(),
             Err(error) => ("error", get_error_kind(py, error.kind)?, error.to_string())
@@ -57,38 +84,57 @@ pub(crate) fn to_py_parts(py: Python<'_>, run: &NodeRun) -> PyResult<(Py<PyAny>,
         };
         fits.insert(element.clone(), entry);
     }
-    let fits = fits.into_pyobject(py)?.into_any().unbind();
-    Ok((fits, to_py_dataset(py, &run.dataset)?))
+    Ok(fits.into_pyobject(py)?.into_any().unbind())
 }
 
 /// `(attributes, {axis: (values, attributes)}, {variable: (axes, values, is_complex, attributes)})`: each
 /// attributes a dict, and each values the bytes of little-endian float64s, complex ones as pairs.
 pub(crate) fn to_py_dataset(py: Python<'_>, dataset: &Dataset) -> PyResult<Py<PyAny>> {
-    let get_bytes = |values: &mut dyn Iterator<Item = f64>| {
-        let bytes: Vec<u8> = values.flat_map(f64::to_le_bytes).collect();
-        PyBytes::new(py, &bytes).unbind()
-    };
-    let mut axes = BTreeMap::new();
-    for (name, axis) in &dataset.axes {
-        let values = get_bytes(&mut axis.values.iter().copied());
-        axes.insert(name, (values, pythonize(py, &axis.attributes)?));
+    let axes = to_py_axes(py, &dataset.axes)?;
+    let variables = to_py_variables(py, &dataset.variables)?;
+    let attributes = pythonize(py, &dataset.attributes)?;
+    let parts = (attributes, axes, variables);
+    Ok(parts.into_pyobject(py)?.into_any().unbind())
+}
+
+/// `{axis: (values, attributes)}`.
+fn to_py_axes(py: Python<'_>, axes: &BTreeMap<String, Axis>) -> PyResult<Py<PyAny>> {
+    let mut entries = BTreeMap::new();
+    for (name, axis) in axes {
+        let values = to_py_bytes(py, &axis.values);
+        let attributes = pythonize(py, &axis.attributes)?;
+        entries.insert(name, (values, attributes));
     }
-    let mut variables = BTreeMap::new();
-    for (name, variable) in &dataset.variables {
+    Ok(entries.into_pyobject(py)?.into_any().unbind())
+}
+
+/// `{variable: (axes, values, is_complex, attributes)}`.
+fn to_py_variables(py: Python<'_>, variables: &BTreeMap<String, Variable>) -> PyResult<Py<PyAny>> {
+    let mut entries = BTreeMap::new();
+    for (name, variable) in variables {
         let (values, is_complex) = match &variable.values {
-            Values::Real(values) => (get_bytes(&mut values.iter().copied()), false),
+            Values::Real(values) => (to_py_bytes(py, values), false),
             Values::Complex(values) => {
-                let parts = values.iter().flat_map(|value| [value.re, value.im]);
-                (get_bytes(&mut parts.into_iter()), true)
+                let mut parts = Vec::with_capacity(2 * values.len());
+                for value in values {
+                    parts.push(value.re);
+                    parts.push(value.im);
+                }
+                (to_py_bytes(py, &parts), true)
             }
         };
         let attributes = pythonize(py, &variable.attributes)?;
-        variables.insert(
-            name,
-            (variable.axes.clone(), values, is_complex, attributes),
-        );
+        let entry = (variable.axes.clone(), values, is_complex, attributes);
+        entries.insert(name, entry);
     }
-    let attributes = pythonize(py, &dataset.attributes)?;
-    let dataset = (attributes, axes, variables);
-    Ok(dataset.into_pyobject(py)?.into_any().unbind())
+    Ok(entries.into_pyobject(py)?.into_any().unbind())
+}
+
+/// Python `bytes` of numbers, each a little-endian float64.
+fn to_py_bytes(py: Python<'_>, values: &[f64]) -> Py<PyBytes> {
+    let mut bytes = Vec::with_capacity(size_of_val(values));
+    for value in values {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    PyBytes::new(py, &bytes).unbind()
 }

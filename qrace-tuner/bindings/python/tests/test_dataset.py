@@ -18,8 +18,8 @@ import json
 
 import numpy as np
 import pytest
-from conftest import DATA
 from rfqontrol_tuner import ErrorKind, TunerError, analyse, read_dataset
+from utils.files import DATA
 
 RESONATOR = DATA / "resonator_spectroscopy/20240904-151511-375"
 

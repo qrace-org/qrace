@@ -10,6 +10,9 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+//! Sets how the extension module is linked.
+
+/// Gives the linker the arguments an extension module needs on this platform.
 fn main() {
     pyo3_build_config::add_extension_module_link_args();
 }

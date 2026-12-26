@@ -57,6 +57,7 @@ fn read_dataset(py: Python<'_>, dataset_path: PathBuf) -> PyResult<Py<PyAny>> {
     to_py_dataset(py, &dataset)
 }
 
+/// Adds the wrapper's classes and functions to the native module.
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("TunerError", module.py().get_type::<error::TunerError>())?;

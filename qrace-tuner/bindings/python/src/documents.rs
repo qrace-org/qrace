@@ -19,6 +19,7 @@
 
 use std::path::PathBuf;
 
+use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyMapping, PyTuple, PyType};
 use pythonize::{depythonize, pythonize};
@@ -30,7 +31,8 @@ use rfqontrol_tuner::{
 use crate::enums::get_status;
 use crate::error::{get_invalid_input_err, to_py_err};
 
-/// Makes a class that holds a document of a Rust type, and its readers.
+/// Makes a class that holds a document of a Rust type, and its readers. A macro writes the four
+/// classes, as PyO3 cannot give classes the same methods through a Rust generic.
 macro_rules! document {
     (
         $(#[$attribute:meta])*
@@ -48,25 +50,21 @@ macro_rules! document {
             /// Reads TOML text, as tergite-tuner writes its files.
             #[classmethod]
             fn from_toml(_class: &Bound<'_, PyType>, py: Python<'_>, text: &str) -> PyResult<Self> {
-                parse(py, text, Format::Toml, <$rust>::parse)
+                let inner = parse(py, text, Format::Toml, <$rust>::parse)?;
+                Ok(Self { inner })
             }
 
             /// Reads JSON text, as `to_json` writes it.
             #[classmethod]
             fn from_json(_class: &Bound<'_, PyType>, py: Python<'_>, text: &str) -> PyResult<Self> {
-                parse(py, text, Format::Json, <$rust>::parse)
+                let inner = parse(py, text, Format::Json, <$rust>::parse)?;
+                Ok(Self { inner })
             }
 
             /// Reads a dict of plain values, as `to_dict` gives them.
             #[classmethod]
             fn from_dict(_class: &Bound<'_, PyType>, data: &Bound<'_, PyAny>) -> PyResult<Self> {
-                if !data.is_instance_of::<PyMapping>() {
-                    let found = data.get_type().name()?;
-                    return Err(pyo3::exceptions::PyTypeError::new_err(format!(
-                        "{}.from_dict takes a mapping, not {found}",
-                        stringify!($class)
-                    )));
-                }
+                check_is_mapping(data, stringify!($class))?;
                 let inner: $rust = depythonize(data).map_err(|error| {
                     get_invalid_input_err(format!("{} is not valid: {error}", $what))
                 })?;
@@ -91,16 +89,19 @@ macro_rules! document {
                     .map_err(|error| get_invalid_input_err(error.to_string()))
             }
 
+            /// Whether the other is of this class and holds the same.
             fn __eq__(&self, other: &Bound<'_, PyAny>) -> bool {
                 other
                     .cast::<Self>()
                     .is_ok_and(|other| other.get().inner == self.inner)
             }
 
+            /// Names the class.
             fn __repr__(&self) -> String {
                 format!("<{}>", stringify!($class))
             }
 
+            /// How `pickle` and `copy` make it again: from its JSON.
             fn __reduce__<'py>(
                 slf: &Bound<'py, Self>,
             ) -> PyResult<(Bound<'py, PyAny>, Bound<'py, PyTuple>)> {
@@ -177,31 +178,24 @@ document!(
     }
 );
 
-/// Reads text of a document in a format.
-fn parse<T: From<R>, R: Send>(
+/// Reads text of a document in a format, by the reader of its type.
+fn parse<T: Send>(
     py: Python<'_>,
     text: &str,
     format: Format,
-    parse: fn(&str, Format) -> Result<R, Error>,
+    read: fn(&str, Format) -> Result<T, Error>,
 ) -> PyResult<T> {
-    py.detach(|| parse(text, format))
-        .map(T::from)
+    py.detach(|| read(text, format))
         .map_err(|error| to_py_err(&error))
 }
 
-macro_rules! from_inner {
-    ($($class:ident($rust:ty)),*) => {$(
-        impl From<$rust> for $class {
-            fn from(inner: $rust) -> Self {
-                Self { inner }
-            }
-        }
-    )*};
+/// Refuses data that is not a mapping, as a `TypeError` that names the class.
+fn check_is_mapping(data: &Bound<'_, PyAny>, class: &str) -> PyResult<()> {
+    if data.is_instance_of::<PyMapping>() {
+        return Ok(());
+    }
+    let found = data.get_type().name()?;
+    Err(PyTypeError::new_err(format!(
+        "{class}.from_dict takes a mapping, not {found}"
+    )))
 }
-
-from_inner!(
-    DeviceConfig(RustDeviceConfig),
-    NodeConfig(RustNodeConfig),
-    SpiConfig(RustSpiConfig),
-    DeviceState(RustDeviceState)
-);

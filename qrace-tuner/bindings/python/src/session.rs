@@ -21,12 +21,14 @@ use std::time::Duration;
 
 use pyo3::prelude::*;
 use rfqontrol::qblox::HardwareConfig as RustHardwareConfig;
-use rfqontrol_tuner::{Error, NodeRun, Progress, Session as RustSession, SessionConfig, Stopper};
+use rfqontrol_tuner::{
+    Error, NodeConfig as RustNodeConfig, NodeRun, Progress, Session as RustSession, SessionConfig,
+    Stopper,
+};
 
 use crate::documents::{DeviceConfig, DeviceState, NodeConfig, SpiConfig};
-use crate::enums::get_event;
 use crate::error::{get_invalid_input_err, get_type_err, to_py_err};
-use crate::runs::{to_py_parts, to_py_run, to_py_runs};
+use crate::runs::{to_py_event, to_py_run, to_py_runs};
 
 /// The attribute of an exception a tune raises that holds the runs of the nodes that ended before it.
 const RUNS_ATTRIBUTE: &str = "_runs";
@@ -34,9 +36,13 @@ const RUNS_ATTRIBUTE: &str = "_runs";
 /// The longest timeout, in seconds: what a `Duration` holds, well past any wait.
 const MAX_TIMEOUT: f64 = 1e12;
 
+/// How often a thread waiting on a call checks for signals.
+const SIGNAL_CHECK_PERIOD: Duration = Duration::from_millis(50);
+
 /// A calibration session: the device state, and the clusters it opened.
 #[pyclass(frozen, module = "rfqontrol_tuner._native")]
 pub(crate) struct Session {
+    // A `Mutex` lets one call at a time use the session, whichever thread makes it; `None` once closed.
     session: Mutex<Option<RustSession>>,
     stopper: Stopper,
     /// The thread in a call on the session, so that a call it makes again, from a progress callback, is
@@ -68,13 +74,17 @@ impl Session {
         timeout: Option<f64>,
         depends_on: Option<BTreeMap<String, Vec<String>>>,
     ) -> PyResult<Self> {
+        let nodes = match node_config {
+            Some(config) => config.get().inner.clone(),
+            None => RustNodeConfig::default(),
+        };
         let config = SessionConfig {
             qubits,
             couplers,
             spi: spi_config.map(|config| config.get().inner.clone()),
             spi_port,
             device: device_config.get().inner.clone(),
-            nodes: (node_config.map(|config| config.get().inner.clone())).unwrap_or_default(),
+            nodes,
             hardware: get_hardware_config(hardware_config)?,
             clusters,
             start: start.map(|state| state.get().inner.clone()),
@@ -94,9 +104,11 @@ impl Session {
 
     /// `(fits, dataset)` of one node's run.
     fn run_node(&self, py: Python<'_>, node: &str) -> PyResult<Py<PyAny>> {
-        let (run, interrupted) = run_interruptibly(py, &self.stopper, || {
-            self.with_session(|session| session.run_node(node))
-        });
+        let (run, interrupted) =
+            run_interruptibly(py, &self.stopper, || -> Result<NodeRun, Error> {
+                let mut held = self.hold()?;
+                held.get_session()?.run_node(node)
+            });
         if let Some(interrupted) = interrupted {
             return Err(interrupted);
         }
@@ -114,9 +126,7 @@ impl Session {
         target: &str,
         on_progress: Option<Py<PyAny>>,
     ) -> PyResult<Py<PyAny>> {
-        self.run_with_progress(py, on_progress, |session, report| {
-            session.tune_with(target, report)
-        })
+        self.run_with_progress(py, Tuning::Target(target.to_owned()), on_progress)
     }
 
     /// As `tune`, of `nodes` in the order given, each for every qubit or coupler, whatever they depend on.
@@ -127,10 +137,7 @@ impl Session {
         nodes: Vec<String>,
         on_progress: Option<Py<PyAny>>,
     ) -> PyResult<Py<PyAny>> {
-        let nodes: Vec<&str> = nodes.iter().map(String::as_str).collect();
-        self.run_with_progress(py, on_progress, |session, report| {
-            session.run_nodes_with(&nodes, report)
-        })
+        self.run_with_progress(py, Tuning::Nodes(nodes), on_progress)
     }
 
     /// Asks a tune to stop before its next node, and a coupler node before its next current. It may be
@@ -141,27 +148,32 @@ impl Session {
 
     /// The device state.
     fn get_device_state(&self, py: Python<'_>) -> PyResult<DeviceState> {
-        py.detach(|| self.with_session(|session| Ok(session.get_state().clone())))
-            .map(|inner| DeviceState { inner })
-            .map_err(|error| to_py_err(&error))
+        let state: Result<_, Error> = py.detach(|| {
+            let mut held = self.hold()?;
+            Ok(held.get_session()?.get_state().clone())
+        });
+        let inner = state.map_err(|error| to_py_err(&error))?;
+        Ok(DeviceState { inner })
     }
 
     /// The device file of the device as calibrated, as OpenPulse.
     fn get_device_file(&self, py: Python<'_>) -> PyResult<String> {
-        py.detach(|| self.with_session(|session| session.get_device_file()))
-            .map_err(|error| to_py_err(&error))
+        let file = py.detach(|| -> Result<String, Error> {
+            let mut held = self.hold()?;
+            held.get_session()?.get_device_file()
+        });
+        file.map_err(|error| to_py_err(&error))
     }
 
     /// Closes the session and its connections, once a call in hand returns. A closed session refuses
     /// every call.
     fn close(&self, py: Python<'_>) -> PyResult<()> {
-        py.detach(|| {
-            self.with_slot(|slot| {
-                *slot = None;
-                Ok(())
-            })
-        })
-        .map_err(|error| to_py_err(&error))
+        let closed = py.detach(|| -> Result<(), Error> {
+            let mut held = self.hold()?;
+            *held.slot = None;
+            Ok(())
+        });
+        closed.map_err(|error| to_py_err(&error))
     }
 }
 
@@ -184,6 +196,7 @@ fn get_hardware_config(value: &Bound<'_, PyAny>) -> PyResult<RustHardwareConfig>
     RustHardwareConfig::from_json(&json).map_err(|error| get_invalid_input_err(error.to_string()))
 }
 
+/// The timeout of a session, the default if none is given.
 fn get_timeout(seconds: Option<f64>) -> PyResult<Duration> {
     let Some(seconds) = seconds else {
         return Ok(SessionConfig::DEFAULT_TIMEOUT);
@@ -196,118 +209,10 @@ fn get_timeout(seconds: Option<f64>) -> PyResult<Duration> {
     Ok(Duration::from_secs_f64(seconds))
 }
 
-impl Session {
-    /// Runs `start` with a progress callback that tells `on_progress`, and gives the runs it reported, or
-    /// the error with the runs of the nodes that ended before it.
-    fn run_with_progress(
-        &self,
-        py: Python<'_>,
-        on_progress: Option<Py<PyAny>>,
-        start: impl FnOnce(
-            &mut RustSession,
-            &mut dyn FnMut(Progress<'_>),
-        ) -> Result<Vec<(String, NodeRun)>, Error>
-        + Send,
-    ) -> PyResult<Py<PyAny>> {
-        let mut raised: Option<PyErr> = None;
-        let mut runs: Vec<(String, NodeRun)> = Vec::new();
-        let (result, interrupted) = run_interruptibly(py, &self.stopper, || {
-            self.with_session(|session| {
-                start(session, &mut |progress| {
-                    if let Progress::Finished { node, run } = &progress {
-                        runs.push((node.to_string(), (*run).clone()));
-                    }
-                    let Some(on_progress) = &on_progress else {
-                        return;
-                    };
-                    if raised.is_some() {
-                        return;
-                    }
-                    let result = Python::attach(|py| {
-                        let event = match progress {
-                            Progress::Started { node, elements } => {
-                                (get_event(py, true)?, node, elements.to_vec())
-                                    .into_pyobject(py)?
-                                    .into_any()
-                            }
-                            Progress::Finished { node, run } => {
-                                let (fits, dataset) = to_py_parts(py, run)?;
-                                (get_event(py, false)?, node, fits, dataset)
-                                    .into_pyobject(py)?
-                                    .into_any()
-                            }
-                        };
-                        on_progress.call1(py, (event,)).map(drop)
-                    });
-                    if let Err(error) = result {
-                        raised = Some(error);
-                        self.stopper.stop();
-                    }
-                })
-            })
-        });
-        let error = match (interrupted, raised, result) {
-            (None, None, Ok(_)) => return to_py_runs(py, &runs),
-            (Some(error), _, _) | (None, Some(error), _) => error,
-            (None, None, Err(error)) => to_py_err(&error),
-        };
-        // An exception that takes no attribute is raised without the runs.
-        let _ = error
-            .value(py)
-            .setattr(RUNS_ATTRIBUTE, to_py_runs(py, &runs)?);
-        Err(error)
-    }
-
-    fn with_session<T>(
-        &self,
-        action: impl FnOnce(&mut RustSession) -> Result<T, Error>,
-    ) -> Result<T, Error> {
-        self.with_slot(|slot| match slot {
-            Some(session) => action(session),
-            None => Err(Error::invalid_input("the session is closed")),
-        })
-    }
-
-    /// The session, for one call at a time: a call from another thread waits, and one from the thread in
-    /// a call, as from a progress callback, is refused.
-    fn with_slot<T>(
-        &self,
-        action: impl FnOnce(&mut Option<RustSession>) -> Result<T, Error>,
-    ) -> Result<T, Error> {
-        let thread = thread::current().id();
-        if *lock(&self.holder) == Some(thread) {
-            return Err(Error::invalid_input(
-                "the session is in a call on this thread, such as a tune whose progress called back: \
-                 call it after the call returns",
-            ));
-        }
-        let mut session = lock(&self.session);
-        let _held = Held::new(&self.holder, thread);
-        action(&mut session)
-    }
-}
-
-/// The thread in a call, cleared when the call ends however it ends.
-struct Held<'a> {
-    holder: &'a Mutex<Option<ThreadId>>,
-}
-
-impl<'a> Held<'a> {
-    fn new(holder: &'a Mutex<Option<ThreadId>>, thread: ThreadId) -> Self {
-        *lock(holder) = Some(thread);
-        Self { holder }
-    }
-}
-
-impl Drop for Held<'_> {
-    fn drop(&mut self) {
-        *lock(self.holder) = None;
-    }
-}
-
 /// Runs `action` on a thread of its own while this one waits for it with the GIL released, checking for
 /// signals: an interrupt stops the session, before its next node or a coupler's next current, and is given
 /// back with what `action` gave once it returns.
+// `T: Send` and `+ Send`: the action and what it gives move between the two threads.
 fn run_interruptibly<T: Send>(
     py: Python<'_>,
     stopper: &Stopper,
@@ -338,9 +243,154 @@ fn run_interruptibly<T: Send>(
     }
 }
 
-/// How often a thread waiting on a call checks for signals.
-const SIGNAL_CHECK_PERIOD: Duration = Duration::from_millis(50);
+impl Session {
+    /// Runs a tune, telling `on_progress` of each node, and gives each node's run, or the error with
+    /// the runs of the nodes that ended before it.
+    fn run_with_progress(
+        &self,
+        py: Python<'_>,
+        tuning: Tuning,
+        on_progress: Option<Py<PyAny>>,
+    ) -> PyResult<Py<PyAny>> {
+        let mut report = ProgressReport {
+            on_progress,
+            runs: Vec::new(),
+            raised: None,
+        };
+        let (result, interrupted) =
+            run_interruptibly(py, &self.stopper, || self.run_tuning(&tuning, &mut report));
+        report.finish(py, result, interrupted)
+    }
 
+    /// Takes the session for one call: a call from another thread waits, and one from the thread in
+    /// a call, as from a progress callback, is refused. The `'_` ties what is given to this session,
+    /// which it borrows.
+    fn hold(&self) -> Result<HeldSession<'_>, Error> {
+        let thread = thread::current().id();
+        if *lock(&self.holder) == Some(thread) {
+            return Err(Error::invalid_input(
+                "the session is in a call on this thread, such as a tune whose progress called back: \
+                 call it after the call returns",
+            ));
+        }
+        let slot = lock(&self.session);
+        *lock(&self.holder) = Some(thread);
+        Ok(HeldSession {
+            slot,
+            holder: &self.holder,
+        })
+    }
+
+    /// Runs what `tuning` names on the session, keeping each node's progress in `report`.
+    fn run_tuning(
+        &self,
+        tuning: &Tuning,
+        report: &mut ProgressReport,
+    ) -> Result<Vec<(String, NodeRun)>, Error> {
+        let mut held = self.hold()?;
+        let session = held.get_session()?;
+        let record = |progress: Progress<'_>| report.record(progress, &self.stopper);
+        match tuning {
+            Tuning::Target(target) => session.tune_with(target, record),
+            Tuning::Nodes(nodes) => {
+                let nodes: Vec<&str> = nodes.iter().map(String::as_str).collect();
+                session.run_nodes_with(&nodes, record)
+            }
+        }
+    }
+}
+
+/// What a tune runs.
+enum Tuning {
+    /// A node and the nodes it depends on.
+    Target(String),
+    /// The nodes given, in their order.
+    Nodes(Vec<String>),
+}
+
+/// What the progress of a tune leaves behind: the runs it reported, and what `on_progress` raised.
+struct ProgressReport {
+    on_progress: Option<Py<PyAny>>,
+    runs: Vec<(String, NodeRun)>,
+    raised: Option<PyErr>,
+}
+
+impl ProgressReport {
+    /// Keeps the run of a node that ended, and tells `on_progress`. An exception it raises stops the
+    /// tune, and it is not called again.
+    fn record(&mut self, progress: Progress<'_>, stopper: &Stopper) {
+        if let Progress::Finished { node, run } = &progress {
+            self.runs.push((node.to_string(), (*run).clone()));
+        }
+        let Some(on_progress) = &self.on_progress else {
+            return;
+        };
+        if self.raised.is_some() {
+            return;
+        }
+        if let Err(error) = call_on_progress(on_progress, progress) {
+            self.raised = Some(error);
+            stopper.stop();
+        }
+    }
+
+    /// The runs of a tune that succeeded, or else the exception to raise, which holds the runs. An
+    /// interrupt comes before what `on_progress` raised, and that before the tune's own error.
+    fn finish(
+        self,
+        py: Python<'_>,
+        result: Result<Vec<(String, NodeRun)>, Error>,
+        interrupted: Option<PyErr>,
+    ) -> PyResult<Py<PyAny>> {
+        let error = match (interrupted, self.raised, result) {
+            (None, None, Ok(_)) => return to_py_runs(py, &self.runs),
+            (Some(error), _, _) | (None, Some(error), _) => error,
+            (None, None, Err(error)) => to_py_err(&error),
+        };
+        // An exception that takes no attribute is raised without the runs.
+        let _ = error
+            .value(py)
+            .setattr(RUNS_ATTRIBUTE, to_py_runs(py, &self.runs)?);
+        Err(error)
+    }
+}
+
+/// The session, held for one call. Dropping it lets the next call in.
+// `'a` is how long the `Session` it was taken from is borrowed: this cannot outlive it.
+struct HeldSession<'a> {
+    // The guard of the `Mutex`: the lock is let go of when this is dropped, as at the end of a `with`.
+    slot: MutexGuard<'a, Option<RustSession>>,
+    holder: &'a Mutex<Option<ThreadId>>,
+}
+
+impl HeldSession<'_> {
+    /// The session, refused once it is closed.
+    fn get_session(&mut self) -> Result<&mut RustSession, Error> {
+        match self.slot.as_mut() {
+            Some(session) => Ok(session),
+            None => Err(Error::invalid_input("the session is closed")),
+        }
+    }
+}
+
+// `Drop` runs however the call ends, and before the lock in `slot` is let go of.
+impl Drop for HeldSession<'_> {
+    /// Forgets the thread in the call.
+    fn drop(&mut self) {
+        *lock(self.holder) = None;
+    }
+}
+
+/// Calls `on_progress` with the start or the end of a node.
+fn call_on_progress(on_progress: &Py<PyAny>, progress: Progress<'_>) -> PyResult<()> {
+    Python::attach(|py| {
+        let event = to_py_event(py, progress)?;
+        on_progress.call1(py, (event,))?;
+        Ok(())
+    })
+}
+
+/// Locks a mutex, even one that a thread panicked while holding.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

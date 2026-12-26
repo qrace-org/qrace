@@ -21,7 +21,6 @@ from collections.abc import Callable
 
 import numpy as np
 import pytest
-from conftest import CHIP, read
 from rfqontrol_tuner import (
     DeviceConfig,
     DeviceState,
@@ -34,6 +33,7 @@ from rfqontrol_tuner import (
     Status,
     TunerError,
 )
+from utils.files import CHIP, read
 
 
 def test_a_qubit_is_tuned_and_each_node_is_told_as_it_starts_and_ends(

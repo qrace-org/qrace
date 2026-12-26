@@ -27,25 +27,21 @@ from rfqontrol.twin import Chip, Twin, Wiring
 from rfqontrol_tuner import DeviceConfig, Event, NodeConfig, Progress, Session
 
 CHIP = Path(__file__).resolve().parents[3] / "crates/tuner/tests/chips/two_transmons"
+QUBIT = "q06"
+TARGET = "ramsey_correction"
 CLUSTER = "cluster0"
 
 
-def report(event: Progress) -> None:
-    if event.event is Event.STARTED:
-        print(f"{event.node}: {', '.join(event.elements)}")
-        return
-    for element, fits in event.run.fits.items():
-        found = ", ".join(f"{name} = {fit.value:.6g}" for name, fit in fits.items())
-        print(f"  {element}: {found}")
-    for element, failure in event.run.failures.items():
-        print(f"  {element}: not calibrated, {failure}")
-
-
 def main() -> None:
+    """Tunes the qubit the command line names, or the default one."""
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else CHIP
-    qubit = sys.argv[2] if len(sys.argv) > 2 else "q06"
-    target = sys.argv[3] if len(sys.argv) > 3 else "ramsey_correction"
+    qubit = sys.argv[2] if len(sys.argv) > 2 else QUBIT
+    target = sys.argv[3] if len(sys.argv) > 3 else TARGET
+    tune_on_twin(folder, qubit, target)
 
+
+def tune_on_twin(folder: Path, qubit: str, target: str) -> None:
+    """Tunes a qubit of the chip in `folder` on a twin of it, and prints what was found."""
     chip = Chip.from_file(folder / "chip.toml")
     wiring = Wiring.from_file(folder / "wiring.toml")
     with (
@@ -61,6 +57,18 @@ def main() -> None:
         session.tune(target, report)
         print(session.device_state.to_json())
         print(session.device_file)
+
+
+def report(event: Progress) -> None:
+    """Prints a node as it starts, and what it found as it ends."""
+    if event.event is Event.STARTED:
+        print(f"{event.node}: {', '.join(event.elements)}")
+        return
+    for element, fits in event.run.fits.items():
+        found = ", ".join(f"{name} = {fit.value:.6g}" for name, fit in fits.items())
+        print(f"  {element}: {found}")
+    for element, failure in event.run.failures.items():
+        print(f"  {element}: not calibrated, {failure}")
 
 
 if __name__ == "__main__":

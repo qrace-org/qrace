@@ -68,6 +68,7 @@ class Session:
     """A calibration session: the device state, and the clusters it opened. Open one with `open`."""
 
     def __init__(self, native: _native.Session) -> None:
+        """Wraps a session of the native module, as `open` does."""
         self._native = native
 
     @classmethod
@@ -134,9 +135,7 @@ class Session:
         and is raised here. The exception a tune raises has `runs`, those of the nodes that ended
         before it.
         """
-        runs = self._run_with_progress(
-            lambda report: self._native.tune(target, report), on_progress
-        )
+        runs = self._run_with_progress(self._native.tune, target, on_progress)
         return _to_runs(runs)
 
     def run_nodes(
@@ -148,34 +147,8 @@ class Session:
         it, nor a coupler whose qubit fails one. Gives each node's run, in the order they ran, a node
         named twice twice. `on_progress`, an exception it raises and an interrupt are as `tune`'s.
         """
-        runs = self._run_with_progress(
-            lambda report: self._native.run_nodes(nodes, report), on_progress
-        )
+        runs = self._run_with_progress(self._native.run_nodes, nodes, on_progress)
         return [_to_run(node, fits, dataset) for node, fits, dataset in runs]
-
-    def _run_with_progress(
-        self,
-        start: Callable[[Callable[[tuple[Any, ...]], None] | None], list[tuple[str, Any, Any]]],
-        on_progress: Callable[[Progress], None] | None,
-    ) -> list[tuple[str, Any, Any]]:
-        def report(event: tuple[Any, ...]) -> None:
-            assert on_progress is not None
-            if event[0] is Event.STARTED:
-                _, node, elements = event
-                on_progress(Progress(Event.STARTED, node, tuple(elements)))
-            else:
-                _, node, fits, dataset = event
-                run = _to_run(node, fits, dataset)
-                on_progress(Progress(Event.FINISHED, node, tuple(fits), run))
-
-        try:
-            return start(report if on_progress else None)
-        except BaseException as error:
-            raw = getattr(error, "_runs", None)
-            if raw is not None:
-                del error._runs
-                error.runs = _to_runs(raw)
-            raise
 
     def stop(self) -> None:
         """Ends a tune before its next node, and a coupler node before its next current.
@@ -201,10 +174,35 @@ class Session:
         self._native.close()
 
     def __enter__(self) -> Self:
+        """Gives the session itself, for a `with` block."""
         return self
 
     def __exit__(self, *_arguments: object) -> None:
+        """Closes the session as its `with` block ends."""
         self.close()
+
+    def _run_with_progress(
+        self,
+        start: Callable[..., list[tuple[str, Any, Any]]],
+        wanted: str | Sequence[str],
+        on_progress: Callable[[Progress], None] | None,
+    ) -> list[tuple[str, Any, Any]]:
+        """Calls `start`, the native `tune` or `run_nodes`, with what is wanted of it.
+
+        Tells `on_progress` of each node, and gives the runs as the native module does. An
+        exception raised on the way gets `runs`, those of the nodes that ended before it.
+        """
+
+        def report(event: tuple[Any, ...]) -> None:
+            """Tells `on_progress` of an event of the native module."""
+            assert on_progress is not None
+            on_progress(_to_progress(event))
+
+        try:
+            return start(wanted, report if on_progress else None)
+        except BaseException as error:
+            _set_runs(error)
+            raise
 
 
 def analyse(node: str, dataset_path: str | os.PathLike[str], element: str) -> dict[str, Fit]:
@@ -212,11 +210,8 @@ def analyse(node: str, dataset_path: str | os.PathLike[str], element: str) -> di
     return _to_fits(_native.analyse(node, dataset_path, element))
 
 
-def _to_fits(fits: dict[str, tuple[float, float | None]]) -> dict[str, Fit]:
-    return {name: Fit(value, error) for name, (value, error) in fits.items()}
-
-
 def _to_run(node: str, fits: dict[str, tuple[Any, ...]], dataset: Any) -> NodeRun:
+    """The run of a node, from what the native module gives of it."""
     calibrated = {}
     failures = {}
     for element, result in fits.items():
@@ -228,11 +223,36 @@ def _to_run(node: str, fits: dict[str, tuple[Any, ...]], dataset: Any) -> NodeRu
     return NodeRun(node, to_dataset(dataset), calibrated, failures)
 
 
+def _to_fits(fits: dict[str, tuple[float, float | None]]) -> dict[str, Fit]:
+    """The fits of an element, by name."""
+    return {name: Fit(value, error) for name, (value, error) in fits.items()}
+
+
 def _get_error(kind: ErrorKind, message: str) -> TunerError:
+    """A `TunerError` of a kind, to hold as why an element is not calibrated."""
     error = TunerError(message)
     error.kind = kind
     return error
 
 
 def _to_runs(runs: list[tuple[str, Any, Any]]) -> dict[str, NodeRun]:
+    """Each node's run, by the node's name."""
     return {node: _to_run(node, fits, dataset) for node, fits, dataset in runs}
+
+
+def _set_runs(error: BaseException) -> None:
+    """Gives an exception of a tune its `runs`, in place of what the native module put on it."""
+    native_runs = getattr(error, "_runs", None)
+    if native_runs is not None:
+        del error._runs
+        error.runs = _to_runs(native_runs)
+
+
+def _to_progress(event: tuple[Any, ...]) -> Progress:
+    """The `Progress` of a node starting or ending, from an event of the native module."""
+    if event[0] is Event.STARTED:
+        _, node, elements = event
+        return Progress(Event.STARTED, node, tuple(elements))
+    _, node, fits, dataset = event
+    run = _to_run(node, fits, dataset)
+    return Progress(Event.FINISHED, node, tuple(fits), run)
