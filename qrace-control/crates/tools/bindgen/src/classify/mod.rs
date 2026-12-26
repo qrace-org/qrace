@@ -96,13 +96,21 @@ fn check_settings_name_what_exists(source: &Source, settings: &Settings) -> Resu
         }
     }
     for name in settings.arrays.keys() {
-        let is_function = source.functions.iter().any(|item| item.name == *name);
-        let is_struct = source.structs.iter().any(|item| item.name == *name);
-        if !is_function && !is_struct {
-            return Err(Error::new(format!(
-                "bindings.toml: [arrays.{name}] names no function or struct"
-            )));
-        }
+        check_names_function_or_struct(source, "arrays", name)?;
+    }
+    for name in settings.values.keys() {
+        check_names_function_or_struct(source, "values", name)?;
+    }
+    Ok(())
+}
+
+fn check_names_function_or_struct(source: &Source, table: &str, name: &str) -> Result<()> {
+    let is_function = source.functions.iter().any(|item| item.name == name);
+    let is_struct = source.structs.iter().any(|item| item.name == name);
+    if !is_function && !is_struct {
+        return Err(Error::new(format!(
+            "bindings.toml: `{name}` under [{table}] names no function or struct"
+        )));
     }
     Ok(())
 }

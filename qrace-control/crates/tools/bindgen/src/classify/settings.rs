@@ -35,6 +35,20 @@ pub struct Settings {
     /// length, where its name is not the array's own with `_count` or `_length`.
     #[serde(default)]
     pub arrays: BTreeMap<String, BTreeMap<String, String>>,
+    /// By function or struct: the parameters or fields that are one value each, though one
+    /// is a pointer and one beside it is named as a length.
+    #[serde(default)]
+    pub values: BTreeMap<String, Vec<String>>,
+}
+
+impl Settings {
+    /// The members of a function or a struct that are stated to be one value each.
+    pub fn get_stated_values(&self, owner: &str) -> &[String] {
+        match self.values.get(owner) {
+            Some(names) => names,
+            None => &[],
+        }
+    }
 }
 
 /// Reads the settings, or none if the file does not exist: an ABI may need none.

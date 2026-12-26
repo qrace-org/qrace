@@ -84,6 +84,7 @@ fn classify_function(
     let classified = classify_members(
         &function.parameters,
         stated_lengths,
+        settings.get_stated_values(&function.name),
         types,
         Place::Parameters,
     )?;

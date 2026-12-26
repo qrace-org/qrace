@@ -51,7 +51,14 @@ pub fn classify_structs(
 
 fn classify_struct(item: &SourceStruct, types: &Types, settings: &Settings) -> Result<Struct> {
     let stated_lengths = settings.arrays.get(&item.name);
-    let classified = classify_members(&item.fields, stated_lengths, types, Place::Fields)?;
+    let stated_values = settings.get_stated_values(&item.name);
+    let classified = classify_members(
+        &item.fields,
+        stated_lengths,
+        stated_values,
+        types,
+        Place::Fields,
+    )?;
     let mut fields = Vec::new();
     for (member, (value, pass)) in item.fields.iter().zip(classified) {
         fields.push(Field {

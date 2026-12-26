@@ -26,9 +26,13 @@ use crate::source::{CType, Member};
 
 /// What the name of a length ends with, after the name of its array or of one of its values.
 const LENGTH_ENDINGS: [&str; 2] = ["_count", "_length"];
-/// The names a length has when it is the only one.
-const BARE_LENGTH_NAMES: [&str; 2] = ["count", "length"];
 const LENGTH_TYPE: &str = "usize";
+/// How an integer that counts something is named: by one of these words alone, or with one of
+/// them at its end or its start.
+const COUNT_NAMES: [&str; 6] = ["count", "length", "len", "size", "num", "n"];
+const COUNT_ENDINGS: [&str; 4] = ["_count", "_length", "_len", "_size"];
+const COUNT_STARTS: [&str; 2] = ["num_", "n_"];
+const INTEGER_NAMES: [&str; 7] = ["u8", "u16", "u32", "i32", "i64", "u64", "usize"];
 
 /// Whether the members are the parameters of a function, which also take handles and give
 /// results, or the fields of a struct, which also hold arrays in place.
@@ -38,16 +42,20 @@ pub enum Place {
     Fields,
 }
 
-/// Classifies the members, in their order. `stated_lengths` is what `bindings.toml` says of
-/// them: the length of each array whose name does not give it away.
+/// Classifies the members, in their order. What `bindings.toml` says of them is
+/// `stated_lengths`, the length of each array whose name does not give it away, and
+/// `stated_values`, the members that are one value each though they read as an array or as
+/// its length.
 ///
 /// An error starts with the name of the member it is about.
 pub fn classify_members(
     members: &[Member],
     stated_lengths: Option<&BTreeMap<String, String>>,
+    stated_values: &[String],
     types: &Types,
     place: Place,
 ) -> Result<Vec<(ValueType, Pass)>> {
+    check_stated_values_exist(members, stated_values)?;
     let lengths = find_lengths(members, stated_lengths, types)?;
     let mut classified = Vec::new();
     for member in members {
@@ -55,8 +63,20 @@ pub fn classify_members(
             .map_err(|error| Error::new(format!("`{}`: {}", member.name, error.message)))?;
         classified.push((value, pass));
     }
-    check_every_length_counts_an_array(members, &lengths)?;
+    check_no_array_is_taken_for_a_value(members, &classified, &lengths, stated_values)?;
+    check_no_bytes_are_taken_for_a_value(members, &classified, stated_values)?;
     Ok(classified)
+}
+
+fn check_stated_values_exist(members: &[Member], stated_values: &[String]) -> Result<()> {
+    for name in stated_values {
+        if find_member(members, name).is_none() {
+            return Err(Error::new(format!(
+                "`{name}`: bindings.toml lists it under [values], and there is no `{name}`"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// The length of each array, by the array's name: the one stated, else the one its name
@@ -317,26 +337,87 @@ fn classify_handle(name: &str, place: Place) -> Result<(ValueType, Pass)> {
     Ok((ValueType::Handle(name.to_owned()), Pass::Value))
 }
 
-/// A `size_t` named as a length that no array names is an array the generator took for
-/// something else: better to stop than to write a wrapper that passes one value for many.
-fn check_every_length_counts_an_array(
+/// An array and its length, under names the generator does not know, are read as a value
+/// that may be left out, or a result, and a number beside it. A wrapper would then pass one
+/// value where the library reads many: better to stop, until `bindings.toml` says which it is.
+fn check_no_array_is_taken_for_a_value(
     members: &[Member],
+    classified: &[(ValueType, Pass)],
     lengths: &BTreeMap<String, String>,
+    stated_values: &[String],
 ) -> Result<()> {
-    for member in members {
-        let is_size = matches!(&member.ctype, CType::Named(name) if name == LENGTH_TYPE);
-        let is_named_as_length = BARE_LENGTH_NAMES.contains(&member.name.as_str())
-            || LENGTH_ENDINGS
-                .iter()
-                .any(|ending| member.name.ends_with(ending));
-        let is_used = lengths.values().any(|name| *name == member.name);
-        if is_size && is_named_as_length && !is_used {
+    let mut count = None;
+    let mut pointer = None;
+    for (member, (value, pass)) in members.iter().zip(classified) {
+        if stated_values.contains(&member.name) {
+            continue;
+        }
+        let is_length = lengths.values().any(|name| *name == member.name);
+        if reads_as_count(member) && !is_length {
+            count = count.or(Some(&member.name));
+        } else if is_one_pointed_value(value, pass) {
+            pointer = pointer.or(Some(&member.name));
+        }
+    }
+    let (Some(count), Some(pointer)) = (count, pointer) else {
+        return Ok(());
+    };
+    Err(Error::new(format!(
+        "`{pointer}`: it is taken for one value, and `{count}` beside it reads as the length \
+         of an array. If `{pointer}` is an array, name its length `{pointer}_count`, a \
+         `{LENGTH_TYPE}`, or state it under [arrays] in bindings.toml; if it is one value, list \
+         it under [values] there"
+    )))
+}
+
+/// A pointer to bytes that nothing counts is more often a text or a buffer than one byte
+/// that may be left out.
+fn check_no_bytes_are_taken_for_a_value(
+    members: &[Member],
+    classified: &[(ValueType, Pass)],
+    stated_values: &[String],
+) -> Result<()> {
+    for (member, (value, pass)) in members.iter().zip(classified) {
+        let is_one_byte = *value == ValueType::U8 && is_one_pointed_value(value, pass);
+        if is_one_byte && !stated_values.contains(&member.name) {
             return Err(Error::new(format!(
-                "`{}`: it reads as the length of an array, and no array is named for it: state \
-                 which arrays it counts under [arrays] in bindings.toml",
+                "`{}`: it points to bytes, and nothing says how many. A text is a pointer to \
+                 `{CHAR_NAME}`; an array has its length stated under [arrays] in bindings.toml; \
+                 one byte is listed under [values] there",
                 member.name
             )));
         }
     }
     Ok(())
+}
+
+/// Whether a member is an integer, or one the function writes, named as what counts
+/// something: `n`, `len`, `values_count`, `num_bins`.
+fn reads_as_count(member: &Member) -> bool {
+    let integer = match &member.ctype {
+        CType::Named(name) => name,
+        CType::Pointer {
+            is_const: false,
+            to,
+        } => match to.as_ref() {
+            CType::Named(name) => name,
+            _ => return false,
+        },
+        _ => return false,
+    };
+    let name = member.name.as_str();
+    let is_named_as_count = COUNT_NAMES.contains(&name)
+        || COUNT_ENDINGS.iter().any(|ending| name.ends_with(ending))
+        || COUNT_STARTS.iter().any(|start| name.starts_with(start));
+    INTEGER_NAMES.contains(&integer.as_str()) && is_named_as_count
+}
+
+/// Whether a member was classified as a pointer to one number, enum or struct: a value that
+/// may be left out, or a result. Texts and handles are pointers of other kinds.
+fn is_one_pointed_value(value: &ValueType, pass: &Pass) -> bool {
+    let is_plain = !matches!(
+        value,
+        ValueType::Text | ValueType::OwnedText | ValueType::Handle(_)
+    );
+    matches!(pass, Pass::Optional) || (*pass == Pass::Out && is_plain)
 }

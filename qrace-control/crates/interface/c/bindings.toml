@@ -46,3 +46,8 @@ RfqOutput = { shape = "dimension_count", bools = "length", integers = "length", 
 RfqScopePath = { data = "length" }
 RfqSpiModules = { modules = "count" }
 RfqWaveform = { data = "length" }
+
+# By function or struct: what is one value, though it is a pointer and what is beside it is named
+# as a length. The index of an acquisition is one number that may be left out.
+[values]
+RfqAcquisitionSpec = ["index"]

@@ -78,6 +78,9 @@ long = ["rfq_qblox_*", "rfq_compile"]
 [arrays]
 rfq_operation_stretch_delay = { names = "count", factors = "count" }
 RfqScopePath = { data = "length" }
+
+[values]
+RfqAcquisitionSpec = ["index"]
 ```
 
 | Key | States |
@@ -86,6 +89,7 @@ RfqScopePath = { data = "length" }
 | `header` | The notice every generated file starts with, as a comment: the licence. |
 | `long` | The functions that may take long, by name: those that talk to an instrument, parse or compile. A `*` stands for any run of characters. A wrapper for a language with an event loop runs these off it. |
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
+| `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer and one beside it is named as a length. `index` above is one number that may be left out, beside `num_bins`. |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
 
@@ -97,8 +101,13 @@ than write a wrapper that may be wrong:
 - A function whose name does not start with the prefix.
 - A type it does not carry: a callback, a reference, a `void *`, an `f32`, a struct returned by
   value, a pointer to a pointer that is none of the above.
-- A `size_t` named `count`, `length`, `…_count` or `…_length` that no array names. Without this, an
-  array whose length it did not find would be passed as one value that may be left out.
+- A pointer it would take for one value, beside an integer that counts no array and is named as
+  if it did: `n`, `len`, `size`, `num`, `count`, `length`, or a name that ends in `_len`, `_size`,
+  `_count` or `_length`, or starts with `num_` or `n_`. Without this, an array whose length it did
+  not find would be passed as one value. `arrays` states the length, or `values` that it is one
+  value.
+- A pointer to `uint8_t` that nothing counts, which is a text or a buffer more often than one
+  byte, until `values` lists it.
 - An array of texts, or an array the function gives, with no length.
 - A result with a parameter that is not a result after it.
 - A handle nothing frees, or two functions that could.
@@ -106,6 +115,10 @@ than write a wrapper that may be wrong:
 - Functions that return two different enums.
 
 The fix is a name that follows the convention, or an entry in `bindings.toml`.
+
+No name tells an array from one value for certain. When an ABI is first read, or a function is
+added to it, read each `optional` and each `out` of a number or a struct in the new `abi.json`,
+and see that the function does take, or write, one value there.
 
 ## `abi.json`
 

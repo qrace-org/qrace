@@ -203,18 +203,103 @@ fn a_length_no_array_names_is_refused_until_the_settings_state_its_arrays() {
 }
 
 #[test]
-fn a_length_that_counts_no_array_is_refused_rather_than_passed_as_a_number() {
+fn a_pointer_beside_what_reads_as_a_length_is_refused_rather_than_taken_for_one_value() {
+    let functions = [
+        "fn abc_sum(values: *const f64, n: usize, total: *mut f64)",
+        "fn abc_sum(values: *const f64, values_count: u32)",
+        "fn abc_sum(len: usize, values: *mut f64)",
+        "fn abc_sum(values: *const AbcStatus, num_values: i64)",
+    ];
+    for function in functions {
+        let text =
+            format!("#[unsafe(no_mangle)] pub unsafe extern \"C\" {function} -> AbcStatus {{}}");
+        let message = get_message(classify_text(&text, ""));
+        assert!(
+            message.starts_with("src/lib.rs: abc_sum: `values`: it is taken for one value, and `"),
+            "{function}: {message}"
+        );
+    }
+}
+
+#[test]
+fn a_field_beside_what_reads_as_a_length_is_refused_too() {
     let message = get_message(classify_text(
         r#"
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn abc_add(values: *const f64, count: usize) -> AbcStatus { todo!() }
+        #[repr(C)]
+        pub struct AbcBuffer { pub data: *const f64, pub size: usize }
         "#,
         "",
     ));
 
     assert!(
-        message.starts_with("src/lib.rs: abc_add: `count`: it reads as the length of an array"),
+        message.starts_with("AbcBuffer: `data`: it is taken for one value, and `size` beside it"),
         "{message}"
+    );
+}
+
+#[test]
+fn the_settings_state_what_is_one_value_though_it_reads_as_an_array_or_its_length() {
+    let text = r#"
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_bin(width: *const f64, num_bins: u32, mean: *mut f64) -> AbcStatus {}
+    "#;
+
+    let by_pointers = classify_text(text, r#"values.abc_bin = ["width", "mean"]"#).unwrap();
+    let by_number = classify_text(text, r#"values.abc_bin = ["num_bins"]"#).unwrap();
+
+    assert_eq!(by_pointers, by_number);
+    assert_eq!(
+        get_passes(get_function(&by_number, "abc_bin")),
+        [
+            (ValueType::F64, Pass::Optional),
+            (ValueType::U32, Pass::Value),
+            (ValueType::F64, Pass::Out),
+        ]
+    );
+    let message = get_message(classify_text(text, r#"values.abc_bin = ["widths"]"#));
+    assert!(
+        message.contains("`widths`: bindings.toml lists it under [values]"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_number_named_as_a_length_with_no_pointer_beside_it_is_a_number() {
+    let abi = classify_text(
+        r#"
+        #[unsafe(no_mangle)]
+        pub extern "C" fn abc_resize(size: usize, num_bins: u32) -> AbcStatus { todo!() }
+        "#,
+        "",
+    )
+    .unwrap();
+
+    assert_eq!(
+        get_passes(get_function(&abi, "abc_resize")),
+        [
+            (ValueType::Usize, Pass::Value),
+            (ValueType::U32, Pass::Value)
+        ]
+    );
+}
+
+#[test]
+fn a_pointer_to_bytes_that_nothing_counts_is_refused_until_the_settings_say_it_is_one() {
+    let text = r#"
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_greet(name: *const u8) -> AbcStatus { todo!() }
+    "#;
+
+    let message = get_message(classify_text(text, ""));
+    assert!(
+        message.starts_with("src/lib.rs: abc_greet: `name`: it points to bytes"),
+        "{message}"
+    );
+
+    let abi = classify_text(text, r#"values.abc_greet = ["name"]"#).unwrap();
+    assert_eq!(
+        get_passes(get_function(&abi, "abc_greet")),
+        [(ValueType::U8, Pass::Optional)]
     );
 }
 
@@ -513,7 +598,13 @@ fn a_setting_that_names_nothing_is_refused() {
     let message = get_message(classify_text("", r#"arrays.AbcGone = { a = "b" }"#));
     assert_eq!(
         message,
-        "bindings.toml: [arrays.AbcGone] names no function or struct"
+        "bindings.toml: `AbcGone` under [arrays] names no function or struct"
+    );
+
+    let message = get_message(classify_text("", r#"values.abc_gone = ["a"]"#));
+    assert_eq!(
+        message,
+        "bindings.toml: `abc_gone` under [values] names no function or struct"
     );
 }
 
