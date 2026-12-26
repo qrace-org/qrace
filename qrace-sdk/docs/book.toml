@@ -1,0 +1,13 @@
+[book]
+title = "alqontrol"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+
+# README and CONTRIBUTING are included from the root, where they link into docs/src.
+[output.html.redirect]
+"/docs/src/design.html" = "../../design.html"
+"/docs/src/roadmap.html" = "../../roadmap.html"
+"/docs/src/rust-for-python-readers.html" = "../../rust-for-python-readers.html"

@@ -1,0 +1,168 @@
+# Design
+
+alqontrol builds quantum circuits, draws them and simulates them. What it builds is an
+[OpenQASM 3](https://openqasm.com) program, so a circuit goes to any tool that reads one. It is a Rust library
+that is to expose a C ABI, so any language that can call C can use it, and no Python runs at any point.
+
+It is for the programmer who does not work in Python. Qiskit has a C API, but one that builds and transpiles
+circuits only: it reads and writes no OpenQASM 3, draws nothing and simulates nothing.
+
+To run on hardware, a circuit goes to [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) as the
+OpenQASM 3 it is, and rfqontrol turns it into what a controller plays. alqontrol knows no instrument.
+
+What is left to build, and in what order, is in [the roadmap](./roadmap.md).
+
+## Scope
+
+The first version covers:
+
+- **Building a circuit**: registers, the gates of OpenQASM's `stdgates.inc`, `measure`, `reset`, `barrier` and
+  `delay`, parameters, and circuits made from circuits.
+- **Reading and writing OpenQASM 3**, with nothing lost on the way: `cal` and `defcal` blocks in OpenPulse are
+  kept as they are.
+- **Simulating**: every shot of a program, with what it measures mid-circuit and branches on, exactly or with
+  noise.
+- **Drawing**: a circuit, and what a run counted, as text for a terminal and as SVG for a page.
+- **Fitting a circuit to a device**: its gates, and which qubits are coupled.
+
+It leaves out:
+
+- **Running on hardware.** rfqontrol does that, and alqontrol gives it the program.
+- **Pulses.** A calibration is carried through and never simulated: the twin of rfqontrol simulates pulses on a
+  chip.
+- **Jobs on someone's cloud.** There are no providers, sessions or queues here.
+
+## How a circuit travels
+
+```
+ your language ──► alqontrol: build, draw, simulate, fit to a device
+                       │  OpenQASM 3 text (with cal and defcal)
+                       ▼
+                   rfqontrol: compile, run on a cluster or its twin ──► bits ──► alqontrol: counts, drawings
+```
+
+Inside alqontrol:
+
+```
+QuantumCircuit ◄──── OpenQASM 3 text       read and written without loss
+  │  evaluate                              (uses: the values of its parameters)
+  ▼
+instructions                               gates on numbered qubits, measurements, and what branches on them
+  │  simulate                              (uses: shots, a seed, a noise model)
+  ▼
+counts
+```
+
+Each arrow is a function that can be called on its own.
+
+## A circuit is an OpenQASM 3 program
+
+A `QuantumCircuit` holds the syntax tree of a program, the one rfqontrol's parser gives. A method that adds a
+gate adds a statement to the tree. Reading a program is parsing it, and writing one is printing the tree.
+
+- **Nothing is lost.** A program that was read is written back with every statement it had: loops, subroutines,
+  calibrations and what alqontrol does not simulate among them.
+- **There is one model.** What is drawn and simulated is what is written, so the three cannot disagree.
+- **It costs a step.** Before a circuit is simulated or drawn its program is evaluated: loops are run, gate
+  definitions and subroutines are opened, and constants are worked out.
+
+## Names
+
+Classes, methods and gates carry Qiskit's names and the order of its arguments, in the casing of each language:
+`QuantumCircuit`, `QuantumRegister`, `ClassicalRegister`, `Parameter`, `h`, `cx`, `rz(theta, qubit)`, `measure`,
+`measure_all`, `barrier`, `compose`, `inverse`, `control`, `power`, `assign_parameters`, `depth`, `count_ops`,
+`draw`, `transpile`, `get_counts`, `Statevector`, `SparsePauliOp`.
+
+Bits are ordered as in Qiskit and in OpenQASM: qubit 0 is the lowest bit of a state's number, and bit 0 is the
+rightmost character of a count's key. A circuit that flips qubit 0 of two and measures both counts `01`.
+
+A drawing looks as Qiskit's does: a wire a qubit, a double wire for the bits, and the same boxes.
+
+Where alqontrol departs:
+
+- **A circuit is a program.** It can hold what Qiskit's cannot write to OpenQASM 3, and holds nothing else.
+- **A gate is named as `stdgates.inc` names it** where Qiskit's name differs.
+- **There are no providers, jobs or primitives.** A circuit is simulated by one function, and run on hardware
+  by rfqontrol.
+
+## The simulator
+
+The simulator runs the instructions of a program on a state of its qubits, shot by shot.
+
+- **It is exact unless told otherwise.** Gates are their matrices. Noise is asked for, with a model.
+- **It runs the whole language**, a loop on what is measured among it, which a controller cannot: a controller
+  plays what its sequencers can, and a simulator has no such limit.
+- **A state is a vector of 2ⁿ complex numbers**, 16 bytes each: 28 qubits take 4 GiB. A circuit that would not
+  fit in memory is refused before it is run.
+- **Random numbers come from a seed** the caller gives, so a test counts the same each time.
+- **A circuit that measures only at its end is played once**, and every shot is drawn from the state it leaves.
+
+rfqontrol has a twin, and it is no replacement for this: it simulates pulses on a chip of transmons behind
+emulated instruments, and needs a chip, a wiring, a device configuration and a hardware configuration. A circuit
+is run on it to see what a device would give, and on alqontrol's simulator to see what the circuit is.
+
+## Crates
+
+One Cargo workspace. The folders of `crates/` say what each crate is for, and a crate is added by the prototype
+that needs it:
+
+| Folder | Crate | Does |
+|---|---|---|
+| `interface/rust` | `alqontrol` | The public Rust API |
+| `interface/c` | `alqontrol-ffi` | The C ABI and its generated header |
+| `interface/cli` | `alqontrol-cli` | The `alq` command: draw, run and format a program |
+| `circuits/circuit` | `alqontrol-circuit` | A circuit, its registers and parameters, and the methods that build it |
+| `circuits/evaluator` | `alqontrol-evaluator` | What a program comes to: its instructions on numbered qubits |
+| `circuits/algorithms` | `alqontrol-algorithms` | Ready-made circuits |
+| `simulation/simulator` | `alqontrol-simulator` | States, gates on them, noise, and counts |
+| `simulation/observables` | `alqontrol-observables` | Pauli operators and what they are expected to measure |
+| `compiler/transpiler` | `alqontrol-transpiler` | A circuit fitted to a device |
+| `drawing/diagram` | `alqontrol-diagram` | Circuits and results as text, SVG and LaTeX |
+
+The interface calls the rest. Simulation, the compiler and drawing call circuits, and not one another.
+
+From rfqontrol it uses the parser (`rfqontrol-qasm`), the matrices and decompositions of gates
+(`rfqontrol-gates`) and the error type (`rfqontrol-error`), pinned to one commit. It uses the rest of rfqontrol
+in tests and examples only.
+
+## Other languages
+
+- **A C ABI**, by rfqontrol's rules: text, numbers and handles cross the boundary, every function returns a
+  status code, the library frees what it allocates, and no panic crosses.
+- **Wrappers are generated, then finished by hand.** A generator in rfqontrol's repository reads a C ABI and
+  writes each language's low layer. A thin layer in the language's own idiom is written on top of it. A function
+  added to the C ABI then reaches every language.
+- **The languages are chosen by how widely they are used**: first JavaScript and TypeScript, Java, and C#; then
+  Python, C++, R, Go, Dart, Swift and Ruby. Kotlin and Scala use the Java package, and F# the C# one.
+
+## Behaviour as a library
+
+- **Calls block.** A long simulation is the caller's to put on a thread.
+- **A circuit is used by one thread at a time.** Simulating holds no state between calls.
+- **Errors are one type**, rfqontrol's: a kind, a message, and the line and column of what a program is refused
+  for.
+- **alqontrol never takes over its host**: the library does not exit the process, print, install signal
+  handlers, or keep global state. Only the `alq` command prints.
+
+## Testing
+
+- **A program written is a program read**: what a circuit writes parses back to the same tree.
+- **The simulator is checked two ways**: against matrices worked out apart from it for every gate, and against
+  Qiskit Aer on fixtures. Python is needed to write the fixtures only.
+- **What is written is what rfqontrol converts**: its gates give the same unitary, up to a global phase.
+- **Drawings are compared with text kept in the repository.**
+
+## What it is built from
+
+alqontrol is Apache-2.0.
+
+- **rfqontrol** (Apache-2.0): the OpenQASM 3 parser and printer, the gate maths and the error type.
+- **Qiskit** (Apache-2.0): its names and the look of its drawings. No code is derived from it.
+
+## Risks
+
+- **Size**: Qiskit is the work of many people over many years. The prototypes take its most used parts first.
+- **Two evaluators**: rfqontrol converts a program to a schedule, and alqontrol evaluates it to instructions.
+  They can come to differ on what a program means. Tests run both on the same programs.
+- **Speed**: a simulator written to be read is slower than one written to be fast. Its inner loops are the one
+  place where speed comes first.

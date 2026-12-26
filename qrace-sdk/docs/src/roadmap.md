@@ -1,0 +1,80 @@
+# Roadmap
+
+What is left to do. Development is a series of prototypes, each more capable than the last. A prototype is
+working software: it runs end to end, has automated tests, is shown working, and is reviewed before the next.
+
+The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
+prototypes grow into is in [the design](./design.md).
+
+## Prototype 1: a Bell pair in Rust and the terminal
+
+- A `QuantumCircuit` with registers, the gates of `stdgates.inc`, `measure`, `reset` and `barrier`, read from
+  and written as OpenQASM 3.
+- A program evaluated to instructions: its gates, constants, loops and gate definitions.
+- A state-vector simulator that counts what the shots of a circuit measure, from a seed.
+- A circuit drawn as text.
+- The `alq` command: `alq draw`, `alq run` and `alq fmt` on a file.
+
+## Prototype 2: the whole language
+
+- Measurements in the middle of a circuit, and `if`, `while` and `switch` on what is measured.
+- Subroutines, and the `input`s of a program as the parameters of a circuit.
+- OpenQASM 2 read.
+- `cal` and `defcal` carried through, and a gate that only a `defcal` defines refused by the simulator in words
+  that say so.
+- Pauli operators, and what a state is expected to measure of one.
+- Noise: bit flips, depolarising, relaxation and readout errors.
+- Circuits and histograms of counts as SVG.
+
+## Prototype 3: JavaScript, C# and Java
+
+- The C ABI and its header.
+- The generator of wrappers, in rfqontrol's repository, and one image with every language's tools.
+- The three packages, each with its examples, built for Linux (x86_64 and arm64) and macOS (arm64).
+- One set of cases that every wrapper passes.
+
+## Prototype 4: from a circuit to hardware
+
+- A target read from a device configuration of rfqontrol: its gates and which qubits are coupled.
+- A circuit fitted to a target: its gates rewritten, its qubits placed and swapped, and gates merged and
+  cancelled.
+- What rfqontrol measured, as counts.
+- One circuit run on the simulator and on rfqontrol's twin, from Rust and from the three languages.
+
+## Prototype 5: algorithms and scale
+
+- Ready-made circuits: the Fourier transform, phase estimation, Grover's search, the ansatzes of VQE and QAOA,
+  arithmetic and state preparation.
+- Gradients by the parameter shift rule.
+- A stabilizer simulator, for circuits of Clifford gates on many qubits.
+- Circuits as LaTeX.
+
+## Prototype 6: a public release
+
+- Package names, registries and signed releases.
+- A documentation site with every example in every language.
+- A tutorial that needs no quantum computing to follow.
+
+## Prototype 7: more languages
+
+- Python, C++, R, Go, Dart, Swift and Ruby.
+- The same languages for rfqontrol, its twin and rfqontrol-tuner.
+
+## Open questions
+
+- How alqontrol depends on rfqontrol before either is published. A git dependency on one commit is assumed, as
+  rfqontrol-tuner has.
+- Whether Dart and Swift packages are built for phones in prototype 7, or after it: the library has to be built
+  for iOS and Android first.
+- Windows. Nothing is built for it or tested on it.
+
+## Later
+
+- A build for the browser, and a page to try circuits on.
+- A language server for OpenQASM 3, for editors.
+- Drawings in notebooks.
+- PHP, MATLAB, Perl, Fortran, Julia and OCaml, each when someone needs it.
+- Simulators on a GPU, and by tensor networks.
+- Jobs on tergite and other remote backends.
+- Error mitigation.
+- QIR.

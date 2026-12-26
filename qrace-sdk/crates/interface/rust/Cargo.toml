@@ -1,0 +1,9 @@
+[package]
+name = "alqontrol"
+description = "Quantum circuits as OpenQASM 3 programs: built, drawn and simulated"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true

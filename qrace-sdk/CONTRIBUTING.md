@@ -1,0 +1,179 @@
+# Contributing to alqontrol
+
+**This project is currently not accepting pull requests from the general public yet.**
+
+**It is currently being developed by the core developers only.**
+
+[Chalmers Next Labs AB (CNL)](https://chalmersnextlabs.se) manages and maintains this project on behalf of all
+contributors.
+
+What the software is and how its parts fit is in [the design](./docs/src/design.md).
+
+### How we work
+
+- **By prototypes.** Development is a series of prototypes, each more capable than the last, listed in
+  [the roadmap](./docs/src/roadmap.md). A prototype runs end to end and is shown working before the next one starts.
+- **A prototype is reviewed before the next.** Its automated tests pass, its diff is read once against the rules
+  below alone, then someone who did not write it follows an acceptance script that uses it as a user would, and
+  what they find is fixed. The scripts are working notes, kept out of the repository.
+- **Commit often.** Each logical change is committed as soon as it works, with its changelog entry.
+- **Document as you go.** A change and the documentation it affects go in the same commit.
+
+### Checks
+
+Every commit passes these:
+
+```shell
+cargo fmt --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+```
+
+### Layout
+
+The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off
+the tree. A crate is added by the prototype that needs it, not before.
+
+1. **Five parts.** `crates/interface` is how a caller reaches the library: the Rust API, the C ABI and the `alq`
+   command, with the wrappers for other languages in `bindings/`. `crates/circuits` holds what a circuit is,
+   what its program comes to, and ready-made circuits. `crates/simulation` runs a circuit. `crates/compiler` fits
+   a circuit to a device. `crates/drawing` draws circuits and results.
+2. **Follow the caller.** What a caller names directly is interface. What it reaches through the interface is
+   one of the other four, by what it does.
+3. **Inward only.** The interface calls the rest. Simulation, the compiler and drawing call circuits, and not
+   one another. Circuits call rfqontrol's parser and gate maths, and nothing else of rfqontrol.
+4. **A folder holds one kind of thing, and so does a file.** A module that builds a circuit does not also draw
+   it. A file past about a thousand lines of code is usually doing several things: split it along them, into a
+   folder of modules named for each.
+5. **Utils stay by their user.** A helper used in one module sits in it; once a second crate needs it, it
+   moves to a crate of `crates/libs`.
+6. **The root holds what tools look for there**, and the README, CONTRIBUTING, CHANGELOG and AGENTS. The
+   design and the roadmap are in `docs/src/`.
+
+| Task | Where |
+| --- | --- |
+| A method of a circuit | `crates/circuits/circuit` |
+| What a statement of OpenQASM does when it runs | `crates/circuits/evaluator` |
+| How a gate changes a state, or a kind of noise | `crates/simulation/simulator` |
+| A pass that rewrites a circuit for a device | `crates/compiler/transpiler` |
+| How something is drawn | `crates/drawing/diagram` |
+| A command of `alq` | `crates/interface/cli` |
+
+### Code structure
+
+The conventions are rfqontrol's, so the two read alike. Code reads like an article: the overview first, the
+detail below it.
+
+1. **A function is a composition of functions.** A public function's body is a short sequence of calls, each to a
+   function that does one thing and is named for it. Do not extract a step that would be a one-line function.
+2. **Callees sit below their callers.** A file runs: constants, public items in the order a caller uses them,
+   then private helpers in the order they are first called.
+3. **A comment that labels a phase is a missing function.**
+4. **Data is a plain struct or enum; state gets methods.** A gate, an instruction, counts or the options of a
+   simulation is a struct or enum with public fields and no behaviour. A circuit being built and a state being
+   simulated are structs with methods. A struct that holds only what its single method needs is a function.
+5. **Stateless behaviour is a module-level function**, taking explicit arguments. No trait with one
+   implementation, and none used only to share behaviour.
+6. **Dependencies arrive as arguments.** A function is given the circuit, the options, the source of random
+   numbers or the value it needs.
+7. **A library never takes over its host.** No `std::process::exit`, no printing, no signal handlers, no global
+   mutable state, no write into the working directory. The `alq` command is the one place that prints. No panic
+   is to cross the C ABI: it is caught and returned as an error. Errors are the one error type.
+8. **One home per kind of thing.** Each crate knows only what the design says it knows: the circuit nothing of
+   simulating or drawing, the simulator nothing of drawing, and none of them anything of an instrument. `unsafe`
+   is for the C ABI's crate only. Shared test helpers live in `tests/utils/`.
+9. **Names are Qiskit's** wherever it has one: classes, methods, gates and the order of their arguments, in Rust's
+   casing. A gate is named as OpenQASM's `stdgates.inc` names it where the two differ. Invent a name only for what
+   they lack, and list a departure in [the design](./docs/src/design.md#names).
+10. **Numbers of physics and limits are named once**, at the top of the module that owns them.
+11. **A reputable crate beats our own code.** Write our own only where no crate does the job, or where getting
+    the behaviour would mean fighting it; the commit says which.
+12. **A name says what the thing is.** Variables are nouns, functions verbs, booleans `is_`/`should_`. No
+    `build_*`: a constructed thing comes from its type's `new` or `from_*`, anything else is a `get_*`.
+13. **Obvious beats clever.**
+14. **A value that is only defined stays where it is used.**
+
+### Readable code
+
+The code is written for a reader who knows Python and is new to Rust. They follow it from the top and stop at
+any level: a detail is opened only when they need it.
+[Rust for Python readers](./docs/src/rust-for-python-readers.md) explains the Rust it uses.
+
+**Layers**
+
+1. **A folder says what it does.** Its `mod.rs`, or the file named after it, opens with a doc comment saying
+   what the folder is for, and declares its parts in the order a reader needs them.
+2. **A file opens with what it offers.** Its public functions come first, each a few named steps; how a step is
+   done is in a helper below, or in a submodule once the helpers are a topic of their own.
+3. **A name saves opening the function.** It says what the function gives or does, so a caller reads without
+   looking inside. A comment needed to say what a function returns is a name to change.
+4. **A type is named for what it means**: `QuantumCircuit`, `Instruction`, `Counts`, not `Data`, `Info` or
+   `Helper`.
+
+**Plain constructs**
+
+5. **A loop or a `match` over a chain.** A `for` loop, `if let` or `match` rather than a chain of iterator or
+   `Option` adaptors (`fold`, `flat_map`, `and_then`, `map_or_else`), unless the chain is one obvious step:
+   `map` then `collect`, `filter` then `count`, `sum`.
+6. **One step a line.** An intermediate result gets a name rather than nesting calls inside calls.
+7. **Own rather than borrow into a struct.** A struct holds a `String` or a `Vec` rather than a borrow with a
+   lifetime, unless the performance suite shows the copy costs.
+8. **Functions and enums over traits and closures.** A plain function, or a `struct`/`enum` with a `match`,
+   rather than a trait, a generic or a closure passed around. A closure is for a short, local step.
+9. **Rust's machinery stays low.** Lifetimes, `Arc`, `Mutex`, `Box<dyn …>` and generic bounds live in the
+   helpers that need them, not in the functions a reader starts from.
+10. **Comment where Rust does the work.** Where a lifetime, `Arc`/`Mutex`, `Rc`/`RefCell`, `Box<dyn …>`, a
+    generic bound or `unsafe` is needed, a comment says why in plain words: "the simulator borrows the circuit
+    rather than copying it, so the circuit must outlive the run". Otherwise comments stay few.
+
+**Where speed wins.** The loops that touch every amplitude of a state are written for speed first, in one small
+file that says so at its top. Everything around them follows the rules above.
+
+### Style
+
+- **Comments and doc comments earn their place**: the constraint, the gotcha, the *why* the code cannot say.
+  One line where one line does. Never narrate the history of a fix.
+- **Constants at the top** of the file, after imports. **Module-private helpers at the bottom.**
+- **No banner comments** at any indent.
+- **Every `unsafe` block has a `// SAFETY:` comment** saying why it is sound.
+- **Tests**: the name says what is tested; a comment only when the why is not obvious. Unit tests sit in a `tests`
+  module at the bottom of the file they test, or, once they outgrow the code, in a `tests.rs` beside it; tests
+  of a crate's public API sit in its `tests/` folder.
+- **License header** on every file, with a copyright line per contributing party:
+
+  ```rust
+  // This code is part of alqontrol.
+  //
+  // (C) Copyright Chalmers Next Labs 2026
+  //
+  // This code is licensed under the Apache License, Version 2.0. You may
+  // obtain a copy of this license in the LICENSE file in the root directory
+  // of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+  //
+  // Any modifications or derivative works of this code must retain this
+  // copyright notice, and modified files need to carry a notice indicating
+  // that they have been altered from the originals.
+  ```
+
+  A file taken or ported from another project keeps its notices and says which file it was modified from.
+
+### Documentation
+
+- The documentation site is an [mdBook](https://rust-lang.github.io/mdBook/) in `docs/`. Preview it with
+  `mdbook serve docs`.
+- The documents at the root of the repository are included in the site, not copied into it.
+- Write for a reader new to the project and to quantum computing: short sentences, present tense, one idea per
+  paragraph, and an example where it helps.
+
+### Commits and changelog
+
+- One logical change per commit.
+- A commit message has a subject in the imperative, 72 characters at most, and, when the reason is not obvious, a
+  body that says why. No attribution footers.
+- Every change users notice gets a [CHANGELOG.md](./CHANGELOG.md) entry under `[Unreleased]`, in
+  `Added`/`Changed`/`Fixed`: one or two sentences on what changed and what a user would have hit before. The
+  reasoning goes in the commit body.
+- [The roadmap](./docs/src/roadmap.md) lists only what is left to do. The commit that finishes an item deletes it
+  there, and one that finds or leaves a gap adds it.
+- A change to how the parts fit updates [the design](./docs/src/design.md) in the same commit.
+- Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires.
