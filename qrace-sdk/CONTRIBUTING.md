@@ -73,6 +73,7 @@ cd bindings/java
 scripts/build-library.sh
 ./gradlew test
 scripts/test-package.sh   # the example, run from the package installed in a new project
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
 ```
 
 The simulator is compared with Qiskit on the fixtures in `crates/simulation/simulator/tests/fixtures`: circuits that

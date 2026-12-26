@@ -14,3 +14,5 @@
 /bindings/java/build/
 /bindings/java/native/
 /bindings/java/packages/
+/bindings/java/tests-on-twin/.gradle/
+/bindings/java/tests-on-twin/build/

@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/java`: a circuit runs on a Qblox cluster or the twin from Java, with rfqontrol's own package, and Running on
+  hardware shows how. It took Rust before.
 - `bindings/csharp`: a circuit runs on a Qblox cluster or the twin from C#, with rfqontrol's own package, and Running on
   hardware shows how. It took Rust before.
 - `bindings/javascript`: a circuit runs on a Qblox cluster or the twin from JavaScript, with rfqontrol's own package,

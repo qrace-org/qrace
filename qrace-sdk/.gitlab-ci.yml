@@ -259,6 +259,16 @@ java library linux arm64:
 java library macos arm64:
   extends: [.macos-arm64-jdk, .java-library]
 
+# The same as the JavaScript job of this name.
+java twin linux x86_64:
+  extends: .linux-x86_64
+  stage: package
+  needs: [java library linux x86_64]
+  variables:
+    GRADLE_OPTS: -Dorg.gradle.daemon=false
+  script:
+    - bindings/java/scripts/test-on-twin.sh
+
 # One package with the library of every system that was built. Nothing is published.
 java package:
   extends: .linux-x86_64

@@ -50,10 +50,6 @@ prototypes grow into is in [the design](./design.md).
 - The memory of a state told to JavaScript's garbage collector, which frees one that nobody closed later than it
   would.
 
-## Prototype 4: from a circuit to hardware
-
-- One circuit run on the simulator and on rfqontrol's twin from Java, as it is from Rust, JavaScript and C#.
-
 ## Prototype 5: algorithms and scale
 
 - The ready-made circuits in the C ABI and in the languages with a package. They are in Rust only.

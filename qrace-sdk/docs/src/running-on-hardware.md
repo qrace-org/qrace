@@ -115,12 +115,61 @@ foreach (var (value, count) in Counts.FromShots(fitted, measured))
 }
 ```
 
+In Java, with the package of rfqontrol beside that of alqontrol:
+
+```java
+import alqontrol.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import rfqontrol.*;
+
+public class Bell {
+    public static void main(String[] args) throws Exception {
+        try (var circuit = new QuantumCircuit(2, 2)) {
+            circuit.h(0);
+            circuit.cx(0, 1);
+            circuit.measure(List.of(0, 1), List.of(0, 1));
+            run(circuit);
+        }
+    }
+
+    private static void run(QuantumCircuit circuit) throws Exception {
+        var options = new CompileOptions().withRepetitions(500);
+
+        // 1. Fit the circuit to the device.
+        try (var target = Target.fromDeviceConfig(Files.readString(Path.of("device.json")));
+                var fitted = Transpiler.transpile(circuit, target).circuit();
+                // 2. Compile its program for the cluster.
+                var device = DeviceConfig.fromFile(Path.of("device.json"));
+                var hardware = HardwareConfig.fromFile(Path.of("hardware.json"));
+                var compiled = Compiler.compile(fitted.toQasm(), device, hardware, options);
+                // 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
+                var chip = Chip.fromFile(Path.of("chip.toml"));
+                var wiring = Wiring.fromFile(Path.of("wiring.toml"));
+                var twin = Twin.start(chip, wiring);
+                var cluster = Cluster.connect(twin.clusterAddress())) {
+            var results = cluster.run(compiled.clusters().get("cluster"));
+
+            // 4. Count what each bit was measured as, shot by shot.
+            var measured = new HashMap<String, double[]>();
+            results.forEach((bit, result) -> {
+                var values = ((AcquisitionResult.Thresholded) result).values();
+                measured.put(bit, values.stream().mapToDouble(value -> value).toArray());
+            });
+            Counts.fromShots(fitted, measured).forEach((value, count) -> System.out.println(value + ": " + count));
+        }
+    }
+}
+```
+
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
 `examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware
 configuration, and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `scripts/test-on-twin.sh` of
-`bindings/javascript` and of `bindings/csharp` does from its language: a Bell pair of 500 shots gives `00` and
-`11`, but for a few shots, in about a second.
+`bindings/javascript`, `bindings/csharp` and `bindings/java` does from its language: a Bell pair of 500 shots
+gives `00` and `11`, but for a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit
   with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options). Each needs its
