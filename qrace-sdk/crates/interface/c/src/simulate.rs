@@ -18,6 +18,7 @@ use crate::circuit::AlqQuantumCircuit;
 use crate::counts::AlqCounts;
 use crate::error::{AlqStatus, run};
 use crate::handles::{free, get, get_mut, put, set};
+use crate::noise::AlqNoiseModel;
 
 /// What is asked of a simulation.
 ///
@@ -29,7 +30,7 @@ pub struct AlqSimulationOptions(SimulationOptions);
 pub struct AlqSimulationResult(SimulationResult);
 
 /// Makes the options a simulation has unless told otherwise: 1024 shots, a seed of its own for
-/// each run, and at most 28 qubits.
+/// each run, at most 28 qubits, and no noise.
 ///
 /// On success `*options` is a handle to free with `alq_simulation_options_free`; on failure it
 /// is null.
@@ -93,11 +94,35 @@ pub unsafe extern "C" fn alq_simulation_options_set_max_qubits(
     unsafe { change(options, |options| options.max_qubits = max_qubits) }
 }
 
-/// Runs a circuit shot by shot with exact gates, and counts what its bits measured.
+/// Sets how noisy the qubits are. The options take a copy, so the noise model may be changed or
+/// freed after. Gates are exact unless this is set.
+///
+/// # Safety
+///
+/// `options` must be a handle of simulation options that nothing else is using, and `noise` a
+/// handle of a noise model.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_simulation_options_set_noise(
+    options: *mut AlqSimulationOptions,
+    noise: *const AlqNoiseModel,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let options = unsafe { get_mut(options, "options") }?;
+        // SAFETY: as the caller guarantees.
+        let noise = unsafe { get(noise, "noise") }?;
+        options.0.noise = noise.0;
+        Ok(())
+    })
+}
+
+/// Runs a circuit shot by shot, with the noise of the options if they have any, and counts what
+/// its bits measured.
 ///
 /// `options` is null, or what is asked of the run. On success `*result` is a handle to free
 /// with `alq_simulation_result_free`; on failure it is null. A circuit of more qubits than the
-/// options allow is `ALQ_UNSUPPORTED`.
+/// options allow is `ALQ_UNSUPPORTED`, and noise whose chances are not from 0 to 1, or whose
+/// times are not possible, is `ALQ_INVALID_INPUT`.
 ///
 /// # Safety
 ///

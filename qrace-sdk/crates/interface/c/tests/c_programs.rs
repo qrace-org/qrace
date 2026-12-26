@@ -84,6 +84,11 @@ fn a_circuit_is_simulated_and_its_counts_and_state_are_read() {
 }
 
 #[test]
+fn a_circuit_is_simulated_with_noise() {
+    run_program("noise");
+}
+
+#[test]
 fn null_and_text_that_is_not_utf8_are_refused() {
     run_program("nulls");
 }

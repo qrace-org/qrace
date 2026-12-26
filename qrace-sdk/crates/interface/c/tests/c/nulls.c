@@ -214,6 +214,27 @@ static void a_simulation_is_not_run_on_null_or_into_null(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void noise_is_not_set_on_null_or_to_null(void) {
+    AlqSimulationOptions *options = NULL;
+    AlqNoiseModel *noise = NULL;
+    CHECK(alq_simulation_options_new(&options) == ALQ_OK);
+    CHECK(alq_noise_model_new(&noise) == ALQ_OK);
+
+    CHECK(is_refused_as_null(alq_noise_model_new(NULL), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_set_bit_flip(NULL, 0.0), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_set_phase_flip(NULL, 0.0), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_set_depolarizing(NULL, 0.0), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_set_depolarizing_two_qubit(NULL, 0.0), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_set_readout_0_as_1(NULL, 0.0), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_set_readout_1_as_0(NULL, 0.0), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_set_relaxation(NULL, 1.0, 1.0, 0.0), "noise"));
+    CHECK(is_refused_as_null(alq_simulation_options_set_noise(NULL, noise), "options"));
+    CHECK(is_refused_as_null(alq_simulation_options_set_noise(options, NULL), "noise"));
+    alq_noise_model_free(NULL);
+    alq_noise_model_free(noise);
+    alq_simulation_options_free(options);
+}
+
 static void a_result_is_not_read_from_null_or_into_null(void) {
     AlqQuantumCircuit *circuit = NULL;
     CHECK(alq_quantum_circuit_new(1, 1, &circuit) == ALQ_OK);
@@ -286,6 +307,7 @@ int main(void) {
     a_drawing_is_not_made_of_null_or_into_null();
     an_svg_is_not_made_of_null_or_into_null();
     a_simulation_is_not_run_on_null_or_into_null();
+    noise_is_not_set_on_null_or_to_null();
     a_result_is_not_read_from_null_or_into_null();
     counts_are_not_read_from_null_or_into_null();
     a_state_is_not_read_from_null_or_into_null();

@@ -152,11 +152,15 @@ reads both libraries.
 | `alq_draw_histogram_svg(counts, options, &svg)` | Counts drawn as SVG: a bar for each key, as high as its count. `options` may be null. |
 | `alq_histogram_options_new(&options)`, `alq_histogram_options_free(options)` | The options of a histogram: its own size, for a light page. |
 | `alq_histogram_options_set_scale(options, scale)`, `alq_histogram_options_set_theme(options, theme)` | As those of an SVG drawing. |
-| `alq_simulate(circuit, options, &result)` | [Runs](./simulator.md) the circuit shot by shot with exact gates. `options` may be null. |
+| `alq_simulate(circuit, options, &result)` | [Runs](./simulator.md) the circuit shot by shot, with the noise of the options if they have any. `options` may be null. |
 | `alq_simulation_options_new(&options)`, `alq_simulation_options_free(options)` | The options of a simulation: 1024 shots, a seed of its own for each run, and at most 28 qubits. |
 | `alq_simulation_options_set_shots(options, shots)` | How many times the circuit is run. |
 | `alq_simulation_options_set_seed(options, seed)` | What the random numbers start from: the same seed gives the same counts. |
 | `alq_simulation_options_set_max_qubits(options, max_qubits)` | The most qubits a circuit may have. One with more is `ALQ_UNSUPPORTED`. |
+| `alq_simulation_options_set_noise(options, noise)` | How noisy the qubits are. The options take a copy of the noise model. |
+| `alq_noise_model_new(&noise)`, `alq_noise_model_free(noise)` | A [noise model](./simulator.md#noise), without noise until some is set. |
+| `alq_noise_model_set_bit_flip`, `_set_phase_flip`, `_set_depolarizing`, `_set_depolarizing_two_qubit`, `_set_readout_0_as_1`, `_set_readout_1_as_0` `(noise, chance)` | The chance of each error, from 0 to 1. It is checked when a circuit is simulated. |
+| `alq_noise_model_set_relaxation(noise, t1, t2, gate_seconds)` | How a qubit loses its state as time passes, in seconds. |
 | `alq_simulation_result_get_counts(result, &counts)` | How many shots measured each value of the bits, as an `AlqCounts` to free with `alq_counts_free`. |
 | `alq_simulation_result_get_shots(result, &shots)`, `alq_simulation_result_get_seed(result, &seed)` | The shots of the run, and the seed it used: given again, it gives the same counts again. |
 | `alq_simulation_result_free(result)` | Frees a result. Its counts may outlive it. |

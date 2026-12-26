@@ -258,6 +258,7 @@ fn draw_a_circuit_and_counts_as_svg() {
 fn simulate_a_circuit() {
     let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
     let mut options: *mut AlqSimulationOptions = ptr::null_mut();
+    let mut noise: *mut AlqNoiseModel = ptr::null_mut();
     let mut result: *mut AlqSimulationResult = ptr::null_mut();
     let mut counts: *mut AlqCounts = ptr::null_mut();
     let program = c"qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
@@ -269,6 +270,10 @@ fn simulate_a_circuit() {
         alq_simulation_options_set_shots(options, 100);
         alq_simulation_options_set_seed(options, 1);
         alq_simulation_options_set_max_qubits(options, 2);
+        alq_noise_model_new(&mut noise);
+        alq_noise_model_set_bit_flip(noise, 0.1);
+        alq_simulation_options_set_noise(options, noise);
+        alq_noise_model_free(noise);
         assert_eq!(
             alq_simulate(circuit, options, &mut result),
             AlqStatus::ALQ_OK

@@ -79,6 +79,12 @@ typedef struct AlqDrawOptions AlqDrawOptions;
 // How counts are drawn as SVG. Each option is set by a function of its own.
 typedef struct AlqHistogramOptions AlqHistogramOptions;
 
+// How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
+// own.
+//
+// A chance is from 0 to 1. What is set is checked when a circuit is simulated with it.
+typedef struct AlqNoiseModel AlqNoiseModel;
+
 // A quantum circuit: an OpenQASM 3 program, and what is added to it.
 //
 // A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
@@ -323,6 +329,62 @@ uint32_t alq_last_error_line(void);
 // characters, or 0 as alq_last_error_line is.
 uint32_t alq_last_error_column(void);
 
+// Makes a noise model without noise, to set the noise of.
+//
+// On success *noise is a handle to free with alq_noise_model_free; on failure it is null.
+//
+// noise must point to memory a pointer can be written to.
+AlqStatus alq_noise_model_new(struct AlqNoiseModel **noise);
+
+// Sets the chance that a gate flips a qubit it is on: an X after it.
+//
+// noise must be a handle of a noise model that nothing else is using.
+AlqStatus alq_noise_model_set_bit_flip(struct AlqNoiseModel *noise, double chance);
+
+// Sets the chance that a gate flips the phase of a qubit it is on: a Z after it.
+//
+// noise must be a handle of a noise model that nothing else is using.
+AlqStatus alq_noise_model_set_phase_flip(struct AlqNoiseModel *noise, double chance);
+
+// Sets the chance that a gate on one qubit is followed by an X, a Y or a Z, each as likely.
+//
+// noise must be a handle of a noise model that nothing else is using.
+AlqStatus alq_noise_model_set_depolarizing(struct AlqNoiseModel *noise, double chance);
+
+// Sets the same chance as alq_noise_model_set_depolarizing for a gate on two qubits or more,
+// for each of its qubits.
+//
+// noise must be a handle of a noise model that nothing else is using.
+AlqStatus alq_noise_model_set_depolarizing_two_qubit(struct AlqNoiseModel *noise, double chance);
+
+// Sets the chance that a qubit at 0 is read as 1.
+//
+// noise must be a handle of a noise model that nothing else is using.
+AlqStatus alq_noise_model_set_readout_0_as_1(struct AlqNoiseModel *noise, double chance);
+
+// Sets the chance that a qubit at 1 is read as 0.
+//
+// noise must be a handle of a noise model that nothing else is using.
+AlqStatus alq_noise_model_set_readout_1_as_0(struct AlqNoiseModel *noise, double chance);
+
+// Sets how a qubit loses its state as time passes, during a delay and during each gate. All
+// three times are in seconds.
+//
+// t1 is how long a qubit at 1 takes to have fallen to 0 with a chance of 63%, t2 how long
+// the phase between 0 and 1 takes to fade to 37%, at most twice t1, and gate_seconds how
+// long a gate lasts, 0 for gates that take no time. A qubit keeps its state unless this is set.
+//
+// noise must be a handle of a noise model that nothing else is using.
+AlqStatus alq_noise_model_set_relaxation(struct AlqNoiseModel *noise,
+                                         double t1,
+                                         double t2,
+                                         double gate_seconds);
+
+// Frees a noise model. Passing null does nothing.
+//
+// noise must be null or a handle of a noise model that was not freed before.
+void alq_noise_model_free(struct AlqNoiseModel *noise);
+
 // Writes to *count how many parameters the circuit has: the inputs of its program that are
 // yet to be given a value, as input float theta;.
 //
@@ -416,7 +478,7 @@ AlqStatus alq_quantum_circuit_get_creg(const struct AlqQuantumCircuit *circuit,
                                        struct AlqRegister *creg);
 
 // Makes the options a simulation has unless told otherwise: 1024 shots, a seed of its own for
-// each run, and at most 28 qubits.
+// each run, at most 28 qubits, and no noise.
 //
 // On success *options is a handle to free with alq_simulation_options_free; on failure it
 // is null.
@@ -442,11 +504,21 @@ AlqStatus alq_simulation_options_set_seed(struct AlqSimulationOptions *options, 
 AlqStatus alq_simulation_options_set_max_qubits(struct AlqSimulationOptions *options,
                                                 size_t max_qubits);
 
-// Runs a circuit shot by shot with exact gates, and counts what its bits measured.
+// Sets how noisy the qubits are. The options take a copy, so the noise model may be changed or
+// freed after. Gates are exact unless this is set.
+//
+// options must be a handle of simulation options that nothing else is using, and noise a
+// handle of a noise model.
+AlqStatus alq_simulation_options_set_noise(struct AlqSimulationOptions *options,
+                                           const struct AlqNoiseModel *noise);
+
+// Runs a circuit shot by shot, with the noise of the options if they have any, and counts what
+// its bits measured.
 //
 // options is null, or what is asked of the run. On success *result is a handle to free
 // with alq_simulation_result_free; on failure it is null. A circuit of more qubits than the
-// options allow is ALQ_UNSUPPORTED.
+// options allow is ALQ_UNSUPPORTED, and noise whose chances are not from 0 to 1, or whose
+// times are not possible, is ALQ_INVALID_INPUT.
 //
 // circuit must be a handle of a circuit, options null or a handle of simulation options,
 // and result must point to memory a pointer can be written to.
