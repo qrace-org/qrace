@@ -18,6 +18,7 @@ mod detail;
 
 pub use detail::{Detail, ValueFault};
 
+/// What a function that can fail returns: its value, or an [`Error`].
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// What went wrong, and a message for a person.
@@ -30,6 +31,7 @@ pub struct Error {
     pub position: Option<Position>,
     /// What a program is refused for, in parts, for a caller that words it itself. Not all
     /// refusals have one.
+    // A `Box` keeps the detail outside the struct, so that an error stays small to pass around.
     pub detail: Option<Box<Detail>>,
 }
 
@@ -62,6 +64,8 @@ pub enum ErrorKind {
 }
 
 impl Error {
+    /// An error that is at no place in a program.
+    // `impl Into<String>` takes a `&str` as well as a `String`.
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
@@ -89,6 +93,7 @@ impl Error {
     }
 }
 
+// `Display` is Rust's `__str__`: it is what `to_string` and `{}` give.
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}: ", get_label(self.kind))?;
@@ -99,8 +104,10 @@ impl fmt::Display for Error {
     }
 }
 
+// Lets an `Error` go wherever any error is taken, as subclassing `Exception` does.
 impl std::error::Error for Error {}
 
+/// The words an error's text starts with.
 fn get_label(kind: ErrorKind) -> &'static str {
     match kind {
         ErrorKind::Connection => "connection error",
