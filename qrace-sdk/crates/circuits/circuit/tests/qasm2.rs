@@ -161,6 +161,27 @@ fn a_name_that_openqasm_3_keeps_has_an_underscore_added() {
 }
 
 #[test]
+fn a_gate_that_only_stdgates_has_is_the_programs_own_with_an_underscore() {
+    let old = "OPENQASM 2.0; include \"qelib1.inc\"; qreg q[2]; \
+               gate cphase(t) a, b { cu1(t) a, b; } cphase(1) q[0], q[1];";
+
+    let circuit = QuantumCircuit::from_qasm(old).unwrap();
+
+    assert!(circuit.to_qasm().contains("cphase_(1.0) q[0], q[1];"));
+    assert_eq!(circuit.size(), Ok(1));
+}
+
+#[test]
+fn a_number_that_starts_with_its_point_stays_as_it_is() {
+    let old = "OPENQASM 2.0; include \"qelib1.inc\"; qreg q[1]; rx(.5) q[0]; rx(1.) q[0];";
+
+    let converted = convert_qasm2(old).unwrap();
+
+    assert!(converted.ends_with("rx(.5) q[0]; rx(1.) q[0];"));
+    assert!(QuantumCircuit::from_qasm(old).is_ok());
+}
+
+#[test]
 fn a_mistake_is_told_where_it_is_in_the_openqasm_2_program() {
     let start = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\n\n";
     let unknown = format!("{start}rx(1/2) q[0]; rx(2^3) q[0]; nothing q[0];\n");

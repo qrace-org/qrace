@@ -17,7 +17,7 @@
 pub(super) enum TokenKind {
     /// A name or a keyword: `qreg`, `q`, `pi`.
     Name,
-    /// `2`, `0.5` or `1e-3`.
+    /// `2`, `0.5`, `.5` or `1e-3`.
     Number,
     /// `"qelib1.inc"`, with its quotes.
     Text,
@@ -117,7 +117,7 @@ impl<'text> Reader<'text> {
         let kind = if is_name_start(first) {
             self.skip_while(is_name_part);
             TokenKind::Name
-        } else if first.is_ascii_digit() {
+        } else if first.is_ascii_digit() || self.is_at_fraction() {
             self.skip_number();
             TokenKind::Number
         } else if first == '"' || first == '\'' {
@@ -139,8 +139,18 @@ impl<'text> Reader<'text> {
         }
     }
 
+    /// Whether a number that starts with its point is here: `.5`
+    fn is_at_fraction(&self) -> bool {
+        let mut characters = self.text[self.offset..].chars();
+        let is_point = characters.next() == Some('.');
+        is_point
+            && characters
+                .next()
+                .is_some_and(|digit| digit.is_ascii_digit())
+    }
+
     /// Moves past the digits of a number, its fraction and its power of ten: `12`, `0.5`,
-    /// `1e-3`.
+    /// `.5`, `1e-3`.
     fn skip_number(&mut self) {
         self.skip_while(|character| character.is_ascii_digit() || character == '.');
         if !matches!(self.peek(), Some('e' | 'E')) {

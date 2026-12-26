@@ -29,6 +29,8 @@ use crate::syntax;
 const VERSION_KEYWORD: &str = "OPENQASM";
 /// The version is the second token of a program: `OPENQASM 2.0`.
 const VERSION_INDEX: usize = 1;
+/// The gates of `stdgates.inc` that `qelib1.inc` lacks: a program is free to define them.
+const NEW_LIBRARY_ONLY: &[&str] = &["phase", "cphase"];
 const NEW_VERSION: &str = "3.0";
 const OLD_LIBRARY: &str = "qelib1.inc";
 const NEW_LIBRARY: &str = "\"stdgates.inc\"";
@@ -95,7 +97,8 @@ pub(crate) fn declares_version_2(text: &str) -> bool {
 /// The version becomes 3.0, `qelib1.inc` becomes `stdgates.inc` with definitions of the gates
 /// that file lacks and the program uses, `^` becomes `**`, `ln` becomes `log`, a whole number
 /// among the angles of a gate becomes a float, so that `1/2` stays a half, and a name that
-/// OpenQASM 3 keeps for itself has `_` added. Every statement stays on its line.
+/// OpenQASM 3 keeps for itself has `_` added, as have `phase` and `cphase`, which `stdgates.inc`
+/// defines. Every statement stays on its line.
 ///
 /// An `opaque` gate is refused: nothing says what it does.
 pub fn convert_qasm2(text: &str) -> Result<String> {
@@ -198,8 +201,14 @@ fn get_kept_names<'text>(tokens: &[Token<'text>]) -> BTreeSet<&'text str> {
             names.insert(token.text);
         }
     }
-    names.retain(|name| !KEYWORDS.contains(name) && !syntax::is_name(name));
+    names.retain(|name| !KEYWORDS.contains(name) && !is_free_in_new_version(name));
     names
+}
+
+/// Whether a program of OpenQASM 3 that includes `stdgates.inc` may give a name to a thing of
+/// its own.
+fn is_free_in_new_version(name: &str) -> bool {
+    syntax::is_name(name) && !NEW_LIBRARY_ONLY.contains(&name)
 }
 
 /// For each token, whether it is in the brackets of a gate's angles, `rx(pi/2)`. The brackets
