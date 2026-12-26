@@ -71,7 +71,9 @@ int main(void) {
 - **Free what the library returns.** A `char **json` output is yours to free with
   `rfq_free_string`. A handle is yours to free with its `_free`, or `rfq_qblox_close`. All accept
   null. On a failure, the output is set to null.
-- **One thread at a time per handle.** Different handles may be used from different threads.
+- **One thread at a time per handle.** Different handles may be used from different threads. Several threads may
+  read one handle that nothing changes: a device configuration, a hardware configuration, the instructions of a
+  cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 - **Null is an error, not a crash.** A null argument gives `RFQ_INVALID_INPUT`.
 - **Timeouts are milliseconds.**
 

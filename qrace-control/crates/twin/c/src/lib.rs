@@ -64,6 +64,14 @@ pub enum RfqFormat {
     RFQ_FORMAT_TOML = 2,
 }
 
+/// Several threads may read one chip or one wiring at the same time, as the reference of the C ABI
+/// says. The pointers of a view beside them are written once, when the handle is made.
+const _: () = {
+    const fn check_is_shared<T: Sync>() {}
+    check_is_shared::<Chip>();
+    check_is_shared::<Wiring>();
+};
+
 /// A chip, checked: each value in its range, and its names matching.
 pub struct RfqTwinChip {
     chip: Chip,

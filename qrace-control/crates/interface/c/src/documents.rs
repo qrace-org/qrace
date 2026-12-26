@@ -85,6 +85,15 @@ impl RfqCompiledInstructions {
 /// What one cluster runs.
 pub struct RfqClusterInstructions(pub(crate) ClusterInstructions);
 
+/// Several threads may read one of these at the same time, as the reference of the C ABI says. It does
+/// not compile if one of them comes to hold what only one thread may read.
+const _: () = {
+    const fn check_is_shared<T: Sync>() {}
+    check_is_shared::<RfqDeviceConfig>();
+    check_is_shared::<RfqHardwareConfig>();
+    check_is_shared::<RfqClusterInstructions>();
+};
+
 /// Reads a hardware configuration from JSON or YAML text.
 ///
 /// On success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is
