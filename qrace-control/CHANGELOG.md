@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- An image with the compiler and package tool of every language a wrapper is written in, each at one version:
+  `tools/toolchains/Dockerfile`, built and used with `tools/toolchains/image.sh`. Before, testing a wrapper
+  meant installing its language by hand, and .NET, R and a JDK of 22 or later were on no developer's machine.
 - The matrices of gates on one and two qubits, and the gates a matrix is taken apart into, are public, in Rust:
   `rfqontrol::gates`, the new crate `rfqontrol-gates`. They were private to the conversion of a program, so a
   tool that simulates or rewrites circuits had to write its own.

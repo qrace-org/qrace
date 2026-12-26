@@ -39,6 +39,22 @@ cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulat
 (cd bindings/go && gofmt -l . && go vet ./... && go test -race ./...)
 ```
 
+The wrappers in other languages are built and tested in one image, so that nothing but Docker is installed
+for them and a wrapper is tested the same on every machine. `tools/toolchains/Dockerfile` holds the compiler
+and package tool of each language at one version, for linux/amd64 and linux/arm64: Rust, Node with
+TypeScript, .NET, a JDK, Go, Python with uv, R, Dart, Ruby, Swift and a C++ compiler. A version is changed
+there and nowhere else. Build the image once, and again after its Dockerfile changes; then run any command in
+it, at the root of the repository:
+
+```shell
+tools/toolchains/image.sh build
+tools/toolchains/image.sh run toolchain-versions
+tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi
+```
+
+A command runs as you, with the repository mounted. Cargo builds into `target/toolchains` there, apart from
+what your machine built, and a language that loads a library finds those of the release build.
+
 What rfqontrol sends to an instrument is guarded by a snapshot: each circuit of tergite-backend's corpus
 (`tests/reference/backend_corpus`) compiles to the instructions it compiled to before, or is refused with
 the same error, and `cargo test` fails when one does not. A change meant to change what is sent writes the
