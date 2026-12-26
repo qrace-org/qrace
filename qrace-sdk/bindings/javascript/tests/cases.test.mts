@@ -101,7 +101,7 @@ async function getOutcome(testCase: Case): Promise<Outcome> {
   const circuit = unassigned.assignParameters(testCase.values ?? {});
   return {
     ...describeCircuit(unassigned),
-    ...((testCase.is_drawn ?? true) && (await drawCircuit(circuit))),
+    ...((testCase.is_drawn ?? true) && drawCircuit(circuit)),
     ...(testCase.run && (await runCircuit(circuit, testCase.run, testCase))),
     ...(testCase.has_state && (await describeState(circuit, testCase))),
   };
@@ -157,10 +157,10 @@ function describeRegisters(registers: Register[]): [string, number][] {
   return registers.map(({ name, size }) => [name, size]);
 }
 
-async function drawCircuit(circuit: QuantumCircuit): Promise<Outcome> {
+function drawCircuit(circuit: QuantumCircuit): Outcome {
   return {
-    text: await circuit.draw(),
-    svg: await circuit.draw('svg'),
+    text: circuit.draw(),
+    svg: circuit.draw('svg'),
     depth: circuit.depth(),
     size: circuit.size(),
     count_ops: Object.fromEntries(circuit.countOps()),
@@ -172,7 +172,7 @@ async function runCircuit(circuit: QuantumCircuit, run: Run, testCase: Case): Pr
   const counts = result.getCounts();
   const outcome: Outcome = {
     counts: Object.fromEntries(counts),
-    histogram: await drawHistogramSvg(counts),
+    histogram: drawHistogramSvg(counts),
   };
   if (testCase.observable) {
     const observable = SparsePauliOp.fromList(testCase.observable);

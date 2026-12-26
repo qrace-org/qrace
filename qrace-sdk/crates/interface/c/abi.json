@@ -365,7 +365,7 @@
     {
       "name": "alq_draw",
       "docs": "Draws a circuit as text for a terminal, as Qiskit draws one: a line a qubit, a double line\na register of bits. Each line ends with a line break.\n\n`options` is null, or how to draw it. On success `*drawing` is text to free with\n`alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is\n`ALQ_UNSUPPORTED`.",
-      "is_long": true,
+      "is_long": false,
       "returns": "status",
       "parameters": [
         {
@@ -392,7 +392,7 @@
     {
       "name": "alq_draw_histogram_svg",
       "docs": "Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as\nhigh as its count. It is one `<svg>` element that needs no other file.\n\n`options` is null, or how to draw it. On success `*svg` is text to free with\n`alq_free_string`; on failure it is null.",
-      "is_long": true,
+      "is_long": false,
       "returns": "status",
       "parameters": [
         {
@@ -469,7 +469,7 @@
     {
       "name": "alq_draw_svg",
       "docs": "Draws a circuit as the text of an SVG file, for a page: one `<svg>` element that needs no\nother file, with in each column what `alq_draw` has in it.\n\n`options` is null, or how to draw it. On success `*svg` is text to free with\n`alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is\n`ALQ_UNSUPPORTED`.",
-      "is_long": true,
+      "is_long": false,
       "returns": "status",
       "parameters": [
         {

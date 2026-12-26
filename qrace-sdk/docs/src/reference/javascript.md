@@ -12,7 +12,7 @@ const circuit = new QuantumCircuit(2, 2);
 circuit.h(0);
 circuit.cx(0, 1);
 circuit.measure([0, 1], [0, 1]);
-console.log(await circuit.draw());
+console.log(circuit.draw());
 
 const result = await simulate(circuit, { shots: 1000 });
 for (const [bits, count] of result.getCounts()) {
@@ -39,10 +39,10 @@ npm pack
 
 ## What gives a promise
 
-`simulate`, `getStatevector`, `draw` and `drawHistogramSvg` may take long, so each gives a promise and runs on
-another thread: a server goes on answering meanwhile. Everything else gives its result at once.
+`simulate` and `getStatevector` may take long, so each gives a promise and runs on another thread: a server goes on
+answering meanwhile. Everything else gives its result at once.
 
-A circuit is simulated or drawn as it is when the function is called. It may be added to, or closed, before the
+A circuit is simulated as it is when the function is called. It may be added to, or closed, before the
 promise is kept.
 
 ## Circuits

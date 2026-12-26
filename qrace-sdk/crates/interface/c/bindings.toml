@@ -15,12 +15,6 @@ copyright notice, and modified files need to carry a notice indicating
 that they have been altered from the originals.
 """
 
-# The functions that may take long, by what a circuit does or how large it is: a wrapper for a
+# The functions that may take long, as they work on the state of every qubit: a wrapper for a
 # language with an event loop runs them off it.
-long = [
-  "alq_simulate",
-  "alq_get_statevector",
-  "alq_draw",
-  "alq_draw_svg",
-  "alq_draw_histogram_svg",
-]
+long = ["alq_simulate", "alq_get_statevector"]

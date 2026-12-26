@@ -40,17 +40,16 @@ export interface HistogramOptions {
 }
 
 /** What `QuantumCircuit.draw` gives for `'text'`. */
-export async function drawText(circuit: AlqQuantumCircuit, options: DrawOptions): Promise<string> {
+export function drawText(circuit: AlqQuantumCircuit, options: DrawOptions): string {
   using handle = native.drawOptionsNew();
   if (options.fold !== undefined) {
     native.drawOptionsSetFold(handle, options.fold);
   }
-  const drawing = await native.draw(circuit, handle);
-  return drawing!;
+  return native.draw(circuit, handle)!;
 }
 
 /** What `QuantumCircuit.draw` gives for `'svg'`. */
-export async function drawSvg(circuit: AlqQuantumCircuit, options: SvgOptions): Promise<string> {
+export function drawSvg(circuit: AlqQuantumCircuit, options: SvgOptions): string {
   using handle = native.svgOptionsNew();
   if (options.fold !== undefined) {
     native.svgOptionsSetFold(handle, options.fold);
@@ -61,15 +60,14 @@ export async function drawSvg(circuit: AlqQuantumCircuit, options: SvgOptions): 
   if (options.theme !== undefined) {
     native.svgOptionsSetTheme(handle, getTheme(options.theme));
   }
-  const svg = await native.drawSvg(circuit, handle);
-  return svg!;
+  return native.drawSvg(circuit, handle)!;
 }
 
 /** Counts as the text of an SVG chart: a bar for each key, as high as its count. */
-export async function drawHistogramSvg(
+export function drawHistogramSvg(
   counts: ReadonlyMap<string, number>,
   options: HistogramOptions = {},
-): Promise<string> {
+): string {
   using countsHandle = writeCounts(counts);
   using handle = native.histogramOptionsNew();
   if (options.scale !== undefined) {
@@ -78,8 +76,7 @@ export async function drawHistogramSvg(
   if (options.theme !== undefined) {
     native.histogramOptionsSetTheme(handle, getTheme(options.theme));
   }
-  const svg = await native.drawHistogramSvg(countsHandle, handle);
-  return svg!;
+  return native.drawHistogramSvg(countsHandle, handle)!;
 }
 
 function getTheme(theme: Theme): AlqTheme {

@@ -289,7 +289,7 @@ export declare function countsGetCount(counts: AlqCounts | null): number;
  * `alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is
  * `ALQ_UNSUPPORTED`.
  */
-export declare function draw(circuit: AlqQuantumCircuit | null, options: AlqDrawOptions | null): Promise<string | null>;
+export declare function draw(circuit: AlqQuantumCircuit | null, options: AlqDrawOptions | null): string | null;
 
 /**
  * Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
@@ -298,7 +298,7 @@ export declare function draw(circuit: AlqQuantumCircuit | null, options: AlqDraw
  * `options` is null, or how to draw it. On success `*svg` is text to free with
  * `alq_free_string`; on failure it is null.
  */
-export declare function drawHistogramSvg(counts: AlqCounts | null, options: AlqHistogramOptions | null): Promise<string | null>;
+export declare function drawHistogramSvg(counts: AlqCounts | null, options: AlqHistogramOptions | null): string | null;
 
 /**
  * Makes the options a drawing has unless told otherwise: lines of at most 80 characters.
@@ -322,7 +322,7 @@ export declare function drawOptionsSetFold(options: AlqDrawOptions | null, fold:
  * `alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is
  * `ALQ_UNSUPPORTED`.
  */
-export declare function drawSvg(circuit: AlqQuantumCircuit | null, options: AlqSvgOptions | null): Promise<string | null>;
+export declare function drawSvg(circuit: AlqQuantumCircuit | null, options: AlqSvgOptions | null): string | null;
 
 /**
  * Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.

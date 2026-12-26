@@ -21,55 +21,55 @@ const COUNTS = new Map([
   ['11', 40],
 ]);
 
-test('a circuit is drawn as text unless told otherwise', async () => {
+test('a circuit is drawn as text unless told otherwise', () => {
   const circuit = newBellPair();
 
-  const drawing = await circuit.draw();
+  const drawing = circuit.draw();
 
   assert.match(drawing, /^q_0: ┤ H ├──■──┤M├───$/m);
-  assert.equal(await circuit.draw('text'), drawing);
+  assert.equal(circuit.draw('text'), drawing);
 });
 
-test('a long circuit is folded, or not', async () => {
+test('a long circuit is folded, or not', () => {
   const circuit = new QuantumCircuit(1);
   for (let gate = 0; gate < 40; gate++) {
     circuit.h(0);
   }
 
-  const folded = await circuit.draw('text', { fold: 40 });
-  const inOneLine = await circuit.draw('text', { fold: -1 });
+  const folded = circuit.draw('text', { fold: 40 });
+  const inOneLine = circuit.draw('text', { fold: -1 });
 
   assert.ok(folded.split('\n').every((line) => line.length <= 40));
   assert.equal(inOneLine.trimEnd().split('\n').length, 3);
 });
 
-test('a circuit is drawn as SVG, in a size and for a page', async () => {
+test('a circuit is drawn as SVG, in a size and for a page', () => {
   const circuit = newBellPair();
 
-  const svg = await circuit.draw('svg');
-  const dark = await circuit.draw('svg', { theme: 'dark' });
-  const large = await circuit.draw('svg', { scale: 2 });
+  const svg = circuit.draw('svg');
+  const dark = circuit.draw('svg', { theme: 'dark' });
+  const large = circuit.draw('svg', { scale: 2 });
 
   assert.match(svg, /^<svg /);
   assert.notEqual(dark, svg);
   assert.equal(getWidth(large), 2 * getWidth(svg));
 });
 
-test('counts are drawn as SVG', async () => {
-  const svg = await drawHistogramSvg(COUNTS);
-  const large = await drawHistogramSvg(COUNTS, { scale: 2, theme: 'dark' });
+test('counts are drawn as SVG', () => {
+  const svg = drawHistogramSvg(COUNTS);
+  const large = drawHistogramSvg(COUNTS, { scale: 2, theme: 'dark' });
 
   assert.match(svg, /^<svg /);
   assert.equal(getWidth(large), 2 * getWidth(svg));
 });
 
-test('a kind of drawing or a theme there is none of is refused', async () => {
+test('a kind of drawing or a theme there is none of is refused', () => {
   const circuit = newBellPair();
 
   // @ts-expect-error: TypeScript refuses it too.
-  await assert.rejects(circuit.draw('latex'), /as 'text' or 'svg', not as 'latex'/);
+  assert.throws(() => circuit.draw('latex'), /as 'text' or 'svg', not as 'latex'/);
   // @ts-expect-error: TypeScript refuses it too.
-  await assert.rejects(drawHistogramSvg(COUNTS, { theme: 'blue' }), /'light' or 'dark'/);
+  assert.throws(() => drawHistogramSvg(COUNTS, { theme: 'blue' }), /'light' or 'dark'/);
 });
 
 function getWidth(svg: string): number {

@@ -91,8 +91,8 @@ Where alqontrol departs:
 - **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG and `draw_histogram_svg` for
   counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In JavaScript `draw`
   takes an `output` too: `'text'` or `'svg'`.
-- **What may take long gives a promise in JavaScript**: `simulate`, `getStatevector` and `draw`. It works on the
-  circuit as it was when it was called.
+- **What may take long gives a promise in JavaScript**: `simulate` and `getStatevector`. Each works on the circuit
+  as it was when it was called.
 
 ## The simulator
 

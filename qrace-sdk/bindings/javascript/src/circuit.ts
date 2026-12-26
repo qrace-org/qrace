@@ -331,15 +331,14 @@ export class QuantumCircuit {
   }
 
   /** The circuit drawn as text for a terminal, or as the text of an SVG file for a page. */
-  draw(output?: 'text', options?: DrawOptions): Promise<string>;
-  draw(output: 'svg', options?: SvgOptions): Promise<string>;
-  async draw(output: 'text' | 'svg' = 'text', options: DrawOptions | SvgOptions = {}) {
-    using circuit = this.copy();
+  draw(output?: 'text', options?: DrawOptions): string;
+  draw(output: 'svg', options?: SvgOptions): string;
+  draw(output: 'text' | 'svg' = 'text', options: DrawOptions | SvgOptions = {}): string {
     switch (output) {
       case 'text':
-        return await drawText(circuit.handle, options);
+        return drawText(this.handle, options);
       case 'svg':
-        return await drawSvg(circuit.handle, options);
+        return drawSvg(this.handle, options);
       default:
         throw new TypeError(`a circuit is drawn as 'text' or 'svg', not as '${output}'`);
     }

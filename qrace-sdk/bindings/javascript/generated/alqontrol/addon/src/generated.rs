@@ -885,10 +885,10 @@ fn call_alq_counts_get_count(counts: Option<Arc<Handle>>, is_waiting: bool) -> R
 }
 
 #[napi(js_name = "alqDraw")]
-pub fn alq_draw(circuit: Option<&NativeHandle>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<Option<String>>> {
+pub fn alq_draw(circuit: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Option<String>> {
     let circuit = share(circuit);
     let options = share(options);
-    LongCall::start(move || call_alq_draw(circuit, options, true))
+    call_alq_draw(circuit, options, false)
 }
 
 fn call_alq_draw(circuit: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
@@ -905,10 +905,10 @@ fn call_alq_draw(circuit: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_
 }
 
 #[napi(js_name = "alqDrawHistogramSvg")]
-pub fn alq_draw_histogram_svg(counts: Option<&NativeHandle>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<Option<String>>> {
+pub fn alq_draw_histogram_svg(counts: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Option<String>> {
     let counts = share(counts);
     let options = share(options);
-    LongCall::start(move || call_alq_draw_histogram_svg(counts, options, true))
+    call_alq_draw_histogram_svg(counts, options, false)
 }
 
 fn call_alq_draw_histogram_svg(counts: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
@@ -955,10 +955,10 @@ fn call_alq_draw_options_set_fold(options: Option<Arc<Handle>>, fold: f64, is_wa
 }
 
 #[napi(js_name = "alqDrawSvg")]
-pub fn alq_draw_svg(circuit: Option<&NativeHandle>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<Option<String>>> {
+pub fn alq_draw_svg(circuit: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Option<String>> {
     let circuit = share(circuit);
     let options = share(options);
-    LongCall::start(move || call_alq_draw_svg(circuit, options, true))
+    call_alq_draw_svg(circuit, options, false)
 }
 
 fn call_alq_draw_svg(circuit: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {

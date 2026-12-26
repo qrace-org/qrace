@@ -167,17 +167,17 @@ function countsGetCount(counts) {
   }
 }
 
-async function draw(circuit, options) {
+function draw(circuit, options) {
   try {
-    return await addon.alqDraw(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(options, AlqDrawOptions, 'options'));
+    return addon.alqDraw(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(options, AlqDrawOptions, 'options'));
   } catch (error) {
     throw convert(error);
   }
 }
 
-async function drawHistogramSvg(counts, options) {
+function drawHistogramSvg(counts, options) {
   try {
-    return await addon.alqDrawHistogramSvg(unwrap(counts, AlqCounts, 'counts'), unwrap(options, AlqHistogramOptions, 'options'));
+    return addon.alqDrawHistogramSvg(unwrap(counts, AlqCounts, 'counts'), unwrap(options, AlqHistogramOptions, 'options'));
   } catch (error) {
     throw convert(error);
   }
@@ -199,9 +199,9 @@ function drawOptionsSetFold(options, fold) {
   }
 }
 
-async function drawSvg(circuit, options) {
+function drawSvg(circuit, options) {
   try {
-    return await addon.alqDrawSvg(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(options, AlqSvgOptions, 'options'));
+    return addon.alqDrawSvg(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(options, AlqSvgOptions, 'options'));
   } catch (error) {
     throw convert(error);
   }
