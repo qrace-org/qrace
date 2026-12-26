@@ -22,6 +22,8 @@ use crate::error::{Error, Result};
 
 /// The representations that make an enum the size of a C `int` on the platforms we build for.
 const INT_SIZED_REPRESENTATIONS: [&str; 3] = ["C", "i32", "u32"];
+/// The one representation of a struct whose layout the generator works out.
+const C_REPRESENTATION: &str = "C";
 /// The heading that ends what a doc comment says to a caller of a wrapper: the rest is what
 /// a caller in C must keep to, which the wrapper does for them.
 const SAFETY_HEADING: &str = "# Safety";
@@ -31,13 +33,15 @@ const SAFETY_HEADING: &str = "# Safety";
 pub fn add_items(source: &mut Source, file_name: &str, items: &[Item]) -> Result<()> {
     for item in items {
         match item {
-            Item::Fn(function) if is_exported(function) => {
+            Item::Fn(function) if is_exported(file_name, function)? => {
                 source.functions.push(read_function(file_name, function)?);
             }
             Item::Struct(item) if is_public(&item.vis) => {
+                check_type_is_new(source, file_name, &item.ident.to_string())?;
                 source.structs.push(read_struct(file_name, item)?);
             }
             Item::Enum(item) if is_public(&item.vis) && is_int_sized(item) => {
+                check_type_is_new(source, file_name, &item.ident.to_string())?;
                 source.enums.push(read_enum(file_name, item)?);
             }
             Item::Const(item) if is_public(&item.vis) => {
@@ -56,27 +60,67 @@ pub fn add_items(source: &mut Source, file_name: &str, items: &[Item]) -> Result
     Ok(())
 }
 
-/// Whether a function is `extern "C"` and keeps its name in the library.
-fn is_exported(function: &ItemFn) -> bool {
+/// Whether a function is `extern "C"` and keeps its name in the library. One that C can
+/// call in a way the generator does not read is refused, not left out of the wrappers.
+fn is_exported(file_name: &str, function: &ItemFn) -> Result<bool> {
+    let name = &function.sig.ident;
+    if function.attrs.iter().any(is_export_name) {
+        return Err(Error::new(format!(
+            "{file_name}: {name}: it is exported under another name with `export_name`, which the generator \
+             does not read: name the function as C calls it, with `no_mangle`"
+        )));
+    }
     let Some(abi) = &function.sig.abi else {
-        return false;
+        return Ok(false);
     };
-    let is_c = abi.name.as_ref().is_some_and(|name| name.value() == "C");
-    is_c && function.attrs.iter().any(is_no_mangle)
+    if !function.attrs.iter().any(is_no_mangle) {
+        return Ok(false);
+    }
+    match &abi.name {
+        Some(abi_name) => Ok(abi_name.value() == "C"),
+        None => Err(Error::new(format!(
+            "{file_name}: {name}: it is `extern` with no name of an ABI: write `extern \"C\"`"
+        ))),
+    }
 }
 
 /// `#[no_mangle]`, or `#[unsafe(no_mangle)]` as the 2024 edition writes it.
 fn is_no_mangle(attribute: &Attribute) -> bool {
-    if attribute.path().is_ident("no_mangle") {
-        return true;
-    }
+    get_attribute_name(attribute).is_some_and(|name| name == "no_mangle")
+}
+
+/// `#[export_name = "..."]`, or the same inside `unsafe(...)`.
+fn is_export_name(attribute: &Attribute) -> bool {
+    get_attribute_name(attribute).is_some_and(|name| name == "export_name")
+}
+
+/// The name of an attribute, read through the `unsafe(...)` the 2024 edition puts around
+/// those that change what a library exports.
+fn get_attribute_name(attribute: &Attribute) -> Option<String> {
     if !attribute.path().is_ident("unsafe") {
-        return false;
+        return attribute.path().get_ident().map(ToString::to_string);
     }
-    match attribute.parse_args::<syn::Path>() {
-        Ok(inner) => inner.is_ident("no_mangle"),
-        Err(_) => false,
+    let inner = attribute.parse_args::<Meta>().ok()?;
+    inner.path().get_ident().map(ToString::to_string)
+}
+
+/// Two public types of one name, in different modules, are one type to C and to the
+/// generator, which would take the fields of one for the other's.
+fn check_type_is_new(source: &Source, file_name: &str, name: &str) -> Result<()> {
+    let is_struct = source.structs.iter().any(|item| item.name == name);
+    let is_enum = source.enums.iter().any(|item| item.name == name);
+    if is_struct || is_enum {
+        return Err(Error::new(format!(
+            "{file_name}: {name}: there are two public types of this name in the crate"
+        )));
     }
+    Ok(())
+}
+
+fn is_conditional(attributes: &[Attribute]) -> bool {
+    attributes
+        .iter()
+        .any(|attribute| attribute.path().is_ident("cfg"))
 }
 
 fn is_public(visibility: &Visibility) -> bool {
@@ -87,6 +131,19 @@ fn is_int_sized(item: &ItemEnum) -> bool {
     get_representations(&item.attrs)
         .iter()
         .any(|name| INT_SIZED_REPRESENTATIONS.contains(&name.as_str()))
+}
+
+/// `#[repr(C, packed)]` and `#[repr(align(8))]` change where C finds the fields, and the
+/// generator works the places out for plain `#[repr(C)]`.
+fn check_layout_is_plain(file_name: &str, name: &str, representations: &[String]) -> Result<()> {
+    if representations.len() > 1 {
+        return Err(Error::new(format!(
+            "{file_name}: {name}: it is `#[repr({})]`, and the generator knows the layout of \
+             one representation alone",
+            representations.join(", ")
+        )));
+    }
+    Ok(())
 }
 
 fn is_for_tests(attributes: &[Attribute]) -> bool {
@@ -141,9 +198,11 @@ fn read_parameter(input: &FnArg) -> Result<Member> {
 
 fn read_struct(file_name: &str, item: &ItemStruct) -> Result<SourceStruct> {
     let name = item.ident.to_string();
-    let is_repr_c = get_representations(&item.attrs).contains(&"C".to_owned());
+    let representations = get_representations(&item.attrs);
+    let is_repr_c = representations.contains(&C_REPRESENTATION.to_owned());
     let mut fields = Vec::new();
     if is_repr_c {
+        check_layout_is_plain(file_name, &name, &representations)?;
         let Fields::Named(named) = &item.fields else {
             return Err(Error::new(format!(
                 "{file_name}: {name}: a `#[repr(C)]` struct needs fields with names"
@@ -152,6 +211,12 @@ fn read_struct(file_name: &str, item: &ItemStruct) -> Result<SourceStruct> {
         for field in &named.named {
             let field_name = field.ident.as_ref().map(ToString::to_string);
             let field_name = field_name.unwrap_or_default();
+            if is_conditional(&field.attrs) {
+                return Err(Error::new(format!(
+                    "{file_name}: {name}: field `{field_name}`: it is there only under a \
+                     `cfg`, and a wrapper has one layout for every build"
+                )));
+            }
             let ctype = read_type(&field.ty).map_err(|error| {
                 Error::new(format!(
                     "{file_name}: {name}: field `{field_name}`: {}",
@@ -176,9 +241,17 @@ fn read_struct(file_name: &str, item: &ItemStruct) -> Result<SourceStruct> {
 /// Reads the variants with their values: one without a value is one more than the one before.
 fn read_enum(file_name: &str, item: &ItemEnum) -> Result<SourceEnum> {
     let name = item.ident.to_string();
+    check_layout_is_plain(file_name, &name, &get_representations(&item.attrs))?;
     let mut variants = Vec::new();
     let mut next_value = 0;
     for variant in &item.variants {
+        if is_conditional(&variant.attrs) {
+            return Err(Error::new(format!(
+                "{file_name}: {name}: `{}` is there only under a `cfg`, and a wrapper has the \
+                 same variants for every build",
+                variant.ident
+            )));
+        }
         let value = match &variant.discriminant {
             Some((_, written)) => read_whole_number(written).ok_or_else(|| {
                 Error::new(format!(
@@ -188,6 +261,13 @@ fn read_enum(file_name: &str, item: &ItemEnum) -> Result<SourceEnum> {
             })?,
             None => next_value,
         };
+        if i32::try_from(value).is_err() {
+            return Err(Error::new(format!(
+                "{file_name}: {name}: the value of `{}` does not fit an `int`, which wrappers \
+                 take an enum for",
+                variant.ident
+            )));
+        }
         next_value = value + 1;
         variants.push(Variant {
             name: variant.ident.to_string(),
@@ -225,14 +305,15 @@ fn read_whole_number(written: &Expr) -> Option<i64> {
     }
 }
 
-/// The names in the `#[repr(...)]` attributes: `C`, `i32` and the like.
+/// The names in the `#[repr(...)]` attributes: `C`, `i32`, `packed`, `align` and the like.
 fn get_representations(attributes: &[Attribute]) -> Vec<String> {
     let mut names = Vec::new();
     for attribute in attributes {
         if !attribute.path().is_ident("repr") {
             continue;
         }
-        // A `repr` syn cannot read names nothing we look for, so it is left out.
+        // Reading stops with an error at what follows a name, as the `(8)` of `align(8)`:
+        // the name is kept by then, and what follows it changes nothing here.
         let _ = attribute.parse_nested_meta(|meta| {
             if let Some(name) = meta.path.get_ident() {
                 names.push(name.to_string());
@@ -292,6 +373,8 @@ mod tests {
             pub unsafe extern "C" fn abc_new() {}
             #[no_mangle]
             pub extern "C" fn abc_old() {}
+            #[unsafe(no_mangle)]
+            pub extern "system" fn abc_system() {}
             pub extern "C" fn abc_mangled() {}
             #[unsafe(no_mangle)]
             pub fn abc_rust() {}
@@ -303,6 +386,91 @@ mod tests {
             .map(|function| function.name.as_str())
             .collect();
         assert_eq!(names, ["abc_new", "abc_old"]);
+    }
+
+    fn get_message(text: &str) -> String {
+        let mut source = Source::default();
+        let outcome = add_source_text(&mut source, "src/lib.rs", text);
+        outcome.unwrap_err().message
+    }
+
+    #[test]
+    fn a_function_c_can_call_in_a_way_that_is_not_read_is_refused() {
+        let implicit = get_message("#[unsafe(no_mangle)] pub extern fn abc_implicit() {}");
+        let renamed =
+            get_message(r#"#[unsafe(export_name = "abc_other")] pub extern "C" fn other() {}"#);
+        let renamed_old =
+            get_message(r#"#[export_name = "abc_other"] pub extern "C" fn other() {}"#);
+
+        assert!(
+            implicit.starts_with("src/lib.rs: abc_implicit: it is `extern` with no name"),
+            "{implicit}"
+        );
+        assert!(
+            renamed.starts_with("src/lib.rs: other: it is exported under another name"),
+            "{renamed}"
+        );
+        assert_eq!(renamed, renamed_old);
+    }
+
+    #[test]
+    fn a_layout_that_is_not_plain_c_is_refused() {
+        let packed =
+            get_message("#[repr(C, packed)] pub struct AbcPacked { pub a: u8, pub b: u64 }");
+        let aligned =
+            get_message("#[repr(C)] #[repr(align(16))] pub struct AbcAligned { pub a: u8 }");
+        let gated = get_message(
+            r#"#[repr(C)] pub struct AbcGated { pub a: u8, #[cfg(feature = "x")] pub b: u64 }"#,
+        );
+        let small = get_message("#[repr(C, u8)] pub enum AbcSmall { ABC_S }");
+
+        assert!(
+            packed.starts_with("src/lib.rs: AbcPacked: it is `#[repr(C, packed)]`"),
+            "{packed}"
+        );
+        assert!(
+            aligned.starts_with("src/lib.rs: AbcAligned: it is `#[repr(C, align)]`"),
+            "{aligned}"
+        );
+        assert!(
+            gated.starts_with("src/lib.rs: AbcGated: field `b`: it is there only under a `cfg`"),
+            "{gated}"
+        );
+        assert!(
+            small.starts_with("src/lib.rs: AbcSmall: it is `#[repr(C, u8)]`"),
+            "{small}"
+        );
+    }
+
+    #[test]
+    fn a_variant_that_does_not_fit_an_int_or_is_not_always_there_is_refused() {
+        let big = get_message("#[repr(u32)] pub enum AbcBig { ABC_A = 0, ABC_B = 0xFFFF_FFFF }");
+        let gated = get_message(r#"#[repr(C)] pub enum AbcKind { ABC_A, #[cfg(unix)] ABC_B }"#);
+
+        assert!(
+            big.starts_with("src/lib.rs: AbcBig: the value of `ABC_B` does not fit"),
+            "{big}"
+        );
+        assert!(
+            gated.starts_with("src/lib.rs: AbcKind: `ABC_B` is there only under a `cfg`"),
+            "{gated}"
+        );
+    }
+
+    #[test]
+    fn two_public_types_of_one_name_are_refused() {
+        let message = get_message(
+            r#"
+            #[repr(C)]
+            pub struct AbcPoint { pub x: f64 }
+            mod inner { pub struct AbcPoint { x: Vec<f64> } }
+            "#,
+        );
+
+        assert_eq!(
+            message,
+            "src/lib.rs: AbcPoint: there are two public types of this name in the crate"
+        );
     }
 
     #[test]

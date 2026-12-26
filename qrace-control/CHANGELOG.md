@@ -26,6 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The generator refuses a pointer it would take for one value beside an integer named as a length, such as
   `n`, `len` or a `uint32_t` count, until `bindings.toml` states the array's length or, under the new
   `values`, that it is one value. Before, such an array was passed as one value with no error.
+- The generator refuses a struct that is packed, aligned or has a field under a `cfg`, a variant that does
+  not fit an `int`, two public types of one name, and a function exported with `export_name` or as `extern`
+  with no `"C"`. Before, the first three gave a wrapper with a wrong layout, and such a function was left out.
 - An image with the compiler and package tool of every language a wrapper is written in, each at one version:
   `tools/toolchains/Dockerfile`, built and used with `tools/toolchains/image.sh`. Before, testing a wrapper
   meant installing its language by hand, and .NET, R and a JDK of 22 or later were on no developer's machine.

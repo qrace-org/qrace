@@ -28,7 +28,8 @@ The languages are `csharp`, `java` and `javascript`.
 
 - **Every `.rs` file under the crate's `src`**, in any folder and module, so that moving a function
   changes nothing. Modules under `#[cfg(test)]` are skipped.
-- **Functions** that are `extern "C"` and `#[unsafe(no_mangle)]`.
+- **Functions** that are `extern "C"` and `#[unsafe(no_mangle)]`. One that a macro writes is not
+  read: the generator reads the source as it is written.
 - **Public structs.** One with `#[repr(C)]` is a struct C reads the fields of. Any other is only
   ever pointed to: a handle.
 - **Public enums** with `#[repr(C)]`, `#[repr(i32)]` or `#[repr(u32)]`, and the value of each
@@ -98,7 +99,11 @@ An entry that names nothing is an error, so the file cannot keep saying what no 
 The generator stops with an error that names the file, the function and the parameter, rather
 than write a wrapper that may be wrong:
 
-- A function whose name does not start with the prefix.
+- A function whose name does not start with the prefix, one exported under another name with
+  `export_name`, or one that is `extern` with no `"C"`.
+- A struct or an enum whose layout is not plain: `#[repr(C, packed)]`, an `align`, a field or a
+  variant under a `cfg`. A wrapper has one layout, worked out for `#[repr(C)]`.
+- A variant whose value does not fit an `int`, and two public types of one name.
 - A type it does not carry: a callback, a reference, a `void *`, an `f32`, a struct returned by
   value, a pointer to a pointer that is none of the above.
 - A pointer it would take for one value, beside an integer that counts no array and is named as
