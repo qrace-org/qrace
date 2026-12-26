@@ -16,7 +16,7 @@ use alqontrol_evaluator::Register;
 use rfqontrol_qasm::ast::{
     ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, IndexElement,
     IndexItem, IndexedIdentifier, Measurement, Operand, Program, QuantumMeasurement, Span,
-    Statement, StatementKind, UnaryOperator,
+    Statement, StatementKind, TimeUnit, UnaryOperator,
 };
 
 /// The place of what a circuit builds: it is in no text.
@@ -87,6 +87,15 @@ pub(crate) fn get_reset(qubit: Operand) -> Statement {
 /// `barrier qubits;`
 pub(crate) fn get_barrier(qubits: Vec<Operand>) -> Statement {
     get_statement(StatementKind::QuantumBarrier { qubits })
+}
+
+/// `delay[duration unit] qubits;`
+pub(crate) fn get_delay(duration: f64, unit: TimeUnit, qubits: Vec<Operand>) -> Statement {
+    let duration = get_expression(ExpressionKind::DurationLiteral {
+        value: duration,
+        unit,
+    });
+    get_statement(StatementKind::DelayInstruction { duration, qubits })
 }
 
 /// A member of a register as a program names it: `q[1]`, or `q` for one declared alone.

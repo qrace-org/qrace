@@ -13,6 +13,7 @@
 //! A circuit: its program, its registers, and what is added to it.
 
 mod gates;
+mod size;
 
 use std::path::Path;
 
@@ -20,7 +21,7 @@ use alqontrol_evaluator::{
     Register, bind_inputs, get_input_names, get_registers, get_size, get_standard_gate,
 };
 use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{Operand, Program, Statement};
+use rfqontrol_qasm::ast::{Operand, Program, Statement, TimeUnit};
 
 use crate::reading::{self, parse_qasm};
 use crate::syntax::{self, NOWHERE};
@@ -191,6 +192,19 @@ impl QuantumCircuit {
         Ok(())
     }
 
+    /// Makes qubits wait: `delay(100.0, &[0], "ns")`. The unit is `ns`, `us`, `ms` or `s`.
+    /// With no qubits, all of them wait.
+    pub fn delay(&mut self, duration: f64, qubits: &[usize], unit: &str) -> Result<()> {
+        if !(duration.is_finite() && duration >= 0.0) {
+            let message = format!("a delay lasts 0 or more, and not {duration}");
+            return Err(get_invalid(message));
+        }
+        let unit = get_time_unit(unit)?;
+        let operands = self.get_qubit_operands(qubits)?;
+        self.add(syntax::get_delay(duration, unit, operands));
+        Ok(())
+    }
+
     fn get_empty() -> Self {
         let program = Program {
             span: NOWHERE,
@@ -274,6 +288,19 @@ fn get_operand(registers: &[Register], number: usize, kind: &str) -> Result<Oper
 }
 
 /// A name a program can declare: letters, digits and `_`, not starting with a digit.
+fn get_time_unit(unit: &str) -> Result<TimeUnit> {
+    match unit {
+        "ns" => Ok(TimeUnit::Ns),
+        "us" => Ok(TimeUnit::Us),
+        "ms" => Ok(TimeUnit::Ms),
+        "s" => Ok(TimeUnit::S),
+        _ => {
+            let message = format!("a delay is in ns, us, ms or s, and not in '{unit}'");
+            Err(get_invalid(message))
+        }
+    }
+}
+
 fn check_is_name(name: &str) -> Result<()> {
     if syntax::is_name(name) {
         return Ok(());

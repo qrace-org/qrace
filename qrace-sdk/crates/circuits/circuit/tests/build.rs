@@ -317,3 +317,71 @@ fn a_parameter_is_given_a_value_of_its_type_before_the_circuit_is_evaluated() {
     let bound = circuit.assign_parameters(&[("is_on", 1.0)]).unwrap();
     assert!(bound.to_qasm().contains("const bool is_on = true;"));
 }
+
+#[test]
+fn a_delay_is_written_in_its_unit_on_the_qubits_it_is_given() {
+    let mut circuit = QuantumCircuit::new(2, 0);
+
+    circuit.delay(100.0, &[0], "ns").unwrap();
+    circuit.delay(2.5, &[], "us").unwrap();
+
+    assert!(
+        circuit
+            .to_qasm()
+            .ends_with("delay[100ns] q[0];\ndelay[2.5us];\n")
+    );
+    let refusals = [
+        circuit.delay(1.0, &[0], "dt").unwrap_err().message,
+        circuit.delay(-1.0, &[0], "ns").unwrap_err().message,
+        circuit.delay(f64::NAN, &[0], "ns").unwrap_err().message,
+    ];
+    assert_eq!(
+        refusals,
+        [
+            "a delay is in ns, us, ms or s, and not in 'dt'",
+            "a delay lasts 0 or more, and not -1",
+            "a delay lasts 0 or more, and not NaN",
+        ]
+    );
+}
+
+#[test]
+fn the_depth_is_the_longest_row_of_operations_that_wait_for_one_another() {
+    let mut circuit = QuantumCircuit::new(3, 3);
+    assert_eq!(circuit.depth().unwrap(), 0);
+
+    circuit.h(0).unwrap();
+    circuit.x(2).unwrap();
+    circuit.cx(0, 1).unwrap();
+    circuit.barrier(&[]).unwrap();
+    circuit.delay(10.0, &[1], "ns").unwrap();
+    circuit.measure(1, 0).unwrap();
+    circuit.measure(2, 0).unwrap();
+
+    // h, cx, delay and measure on qubit 1, then the measure of qubit 2 into the same bit.
+    assert_eq!(circuit.depth().unwrap(), 5);
+    assert_eq!(circuit.size().unwrap(), 6);
+}
+
+#[test]
+fn operations_are_counted_by_name_as_the_program_comes_to_them() {
+    let text = "qubit[2] q; bit[2] c; gate pair a, b { h a; cx a, b; } \
+                for int i in [1:3] { pair q[0], q[1]; } reset q[0]; barrier q; c = measure q;";
+    let circuit = QuantumCircuit::from_qasm(text).unwrap();
+
+    let counts = circuit.count_ops().unwrap();
+
+    let expected = [
+        ("barrier", 1),
+        ("cx", 3),
+        ("h", 3),
+        ("measure", 2),
+        ("reset", 1),
+    ];
+    let counted: Vec<(&str, usize)> = counts
+        .iter()
+        .map(|(name, count)| (name.as_str(), *count))
+        .collect();
+    assert_eq!(counted, expected);
+    assert_eq!(circuit.depth().unwrap(), 8);
+}

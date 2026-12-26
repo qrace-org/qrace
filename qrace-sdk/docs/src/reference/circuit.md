@@ -101,6 +101,18 @@ it.
 | `measure_all()` | Measures every qubit into a new register `meas`, after a barrier |
 | `reset(qubit)` | Puts a qubit back to 0 |
 | `barrier(qubits)` | A barrier on these qubits, or on all of them if none is given |
+| `delay(duration, qubits, unit)` | Makes these qubits wait, or all of them if none is given. The unit is `ns`, `us`, `ms` or `s` |
+
+## Size
+
+Each is of what the program comes to: a loop counts every pass, and a gate the program defines counts as the
+gates in it. So each returns an error where the program is not [evaluated](evaluation.md).
+
+| | |
+|---|---|
+| `depth()` | How many steps the circuit takes if operations on different qubits are done at once. A barrier is no step |
+| `size()` | How many gates, measurements, resets and delays it has |
+| `count_ops()` | How many of each operation it has, by name: `{"cx": 1, "h": 1, "measure": 2}` |
 
 ## Parameters
 

@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: a circuit has `delay`, and `depth`, `size` and `count_ops` of what its program comes to. Before,
+  a delay was added only by reading a program, and nothing gave the size of a circuit.
 - `alqontrol`: `draw_histogram_svg` draws the counts of a run as an SVG chart, a bar for each key, wider for
   more keys. Counts were a map to print only before.
 - `alqontrol`: `draw_svg` draws a circuit as SVG for a page, with in each column what the text drawing has in
