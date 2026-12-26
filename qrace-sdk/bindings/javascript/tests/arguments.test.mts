@@ -16,7 +16,9 @@ import { test } from 'node:test';
 import {
   QuantumCircuit,
   type SimulationOptions,
+  SimulationResult,
   SparsePauliOp,
+  Statevector,
   drawHistogramSvg,
   formatQasm,
   getExpectationValueOfCounts,
@@ -131,6 +133,17 @@ test('a number of a circuit that is of another type is refused by the gate it is
   assertRefused(() => circuit.draw('svg', { scale: '2' as never }), /scale must be a number/);
   assertRefused(() => circuit.draw('text', { width: 5 } as never), /options has no 'width'/);
   assert.equal(circuit.size(), 0);
+});
+
+test('what a function gives is not made with new', () => {
+  for (const [type, origin] of [
+    [Statevector, 'getStatevector'],
+    [SimulationResult, 'simulate'],
+    [SparsePauliOp, 'SparsePauliOp.fromList'],
+  ] as const) {
+    const Type = type as unknown as new () => unknown;
+    assertRefused(() => new Type(), new RegExp(`a ${type.name} is not made with new: ${origin} `));
+  }
 });
 
 test('a state and an observable that are closed are refused', async () => {

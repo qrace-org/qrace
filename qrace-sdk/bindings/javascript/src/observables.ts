@@ -11,7 +11,14 @@
 // that they have been altered from the originals.
 
 import type { AlqSparsePauliOp } from '../generated/alqontrol/index.js';
-import { checkInstance, checkList, checkNumber, checkOpen, checkText } from './arguments.js';
+import {
+  checkHandle,
+  checkInstance,
+  checkList,
+  checkNumber,
+  checkOpen,
+  checkText,
+} from './arguments.js';
 import { writeCounts } from './counts.js';
 import { native } from './native.js';
 
@@ -20,7 +27,8 @@ export class SparsePauliOp {
   readonly #handle: AlqSparsePauliOp;
 
   private constructor(handle: AlqSparsePauliOp) {
-    this.#handle = handle;
+    const origin = 'SparsePauliOp.fromList';
+    this.#handle = checkHandle(handle, native.AlqSparsePauliOp, 'SparsePauliOp', origin);
   }
 
   /** @internal */

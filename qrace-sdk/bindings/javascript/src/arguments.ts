@@ -146,6 +146,14 @@ export function checkInstance<T>(
   return value as T;
 }
 
+/** What the library keeps for an object that a function gives. `origin` is that function. */
+export function checkHandle<T>(value: T, type: Function, name: string, origin: string): T {
+  if (!(value instanceof type)) {
+    throw refuse(`a ${name} is not made with new: ${origin} gives one`);
+  }
+  return value;
+}
+
 /** What the library keeps for an object, unless the object was closed. */
 export function checkOpen<T extends { isClosed: boolean }>(handle: T, name: string): T {
   if (handle.isClosed) {

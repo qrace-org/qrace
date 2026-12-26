@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 import type { AlqStatevector } from '../generated/alqontrol/index.js';
-import { checkCount, checkInstance, checkOpen } from './arguments.js';
+import { checkCount, checkHandle, checkInstance, checkOpen } from './arguments.js';
 import { QuantumCircuit } from './circuit.js';
 import { AlqontrolError } from './errors.js';
 import { native } from './native.js';
@@ -43,7 +43,7 @@ export class Statevector {
   readonly #handle: AlqStatevector;
 
   private constructor(handle: AlqStatevector) {
-    this.#handle = handle;
+    this.#handle = checkHandle(handle, native.AlqStatevector, 'Statevector', 'getStatevector');
   }
 
   /** @internal */
