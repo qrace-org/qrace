@@ -45,7 +45,8 @@ the tree. A crate is added by the prototype that needs it, not before.
 2. **Follow the caller.** What a caller names directly is interface. What it reaches through the interface is
    one of the other four, by what it does.
 3. **Inward only.** The interface calls the rest. Simulation, the compiler and drawing call circuits, and not
-   one another. Circuits call rfqontrol's parser and gate maths, and nothing else of rfqontrol.
+   one another. Circuits call rfqontrol's parser and gate maths, and the compiler its reader of device
+   configurations too; nothing calls anything else of rfqontrol.
 4. **A folder holds one kind of thing, and so does a file.** A module that builds a circuit does not also draw
    it. A file past about a thousand lines of code is usually doing several things: split it along them, into a
    folder of modules named for each.

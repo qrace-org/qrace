@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `Target::from_device_config` reads the qubits and couplings of a device configuration of
+  rfqontrol, those that are calibrated. A target was typed in before.
 - `alqontrol`: `transpile` fits a circuit to the gates and couplings of a `Target`, with swaps where qubits that
   meet are apart, and says where each qubit is. A circuit for a device was rewritten by hand before.
 - `alqontrol-ffi`: a C ABI with the generated header `alqontrol.h`, for circuits, OpenQASM, drawings,

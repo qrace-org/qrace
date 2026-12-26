@@ -30,6 +30,15 @@ The same circuit, target and options always give the same one.
 
 `Target::new(num_qubits, coupling_map, basis_gates)` has its qubits numbered from 0.
 
+`Target::from_device_config(text)` reads a [device configuration of
+rfqontrol](https://github.com/chalmersnextlabs/rfqontrol/blob/main/docs/src/reference/device-configuration.md), in
+JSON or YAML:
+
+- Qubit `n` is the element rfqontrol plays `$n` on: `q<n>`, or the one `program_rules.qubits` names.
+- Its gates are `rx`, `ry`, `rz` and `cz`, each a pulse or none. rfqontrol makes the others of these.
+- A qubit without a calibrated `rxy`, and an edge without a calibrated `cz`, are left out: rfqontrol refuses a
+  gate on them.
+
 A circuit is written in these of its gates, the first that it has:
 
 - on one qubit, `rz` and `ry`, with `rx` where it saves an `rz`; `rz` and `rx`; `rz` and `sx`, with `x` for half

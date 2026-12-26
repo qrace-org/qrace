@@ -129,8 +129,9 @@ that needs it:
 The interface calls the rest. Simulation, the compiler and drawing call circuits, and not one another.
 
 From rfqontrol it uses the parser (`rfqontrol-qasm`), the matrices and decompositions of gates
-(`rfqontrol-gates`) and the error type (`rfqontrol-error`), pinned to one commit. It uses the rest of rfqontrol
-in tests and examples only.
+(`rfqontrol-gates`) and the error type (`rfqontrol-error`), pinned to one commit. The compiler also uses its
+reader of device configurations (`rfqontrol-schedule`), so that the two read a file alike. The rest of rfqontrol
+is for tests and examples only.
 
 ## Other languages
 
