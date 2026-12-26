@@ -15,6 +15,7 @@ package alqontrol;
 import alqontrol.generated.AlqApi;
 import alqontrol.generated.AlqCounts;
 import alqontrol.generated.AlqDrawOptions;
+import alqontrol.generated.AlqLatexOptions;
 import alqontrol.generated.AlqQuantumCircuit;
 import alqontrol.generated.AlqRegister;
 import alqontrol.generated.AlqSvgOptions;
@@ -458,6 +459,22 @@ public final class QuantumCircuit implements AutoCloseable {
                 AlqApi.svgOptionsSetTheme(handleOfOptions, options.theme().nativeTheme);
             }
             return AlqApi.drawSvg(getHandle(), handleOfOptions);
+        }
+    }
+
+    /** Draws the circuit as the text of a LaTeX file, for a paper. */
+    public String drawLatex() {
+        return drawLatex(new LatexOptions());
+    }
+
+    /** Draws the circuit as the text of a LaTeX file, for a paper. */
+    public String drawLatex(LatexOptions options) {
+        Objects.requireNonNull(options, "options");
+        try (AlqLatexOptions handleOfOptions = AlqApi.latexOptionsNew()) {
+            if (options.fold() != null) {
+                AlqApi.latexOptionsSetFold(handleOfOptions, options.fold());
+            }
+            return AlqApi.drawLatex(getHandle(), handleOfOptions);
         }
     }
 

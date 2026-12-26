@@ -92,7 +92,7 @@ Where alqontrol departs:
 - **A kind of drawing is a function**: `draw` for text, `draw_svg` for SVG, `draw_latex` for LaTeX and
   `draw_histogram_svg` for counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In
   JavaScript `draw` takes an `output` too: `'text'`, `'svg'` or `'latex'`. In C# they are the methods `Draw`,
-  `DrawSvg` and `DrawLatex` of a circuit, and in Java `draw` and `drawSvg`.
+  `DrawSvg` and `DrawLatex` of a circuit, and in Java `draw`, `drawSvg` and `drawLatex`.
 - **LaTeX is drawn by the package quantikz**, where Qiskit writes qcircuit: its source is short enough to edit by hand
   in a paper.
 - **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes

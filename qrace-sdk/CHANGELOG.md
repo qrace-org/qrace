@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/java`: `circuit.drawLatex()` gives a circuit as LaTeX, for a paper. It was drawn as text and as SVG only.
 - `bindings/java`: `Simulator.getGradient` gives how fast an expectation value grows with each parameter of a circuit. A
   program had to work out a rough slope from values close together.
 - `bindings/java`: `Algorithms` makes the ready-made circuits, from `Algorithms.qft` to `Algorithms.prepareState`. Each

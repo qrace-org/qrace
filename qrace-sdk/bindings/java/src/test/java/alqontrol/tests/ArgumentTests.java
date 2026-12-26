@@ -22,6 +22,7 @@ import alqontrol.Counts;
 import alqontrol.Coupling;
 import alqontrol.DrawOptions;
 import alqontrol.Entanglement;
+import alqontrol.LatexOptions;
 import alqontrol.PauliTerm;
 import alqontrol.Qasm;
 import alqontrol.QuantumCircuit;
@@ -101,6 +102,7 @@ class ArgumentTests {
                 "initialLayout",
                 () -> Transpiler.transpile(circuit, target, options.withInitialLayout(List.of(0, -1))));
             assertThrows(AlqontrolException.class, () -> circuit.draw(new DrawOptions().withFold(-2)));
+            assertThrows(AlqontrolException.class, () -> circuit.drawLatex(new LatexOptions().withFold(-2)));
         }
     }
 
@@ -126,6 +128,7 @@ class ArgumentTests {
             assertNull("values", () -> circuit.assignParameters(Collections.singletonMap("theta", null)));
             assertNull("other", () -> circuit.compose(null));
             assertNull("options", () -> circuit.draw(null));
+            assertNull("options", () -> circuit.drawLatex(null));
             assertNull("circuit", () -> Simulator.simulate(null));
             assertNull("options", () -> Simulator.simulate(circuit, null));
             assertNull("circuit", () -> Simulator.getStatevector(null));

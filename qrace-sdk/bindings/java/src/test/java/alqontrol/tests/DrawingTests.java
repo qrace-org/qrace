@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import alqontrol.Counts;
 import alqontrol.DrawOptions;
 import alqontrol.HistogramOptions;
+import alqontrol.LatexOptions;
 import alqontrol.QuantumCircuit;
 import alqontrol.SvgOptions;
 import alqontrol.Theme;
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.Test;
 /** Drawings of circuits and of counts. */
 class DrawingTests {
     private static final Map<String, Long> SOME_COUNTS = Map.of("00", 60L, "11", 40L);
+    private static final Pattern LATEX_ROW = Pattern.compile("\\\\begin\\{quantikz}");
     private static final Pattern WIDTH = Pattern.compile("width=\"([0-9.]+)\"");
 
     @Test
@@ -69,6 +71,20 @@ class DrawingTests {
     }
 
     @Test
+    void a_circuit_is_drawn_as_latex_in_rows_of_as_many_columns_as_asked_for() {
+        try (QuantumCircuit circuit = Circuits.newBellPair()) {
+            String latex = circuit.drawLatex();
+            String folded = circuit.drawLatex(new LatexOptions().withFold(2));
+            String inOneRow = circuit.drawLatex(new LatexOptions().withFold(-1));
+
+            assertTrue(latex.contains("\\documentclass"), latex);
+            assertEquals(1, countRows(latex));
+            assertEquals(2, countRows(folded));
+            assertEquals(latex, inOneRow);
+        }
+    }
+
+    @Test
     void counts_are_drawn_as_svg() {
         String svg = Counts.drawHistogramSvg(SOME_COUNTS);
         String large =
@@ -76,6 +92,10 @@ class DrawingTests {
 
         assertTrue(svg.startsWith("<svg "), svg);
         assertEquals(2 * getWidth(svg), getWidth(large));
+    }
+
+    private static long countRows(String latex) {
+        return LATEX_ROW.matcher(latex).results().count();
     }
 
     private static double getWidth(String svg) {

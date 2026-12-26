@@ -89,6 +89,7 @@ import java.util.concurrent.*;
 | `countOps()` | A map of names and numbers |
 | `draw()`, `draw(new DrawOptions().withFold(100))` | The circuit as [text](drawing.md). A fold of -1 is none |
 | `drawSvg()`, `drawSvg(new SvgOptions().withFold(20).withScale(2).withTheme(Theme.DARK))` | The circuit as SVG |
+| `drawLatex()`, `drawLatex(new LatexOptions().withFold(20))` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |
 
 `Qasm.format(text)` formats a program, and `Qasm.convertQasm2(text)` writes an OpenQASM 2 program as OpenQASM 3.
 
