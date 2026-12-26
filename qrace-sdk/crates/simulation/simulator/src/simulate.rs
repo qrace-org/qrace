@@ -139,8 +139,7 @@ fn check_has_clbits(cregs: &[Register]) -> Result<()> {
     if get_size(cregs) > 0 {
         return Ok(());
     }
-    let message = "the circuit has no bits to count: measure its qubits into bits, or all of \
-                   them with measure_all";
+    let message = "the circuit has no bits to count: measure its qubits into bits first";
     Err(Error::new(ErrorKind::InvalidInput, message))
 }
 

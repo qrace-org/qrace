@@ -114,7 +114,7 @@ fn what_cannot_be_simulated_is_refused() {
 
     let refusal = no_bits.unwrap_err();
     assert_eq!(refusal.kind, ErrorKind::InvalidInput);
-    assert!(refusal.message.contains("measure_all"), "{refusal}");
+    assert!(refusal.message.contains("no bits to count"), "{refusal}");
     assert_eq!(
         simulate(&parse(BELL), &no_shots).unwrap_err().message,
         "a simulation needs 1 shot or more"

@@ -63,7 +63,7 @@ impl QuantumCircuit {
     }
 
     /// The circuit that undoes this one: the inverse of each gate, the last first. One that
-    /// measures, resets, sets a bit or has an `if` on what it measures cannot be undone.
+    /// measures, resets, sets a bit or has an `if` on a bit cannot be undone.
     pub fn inverse(&self) -> Result<Self> {
         self.check_has_no_calibrations()?;
         let mut evaluation = self.evaluate_after_another()?;

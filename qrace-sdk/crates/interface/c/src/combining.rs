@@ -53,7 +53,7 @@ pub unsafe extern "C" fn alq_quantum_circuit_compose(
 }
 
 /// Makes the circuit that undoes another: the inverse of each gate, the last first. A circuit that
-/// measures, resets, sets a bit or has an `if` on what it measures is `ALQ_INVALID_INPUT`.
+/// measures, resets, sets a bit or has an `if` on a bit is `ALQ_INVALID_INPUT`.
 ///
 /// On success `*inverse` is a handle to free with `alq_quantum_circuit_free`; on failure it
 /// is null.
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn alq_quantum_circuit_inverse(
 
 /// Makes the circuit that does what another does where `num_ctrl_qubits` more qubits are all 1.
 /// They are its first qubits, in a register `control`. A circuit that measures, resets, sets a
-/// bit or has an `if` on what it measures is `ALQ_INVALID_INPUT`.
+/// bit or has an `if` on a bit is `ALQ_INVALID_INPUT`.
 ///
 /// On success `*controlled` is a handle to free with `alq_quantum_circuit_free`; on failure it
 /// is null.

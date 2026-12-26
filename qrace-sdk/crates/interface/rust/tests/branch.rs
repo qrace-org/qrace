@@ -194,9 +194,33 @@ fn an_if_on_a_bit_the_circuit_does_not_measure_is_not_left_out() {
     let measured = corrected.compose(&measure, &[], &[]).unwrap();
 
     assert_eq!(count(&measured).get("0"), Some(&500));
-    for refused in [correct.inverse(), correct.control(1), correct.power(-1)] {
-        assert_eq!(refused.unwrap_err().kind, ErrorKind::InvalidInput);
+    for (refused, change) in [
+        (correct.inverse(), "undone"),
+        (correct.control(1), "controlled"),
+        (correct.power(-1), "undone"),
+    ] {
+        let message = format!(
+            "a circuit that measures, resets, sets a bit or has an 'if' on a bit cannot be {change}"
+        );
+        let refusal = refused.unwrap_err();
+        assert_eq!(refusal.kind, ErrorKind::InvalidInput);
+        assert_eq!(refusal.message, message);
     }
+}
+
+#[test]
+fn a_bit_without_a_value_is_not_said_to_be_measured() {
+    let circuit = read("qubit q; bit[2] c; int n = int(c); rx(n) q;");
+
+    let refusal = read("qubit q; bit[2] c;")
+        .compose(&circuit, &[], &[])
+        .unwrap_err();
+
+    assert_eq!(refusal.kind, ErrorKind::Unsupported);
+    assert_eq!(
+        refusal.message,
+        "this reads a bit whose value is known only in a run, and so is what depends on it"
+    );
 }
 
 /// A circuit of 10 qubits, all measured, and then some instructions.

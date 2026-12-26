@@ -475,7 +475,7 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
     let cases = [
         (
             "qubit q; bit c; c = measure q; while (c) { x q; c = measure q; }",
-            "this reads a bit that is measured as the program runs, so what depends on it is known only in a run",
+            "this reads a bit whose value is known only in a run, and so is what depends on it",
         ),
         (
             "qubit[2] q; pow(0.5) @ swap q[0], q[1];",

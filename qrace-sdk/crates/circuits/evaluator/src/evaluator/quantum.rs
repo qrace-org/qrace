@@ -312,8 +312,8 @@ impl Evaluator<'_> {
     fn refuse_measured_bit(&mut self, span: Span, clbit: usize) -> Error {
         self.is_run_needed = true;
         self.unknown_clbit = Some(clbit);
-        let message = "this reads a bit that is measured as the program runs, so what depends \
-                       on it is known only in a run";
+        let message = "this reads a bit whose value is known only in a run, and so is what \
+                       depends on it";
         get_unsupported(span, message)
     }
 
