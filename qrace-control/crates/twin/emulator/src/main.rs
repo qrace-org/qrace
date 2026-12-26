@@ -95,6 +95,7 @@ enum Instrument {
     },
 }
 
+/// Runs what the command line asks for.
 fn main() -> ExitCode {
     match Arguments::parse().instrument {
         Instrument::Qblox {
@@ -124,6 +125,7 @@ fn main() -> ExitCode {
     }
 }
 
+/// Prints what a program assembles to, or the log of its errors.
 fn assemble(file: &str, module_type: ModuleType) -> ExitCode {
     let source = match read_program(file) {
         Ok(source) => source,
@@ -156,6 +158,7 @@ fn read_program(file: &str) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+/// Serves a cluster until interrupted.
 fn run_cluster(config: &ClusterConfig, module_ports: bool, cables: Vec<Cable>) -> ExitCode {
     let port = config.port;
     match ClusterEmulator::start(config) {
@@ -169,9 +172,7 @@ fn run_cluster(config: &ClusterConfig, module_ports: bool, cables: Vec<Cable>) -
                 "Emulated Qblox cluster listening on {}",
                 emulator.get_address()
             );
-            loop {
-                thread::park();
-            }
+            serve_until_interrupted()
         }
         Err(error) => {
             eprintln!("could not listen on port {port}: {error}");
@@ -180,17 +181,14 @@ fn run_cluster(config: &ClusterConfig, module_ports: bool, cables: Vec<Cable>) -
     }
 }
 
+/// Serves a rack until interrupted.
 fn run_rack(
     tcp_port: Option<u16>,
     modules: Vec<(u8, spirack::ModuleType)>,
     firmware_version: String,
 ) -> ExitCode {
-    let mut addresses = BTreeSet::new();
-    if let Some((twice, _)) = modules
-        .iter()
-        .find(|(address, _)| !addresses.insert(*address))
-    {
-        eprintln!("error: address {twice} is given to two modules");
+    if let Some(address) = find_repeated_address(&modules) {
+        eprintln!("error: address {address} is given to two modules");
         return ExitCode::from(USAGE_ERROR);
     }
     let config = RackConfig {
@@ -204,13 +202,24 @@ fn run_rack(
     }
 }
 
+/// The first address that two modules are given.
+fn find_repeated_address(modules: &[(u8, spirack::ModuleType)]) -> Option<u8> {
+    let mut addresses = BTreeSet::new();
+    for (address, _) in modules {
+        // `insert` says false for what the set already holds.
+        if !addresses.insert(*address) {
+            return Some(*address);
+        }
+    }
+    None
+}
+
+/// Serves a rack on a TCP port until interrupted.
 fn run_rack_on_socket(config: &RackConfig, port: u16) -> ExitCode {
     match spirack::TcpRackEmulator::start(config, port) {
         Ok(emulator) => {
             println!("Emulated SPI rack on {}", emulator.get_port());
-            loop {
-                thread::park();
-            }
+            serve_until_interrupted()
         }
         Err(error) => {
             eprintln!("could not listen on port {port}: {error}");
@@ -219,14 +228,13 @@ fn run_rack_on_socket(config: &RackConfig, port: u16) -> ExitCode {
     }
 }
 
+/// Serves a rack on a pseudo-terminal until interrupted.
 #[cfg(unix)]
 fn run_rack_on_terminal(config: &RackConfig) -> ExitCode {
     match spirack::RackEmulator::start(config) {
         Ok(emulator) => {
             println!("Emulated SPI rack on serial port {}", emulator.get_port());
-            loop {
-                thread::park();
-            }
+            serve_until_interrupted()
         }
         Err(error) => {
             eprintln!("could not open a pseudo-terminal: {error}");
@@ -241,6 +249,14 @@ fn run_rack_on_terminal(config: &RackConfig) -> ExitCode {
     run_rack_on_socket(config, 0)
 }
 
+/// Waits for ever, while the threads of an emulator serve. `!` says it never returns.
+fn serve_until_interrupted() -> ! {
+    loop {
+        thread::park();
+    }
+}
+
+/// Reads a firmware version from the command line.
 fn parse_firmware(text: &str) -> Result<String, String> {
     if text.is_empty() || text.len() > MAX_FIRMWARE_LENGTH || !text.is_ascii() {
         return Err(format!(
@@ -250,36 +266,32 @@ fn parse_firmware(text: &str) -> Result<String, String> {
     Ok(text.to_owned())
 }
 
+/// Reads SLOT=TYPE.
 fn parse_module(text: &str) -> Result<(u32, ModuleType), String> {
-    let (slot, module_type) = text
-        .split_once('=')
-        .ok_or_else(|| format!("'{text}' is not SLOT=TYPE"))?;
-    let slot = slot
-        .parse()
-        .map_err(|_| format!("'{slot}' is not a slot number"))?;
+    let Some((slot, module_type)) = text.split_once('=') else {
+        return Err(format!("'{text}' is not SLOT=TYPE"));
+    };
+    let Ok(slot) = slot.parse() else {
+        return Err(format!("'{slot}' is not a slot number"));
+    };
     Ok((slot, parse_module_type(module_type)?))
 }
 
+/// Reads SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]].
 fn parse_cable(text: &str) -> Result<Cable, String> {
     let mut parts = text.split(':');
     let ends = parts.next().unwrap_or_default();
-    let (output, input) = ends
-        .split_once('=')
-        .ok_or_else(|| format!("'{text}' is not SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]"))?;
+    let Some((output, input)) = ends.split_once('=') else {
+        return Err(format!(
+            "'{text}' is not SLOT.OUTPUT=SLOT.INPUT[:GAIN[:DELAY]]"
+        ));
+    };
     let gain = match parts.next() {
-        Some(gain) => gain
-            .parse()
-            .ok()
-            .filter(|gain: &f64| gain.is_finite())
-            .ok_or_else(|| format!("'{gain}' is not a gain"))?,
+        Some(gain) => parse_gain(gain)?,
         None => 1.0,
     };
     let delay = match parts.next() {
-        Some(delay) => delay
-            .parse()
-            .ok()
-            .filter(|delay| *delay >= 0)
-            .ok_or_else(|| format!("'{delay}' is not a delay in whole nanoseconds"))?,
+        Some(delay) => parse_delay(delay)?,
         None => 0,
     };
     if parts.next().is_some() {
@@ -293,60 +305,86 @@ fn parse_cable(text: &str) -> Result<Cable, String> {
     })
 }
 
+/// Reads the factor of a cable.
+fn parse_gain(text: &str) -> Result<f64, String> {
+    match text.parse::<f64>() {
+        Ok(gain) if gain.is_finite() => Ok(gain),
+        _ => Err(format!("'{text}' is not a gain")),
+    }
+}
+
+/// Reads the delay of a cable, in ns.
+fn parse_delay(text: &str) -> Result<i64, String> {
+    match text.parse() {
+        Ok(delay) if delay >= 0 => Ok(delay),
+        _ => Err(format!("'{text}' is not a delay in whole nanoseconds")),
+    }
+}
+
 /// Requires each cable to leave an output and reach an input that a module has.
 fn check_cables(cables: &[Cable], modules: &BTreeMap<u32, ModuleType>) -> Result<(), String> {
     for cable in cables {
-        let ends = [
-            (
-                cable.output,
-                "output",
-                get_output_count as fn(ModuleType) -> u32,
-            ),
-            (cable.input, "input", get_input_count),
-        ];
-        for (port, kind, get_count) in ends {
-            let Some(module_type) = modules.get(&port.slot) else {
-                return Err(format!(
-                    "a cable takes slot {}, which has no module",
-                    port.slot
-                ));
-            };
-            if port.index >= get_count(*module_type) {
-                return Err(format!(
-                    "a cable takes {kind} {} of slot {}, which its module does not have",
-                    port.index, port.slot
-                ));
-            }
-        }
+        check_cable_end(cable.output, "output", modules, get_output_count)?;
+        check_cable_end(cable.input, "input", modules, get_input_count)?;
     }
     Ok(())
 }
 
-fn parse_port(text: &str) -> Result<Port, String> {
-    let numbers = text
-        .split_once('.')
-        .and_then(|(slot, index)| Some((slot.parse().ok()?, index.parse().ok()?)));
-    let (slot, index) = numbers.ok_or_else(|| format!("'{text}' is not SLOT.INDEX"))?;
-    Ok(Port {
-        cluster: 0,
-        slot,
-        index,
-    })
+/// Requires one end of a cable to be on a module; `get_count` gives how many such ends a module
+/// has.
+fn check_cable_end(
+    port: Port,
+    kind: &str,
+    modules: &BTreeMap<u32, ModuleType>,
+    get_count: fn(ModuleType) -> u32,
+) -> Result<(), String> {
+    let Some(module_type) = modules.get(&port.slot) else {
+        return Err(format!(
+            "a cable takes slot {}, which has no module",
+            port.slot
+        ));
+    };
+    if port.index >= get_count(*module_type) {
+        return Err(format!(
+            "a cable takes {kind} {} of slot {}, which its module does not have",
+            port.index, port.slot
+        ));
+    }
+    Ok(())
 }
 
+/// Reads SLOT.INDEX.
+fn parse_port(text: &str) -> Result<Port, String> {
+    if let Some((slot, index)) = text.split_once('.')
+        && let (Ok(slot), Ok(index)) = (slot.parse(), index.parse())
+    {
+        return Ok(Port {
+            cluster: 0,
+            slot,
+            index,
+        });
+    }
+    Err(format!("'{text}' is not SLOT.INDEX"))
+}
+
+/// Reads the type of a module.
 fn parse_module_type(text: &str) -> Result<ModuleType, String> {
     text.parse()
 }
 
+/// Reads ADDRESS=TYPE of a module of a rack.
 fn parse_spi_module(text: &str) -> Result<(u8, spirack::ModuleType), String> {
-    let (address, module_type) = text
-        .split_once('=')
-        .ok_or_else(|| format!("'{text}' is not ADDRESS=TYPE"))?;
-    let address = address
-        .parse()
-        .ok()
-        .filter(|address| (1..=MAX_SPI_ADDRESS).contains(address))
-        .ok_or_else(|| format!("'{address}' is not an address from 1 to {MAX_SPI_ADDRESS}"))?;
+    let Some((address, module_type)) = text.split_once('=') else {
+        return Err(format!("'{text}' is not ADDRESS=TYPE"));
+    };
+    let address = match address.parse() {
+        Ok(address) if (1..=MAX_SPI_ADDRESS).contains(&address) => address,
+        _ => {
+            return Err(format!(
+                "'{address}' is not an address from 1 to {MAX_SPI_ADDRESS}"
+            ));
+        }
+    };
     let module_type = match module_type.to_ascii_lowercase().as_str() {
         "s4g" => spirack::ModuleType::S4g,
         "d5a" => spirack::ModuleType::D5a,

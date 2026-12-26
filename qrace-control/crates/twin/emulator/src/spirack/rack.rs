@@ -36,6 +36,7 @@ const THERMOMETER_MASK: i32 = 0x3fff;
 const S4G_DAC_MAPPING: [u8; 4] = [7, 6, 3, 2];
 const D5A_DAC_COUNT: u8 = 16;
 
+/// A module of the rack: its chips, by chip select.
 #[derive(Debug, Clone)]
 struct Module {
     module_type: ModuleType,
@@ -85,12 +86,14 @@ impl Rack {
         })
     }
 
+    /// Whether writes are ignored and reads answer zeros.
     pub fn is_locked(&self) -> bool {
         self.is_locked
     }
 
     /// What a DAC outputs; `None` if there is no such DAC.
     pub fn get_dac(&self, module: u8, dac: u8) -> Option<DacState> {
+        // `?` gives `None` at once if there is no module there.
         let found = self.modules.get(&module)?;
         if dac >= get_dac_count(found.module_type) {
             return None;
@@ -108,13 +111,11 @@ impl Rack {
             return false;
         }
         let (chip, index) = get_location(found.module_type, dac);
-        match found.chips.get_mut(&chip) {
-            Some(chip) => {
-                chip.set_output(index, state);
-                true
-            }
-            None => false,
-        }
+        let Some(chip) = found.chips.get_mut(&chip) else {
+            return false;
+        };
+        chip.set_output(index, state);
+        true
     }
 
     /// Takes bytes as they arrive, in pieces of any size, and returns the answer to the
@@ -127,12 +128,14 @@ impl Rack {
             if self.pending.len() < length {
                 break;
             }
-            let rest: Vec<u8> = self.pending.drain(..length).skip(1).collect();
-            self.run(command, &rest, &mut answer);
+            // `drain` takes the whole command out of `pending`; `skip` passes over its letter.
+            let data: Vec<u8> = self.pending.drain(..length).skip(1).collect();
+            self.run_command(command, &data, &mut answer);
         }
         answer
     }
 
+    /// How many bytes a command has, its letter included.
     fn get_command_length(&self, command: u8) -> usize {
         match command {
             b'c' => SELECT_LENGTH,
@@ -152,9 +155,10 @@ impl Rack {
         }
     }
 
-    fn run(&mut self, command: u8, rest: &[u8], answer: &mut Vec<u8>) {
+    /// Acts on one whole command, and adds what it answers.
+    fn run_command(&mut self, command: u8, data: &[u8], answer: &mut Vec<u8>) {
         match command {
-            b'c' => self.active = Some((rest[0] & 0x0f, rest[0] >> 4)),
+            b'c' => self.active = Some((data[0] & 0x0f, data[0] >> 4)),
             b'u' => self.is_locked = false,
             b'l' => self.is_locked = true,
             b'v' => {
@@ -163,14 +167,14 @@ impl Rack {
             }
             b'w' => {
                 if !self.is_locked {
-                    self.transfer(rest);
+                    self.transfer(data);
                 }
             }
             b'r' => {
                 if self.is_locked {
-                    answer.resize(answer.len() + rest.len(), 0);
+                    answer.resize(answer.len() + data.len(), 0);
                 } else {
-                    answer.extend(self.transfer(rest));
+                    answer.extend(self.transfer(data));
                 }
             }
             // Anything else, a trigger among them, is taken and does nothing.
@@ -178,23 +182,27 @@ impl Rack {
         }
     }
 
+    /// Passes data to the active chip, and gives what it shifts out.
     fn transfer(&mut self, data: &[u8]) -> Vec<u8> {
         match self.active {
             Some((CONTROLLER, ADC_CHIP)) => self.get_adc_answer(data),
             Some((CONTROLLER, THERMOMETER_CHIP)) => self.get_thermometer_answer(),
-            Some((module, chip)) => {
-                let chip = self
-                    .modules
-                    .get_mut(&module)
-                    .and_then(|module| module.chips.get_mut(&chip));
-                match (chip, <[u8; WORD_LENGTH]>::try_from(data)) {
-                    (Some(chip), Ok(word)) => chip.transfer(word).to_vec(),
-                    // Nothing is there to answer.
-                    _ => vec![0; data.len()],
-                }
-            }
+            Some((module, chip)) => self.transfer_to_module(module, chip, data),
             None => vec![0; data.len()],
         }
+    }
+
+    /// Passes a word to a DAC chip of a module.
+    fn transfer_to_module(&mut self, module: u8, chip: u8, data: &[u8]) -> Vec<u8> {
+        // `try_from` gives the data as a word if it is as long as one.
+        if let Some(module) = self.modules.get_mut(&module)
+            && let Some(chip) = module.chips.get_mut(&chip)
+            && let Ok(word) = <[u8; WORD_LENGTH]>::try_from(data)
+        {
+            return chip.transfer(word).to_vec();
+        }
+        // Nothing is there to answer.
+        vec![0; data.len()]
     }
 
     /// The MCP320x: the second byte names the channel, and 12 bits come back.
@@ -220,6 +228,7 @@ impl Rack {
     }
 }
 
+/// How many DACs a module of a type has.
 fn get_dac_count(module_type: ModuleType) -> u8 {
     match module_type {
         ModuleType::S4g => S4G_DAC_MAPPING.len() as u8,

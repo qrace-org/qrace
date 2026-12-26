@@ -20,6 +20,7 @@ const ALL_DACS: u8 = 0b1110;
 const MAX_CODE: u32 = (1 << 18) - 1;
 const SPAN_MASK: u8 = 0b111;
 
+// The commands, in the high half of a word's first byte.
 const WRITE_SPAN: u8 = 0b0010;
 const WRITE_CODE: u8 = 0b0011;
 const UPDATE: u8 = 0b0100;
@@ -33,6 +34,7 @@ const READ_INPUT_CODE: u8 = 0b1011;
 const READ_DAC_SPAN: u8 = 0b1100;
 const READ_DAC_CODE: u8 = 0b1101;
 
+/// The two registers of one DAC.
 #[derive(Debug, Clone, Copy)]
 struct Dac {
     /// What was written last.
@@ -41,12 +43,14 @@ struct Dac {
     output: DacState,
 }
 
+/// One LTC2758 chip.
 #[derive(Debug, Clone)]
 pub(crate) struct Chip {
     dacs: [Dac; DAC_COUNT],
 }
 
 impl Chip {
+    /// A chip at power-up.
     pub(crate) fn new() -> Self {
         let state = DacState {
             span: POWER_UP_SPAN,
@@ -60,10 +64,12 @@ impl Chip {
         }
     }
 
+    /// What a DAC of the chip outputs.
     pub(crate) fn get_output(&self, index: usize) -> DacState {
         self.dacs[index].output
     }
 
+    /// Sets both registers of a DAC, as if it had been written and updated.
     pub(crate) fn set_output(&mut self, index: usize, state: DacState) {
         self.dacs[index] = Dac {
             input: state,
@@ -75,27 +81,36 @@ impl Chip {
     /// in the last three bytes of the same word.
     pub(crate) fn transfer(&mut self, word: [u8; WORD_LENGTH]) -> [u8; WORD_LENGTH] {
         let (command, address) = (word[0] >> 4, word[0] & 0x0f);
-        let span = word[2] & SPAN_MASK;
-        let code = (u32::from(word[1]) << 10 | u32::from(word[2]) << 2 | u32::from(word[3]) >> 6)
-            & MAX_CODE;
-        let selected: Vec<usize> = match address {
-            ALL_DACS => (0..DAC_COUNT).collect(),
-            0b0000 => vec![0],
-            0b0010 => vec![1],
-            _ => Vec::new(),
-        };
+        let selected = get_selected_dacs(address);
+        for &index in selected {
+            self.write_input(index, command, word);
+        }
+        self.update_outputs(command, selected);
+        // A read of both DACs answers for the first.
+        match selected.first() {
+            Some(&index) => get_read_answer(self.dacs[index], command),
+            None => [0; WORD_LENGTH],
+        }
+    }
 
-        for &index in &selected {
-            match command {
-                WRITE_SPAN | WRITE_SPAN_UPDATE | WRITE_SPAN_UPDATE_ALL => {
-                    self.dacs[index].input.span = span;
-                }
-                WRITE_CODE | WRITE_CODE_UPDATE | WRITE_CODE_UPDATE_ALL => {
-                    self.dacs[index].input.code = code;
-                }
-                _ => {}
+    /// Writes the span or the code of a word into the input register of a DAC, if the command
+    /// writes one.
+    fn write_input(&mut self, index: usize, command: u8, word: [u8; WORD_LENGTH]) {
+        match command {
+            WRITE_SPAN | WRITE_SPAN_UPDATE | WRITE_SPAN_UPDATE_ALL => {
+                self.dacs[index].input.span = word[2] & SPAN_MASK;
             }
-            if matches!(command, UPDATE | WRITE_SPAN_UPDATE | WRITE_CODE_UPDATE) {
+            WRITE_CODE | WRITE_CODE_UPDATE | WRITE_CODE_UPDATE_ALL => {
+                self.dacs[index].input.code = get_code(word);
+            }
+            _ => {}
+        }
+    }
+
+    /// Takes inputs to outputs as the command asks: of the selected DACs, or of all of them.
+    fn update_outputs(&mut self, command: u8, selected: &[usize]) {
+        if matches!(command, UPDATE | WRITE_SPAN_UPDATE | WRITE_CODE_UPDATE) {
+            for &index in selected {
                 self.dacs[index].output = self.dacs[index].input;
             }
         }
@@ -107,24 +122,42 @@ impl Chip {
                 dac.output = dac.input;
             }
         }
-
-        let Some(dac) = selected.first().map(|&index| self.dacs[index]) else {
-            return [0; WORD_LENGTH];
-        };
-        match command {
-            READ_INPUT_SPAN => get_span_answer(dac.input.span),
-            READ_DAC_SPAN => get_span_answer(dac.output.span),
-            READ_INPUT_CODE => get_code_answer(dac.input.code),
-            READ_DAC_CODE => get_code_answer(dac.output.code),
-            _ => [0; WORD_LENGTH],
-        }
     }
 }
 
+/// The DACs that the address of a word names.
+fn get_selected_dacs(address: u8) -> &'static [usize] {
+    match address {
+        ALL_DACS => &[0, 1],
+        0b0000 => &[0],
+        0b0010 => &[1],
+        _ => &[],
+    }
+}
+
+/// The 18-bit code of a word, left-aligned in its last three bytes.
+fn get_code(word: [u8; WORD_LENGTH]) -> u32 {
+    let code = u32::from(word[1]) << 10 | u32::from(word[2]) << 2 | u32::from(word[3]) >> 6;
+    code & MAX_CODE
+}
+
+/// What the chip shifts out for a command on a DAC: zeros unless it reads.
+fn get_read_answer(dac: Dac, command: u8) -> [u8; WORD_LENGTH] {
+    match command {
+        READ_INPUT_SPAN => get_span_answer(dac.input.span),
+        READ_DAC_SPAN => get_span_answer(dac.output.span),
+        READ_INPUT_CODE => get_code_answer(dac.input.code),
+        READ_DAC_CODE => get_code_answer(dac.output.code),
+        _ => [0; WORD_LENGTH],
+    }
+}
+
+/// The answer to a read of a span.
 fn get_span_answer(span: u8) -> [u8; WORD_LENGTH] {
     [0, 0, span, 0]
 }
 
+/// The answer to a read of a code.
 fn get_code_answer(code: u32) -> [u8; WORD_LENGTH] {
     // The 18 bits are left-aligned in the last three bytes.
     let [_, high, middle, low] = (code << 6).to_be_bytes();

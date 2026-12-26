@@ -43,6 +43,8 @@ pub(crate) enum Reply {
 }
 
 /// Reads the next command, or `None` once the client has gone.
+///
+/// `impl BufRead` takes any buffered source of bytes: a socket, or bytes in a test.
 pub(crate) fn read_message(reader: &mut impl BufRead) -> io::Result<Option<Message>> {
     let mut text = Vec::new();
     let mut block = None;
@@ -56,6 +58,7 @@ pub(crate) fn read_message(reader: &mut impl BufRead) -> io::Result<Option<Messa
             COMMAND_END if !is_quoted => break,
             BLOCK_START if !is_quoted => {
                 block = Some(read_block(reader)?);
+                // A block ends a command: what follows it on the line is dropped.
                 reader.read_until(COMMAND_END, &mut Vec::new())?;
                 break;
             }
@@ -77,6 +80,7 @@ pub(crate) fn get_block(data: &[u8]) -> Vec<u8> {
     block
 }
 
+/// Reads a binary block after its `#`.
 fn read_block(reader: &mut impl BufRead) -> io::Result<Vec<u8>> {
     let digit_count = read_number(reader, 1)?;
     let length = read_number(reader, digit_count)?;
@@ -85,6 +89,7 @@ fn read_block(reader: &mut impl BufRead) -> io::Result<Vec<u8>> {
     Ok(data)
 }
 
+/// Reads a number written with that many digits.
 fn read_number(reader: &mut impl BufRead, digit_count: usize) -> io::Result<usize> {
     let mut digits = vec![0; digit_count];
     reader.read_exact(&mut digits)?;
@@ -93,9 +98,21 @@ fn read_number(reader: &mut impl BufRead, digit_count: usize) -> io::Result<usiz
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "a block header holds digits"))
 }
 
+/// Splits the text of a command into its header, numbers and arguments.
 fn parse_message(text: &str, block: Option<Vec<u8>>) -> Message {
     let text = text.trim();
-    let (command, arguments) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+    let (command, argument_text) = text.split_once(char::is_whitespace).unwrap_or((text, ""));
+    let (header, numbers) = take_numbers(command);
+    Message {
+        header,
+        numbers,
+        arguments: split_arguments(argument_text),
+        block,
+    }
+}
+
+/// The command with each number replaced by `#`, and those numbers.
+fn take_numbers(command: &str) -> (String, Vec<u32>) {
     let mut header = String::new();
     let mut numbers = Vec::new();
     let mut digits = String::new();
@@ -104,28 +121,35 @@ fn parse_message(text: &str, block: Option<Vec<u8>>) -> Message {
             digits.push(character);
             continue;
         }
-        if !digits.is_empty() {
-            numbers.push(digits.parse().unwrap_or(u32::MAX));
-            header.push(NUMBER_PLACEHOLDER);
-            digits.clear();
-        }
+        move_number(&mut digits, &mut header, &mut numbers);
         header.push(character);
     }
-    if !digits.is_empty() {
-        numbers.push(digits.parse().unwrap_or(u32::MAX));
-        header.push(NUMBER_PLACEHOLDER);
-    }
+    move_number(&mut digits, &mut header, &mut numbers);
+    (header, numbers)
+}
 
-    Message {
-        header,
-        numbers,
-        arguments: arguments
-            .split(ARGUMENT_SEPARATOR)
-            .map(|argument| argument.trim().trim_matches('"').to_owned())
-            .filter(|argument| !argument.is_empty())
-            .collect(),
-        block,
+/// Moves the number that the digits spell, if there are any, into the numbers, and leaves a `#`
+/// in the header.
+fn move_number(digits: &mut String, header: &mut String, numbers: &mut Vec<u32>) {
+    if digits.is_empty() {
+        return;
     }
+    // Only a number too large to be one fails to parse.
+    numbers.push(digits.parse().unwrap_or(u32::MAX));
+    header.push(NUMBER_PLACEHOLDER);
+    digits.clear();
+}
+
+/// The comma-separated arguments that are not empty, without their quotes.
+fn split_arguments(text: &str) -> Vec<String> {
+    let mut arguments = Vec::new();
+    for argument in text.split(ARGUMENT_SEPARATOR) {
+        let argument = argument.trim().trim_matches('"');
+        if !argument.is_empty() {
+            arguments.push(argument.to_owned());
+        }
+    }
+    arguments
 }
 
 #[cfg(test)]

@@ -127,6 +127,8 @@ pub(crate) enum Value {
 }
 
 /// A call of a program with the form it matched, and the address of what it is assembled to.
+///
+/// The `'a` says it borrows the call from the lines that were read.
 struct Matched<'a> {
     line: usize,
     call: &'a Call,
@@ -134,9 +136,21 @@ struct Matched<'a> {
     address: usize,
 }
 
+/// Where a label is given, and the address it stands for.
+struct Place {
+    line: usize,
+    column: usize,
+    address: usize,
+}
+
+/// Errors that are reported together, with the line they are sorted by.
+type ErrorGroup = (usize, Vec<AssemblyError>);
+
 /// Assembles a program for a sequencer that holds `max_instruction_count` instructions.
 pub fn assemble(source: &str, max_instruction_count: usize) -> Result<Program, Vec<AssemblyError>> {
-    let statements = get_statements(source)?;
+    // `?` returns the errors of a pass at once, so that the passes after it do not run.
+    let statements = read_statements(source)?;
+    check_instructions(&statements)?;
     let calls = get_matched_calls(&statements);
     let labels = get_label_addresses(&statements, &calls)?;
     get_program(&calls, &labels, max_instruction_count)
@@ -148,20 +162,7 @@ pub fn get_listing(program: &Program) -> Vec<String> {
         .instructions
         .iter()
         .enumerate()
-        .map(|(address, instruction)| {
-            let operands: Vec<String> = instruction
-                .operands
-                .iter()
-                .filter(|operand| !is_left_out(instruction, operand))
-                .map(get_operand_text)
-                .collect();
-            let separator = if operands.is_empty() { "" } else { " " };
-            format!(
-                "{address}: {}{separator}{}",
-                instruction.mnemonic,
-                operands.join(", ")
-            )
-        })
+        .map(|(address, instruction)| get_listing_line(address, instruction))
         .collect()
 }
 
@@ -178,39 +179,53 @@ pub fn get_log(source: &str, errors: &[AssemblyError]) -> String {
     let mut is_first_of_pair = false;
     for error in errors {
         is_first_of_pair = is_duplicate(error) && !is_first_of_pair;
-        let text = error.line.and_then(|line| lines.get(line - 1));
-        let text = text.copied().unwrap_or_default();
-        let message = &error.message;
-        let _ = match (error.line, error.column) {
-            (Some(line), Some(column)) => {
-                // A tab is written as four spaces, and the mark is moved to match.
-                let before = text.as_bytes().get(..column).unwrap_or(text.as_bytes());
-                let tab_count = before.iter().filter(|byte| **byte == b'\t').count();
-                let indent = column + tab_count * (TAB_WIDTH - 1);
-                let mark = "-".repeat(indent) + &"^".repeat(error.width.max(1));
-                let text = text.replace('\t', &" ".repeat(TAB_WIDTH));
-                // The error of a label ends in a full stop, and is set apart from the colon.
-                let space = if message.ends_with('.') { " " } else { "" };
-                let end = if is_first_of_pair { "" } else { "\n" };
-                writeln!(
-                    log,
-                    "{SOURCE_NAME}:{line}:{column}: {message}{space}: \n{text}\n{mark}{end}"
-                )
-            }
-            (Some(line), None) => writeln!(log, "{SOURCE_NAME}:{line}: {message}: {text}"),
-            _ => writeln!(log, "{message}"),
+        let text = match error.line {
+            Some(line) => lines.get(line - 1).copied().unwrap_or_default(),
+            None => "",
         };
+        add_log_entry(&mut log, error, text, is_first_of_pair);
     }
     log
 }
 
+/// Whether an error is one of the two of a label given twice.
 fn is_duplicate(error: &AssemblyError) -> bool {
     error.message.starts_with(DUPLICATE_LABEL)
 }
 
-/// Reads every line, and reports each one that cannot be read. With every line read, reports
-/// each one that is no instruction.
-fn get_statements(source: &str) -> Result<Vec<Statement>, Vec<AssemblyError>> {
+/// Writes one error into a log, with `text` its line of the program.
+fn add_log_entry(log: &mut String, error: &AssemblyError, text: &str, is_first_of_pair: bool) {
+    let message = &error.message;
+    // The result is dropped: writing into a `String` cannot fail.
+    let _ = match (error.line, error.column) {
+        (Some(line), Some(column)) => {
+            let marked = get_marked_text(text, column, error.width);
+            // The error of a label ends in a full stop, and is set apart from the colon.
+            let space = if message.ends_with('.') { " " } else { "" };
+            let end = if is_first_of_pair { "" } else { "\n" };
+            writeln!(
+                log,
+                "{SOURCE_NAME}:{line}:{column}: {message}{space}: \n{marked}{end}"
+            )
+        }
+        (Some(line), None) => writeln!(log, "{SOURCE_NAME}:{line}: {message}: {text}"),
+        _ => writeln!(log, "{message}"),
+    };
+}
+
+/// A line of the program, and under it a mark of `width` characters from `column` on.
+fn get_marked_text(text: &str, column: usize, width: usize) -> String {
+    // A tab is written as four spaces, and the mark is moved to match.
+    let before = text.as_bytes().get(..column).unwrap_or(text.as_bytes());
+    let tab_count = before.iter().filter(|byte| **byte == b'\t').count();
+    let indent = column + tab_count * (TAB_WIDTH - 1);
+    let mark = "-".repeat(indent) + &"^".repeat(width.max(1));
+    let text = text.replace('\t', &" ".repeat(TAB_WIDTH));
+    format!("{text}\n{mark}")
+}
+
+/// Reads every line, and reports each one that cannot be read.
+fn read_statements(source: &str) -> Result<Vec<Statement>, Vec<AssemblyError>> {
     let mut statements = Vec::new();
     let mut errors = Vec::new();
     for (index, text) in get_lines(source).into_iter().enumerate() {
@@ -220,10 +235,17 @@ fn get_statements(source: &str) -> Result<Vec<Statement>, Vec<AssemblyError>> {
         }
     }
     if errors.is_empty() {
-        errors = statements.iter().filter_map(get_unknown_error).collect();
-    }
-    if errors.is_empty() {
         Ok(statements)
+    } else {
+        Err(errors)
+    }
+}
+
+/// Reports each line that is no instruction.
+fn check_instructions(statements: &[Statement]) -> Result<(), Vec<AssemblyError>> {
+    let errors: Vec<AssemblyError> = statements.iter().filter_map(get_unknown_error).collect();
+    if errors.is_empty() {
+        Ok(())
     } else {
         Err(errors)
     }
@@ -231,6 +253,7 @@ fn get_statements(source: &str) -> Result<Vec<Statement>, Vec<AssemblyError>> {
 
 /// The error of a call that no instruction has the name of, or none in the form it is written in.
 fn get_unknown_error(statement: &Statement) -> Option<AssemblyError> {
+    // `?` gives `None`, no error, for a line without an instruction.
     let call = statement.call.as_ref()?;
     let Some(definition) = get_definition(&call.mnemonic) else {
         return Some(AssemblyError {
@@ -243,14 +266,7 @@ fn get_unknown_error(statement: &Statement) -> Option<AssemblyError> {
     if get_form(definition, &call.arguments).is_some() {
         return None;
     }
-    let supported: Vec<String> = definition
-        .forms
-        .iter()
-        .map(|form| {
-            let kinds = form.parameters.iter().map(|one| get_kind_text(one.kind));
-            format!("\"{}\"", kinds.collect::<Vec<_>>().join(","))
-        })
-        .collect();
+    let supported: Vec<String> = definition.forms.iter().map(get_signature).collect();
     let written: Vec<String> = call.arguments.iter().map(get_argument_text).collect();
     Some(AssemblyError {
         line: Some(statement.line),
@@ -266,6 +282,16 @@ fn get_unknown_error(statement: &Statement) -> Option<AssemblyError> {
     })
 }
 
+/// A form as the assembler writes it: the kinds of its arguments, in quotes.
+fn get_signature(form: &Form) -> String {
+    let kinds: Vec<&str> = form
+        .parameters
+        .iter()
+        .map(|parameter| get_kind_text(parameter.kind))
+        .collect();
+    format!("\"{}\"", kinds.join(","))
+}
+
 /// Gives every call the address of the first instruction it is assembled to.
 fn get_matched_calls(statements: &[Statement]) -> Vec<Matched<'_>> {
     let mut calls = Vec::new();
@@ -274,10 +300,11 @@ fn get_matched_calls(statements: &[Statement]) -> Vec<Matched<'_>> {
         let Some(call) = &statement.call else {
             continue;
         };
-        let form = get_definition(&call.mnemonic)
-            .and_then(|definition| get_form(definition, &call.arguments));
-        // Every call was matched when the lines were read.
-        let Some(form) = form else {
+        // Every call has a definition and a form: `check_instructions` saw to it.
+        let Some(definition) = get_definition(&call.mnemonic) else {
+            continue;
+        };
+        let Some(form) = get_form(definition, &call.arguments) else {
             continue;
         };
         calls.push(Matched {
@@ -297,41 +324,78 @@ fn get_label_addresses(
     statements: &[Statement],
     calls: &[Matched<'_>],
 ) -> Result<BTreeMap<String, usize>, Vec<AssemblyError>> {
-    let end = calls
-        .last()
-        .map_or(0, |last| last.address + last.form.emits.len());
-    let mut definitions: BTreeMap<&str, Vec<(usize, usize, usize)>> = BTreeMap::new();
-    for statement in statements {
-        if let Some(label) = &statement.label {
-            let address = calls
-                .iter()
-                .find(|call| call.line >= statement.line)
-                .map_or(end, |call| call.address);
-            definitions.entry(&label.name).or_default().push((
-                statement.line,
-                label.column,
-                address,
-            ));
+    let places = get_label_places(statements, calls);
+    let mut groups = get_duplicate_errors(&places);
+    groups.extend(get_unresolved_errors(calls, &places));
+    if !groups.is_empty() {
+        groups.sort_by_key(|(line, _)| *line);
+        let mut errors = Vec::new();
+        for (_, group) in groups {
+            errors.extend(group);
         }
+        return Err(errors);
     }
-    // Each error with the line it is sorted by: a label given again is sorted by where it was
-    // first given, and is that place and the later one.
-    let mut errors: Vec<(usize, Vec<AssemblyError>)> = Vec::new();
-    for (name, places) in &definitions {
-        let get_error = |(line, column, _): &(usize, usize, usize)| AssemblyError {
-            line: Some(*line),
-            column: Some(*column),
+    let mut addresses = BTreeMap::new();
+    for (name, places) in places {
+        addresses.insert(name.to_owned(), places[0].address);
+    }
+    Ok(addresses)
+}
+
+/// Where each label is given, in the order of the lines.
+fn get_label_places<'a>(
+    statements: &'a [Statement],
+    calls: &[Matched<'_>],
+) -> BTreeMap<&'a str, Vec<Place>> {
+    let end = match calls.last() {
+        Some(last) => last.address + last.form.emits.len(),
+        None => 0,
+    };
+    let mut places: BTreeMap<&str, Vec<Place>> = BTreeMap::new();
+    for statement in statements {
+        let Some(label) = &statement.label else {
+            continue;
+        };
+        let next_call = calls.iter().find(|call| call.line >= statement.line);
+        let address = next_call.map_or(end, |call| call.address);
+        places.entry(&label.name).or_default().push(Place {
+            line: statement.line,
+            column: label.column,
+            address,
+        });
+    }
+    places
+}
+
+/// The errors of the labels that are given again: each is where the label was first given and
+/// where it is given again, sorted by the first.
+fn get_duplicate_errors(places: &BTreeMap<&str, Vec<Place>>) -> Vec<ErrorGroup> {
+    let mut groups = Vec::new();
+    for (name, places) in places {
+        let get_error = |place: &Place| AssemblyError {
+            line: Some(place.line),
+            column: Some(place.column),
             width: name.len(),
             message: format!("{DUPLICATE_LABEL}: {name}."),
         };
+        let first = &places[0];
         for later in &places[1..] {
-            errors.push((places[0].0, vec![get_error(&places[0]), get_error(later)]));
+            groups.push((first.line, vec![get_error(first), get_error(later)]));
         }
     }
+    groups
+}
+
+/// The errors of the arguments that name a label that is not given.
+fn get_unresolved_errors(
+    calls: &[Matched<'_>],
+    places: &BTreeMap<&str, Vec<Place>>,
+) -> Vec<ErrorGroup> {
+    let mut groups = Vec::new();
     for matched in calls {
         for argument in &matched.call.arguments {
             if let ArgumentValue::Label { name, column } = &argument.value
-                && !definitions.contains_key(name.as_str())
+                && !places.contains_key(name.as_str())
             {
                 // The name is marked, not the `@` before it.
                 let error = AssemblyError {
@@ -340,20 +404,11 @@ fn get_label_addresses(
                     width: name.len(),
                     message: format!("Unresolved address label: {name}."),
                 };
-                errors.push((matched.line, vec![error]));
+                groups.push((matched.line, vec![error]));
             }
         }
     }
-    errors.sort_by_key(|(line, _)| *line);
-    let errors: Vec<AssemblyError> = errors.into_iter().flat_map(|(_, errors)| errors).collect();
-    if errors.is_empty() {
-        Ok(definitions
-            .into_iter()
-            .map(|(name, places)| (name.to_owned(), places[0].2))
-            .collect())
-    } else {
-        Err(errors)
-    }
+    groups
 }
 
 /// Holds every value to its range, and makes the instructions.
@@ -404,77 +459,112 @@ fn get_range_errors(
     values: &[i128],
     max_instruction_count: usize,
 ) -> Vec<AssemblyError> {
-    let emits = matched.form.emits;
-    // A value is of the instruction it is named after, or of the only one.
-    let get_emit_index = |parameter: &Parameter| {
-        let index = emits
-            .iter()
-            .position(|emit| emit.mnemonic == parameter.owner);
-        index.unwrap_or_default()
-    };
-    let checked = (0..emits.len()).filter(|index| matched.address + index <= max_instruction_count);
-    checked
-        .filter_map(|index| {
-            let arguments = matched.call.arguments.iter().zip(values);
-            let mut owned = arguments
-                .zip(matched.form.parameters)
-                .filter(|(_, parameter)| get_emit_index(parameter) == index);
-            owned.find(|((_, value), parameter)| {
-                **value < i128::from(parameter.min) || **value > i128::from(parameter.max)
-            })
-        })
-        .map(|((argument, value), parameter)| AssemblyError {
-            line: Some(matched.line),
-            // The address of a label is in no column of the program.
-            column: match argument.value {
-                ArgumentValue::Label { .. } => None,
-                _ => Some(argument.column),
-            },
-            width: argument.width,
-            message: format!(
-                "Syntax error: Instruction {} argument {} ({}) value: {value} out of range ({},{})",
-                parameter.owner, parameter.position, parameter.field, parameter.min, parameter.max
-            ),
-        })
-        .collect()
+    let mut errors = Vec::new();
+    for index in 0..matched.form.emits.len() {
+        if matched.address + index > max_instruction_count {
+            break;
+        }
+        if let Some(error) = get_range_error(matched, values, index) {
+            errors.push(error);
+        }
+    }
+    errors
 }
 
+/// The first value out of its range among those of one instruction a call is assembled to.
+fn get_range_error(
+    matched: &Matched<'_>,
+    values: &[i128],
+    emit_index: usize,
+) -> Option<AssemblyError> {
+    let arguments = matched.call.arguments.iter().zip(values);
+    for ((argument, value), parameter) in arguments.zip(matched.form.parameters) {
+        if get_emit_index(matched.form.emits, parameter) != emit_index {
+            continue;
+        }
+        if *value < i128::from(parameter.min) || *value > i128::from(parameter.max) {
+            // The address of a label is in no column of the program.
+            let column = match argument.value {
+                ArgumentValue::Label { .. } => None,
+                _ => Some(argument.column),
+            };
+            return Some(AssemblyError {
+                line: Some(matched.line),
+                column,
+                width: argument.width,
+                message: format!(
+                    "Syntax error: Instruction {} argument {} ({}) value: {value} out of range \
+                     ({},{})",
+                    parameter.owner,
+                    parameter.position,
+                    parameter.field,
+                    parameter.min,
+                    parameter.max
+                ),
+            });
+        }
+    }
+    None
+}
+
+/// Which of the instructions of a form a value is of: the one it is named after, or the only one.
+fn get_emit_index(emits: &[Emit], parameter: &Parameter) -> usize {
+    let index = emits
+        .iter()
+        .position(|emit| emit.mnemonic == parameter.owner);
+    index.unwrap_or_default()
+}
+
+/// The operands of one assembled instruction.
 fn get_operands(emit: &Emit, form: &Form, values: &[i128]) -> Vec<Operand> {
     emit.values
         .iter()
-        .map(|value| match value {
-            Value::Argument(index) => match form.parameters[*index].kind {
-                Kind::Register => Operand::Register(values[*index] as u8),
-                Kind::Immediate => {
-                    Operand::Immediate(values[*index] as u32 & form.parameters[*index].mask)
-                }
-            },
-            Value::Constant(constant) => Operand::Immediate(*constant),
-            Value::Packed { base, parts } => {
-                let packed = parts.iter().fold(*base, |packed, (index, shift)| {
-                    packed.wrapping_add((values[*index] as u32) << shift)
-                });
-                Operand::Immediate(packed)
-            }
-        })
+        .map(|value| get_operand(value, form, values))
         .collect()
 }
 
+/// One operand, made of the values of the arguments of a call.
+fn get_operand(value: &Value, form: &Form, values: &[i128]) -> Operand {
+    match value {
+        Value::Argument(index) => match form.parameters[*index].kind {
+            Kind::Register => Operand::Register(values[*index] as u8),
+            Kind::Immediate => {
+                Operand::Immediate(values[*index] as u32 & form.parameters[*index].mask)
+            }
+        },
+        Value::Constant(constant) => Operand::Immediate(*constant),
+        Value::Packed { base, parts } => {
+            let mut packed = *base;
+            for (index, shift) in *parts {
+                packed = packed.wrapping_add((values[*index] as u32) << shift);
+            }
+            Operand::Immediate(packed)
+        }
+    }
+}
+
+/// The instruction of a name.
 fn get_definition(mnemonic: &str) -> Option<&'static Definition> {
     DEFINITIONS
         .iter()
         .find(|definition| definition.mnemonic == mnemonic)
 }
 
+/// The form of an instruction that takes these arguments.
 fn get_form(definition: &'static Definition, arguments: &[Argument]) -> Option<&'static Form> {
-    definition.forms.iter().find(|form| {
-        form.parameters.len() == arguments.len()
-            && form
-                .parameters
-                .iter()
-                .zip(arguments)
-                .all(|(parameter, argument)| Some(parameter.kind) == get_kind(argument))
-    })
+    definition
+        .forms
+        .iter()
+        .find(|form| is_written_as(form, arguments))
+}
+
+/// Whether arguments are of the number and the kinds a form takes.
+fn is_written_as(form: &Form, arguments: &[Argument]) -> bool {
+    if form.parameters.len() != arguments.len() {
+        return false;
+    }
+    let mut pairs = form.parameters.iter().zip(arguments);
+    pairs.all(|(parameter, argument)| Some(parameter.kind) == get_kind(argument))
 }
 
 /// The kind of an argument; none for a register of another letter than `R`.
@@ -494,6 +584,7 @@ fn get_kind_text(kind: Kind) -> &'static str {
     }
 }
 
+/// The kind of an argument as it is written, whether an instruction takes it or not.
 fn get_argument_text(argument: &Argument) -> String {
     match (&argument.value, get_kind(argument)) {
         (_, Some(kind)) => get_kind_text(kind).to_owned(),
@@ -502,6 +593,7 @@ fn get_argument_text(argument: &Argument) -> String {
     }
 }
 
+/// The number an argument stands for: of a label, its address.
 fn get_argument_value(argument: &Argument, labels: &BTreeMap<String, usize>) -> i128 {
     match &argument.value {
         ArgumentValue::Register(value) | ArgumentValue::Immediate(value) => *value,
@@ -515,6 +607,23 @@ fn is_left_out(instruction: &Instruction, operand: &Operand) -> bool {
     instruction.mnemonic == STOP && *operand == Operand::Immediate(0)
 }
 
+/// One instruction as the dump writes it.
+fn get_listing_line(address: usize, instruction: &Instruction) -> String {
+    let mut operands = Vec::new();
+    for operand in &instruction.operands {
+        if !is_left_out(instruction, operand) {
+            operands.push(get_operand_text(operand));
+        }
+    }
+    let separator = if operands.is_empty() { "" } else { " " };
+    format!(
+        "{address}: {}{separator}{}",
+        instruction.mnemonic,
+        operands.join(", ")
+    )
+}
+
+/// An operand as the dump writes it.
 fn get_operand_text(operand: &Operand) -> String {
     match operand {
         Operand::Register(register) => format!("R{register}"),

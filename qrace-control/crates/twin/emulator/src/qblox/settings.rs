@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 
 use super::message::{Reply, get_block};
-use super::module::ModuleType;
+use super::module::{ModuleType, get_default_reply};
 use super::run::network::Counting;
 use super::run::setup::{ScopeSetup, SequencerSetup};
 use super::run::timeline::PHASE_UNITS_PER_TURN;
@@ -89,24 +89,22 @@ impl ClusterSettings {
         arguments: &[String],
         errors: &mut Vec<String>,
     ) -> Option<Reply> {
-        if TRIGGER_MONITOR_QUERIES.contains(&header) {
-            return Some(Reply::Line("0".to_owned()));
-        }
-        if header == TRIGGER_MONITOR_RESET {
-            return Some(Reply::None);
-        }
-        if header == TIMEKEEPING_STATUS_QUERY {
-            return Some(get_json_reply(&json!({})));
+        if let Some(reply) = get_fixed_reply(header) {
+            return Some(reply);
         }
         let name = header.strip_suffix('?').unwrap_or(header);
-        let trigger_input = TRIGGER_INPUT_SETTINGS.iter().copied();
-        let (name, default) = trigger_input
-            .chain([(LED_BRIGHTNESS, DEFAULT_LED_BRIGHTNESS)])
-            .find(|(setting, _)| *setting == name)?;
+        // `?` gives `None`, "not mine", for a header that is no setting of the cluster.
+        let (name, default) = get_cluster_setting(name)?;
         if header.ends_with('?') {
             let value = self.values.get(name).map_or(default, String::as_str);
             return Some(Reply::Line(value.to_owned()));
         }
+        self.set(name, arguments, errors);
+        Some(Reply::None)
+    }
+
+    /// Takes a new value of a setting, if it is one the setting can have.
+    fn set(&mut self, name: &'static str, arguments: &[String], errors: &mut Vec<String>) {
         match arguments.first() {
             Some(value) if name == LED_BRIGHTNESS => {
                 if LED_BRIGHTNESSES.contains(&value.as_str()) {
@@ -120,7 +118,6 @@ impl ClusterSettings {
             }
             _ => errors.push(format!("{name} takes a number.")),
         }
-        Some(Reply::None)
     }
 }
 
@@ -157,6 +154,7 @@ pub(crate) struct IoChannel {
 }
 
 impl Quad {
+    /// A quad before anything is set.
     pub(crate) fn new() -> Self {
         Self {
             config: json!({
@@ -167,6 +165,7 @@ impl Quad {
         }
     }
 
+    /// Acts on a command about the quad; `None` if it is not one.
     pub(crate) fn handle(
         &mut self,
         command: &str,
@@ -185,6 +184,7 @@ impl Quad {
 }
 
 impl IoChannel {
+    /// A channel before anything is set.
     pub(crate) fn new() -> Self {
         Self {
             config: json!({
@@ -214,6 +214,7 @@ impl IoChannel {
         }
     }
 
+    /// Acts on a command about the channel; `None` if it is not one.
     pub(crate) fn handle(
         &mut self,
         command: &str,
@@ -229,15 +230,18 @@ impl IoChannel {
             // Nothing drives an emulated channel, so its input reads low.
             "STATus?" => Some(get_json_reply(&json!({"io_monitor": 0}))),
             // The scope gives what it recorded once.
-            "SCOpe:DATA?" => Some(get_json_reply(&self.scope_data.take())).inspect(|_| {
-                self.scope_data = json!([]);
-            }),
+            "SCOpe:DATA?" => {
+                // `mem::replace` takes what was recorded and leaves an empty list.
+                let recorded = std::mem::replace(&mut self.scope_data, json!([]));
+                Some(get_json_reply(&recorded))
+            }
             _ => None,
         }
     }
 }
 
 impl ModuleSettings {
+    /// The settings of a module before anything is set.
     pub(crate) fn new(module_type: ModuleType) -> Self {
         Self {
             predistortion: get_default_predistortion(module_type),
@@ -275,14 +279,25 @@ impl ModuleSettings {
         if let Some(reply) = self.handle_predistortion(header, arguments, block, errors) {
             return Some(reply);
         }
+        self.handle_number_setting(header, numbers, arguments, errors)
+    }
+
+    /// Acts on a command about a setting that is one number; `None` if it is not one.
+    fn handle_number_setting(
+        &mut self,
+        header: &str,
+        numbers: &[u32],
+        arguments: &[String],
+        errors: &mut Vec<String>,
+    ) -> Option<Reply> {
         let name = header.strip_suffix('?').unwrap_or(header);
         if !NUMBER_SETTINGS.contains(&name) {
             return None;
         }
         let key = format!("{name} {}", numbers.first().copied().unwrap_or_default());
         if header.ends_with('?') {
-            let value = self.numbers.get(&key).cloned();
-            return Some(Reply::Line(value.unwrap_or_else(|| "0".to_owned())));
+            let value = self.numbers.get(&key).map_or("0", String::as_str);
+            return Some(Reply::Line(value.to_owned()));
         }
         match arguments.first() {
             Some(value) if value.parse::<f64>().is_ok() => {
@@ -317,13 +332,22 @@ impl ModuleSettings {
             merge_json(&mut self.predistortion, block, errors);
             return Some(Reply::None);
         }
+        self.handle_net_zero(header, arguments, errors)
+    }
+
+    /// Acts on a command about the net-zero pulse of an output; `None` if it is not one.
+    fn handle_net_zero(
+        &mut self,
+        header: &str,
+        arguments: &[String],
+        errors: &mut Vec<String>,
+    ) -> Option<Reply> {
+        let name = header.strip_suffix('?').unwrap_or(header);
+        let is_query = header.ends_with('?');
         if !NET_ZERO_SETTINGS.contains(&name) {
             return None;
         }
-        let output = arguments
-            .first()
-            .and_then(|output| output.parse::<usize>().ok())
-            .filter(|output| *output < FILTERED_OUTPUT_COUNT);
+        let output = get_filtered_output(arguments);
         let value = arguments
             .get(1)
             .filter(|value| value.parse::<f64>().is_ok());
@@ -339,23 +363,20 @@ impl ModuleSettings {
             }
             _ => errors.push(format!("{header} takes an output and a number.")),
         }
-        Some(if is_query {
-            Reply::Line("0".to_owned())
-        } else {
-            Reply::None
-        })
+        Some(get_default_reply(header))
     }
 
     /// A number that was set, or 0: `name` is its header, with a `#` where its index stands.
     pub(crate) fn get_number(&self, name: &str, index: u32) -> f64 {
-        let value = self.numbers.get(&format!("{name} {index}"));
-        value
-            .and_then(|value| value.parse().ok())
-            .unwrap_or_default()
+        match self.numbers.get(&format!("{name} {index}")) {
+            Some(value) => value.parse().unwrap_or_default(),
+            None => 0.0,
+        }
     }
 
+    /// What a run needs of the settings of the scope.
     pub(crate) fn get_scope_setup(&self) -> ScopeSetup {
-        let is_averaged = |path: usize| is_set(&self.scope_config["avg_en_path"][path]);
+        let is_averaged = |path: usize| is_on(&self.scope_config["avg_en_path"][path]);
         ScopeSetup {
             sequencer: self.scope_config["sel_acq"].as_u64().unwrap_or_default() as usize,
             is_averaged: [is_averaged(0), is_averaged(1)],
@@ -364,6 +385,7 @@ impl ModuleSettings {
 }
 
 impl SequencerSettings {
+    /// The settings of a sequencer before anything is set.
     pub(crate) fn new(module_type: ModuleType) -> Self {
         let channel_map = match module_type {
             ModuleType::Qcm | ModuleType::QcmRf => json!([[0, 2], [1, 3]]),
@@ -403,21 +425,41 @@ impl SequencerSettings {
 
     /// Whether the sequencer takes part in the synchronization of `wait_sync`.
     pub(crate) fn is_synchronized(&self) -> bool {
-        is_set(&self.config["seq_proc"]["sync_en"])
+        is_on(&self.config["seq_proc"]["sync_en"])
     }
 
     /// Writes what a run needs of the settings into the setup of the sequencer.
     pub(crate) fn fill_setup(&self, setup: &mut SequencerSetup) {
-        let (awg, acquiring) = (&self.config["awg"][0], &self.config["acq"][0]);
-        let (nco, integration) = (&awg["nco"], &acquiring["th_acq"]);
+        self.fill_playing(setup);
+        self.fill_acquiring(setup);
+        self.fill_triggering(setup);
+    }
+
+    /// Writes what decides what the sequencer plays.
+    fn fill_playing(&self, setup: &mut SequencerSetup) {
+        let awg = &self.config["awg"][0];
+        let nco = &awg["nco"];
         let offset = get_number(&nco["po"]) / DEGREES_PER_TURN * PHASE_UNITS_PER_TURN as f64;
         setup.nco_frequency =
             (get_number(&nco["freq_hz"]) * QUARTER_HERTZ_PER_HERTZ).round() as i64;
         setup.nco_offset = (offset.round() as i64).rem_euclid(PHASE_UNITS_PER_TURN);
-        setup.is_modulated = is_set(&awg["mixer"]["en"]);
-        setup.is_demodulated = is_set(&acquiring["demod"]["en"]);
+        setup.is_modulated = is_on(&awg["mixer"]["en"]);
         setup.gains = [0, 1].map(|path| get_number(&awg["gain_path"][path]));
         setup.offsets = [0, 1].map(|path| get_number(&awg["offs_path"][path]));
+        setup.marker_override = if is_on(&awg["marker_ovr"]["en"]) {
+            Some(get_number(&awg["marker_ovr"]["val"]) as u32)
+        } else {
+            None
+        };
+        setup.outputs = [0, 1].map(|path| get_channels(&self.channel_map[path]));
+    }
+
+    /// Writes what decides what the sequencer acquires.
+    fn fill_acquiring(&self, setup: &mut SequencerSetup) {
+        let nco = &self.config["awg"][0]["nco"];
+        let acquiring = &self.config["acq"][0];
+        let integration = &acquiring["th_acq"];
+        setup.is_demodulated = is_on(&acquiring["demod"]["en"]);
         setup.integration_length = get_number(&integration["non_weighed_integration_len"]) as usize;
         setup.rotation = [
             get_number(&integration["rotation_matrix_a11"]),
@@ -425,26 +467,68 @@ impl SequencerSettings {
         ];
         setup.threshold = get_number(&integration["discr_threshold"]);
         // The delay a module adds by itself makes up for its own, which the emulator has none of.
-        setup.demodulation_delay = match is_set(&nco["delay_comp_en"]) {
-            true => get_number(&nco["delay_comp"]) as i64,
-            false => 0,
+        setup.demodulation_delay = if is_on(&nco["delay_comp_en"]) {
+            get_number(&nco["delay_comp"]) as i64
+        } else {
+            0
         };
-        setup.marker_override =
-            is_set(&awg["marker_ovr"]["en"]).then(|| get_number(&awg["marker_ovr"]["val"]) as u32);
-        setup.outputs = [0, 1].map(|path| get_channels(&self.channel_map[path]));
         setup.inputs = [0, 1].map(|path| get_channels(&self.acquisition_channel_map[path]));
+    }
+
+    /// Writes what decides the triggers the sequencer sends and counts.
+    fn fill_triggering(&self, setup: &mut SequencerSetup) {
+        let acquiring = &self.config["acq"][0];
         let sending = &acquiring["th_acq_trg_map"];
-        setup.trigger_sending = is_set(&sending["en"])
-            .then(|| (get_number(&sending["addr"]) as u8, is_set(&sending["inv"])));
+        setup.trigger_sending = if is_on(&sending["en"]) {
+            Some((get_number(&sending["addr"]) as u8, is_on(&sending["inv"])))
+        } else {
+            None
+        };
         let ttl = &acquiring["ttl"];
         setup.ttl_input = get_number(&ttl["in"]) as u32;
         setup.ttl_threshold = get_number(&ttl["threshold"]);
-        setup.is_ttl_stepping = is_set(&ttl["auto_bin_incr_en"]);
+        setup.is_ttl_stepping = is_on(&ttl["auto_bin_incr_en"]);
         let counting = &self.config["seq_proc"]["trg"];
         setup.trigger_counting = std::array::from_fn(|index| Counting {
             threshold: get_number(&counting[index]["count_threshold"]) as u32,
-            is_inverted: is_set(&counting[index]["threshold_invert"]),
+            is_inverted: is_on(&counting[index]["threshold_invert"]),
         });
+    }
+}
+
+/// What a setting of the cluster is until it is set, by its name; `None` for any other header.
+fn get_cluster_setting(name: &str) -> Option<(&'static str, &'static str)> {
+    if name == LED_BRIGHTNESS {
+        return Some((LED_BRIGHTNESS, DEFAULT_LED_BRIGHTNESS));
+    }
+    for &(setting, default) in TRIGGER_INPUT_SETTINGS {
+        if setting == name {
+            return Some((setting, default));
+        }
+    }
+    None
+}
+
+/// The answer to a command that is always answered the same, if it is one.
+fn get_fixed_reply(header: &str) -> Option<Reply> {
+    if TRIGGER_MONITOR_QUERIES.contains(&header) {
+        return Some(Reply::Line("0".to_owned()));
+    }
+    if header == TRIGGER_MONITOR_RESET {
+        return Some(Reply::None);
+    }
+    if header == TIMEKEEPING_STATUS_QUERY {
+        return Some(get_json_reply(&json!({})));
+    }
+    None
+}
+
+/// The output that the first argument names, if it is one that has filters.
+fn get_filtered_output(arguments: &[String]) -> Option<usize> {
+    let output = arguments.first()?.parse::<usize>();
+    match output {
+        Ok(output) if output < FILTERED_OUTPUT_COUNT => Some(output),
+        _ => None,
     }
 }
 
@@ -456,6 +540,7 @@ fn merge_json(value: &mut Value, block: Option<&[u8]>, errors: &mut Vec<String>)
     }
 }
 
+/// Puts a change into a value: the entries of an object one by one, anything else whole.
 fn merge(value: &mut Value, change: Value) {
     match (value, change) {
         (Value::Object(entries), Value::Object(changes)) => {
@@ -486,25 +571,34 @@ fn get_default_predistortion(module_type: ModuleType) -> Value {
     Value::Object(outputs.collect())
 }
 
+/// A number of a configuration, or 0 if it is not one.
 fn get_number(value: &Value) -> f64 {
     value.as_f64().unwrap_or_default()
 }
 
 /// Whether a switch is on: it is written as true, or as a number that is not 0.
-fn is_set(value: &Value) -> bool {
-    value.as_bool().unwrap_or_else(|| get_number(value) != 0.0)
+fn is_on(value: &Value) -> bool {
+    match value.as_bool() {
+        Some(is_on) => is_on,
+        None => get_number(value) != 0.0,
+    }
 }
 
+/// The channels a path of a channel map names.
 fn get_channels(value: &Value) -> Vec<u32> {
-    let channels = value.as_array().map(Vec::as_slice).unwrap_or_default();
-    let numbers = channels.iter().filter_map(Value::as_u64);
+    let Some(entries) = value.as_array() else {
+        return Vec::new();
+    };
+    let numbers = entries.iter().filter_map(Value::as_u64);
     numbers.map(|channel| channel as u32).collect()
 }
 
+/// A value of the settings, as a block of JSON.
 fn get_json_reply(value: &Value) -> Reply {
     Reply::Blocks(get_block(value.to_string().as_bytes()))
 }
 
+/// Replaces a value with what the block holds, if it is JSON.
 fn set_json(value: &mut Value, block: Option<&[u8]>, errors: &mut Vec<String>) {
     match serde_json::from_slice(block.unwrap_or_default()) {
         Ok(new_value) => *value = new_value,

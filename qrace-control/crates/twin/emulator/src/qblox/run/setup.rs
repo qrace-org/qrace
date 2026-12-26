@@ -21,6 +21,9 @@ use super::network::{ADDRESS_COUNT, Counting};
 use crate::qblox::module::ModuleType;
 use crate::qblox::q1asm::Program;
 
+/// The slots that the ids of one cluster's modules take.
+pub(crate) const CLUSTER_STRIDE: u32 = 100;
+
 /// A sequencer as it starts a run.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct SequencerSetup {
@@ -93,9 +96,6 @@ pub(crate) struct ModuleSetup {
     pub(crate) scope: ScopeSetup,
 }
 
-/// The slots that the ids of one cluster's modules take.
-const CLUSTER_STRIDE: u32 = 100;
-
 /// What tells the module in a slot of a cluster apart from the modules of every cluster of a
 /// run: its slot, for a module of the first.
 pub(crate) fn get_module_id(cluster: usize, slot: u32) -> u32 {
@@ -108,10 +108,12 @@ pub(crate) fn get_cluster(id: u32) -> usize {
 }
 
 impl ModuleSetup {
+    /// The id of the module among those of the run.
     pub(crate) fn get_id(&self) -> u32 {
         get_module_id(self.cluster, self.slot)
     }
 
+    /// Whether it has RF connectors, each of which carries both paths of a sequencer.
     pub(crate) fn is_rf(&self) -> bool {
         matches!(self.module_type, ModuleType::QcmRf | ModuleType::QrmRf)
     }

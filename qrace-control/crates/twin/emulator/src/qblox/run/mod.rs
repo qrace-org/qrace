@@ -25,13 +25,14 @@ pub(crate) mod timeline;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
+use std::iter::Peekable;
 
 use num_complex::Complex64;
 
 use self::core::{Core, Progress, RunError};
 use self::network::{Network, TRIGGER_DELAY, Trigger};
 use self::output::{
-    Carrier, EnvelopeCache, QUARTER_HERTZ_PER_HERTZ, SequencerOutput, get_phase_turns,
+    Carrier, EnvelopeCache, QUARTER_HERTZ_PER_HERTZ, Segment, SequencerOutput, get_phase_turns,
 };
 pub(crate) use self::setup::get_module_id;
 use self::setup::{ModuleSetup, SequencerSetup, get_cluster};
@@ -119,6 +120,9 @@ type Measurement = Result<(Complex64, bool), &'static str>;
 /// acquisition in its timeline.
 type Measurements = BTreeMap<(u32, usize, usize), Measurement>;
 
+/// What the bins of a sequencer gained, by the index of the acquisition.
+type BinSums = BTreeMap<u32, Vec<BinSum>>;
+
 /// Runs the sequencers of every module together, and gives what each module did, by its slot.
 ///
 /// A sequencer that plays on a condition waits until the results it counts are known. The run
@@ -128,26 +132,18 @@ pub(crate) fn run(modules: &[ModuleSetup], link: &mut dyn Link) -> BTreeMap<u32,
     let mut cores = get_cores(modules);
     link.start_run();
     let envelopes = RefCell::new(EnvelopeCache::new());
-    let mut measurements = Measurements::new();
     let mut progressed = Progressed::default();
 
-    let errors = run_rounds(
-        modules,
-        &mut cores,
-        link,
-        &envelopes,
-        &mut measurements,
-        &mut progressed,
-    );
+    let errors = run_rounds(modules, &mut cores, link, &envelopes, &mut progressed);
 
     let played = Played {
         modules,
         timelines: get_timelines(&cores),
         envelopes: &envelopes,
     };
-    measure_in_order(&played, link, i64::MAX, &mut measurements, &mut progressed);
+    measure_in_order(&played, link, i64::MAX, &mut progressed);
     let mut results = get_run_results(&played, errors);
-    add_acquisitions(&played, link, &mut measurements, &mut results);
+    add_acquisitions(&played, link, &mut progressed.measurements, &mut results);
     results
 }
 
@@ -174,147 +170,74 @@ fn run_rounds(
     cores: &mut BTreeMap<(u32, usize), Core<'_>>,
     link: &mut dyn Link,
     envelopes: &RefCell<EnvelopeCache>,
-    measurements: &mut Measurements,
     progressed: &mut Progressed,
 ) -> BTreeMap<(u32, usize), Option<RunError>> {
-    // The trigger network is on a cluster's backplane: no trigger passes to another cluster.
-    let mut networks = BTreeMap::<usize, Network>::new();
-    for module in modules {
-        networks.entry(module.cluster).or_default();
-    }
-    let mut edges_sent_until = BTreeMap::new();
+    let mut networks = get_networks(modules);
     let mut errors = BTreeMap::new();
-    loop {
-        // The earliest time a sequencer waits at.
-        let mut first_blocked: Option<i64> = None;
-        for (key, core) in cores.iter_mut() {
-            match core.run(&networks[&get_cluster(key.0)]) {
-                Progress::Blocked(time) => {
-                    let earliest = match first_blocked {
-                        Some(first) => first.min(time),
-                        None => time,
-                    };
-                    first_blocked = Some(earliest);
-                }
-                Progress::Done(error) => {
-                    errors.insert(*key, error);
-                }
-            }
-        }
-        let Some(known_until) = first_blocked else {
-            return errors;
-        };
+    // Each round knows the triggers up to the earliest time a sequencer waits at.
+    while let Some(known_until) = run_cores(cores, &networks, &mut errors) {
         let played = Played {
             modules,
             timelines: get_timelines(cores),
             envelopes,
         };
-        measure_in_order(&played, link, known_until, measurements, progressed);
-        let mut triggers = send_triggers(&played, known_until, measurements, progressed);
-        triggers.extend(send_counted_triggers(
-            &played,
-            link,
-            known_until,
-            &mut edges_sent_until,
-        ));
-        for (cluster, network) in &mut networks {
-            let sent = triggers.iter().filter(|(from, _)| from == cluster);
-            network.add(sent.map(|(_, trigger)| *trigger).collect(), known_until);
-        }
+        measure_in_order(&played, link, known_until, progressed);
+        let mut triggers = send_triggers(&played, known_until, progressed);
+        let counted = send_counted_triggers(&played, link, known_until, progressed);
+        triggers.extend(counted);
+        add_to_networks(&mut networks, &triggers, known_until);
     }
+    errors
 }
 
-/// The result of each sequencer as far as running its program goes: its flags and its log.
-fn get_run_results(
-    played: &Played<'_>,
-    mut errors: BTreeMap<(u32, usize), Option<RunError>>,
-) -> BTreeMap<u32, ModuleResult> {
-    let mut results: BTreeMap<u32, ModuleResult> = BTreeMap::new();
-    for module in played.modules {
-        for sequencer in &module.sequencers {
-            let key = (module.get_id(), sequencer.index);
-            let mut result = SequencerResult::default();
-            if let Some(Some(RunError { flag, message })) = errors.remove(&key) {
-                result.error_flags.push(flag);
-                result.log = message;
+/// A trigger network for each cluster, by its index. A network is on a cluster's backplane: no
+/// trigger passes to another cluster.
+fn get_networks(modules: &[ModuleSetup]) -> BTreeMap<usize, Network> {
+    let mut networks = BTreeMap::<usize, Network>::new();
+    for module in modules {
+        networks.entry(module.cluster).or_default();
+    }
+    networks
+}
+
+/// Runs every processor as far as its network allows, and keeps the error of each that ended.
+/// Gives the earliest time one waits at; `None` once all have ended.
+fn run_cores(
+    cores: &mut BTreeMap<(u32, usize), Core<'_>>,
+    networks: &BTreeMap<usize, Network>,
+    errors: &mut BTreeMap<(u32, usize), Option<RunError>>,
+) -> Option<i64> {
+    let mut first_blocked: Option<i64> = None;
+    for (key, core) in cores.iter_mut() {
+        match core.run(&networks[&get_cluster(key.0)]) {
+            Progress::Blocked(time) => {
+                let earliest = match first_blocked {
+                    Some(first) => first.min(time),
+                    None => time,
+                };
+                first_blocked = Some(earliest);
             }
-            flag_missing_waveforms(sequencer, played.timelines[&key], &mut result);
-            let sequencers = &mut results.entry(module.get_id()).or_default().sequencers;
-            sequencers.insert(sequencer.index, result);
+            Progress::Done(error) => {
+                errors.insert(*key, error);
+            }
         }
     }
-    results
+    first_blocked
 }
 
-/// Adds what each module that has inputs acquired, and what its scope recorded.
-fn add_acquisitions(
-    played: &Played<'_>,
-    link: &mut dyn Link,
-    measurements: &mut Measurements,
-    results: &mut BTreeMap<u32, ModuleResult>,
+/// Adds to each network the triggers sent on its cluster.
+fn add_to_networks(
+    networks: &mut BTreeMap<usize, Network>,
+    triggers: &[(usize, Trigger)],
+    known_until: i64,
 ) {
-    for module in played.modules.iter().filter(|module| is_acquiring(module)) {
-        let result = results.entry(module.get_id()).or_default();
-        for sequencer in &module.sequencers {
-            let acquired = result.sequencers.entry(sequencer.index).or_default();
-            acquire(played, module, sequencer, link, measurements, acquired);
-        }
-        result.scope = record_scope(played, module, link);
-        let triggering = result.sequencers.get_mut(&module.scope.sequencer);
-        if let (Some(scope), Some(triggering)) = (&result.scope, triggering) {
-            add_scope_flags(scope, triggering);
-        }
+    for (cluster, network) in networks {
+        let sent = triggers.iter().filter(|(from, _)| from == cluster);
+        network.add(sent.map(|(_, trigger)| *trigger).collect(), known_until);
     }
 }
 
-/// The flags of a recorded trace, on the sequencer the scope follows.
-fn add_scope_flags(scope: &ScopeTrace, triggering: &mut SequencerResult) {
-    for path in 0..PATH_COUNT {
-        triggering.info_flags.push(SCOPE_DONE_FLAGS[path]);
-        if scope.is_out_of_range[path] {
-            triggering.info_flags.push(SCOPE_OUT_OF_RANGE_FLAGS[path]);
-        }
-    }
-}
-
-/// Sends each trigger that the sequencers that send their results counted, and was not sent yet,
-/// if it is counted on the network until a time.
-fn send_counted_triggers(
-    played: &Played<'_>,
-    link: &mut dyn Link,
-    until: i64,
-    sent_until: &mut BTreeMap<(u32, usize), i64>,
-) -> Vec<(usize, Trigger)> {
-    let mut triggers = Vec::new();
-    let last_edge = until - TRIGGER_DELAY;
-    for module in played.modules.iter().filter(|module| is_acquiring(module)) {
-        for sequencer in &module.sequencers {
-            let Some((address, _)) = sequencer.trigger_sending else {
-                continue;
-            };
-            let key = (module.get_id(), sequencer.index);
-            let sent = sent_until.get(&key).copied().unwrap_or(i64::MIN);
-            let timeline = played.timelines[&key];
-            for window in get_count_windows(timeline, i64::MAX) {
-                // Each round reads on from where the one before stopped.
-                let start = window.start.max(sent.saturating_add(1));
-                let stop = window.stop.min(last_edge + 1);
-                if start >= stop {
-                    continue;
-                }
-                let edges = get_rising_edges(played, module, sequencer, link, start, stop);
-                let new = edges.into_iter().filter(|edge| *edge > sent);
-                triggers.extend(new.map(|edge| {
-                    let time = edge + TRIGGER_DELAY;
-                    (module.cluster, Trigger { time, address })
-                }));
-            }
-            sent_until.insert(key, last_edge.max(sent));
-        }
-    }
-    triggers
-}
-
+/// The timeline of each processor, borrowed from it.
 fn get_timelines<'a>(
     cores: &'a BTreeMap<(u32, usize), Core<'_>>,
 ) -> BTreeMap<(u32, usize), &'a Timeline> {
@@ -328,10 +251,25 @@ fn get_timelines<'a>(
 /// the slot and the index of the sequencer: the acquisitions before the count are done.
 #[derive(Default)]
 struct Progressed {
+    /// What was measured and is not in a bin yet.
+    measurements: Measurements,
     measured: BTreeMap<(u32, usize), usize>,
     sent: BTreeMap<(u32, usize), usize>,
     /// Sent after the count, out of turn.
     sent_ahead: BTreeSet<(u32, usize, usize)>,
+    /// Until when the edges a sequencer counted have been sent.
+    edges_sent_until: BTreeMap<(u32, usize), i64>,
+}
+
+/// An acquisition that is not measured yet.
+///
+/// The `'a` says it borrows the setups and the timeline of its round.
+struct Unmeasured<'a> {
+    /// The slot, the index of the sequencer and that of the acquisition in its timeline.
+    key: (u32, usize, usize),
+    module: &'a ModuleSetup,
+    sequencer: &'a SequencerSetup,
+    acquisition: &'a Acquisition,
 }
 
 /// Measures the acquisitions not measured yet, the earliest first, so that a link sees the
@@ -341,34 +279,47 @@ fn measure_in_order(
     played: &Played<'_>,
     link: &mut dyn Link,
     until: i64,
-    measurements: &mut Measurements,
     progressed: &mut Progressed,
 ) {
-    let mut waiting = Vec::new();
+    for waiting in get_unmeasured(played, until, progressed) {
+        let (key, sequencer, acquisition) = (waiting.key, waiting.sequencer, waiting.acquisition);
+        let end = get_end_time(sequencer, acquisition).unwrap_or(acquisition.time);
+        if end > until {
+            break;
+        }
+        let measurement = measure(played, waiting.module, sequencer, link, acquisition);
+        progressed.measurements.insert(key, measurement);
+        progressed.measured.insert((key.0, key.1), key.2 + 1);
+    }
+}
+
+/// The acquisitions not measured yet that start no later than a time, the earliest first.
+fn get_unmeasured<'a>(
+    played: &Played<'a>,
+    until: i64,
+    progressed: &Progressed,
+) -> Vec<Unmeasured<'a>> {
+    let mut unmeasured = Vec::new();
     for module in played.modules.iter().filter(|module| is_acquiring(module)) {
         for sequencer in &module.sequencers {
-            let output = played.get_output(module.get_id(), sequencer);
-            let done = progressed.measured.get(&(module.get_id(), sequencer.index));
-            let acquisitions = output.timeline.acquisitions.iter().enumerate();
-            for (index, acquisition) in acquisitions.skip(done.copied().unwrap_or_default()) {
+            let owner = (module.get_id(), sequencer.index);
+            let done = progressed.measured.get(&owner).copied();
+            let acquisitions = played.timelines[&owner].acquisitions.iter().enumerate();
+            for (index, acquisition) in acquisitions.skip(done.unwrap_or_default()) {
                 if acquisition.time > until {
                     break;
                 }
-                let key = (module.get_id(), sequencer.index, index);
-                waiting.push((acquisition.time, key, module, sequencer, acquisition));
+                unmeasured.push(Unmeasured {
+                    key: (owner.0, owner.1, index),
+                    module,
+                    sequencer,
+                    acquisition,
+                });
             }
         }
     }
-    waiting.sort_by_key(|(time, key, ..)| (*time, *key));
-    for (_, key, module, sequencer, acquisition) in waiting {
-        let length = get_weights(sequencer, acquisition).map_or(0, |weights| get_length(&weights));
-        if acquisition.time + length > until {
-            break;
-        }
-        let measurement = measure(played, module, sequencer, link, acquisition);
-        measurements.insert(key, measurement);
-        progressed.measured.insert((key.0, key.1), key.2 + 1);
-    }
+    unmeasured.sort_by_key(|waiting| (waiting.acquisition.time, waiting.key));
+    unmeasured
 }
 
 /// The triggers of the sequencers that send their results that are counted until a time, and
@@ -376,134 +327,151 @@ fn measure_in_order(
 fn send_triggers(
     played: &Played<'_>,
     until: i64,
-    measurements: &Measurements,
     progressed: &mut Progressed,
 ) -> Vec<(usize, Trigger)> {
     let mut triggers = Vec::new();
     for module in played.modules.iter().filter(|module| is_acquiring(module)) {
         for sequencer in &module.sequencers {
-            let Some((address, is_inverted)) = sequencer.trigger_sending else {
-                continue;
-            };
-            let output = played.get_output(module.get_id(), sequencer);
-            let owner = (module.get_id(), sequencer.index);
-            let mut done = progressed.sent.get(&owner).copied().unwrap_or_default();
-            let mut is_in_turn = true;
-            let acquisitions = output.timeline.acquisitions.iter().enumerate();
-            for (index, acquisition) in acquisitions.skip(done) {
-                // No result of this one or a later one is counted by then.
-                if acquisition.time + TRIGGER_DELAY > until {
-                    break;
-                }
-                let key = (module.get_id(), sequencer.index, index);
-                let is_sent = progressed.sent_ahead.remove(&key);
-                let time = get_weights(sequencer, acquisition)
-                    .map(|weights| acquisition.time + get_length(&weights) + TRIGGER_DELAY);
-                let is_counted = time.is_ok_and(|time| time <= until);
-                if !is_sent
-                    && is_counted
-                    && let (Ok(time), Some(Ok((_, is_above)))) = (time, measurements.get(&key))
-                    && *is_above != is_inverted
-                {
-                    triggers.push((module.cluster, Trigger { time, address }));
-                }
-                let is_done = is_sent || is_counted || time.is_err();
-                if is_in_turn && is_done {
-                    done = index + 1;
-                } else {
-                    is_in_turn = false;
-                    if is_done {
-                        progressed.sent_ahead.insert(key);
-                    }
-                }
-            }
-            progressed.sent.insert(owner, done);
+            send_results(played, module, sequencer, until, progressed, &mut triggers);
         }
     }
     triggers
 }
 
-impl Played<'_> {
-    fn get_output<'a>(&'a self, slot: u32, sequencer: &'a SequencerSetup) -> SequencerOutput<'a> {
-        SequencerOutput {
-            setup: sequencer,
-            timeline: self.timelines[&(slot, sequencer.index)],
+/// Adds the triggers of the results of one sequencer, if it sends them.
+fn send_results(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    until: i64,
+    progressed: &mut Progressed,
+    triggers: &mut Vec<(usize, Trigger)>,
+) {
+    let Some((address, is_inverted)) = sequencer.trigger_sending else {
+        return;
+    };
+    let owner = (module.get_id(), sequencer.index);
+    // The first `done` acquisitions are dealt with; one dealt with after a gap is in
+    // `sent_ahead`.
+    let mut done = progressed.sent.get(&owner).copied().unwrap_or_default();
+    let mut is_in_turn = true;
+    let acquisitions = played.timelines[&owner].acquisitions.iter().enumerate();
+    for (index, acquisition) in acquisitions.skip(done) {
+        // No result of this one or a later one is counted by then.
+        if acquisition.time + TRIGGER_DELAY > until {
+            break;
         }
-    }
-}
-
-impl Outputs for Played<'_> {
-    fn get_tones(&self, output: Port, start: i64, stop: i64) -> Vec<Tone> {
-        let Some(module) = self
-            .modules
-            .iter()
-            .find(|module| module.cluster == output.cluster && module.slot == output.slot)
-        else {
-            return Vec::new();
-        };
-        let mut tones = Vec::new();
-        for sequencer in &module.sequencers {
-            for carrier in get_carriers(module, sequencer, output.index) {
-                let played = self.get_output(module.get_id(), sequencer);
-                let key = (module.get_id(), sequencer.index);
-                let mut cache = self.envelopes.borrow_mut();
-                tones.extend(played.get_cached_tones(key, start, stop, &carrier, &mut cache));
+        let key = (owner.0, owner.1, index);
+        let is_sent = progressed.sent_ahead.remove(&key);
+        let end = get_end_time(sequencer, acquisition);
+        let counted_at = end.map(|end| end + TRIGGER_DELAY);
+        let is_counted = counted_at.is_some_and(|time| time <= until);
+        if !is_sent
+            && is_counted
+            && let (Some(time), Some(Ok((_, is_above)))) =
+                (counted_at, progressed.measurements.get(&key))
+            && *is_above != is_inverted
+        {
+            triggers.push((module.cluster, Trigger { time, address }));
+        }
+        // One whose weights were not uploaded has no result to wait for.
+        let is_done = is_sent || is_counted || counted_at.is_none();
+        if is_in_turn && is_done {
+            done = index + 1;
+        } else {
+            is_in_turn = false;
+            if is_done {
+                progressed.sent_ahead.insert(key);
             }
         }
-        tones
     }
-
-    fn is_played(&self, output: Port, start: i64, stop: i64) -> bool {
-        let Some(module) = self
-            .modules
-            .iter()
-            .find(|module| module.cluster == output.cluster && module.slot == output.slot)
-        else {
-            return false;
-        };
-        module.sequencers.iter().any(|sequencer| {
-            !get_carriers(module, sequencer, output.index).is_empty()
-                && self
-                    .get_output(module.get_id(), sequencer)
-                    .is_active(start, stop)
-        })
-    }
+    progressed.sent.insert(owner, done);
 }
 
-/// How an output of a module carries a sequencer: once for an RF output, which carries both
-/// paths, and once for each path that plays on a baseband one.
-fn get_carriers(module: &ModuleSetup, sequencer: &SequencerSetup, output: u32) -> Vec<Carrier> {
-    if module.is_rf() {
-        let is_played = sequencer
-            .outputs
-            .iter()
-            .flatten()
-            .any(|channel| channel / PATH_COUNT as u32 == output);
-        let Some(index) = Some(output as usize).filter(|index| is_played && *index < PATH_COUNT)
-        else {
-            return Vec::new();
-        };
-        let marker_mask = match module.module_type {
-            ModuleType::QrmRf => READOUT_OUTPUT_MARKER,
-            _ => 1 << output,
-        };
-        return vec![Carrier {
-            lo_frequency: module.output_frequencies[index],
-            scale: get_factor(-module.output_attenuations[index]),
-            turn: Complex64::ONE,
-            marker_mask: Some(marker_mask),
-        }];
+/// Sends each trigger that the sequencers that send their results counted, and was not sent yet,
+/// if it is counted on the network until a time.
+fn send_counted_triggers(
+    played: &Played<'_>,
+    link: &mut dyn Link,
+    until: i64,
+    progressed: &mut Progressed,
+) -> Vec<(usize, Trigger)> {
+    let mut triggers = Vec::new();
+    for module in played.modules.iter().filter(|module| is_acquiring(module)) {
+        for sequencer in &module.sequencers {
+            send_edges(
+                played,
+                module,
+                sequencer,
+                link,
+                until,
+                progressed,
+                &mut triggers,
+            );
+        }
     }
-    let turns = [Complex64::ONE, -Complex64::i()];
-    (0..PATH_COUNT)
-        .filter(|path| sequencer.outputs[*path].contains(&output))
-        .map(|path| Carrier {
-            lo_frequency: 0.0,
-            scale: 1.0,
-            turn: turns[path],
-            marker_mask: None,
-        })
-        .collect()
+    triggers
+}
+
+/// Adds the triggers of the rising edges one sequencer counted, if it sends its results.
+fn send_edges(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    until: i64,
+    progressed: &mut Progressed,
+    triggers: &mut Vec<(usize, Trigger)>,
+) {
+    let Some((address, _)) = sequencer.trigger_sending else {
+        return;
+    };
+    // The last edge whose trigger is counted by `until`.
+    let last_edge = until - TRIGGER_DELAY;
+    let owner = (module.get_id(), sequencer.index);
+    let sent = progressed.edges_sent_until.get(&owner).copied();
+    let sent = sent.unwrap_or(i64::MIN);
+    for window in get_count_windows(played.timelines[&owner], i64::MAX) {
+        // Each round reads on from where the one before stopped.
+        let start = window.start.max(sent.saturating_add(1));
+        let stop = window.stop.min(last_edge + 1);
+        if start >= stop {
+            continue;
+        }
+        let edges = get_rising_edges(played, module, sequencer, link, start, stop);
+        for edge in edges {
+            if edge > sent {
+                let time = edge + TRIGGER_DELAY;
+                triggers.push((module.cluster, Trigger { time, address }));
+            }
+        }
+    }
+    progressed
+        .edges_sent_until
+        .insert(owner, last_edge.max(sent));
+}
+
+/// The result of each sequencer as far as running its program goes: its flags and its log.
+fn get_run_results(
+    played: &Played<'_>,
+    mut errors: BTreeMap<(u32, usize), Option<RunError>>,
+) -> BTreeMap<u32, ModuleResult> {
+    let mut results: BTreeMap<u32, ModuleResult> = BTreeMap::new();
+    for module in played.modules {
+        for sequencer in &module.sequencers {
+            let key = (module.get_id(), sequencer.index);
+            let mut result = SequencerResult::default();
+            // The outer `Some` says the sequencer is there, the inner one that it failed.
+            if let Some(Some(RunError { flag, message })) = errors.remove(&key) {
+                result.error_flags.push(flag);
+                result.log = message;
+            }
+            flag_missing_waveforms(sequencer, played.timelines[&key], &mut result);
+            let sequencers = &mut results.entry(module.get_id()).or_default().sequencers;
+            sequencers.insert(sequencer.index, result);
+        }
+    }
+    results
 }
 
 /// Raises a flag for each path that plays a waveform that was not uploaded.
@@ -530,6 +498,27 @@ fn flag_missing_waveforms(
     }
 }
 
+/// Adds what each module that has inputs acquired, and what its scope recorded.
+fn add_acquisitions(
+    played: &Played<'_>,
+    link: &mut dyn Link,
+    measurements: &mut Measurements,
+    results: &mut BTreeMap<u32, ModuleResult>,
+) {
+    for module in played.modules.iter().filter(|module| is_acquiring(module)) {
+        let result = results.entry(module.get_id()).or_default();
+        for sequencer in &module.sequencers {
+            let acquired = result.sequencers.entry(sequencer.index).or_default();
+            acquire(played, module, sequencer, link, measurements, acquired);
+        }
+        result.scope = record_scope(played, module, link);
+        let triggering = result.sequencers.get_mut(&module.scope.sequencer);
+        if let (Some(scope), Some(triggering)) = (&result.scope, triggering) {
+            add_scope_flags(scope, triggering);
+        }
+    }
+}
+
 /// What a bin gained in a run.
 #[derive(Debug, Clone, Copy, Default)]
 struct BinSum {
@@ -549,16 +538,48 @@ fn acquire(
     measurements: &mut Measurements,
     result: &mut SequencerResult,
 ) {
-    let output = played.get_output(module.get_id(), sequencer);
-    let mut sums: BTreeMap<u32, Vec<BinSum>> = BTreeMap::new();
-    for (index, acquisition) in output.timeline.acquisitions.iter().enumerate() {
+    let mut sums = BinSums::new();
+    let flags = &mut result.error_flags;
+    add_integrations(
+        played,
+        module,
+        sequencer,
+        link,
+        measurements,
+        &mut sums,
+        flags,
+    );
+    add_trigger_counts(played, module, sequencer, link, &mut sums, flags);
+    if !sums.is_empty() {
+        result.info_flags.push(BINNING_DONE_FLAG);
+    }
+    for (index, bins) in sums {
+        let raw_bins = bins.into_iter().map(get_raw_bin).collect();
+        result.bins.insert(index, raw_bins);
+    }
+}
+
+/// Adds the integration of each acquisition to its bin, measuring those not measured yet.
+fn add_integrations(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    measurements: &mut Measurements,
+    sums: &mut BinSums,
+    error_flags: &mut Vec<&'static str>,
+) {
+    let timeline = played.timelines[&(module.get_id(), sequencer.index)];
+    for (index, acquisition) in timeline.acquisitions.iter().enumerate() {
         let measured = measurements.remove(&(module.get_id(), sequencer.index, index));
-        let measurement =
-            measured.unwrap_or_else(|| measure(played, module, sequencer, link, acquisition));
+        let measurement = match measured {
+            Some(measurement) => measurement,
+            None => measure(played, module, sequencer, link, acquisition),
+        };
         let (value, is_above) = match measurement {
             Ok(measured) => measured,
             Err(flag) => {
-                add_flag(&mut result.error_flags, flag);
+                add_flag(error_flags, flag);
                 continue;
             }
         };
@@ -572,15 +593,28 @@ fn acquire(
         bin.count += 1;
         bin.is_valid = true;
     }
-    for window in get_count_windows(output.timeline, output.timeline.duration) {
+}
+
+/// Adds the triggers counted in each window: all into one bin, or each into the next one.
+fn add_trigger_counts(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    sums: &mut BinSums,
+    error_flags: &mut Vec<&'static str>,
+) {
+    let timeline = played.timelines[&(module.get_id(), sequencer.index)];
+    for window in get_count_windows(timeline, timeline.duration) {
         let Some(&bin_count) = sequencer.bin_counts.get(&window.acquisition) else {
-            add_flag(&mut result.error_flags, ACQUISITION_FLAG);
+            add_flag(error_flags, ACQUISITION_FLAG);
             continue;
         };
         let edges = get_rising_edges(played, module, sequencer, link, window.start, window.stop);
         let bins = sums
             .entry(window.acquisition)
             .or_insert_with(|| vec![BinSum::default(); bin_count]);
+        // Each bin that gains, with how many triggers.
         let counted: Vec<(usize, u32)> = if sequencer.is_ttl_stepping {
             let first = window.first_bin as usize;
             (first..first + edges.len()).map(|bin| (bin, 1)).collect()
@@ -589,20 +623,24 @@ fn acquire(
         };
         for (bin, count) in counted {
             let Some(bin) = bins.get_mut(bin) else {
-                add_flag(&mut result.error_flags, BIN_FLAG);
+                add_flag(error_flags, BIN_FLAG);
                 break;
             };
             bin.count += count;
             bin.is_valid = true;
         }
     }
-    if !sums.is_empty() {
-        result.info_flags.push(BINNING_DONE_FLAG);
+}
+
+/// A bin as a cluster sends it: a whole number of products of two samples.
+fn get_raw_bin(sum: BinSum) -> RawBin {
+    RawBin {
+        is_valid: sum.is_valid,
+        path0: (sum.value.re * BIN_SCALE).round() as i64,
+        path1: (sum.value.im * BIN_SCALE).round() as i64,
+        threshold: sum.threshold,
+        avg_cnt: sum.count,
     }
-    result.bins = sums
-        .into_iter()
-        .map(|(index, bins)| (index, bins.into_iter().map(get_raw_bin).collect()))
-        .collect();
 }
 
 /// A window in which a sequencer counts the triggers of its input, until `stop`: into `bin`,
@@ -620,10 +658,11 @@ struct CountWindow {
 /// the one that switches it off, which names the bin, or else to `end`.
 fn get_count_windows(timeline: &Timeline, end: i64) -> Vec<CountWindow> {
     let mut windows = Vec::new();
-    let mut open: Option<TriggerSwitch> = None;
+    // The switch that opened the window that is open now.
+    let mut opening: Option<TriggerSwitch> = None;
     for switch in &timeline.trigger_switches {
-        match (open, switch.is_enabled) {
-            (None, true) => open = Some(*switch),
+        match (opening, switch.is_enabled) {
+            (None, true) => opening = Some(*switch),
             (Some(started), false) => {
                 windows.push(CountWindow {
                     start: started.time,
@@ -632,12 +671,12 @@ fn get_count_windows(timeline: &Timeline, end: i64) -> Vec<CountWindow> {
                     first_bin: started.bin,
                     bin: switch.bin,
                 });
-                open = None;
+                opening = None;
             }
             _ => {}
         }
     }
-    if let Some(started) = open {
+    if let Some(started) = opening {
         windows.push(CountWindow {
             start: started.time,
             stop: end.max(started.time),
@@ -662,6 +701,28 @@ fn get_rising_edges(
     if stop <= start {
         return Vec::new();
     }
+    // From the nanosecond before the window, which says whether its first one rises.
+    let samples = receive_counted(played, module, sequencer, link, start - 1, stop);
+    let threshold = sequencer.ttl_threshold;
+    let mut edges = Vec::new();
+    for (index, pair) in samples.windows(2).enumerate() {
+        if pair[0] <= threshold && pair[1] > threshold {
+            edges.push(start + index as i64);
+        }
+    }
+    edges
+}
+
+/// What reaches the input that a sequencer counts triggers on, from `start` until `stop`, noise
+/// and all.
+fn receive_counted(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    start: i64,
+    stop: i64,
+) -> Vec<f64> {
     let input = Port {
         cluster: module.cluster,
         slot: module.slot,
@@ -669,13 +730,11 @@ fn get_rising_edges(
     };
     let gain = module.input_gains.get(sequencer.ttl_input as usize);
     let scale = get_factor(gain.copied().unwrap_or_default());
-    // From the nanosecond before the window, which says whether its first one rises.
-    let from = start - 1;
-    let mut samples = vec![0.0; (stop - from) as usize];
-    for tone in link.get_arriving(played, input, from, stop) {
-        for time in tone.start.max(from)..tone.get_stop().min(stop) {
+    let mut samples = vec![0.0; (stop - start) as usize];
+    for tone in link.get_arriving(played, input, start, stop) {
+        for time in tone.start.max(start)..tone.get_stop().min(stop) {
             let sample = tone.envelope[(time - tone.start) as usize] * tone.get_carrier(time, 0.0);
-            samples[(time - from) as usize] += sample.re * scale;
+            samples[(time - start) as usize] += sample.re * scale;
         }
     }
     let noise = link.get_noise(input) * scale;
@@ -684,12 +743,7 @@ fn get_rising_edges(
             *sample += link.draw_normal().re * noise;
         }
     }
-    let threshold = sequencer.ttl_threshold;
-    let rising = samples.windows(2).enumerate();
-    rising
-        .filter(|(_, pair)| pair[0] <= threshold && pair[1] > threshold)
-        .map(|(index, _)| start + index as i64)
-        .collect()
+    samples
 }
 
 /// Integrates what reaches the inputs over an acquisition, and thresholds it.
@@ -700,6 +754,7 @@ fn measure(
     link: &mut dyn Link,
     acquisition: &Acquisition,
 ) -> Measurement {
+    // `?` leaves at once with the flag of the weight that was not uploaded.
     let weights = get_weights(sequencer, acquisition).map_err(|path| WEIGHT_FLAGS[path])?;
     let Some(bin_count) = sequencer.bin_counts.get(&acquisition.acquisition) else {
         return Err(ACQUISITION_FLAG);
@@ -715,18 +770,17 @@ fn measure(
     Ok((value, rotated > sequencer.threshold))
 }
 
-fn get_length(weights: &[Vec<f64>; PATH_COUNT]) -> i64 {
-    weights[0].len().max(weights[1].len()) as i64
+/// When the integration of an acquisition ends; `None` if a weight it needs was not uploaded.
+fn get_end_time(sequencer: &SequencerSetup, acquisition: &Acquisition) -> Option<i64> {
+    match get_weights(sequencer, acquisition) {
+        Ok(weights) => Some(acquisition.time + get_length(&weights)),
+        Err(_) => None,
+    }
 }
 
-fn get_raw_bin(sum: BinSum) -> RawBin {
-    RawBin {
-        is_valid: sum.is_valid,
-        path0: (sum.value.re * BIN_SCALE).round() as i64,
-        path1: (sum.value.im * BIN_SCALE).round() as i64,
-        threshold: sum.threshold,
-        avg_cnt: sum.count,
-    }
+/// How many samples an acquisition with these weights integrates.
+fn get_length(weights: &[Vec<f64>; PATH_COUNT]) -> i64 {
+    weights[0].len().max(weights[1].len()) as i64
 }
 
 /// The weights of each path: ones over the integration length for an acquisition without
@@ -776,27 +830,53 @@ fn receive_into(
     start: i64,
     samples: &mut [Complex64],
 ) -> [f64; PATH_COUNT] {
-    let stop = start + samples.len() as i64;
-    let mut noise = [0.0; PATH_COUNT];
     if module.is_rf() {
-        let is_acquired = sequencer.inputs.iter().any(|channels| !channels.is_empty());
-        if !is_acquired {
-            return noise;
-        }
-        let input = Port {
-            cluster: module.cluster,
-            slot: module.slot,
-            index: 0,
-        };
-        let scale = get_factor(-module.input_attenuation);
-        for tone in link.get_arriving(played, input, start, stop) {
-            add_tone(samples, start, &tone, module.input_frequency, |sample| {
-                sample * scale
-            });
-        }
-        // The mixer that brings an RF input down turns its noise, which stays as it was.
-        return [link.get_noise(input) * scale; PATH_COUNT];
+        receive_rf_into(played, module, sequencer, link, start, samples)
+    } else {
+        receive_baseband_into(played, module, sequencer, link, start, samples)
     }
+}
+
+/// [`receive_into`] for the one RF input of a module, which carries both paths.
+fn receive_rf_into(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    start: i64,
+    samples: &mut [Complex64],
+) -> [f64; PATH_COUNT] {
+    let is_acquired = sequencer.inputs.iter().any(|channels| !channels.is_empty());
+    if !is_acquired {
+        return [0.0; PATH_COUNT];
+    }
+    let stop = start + samples.len() as i64;
+    let input = Port {
+        cluster: module.cluster,
+        slot: module.slot,
+        index: 0,
+    };
+    let scale = get_factor(-module.input_attenuation);
+    for tone in link.get_arriving(played, input, start, stop) {
+        add_tone(samples, start, &tone, module.input_frequency, |sample| {
+            sample * scale
+        });
+    }
+    // The mixer that brings an RF input down turns its noise, which stays as it was.
+    [link.get_noise(input) * scale; PATH_COUNT]
+}
+
+/// [`receive_into`] for baseband inputs: each path hears the sum of its channels.
+fn receive_baseband_into(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    start: i64,
+    samples: &mut [Complex64],
+) -> [f64; PATH_COUNT] {
+    let stop = start + samples.len() as i64;
+    let mut noise = [0.0_f64; PATH_COUNT];
     let paths = [Complex64::ONE, Complex64::i()];
     for path in 0..PATH_COUNT {
         for channel in &sequencer.inputs[path] {
@@ -812,6 +892,7 @@ fn receive_into(
                     paths[path] * sample.re * scale
                 });
             }
+            // Independent noises add as the root of the sum of their squares.
             noise[path] = noise[path].hypot(link.get_noise(input) * scale);
         }
     }
@@ -825,6 +906,8 @@ fn add_tone(
     start: i64,
     tone: &Tone,
     lowered_by: f64,
+    // The compiler builds a copy of `add_tone` for each function passed, so calling it costs
+    // nothing.
     get_sample: impl Fn(Complex64) -> Complex64,
 ) {
     let stop = start + samples.len() as i64;
@@ -866,16 +949,13 @@ fn integrate(
     let is_drawn_at_once = !setup.is_demodulated || real_noise == imaginary_noise;
     let mut sum = Complex64::ZERO;
     let mut squares = [0.0; PATH_COUNT];
-    let from = start - setup.demodulation_delay;
-    let stop = from + received.samples.len() as i64;
-    // The NCO turns at its frequency from each of its updates on.
+    let nco_start = start - setup.demodulation_delay;
     let segments = if setup.is_demodulated {
-        output.get_segments(from, stop)
+        output.get_segments(nco_start, nco_start + received.samples.len() as i64)
     } else {
         Vec::new()
     };
-    let mut segments = segments.iter().peekable();
-    let (mut nco, mut step, mut synced) = (Complex64::ONE, Complex64::ONE, from);
+    let mut demodulator = Demodulator::new(output, nco_start, &segments);
     for (index, sample) in received.samples.iter().enumerate() {
         let mut sample = *sample;
         if is_noisy && !is_drawn_at_once {
@@ -883,18 +963,7 @@ fn integrate(
             sample += Complex64::new(normal.re * real_noise, normal.im * imaginary_noise);
         }
         if setup.is_demodulated {
-            let time = from + index as i64;
-            if let Some(segment) = segments.next_if(|segment| segment.start <= time) {
-                let frequency = segment.frequency as f64 / QUARTER_HERTZ_PER_HERTZ;
-                step = get_rotation(-frequency);
-                synced = time - RESYNC_SAMPLES;
-            }
-            if time - synced >= RESYNC_SAMPLES {
-                nco = Complex64::cis(-TAU * get_phase_turns(output.get_nco_phase(time)));
-                synced = time;
-            }
-            sample *= nco;
-            nco *= step;
+            sample *= demodulator.get_turn(nco_start + index as i64);
         }
         let weight = |path: usize| weights[path].get(index).copied().unwrap_or_default();
         sum += Complex64::new(weight(0) * sample.re, weight(1) * sample.im);
@@ -912,6 +981,50 @@ fn integrate(
     sum
 }
 
+/// The NCO of a sequencer as it demodulates, a nanosecond after another. It turns at its
+/// frequency from each of its updates on.
+///
+/// The `'a` says it borrows the output whose NCO it is, and the stretches of its frequency.
+struct Demodulator<'a> {
+    output: &'a SequencerOutput<'a>,
+    /// The stretches of one frequency still to come. `Peekable` lets the next one be looked at
+    /// before it is taken.
+    segments: Peekable<std::slice::Iter<'a, Segment>>,
+    carrier: Complex64,
+    step: Complex64,
+    /// When the carrier was last worked out from the phase, rather than turned by a step.
+    synced: i64,
+}
+
+impl<'a> Demodulator<'a> {
+    /// The NCO from `start` on, over the stretches of one frequency that follow.
+    fn new(output: &'a SequencerOutput<'a>, start: i64, segments: &'a [Segment]) -> Self {
+        Self {
+            output,
+            segments: segments.iter().peekable(),
+            carrier: Complex64::ONE,
+            step: Complex64::ONE,
+            synced: start,
+        }
+    }
+
+    /// What the sample at a time is multiplied by. It is asked for each nanosecond in turn.
+    fn get_turn(&mut self, time: i64) -> Complex64 {
+        if let Some(segment) = self.segments.next_if(|segment| segment.start <= time) {
+            let frequency = segment.frequency as f64 / QUARTER_HERTZ_PER_HERTZ;
+            self.step = get_rotation(-frequency);
+            self.synced = time - RESYNC_SAMPLES;
+        }
+        if time - self.synced >= RESYNC_SAMPLES {
+            self.carrier = Complex64::cis(-TAU * get_phase_turns(self.output.get_nco_phase(time)));
+            self.synced = time;
+        }
+        let turn = self.carrier;
+        self.carrier *= self.step;
+        turn
+    }
+}
+
 /// Records what reaches the inputs from each acquisition of the sequencer the scope follows:
 /// the last one, or of an averaged path the sum of all.
 fn record_scope(
@@ -924,6 +1037,7 @@ fn record_scope(
         .iter()
         .find(|sequencer| sequencer.index == module.scope.sequencer)?;
     let acquisitions = &played.timelines[&(module.get_id(), sequencer.index)].acquisitions;
+    // `?` gives `None`, no trace, if nothing was acquired.
     let last = acquisitions.last()?;
     let is_averaged = module.scope.is_averaged;
     let traced: &[Acquisition] = if is_averaged.contains(&true) {
@@ -931,13 +1045,29 @@ fn record_scope(
     } else {
         std::slice::from_ref(last)
     };
-    // What each acquisition adds is added to one sum; an averaged path takes it, and else the
-    // last acquisition's own.
+    let (mut paths, noise) = sum_traces(played, module, sequencer, link, traced);
+    let counts = is_averaged.map(|is_averaged| if is_averaged { traced.len() as u32 } else { 0 });
+    add_scope_noise(link, &mut paths, noise, counts);
+    Some(get_trace(&paths, counts))
+}
+
+/// Each path of what reaches the inputs from the start of the traced acquisitions, over the
+/// length of the scope: the sum over all of them for an averaged path, and else the last one's
+/// own. With it, the noise on a sample.
+fn sum_traces(
+    played: &Played<'_>,
+    module: &ModuleSetup,
+    sequencer: &SequencerSetup,
+    link: &mut dyn Link,
+    traced: &[Acquisition],
+) -> ([Vec<f64>; PATH_COUNT], [f64; PATH_COUNT]) {
+    let is_averaged = module.scope.is_averaged;
+    // What the last acquisition adds is kept apart if a path wants it alone.
     let mut summed = vec![Complex64::ZERO; SCOPE_LENGTH as usize];
     let mut own = vec![Complex64::ZERO; SCOPE_LENGTH as usize];
     let mut noise = [0.0; PATH_COUNT];
     for acquisition in traced {
-        let samples = if acquisition == last && is_averaged.contains(&false) {
+        let samples = if Some(acquisition) == traced.last() && is_averaged.contains(&false) {
             &mut own
         } else {
             &mut summed
@@ -949,7 +1079,7 @@ fn record_scope(
             *sum += sample;
         }
     }
-    let mut sums: [Vec<f64>; PATH_COUNT] = [0, 1].map(|path| {
+    let paths = [0, 1].map(|path| {
         let source = if is_averaged[path] || !is_averaged.contains(&false) {
             &summed
         } else {
@@ -960,23 +1090,37 @@ fn record_scope(
             .map(|sample| if path == 0 { sample.re } else { sample.im })
             .collect()
     });
-    let counts = is_averaged.map(|is_averaged| if is_averaged { traced.len() as u32 } else { 0 });
-    // The noise of a sum of samples is drawn once: that of each sample, as many times over.
+    (paths, noise)
+}
+
+/// Adds noise to the paths of a trace. That of a sum of samples is drawn once: that of each
+/// sample, as many times over.
+fn add_scope_noise(
+    link: &mut dyn Link,
+    paths: &mut [Vec<f64>; PATH_COUNT],
+    noise: [f64; PATH_COUNT],
+    counts: [u32; PATH_COUNT],
+) {
     let deviations: [f64; PATH_COUNT] =
         std::array::from_fn(|path| noise[path] * f64::from(counts[path].max(1)).sqrt());
     if deviations.iter().any(|deviation| *deviation > 0.0) {
         for index in 0..SCOPE_LENGTH as usize {
             let normal = link.draw_normal();
-            sums[0][index] += normal.re * deviations[0];
-            sums[1][index] += normal.im * deviations[1];
+            paths[0][index] += normal.re * deviations[0];
+            paths[1][index] += normal.im * deviations[1];
         }
     }
+}
+
+/// A trace as the scope keeps it: whole numbers, clipped at full scale. `counts` are the traces
+/// summed into each path, 0 for one that is not averaged.
+fn get_trace(paths: &[Vec<f64>; PATH_COUNT], counts: [u32; PATH_COUNT]) -> ScopeTrace {
     let mut trace = ScopeTrace::default();
     for path in 0..PATH_COUNT {
         let count = counts[path];
         let limit = MAX_SAMPLE_VALUE * f64::from(count.max(1));
         trace.trace_counts[path] = count;
-        trace.samples[path] = sums[path]
+        trace.samples[path] = paths[path]
             .iter()
             .map(|sum| {
                 let sample = (sum * MAX_SAMPLE_VALUE).round();
@@ -985,9 +1129,116 @@ fn record_scope(
             })
             .collect();
     }
-    Some(trace)
+    trace
 }
 
+/// The flags of a recorded trace, on the sequencer the scope follows.
+fn add_scope_flags(scope: &ScopeTrace, triggering: &mut SequencerResult) {
+    for path in 0..PATH_COUNT {
+        triggering.info_flags.push(SCOPE_DONE_FLAGS[path]);
+        if scope.is_out_of_range[path] {
+            triggering.info_flags.push(SCOPE_OUT_OF_RANGE_FLAGS[path]);
+        }
+    }
+}
+
+impl Played<'_> {
+    /// The output of one of the sequencers.
+    fn get_output<'a>(&'a self, slot: u32, sequencer: &'a SequencerSetup) -> SequencerOutput<'a> {
+        SequencerOutput {
+            setup: sequencer,
+            timeline: self.timelines[&(slot, sequencer.index)],
+        }
+    }
+
+    /// The module that an output is on, if it takes part in the run.
+    fn get_module(&self, output: Port) -> Option<&ModuleSetup> {
+        self.modules
+            .iter()
+            .find(|module| module.cluster == output.cluster && module.slot == output.slot)
+    }
+}
+
+/// What a link reads of a run: `Outputs` is the trait it asks through.
+impl Outputs for Played<'_> {
+    fn get_tones(&self, output: Port, start: i64, stop: i64) -> Vec<Tone> {
+        let Some(module) = self.get_module(output) else {
+            return Vec::new();
+        };
+        let mut tones = Vec::new();
+        for sequencer in &module.sequencers {
+            for carrier in get_carriers(module, sequencer, output.index) {
+                let played = self.get_output(module.get_id(), sequencer);
+                let key = (module.get_id(), sequencer.index);
+                let mut cache = self.envelopes.borrow_mut();
+                tones.extend(played.get_cached_tones(key, start, stop, &carrier, &mut cache));
+            }
+        }
+        tones
+    }
+
+    fn is_played(&self, output: Port, start: i64, stop: i64) -> bool {
+        let Some(module) = self.get_module(output) else {
+            return false;
+        };
+        module.sequencers.iter().any(|sequencer| {
+            !get_carriers(module, sequencer, output.index).is_empty()
+                && self
+                    .get_output(module.get_id(), sequencer)
+                    .is_active(start, stop)
+        })
+    }
+}
+
+/// How an output of a module carries a sequencer: once for an RF output, which carries both
+/// paths, and once for each path that plays on a baseband one.
+fn get_carriers(module: &ModuleSetup, sequencer: &SequencerSetup, output: u32) -> Vec<Carrier> {
+    if module.is_rf() {
+        get_rf_carriers(module, sequencer, output)
+    } else {
+        get_baseband_carriers(sequencer, output)
+    }
+}
+
+/// [`get_carriers`] for an RF output: none if the sequencer does not play on it.
+fn get_rf_carriers(module: &ModuleSetup, sequencer: &SequencerSetup, output: u32) -> Vec<Carrier> {
+    // Each RF output is a pair of channels.
+    let is_played = sequencer
+        .outputs
+        .iter()
+        .flatten()
+        .any(|channel| channel / PATH_COUNT as u32 == output);
+    let index = output as usize;
+    if !is_played || index >= PATH_COUNT {
+        return Vec::new();
+    }
+    let marker_mask = match module.module_type {
+        ModuleType::QrmRf => READOUT_OUTPUT_MARKER,
+        _ => 1 << output,
+    };
+    vec![Carrier {
+        lo_frequency: module.output_frequencies[index],
+        scale: get_factor(-module.output_attenuations[index]),
+        turn: Complex64::ONE,
+        marker_mask: Some(marker_mask),
+    }]
+}
+
+/// [`get_carriers`] for a baseband output: one for each path that plays on it.
+fn get_baseband_carriers(sequencer: &SequencerSetup, output: u32) -> Vec<Carrier> {
+    let turns = [Complex64::ONE, -Complex64::i()];
+    (0..PATH_COUNT)
+        .filter(|path| sequencer.outputs[*path].contains(&output))
+        .map(|path| Carrier {
+            lo_frequency: 0.0,
+            scale: 1.0,
+            turn: turns[path],
+            marker_mask: None,
+        })
+        .collect()
+}
+
+/// Whether a module has inputs that acquire.
 fn is_acquiring(module: &ModuleSetup) -> bool {
     matches!(module.module_type, ModuleType::Qrm | ModuleType::QrmRf)
 }
@@ -997,12 +1248,14 @@ fn get_factor(decibels: f64) -> f64 {
     10.0_f64.powf(decibels / DECIBELS_PER_DECADE)
 }
 
+/// Raises a flag, once.
 fn add_flag(flags: &mut Vec<&'static str>, flag: &'static str) {
     if !flags.contains(&flag) {
         flags.push(flag);
     }
 }
 
+/// Appends a message to the log of a sequencer.
 fn add_to_log(log: &mut String, message: &str) {
     if !log.is_empty() {
         log.push_str(", ");

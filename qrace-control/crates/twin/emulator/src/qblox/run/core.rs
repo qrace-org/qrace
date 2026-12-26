@@ -62,6 +62,7 @@ enum Interruption {
     Blocked(i64),
 }
 
+/// Lets `?` pass a [`RunError`] on as an interruption.
 impl From<RunError> for Interruption {
     fn from(error: RunError) -> Self {
         Self::Error(error)
@@ -94,9 +95,12 @@ enum Pending {
 /// The `'a` is for the assembled program, which it reads without copying it.
 pub(crate) struct Core<'a> {
     program: &'a Program,
+    /// The address of the next instruction.
     counter: usize,
     executed_count: usize,
+    /// `None` until the run ends; then the error it ended with, if it had one.
     done: Option<Option<RunError>>,
+    /// `None` while every instruction is played.
     condition: Option<Condition>,
     counters: Counters,
     counting: [Counting; ADDRESS_COUNT],
@@ -115,13 +119,15 @@ pub(crate) struct Core<'a> {
     pub(crate) timeline: Timeline,
 }
 
-/// The instructions the emulator runs. A program with another one is not played.
+/// The first instruction of a program that the emulator does not run: a program with one is not
+/// played.
 pub(crate) fn get_unplayed_mnemonic(program: &Program) -> Option<&'static str> {
-    let unplayed = program
-        .instructions
-        .iter()
-        .find(|instruction| !is_played(instruction.mnemonic));
-    unplayed.map(|instruction| instruction.mnemonic)
+    for instruction in &program.instructions {
+        if !is_played(instruction.mnemonic) {
+            return Some(instruction.mnemonic);
+        }
+    }
+    None
 }
 
 /// Runs a program from its first instruction to its `stop`, with the frequency its NCO starts
@@ -174,7 +180,7 @@ impl<'a> Core<'a> {
         if let Some(error) = &self.done {
             return Progress::Done(error.clone());
         }
-        let error = match self.run_on(network) {
+        let error = match self.execute_until_stop(network) {
             Ok(()) => None,
             Err(Interruption::Blocked(time)) => {
                 // What it played is known as far as it ran.
@@ -188,7 +194,8 @@ impl<'a> Core<'a> {
         Progress::Done(error)
     }
 
-    fn run_on(&mut self, network: &Network) -> Result<(), Interruption> {
+    /// Executes one instruction after another until the `stop`.
+    fn execute_until_stop(&mut self, network: &Network) -> Result<(), Interruption> {
         while self.executed_count < MAX_EXECUTED_COUNT {
             let Some(instruction) = self.program.instructions.get(self.counter) else {
                 return Err(RunError {
@@ -200,7 +207,7 @@ impl<'a> Core<'a> {
             if instruction.mnemonic == "stop" {
                 return Ok(());
             }
-            let jump = self.step(instruction, network)?;
+            let jump = self.execute(instruction, network)?;
             self.counter = jump.unwrap_or(self.counter + 1);
             self.executed_count += 1;
         }
@@ -211,10 +218,8 @@ impl<'a> Core<'a> {
         .into())
     }
 
-    /// Runs one instruction, and gives where it jumps to if it does. A real-time instruction
-    /// under a condition that does not hold is a wait of the condition's length, or nothing
-    /// if it takes no time.
-    fn step(
+    /// Executes one instruction, and gives where it jumps to if it does.
+    fn execute(
         &mut self,
         instruction: &Instruction,
         network: &Network,
@@ -222,20 +227,10 @@ impl<'a> Core<'a> {
         let operands = instruction.operands.as_slice();
         if let Some(condition) = self.condition
             && is_conditional(instruction.mnemonic)
+            && !self.check_condition(condition, network)?
         {
-            let is_met = self
-                .counters
-                .is_met(network, self.time, condition, &self.counting);
-            match is_met {
-                None => return Err(Interruption::Blocked(self.time)),
-                Some(true) => {}
-                Some(false) if is_timed(instruction.mnemonic) => {
-                    let duration = Operand::Immediate(condition.else_duration);
-                    self.advance(duration, instruction)?;
-                    return Ok(None);
-                }
-                Some(false) => return Ok(None),
-            }
+            self.skip(instruction, condition)?;
+            return Ok(None);
         }
         match instruction.mnemonic {
             "nop" => {}
@@ -247,12 +242,13 @@ impl<'a> Core<'a> {
             }
             "cmp" | "test" => {
                 let (left, right) = self.read_pair(operands);
-                let name = if instruction.mnemonic == "cmp" {
+                let calculation = if instruction.mnemonic == "cmp" {
                     "sub"
                 } else {
                     "and"
                 };
-                self.flags = calculate(name, left, right).1;
+                let (_, flags) = calculate(calculation, left, right);
+                self.flags = flags;
             }
             "jmp" => return Ok(Some(self.read(operands[0]) as usize)),
             "set_mrk" => self.pending.push(Pending::Markers(self.read(operands[0]))),
@@ -272,48 +268,14 @@ impl<'a> Core<'a> {
                 let offsets = Pending::Offsets(self.read(operands[0]), self.read(operands[1]));
                 self.pending.push(offsets);
             }
-            "set_cond" => {
-                self.condition = (self.read(operands[0]) != 0).then(|| Condition {
-                    mask: self.read(operands[1]),
-                    operator: self.read(operands[2]),
-                    else_duration: self.read(operands[3]),
-                });
-            }
+            "set_cond" => self.set_condition(operands),
             "upd_param" => {
-                self.latch();
+                self.apply_pending();
                 self.advance(operands[0], instruction)?;
             }
-            "play" => {
-                self.latch();
-                let waveforms = [self.read(operands[0]), self.read(operands[1])];
-                self.timeline.plays.push(Play {
-                    time: self.time,
-                    waveforms,
-                });
-                self.advance(operands[2], instruction)?;
-            }
-            "acquire" | "acquire_weighed" => {
-                self.latch();
-                let weights = (instruction.mnemonic == "acquire_weighed")
-                    .then(|| [self.read(operands[2]), self.read(operands[3])]);
-                self.timeline.acquisitions.push(Acquisition {
-                    time: self.time,
-                    acquisition: self.read(operands[0]),
-                    bin: self.read(operands[1]),
-                    weights,
-                });
-                self.advance(operands[operands.len() - 1], instruction)?;
-            }
-            "acquire_ttl" => {
-                self.latch();
-                self.timeline.trigger_switches.push(TriggerSwitch {
-                    time: self.time,
-                    acquisition: self.read(operands[0]),
-                    bin: self.read(operands[1]),
-                    is_enabled: self.read(operands[2]) != 0,
-                });
-                self.advance(operands[3], instruction)?;
-            }
+            "play" => self.play(instruction)?,
+            "acquire" | "acquire_weighed" => self.acquire(instruction)?,
+            "acquire_ttl" => self.switch_trigger_counting(instruction)?,
             "set_latch_en" => {
                 let is_enabled = self.read(operands[0]) != 0;
                 self.counters.enable(self.time, is_enabled);
@@ -356,6 +318,90 @@ impl<'a> Core<'a> {
         Ok(None)
     }
 
+    /// Whether the condition that is set holds now. The run is blocked while the network does
+    /// not know.
+    fn check_condition(
+        &mut self,
+        condition: Condition,
+        network: &Network,
+    ) -> Result<bool, Interruption> {
+        let is_met = self
+            .counters
+            .is_met(network, self.time, condition, &self.counting);
+        match is_met {
+            Some(is_met) => Ok(is_met),
+            None => Err(Interruption::Blocked(self.time)),
+        }
+    }
+
+    /// What is left of a real-time instruction whose condition does not hold: a wait of the
+    /// condition's length, or nothing if the instruction takes no time.
+    fn skip(&mut self, instruction: &Instruction, condition: Condition) -> Result<(), RunError> {
+        if is_timed(instruction.mnemonic) {
+            let duration = Operand::Immediate(condition.else_duration);
+            self.advance(duration, instruction)?;
+        }
+        Ok(())
+    }
+
+    /// Executes `set_cond`: whether to play on a condition, and on which.
+    fn set_condition(&mut self, operands: &[Operand]) {
+        let is_enabled = self.read(operands[0]) != 0;
+        self.condition = if is_enabled {
+            Some(Condition {
+                mask: self.read(operands[1]),
+                operator: self.read(operands[2]),
+                else_duration: self.read(operands[3]),
+            })
+        } else {
+            None
+        };
+    }
+
+    /// Executes `play`: starts a pair of waveforms.
+    fn play(&mut self, instruction: &Instruction) -> Result<(), RunError> {
+        let operands = instruction.operands.as_slice();
+        self.apply_pending();
+        let waveforms = [self.read(operands[0]), self.read(operands[1])];
+        self.timeline.plays.push(Play {
+            time: self.time,
+            waveforms,
+        });
+        self.advance(operands[2], instruction)
+    }
+
+    /// Executes `acquire` or `acquire_weighed`: starts an acquisition into a bin.
+    fn acquire(&mut self, instruction: &Instruction) -> Result<(), RunError> {
+        let operands = instruction.operands.as_slice();
+        self.apply_pending();
+        let weights = if instruction.mnemonic == "acquire_weighed" {
+            Some([self.read(operands[2]), self.read(operands[3])])
+        } else {
+            None
+        };
+        self.timeline.acquisitions.push(Acquisition {
+            time: self.time,
+            acquisition: self.read(operands[0]),
+            bin: self.read(operands[1]),
+            weights,
+        });
+        self.advance(operands[operands.len() - 1], instruction)
+    }
+
+    /// Executes `acquire_ttl`: switches the counting of triggers on an input on or off.
+    fn switch_trigger_counting(&mut self, instruction: &Instruction) -> Result<(), RunError> {
+        let operands = instruction.operands.as_slice();
+        self.apply_pending();
+        self.timeline.trigger_switches.push(TriggerSwitch {
+            time: self.time,
+            acquisition: self.read(operands[0]),
+            bin: self.read(operands[1]),
+            is_enabled: self.read(operands[2]) != 0,
+        });
+        self.advance(operands[3], instruction)
+    }
+
+    /// The number an operand stands for: what its register holds, or the number itself.
     fn read(&self, operand: Operand) -> u32 {
         match operand {
             Operand::Register(register) => self.registers[usize::from(register)],
@@ -363,6 +409,7 @@ impl<'a> Core<'a> {
         }
     }
 
+    /// Writes into the register an operand names.
     fn write(&mut self, operand: Operand, value: u32) {
         if let Operand::Register(register) = operand {
             self.registers[usize::from(register)] = value;
@@ -377,6 +424,7 @@ impl<'a> Core<'a> {
         }
     }
 
+    /// Moves the time on by the duration of a real-time instruction.
     fn advance(&mut self, duration: Operand, instruction: &Instruction) -> Result<(), RunError> {
         let duration = self.read(duration);
         if duration < MIN_DURATION {
@@ -394,12 +442,15 @@ impl<'a> Core<'a> {
     }
 
     /// Applies the parameters set since the last real-time instruction, from now on.
-    fn latch(&mut self) {
+    fn apply_pending(&mut self) {
         if self.pending.is_empty() {
             return;
         }
+        // The phase up to now turned at the frequency that applied until now.
         self.accumulated_phase = self.get_accumulated_phase();
         self.phase_time = self.time;
+        // `mem::take` moves the list out and leaves an empty one, so that `self` can be changed
+        // while the list is walked.
         for pending in std::mem::take(&mut self.pending) {
             self.apply(pending);
         }
@@ -414,12 +465,15 @@ impl<'a> Core<'a> {
         });
     }
 
+    /// What the NCO has accumulated by now, in phase units within a turn.
     fn get_accumulated_phase(&self) -> i64 {
+        // In 128 bits: a frequency times the time of a long run overflows 64.
         let turned = i128::from(self.nco_frequency) * i128::from(self.time - self.phase_time);
         let phase = i128::from(self.accumulated_phase) + turned;
         phase.rem_euclid(i128::from(PHASE_UNITS_PER_TURN)) as i64
     }
 
+    /// Takes one parameter into those that apply.
     fn apply(&mut self, pending: Pending) {
         match pending {
             Pending::Markers(markers) => self.markers = markers,
@@ -443,6 +497,7 @@ impl<'a> Core<'a> {
     }
 }
 
+/// Whether the emulator runs an instruction.
 fn is_played(mnemonic: &str) -> bool {
     matches!(
         mnemonic,
@@ -513,6 +568,7 @@ fn is_timed(mnemonic: &str) -> bool {
     )
 }
 
+/// Whether an instruction jumps on what the last calculation left.
 fn is_jump_on_flags(mnemonic: &str) -> bool {
     matches!(
         mnemonic,
@@ -532,6 +588,7 @@ fn is_jump_on_flags(mnemonic: &str) -> bool {
     )
 }
 
+/// Whether an instruction writes a calculation on two numbers into a register.
 fn is_calculation(mnemonic: &str) -> bool {
     matches!(
         mnemonic,
@@ -552,7 +609,7 @@ fn is_calculation(mnemonic: &str) -> bool {
     )
 }
 
-/// What each jump tells of the two numbers the last calculation compared.
+/// Whether a jump is taken: what it tells of the two numbers the last calculation compared.
 fn is_taken(mnemonic: &str, flags: Flags) -> bool {
     let is_less = flags.is_negative != flags.is_overflow;
     match mnemonic {
@@ -576,42 +633,59 @@ fn is_taken(mnemonic: &str, flags: Flags) -> bool {
 /// A calculation on two numbers of 32 bits: what it gives, of which a register keeps the low
 /// 32 bits, and its flags.
 fn calculate(name: &str, left: u32, right: u32) -> (u64, Flags) {
-    let (a, b) = (u64::from(left), u64::from(right));
-    let (signed_a, signed_b) = (i64::from(left as i32), i64::from(right as i32));
-    let shifted_left = if right < u64::BITS { a << right } else { 0 };
-    let value = match name {
-        "add" => a + b,
-        "sub" => a.wrapping_sub(b),
-        "and" => a & b,
-        "or" => a | b,
-        "xor" => a ^ b,
-        "asl" => shifted_left,
-        "asr" => (signed_a >> right.min(i64::BITS - 1)) as u64,
-        "lsr" => a.checked_shr(right).unwrap_or(0),
-        "mulu16" => (a & u64::from(LOW_16_BITS)) * (b & u64::from(LOW_16_BITS)),
+    let value = get_result(name, left, right);
+    let (is_carry, is_overflow) = get_carry_and_overflow(name, left, right, value);
+    (value, get_flags(value, is_carry, is_overflow))
+}
+
+/// What a calculation gives, in 64 bits.
+fn get_result(name: &str, left: u32, right: u32) -> u64 {
+    let (wide_left, wide_right) = (u64::from(left), u64::from(right));
+    let (signed_left, signed_right) = (i64::from(left as i32), i64::from(right as i32));
+    match name {
+        "add" => wide_left + wide_right,
+        "sub" => wide_left.wrapping_sub(wide_right),
+        "and" => wide_left & wide_right,
+        "or" => wide_left | wide_right,
+        "xor" => wide_left ^ wide_right,
+        "asl" if right < u64::BITS => wide_left << right,
+        "asl" => 0,
+        "asr" => (signed_left >> right.min(i64::BITS - 1)) as u64,
+        "lsr" => wide_left.checked_shr(right).unwrap_or(0),
+        "mulu16" => (wide_left & u64::from(LOW_16_BITS)) * (wide_right & u64::from(LOW_16_BITS)),
         "muls16" => (i64::from(left as i16) * i64::from(right as i16)) as u64,
-        "muls32l" => (signed_a * signed_b) as u64,
-        "muls32h" => ((signed_a * signed_b) >> u32::BITS) as u64,
-        "mulu32h" => (a * b) >> u32::BITS,
-        _ => a * b,
-    };
-    let (is_carry, is_overflow) = match name {
-        "add" => (
-            value & CARRY_BIT != 0,
-            signed_a + signed_b != i64::from(value as u32 as i32),
-        ),
-        "sub" => (a < b, signed_a - signed_b != i64::from(value as u32 as i32)),
+        "muls32l" => (signed_left * signed_right) as u64,
+        "muls32h" => ((signed_left * signed_right) >> u32::BITS) as u64,
+        "mulu32h" => (wide_left * wide_right) >> u32::BITS,
+        _ => wide_left * wide_right,
+    }
+}
+
+/// The carry and the overflow flag of a calculation that gave `value`.
+fn get_carry_and_overflow(name: &str, left: u32, right: u32, value: u64) -> (bool, bool) {
+    let (signed_left, signed_right) = (i64::from(left as i32), i64::from(right as i32));
+    let kept = i64::from(value as u32 as i32);
+    match name {
+        "add" => (value & CARRY_BIT != 0, signed_left + signed_right != kept),
+        "sub" => (left < right, signed_left - signed_right != kept),
         "asl" => {
             let is_carry = value & CARRY_BIT != 0;
             (is_carry, right > 0 && is_carry != (value & SIGN_BIT != 0))
         }
-        "asr" if right > 0 => ((signed_a >> (right - 1).min(i64::BITS - 1)) & 1 != 0, false),
-        "lsr" if right > 0 => (a.checked_shr(right - 1).unwrap_or(0) & 1 != 0, false),
+        // The carry of a shift right is the last bit shifted out.
+        "asr" if right > 0 => {
+            let last_out = signed_left >> (right - 1).min(i64::BITS - 1);
+            (last_out & 1 != 0, false)
+        }
+        "lsr" if right > 0 => {
+            let last_out = u64::from(left).checked_shr(right - 1).unwrap_or(0);
+            (last_out & 1 != 0, false)
+        }
         _ => (false, false),
-    };
-    (value, get_flags(value, is_carry, is_overflow))
+    }
 }
 
+/// The flags of a result, of which the low 32 bits count.
 fn get_flags(value: u64, is_carry: bool, is_overflow: bool) -> Flags {
     Flags {
         is_zero: value as u32 == 0,
@@ -621,6 +695,7 @@ fn get_flags(value: u64, is_carry: bool, is_overflow: bool) -> Flags {
     }
 }
 
+/// A phase a program sets, in phase units within a turn.
 fn get_phase_units(steps: i64) -> i64 {
     (steps * PHASE_UNITS_PER_STEP).rem_euclid(PHASE_UNITS_PER_TURN)
 }

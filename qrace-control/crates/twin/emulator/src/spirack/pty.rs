@@ -41,22 +41,14 @@ impl RackEmulator {
         let rack = Rack::new(config)
             .map_err(|message| io::Error::new(ErrorKind::InvalidInput, message))?;
         let rack = Arc::new(Mutex::new(rack));
-        let controller_end = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
-        grantpt(&controller_end)?;
-        unlockpt(&controller_end)?;
-        let port = ptsname(&controller_end, Vec::new())?
-            .into_string()
-            .map_err(|error| io::Error::new(ErrorKind::InvalidData, error))?;
-        let client_end = OpenOptions::new().read(true).write(true).open(&port)?;
-        // Bytes pass as they are: a terminal would otherwise echo them and rewrite line ends.
-        let mut settings = tcgetattr(&client_end)?;
-        settings.make_raw();
-        tcsetattr(&client_end, OptionalActions::Now, &settings)?;
+        let (controller_end, client_end, port) = open_terminal()?;
 
+        // `Arc` shares the rack and the flag with the thread; the clones below are of the
+        // pointers, not of what they point to.
         let is_stopping = Arc::new(AtomicBool::new(false));
         let thread = thread::spawn({
             let (rack, is_stopping) = (Arc::clone(&rack), Arc::clone(&is_stopping));
-            move || serve(File::from(controller_end), &rack, &is_stopping)
+            move || serve(controller_end, &rack, &is_stopping)
         });
         Ok(Self {
             port,
@@ -72,6 +64,7 @@ impl RackEmulator {
         &self.port
     }
 
+    /// Whether the rack is locked, as [`Rack::is_locked`] says.
     pub fn is_locked(&self) -> bool {
         lock(&self.rack).is_locked()
     }
@@ -98,6 +91,24 @@ impl Drop for RackEmulator {
     }
 }
 
+/// Opens a pseudo-terminal, and gives both of its ends and the path of the client's.
+fn open_terminal() -> io::Result<(File, File, String)> {
+    // Each `?` returns the error of a step that fails.
+    let controller_end = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;
+    grantpt(&controller_end)?;
+    unlockpt(&controller_end)?;
+    let port = ptsname(&controller_end, Vec::new())?
+        .into_string()
+        .map_err(|error| io::Error::new(ErrorKind::InvalidData, error))?;
+    let client_end = OpenOptions::new().read(true).write(true).open(&port)?;
+    // Bytes pass as they are: a terminal would otherwise echo them and rewrite line ends.
+    let mut settings = tcgetattr(&client_end)?;
+    settings.make_raw();
+    tcsetattr(&client_end, OptionalActions::Now, &settings)?;
+    Ok((File::from(controller_end), client_end, port))
+}
+
+/// Answers what the client writes, until the emulator stops.
 fn serve(mut controller_end: File, rack: &Mutex<Rack>, is_stopping: &AtomicBool) {
     let mut buffer = [0; BUFFER_LENGTH];
     loop {

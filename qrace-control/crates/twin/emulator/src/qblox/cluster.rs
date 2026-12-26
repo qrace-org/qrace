@@ -23,8 +23,9 @@ use serde_json::{Map, Value, json};
 
 use super::link::{Link, Silence};
 use super::message::{Message, Reply, get_block, read_message};
-use super::module::{MixerCalibration, Module, ModuleType, RawBin};
-use super::run;
+use super::module::{MixerCalibration, Module, ModuleType, RawBin, get_default_reply};
+use super::run::setup::{CLUSTER_STRIDE, ModuleSetup};
+use super::run::{self, ModuleResult};
 use super::settings::ClusterSettings;
 
 /// What a cluster on firmware 1.0.0 answers to `*IDN?`.
@@ -40,14 +41,15 @@ const REFERENCE_SOURCE_QUERY: &str = "STATus:QUEStionable:FREQuency:REFerence:SR
 /// The port of a module is this plus its slot, on the address of the cluster: where the driver
 /// of `qblox-instruments` connects for what it tells that module.
 pub const MODULE_PORT_OFFSET: u16 = 25_000;
-/// How the headers of the commands for the cluster itself start. Any other command that
-/// arrives on the port of a module is for that module.
 const SYSTEM_STATE_QUERY: &str = "STATus:GENeral:STATE?";
 /// Nothing is ever wrong with the emulated hardware.
 const SYSTEM_STATE: &str = "OKAY;";
 const MODULES_PRESENT_QUERY: &str = "BP:MODules?";
 const MODULE_LIST_QUERY: &str = "*MODS?";
+/// How the headers of the commands for the cluster itself start. Any other command that
+/// arrives on the port of a module is for that module.
 const CLUSTER_HEADER_STARTS: [&str; 3] = ["*", "SYSTem:", SLOT_PREFIX];
+const ERROR_COUNT: &str = "SYSTem:ERRor:COUNt?";
 
 /// What the emulated cluster is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,39 +132,22 @@ impl ClusterEmulator {
     /// A port is taken, `synq` names a cluster there is not, or a slot of several clusters is 100
     /// or more.
     pub fn start_together(configs: &[ClusterConfig], synq: &[usize]) -> io::Result<Vec<Self>> {
-        let invalid = |message: &str| io::Error::new(io::ErrorKind::InvalidInput, message);
-        if synq.iter().any(|index| *index >= configs.len()) {
-            return Err(invalid("SYNQ joins a cluster that is not started"));
+        check_together(configs, synq)?;
+        let listeners = bind_clusters(configs)?;
+        let bench = Arc::new(Mutex::new(Bench::new(configs, synq)));
+        let mut emulators = Vec::new();
+        for (index, (listener, address)) in listeners.into_iter().enumerate() {
+            let mut emulator = Self {
+                address,
+                bench: Arc::clone(&bench),
+                index,
+                is_stopping: Arc::new(AtomicBool::new(false)),
+                listeners: Vec::new(),
+            };
+            emulator.listen(listener, address, None);
+            emulators.push(emulator);
         }
-        let is_too_high = |config: &ClusterConfig| config.modules.keys().any(|slot| *slot >= 100);
-        if configs.len() > 1 && configs.iter().any(is_too_high) {
-            return Err(invalid("a slot of a cluster is below 100"));
-        }
-        let mut listeners = Vec::new();
-        for config in configs {
-            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))?;
-            let address = listener.local_addr()?;
-            listeners.push((listener, address));
-        }
-        let bench = Arc::new(Mutex::new(Bench {
-            clusters: configs.iter().map(State::new).collect(),
-            synq: synq.to_vec(),
-            link: Box::new(Silence),
-        }));
-        let clusters = listeners.into_iter().enumerate();
-        Ok(clusters
-            .map(|(index, (listener, address))| {
-                let mut emulator = Self {
-                    address,
-                    bench: Arc::clone(&bench),
-                    index,
-                    is_stopping: Arc::new(AtomicBool::new(false)),
-                    listeners: Vec::new(),
-                };
-                emulator.listen(listener, address, None);
-                emulator
-            })
-            .collect())
+        Ok(emulators)
     }
 
     /// Also listens on the port of each module, [`MODULE_PORT_OFFSET`] plus its slot, which
@@ -180,22 +165,7 @@ impl ClusterEmulator {
         // Every port is bound before any is served, so that a failure leaves none open.
         let mut bound = Vec::new();
         for slot in slots {
-            let port = u16::try_from(slot)
-                .ok()
-                .and_then(|slot| MODULE_PORT_OFFSET.checked_add(slot))
-                .ok_or_else(|| {
-                    io::Error::new(
-                        io::ErrorKind::InvalidInput,
-                        format!("slot {slot} is too high for a port"),
-                    )
-                })?;
-            let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|error| {
-                io::Error::new(
-                    error.kind(),
-                    format!("port {port} of the module in slot {slot}: {error}"),
-                )
-            })?;
-            let address = listener.local_addr()?;
+            let (listener, address) = bind_module_port(slot)?;
             bound.push((listener, address, slot));
         }
         for (listener, address, slot) in bound {
@@ -246,8 +216,10 @@ impl ClusterEmulator {
     /// The calibrations of its mixers that the module in a slot was told to do, in that order.
     pub fn get_mixer_calibrations(&self, slot: u32) -> Vec<MixerCalibration> {
         let bench = lock(&self.bench);
-        let module = bench.clusters[self.index].modules.get(&slot);
-        module.map_or_else(Vec::new, |module| module.calibrations.clone())
+        match bench.clusters[self.index].modules.get(&slot) {
+            Some(module) => module.calibrations.clone(),
+            None => Vec::new(),
+        }
     }
 
     /// Queues an error, as if the cluster had run into one.
@@ -268,30 +240,27 @@ impl Drop for ClusterEmulator {
     }
 }
 
-const ERROR_COUNT: &str = "SYSTem:ERRor:COUNt?";
-
 impl Bench {
+    /// Clusters before any command, with nothing joining their outputs to their inputs.
+    fn new(configs: &[ClusterConfig], synq: &[usize]) -> Self {
+        Self {
+            clusters: configs.iter().map(State::new).collect(),
+            synq: synq.to_vec(),
+            link: Box::new(Silence),
+        }
+    }
+
     /// Acts on a command that arrived on the port of the module in `slot`, or of a cluster.
     /// Each port has an error queue of its own.
     fn handle_from(&mut self, cluster: usize, slot: Option<u32>, mut message: Message) -> Reply {
         if let Some(slot) = slot {
-            let is_for_cluster = CLUSTER_HEADER_STARTS
-                .iter()
-                .any(|start| message.header.starts_with(start));
-            if !is_for_cluster {
-                message.header.insert_str(0, SLOT_PREFIX);
-                message.numbers.insert(0, slot);
-            }
+            address_to_module(&mut message, slot);
             self.clusters[cluster].swap_errors(slot);
         }
         // Sequencers that are started one by one still run from one start: the run waits for
         // the first command that is not one to arm or to start, or a client's check of the
         // error queue after each of them.
-        let is_gathering = [":ARM", ":START"]
-            .iter()
-            .any(|end| message.header.ends_with(end))
-            || message.header == ERROR_COUNT;
-        if !is_gathering {
+        if !is_gathering(&message.header) {
             self.run_pending(cluster);
         }
         let reply = self.clusters[cluster].handle(&message);
@@ -305,26 +274,28 @@ impl Bench {
     /// the clusters SYNQ joins it with. One that synchronizes waits at its `wait_sync`, as
     /// running, until every armed one of those clusters that does so has been started.
     fn run_pending(&mut self, cluster: usize) {
-        let members: Vec<usize> = if self.is_linked(cluster) {
-            let synq = self.synq.iter().copied();
-            synq.filter(|member| self.is_linked(*member)).collect()
-        } else {
-            vec![cluster]
-        };
-        let is_any_awaited = members.iter().any(|member| {
-            let mut modules = self.clusters[*member].modules.values();
-            modules.any(Module::has_awaited_sequencer)
-        });
+        let members = self.get_members(cluster);
+        let is_any_awaited = members
+            .iter()
+            .any(|member| self.clusters[*member].has_awaited_sequencer());
         // Those with a sequencer at a `wait_sync` play from one start; each other cluster, on
-        // its own.
-        let (joined, alone): (Vec<usize>, Vec<usize>) = members.into_iter().partition(|member| {
-            let mut modules = self.clusters[*member].modules.values();
-            modules.any(|module| module.has_synchronizing_sequencer(is_any_awaited))
-        });
+        // its own. `partition` puts those the test holds for first, and the rest second.
+        let (joined, alone): (Vec<usize>, Vec<usize>) = members
+            .into_iter()
+            .partition(|member| self.clusters[*member].has_synchronizing_sequencer(is_any_awaited));
         self.play(&joined, is_any_awaited);
         for member in alone {
             self.play(&[member], is_any_awaited);
         }
+    }
+
+    /// The clusters that play with one: those SYNQ joins it with, or else only itself.
+    fn get_members(&self, cluster: usize) -> Vec<usize> {
+        if !self.is_linked(cluster) {
+            return vec![cluster];
+        }
+        let joined = self.synq.iter().copied();
+        joined.filter(|member| self.is_linked(*member)).collect()
     }
 
     /// Whether SYNQ joins a cluster to others, and it takes the reference they share.
@@ -336,17 +307,7 @@ impl Bench {
 
     /// Plays every sequencer of some clusters that is ready for a run, all from one start.
     fn play(&mut self, members: &[usize], is_any_awaited: bool) {
-        let setups: Vec<_> = members
-            .iter()
-            .flat_map(|member| {
-                let modules = self.clusters[*member].modules.iter();
-                modules.filter_map(|(slot, module)| {
-                    let mut setup = module.get_setup(*slot, is_any_awaited)?;
-                    setup.cluster = *member;
-                    Some(setup)
-                })
-            })
-            .collect();
+        let setups = self.get_setups(members, is_any_awaited);
         if setups.is_empty() {
             return;
         }
@@ -355,17 +316,27 @@ impl Bench {
         for member in members {
             let state = &mut self.clusters[*member];
             state.errors.extend(errors.iter().cloned());
-            for (slot, module) in &mut state.modules {
-                let id = run::get_module_id(*member, *slot);
-                if let Some(result) = results.remove(&id) {
-                    module.finish_run(result, is_any_awaited);
+            state.finish_run(*member, &mut results, is_any_awaited);
+        }
+    }
+
+    /// The modules of some clusters that have a sequencer ready for a run.
+    fn get_setups(&self, members: &[usize], is_any_awaited: bool) -> Vec<ModuleSetup> {
+        let mut setups = Vec::new();
+        for member in members {
+            for (slot, module) in &self.clusters[*member].modules {
+                if let Some(mut setup) = module.get_setup(*slot, is_any_awaited) {
+                    setup.cluster = *member;
+                    setups.push(setup);
                 }
             }
         }
+        setups
     }
 }
 
 impl State {
+    /// A cluster before any command.
     fn new(config: &ClusterConfig) -> Self {
         Self {
             idn: config.idn.clone(),
@@ -381,6 +352,7 @@ impl State {
         }
     }
 
+    /// Changes the error queue in use for that of the port of a module, and back.
     fn swap_errors(&mut self, slot: u32) {
         std::mem::swap(
             &mut self.errors,
@@ -388,6 +360,33 @@ impl State {
         );
     }
 
+    /// Whether a sequencer that synchronizes is armed and not yet started.
+    fn has_awaited_sequencer(&self) -> bool {
+        self.modules.values().any(Module::has_awaited_sequencer)
+    }
+
+    /// Whether a sequencer that can play does so from a `wait_sync`.
+    fn has_synchronizing_sequencer(&self, is_any_awaited: bool) -> bool {
+        let mut modules = self.modules.values();
+        modules.any(|module| module.has_synchronizing_sequencer(is_any_awaited))
+    }
+
+    /// Gives each module what the run did with it.
+    fn finish_run(
+        &mut self,
+        cluster: usize,
+        results: &mut BTreeMap<u32, ModuleResult>,
+        is_any_awaited: bool,
+    ) {
+        for (slot, module) in &mut self.modules {
+            let id = run::get_module_id(cluster, *slot);
+            if let Some(result) = results.remove(&id) {
+                module.finish_run(result, is_any_awaited);
+            }
+        }
+    }
+
+    /// Acts on a command for the cluster, or passes it on to the module it names.
     fn handle(&mut self, message: &Message) -> Reply {
         if let Some(header) = message.header.strip_prefix(SLOT_PREFIX) {
             return self.handle_module_command(header, message);
@@ -396,22 +395,15 @@ impl State {
             "*IDN?" => Reply::Line(self.idn.clone()),
             "*DESCribe?" => Reply::Blocks(get_block(self.get_description().to_string().as_bytes())),
             ERROR_COUNT => Reply::Line(self.errors.len().to_string()),
-            "SYSTem:ERRor:NEXT?" if self.errors.is_empty() => Reply::Line(NO_ERROR.to_owned()),
-            "SYSTem:ERRor:NEXT?" => Reply::Line(format!("0,{}", self.errors.remove(0))),
-            // A bit for each slot with a module in it, that of slot 1 the lowest.
-            MODULES_PRESENT_QUERY => {
-                let slots = self.modules.keys();
-                let mask = slots.fold(0u64, |mask, slot| {
-                    mask | 1u64.checked_shl(slot.wrapping_sub(1)).unwrap_or_default()
-                });
-                Reply::Line(mask.to_string())
-            }
+            "SYSTem:ERRor:NEXT?" => Reply::Line(self.take_next_error()),
+            MODULES_PRESENT_QUERY => Reply::Line(self.get_module_mask().to_string()),
             MODULE_LIST_QUERY => {
                 Reply::Blocks(get_block(self.get_module_list().to_string().as_bytes()))
             }
             SYSTEM_STATE_QUERY => Reply::Line(SYSTEM_STATE.to_owned()),
             REFERENCE_SOURCE => {
-                self.has_internal_reference = message.arguments.first().is_none_or(|v| v != "0");
+                let source = message.arguments.first();
+                self.has_internal_reference = source.is_none_or(|source| source != "0");
                 Reply::None
             }
             REFERENCE_SOURCE_QUERY => {
@@ -432,33 +424,45 @@ impl State {
                 self.errors.clear();
                 Reply::None
             }
-            header => {
-                let setting = self
-                    .settings
-                    .handle(header, &message.arguments, &mut self.errors);
-                if let Some(reply) = setting {
-                    return reply;
-                }
-                self.errors
-                    .push(format!("The emulator does not know the command {header}."));
-                if header.ends_with('?') {
-                    Reply::Line("0".to_owned())
-                } else {
-                    Reply::None
-                }
-            }
+            header => self.handle_setting(header, &message.arguments),
         }
     }
 
+    /// The oldest error, which leaves the queue.
+    fn take_next_error(&mut self) -> String {
+        if self.errors.is_empty() {
+            return NO_ERROR.to_owned();
+        }
+        format!("0,{}", self.errors.remove(0))
+    }
+
+    /// A bit for each slot with a module in it, that of slot 1 the lowest.
+    fn get_module_mask(&self) -> u64 {
+        let mut mask = 0;
+        for slot in self.modules.keys() {
+            // A slot with no bit of its own, 0 or above 64, sets none.
+            let bit = 1u64.checked_shl(slot.wrapping_sub(1)).unwrap_or_default();
+            mask |= bit;
+        }
+        mask
+    }
+
+    /// Acts on a command that is a setting of the cluster, or refuses it.
+    fn handle_setting(&mut self, header: &str, arguments: &[String]) -> Reply {
+        if let Some(reply) = self.settings.handle(header, arguments, &mut self.errors) {
+            return reply;
+        }
+        self.errors
+            .push(format!("The emulator does not know the command {header}."));
+        get_default_reply(header)
+    }
+
+    /// Acts on a command whose header started with `SLOT#:`.
     fn handle_module_command(&mut self, header: &str, message: &Message) -> Reply {
         let slot = message.numbers.first().copied().unwrap_or_default();
         let Some(module) = self.modules.get_mut(&slot) else {
             self.errors.push(format!("No module in slot {slot}."));
-            return if header.ends_with('?') {
-                Reply::Line("0".to_owned())
-            } else {
-                Reply::None
-            };
+            return get_default_reply(header);
         };
         module.handle(
             header,
@@ -482,6 +486,7 @@ impl State {
         Value::Object(modules)
     }
 
+    /// The cluster as `*DESCribe?` gives it.
     fn get_description(&self) -> Value {
         let modules: Map<String, Value> = self
             .modules
@@ -497,6 +502,80 @@ impl State {
     }
 }
 
+/// Refuses clusters that cannot be started together.
+fn check_together(configs: &[ClusterConfig], synq: &[usize]) -> io::Result<()> {
+    let invalid = |message: &str| io::Error::new(io::ErrorKind::InvalidInput, message);
+    if synq.iter().any(|index| *index >= configs.len()) {
+        return Err(invalid("SYNQ joins a cluster that is not started"));
+    }
+    if configs.len() == 1 {
+        return Ok(());
+    }
+    // With several, a module is told apart by its cluster and a slot below the stride.
+    for config in configs {
+        if config.modules.keys().any(|slot| *slot >= CLUSTER_STRIDE) {
+            return Err(invalid("a slot of a cluster is below 100"));
+        }
+    }
+    Ok(())
+}
+
+/// Binds the port of each cluster, and gives each listener with its address.
+fn bind_clusters(configs: &[ClusterConfig]) -> io::Result<Vec<(TcpListener, SocketAddr)>> {
+    let mut listeners = Vec::new();
+    for config in configs {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, config.port))?;
+        let address = listener.local_addr()?;
+        listeners.push((listener, address));
+    }
+    Ok(listeners)
+}
+
+/// Binds the port of the module in a slot.
+fn bind_module_port(slot: u32) -> io::Result<(TcpListener, SocketAddr)> {
+    let port = get_module_port(slot)?;
+    // `map_err` adds which port it was to the error, and `?` returns it.
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("port {port} of the module in slot {slot}: {error}"),
+        )
+    })?;
+    let address = listener.local_addr()?;
+    Ok((listener, address))
+}
+
+/// The port of the module in a slot.
+fn get_module_port(slot: u32) -> io::Result<u16> {
+    if let Ok(offset) = u16::try_from(slot)
+        && let Some(port) = MODULE_PORT_OFFSET.checked_add(offset)
+    {
+        return Ok(port);
+    }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidInput,
+        format!("slot {slot} is too high for a port"),
+    ))
+}
+
+/// Names the module in a slot in a command that arrived on its port, unless the command is for
+/// the cluster.
+fn address_to_module(message: &mut Message, slot: u32) {
+    let is_for_cluster = CLUSTER_HEADER_STARTS
+        .iter()
+        .any(|start| message.header.starts_with(start));
+    if !is_for_cluster {
+        message.header.insert_str(0, SLOT_PREFIX);
+        message.numbers.insert(0, slot);
+    }
+}
+
+/// Whether a command leaves the run waiting for more sequencers to be started.
+fn is_gathering(header: &str) -> bool {
+    header.ends_with(":ARM") || header.ends_with(":START") || header == ERROR_COUNT
+}
+
+/// Serves each client of a port on a thread of its own, until the emulator stops.
 fn accept_clients(
     listener: &TcpListener,
     cluster: usize,
@@ -517,6 +596,7 @@ fn accept_clients(
     }
 }
 
+/// Answers the commands of one client until it goes.
 fn serve_client(
     stream: TcpStream,
     cluster: usize,
@@ -540,6 +620,7 @@ fn serve_client(
     Ok(())
 }
 
+/// A module as the cluster describes it.
 fn get_module_description(module_type: ModuleType) -> Value {
     let (model, is_rf) = match module_type {
         ModuleType::Qcm => ("cluster_qcm", false),

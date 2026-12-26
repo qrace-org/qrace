@@ -70,6 +70,7 @@ pub trait Outputs {
 }
 
 /// What stands between the outputs of a cluster and its inputs.
+// `Send`: a link is handed to the threads that serve the clients.
 pub trait Link: Send {
     /// Called as a run starts, before anything reaches an input.
     fn start_run(&mut self) {}
@@ -153,21 +154,18 @@ impl Link for Cables {
         start: i64,
         stop: i64,
     ) -> Vec<Tone> {
-        let cables = self.0.iter().filter(|cable| cable.input == input);
-        cables
-            .flat_map(|cable| {
-                let sent = outputs.get_tones(cable.output, start - cable.delay, stop - cable.delay);
-                sent.into_iter().map(|tone| Tone {
-                    start: tone.start + cable.delay,
-                    envelope: tone
-                        .envelope
-                        .iter()
-                        .map(|sample| sample * cable.gain)
-                        .collect(),
-                    ..tone
-                })
-            })
-            .collect()
+        let mut arriving = Vec::new();
+        for cable in &self.0 {
+            if cable.input != input {
+                continue;
+            }
+            // What arrives now was sent the delay of the cable earlier.
+            let sent = outputs.get_tones(cable.output, start - cable.delay, stop - cable.delay);
+            for tone in sent {
+                arriving.push(carry_tone(tone, cable));
+            }
+        }
+        arriving
     }
 }
 
@@ -177,9 +175,25 @@ impl Link for Cables {
 /// grows to more than the phases of two shots may differ by.
 pub fn get_turns(frequency: f64, time: i64) -> f64 {
     let whole = frequency.trunc();
-    let steps = (whole as i128 * i128::from(time)).rem_euclid(WHOLE_TURN_STEPS);
+    // Whole hertz times nanoseconds is a whole number of billionths of a turn.
+    let billionths = (whole as i128 * i128::from(time)).rem_euclid(WHOLE_TURN_STEPS);
     let rest = (frequency - whole) * time as f64 / NANOSECONDS_PER_SECOND;
-    (steps as f64 / WHOLE_TURN_STEPS as f64 + rest).rem_euclid(1.0)
+    (billionths as f64 / WHOLE_TURN_STEPS as f64 + rest).rem_euclid(1.0)
+}
+
+/// A tone as it comes out of a cable: later, and scaled.
+fn carry_tone(tone: Tone, cable: &Cable) -> Tone {
+    let envelope = tone
+        .envelope
+        .iter()
+        .map(|sample| sample * cable.gain)
+        .collect();
+    Tone {
+        start: tone.start + cable.delay,
+        envelope,
+        // The other fields are those of the tone that was sent.
+        ..tone
+    }
 }
 
 #[cfg(test)]

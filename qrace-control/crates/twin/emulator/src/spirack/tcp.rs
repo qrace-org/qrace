@@ -66,6 +66,7 @@ impl TcpRackEmulator {
         format!("{SOCKET_PREFIX}{}", self.address)
     }
 
+    /// Whether the rack is locked, as [`Rack::is_locked`] says.
     pub fn is_locked(&self) -> bool {
         lock(&self.rack).is_locked()
     }
@@ -92,6 +93,7 @@ impl Drop for TcpRackEmulator {
     }
 }
 
+/// Serves one client at a time on a thread of its own, until the emulator stops.
 fn accept_clients(listener: &TcpListener, rack: &Arc<Mutex<Rack>>, is_stopping: &Arc<AtomicBool>) {
     let is_busy = Arc::new(AtomicBool::new(false));
     let mut clients = Vec::new();
@@ -100,15 +102,10 @@ fn accept_clients(listener: &TcpListener, rack: &Arc<Mutex<Rack>>, is_stopping: 
             break;
         }
         let Ok(stream) = stream else { continue };
-        // A rack takes one connection at a time: another is closed, unless the one before
-        // it is just going.
-        let begin = Instant::now();
-        while is_busy.load(Ordering::SeqCst) && begin.elapsed() < BUSY_WAIT {
-            thread::sleep(BUSY_INTERVAL);
-        }
-        if is_busy.swap(true, Ordering::SeqCst) {
+        if !take_rack(&is_busy) {
             continue;
         }
+        // The thread of a client gets its own pointers (`Arc`) to what it shares.
         let (rack, is_stopping, is_busy) = (
             Arc::clone(rack),
             Arc::clone(is_stopping),
@@ -126,6 +123,18 @@ fn accept_clients(listener: &TcpListener, rack: &Arc<Mutex<Rack>>, is_stopping: 
     }
 }
 
+/// Takes the rack for a new client, and says whether it did. A rack takes one connection at a
+/// time: another is refused, unless the one before it is just going.
+fn take_rack(is_busy: &AtomicBool) -> bool {
+    let begin = Instant::now();
+    while is_busy.load(Ordering::SeqCst) && begin.elapsed() < BUSY_WAIT {
+        thread::sleep(BUSY_INTERVAL);
+    }
+    // `swap` gives what was there before.
+    !is_busy.swap(true, Ordering::SeqCst)
+}
+
+/// Answers what one client writes, until it goes or the emulator stops.
 fn serve(mut stream: TcpStream, rack: &Mutex<Rack>, is_stopping: &AtomicBool) -> io::Result<()> {
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(STOP_INTERVAL))?;

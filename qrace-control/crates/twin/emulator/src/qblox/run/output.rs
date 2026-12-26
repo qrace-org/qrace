@@ -28,6 +28,11 @@ use super::timeline::{PHASE_UNITS_PER_TURN, Timeline, Update};
 use crate::qblox::link::{Tone, get_turns};
 
 pub(crate) const QUARTER_HERTZ_PER_HERTZ: f64 = 4.0;
+/// The gains and offsets of a program before it sets any, of path 0 then 1.
+const INITIAL_GAINS: [f64; 2] = [1.0, 1.0];
+const INITIAL_OFFSETS: [f64; 2] = [0.0, 0.0];
+/// How many envelopes a run keeps before it forgets them all.
+const MAX_CACHED_ENVELOPES: usize = 4096;
 
 /// A stretch of an output in which no parameter changes, in ns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,9 +64,6 @@ pub(crate) struct Carrier {
 /// The envelopes of segments of a run, by what decides them: none if all their samples are zero.
 pub(crate) type EnvelopeCache = HashMap<Vec<u64>, Option<Vec<Complex64>>>;
 
-/// How many envelopes a run keeps before it forgets them all.
-const MAX_CACHED_ENVELOPES: usize = 4096;
-
 /// The output of a sequencer over its run.
 ///
 /// The `'a` says it borrows the run's timeline and settings, and is a view of them.
@@ -77,17 +79,18 @@ impl SequencerOutput<'_> {
         let first = updates.partition_point(|update| update.time <= start);
         let last = updates.partition_point(|update| update.time < stop);
         let mut bounds = vec![start];
-        bounds.extend(
-            updates[first..last.max(first)]
-                .iter()
-                .map(|update| update.time),
-        );
+        for update in &updates[first..last.max(first)] {
+            bounds.push(update.time);
+        }
         bounds.push(stop);
-        bounds
-            .windows(2)
-            .filter(|bound| bound[0] < bound[1])
-            .map(|bound| self.get_segment(bound[0], bound[1]))
-            .collect()
+        let mut segments = Vec::new();
+        for pair in bounds.windows(2) {
+            // Two updates at one time leave nothing between them.
+            if pair[0] < pair[1] {
+                segments.push(self.get_segment(pair[0], pair[1]));
+            }
+        }
+        segments
     }
 
     /// The phase of the NCO at a time, in phase units within a turn: what it accumulated plus
@@ -103,6 +106,7 @@ impl SequencerOutput<'_> {
         let (updates, plays) = (&self.timeline.updates, &self.timeline.plays);
         let mut samples = vec![Complex64::ZERO; (stop - start).max(0) as usize];
         let first = start.max(0);
+        // How many updates and plays have taken effect: the latest is the one before.
         let mut update_count = updates.partition_point(|update| update.time <= first);
         let mut play_count = plays.partition_point(|play| play.time <= first);
         let mut waves = self.get_waves(play_count);
@@ -113,32 +117,43 @@ impl SequencerOutput<'_> {
             {
                 update_count += 1;
             }
-            let played = play_count;
+            let previous_count = play_count;
             while plays.get(play_count).is_some_and(|play| play.time <= time) {
                 play_count += 1;
             }
-            if play_count != played {
+            if play_count != previous_count {
                 waves = self.get_waves(play_count);
             }
-            let (gains, offsets) = match update_count.checked_sub(1) {
-                Some(index) => (updates[index].gains, updates[index].offsets),
-                None => ([1.0, 1.0], [0.0, 0.0]),
+            // `checked_sub` gives `None` while nothing has played.
+            let elapsed = match play_count.checked_sub(1) {
+                Some(index) => (time - plays[index].time) as usize,
+                None => 0,
             };
-            let elapsed = play_count
-                .checked_sub(1)
-                .map_or(0, |index| (time - plays[index].time) as usize);
-            let get_path = |path: usize| {
-                let wave = waves[path].get(elapsed).copied().unwrap_or_default();
-                self.setup.gains[path] * (gains[path] * wave + offsets[path])
-                    + self.setup.offsets[path]
-            };
-            samples[(time - start) as usize] = Complex64::new(get_path(0), get_path(1));
+            samples[(time - start) as usize] = self.get_sample(update_count, waves, elapsed);
         }
         samples
     }
 
-    /// The tones an output sends of this sequencer over a stretch: one for each segment in
-    /// which anything is played.
+    /// Path 0 plus i times path 1, `elapsed` ns into the waveforms, with the gains and offsets
+    /// of the latest of `update_count` updates.
+    fn get_sample(&self, update_count: usize, waves: [&[f64]; 2], elapsed: usize) -> Complex64 {
+        let (gains, offsets) = match update_count.checked_sub(1) {
+            Some(index) => {
+                let update = &self.timeline.updates[index];
+                (update.gains, update.offsets)
+            }
+            None => (INITIAL_GAINS, INITIAL_OFFSETS),
+        };
+        let get_path = |path: usize| {
+            // A waveform that has ended plays zeros.
+            let wave = waves[path].get(elapsed).copied().unwrap_or_default();
+            self.setup.gains[path] * (gains[path] * wave + offsets[path]) + self.setup.offsets[path]
+        };
+        Complex64::new(get_path(0), get_path(1))
+    }
+
+    /// The tones as [`SequencerOutput::get_cached_tones`] gives them, worked out without a
+    /// cache.
     #[cfg(test)]
     pub(crate) fn get_tones(&self, start: i64, stop: i64, carrier: &Carrier) -> Vec<Tone> {
         self.get_tones_with(start, stop, carrier, |segment| {
@@ -146,9 +161,12 @@ impl SequencerOutput<'_> {
         })
     }
 
-    /// The tones of [`SequencerOutput::get_tones`], each envelope taken from a cache of those
-    /// worked out before, by what decides it: the repetitions of a program play the same
-    /// waveforms at other times, and an envelope does not depend on when it plays.
+    /// The tones an output sends of this sequencer over a stretch: one for each segment in
+    /// which anything is played.
+    ///
+    /// Each envelope is taken from a cache of those worked out before, by what decides it: the
+    /// repetitions of a program play the same waveforms at other times, and an envelope does
+    /// not depend on when it plays.
     pub(crate) fn get_cached_tones(
         &self,
         (slot, index): (u32, usize),
@@ -172,45 +190,53 @@ impl SequencerOutput<'_> {
         })
     }
 
+    /// The tones over a stretch, with the envelope of each segment as a function gives it.
     fn get_tones_with(
         &self,
         start: i64,
         stop: i64,
         carrier: &Carrier,
+        // `FnMut`: the function may change what it holds on to, such as a cache.
         mut get_envelope: impl FnMut(&Segment) -> Option<Vec<Complex64>>,
     ) -> Vec<Tone> {
         let mut tones = Vec::new();
-        let segments = self.get_active(start, stop).into_iter();
-        for segment in segments.flat_map(|(start, stop)| self.get_segments(start, stop)) {
-            let markers = self.setup.marker_override.unwrap_or(segment.markers);
-            if carrier.marker_mask.is_some_and(|mask| markers & mask == 0) {
-                continue;
+        for (active_start, active_stop) in self.get_active(start, stop) {
+            for segment in self.get_segments(active_start, active_stop) {
+                let markers = self.setup.marker_override.unwrap_or(segment.markers);
+                if carrier.marker_mask.is_some_and(|mask| markers & mask == 0) {
+                    continue;
+                }
+                let Some(envelope) = get_envelope(&segment) else {
+                    continue;
+                };
+                tones.push(self.get_tone(&segment, carrier, envelope));
             }
-            let Some(envelope) = get_envelope(&segment) else {
-                continue;
-            };
-            let (frequency, accumulated, set) = if self.setup.is_modulated {
-                (
-                    segment.frequency as f64 / QUARTER_HERTZ_PER_HERTZ,
-                    get_phase_turns(segment.accumulated_phase),
-                    get_phase_turns(segment.set_phase),
-                )
-            } else {
-                (0.0, 0.0, 0.0)
-            };
-            let lo_phase = get_turns(carrier.lo_frequency, segment.start);
-            tones.push(Tone {
-                start: segment.start,
-                envelope,
-                frequency: carrier.lo_frequency + frequency,
-                phase: (lo_phase + accumulated + set).rem_euclid(1.0),
-                set_phase: set,
-            });
         }
         tones
     }
 
-    /// The samples of a segment on a carrier, which are not all zero: none if they are.
+    /// The tone of a segment on a carrier: the carrier of the oscillator and of the NCO.
+    fn get_tone(&self, segment: &Segment, carrier: &Carrier, envelope: Vec<Complex64>) -> Tone {
+        let (frequency, accumulated_turns, set_turns) = if self.setup.is_modulated {
+            (
+                segment.frequency as f64 / QUARTER_HERTZ_PER_HERTZ,
+                get_phase_turns(segment.accumulated_phase),
+                get_phase_turns(segment.set_phase),
+            )
+        } else {
+            (0.0, 0.0, 0.0)
+        };
+        let lo_phase = get_turns(carrier.lo_frequency, segment.start);
+        Tone {
+            start: segment.start,
+            envelope,
+            frequency: carrier.lo_frequency + frequency,
+            phase: (lo_phase + accumulated_turns + set_turns).rem_euclid(1.0),
+            set_phase: set_turns,
+        }
+    }
+
+    /// The samples of a segment on a carrier, which are not all zero: `None` if they are.
     fn get_envelope(&self, segment: &Segment, carrier: &Carrier) -> Option<Vec<Complex64>> {
         let factor = carrier.turn * carrier.scale;
         let envelope: Vec<Complex64> = self
@@ -218,7 +244,8 @@ impl SequencerOutput<'_> {
             .iter()
             .map(|sample| sample * factor)
             .collect();
-        (!envelope.iter().all(|sample| *sample == Complex64::ZERO)).then_some(envelope)
+        let is_silent = envelope.iter().all(|sample| *sample == Complex64::ZERO);
+        if is_silent { None } else { Some(envelope) }
     }
 
     /// Adds to a key what decides the samples of a segment on a carrier, other than what is
@@ -236,19 +263,15 @@ impl SequencerOutput<'_> {
             (first - segment.start) as u64,
             (last - segment.start) as u64,
         ]);
-        let get_parameters = |update: &Update| {
-            [
-                update.gains[0].to_bits(),
-                update.gains[1].to_bits(),
-                update.offsets[0].to_bits(),
-                update.offsets[1].to_bits(),
-            ]
-        };
         let update_count = updates.partition_point(|update| update.time <= first);
         match update_count.checked_sub(1) {
-            Some(index) => key.extend(get_parameters(&updates[index])),
-            None => key.extend([1.0f64, 1.0, 0.0, 0.0].map(f64::to_bits)),
+            Some(index) => {
+                let update = &updates[index];
+                key.extend(get_parameter_bits(update.gains, update.offsets));
+            }
+            None => key.extend(get_parameter_bits(INITIAL_GAINS, INITIAL_OFFSETS)),
         }
+        // The numbers 0 to 3 mark what follows, so that keys of different shapes differ.
         let play_count = plays.partition_point(|play| play.time <= first);
         match play_count.checked_sub(1) {
             Some(index) => {
@@ -262,18 +285,18 @@ impl SequencerOutput<'_> {
             }
             None => key.push(0),
         }
-        for update in updates[update_count..]
-            .iter()
-            .take_while(|update| update.time < last)
-        {
+        for update in &updates[update_count..] {
+            if update.time >= last {
+                break;
+            }
             key.push(2);
             key.push((update.time - first) as u64);
-            key.extend(get_parameters(update));
+            key.extend(get_parameter_bits(update.gains, update.offsets));
         }
-        for play in plays[play_count..]
-            .iter()
-            .take_while(|play| play.time < last)
-        {
+        for play in &plays[play_count..] {
+            if play.time >= last {
+                break;
+            }
             key.extend([
                 3,
                 (play.time - first) as u64,
@@ -299,7 +322,15 @@ impl SequencerOutput<'_> {
             return vec![(start, stop)];
         }
         let mut active: Vec<(i64, i64)> = Vec::new();
+        self.add_offset_stretches(&mut active, start, stop);
+        self.add_play_stretches(&mut active, start, stop);
+        merge_stretches(active)
+    }
+
+    /// Adds where an offset of the program is set, within a stretch.
+    fn add_offset_stretches(&self, active: &mut Vec<(i64, i64)>, start: i64, stop: i64) {
         let updates = &self.timeline.updates;
+        // From the last update before the stretch, which still applies in it.
         let from = updates
             .partition_point(|update| update.time <= start)
             .saturating_sub(1);
@@ -312,7 +343,12 @@ impl SequencerOutput<'_> {
                 active.push((update.time.max(start), next.min(stop)));
             }
         }
+    }
+
+    /// Adds where a waveform plays, within a stretch.
+    fn add_play_stretches(&self, active: &mut Vec<(i64, i64)>, start: i64, stop: i64) {
         let plays = &self.timeline.plays;
+        // From the last play before the stretch, which may still go on in it.
         let from = plays
             .partition_point(|play| play.time <= start)
             .saturating_sub(1);
@@ -320,42 +356,31 @@ impl SequencerOutput<'_> {
             if play.time >= stop {
                 break;
             }
-            let length = self
-                .get_waves(index + 1)
-                .map(<[f64]>::len)
-                .into_iter()
-                .max();
+            let [first, second] = self.get_waves(index + 1);
+            let length = first.len().max(second.len());
             let next = plays.get(index + 1).map_or(i64::MAX, |next| next.time);
-            let end = (play.time + length.unwrap_or_default() as i64)
-                .min(next)
-                .min(stop);
+            let end = (play.time + length as i64).min(next).min(stop);
             active.push((play.time.max(start), end));
         }
-        active.retain(|(begin, end)| begin < end);
-        active.sort_unstable();
-        let mut merged: Vec<(i64, i64)> = Vec::new();
-        for (begin, end) in active {
-            match merged.last_mut() {
-                Some((_, previous)) if *previous >= begin => *previous = (*previous).max(end),
-                _ => merged.push((begin, end)),
-            }
-        }
-        merged
     }
 
+    /// The segment of a stretch in which no parameter changes, with what applies from its start.
     fn get_segment(&self, start: i64, stop: i64) -> Segment {
         let updates = &self.timeline.updates;
         let count = updates.partition_point(|update| update.time <= start);
-        let initial = Update {
-            time: 0,
-            gains: [1.0, 1.0],
-            offsets: [0.0, 0.0],
-            nco_frequency: self.setup.nco_frequency,
-            nco_phase: 0,
-            nco_offset: 0,
-            markers: 0,
+        let update = match count.checked_sub(1) {
+            Some(index) => updates[index],
+            None => Update {
+                time: 0,
+                gains: INITIAL_GAINS,
+                offsets: INITIAL_OFFSETS,
+                nco_frequency: self.setup.nco_frequency,
+                nco_phase: 0,
+                nco_offset: 0,
+                markers: 0,
+            },
         };
-        let update = count.checked_sub(1).map_or(initial, |index| updates[index]);
+        // In 128 bits: a frequency times the time of a long run overflows 64.
         let turned = i128::from(update.nco_frequency) * i128::from(start - update.time);
         let accumulated = i128::from(update.nco_phase) + turned;
         Segment {
@@ -375,14 +400,41 @@ impl SequencerOutput<'_> {
             return [&[], &[]];
         };
         self.timeline.plays[index].waveforms.map(|waveform| {
-            let samples = self.setup.waveforms.get(&waveform);
-            samples.map_or(&[][..], Vec::as_slice)
+            match self.setup.waveforms.get(&waveform) {
+                Some(samples) => samples.as_slice(),
+                None => &[],
+            }
         })
     }
 }
 
+/// A phase in phase units, as turns.
 pub(crate) fn get_phase_turns(units: i64) -> f64 {
     units as f64 / PHASE_UNITS_PER_TURN as f64
+}
+
+/// The gains and offsets of both paths, as the bits a key holds.
+fn get_parameter_bits(gains: [f64; 2], offsets: [f64; 2]) -> [u64; 4] {
+    [
+        gains[0].to_bits(),
+        gains[1].to_bits(),
+        offsets[0].to_bits(),
+        offsets[1].to_bits(),
+    ]
+}
+
+/// Sorts the stretches that are not empty, and joins those that overlap or meet.
+fn merge_stretches(mut stretches: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
+    stretches.retain(|(begin, end)| begin < end);
+    stretches.sort_unstable();
+    let mut merged: Vec<(i64, i64)> = Vec::new();
+    for (begin, end) in stretches {
+        match merged.last_mut() {
+            Some((_, previous)) if *previous >= begin => *previous = (*previous).max(end),
+            _ => merged.push((begin, end)),
+        }
+    }
+    merged
 }
 
 #[cfg(test)]

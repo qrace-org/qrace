@@ -48,6 +48,7 @@ pub(super) struct Statement {
     pub(super) call: Option<Call>,
 }
 
+/// A label as it is written, without its colon.
 pub(super) struct Label {
     pub(super) name: String,
     pub(super) column: usize,
@@ -64,6 +65,7 @@ pub(super) struct Call {
     pub(super) arguments_width: usize,
 }
 
+/// One argument of an instruction as it is written.
 pub(super) struct Argument {
     pub(super) value: ArgumentValue,
     /// Where an error of its value is marked: the first place of its text in the line.
@@ -71,6 +73,7 @@ pub(super) struct Argument {
     pub(super) width: usize,
 }
 
+/// What an argument is.
 pub(super) enum ArgumentValue {
     /// The number of a register, in range or not.
     Register(i128),
@@ -85,6 +88,8 @@ pub(super) enum ArgumentValue {
 }
 
 /// A place in the text of a line, with its comment cut off.
+///
+/// The `'a` says it borrows the line from the program rather than copying it.
 struct Cursor<'a> {
     /// The whole line, which an argument is looked for in.
     line_text: &'a [u8],
@@ -101,26 +106,18 @@ pub(super) fn get_lines(source: &str) -> Vec<&str> {
         let end = rest.find(['\n', '\r']).unwrap_or(rest.len());
         lines.push(&rest[..end]);
         rest = &rest[end..];
-        rest = rest
-            .strip_prefix("\r\n")
-            .or_else(|| rest.strip_prefix(['\n', '\r']))
-            .unwrap_or(rest);
+        rest = match rest.strip_prefix("\r\n") {
+            Some(after) => after,
+            // A lone line feed or carriage return, or nothing at the end of the program.
+            None => rest.get(1..).unwrap_or_default(),
+        };
     }
     lines
 }
 
+/// Reads one line of a program; `line` is its number.
 pub(super) fn parse_line(line: usize, text: &str) -> Result<Statement, AssemblyError> {
-    let line_text = text.as_bytes();
-    let code_length = line_text
-        .iter()
-        .position(|byte| *byte == COMMENT_START)
-        .unwrap_or(line_text.len());
-    let mut cursor = Cursor {
-        line_text,
-        text: &line_text[..code_length],
-        line,
-        position: 0,
-    };
+    let mut cursor = Cursor::new(line, text.as_bytes());
     let mut statement = Statement {
         line,
         label: None,
@@ -130,37 +127,19 @@ pub(super) fn parse_line(line: usize, text: &str) -> Result<Statement, AssemblyE
     let Some(first) = cursor.peek() else {
         return Ok(statement);
     };
-    if first == DIRECTIVE_PREFIX {
-        return Err(cursor.get_directive_error());
-    }
-    if MISPLACED.contains(&first) {
-        let error = cursor.get_spurious_error(cursor.position);
-        // Only a `^` is marked with what it is written onto.
-        let width = if first == CARET { error.width } else { 1 };
-        return Err(AssemblyError { width, ..error });
-    }
+    cursor.check_start(first)?;
     // A line that starts with anything else that is no name is not read.
     if !is_name_byte(first) {
         return Ok(statement);
     }
     let (mut column, mut name) = cursor.take_word();
-    let end = cursor.position;
-    cursor.skip_spaces();
     // A name that starts with a digit is no label: what follows it is taken as its argument.
-    if cursor.peek() == Some(LABEL_END) && !first.is_ascii_digit() {
-        cursor.position += 1;
+    if !first.is_ascii_digit() && cursor.take_label_end() {
         statement.label = Some(Label { name, column });
-        cursor.skip_spaces();
-        match cursor.peek() {
-            Some(byte) if is_name_byte(byte) => (column, name) = cursor.take_word(),
-            Some(byte) if byte == DIRECTIVE_PREFIX || MISPLACED.contains(&byte) => {
-                return Err(cursor.get_spurious_error(cursor.position));
-            }
-            // What follows a label and is no instruction is not read.
-            _ => return Ok(statement),
-        }
-    } else {
-        cursor.position = end;
+        let Some(word) = cursor.take_word_after_label()? else {
+            return Ok(statement);
+        };
+        (column, name) = word;
     }
     let mut call = cursor.take_call(column, name)?;
     // An instruction that is not found is marked at the first place of its name.
@@ -169,7 +148,22 @@ pub(super) fn parse_line(line: usize, text: &str) -> Result<Statement, AssemblyE
     Ok(statement)
 }
 
-impl Cursor<'_> {
+impl<'a> Cursor<'a> {
+    /// A cursor at the start of a line.
+    fn new(line: usize, line_text: &'a [u8]) -> Self {
+        let code_length = line_text
+            .iter()
+            .position(|byte| *byte == COMMENT_START)
+            .unwrap_or(line_text.len());
+        Cursor {
+            line_text,
+            text: &line_text[..code_length],
+            line,
+            position: 0,
+        }
+    }
+
+    /// The byte at the position; `None` at the end of the line.
     fn peek(&self) -> Option<u8> {
         self.text.get(self.position).copied()
     }
@@ -192,6 +186,48 @@ impl Cursor<'_> {
         (start, self.get_text(start, self.position))
     }
 
+    /// Refuses a line that starts with a directive or with punctuation.
+    fn check_start(&mut self, first: u8) -> Result<(), AssemblyError> {
+        if first == DIRECTIVE_PREFIX {
+            return Err(self.get_directive_error());
+        }
+        if MISPLACED.contains(&first) {
+            let error = self.get_spurious_error(self.position);
+            // Only a `^` is marked with what it is written onto.
+            let width = if first == CARET { error.width } else { 1 };
+            // `..error` takes the other fields from the error.
+            return Err(AssemblyError { width, ..error });
+        }
+        Ok(())
+    }
+
+    /// Takes the `:` that makes the word just taken a label, and says whether it was there.
+    /// Nothing is taken if it was not.
+    fn take_label_end(&mut self) -> bool {
+        let end = self.position;
+        self.skip_spaces();
+        if self.peek() == Some(LABEL_END) {
+            self.position += 1;
+            return true;
+        }
+        self.position = end;
+        false
+    }
+
+    /// Takes the name of the instruction that follows a label, if one does.
+    fn take_word_after_label(&mut self) -> Result<Option<(usize, String)>, AssemblyError> {
+        self.skip_spaces();
+        match self.peek() {
+            Some(byte) if is_name_byte(byte) => Ok(Some(self.take_word())),
+            Some(byte) if byte == DIRECTIVE_PREFIX || MISPLACED.contains(&byte) => {
+                Err(self.get_spurious_error(self.position))
+            }
+            // What follows a label and is no instruction is not read.
+            _ => Ok(None),
+        }
+    }
+
+    /// The text from `start` to `end`.
     fn get_text(&self, start: usize, end: usize) -> String {
         String::from_utf8_lossy(&self.text[start..end]).into_owned()
     }
@@ -203,55 +239,66 @@ impl Cursor<'_> {
     fn take_call(&mut self, column: usize, mnemonic: String) -> Result<Call, AssemblyError> {
         let end = self.position;
         let is_apart = self.skip_spaces();
-        let mut arguments = Vec::new();
-        match self.peek() {
-            Some(byte) if is_argument_byte(byte) => loop {
-                arguments.push(self.take_argument()?);
-                self.skip_spaces();
-                match self.peek() {
-                    None => break,
-                    Some(ARGUMENT_SEPARATOR) => {
-                        self.position += 1;
-                        self.skip_spaces();
-                        match self.peek() {
-                            Some(byte) if is_argument_byte(byte) => {}
-                            Some(byte) if byte == LABEL_END || NO_ARGUMENT.contains(&byte) => {
-                                let found = self.find(&[byte], self.position);
-                                return Err(self.get_invalid_error(found, 1));
-                            }
-                            _ => break,
-                        }
-                    }
-                    // What follows an argument is marked to the end of the line.
-                    Some(_) => {
-                        let width = self.line_text.len() - self.position;
-                        return Err(self.get_error(self.position, width, SPURIOUS));
-                    }
-                }
-            },
-            Some(byte) if byte == LABEL_END || NO_ARGUMENT.contains(&byte) => {
-                let found = self.find(&[byte], self.position);
-                return Err(self.get_invalid_error(found, 1));
+        let arguments = match self.peek() {
+            Some(byte) if is_argument_byte(byte) => self.take_arguments()?,
+            Some(byte) if is_refused_argument(byte) => {
+                return Err(self.get_refused_argument_error(byte));
             }
             // What is written onto the name of the instruction is marked at that name.
             Some(byte) if !is_apart && (byte == DIRECTIVE_PREFIX || MISPLACED.contains(&byte)) => {
                 return Err(self.get_spurious_error(column));
             }
-            _ => {}
-        }
+            _ => Vec::new(),
+        };
         let arguments_column = arguments.first().map_or(end, |first| first.column);
+        // One argument is marked alone; more are marked to the end of the line.
+        let arguments_width = match arguments.as_slice() {
+            [] => 0,
+            [one] => one.width,
+            _ => self.line_text.len().saturating_sub(arguments_column),
+        };
         Ok(Call {
             mnemonic,
             column,
-            // One argument is marked alone; more are marked to the end of the line.
-            arguments_width: match arguments.as_slice() {
-                [] => 0,
-                [one] => one.width,
-                _ => self.line_text.len().saturating_sub(arguments_column),
-            },
+            arguments_width,
             arguments_column,
             arguments,
         })
+    }
+
+    /// Takes arguments from where the first one starts.
+    fn take_arguments(&mut self) -> Result<Vec<Argument>, AssemblyError> {
+        let mut arguments = Vec::new();
+        loop {
+            arguments.push(self.take_argument()?);
+            self.skip_spaces();
+            match self.peek() {
+                None => break,
+                Some(ARGUMENT_SEPARATOR) => {
+                    self.position += 1;
+                    self.skip_spaces();
+                    match self.peek() {
+                        Some(byte) if is_argument_byte(byte) => {}
+                        Some(byte) if is_refused_argument(byte) => {
+                            return Err(self.get_refused_argument_error(byte));
+                        }
+                        _ => break,
+                    }
+                }
+                // What follows an argument is marked to the end of the line.
+                Some(_) => {
+                    let width = self.line_text.len() - self.position;
+                    return Err(self.get_error(self.position, width, SPURIOUS));
+                }
+            }
+        }
+        Ok(arguments)
+    }
+
+    /// The error of a byte that stands where an argument would, and is refused.
+    fn get_refused_argument_error(&self, byte: u8) -> AssemblyError {
+        let found = self.find(&[byte], self.position);
+        self.get_invalid_error(found, 1)
     }
 
     /// Takes one argument: letters, digits, `_`, `@`, `$` and `-`.
@@ -263,48 +310,70 @@ impl Cursor<'_> {
         let token = &self.text[start..self.position];
         let width = token.len();
         let found = self.find(token, start);
-        let value = match token {
-            [LABEL_PREFIX] => return Err(self.get_invalid_error(found, width)),
-            [LABEL_PREFIX, name @ ..] if is_name(name) => ArgumentValue::Label {
-                name: String::from_utf8_lossy(name).into_owned(),
-                column: self.find(name, start + 1),
-            },
-            [LABEL_PREFIX, ..] => {
-                return Err(self.get_error(start + 1, width - 1, INVALID_REFERENCE));
-            }
-            [SYMBOL_PREFIX, name @ ..] if is_name(name) => {
-                let name = String::from_utf8_lossy(name);
-                let message = format!("Unresolved symbol: {name}.");
-                return Err(self.get_error(start + 1, width - 1, &message));
-            }
-            [SYMBOL_PREFIX, _, ..] => {
-                return Err(self.get_error(start + 1, width - 1, INVALID_SYMBOL));
-            }
-            // A letter and a digit start a register: one of another letter than `R` is of no form.
-            [prefix, digit, ..] if prefix.is_ascii_alphabetic() && digit.is_ascii_digit() => {
-                let digits = &token[1..];
-                let value = get_number(digits).map(get_held).map_err(|(index, wrong)| {
-                    let message = get_invalid_number("Register", digits, index, wrong);
-                    self.get_error(self.find(digits, start + 1), width - 1, &message)
-                })?;
-                match *prefix {
-                    REGISTER_PREFIX => ArgumentValue::Register(value),
-                    other => ArgumentValue::Other(char::from(other)),
-                }
-            }
-            _ if token.iter().all(is_number_byte) => {
-                ArgumentValue::Immediate(get_signed_number(token).map_err(|(index, wrong)| {
-                    let message = get_invalid_number("Immediate", token, index, wrong);
-                    self.get_error(found, width, &message)
-                })?)
-            }
-            _ => return Err(self.get_invalid_error(found, width)),
-        };
+        let value = self.get_value(token, start, found)?;
         Ok(Argument {
             value,
             column: found,
             width,
         })
+    }
+
+    /// What the text of an argument is. It starts at `start`, and is first found at `found`.
+    fn get_value(
+        &self,
+        token: &[u8],
+        start: usize,
+        found: usize,
+    ) -> Result<ArgumentValue, AssemblyError> {
+        let width = token.len();
+        // The patterns take the text apart: `[LABEL_PREFIX, name @ ..]` is an `@` and the rest.
+        match token {
+            [LABEL_PREFIX] => Err(self.get_invalid_error(found, width)),
+            [LABEL_PREFIX, name @ ..] if is_name(name) => Ok(ArgumentValue::Label {
+                name: String::from_utf8_lossy(name).into_owned(),
+                column: self.find(name, start + 1),
+            }),
+            [LABEL_PREFIX, ..] => Err(self.get_error(start + 1, width - 1, INVALID_REFERENCE)),
+            [SYMBOL_PREFIX, name @ ..] if is_name(name) => {
+                let name = String::from_utf8_lossy(name);
+                let message = format!("Unresolved symbol: {name}.");
+                Err(self.get_error(start + 1, width - 1, &message))
+            }
+            [SYMBOL_PREFIX, _, ..] => Err(self.get_error(start + 1, width - 1, INVALID_SYMBOL)),
+            // A letter and a digit start a register: one of another letter than `R` is of no form.
+            [prefix, digit, ..] if prefix.is_ascii_alphabetic() && digit.is_ascii_digit() => {
+                self.get_register(*prefix, &token[1..], start)
+            }
+            _ if token.iter().all(is_number_byte) => match get_signed_number(token) {
+                Ok(number) => Ok(ArgumentValue::Immediate(number)),
+                Err((index, wrong)) => {
+                    let message = get_invalid_number("Immediate", token, index, wrong);
+                    Err(self.get_error(found, width, &message))
+                }
+            },
+            _ => Err(self.get_invalid_error(found, width)),
+        }
+    }
+
+    /// A register from its letter and its number; `start` is where the letter is.
+    fn get_register(
+        &self,
+        prefix: u8,
+        digits: &[u8],
+        start: usize,
+    ) -> Result<ArgumentValue, AssemblyError> {
+        let number = match get_number(digits) {
+            Ok(number) => get_held(number),
+            Err((index, wrong)) => {
+                let message = get_invalid_number("Register", digits, index, wrong);
+                let found = self.find(digits, start + 1);
+                return Err(self.get_error(found, digits.len(), &message));
+            }
+        };
+        match prefix {
+            REGISTER_PREFIX => Ok(ArgumentValue::Register(number)),
+            other => Ok(ArgumentValue::Other(char::from(other))),
+        }
     }
 
     /// The first place of a text in the line, which is at `position` if not before.
@@ -350,10 +419,12 @@ impl Cursor<'_> {
         self.get_error(column, width, SPURIOUS)
     }
 
+    /// The error of what is no argument.
     fn get_invalid_error(&self, column: usize, width: usize) -> AssemblyError {
         self.get_error(column, width, INVALID)
     }
 
+    /// An error at a place in the line.
     fn get_error(&self, column: usize, width: usize, message: &str) -> AssemblyError {
         AssemblyError {
             line: Some(self.line),
@@ -369,6 +440,7 @@ fn is_space(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\x0b' | b'\x0c' | b'\r' | b'\n')
 }
 
+/// Whether a byte can be part of a name.
 fn is_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
@@ -379,8 +451,14 @@ fn is_name(text: &[u8]) -> bool {
         && text.iter().all(|byte| is_name_byte(*byte))
 }
 
+/// Whether a byte can be part of an argument.
 fn is_argument_byte(byte: u8) -> bool {
     is_name_byte(byte) || matches!(byte, LABEL_PREFIX | SYMBOL_PREFIX | MINUS)
+}
+
+/// Whether a byte is refused where an argument would start.
+fn is_refused_argument(byte: u8) -> bool {
+    byte == LABEL_END || NO_ARGUMENT.contains(&byte)
 }
 
 /// What a number is read from, right or wrong: digits, the letters of hexadecimal, `x` and `-`.
@@ -388,6 +466,7 @@ fn is_number_byte(byte: &u8) -> bool {
     byte.is_ascii_hexdigit() || matches!(byte, b'x' | b'X' | &MINUS)
 }
 
+/// The message of a number that cannot be read.
 fn get_invalid_number(kind: &str, token: &[u8], index: usize, wrong: char) -> String {
     format!(
         "Syntax error: AsmParser: Invalid {kind} argument: Value '{}' is not a valid integer. \
@@ -399,16 +478,14 @@ fn get_invalid_number(kind: &str, token: &[u8], index: usize, wrong: char) -> St
 /// A number with a `-` before it or none. One that is wrong where its digits start is wrong at
 /// its `-`.
 fn get_signed_number(token: &[u8]) -> Result<i128, (usize, char)> {
-    match token {
-        [MINUS, digits @ ..] => {
-            get_number(digits)
-                .map(|number| get_held(-number))
-                .map_err(|(index, wrong)| match index {
-                    0 => (0, char::from(MINUS)),
-                    _ => (index + 1, wrong),
-                })
-        }
-        _ => get_number(token).map(get_held),
+    let [MINUS, digits @ ..] = token else {
+        return get_number(token).map(get_held);
+    };
+    match get_number(digits) {
+        Ok(number) => Ok(get_held(-number)),
+        Err((0, _)) => Err((0, char::from(MINUS))),
+        // The index counts the `-` too.
+        Err((index, wrong)) => Err((index + 1, wrong)),
     }
 }
 
@@ -426,17 +503,19 @@ fn get_number(digits: &[u8]) -> Result<i128, (usize, char)> {
         radix == HEXADECIMAL && body.first().is_none_or(|first| !first.is_ascii_hexdigit());
     if body.is_empty() || is_hexadecimal_empty {
         // `0x` with no digit after it is wrong at its `x`; nothing at all is wrong at its start.
-        let wrong = digits
-            .get(skipped.saturating_sub(1))
-            .copied()
-            .map_or(char::from(MINUS), char::from);
-        return Err((skipped.saturating_sub(1), wrong));
+        let index = skipped.saturating_sub(1);
+        let wrong = match digits.get(index) {
+            Some(byte) => char::from(*byte),
+            None => char::from(MINUS),
+        };
+        return Err((index, wrong));
     }
     let mut number: i128 = 0;
     for (index, byte) in body.iter().enumerate() {
-        let digit = char::from(*byte)
-            .to_digit(radix)
-            .ok_or((skipped + index, char::from(*byte)))?;
+        let character = char::from(*byte);
+        let Some(digit) = character.to_digit(radix) else {
+            return Err((skipped + index, character));
+        };
         number = number
             .saturating_mul(i128::from(radix))
             .saturating_add(i128::from(digit));

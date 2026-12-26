@@ -99,16 +99,18 @@ pub(crate) struct Counters {
 }
 
 impl Counters {
+    /// Switches the latch on or off at a time.
     pub(crate) fn enable(&mut self, time: i64, is_enabled: bool) {
         self.events
             .push_back((time, LatchEvent::Enable(is_enabled)));
     }
 
+    /// Sets the counts to 0 at a time.
     pub(crate) fn reset(&mut self, time: i64) {
         self.events.push_back((time, LatchEvent::Reset));
     }
 
-    /// Whether a condition holds at a time, or none if the network does not know yet.
+    /// Whether a condition holds at a time; `None` if the network does not know yet.
     pub(crate) fn is_met(
         &mut self,
         network: &Network,
@@ -119,30 +121,22 @@ impl Counters {
         if time > network.known_until {
             return None;
         }
-        self.advance(network, time);
-        let selected = (0..ADDRESS_COUNT).filter(|index| condition.mask & (1 << index) != 0);
-        let (mut count, mut held) = (0, 0);
-        for index in selected {
-            count += 1;
-            let Counting {
-                threshold,
-                is_inverted,
-            } = counting[index];
-            held += u32::from((self.counts[index] >= threshold) != is_inverted);
+        self.count_until(network, time);
+        let mut selected_count = 0;
+        let mut held_count = 0;
+        for (index, counting) in counting.iter().enumerate() {
+            if condition.mask & (1 << index) == 0 {
+                continue;
+            }
+            selected_count += 1;
+            let is_held = (self.counts[index] >= counting.threshold) != counting.is_inverted;
+            held_count += u32::from(is_held);
         }
-        Some(match condition.operator {
-            0 => held > 0,
-            1 => held == 0,
-            2 => held == count,
-            3 => held < count,
-            4 => held % 2 == 1,
-            5 => held % 2 == 0,
-            _ => false,
-        })
+        Some(is_joined(condition.operator, held_count, selected_count))
     }
 
-    /// Counts the triggers and applies the events until a time.
-    fn advance(&mut self, network: &Network, time: i64) {
+    /// Counts the triggers and applies the events until a time, both in time order.
+    fn count_until(&mut self, network: &Network, time: i64) {
         loop {
             let trigger = network
                 .triggers
@@ -164,12 +158,28 @@ impl Counters {
         }
     }
 
+    /// Counts one trigger at its address, if the latch is enabled.
     fn count(&mut self, trigger: Trigger) {
         self.next_trigger += 1;
+        // Address 0 wraps to an index beyond the last, and is not counted.
         let index = usize::from(trigger.address).wrapping_sub(1);
         if self.is_enabled && index < ADDRESS_COUNT {
             self.counts[index] = self.counts[index].saturating_add(1);
         }
+    }
+}
+
+/// What the operator of `set_cond` makes of how many of the selected addresses hold.
+fn is_joined(operator: u32, held_count: u32, selected_count: u32) -> bool {
+    match operator {
+        // OR, NOR, AND, NAND, XOR and XNOR, in the order Q1 numbers them.
+        0 => held_count > 0,
+        1 => held_count == 0,
+        2 => held_count == selected_count,
+        3 => held_count < selected_count,
+        4 => held_count % 2 == 1,
+        5 => held_count % 2 == 0,
+        _ => false,
     }
 }
 
