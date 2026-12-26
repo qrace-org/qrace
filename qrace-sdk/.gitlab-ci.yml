@@ -10,6 +10,8 @@ variables:
   DOTNET_VERSION: "8.0.428"
   DOTNET_SHA512_MACOS_ARM64: c2930ce6363417165142e5610992df1430b1cf93f4b5ac31027da611a6bc089a73e7062eed0200be3e4a32db893a92c86fc27816a53521e5b041aafba0aa1215
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  JDK_VERSION: "25.0.5_8"
+  JDK_SHA256_MACOS_ARM64: 36dc14d797aaff6d89aab302cd053fdba6207dfdcf772052fa7b023a94b0e857
 
 # rfqontrol is a git dependency over SSH, which the runner has no key for: fetched over HTTPS with
 # the job's token. rfqontrol's job token allowlist (Settings > CI/CD > Job token permissions) must
@@ -89,6 +91,17 @@ checks:
     - mkdir -p dotnet
     - tar -xzf dotnet.tar.gz -C dotnet
     - export DOTNET_ROOT="$PWD/dotnet" PATH="$PWD/dotnet:$PATH"
+
+.macos-arm64-jdk:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    # The version is 25.0.5_8 in the name of the file, and 25.0.5+8 in that of its release and its folder.
+    - jdk_release="jdk-$(echo "$JDK_VERSION" | tr _ +)"
+    - curl --proto '=https' --tlsv1.2 -fsSL -o jdk.tar.gz "https://github.com/adoptium/temurin25-binaries/releases/download/${jdk_release}/OpenJDK25U-jdk_aarch64_mac_hotspot_${JDK_VERSION}.tar.gz"
+    - echo "${JDK_SHA256_MACOS_ARM64}  jdk.tar.gz" | shasum -a 256 -c -
+    - tar -xzf jdk.tar.gz
+    - export JAVA_HOME="$PWD/${jdk_release}/Contents/Home"
 
 # Builds the addon for the system of the job, and tests the package with it.
 .javascript-addon:
@@ -203,3 +216,61 @@ csharp install linux arm64:
 
 csharp install macos arm64:
   extends: [.macos-arm64-dotnet, .csharp-install]
+
+# Builds the library for the system of the job, and tests the package with it. Gradle comes with its
+# wrapper, which checks its sum.
+.java-library:
+  stage: build
+  needs: []
+  variables:
+    GRADLE_OPTS: -Dorg.gradle.daemon=false
+  script:
+    - cd bindings/java
+    - scripts/build-library.sh
+    - ./gradlew test
+  artifacts:
+    paths: [bindings/java/native/]
+
+java library linux x86_64:
+  extends: [.linux-x86_64, .java-library]
+
+java library linux arm64:
+  extends: [.linux-arm64, .java-library]
+
+java library macos arm64:
+  extends: [.macos-arm64-jdk, .java-library]
+
+# One package with the library of every system that was built. Nothing is published.
+java package:
+  extends: .linux-x86_64
+  stage: package
+  needs:
+    - job: java library linux x86_64
+    - job: java library linux arm64
+      optional: true
+    - job: java library macos arm64
+      optional: true
+  script:
+    - cd bindings/java
+    - ls native
+    - ./gradlew --no-daemon publish
+  artifacts:
+    paths: [bindings/java/packages/]
+
+# Runs the example from the package that all systems share, installed in a new project.
+.java-install:
+  stage: install
+  needs: [java package]
+  variables:
+    GRADLE_OPTS: -Dorg.gradle.daemon=false
+  script:
+    - bindings/java/scripts/test-package.sh bindings/java/packages
+
+java install linux x86_64:
+  extends: [.linux-x86_64, .java-install]
+
+java install linux arm64:
+  extends: [.linux-arm64, .java-install]
+
+java install macos arm64:
+  extends: [.macos-arm64-jdk, .java-install]
