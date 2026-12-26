@@ -117,7 +117,7 @@ impl StabilizerState {
     /// The value of a qubit whose Z the state agrees with: the sign of the product of the
     /// stabilizers that make up that Z.
     fn get_certain_value(&self, qubit: usize) -> bool {
-        self.get_sign_of_product(|partner| partner.has_x(qubit))
+        self.is_product_negative(|partner| partner.has_x(qubit))
     }
 
     /// The mean of a string of Pauli matrices: 1 or -1 if the state agrees with it or with its
@@ -127,7 +127,7 @@ impl StabilizerState {
         if stabilizers.any(|stabilizer| stabilizer.anticommutes_with(string)) {
             return 0.0;
         }
-        let is_negative = self.get_sign_of_product(|partner| partner.anticommutes_with(string));
+        let is_negative = self.is_product_negative(|partner| partner.anticommutes_with(string));
         if is_negative == string.is_negative {
             1.0
         } else {
@@ -136,7 +136,7 @@ impl StabilizerState {
     }
 
     /// Whether the product of some stabilizers is negative: those whose partner is chosen.
-    fn get_sign_of_product(&self, is_chosen: impl Fn(&PauliString) -> bool) -> bool {
+    fn is_product_negative(&self, is_chosen: impl Fn(&PauliString) -> bool) -> bool {
         let mut product = PauliString::identity(self.stabilizers.len());
         for (stabilizer, partner) in self.stabilizers.iter().zip(&self.partners) {
             if is_chosen(partner) {

@@ -65,6 +65,8 @@ assert_eq!(get_expectation_value(&circuit, &parity)?, 1.0);
 ```
 
 - **It is exact**, as from a state: no shots, and no noise.
+- **The circuit measures nothing**, not even at its end, and resets no qubit it has used: it would leave no one state.
+  Such a circuit is refused; the mean of its shots is that [from counts](#from-counts).
 - **The operator is on every qubit of the circuit**, those it does not use among them.
 - **It is fast**: the parities of all 499 neighbours in this circuit take 10 milliseconds, its gates among them.
 
