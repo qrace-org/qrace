@@ -9,6 +9,7 @@ prototypes grow into is in [the design](./design.md).
 ## Prototype 1: a Bell pair in Rust and the terminal
 
 - The documentation built with mdBook in the checks.
+- The licence header looked for in `.c` and `.h` files by the checks, as it is in `.rs` and `.sh` files.
 
 ## Prototype 2: the whole language
 
@@ -39,7 +40,7 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 3: JavaScript, C# and Java
 
-- The C ABI and its header.
+- The C ABI for what prototype 2 adds to the Rust API, and for the instructions a program comes to.
 - The generator of wrappers, in rfqontrol's repository, and one image with every language's tools.
 - The three packages, each with its examples, built for Linux (x86_64 and arm64) and macOS (arm64).
 - One set of cases that every wrapper passes.

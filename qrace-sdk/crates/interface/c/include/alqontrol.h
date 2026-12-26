@@ -49,6 +49,9 @@ typedef int32_t AlqStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
+// How many shots measured each value of the bits, in the order of the values as text.
+typedef struct AlqCounts AlqCounts;
+
 // How a circuit is drawn.
 //
 // Each option is set by a function of its own, so that an option added later is one more
@@ -61,6 +64,27 @@ typedef struct AlqDrawOptions AlqDrawOptions;
 // of its place among the bits.
 typedef struct AlqQuantumCircuit AlqQuantumCircuit;
 
+// What is asked of a simulation.
+//
+// Each option is set by a function of its own, so that an option added later is one more
+// function, and a caller of the ones there are is not changed.
+typedef struct AlqSimulationOptions AlqSimulationOptions;
+
+// What a simulation gives: its counts, and the shots and the seed it ran with.
+typedef struct AlqSimulationResult AlqSimulationResult;
+
+// The state of the qubits of a circuit: an amplitude for each value they can have.
+typedef struct AlqStatevector AlqStatevector;
+
+// One value of the bits, and how many shots measured it.
+typedef struct AlqCount {
+  // The value as Qiskit writes it: a character a bit, the first bit of a register last, and
+  // the registers apart by a space, the first register last. Zero-terminated text the counts
+  // own, valid until the counts are freed.
+  const char *key;
+  uint64_t count;
+} AlqCount;
+
 // Qubits or bits declared under one name.
 typedef struct AlqRegister {
   // Zero-terminated text the circuit owns, valid until the circuit is freed.
@@ -70,6 +94,12 @@ typedef struct AlqRegister {
   // `q[1]`. One declared without, as `qubit q;`, is `q`.
   bool is_indexed;
 } AlqRegister;
+
+// A complex number: a real and an imaginary part.
+typedef struct AlqComplex {
+  double re;
+  double im;
+} AlqComplex;
 
 #ifdef __cplusplus
 extern "C" {
@@ -206,6 +236,31 @@ AlqStatus alq_quantum_circuit_to_qasm(const struct AlqQuantumCircuit *circuit, c
 // `circuit` must be null or a handle of a circuit that was not freed before.
 void alq_quantum_circuit_free(struct AlqQuantumCircuit *circuit);
 
+// Writes to `*count` how many values of the bits were measured: how many keys the counts
+// have.
+//
+// # Safety
+//
+// `counts` must be a handle of counts, and `count` must point to memory a `size_t` can be
+// written to.
+AlqStatus alq_counts_get_count(const struct AlqCounts *counts, size_t *count);
+
+// Writes to `*entry` the key at `index`, from 0, and its count. The keys are in their order
+// as text: `00` before `01`.
+//
+// # Safety
+//
+// `counts` must be a handle of counts, and `entry` must point to memory an `AlqCount` can be
+// written to.
+AlqStatus alq_counts_get(const struct AlqCounts *counts, size_t index, struct AlqCount *entry);
+
+// Frees counts. Passing null does nothing.
+//
+// # Safety
+//
+// `counts` must be null or a handle of counts that was not freed before.
+void alq_counts_free(struct AlqCounts *counts);
+
 // Makes the options a drawing has unless told otherwise: lines of at most 80 characters.
 //
 // On success `*options` is a handle to free with `alq_draw_options_free`; on failure it is
@@ -314,6 +369,133 @@ AlqStatus alq_quantum_circuit_get_creg_count(const struct AlqQuantumCircuit *cir
 AlqStatus alq_quantum_circuit_get_creg(const struct AlqQuantumCircuit *circuit,
                                        size_t index,
                                        struct AlqRegister *creg);
+
+// Makes the options a simulation has unless told otherwise: 1024 shots, a seed of its own for
+// each run, and at most 28 qubits.
+//
+// On success `*options` is a handle to free with `alq_simulation_options_free`; on failure it
+// is null.
+//
+// # Safety
+//
+// `options` must point to memory a pointer can be written to.
+AlqStatus alq_simulation_options_new(struct AlqSimulationOptions **options);
+
+// Sets how many times the circuit is run. A simulation with no shots is refused.
+//
+// # Safety
+//
+// `options` must be a handle of simulation options that nothing else is using.
+AlqStatus alq_simulation_options_set_shots(struct AlqSimulationOptions *options, uint64_t shots);
+
+// Sets what the random numbers start from: the same seed gives the same counts. Options whose
+// seed is not set give each run a seed of its own, which its result names.
+//
+// # Safety
+//
+// `options` must be a handle of simulation options that nothing else is using.
+AlqStatus alq_simulation_options_set_seed(struct AlqSimulationOptions *options, uint64_t seed);
+
+// Sets the most qubits a circuit may have. A state takes 16 bytes times 2 to the power of its
+// qubits, so each qubit more doubles it: the 28 it is unless set are 4 GiB.
+//
+// # Safety
+//
+// `options` must be a handle of simulation options that nothing else is using.
+AlqStatus alq_simulation_options_set_max_qubits(struct AlqSimulationOptions *options,
+                                                size_t max_qubits);
+
+// Runs a circuit shot by shot with exact gates, and counts what its bits measured.
+//
+// `options` is null, or what is asked of the run. On success `*result` is a handle to free
+// with `alq_simulation_result_free`; on failure it is null. A circuit of more qubits than the
+// options allow is `ALQ_UNSUPPORTED`.
+//
+// # Safety
+//
+// `circuit` must be a handle of a circuit, `options` null or a handle of simulation options,
+// and `result` must point to memory a pointer can be written to.
+AlqStatus alq_simulate(const struct AlqQuantumCircuit *circuit,
+                       const struct AlqSimulationOptions *options,
+                       struct AlqSimulationResult **result);
+
+// Gives how many shots measured each value of the bits, as counts of their own.
+//
+// On success `*counts` is a handle to free with `alq_counts_free`, which may outlive the
+// result; on failure it is null.
+//
+// # Safety
+//
+// `result` must be a handle of a simulation result, and `counts` must point to memory a
+// pointer can be written to.
+AlqStatus alq_simulation_result_get_counts(const struct AlqSimulationResult *result,
+                                           struct AlqCounts **counts);
+
+// Writes to `*shots` how many times the circuit was run.
+//
+// # Safety
+//
+// `result` must be a handle of a simulation result, and `shots` must point to memory a
+// `uint64_t` can be written to.
+AlqStatus alq_simulation_result_get_shots(const struct AlqSimulationResult *result,
+                                          uint64_t *shots);
+
+// Writes to `*seed` the seed the run used: given again, it gives the same counts again.
+//
+// # Safety
+//
+// `result` must be a handle of a simulation result, and `seed` must point to memory a
+// `uint64_t` can be written to.
+AlqStatus alq_simulation_result_get_seed(const struct AlqSimulationResult *result, uint64_t *seed);
+
+// Frees simulation options. Passing null does nothing.
+//
+// # Safety
+//
+// `options` must be null or a handle of simulation options that was not freed before.
+void alq_simulation_options_free(struct AlqSimulationOptions *options);
+
+// Frees a simulation result. Passing null does nothing.
+//
+// # Safety
+//
+// `result` must be null or a handle of a simulation result that was not freed before.
+void alq_simulation_result_free(struct AlqSimulationResult *result);
+
+// Gives the state a circuit that neither measures nor resets leaves.
+//
+// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+// null. A circuit that measures or resets is `ALQ_INVALID_INPUT`, since it leaves a different
+// state from shot to shot, and one of more than 28 qubits is `ALQ_UNSUPPORTED`.
+//
+// # Safety
+//
+// `circuit` must be a handle of a circuit, and `statevector` must point to memory a pointer
+// can be written to.
+AlqStatus alq_get_statevector(const struct AlqQuantumCircuit *circuit,
+                              struct AlqStatevector **statevector);
+
+// Writes to `*amplitudes` the amplitudes of the state, and to `*amplitude_count` how many
+// there are: 2 to the power of the qubits.
+//
+// The amplitude at an index is that of the value of the qubits whose number the index is,
+// where bit `q` of the number is qubit `q`. The array is the state's, and valid until the
+// state is freed.
+//
+// # Safety
+//
+// `statevector` must be a handle of a state, and `amplitudes` and `amplitude_count` must point
+// to memory a pointer and a `size_t` can be written to.
+AlqStatus alq_statevector_get_amplitudes(const struct AlqStatevector *statevector,
+                                         const struct AlqComplex **amplitudes,
+                                         size_t *amplitude_count);
+
+// Frees a state. Passing null does nothing.
+//
+// # Safety
+//
+// `statevector` must be null or a handle of a state that was not freed before.
+void alq_statevector_free(struct AlqStatevector *statevector);
 
 // Frees text this library gave through an output argument. Passing null does nothing.
 //

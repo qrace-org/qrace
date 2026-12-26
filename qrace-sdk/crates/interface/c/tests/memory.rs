@@ -65,6 +65,8 @@ fn use_the_library() {
     format_a_program();
     use_a_circuit();
     draw_a_circuit();
+    simulate_a_circuit();
+    read_the_state_of_a_circuit();
 }
 
 fn format_a_program() {
@@ -131,6 +133,55 @@ fn draw_a_circuit() {
         assert_eq!(alq_draw(circuit, options, &mut drawing), AlqStatus::ALQ_OK);
         alq_free_string(drawing);
         alq_draw_options_free(options);
+        alq_quantum_circuit_free(circuit);
+    }
+}
+
+fn simulate_a_circuit() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut options: *mut AlqSimulationOptions = ptr::null_mut();
+    let mut result: *mut AlqSimulationResult = ptr::null_mut();
+    let mut counts: *mut AlqCounts = ptr::null_mut();
+    let program = c"qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
+    // SAFETY: the text is zero-terminated, each output can be written to, and each handle is
+    // freed once.
+    unsafe {
+        alq_quantum_circuit_from_qasm(program.as_ptr(), &mut circuit);
+        alq_simulation_options_new(&mut options);
+        alq_simulation_options_set_shots(options, 100);
+        alq_simulation_options_set_seed(options, 1);
+        alq_simulation_options_set_max_qubits(options, 2);
+        assert_eq!(
+            alq_simulate(circuit, options, &mut result),
+            AlqStatus::ALQ_OK
+        );
+        assert_eq!(
+            alq_simulation_result_get_counts(result, &mut counts),
+            AlqStatus::ALQ_OK
+        );
+        alq_counts_free(counts);
+        alq_simulation_result_free(result);
+        alq_simulation_options_set_max_qubits(options, 1);
+        assert_eq!(
+            alq_simulate(circuit, options, &mut result),
+            AlqStatus::ALQ_UNSUPPORTED
+        );
+        alq_simulation_options_free(options);
+        alq_quantum_circuit_free(circuit);
+    }
+}
+
+fn read_the_state_of_a_circuit() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut statevector: *mut AlqStatevector = ptr::null_mut();
+    // SAFETY: each output can be written to, and each handle is freed once.
+    unsafe {
+        alq_quantum_circuit_new(2, 0, &mut circuit);
+        assert_eq!(
+            alq_get_statevector(circuit, &mut statevector),
+            AlqStatus::ALQ_OK
+        );
+        alq_statevector_free(statevector);
         alq_quantum_circuit_free(circuit);
     }
 }

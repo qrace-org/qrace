@@ -57,6 +57,11 @@ fn a_circuit_is_drawn_folded_or_not() {
 }
 
 #[test]
+fn a_circuit_is_simulated_and_its_counts_and_state_are_read() {
+    run_program("simulate");
+}
+
+#[test]
 fn null_and_text_that_is_not_utf8_are_refused() {
     run_program("nulls");
 }
@@ -69,10 +74,19 @@ fn the_example_of_the_reference_page_runs() {
 
     let output = run(&source);
 
-    assert_eq!(
-        get_stdout(&output),
-        "qubit[2] q;\nh q[0];\ncx q[0], q[1];\n"
-    );
+    let expected = [
+        "     ┌───┐     ┌─┐",
+        "q_0: ┤ H ├──■──┤M├───",
+        "     └───┘┌─┴─┐└╥┘┌─┐",
+        "q_1: ─────┤ X ├─╫─┤M├",
+        "          └───┘ ║ └╥┘",
+        "c: 2/═══════════╩══╩═",
+        "                0  1",
+        "00: 506",
+        "11: 494",
+        "",
+    ];
+    assert_eq!(get_stdout(&output), expected.join("\n"));
 }
 
 /// Compiles and runs a program of `tests/c`, which must end with success.
@@ -115,6 +129,7 @@ fn compile(source: &Path) -> PathBuf {
         .arg(library_dir)
         .arg("-lalqontrol_c")
         .arg(format!("-Wl,-rpath,{}", library_dir.display()))
+        .arg("-lm")
         .arg("-o")
         .arg(&program)
         .output()

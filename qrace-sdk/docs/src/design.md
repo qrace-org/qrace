@@ -2,7 +2,7 @@
 
 alqontrol builds quantum circuits, draws them and simulates them. What it builds is an
 [OpenQASM 3](https://openqasm.com) program, so a circuit goes to any tool that reads one. It is a Rust library
-that is to expose a C ABI, so any language that can call C can use it, and no Python runs at any point.
+that exposes a C ABI, so any language that can call C can use it, and no Python runs at any point.
 
 It is for the programmer who does not work in Python. Qiskit has a C API, but one that builds and transpiles
 circuits only: it reads and writes no OpenQASM 3, draws nothing and simulates nothing.
@@ -135,7 +135,10 @@ in tests and examples only.
 ## Other languages
 
 - **A C ABI**, by rfqontrol's rules: text, numbers and handles cross the boundary, every function returns a
-  status code, the library frees what it allocates, and no panic crosses.
+  status code, the library frees what it allocates, and no panic crosses. Its functions are in
+  [its reference](./reference/c.md).
+- **Options are handles, with a function an option.** An option added later is one more function, so a
+  program built against an older library goes on working.
 - **Wrappers are generated, then finished by hand.** A generator in rfqontrol's repository reads a C ABI and
   writes each language's low layer. A thin layer in the language's own idiom is written on top of it. A function
   added to the C ABI then reaches every language.

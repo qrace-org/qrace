@@ -9,18 +9,52 @@ cargo build --release -p alqontrol-c   # target/release/libalqontrol_c.{a,so,dyl
 ```
 
 ```c
+#include <inttypes.h>
 #include <stdio.h>
 #include "alqontrol.h"
 
 int main(void) {
-    char *formatted = NULL;
-    if (alq_format_qasm("qubit[2] q; h q[0]; cx q[0], q[1];", &formatted) != ALQ_OK) {
+    AlqQuantumCircuit *circuit = NULL;
+    AlqSimulationOptions *options = NULL;
+    AlqSimulationResult *result = NULL;
+    AlqCounts *counts = NULL;
+    char *drawing = NULL;
+    size_t key_count = 0;
+    size_t first = 0;
+    size_t both[] = {0, 1};
+    int exit_code = 1;
+
+    /* A Bell pair: h on qubit 0, cx from qubit 0 to qubit 1, and each measured into its bit. */
+    if (alq_quantum_circuit_new(2, 2, &circuit) == ALQ_OK &&
+        alq_quantum_circuit_append(circuit, "h", NULL, 0, &first, 1) == ALQ_OK &&
+        alq_quantum_circuit_append(circuit, "cx", NULL, 0, both, 2) == ALQ_OK &&
+        alq_quantum_circuit_measure(circuit, 0, 0) == ALQ_OK &&
+        alq_quantum_circuit_measure(circuit, 1, 1) == ALQ_OK &&
+        alq_draw(circuit, NULL, &drawing) == ALQ_OK &&
+        alq_simulation_options_new(&options) == ALQ_OK &&
+        alq_simulation_options_set_shots(options, 1000) == ALQ_OK &&
+        alq_simulation_options_set_seed(options, 7) == ALQ_OK &&
+        alq_simulate(circuit, options, &result) == ALQ_OK &&
+        alq_simulation_result_get_counts(result, &counts) == ALQ_OK &&
+        alq_counts_get_count(counts, &key_count) == ALQ_OK) {
+        printf("%s", drawing);
+        for (size_t index = 0; index < key_count; index++) {
+            AlqCount entry;
+            alq_counts_get(counts, index, &entry);
+            printf("%s: %" PRIu64 "\n", entry.key, entry.count);
+        }
+        exit_code = 0;
+    } else {
         fprintf(stderr, "%s\n", alq_last_error_message());
-        return 1;
     }
-    printf("%s", formatted);
-    alq_free_string(formatted);
-    return 0;
+
+    /* What was not made is null, and freeing null does nothing. */
+    alq_counts_free(counts);
+    alq_simulation_result_free(result);
+    alq_simulation_options_free(options);
+    alq_free_string(drawing);
+    alq_quantum_circuit_free(circuit);
+    return exit_code;
 }
 ```
 
@@ -29,6 +63,19 @@ library is when it runs:
 
 ```sh
 cc example.c -I crates/interface/c/include -L target/release -lalqontrol_c -Wl,-rpath,target/release -o example
+./example
+```
+
+```text
+     ┌───┐     ┌─┐
+q_0: ┤ H ├──■──┤M├───
+     └───┘┌─┴─┐└╥┘┌─┐
+q_1: ─────┤ X ├─╫─┤M├
+          └───┘ ║ └╥┘
+c: 2/═══════════╩══╩═
+                0  1
+00: 506
+11: 494
 ```
 
 ## Rules
@@ -36,28 +83,30 @@ cc example.c -I crates/interface/c/include -L target/release -lalqontrol_c -Wl,-
 The rules are [rfqontrol's](https://github.com/chalmersnextlabs/rfqontrol), so that one generator of wrappers
 reads both libraries.
 
-- **Every function returns an `AlqStatus`.** `ALQ_OK` is 0. On anything else, `alq_last_error_message()` is the
+- **Every function that can fail returns an `AlqStatus`.** `ALQ_OK` is 0. On anything else, `alq_last_error_message()` is the
   reason: the kind of the failure, its line and column if it is in a program, and what is wrong.
   `alq_last_error_kind()` is the status again, and `alq_last_error_line()` and `alq_last_error_column()` are
   where in the text of a program the failure is, from 1, or 0 if it is at no place in one.
 - **The last error is the calling thread's.** Read it on the thread that made the failing call. The library
   owns the message, which is valid until that thread's next call that fails.
 - **The result is the last argument**: a pointer to where it is written.
-- **A circuit is a handle**: a pointer to a value the library keeps. `alq_quantum_circuit_new` and
-  `alq_quantum_circuit_from_qasm` give one, and `alq_quantum_circuit_free` frees it.
-- **Options are a handle too, with a function an option.** `alq_draw_options_new` gives the options a drawing
-  has unless told otherwise, and `alq_draw_options_set_fold` changes one of them. A function that takes options
+- **A circuit, options and results are handles**: pointers to values the library keeps. A function gives one
+  through its last argument, and the `_free` of its type frees it.
+- **Options have a function an option.** `alq_simulation_options_new` gives the options a simulation has unless
+  told otherwise, and `alq_simulation_options_set_shots` changes one of them. A function that takes options
   takes null for the ones it has unless told otherwise. An option added later is one more function, so a
   program written before it goes on working.
 - **Free what the library gives.** A handle is yours to free with the `_free` of its type, and a `char **`
   output with `alq_free_string`. Both accept null. On a failure, the output is set to null, so there is
   nothing to free.
-- **An array comes with its count**: `qubits` with `qubit_count`. An array of none may be null.
-- **A struct points into its handle.** The name of an `AlqRegister` is the circuit's, and valid until the
-  circuit is freed.
+- **An array comes with its count**: `qubits` with `qubit_count`, and `amplitudes` with `amplitude_count`. An
+  array of none may be null.
+- **A struct points into its handle.** The name of an `AlqRegister` is the circuit's, the key of an `AlqCount`
+  the counts', and the amplitudes the state's: each is valid until its handle is freed.
 - **Null is an error, not a crash**, and so is text that is not UTF-8: both give `ALQ_INVALID_INPUT`. Text ends
   with a zero byte.
 - **One thread at a time per handle.** Different handles may be used from different threads.
+- **Calls block.** A long simulation is the caller's to put on a thread.
 - **No panic leaves the library.** A fault of its own is `ALQ_INTERNAL_ERROR`.
 
 ## Functions
@@ -80,6 +129,19 @@ reads both libraries.
 | `alq_draw(circuit, options, &drawing)` | The circuit [drawn](./drawing.md) as text for a terminal. `options` may be null. |
 | `alq_draw_options_new(&options)`, `alq_draw_options_free(options)` | The options of a drawing: lines of at most 80 characters. |
 | `alq_draw_options_set_fold(options, fold)` | The most characters a line has, or -1 for lines as long as the circuit, as in Qiskit. |
+| `alq_simulate(circuit, options, &result)` | [Runs](./simulator.md) the circuit shot by shot with exact gates. `options` may be null. |
+| `alq_simulation_options_new(&options)`, `alq_simulation_options_free(options)` | The options of a simulation: 1024 shots, a seed of its own for each run, and at most 28 qubits. |
+| `alq_simulation_options_set_shots(options, shots)` | How many times the circuit is run. |
+| `alq_simulation_options_set_seed(options, seed)` | What the random numbers start from: the same seed gives the same counts. |
+| `alq_simulation_options_set_max_qubits(options, max_qubits)` | The most qubits a circuit may have. One with more is `ALQ_UNSUPPORTED`. |
+| `alq_simulation_result_get_counts(result, &counts)` | How many shots measured each value of the bits, as an `AlqCounts` to free with `alq_counts_free`. |
+| `alq_simulation_result_get_shots(result, &shots)`, `alq_simulation_result_get_seed(result, &seed)` | The shots of the run, and the seed it used: given again, it gives the same counts again. |
+| `alq_simulation_result_free(result)` | Frees a result. Its counts may outlive it. |
+| `alq_counts_get_count(counts, &count)`, `alq_counts_get(counts, index, &entry)` | How many keys the counts have, and the one at an index, in the order of the keys as text, as an `AlqCount`: a `key`, written as Qiskit writes it, with the first bit last, and its `count`. |
+| `alq_counts_free(counts)` | Frees counts. |
+| `alq_get_statevector(circuit, &statevector)` | The state a circuit that neither measures nor resets leaves, as an `AlqStatevector`. |
+| `alq_statevector_get_amplitudes(statevector, &amplitudes, &amplitude_count)` | The amplitudes of the state, as `AlqComplex`es of a `re` and an `im`: the one at an index is that of the value whose number the index is, where bit `q` of the number is qubit `q`. |
+| `alq_statevector_free(statevector)` | Frees a state. |
 | `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3. Comments are not kept. |
 | `alq_version()` | The version of the library, as `2026.12.0`. The library owns the text. |
 | `alq_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |
@@ -90,8 +152,8 @@ reads both libraries.
 | Status | Value | Means |
 | --- | --- | --- |
 | `ALQ_OK` | 0 | The call did what it was asked. |
-| `ALQ_UNSUPPORTED` | 5 | What is asked is not supported. |
-| `ALQ_INVALID_INPUT` | 6 | A value cannot be used: a program that is not OpenQASM 3, a qubit the circuit lacks, or a null pointer. |
+| `ALQ_UNSUPPORTED` | 5 | What is asked is not supported: a statement that is not simulated yet, or a circuit of more qubits than fit in memory. |
+| `ALQ_INVALID_INPUT` | 6 | A value cannot be used: a program that is not OpenQASM 3, a qubit the circuit lacks, no shots, or a null pointer. |
 | `ALQ_INTERNAL_ERROR` | 7 | A fault in alqontrol itself. |
 
 The values are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no instrument to fail.

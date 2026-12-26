@@ -3,7 +3,7 @@
 A native library for quantum circuits: it builds them, draws them and simulates them, and what it builds is an
 [OpenQASM 3](https://openqasm.com) program.
 
-It is written in Rust and is to expose a C ABI, so that it can be used from JavaScript, Java, C#, Python, or any
+It is written in Rust and exposes a C ABI, so that it can be used from JavaScript, Java, C#, Python, or any
 language that can call C. No Python is needed at runtime. Its names are [Qiskit](https://www.ibm.com/quantum/qiskit)'s
 wherever Qiskit has one, so what is known from there carries over. A circuit runs on hardware through
 [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol), which takes the OpenQASM 3 it is.
@@ -11,8 +11,9 @@ wherever Qiskit has one, so what is known from there carries over. A circuit run
 ## Status
 
 The first two prototypes work, in Rust and in a terminal: a circuit is built or read from OpenQASM 3 or 2,
-drawn as text or SVG, and simulated, exactly or with noise, with what it measures and branches on. Other
-languages and fitting a circuit to a device are on the [roadmap](./docs/src/roadmap.md).
+drawn as text or SVG, and simulated, exactly or with noise, with what it measures and branches on. The first is
+in C too. Packages for other languages and fitting a circuit to a device are on the
+[roadmap](./docs/src/roadmap.md).
 
 ```bash
 cargo run -p alqontrol-cli -- draw examples/bell.qasm
@@ -41,6 +42,7 @@ cargo run -p alqontrol-cli -- run examples/bell.qasm --shots 1000 --seed 7
 ## Documentation
 
 - [Getting started](./docs/src/getting-started.md): a Bell pair from a terminal and from Rust.
+- [C ABI](./docs/src/reference/c.md): the functions other languages call, with a Bell pair in C.
 - [Design](./docs/src/design.md): what the library does and how its parts fit.
 - [Roadmap](./docs/src/roadmap.md): the prototypes still to be built.
 - [Changelog](./CHANGELOG.md): what changed in each release.
