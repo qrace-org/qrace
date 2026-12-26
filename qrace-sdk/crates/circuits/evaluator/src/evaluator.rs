@@ -394,7 +394,8 @@ impl<'device> Evaluator<'device> {
     fn include(&mut self, span: Span, filename: &str) -> Result<()> {
         if filename != STANDARD_LIBRARY {
             let message = format!(
-                "the file \"{filename}\" is not read: only \"{STANDARD_LIBRARY}\" is included yet"
+                "the file \"{filename}\" is not here to include: a program read from its file \
+                 has the files beside it"
             );
             return Err(get_unsupported(span, message));
         }

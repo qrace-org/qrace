@@ -14,12 +14,15 @@
 
 mod gates;
 
+use std::path::Path;
+
 use alqontrol_evaluator::{
     Register, bind_inputs, get_input_names, get_registers, get_size, get_standard_gate,
 };
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{Operand, Program, Statement};
 
+use crate::files;
 use crate::syntax::{self, NOWHERE};
 
 const VERSION: &str = "3.0";
@@ -59,6 +62,12 @@ impl QuantumCircuit {
     pub fn from_qasm(text: &str) -> Result<Self> {
         let program = rfqontrol_qasm::parse(text)?;
         Self::from_program(program)
+    }
+
+    /// The circuit of an OpenQASM 3 program in a file. A file the program includes is read
+    /// from beside it, and its statements are part of the circuit.
+    pub fn from_qasm_file(path: &Path) -> Result<Self> {
+        Self::from_program(files::read_program(path)?)
     }
 
     /// The circuit a syntax tree is.

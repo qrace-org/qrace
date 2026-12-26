@@ -167,3 +167,50 @@ fn an_input_of_a_program_is_given_its_value_on_the_command_line() {
         "error: --input takes a name and a number, as theta=0.5, and not 'theta'\n"
     );
 }
+
+/// A folder for the files of one test, emptied before it is used.
+fn make_folder(name: &str) -> std::path::PathBuf {
+    let folder = std::env::temp_dir().join(format!("alq-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder for the test");
+    folder
+}
+
+#[test]
+fn a_file_a_program_includes_is_read_from_beside_it() {
+    let folder = make_folder("include");
+    let program = folder.join("main.qasm");
+    std::fs::write(
+        &program,
+        "include \"pairs.inc\";\nqubit[2] q;\npair q[0], q[1];\n",
+    )
+    .unwrap();
+    std::fs::write(
+        folder.join("pairs.inc"),
+        "gate pair a, b { h a; cx a, b; }\n",
+    )
+    .unwrap();
+    let program = program.to_str().expect("a path that is text");
+
+    let drawn = run_alq(&["draw", program]);
+    std::fs::write(folder.join("pairs.inc"), "gate pair a, b {\n h a\n}\n").unwrap();
+    let mistaken = run_alq(&["draw", program]);
+    std::fs::remove_file(folder.join("pairs.inc")).unwrap();
+    let missing = run_alq(&["draw", program]);
+    std::fs::remove_dir_all(&folder).unwrap();
+
+    assert!(drawn.status.success());
+    assert!(get_stdout(&drawn).contains("┤ H ├──■──"));
+    let mistake = format!("error: {program}:1:1: in \"pairs.inc\", line 3, column 1: ");
+    assert!(
+        get_stderr(&mistaken).starts_with(&mistake),
+        "{}",
+        get_stderr(&mistaken)
+    );
+    let absence = format!("error: {program}:1:1: in \"pairs.inc\": the file ");
+    assert!(
+        get_stderr(&missing).starts_with(&absence),
+        "{}",
+        get_stderr(&missing)
+    );
+}

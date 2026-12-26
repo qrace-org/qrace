@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `QuantumCircuit::from_qasm_file` reads a program with the files it includes, and `alq` reads
+  its file so. An `include` of a file other than `stdgates.inc` was refused before.
 - `alqontrol`: the `input`s of a program are the parameters of its circuit: `QuantumCircuit::parameters` and
   `assign_parameters`, and `alq draw` and `alq run` take `--input name=value`. An `output` is evaluated. A
   program with either was refused before.

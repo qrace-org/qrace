@@ -12,6 +12,9 @@ Each command takes the file of a program, or `-` to read what is piped in:
 cat examples/bell.qasm | alq draw -
 ```
 
+A file the program includes is read from beside it. A program that is piped in has no folder, and may
+include `stdgates.inc` only.
+
 ## alq draw
 
 Draws the circuit of a program, as [`draw`](drawing.md) does.

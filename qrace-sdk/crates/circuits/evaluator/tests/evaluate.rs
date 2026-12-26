@@ -489,7 +489,7 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
         ),
         (
             "include \"other.inc\";",
-            "the file \"other.inc\" is not read: only \"stdgates.inc\" is included yet",
+            "the file \"other.inc\" is not here to include: a program read from its file has the files beside it",
         ),
         (
             "qubit[65536] q; qubit r;",

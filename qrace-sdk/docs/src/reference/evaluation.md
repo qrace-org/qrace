@@ -106,8 +106,11 @@ A program is `InvalidInput` for what the language does not allow, such as a gate
 
 Not evaluated yet, and listed in [the roadmap](../roadmap.md): arrays of more than one dimension, a slice of
 an array, an array given to a subroutine, a duration in `dt`, a `stretch`,
-`durationof`, a gate with a duration, externs, a member of bits a block declares, an
-`end` in a subroutine, and files other than `stdgates.inc`.
+`durationof`, a gate with a duration, externs, a member of bits a block declares, and an
+`end` in a subroutine.
+
+An `include` of a file other than `stdgates.inc` is refused here, since a syntax tree does not say where its
+file is: [a circuit read from its file](circuit.md) has the included files in it.
 
 `cal` and `defcal` blocks, `pragma`, `nop` and `defcalgrammar` are passed over: they say how a gate is played,
 and nothing of what it does.

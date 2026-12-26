@@ -13,6 +13,7 @@
 //! What each command does: it reads a program, and gives the text to print.
 
 use std::io::Read;
+use std::path::Path;
 
 use alqontrol::{DrawOptions, Error, QuantumCircuit, SimulationOptions};
 
@@ -75,8 +76,14 @@ fn format(file: &str) -> Result<String, String> {
 
 /// The circuit of a file, with the inputs of its program given the values of `--input`.
 fn read_circuit(file: &str, inputs: &[String]) -> Result<QuantumCircuit, String> {
+    // Read here first, so that a file that cannot be read is said so as this command says it.
     let text = read_text(file)?;
-    let circuit = QuantumCircuit::from_qasm(&text).map_err(|error| describe(file, &error))?;
+    let circuit = if file == PIPED_IN {
+        QuantumCircuit::from_qasm(&text)
+    } else {
+        QuantumCircuit::from_qasm_file(Path::new(file))
+    };
+    let circuit = circuit.map_err(|error| describe(file, &error))?;
     let mut values = Vec::with_capacity(inputs.len());
     for input in inputs {
         values.push(split_input(input)?);

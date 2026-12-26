@@ -37,6 +37,11 @@ c[1] = measure q[1];
 A program that is read is kept whole: its loops, its gate definitions, its `cal` and `defcal` blocks. What is
 added goes at its end, and `to_qasm` writes all of it. Comments are not kept, as the syntax tree has none.
 
+A program in a file is read with `QuantumCircuit::from_qasm_file(path)`. A file it includes, other than
+`stdgates.inc`, is read from beside it, and its statements take the place of the `include`: the circuit then
+holds all of the program, and `to_qasm` writes it as one file. A mistake in an included file is told at the
+`include`, with the file's name and the line in it.
+
 ## Qubits and bits
 
 A qubit is a number, counted from 0 in the order the program declares its qubits, and a bit likewise. In a

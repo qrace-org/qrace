@@ -17,7 +17,7 @@ prototypes grow into is in [the design](./design.md).
 - Durations in `dt`, `stretch`, `durationof`, a gate with a duration, and one duration divided by another.
 - A program whose gates depend on what it measures, drawn.
 - Externs, an `end` in a subroutine, and a parameter added to a circuit that is built: `rx(theta, 0)`.
-- Files a program includes besides `stdgates.inc`, and OpenQASM 2 read.
+- OpenQASM 2 read.
 - An `angle` kept within a turn, and integers of 64 bits and more that wrap.
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.

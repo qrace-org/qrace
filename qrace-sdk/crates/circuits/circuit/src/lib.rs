@@ -29,6 +29,7 @@
 //! ```
 
 mod circuit;
+mod files;
 mod syntax;
 
 pub use alqontrol_evaluator::Register;
