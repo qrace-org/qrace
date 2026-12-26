@@ -15,9 +15,9 @@
 use std::f64::consts::{PI, TAU};
 
 use alqontrol::{
-    Complex64, Entanglement, ErrorKind, QuantumCircuit, SparsePauliOp, efficient_su2,
-    get_statevector, grover_operator, grover_oracle, optimal_num_iterations, phase_estimation,
-    prepare_state, qaoa_ansatz, qft, real_amplitudes,
+    Complex64, Entanglement, ErrorKind, QuantumCircuit, SparsePauliOp, adder, efficient_su2,
+    get_statevector, grover_operator, grover_oracle, multiplier, optimal_num_iterations,
+    phase_estimation, prepare_state, qaoa_ansatz, qft, real_amplitudes,
 };
 
 /// A circuit that leaves its qubits as the number `value`, qubit 0 its lowest bit.
@@ -442,4 +442,60 @@ fn what_is_no_state_is_not_prepared() {
     }
     let refusal = prepare_state(&vec![Complex64::ZERO; 1 << 17]).unwrap_err();
     assert_eq!(refusal.kind, ErrorKind::Unsupported);
+}
+
+/// The number that a circuit makes of another, where it makes one alone.
+fn get_number_after(circuit: &QuantumCircuit, value: usize) -> usize {
+    let start = get_number_circuit(circuit.num_qubits(), value);
+    let probabilities = get_statevector(&start.compose(circuit, &[], &[]).unwrap())
+        .unwrap()
+        .probabilities();
+    let is_certain = |probability: &f64| (probability - 1.0).abs() < 1e-9;
+    probabilities.iter().position(is_certain).unwrap()
+}
+
+#[test]
+fn numbers_are_added_and_subtracted() {
+    for size in 1..=3 {
+        let circuit = adder(size).unwrap();
+        let subtracter = circuit.inverse().unwrap();
+        for a in 0..1 << size {
+            for b in 0..1 << size {
+                let before = a | b << size;
+                let after = a | (a + b) << size;
+
+                assert_eq!(get_number_after(&circuit, before), after, "{a} + {b}");
+                assert_eq!(get_number_after(&subtracter, after), before, "{b}");
+            }
+        }
+    }
+}
+
+#[test]
+fn numbers_are_multiplied() {
+    for size in 1..=2 {
+        let circuit = multiplier(size).unwrap();
+        for a in 0..1 << size {
+            for b in 0..1 << size {
+                let before = a | b << size;
+                let after = before | (a * b) << (2 * size);
+
+                assert_eq!(get_number_after(&circuit, before), after, "{a} * {b}");
+            }
+        }
+    }
+    let circuit = multiplier(3).unwrap();
+    assert_eq!(get_number_after(&circuit, 0b111_101), 0b100_011_111_101);
+}
+
+#[test]
+fn numbers_of_no_qubit_or_too_many_are_refused() {
+    for (refused, kind) in [
+        (adder(0), ErrorKind::InvalidInput),
+        (multiplier(0), ErrorKind::InvalidInput),
+        (adder(usize::MAX), ErrorKind::Unsupported),
+        (multiplier(1_000), ErrorKind::Unsupported),
+    ] {
+        assert_eq!(refused.unwrap_err().kind, kind);
+    }
 }

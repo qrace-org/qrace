@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `adder` and `multiplier` give the circuits that add and multiply the numbers in registers of qubits. Each
+  was written gate by gate before.
 - `alqontrol`: `prepare_state` gives the circuit that makes a state of given amplitudes. A program had to work out its
   gates before.
 - `alqontrol`: `real_amplitudes`, `efficient_su2` and `qaoa_ansatz` give the circuits that VQE and QAOA vary, with

@@ -58,8 +58,7 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 5: algorithms and scale
 
-- Ready-made circuits: the Fourier transform, phase estimation, Grover's search, the ansatzes of VQE and QAOA,
-  arithmetic and state preparation.
+- The ready-made circuits in the C ABI and in the languages with a package. They are in Rust only.
 - Gradients by the parameter shift rule.
 - The loops over a state on several threads, and only the qubits a circuit uses simulated.
 - A stabilizer simulator, for circuits of Clifford gates on many qubits.

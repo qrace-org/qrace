@@ -12,6 +12,7 @@ gives is a circuit as any other: `compose` puts it into yours, and `inverse`, `c
 | `real_amplitudes(num_qubits, entanglement, reps)`, `efficient_su2(…)` | An ansatz for VQE |
 | `qaoa_ansatz(cost_operator, reps)` | The ansatz of QAOA |
 | `prepare_state(amplitudes)` | A given state, made of qubits at 0 |
+| `adder(num_state_qubits)`, `multiplier(num_state_qubits)` | The sum and the product of two numbers |
 
 Numbers are read as everywhere in alqontrol: qubit 0 is the lowest bit.
 
@@ -163,3 +164,31 @@ assert!((amplitudes[1] - state[1]).norm() < 1e-9);
 The squares of the sizes have to add up to 1, or the state is `InvalidInput`. The gates double with each qubit, to
 about `2^(n + 2)`: a state of more than 16 qubits is `Unsupported`. A state with a pattern, such as every value alike,
 takes far fewer gates written by hand.
+
+## Sums and products
+
+`adder` makes `b` of two registers the sum `a + b`, and `multiplier` writes `a * b` into a register of its own. Both
+do so for every value the registers have at once.
+
+```rust
+use alqontrol::{QuantumCircuit, SimulationOptions, adder, simulate};
+
+// a = 3 on qubits 0 and 1, and b = 2 on qubits 2 and 3.
+let mut circuit = QuantumCircuit::new(6, 0)?;
+circuit.x(0)?;
+circuit.x(1)?;
+circuit.x(3)?;
+let mut circuit = circuit.compose(&adder(2)?, &[], &[])?;
+circuit.measure_all()?;
+
+let counts = simulate(&circuit, &SimulationOptions::default())?.counts;
+assert_eq!(counts["010111"], 1024); // helper 0, carry 1, b 01 and a 11: 3 + 2 = 0b101
+```
+
+| Function | Registers, in order | |
+|---|---|---|
+| `adder(n)` | `a` and `b`, `n` qubits each, `carry` and `helper`, one each | `carry` is flipped where the sum needs one bit more. The `inverse` subtracts |
+| `multiplier(n)` | `a` and `b`, `n` qubits each, `product`, `2n`, and `helper`, one | `product` has to be 0 before |
+
+`helper` has to be 0 before, and is 0 again after. An adder has at most 10,000 qubits a number and a multiplier 128,
+and more is `Unsupported`.

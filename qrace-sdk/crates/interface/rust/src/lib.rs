@@ -34,8 +34,8 @@
 use std::collections::BTreeMap;
 
 pub use alqontrol_algorithms::{
-    Entanglement, efficient_su2, grover_operator, grover_oracle, optimal_num_iterations,
-    phase_estimation, prepare_state, qft, real_amplitudes,
+    Entanglement, adder, efficient_su2, grover_operator, grover_oracle, multiplier,
+    optimal_num_iterations, phase_estimation, prepare_state, qft, real_amplitudes,
 };
 pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2};
 pub use alqontrol_diagram::{DrawOptions, HistogramOptions, SvgOptions, Theme, draw_histogram_svg};
