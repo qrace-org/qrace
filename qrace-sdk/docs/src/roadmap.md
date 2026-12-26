@@ -12,7 +12,8 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 2: the whole language
 
-- Arrays, and a member of bits a block declares: `b[0]`.
+- Arrays of more than one dimension, a slice of an array, an array given to a subroutine, and a member of
+  bits a block declares: `b[0]`.
 - Durations in `dt`, `stretch`, `durationof`, a gate with a duration, and one duration divided by another.
 - A program whose gates depend on what it measures, drawn.
 - Externs, an `end` in a subroutine, and the `input`s of a program as the parameters of a circuit.

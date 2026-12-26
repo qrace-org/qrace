@@ -70,6 +70,10 @@ impl Evaluator<'_> {
             ExpressionKind::IndexExpression { collection, index } => {
                 return self.get_member_value(collection, index);
             }
+            ExpressionKind::SizeOf {
+                target,
+                index: None,
+            } => return self.get_size_of(target),
             _ => return refuse(span, "an expression of this kind"),
         };
         computed.map_err(|fault| get_invalid(span, fault))
@@ -154,6 +158,9 @@ impl Evaluator<'_> {
             }
             Some(Binding::Qubits(_)) => format!("'{name}' is a qubit, and has no value"),
             Some(Binding::Duration(_)) => format!("'{name}' is a duration, and no number"),
+            Some(Binding::Array { .. }) => {
+                format!("'{name}' is an array, and has a value at each index")
+            }
             None => match values::get_constant(name) {
                 Some(number) => return Ok(Value::Float(number)),
                 None => format!("there is no variable named '{name}'"),
@@ -216,13 +223,16 @@ impl Evaluator<'_> {
         let ExpressionKind::Identifier { name } = &collection.kind else {
             return refuse(collection.span, "a member of a variable");
         };
-        if !matches!(self.scopes.get(name), Some(Binding::Clbits(_))) {
-            return refuse(collection.span, "a member of a variable");
-        }
         let register = Identifier {
             span: collection.span,
             name: name.clone(),
         };
+        if self.names_array(name) {
+            return self.get_array_member(&register, index);
+        }
+        if !matches!(self.scopes.get(name), Some(Binding::Clbits(_))) {
+            return refuse(collection.span, "a member of a variable");
+        }
         let clbits = self.select_clbit_members(&register, index)?;
         self.read_clbits(collection.span, &clbits)
     }

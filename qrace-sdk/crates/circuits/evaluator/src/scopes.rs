@@ -33,6 +33,11 @@ pub(crate) enum Binding {
     Clbits(Members),
     /// A length of time, in seconds.
     Duration(f64),
+    /// An array of one dimension, and the type of each of its values.
+    Array {
+        value_type: ValueType,
+        values: Vec<Value>,
+    },
 }
 
 /// The qubits or the bits under one name, each by its number in the program.

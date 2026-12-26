@@ -12,6 +12,7 @@
 
 //! Walks the statements of a program, and writes down what they do.
 
+mod arrays;
 mod declarations;
 mod expressions;
 mod flow;

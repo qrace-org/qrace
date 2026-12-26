@@ -288,6 +288,26 @@ fn what_a_program_may_not_say_is_invalid() {
         ),
         ("qubit[2] q; x q[2];", "'q' has 2 members, and none at 2"),
         (
+            "array[int, 3] a = {1, 2};",
+            "an array of 3 values is given 2",
+        ),
+        (
+            "array[int, 2] a = {1, 2.5};",
+            "a float is not given to an int without a cast",
+        ),
+        (
+            "array[int, 2] a; a[2] = 1;",
+            "'a' has 2 values, and none at 2",
+        ),
+        (
+            "qubit q; array[int, 2] a; rx(a) q;",
+            "'a' is an array, and has a value at each index",
+        ),
+        (
+            "qubit q; for int i in q { }",
+            "a loop is over a range, a set or an array",
+        ),
+        (
             "qubit q; delay[1] q;",
             "a duration is needed here, as 100ns is",
         ),
@@ -459,6 +479,18 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "a duration in steps of a device, dt, is not evaluated yet",
         ),
         ("stretch s;", "a variable of this type is not evaluated yet"),
+        (
+            "array[int, 2, 2] grid;",
+            "an array of more than one dimension is not evaluated yet",
+        ),
+        (
+            "array[int, 3] a; a[0:1] = 1;",
+            "several members of an array at once is not evaluated yet",
+        ),
+        (
+            "array[int, 70000] a;",
+            "an array has 1 to 65536 values, and not 70000",
+        ),
         (
             "include \"other.inc\";",
             "the file \"other.inc\" is not read: only \"stdgates.inc\" is included yet",
@@ -677,4 +709,22 @@ fn a_delay_lasts_what_its_duration_comes_to_in_seconds() {
             "{seconds} is not {wanted}"
         );
     }
+}
+
+#[test]
+fn an_array_keeps_a_value_at_each_index() {
+    let program = "
+        qubit[2] q;
+        array[float, 3] angles = {0.5, 1.5, 2.5};
+        array[uint[2], 2] counts;
+        angles[1] = 4;
+        angles[-1] += 1;
+        counts[0] = 5;
+        for float turn in angles { rx(turn) q[0]; }
+        rz(counts[0] + counts[1]) q[1];
+        ry(sizeof(angles)) q[1];
+    ";
+
+    let expected = ["rx(0.5) 0", "rx(4) 0", "rx(3.5) 0", "rz(1) 1", "ry(3) 1"];
+    assert_eq!(run(program), expected);
 }

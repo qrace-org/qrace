@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: arrays of one dimension are evaluated: declared, read and given at an index, looped over, and
+  counted by `sizeof`. An array was refused before.
 - `alqontrol`: aliases (`let`), durations and `delay` are evaluated, and a delay is drawn as a box. They were
   refused before.
 - `alqontrol`: subroutines are evaluated: `def`, its calls and `return`, with values and qubits as arguments.

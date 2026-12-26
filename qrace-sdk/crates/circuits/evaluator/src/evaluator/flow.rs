@@ -190,7 +190,9 @@ impl Evaluator<'_> {
                 }
                 Ok(LoopValues::Listed(members))
             }
-            SetDeclaration::Expression(array) => refuse(array.span, "a loop over an array"),
+            SetDeclaration::Expression(array) => {
+                Ok(LoopValues::Listed(self.get_array_values(array)?))
+            }
         }
     }
 }

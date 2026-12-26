@@ -72,6 +72,13 @@ impl Evaluator<'_> {
         if classical_type.kind == ClassicalTypeKind::DurationType {
             return self.declare_duration(name, initial);
         }
+        if let ClassicalTypeKind::ArrayType {
+            base_type,
+            dimensions,
+        } = &classical_type.kind
+        {
+            return self.declare_array(name, base_type, dimensions, initial);
+        }
         if let ClassicalTypeKind::BitType { size } = &classical_type.kind
             && self.scopes.is_outermost()
         {
@@ -109,6 +116,13 @@ impl Evaluator<'_> {
         if classical_type.kind == ClassicalTypeKind::DurationType {
             return self.declare_duration(name, Some(initial));
         }
+        if let ClassicalTypeKind::ArrayType {
+            base_type,
+            dimensions,
+        } = &classical_type.kind
+        {
+            return self.declare_array(name, base_type, dimensions, Some(initial));
+        }
         let value_type = self.get_declared_type(classical_type)?;
         let value = self.get_initial_value(initial, value_type)?;
         self.declare(name, Binding::Constant(value))
@@ -127,8 +141,14 @@ impl Evaluator<'_> {
         if self.names_duration(target) && op == AssignmentOperator::Assign {
             return self.assign_duration(target, value);
         }
-        let Operand::Identifier(name) = target else {
-            return refuse(value.span, "an assignment to a member of a variable");
+        let name = match target {
+            Operand::Identifier(name) => name,
+            Operand::IndexedIdentifier(indexed) if self.names_array(&indexed.name.name) => {
+                return self.assign_array_member(indexed, op, value);
+            }
+            Operand::IndexedIdentifier(_) => {
+                return refuse(value.span, "an assignment to a member of a variable");
+            }
         };
         let given = self.get_value(value)?;
         let (value_type, old) = self.get_variable(name)?;
@@ -273,6 +293,12 @@ impl Evaluator<'_> {
             Some(Binding::Duration(_)) => {
                 format!("'{}' is a duration, and is only given one", name.name)
             }
+            Some(Binding::Array { .. }) => {
+                format!(
+                    "'{}' is an array, and is given a value by its members",
+                    name.name
+                )
+            }
             None => format!("there is no variable named '{}'", name.name),
         };
         Err(get_invalid(name.span, message))
@@ -348,7 +374,7 @@ fn check_fits(span: Span, member_count: usize) -> Result<()> {
 
 /// The value a variable has after an assignment: what it is given, or, for `+=` and the like,
 /// what its old value and that make.
-fn combine(
+pub(super) fn combine(
     name: &Identifier,
     old: Option<Value>,
     op: AssignmentOperator,
