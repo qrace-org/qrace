@@ -13,6 +13,7 @@
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -22,6 +23,7 @@ import rfqontrol.generated.RfqApi;
 import rfqontrol.generated.RfqBinMode;
 import rfqontrol.generated.RfqException;
 import rfqontrol.generated.RfqComplex;
+import rfqontrol.generated.RfqConversionOptions;
 import rfqontrol.generated.RfqNumbers;
 import rfqontrol.generated.RfqOperation;
 import rfqontrol.generated.RfqOutput;
@@ -68,6 +70,7 @@ public final class Tests {
         failures += run("an error is read on the thread that failed", Tests::anErrorIsReadOnItsThread);
         failures += run("a handle is used, closed early, and refused after", Tests::aHandleIsClosedEarly);
         failures += run("a handle nobody closes is freed by the cleaner", Tests::aHandleIsFreedByTheCleaner);
+        failures += run("a call waits for a handle another thread is using", Tests::aCallWaitsForAHandleInUse);
         failures += run("structs cross both ways with their arrays", Tests::structsCrossBothWays);
         failures += run("a struct is passed by value", Tests::aStructIsPassedByValue);
         failures += run("the twin's chip is made of values and read back", Tests::theTwinsChipIsReadBack);
@@ -144,6 +147,27 @@ public final class Tests {
         }
         System.gc();
         Thread.sleep(100);
+    }
+
+    private static void aCallWaitsForAHandleInUse() throws Exception {
+        String program = "qubit q;\n" + "x q;\n".repeat(1_000_000);
+        AtomicBoolean isInspected = new AtomicBoolean(false);
+        try (RfqConversionOptions options = RfqApi.conversionOptionsNew()) {
+            Thread inspecting = new Thread(() -> {
+                RfqApi.qasmInspect(program, options);
+                isInspected.set(true);
+            });
+
+            inspecting.start();
+            Thread.sleep(50);
+            RfqApi.conversionOptionsAddInclude(options, "gates.inc", "gate h q { }");
+            // The other thread says that it is done a moment after it lets go of the options.
+            inspecting.join(50);
+            boolean wasInspected = isInspected.get();
+            inspecting.join();
+
+            check(wasInspected, "the options were changed while a call was reading them");
+        }
     }
 
     private static void structsCrossBothWays() {

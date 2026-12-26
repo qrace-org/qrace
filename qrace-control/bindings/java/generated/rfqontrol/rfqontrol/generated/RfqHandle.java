@@ -16,17 +16,20 @@ package rfqontrol.generated;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.ref.Cleaner;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Something the library keeps and this side points to. It is freed when it is closed, or
  * when nothing holds it any more; closing it twice is safe, and one that is closed cannot be
- * passed to a function.
+ * passed to a function. One call uses it at a time: a call on another thread waits its turn.
  */
 public abstract class RfqHandle implements AutoCloseable {
     private static final Cleaner CLEANER = Cleaner.create();
 
     private final State state;
     private final Cleaner.Cleanable cleanable;
+    /** Held by the thread whose call is using the handle, which the library lets one do. */
+    private final ReentrantLock turn = new ReentrantLock();
 
     /** What frees the handle a pointer is to. */
     interface Free {
@@ -58,16 +61,19 @@ public abstract class RfqHandle implements AutoCloseable {
 
     /** The pointer, for one call. Every `acquire` is followed by a `release`. */
     final MemorySegment acquire() {
+        turn.lock();
         synchronized (state) {
-            if (state.isClosed) {
-                throw new IllegalStateException(getClass().getSimpleName() + " is closed");
+            if (!state.isClosed) {
+                state.uses++;
+                return state.pointer;
             }
-            state.uses++;
-            return state.pointer;
         }
+        turn.unlock();
+        throw new IllegalStateException(getClass().getSimpleName() + " is closed");
     }
 
     final void release() {
+        turn.unlock();
         synchronized (state) {
             state.uses--;
             if (!state.isClosed || state.uses > 0) {

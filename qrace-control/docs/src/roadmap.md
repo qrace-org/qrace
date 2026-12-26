@@ -57,6 +57,9 @@ language is meant to call.
   library; the generator refuses a function named `<prefix>version`, whose name the constant has.
 - Declare a parameter that takes an enum's value as that enum in the C ABI, where it is a `uint32_t` today,
   as the gate of `rfq_operation_gate` is: the layers then take the enum and not a number.
+- Take the handles of one call in one order, in every layer. A call takes its turn with each handle in
+  the order of its parameters, so two threads that pass the same two handles in opposite orders wait for
+  each other without end.
 - Generate the low layer of C++, R, Dart, Swift and Ruby, whose toolchains the image has.
 - Feed the generator the C ABI of alqontrol and of `rfqontrol-tuner`, each from its own repository.
 

@@ -195,7 +195,9 @@ Every language keeps the same rules:
   as long as each other, or empty. A function with several results returns them in one record.
 - **A handle** is an object that frees itself in the language's own way when nobody holds it, and
   can be closed early. Closing twice is safe, and using a closed one is the language's error, not a
-  crash. A handle in use by a call is not freed under it.
+  crash. A handle in use by a call is not freed under it, and is used by one call at a time: the
+  library changes some through a pointer it takes for the only one. A call on another thread
+  waits its turn; in JavaScript, where the one thread must not wait, it is refused.
 - **A failure** is the language's exception, with the message, the status as its kind, and the
   line, column and detail if the ABI has them. They are read on the thread that made the call,
   right after it, since the library keeps them by thread.

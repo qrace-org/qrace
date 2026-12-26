@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 /// <summary>A failure the library reported.</summary>
 public sealed class __PREFIX__Exception : Exception
@@ -34,7 +35,8 @@ public sealed class __PREFIX__Exception : Exception
 
 /// <summary>
 /// Something the library keeps for its caller. It is freed when it is disposed of, or when
-/// the garbage collector finds it unused.
+/// the garbage collector finds it unused. One call uses it at a time: a call on another
+/// thread waits its turn.
 /// </summary>
 public abstract class __PREFIX__Handle : SafeHandle
 {
@@ -55,19 +57,40 @@ public abstract class __PREFIX__Handle : SafeHandle
     }
 
     private protected abstract void Free(nint pointer);
+
+    /// <summary>Entered by the thread whose call is using the handle, which the library lets one do.</summary>
+    internal object Turn { get; } = new();
 }
 
-/// <summary>Keeps a handle from being freed while a call uses its pointer.</summary>
+/// <summary>
+/// The turn of one call to use a handle: no other thread uses it, and it is not freed, until
+/// this is disposed of.
+/// </summary>
 internal ref struct HandleUse
 {
-    private readonly SafeHandle? handle;
+    private readonly __PREFIX__Handle? handle;
     private bool isHeld;
+    private bool isEntered;
 
-    internal HandleUse(SafeHandle? handle)
+    internal HandleUse(__PREFIX__Handle? handle)
     {
         this.handle = handle;
         isHeld = false;
-        handle?.DangerousAddRef(ref isHeld);
+        isEntered = false;
+        if (handle is null)
+        {
+            return;
+        }
+        Monitor.Enter(handle.Turn, ref isEntered);
+        try
+        {
+            handle.DangerousAddRef(ref isHeld);
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     internal readonly nint Pointer => handle is null ? 0 : handle.DangerousGetHandle();
@@ -78,6 +101,11 @@ internal ref struct HandleUse
         {
             handle!.DangerousRelease();
             isHeld = false;
+        }
+        if (isEntered)
+        {
+            Monitor.Exit(handle!.Turn);
+            isEntered = false;
         }
     }
 }

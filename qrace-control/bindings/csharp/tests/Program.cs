@@ -40,6 +40,7 @@ internal static class Program
             ("an error is read on the thread that failed", AnErrorIsReadOnItsThread),
             ("a handle is used, closed early, and refused after", AHandleIsClosedEarly),
             ("a handle nobody closes is freed by the collector", AHandleIsFreedByTheCollector),
+            ("a call waits for a handle another thread is using", ACallWaitsForAHandleInUse),
             ("a value no enum has is refused", AValueNoEnumHasIsRefused),
             ("structs cross both ways with their arrays", StructsCrossBothWays),
             ("a struct is passed by value", AStructIsPassedByValue),
@@ -124,6 +125,28 @@ internal static class Program
         }
         GC.Collect();
         GC.WaitForPendingFinalizers();
+    }
+
+    private static void ACallWaitsForAHandleInUse()
+    {
+        var program = "qubit q;\n" + string.Concat(Enumerable.Repeat("x q;\n", 1_000_000));
+        using var options = RfqApi.ConversionOptionsNew();
+        var isInspected = false;
+        var inspecting = new Thread(() =>
+        {
+            RfqApi.QasmInspect(program, options);
+            Volatile.Write(ref isInspected, true);
+        });
+
+        inspecting.Start();
+        Thread.Sleep(50);
+        RfqApi.ConversionOptionsAddInclude(options, "gates.inc", "gate h q { }");
+        // The other thread says that it is done a moment after it lets go of the options.
+        inspecting.Join(50);
+        var wasInspected = Volatile.Read(ref isInspected);
+        inspecting.Join();
+
+        Assert(wasInspected, "the options were changed while a call was reading them");
     }
 
     private static void AValueNoEnumHasIsRefused()
