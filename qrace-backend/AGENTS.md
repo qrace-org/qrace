@@ -7,8 +7,10 @@ Instructions for coding agents working in this repository.
   changelog). They hold for agents as for people.
 - Read [docs/design.md](./docs/design.md) for how the parts fit together, and the [docs](./docs) for
   the part you change.
-- Write for a reader who knows Python, as CONTRIBUTING's Readable code says: layers a reader can
-  stop at, plain constructs, and a comment wherever a lifetime, `Arc` or `Mutex` does the work.
+- Write code that is its own tutorial for a reader who knows Python, as CONTRIBUTING's Readable
+  code says: a function does one thing and its name says which, a larger step is a few of them
+  put together, and a short comment only where Rust has what Python does not, such as a
+  lifetime, a trait, `Arc`/`Mutex` or `unsafe`.
 - Keep the backend's outside behaviour: its REST API, its events to MSS, its settings and
   files. A change to any of them is a changelog entry, under **Changed**.
 - Run `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`
