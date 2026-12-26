@@ -580,7 +580,6 @@ pub(crate) unsafe fn get<'a, H>(handle: *const H, name: &str) -> Result<&'a H> {
 ///
 /// `handle` must be null or a live handle, and `json` null or point to memory a pointer can be
 /// written to.
-// `H` is the handle's type and `T` any type that can be written as JSON.
 unsafe fn to_json<H, T: Serialize>(
     handle: *const H,
     name: &str,

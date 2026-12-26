@@ -211,7 +211,7 @@ fn get_gate_operation(
     device_overrides: &DeviceOverrides,
 ) -> Result<GateOperation> {
     use RfqGate::*;
-    // Each closure (Python's `lambda`) gives the qubits as one kind of gate takes them.
+    // Each closure gives the qubits as one kind of gate takes them.
     let one = || get_qubit_gate(gate, qubits, device_overrides);
     let two = || get_two_qubit_gate(gate, qubits, device_overrides);
     let many = || QubitsGate {

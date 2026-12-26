@@ -453,7 +453,7 @@ fn is_shape_of(dimensions: &[usize], count: usize) -> bool {
     }
     let mut product = 1_usize;
     for &length in dimensions {
-        // `checked_mul` gives `None` where the product is too large for a `usize`.
+        // A product too large for a `usize` is not `count` either.
         let Some(larger) = product.checked_mul(length) else {
             return false;
         };

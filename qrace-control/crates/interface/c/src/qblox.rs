@@ -603,7 +603,6 @@ fn get_parameter(parameter: u32, index: u32) -> Result<ModuleParameter> {
         Parameter::LoFrequency,
         Parameter::LoEnabled,
     ];
-    // `checked_sub` gives `None` for 0, which would be below the first.
     let found = match parameter.checked_sub(1) {
         Some(position) => parameters.get(position as usize),
         None => None,
