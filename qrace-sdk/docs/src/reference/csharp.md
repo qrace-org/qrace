@@ -231,8 +231,9 @@ catch (AlqontrolException error)
 `ErrorKind.InvalidInput`, `ErrorKind.Unsupported` or `ErrorKind.InternalError`, a fault of alqontrol's own.
 
 An argument that is a mistake in the program that calls is .NET's own exception, with the name of the argument: an
-`ArgumentNullException` for a null, and an `ArgumentOutOfRangeException` for a qubit or a number of shots below 0. What
-is used after it is disposed of is an `ObjectDisposedException`.
+`ArgumentNullException` for a null, an `ArgumentOutOfRangeException` for a qubit or a number of shots below 0, and an
+`ArgumentException` for a text with a zero character in it, or for a bit that `Counts.FromShots` is given a null for.
+What is used after it is disposed of is an `ObjectDisposedException`.
 
 ## Memory
 
