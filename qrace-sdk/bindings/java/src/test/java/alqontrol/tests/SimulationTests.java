@@ -1,0 +1,212 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+package alqontrol.tests;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import alqontrol.AlqontrolException;
+import alqontrol.Complex;
+import alqontrol.Counts;
+import alqontrol.ErrorKind;
+import alqontrol.NoiseModel;
+import alqontrol.PauliTerm;
+import alqontrol.QuantumCircuit;
+import alqontrol.SimulationOptions;
+import alqontrol.SimulationResult;
+import alqontrol.Simulator;
+import alqontrol.SparsePauliOp;
+import alqontrol.Statevector;
+import alqontrol.tests.utils.Circuits;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+/** Simulations, states and observables. */
+class SimulationTests {
+    private static final SimulationOptions LONG_RUN = new SimulationOptions()
+        .withShots(5_000_000)
+        .withSeed(1)
+        .withNoise(new NoiseModel().withBitFlip(0.01));
+
+    @Test
+    void a_bell_pair_is_measured_alike_and_a_seed_gives_the_same_counts_again() {
+        try (QuantumCircuit circuit = Circuits.newBellPair()) {
+            SimulationOptions options = new SimulationOptions().withShots(1000);
+
+            SimulationResult result = Simulator.simulate(circuit, options);
+            SimulationResult again = Simulator.simulate(circuit, options.withSeed(result.seed()));
+
+            Map<String, Long> counts = result.getCounts();
+            assertEquals(Set.of("00", "11"), counts.keySet());
+            assertEquals(1000, counts.get("00") + counts.get("11"));
+            assertEquals(1000, result.shots());
+            assertEquals(counts, again.getCounts());
+        }
+    }
+
+    @Test
+    void a_simulation_without_options_has_1024_shots() {
+        try (QuantumCircuit circuit = Circuits.newBellPair()) {
+            assertEquals(1024, Simulator.simulate(circuit).shots());
+        }
+    }
+
+    @Test
+    void any_seed_there_is_can_be_given() {
+        try (QuantumCircuit circuit = Circuits.newBellPair()) {
+            SimulationOptions options = new SimulationOptions().withShots(10).withSeed(-1);
+
+            assertEquals(-1, Simulator.simulate(circuit, options).seed());
+        }
+    }
+
+    @Test
+    void noise_is_in_what_is_counted() {
+        try (QuantumCircuit circuit = new QuantumCircuit(1, 1)) {
+            circuit.measure(0, 0);
+            NoiseModel noise = new NoiseModel().withReadout0As1(1);
+
+            SimulationResult result =
+                Simulator.simulate(circuit, new SimulationOptions().withShots(100).withNoise(noise));
+
+            assertEquals(Map.of("1", 100L), result.getCounts());
+        }
+    }
+
+    @Test
+    void what_a_simulation_refuses_is_an_exception_that_says_why() {
+        SimulationOptions options = new SimulationOptions();
+
+        assertRefused(options.withShots(0), ErrorKind.INVALID_INPUT, "needs 1 shot or more");
+        assertRefused(
+            options.withNoise(new NoiseModel().withBitFlip(2)),
+            ErrorKind.INVALID_INPUT,
+            "from 0 to 1, and not 2");
+        assertRefused(options.withMaxQubits(1), ErrorKind.UNSUPPORTED, "qubits");
+    }
+
+    @Test
+    void another_thread_can_use_a_circuit_while_it_is_simulated() throws InterruptedException {
+        try (QuantumCircuit circuit = Circuits.newBellPair()) {
+            CompletableFuture<SimulationResult> simulation =
+                CompletableFuture.supplyAsync(() -> Simulator.simulate(circuit, LONG_RUN));
+            // By then the simulation has most likely begun, and it is far from its end.
+            Thread.sleep(50);
+
+            assertEquals(4, circuit.size());
+
+            assertFalse(simulation.isDone(), "the circuit could be used only once it was simulated");
+            assertEquals(5_000_000, simulation.join().shots());
+        }
+    }
+
+    @Test
+    void a_state_gives_its_amplitudes_and_probabilities() {
+        try (QuantumCircuit circuit = new QuantumCircuit(2)) {
+            circuit.x(0);
+            Complex zero = new Complex(0, 0);
+            Complex one = new Complex(1, 0);
+
+            try (Statevector state = Simulator.getStatevector(circuit)) {
+                assertEquals(2, state.numQubits());
+                assertEquals(List.of(zero, one, zero, zero), state.amplitudes());
+                assertEquals(one, state.amplitude(1));
+                assertArrayEquals(new double[] {0, 1, 0, 0}, state.probabilities());
+                assertEquals(Map.of("01", 1.0), state.probabilitiesDict());
+                AlqontrolException refusal =
+                    assertThrows(AlqontrolException.class, () -> state.amplitude(4));
+                assertContains("there is no amplitude 4: the state has 4", refusal.getMessage());
+            }
+        }
+    }
+
+    @Test
+    void a_state_of_no_qubits_has_one_value() {
+        try (QuantumCircuit circuit = new QuantumCircuit(); Statevector state = Simulator.getStatevector(circuit)) {
+            assertEquals(Map.of("0", 1.0), state.probabilitiesDict());
+        }
+    }
+
+    @Test
+    void a_state_of_many_qubits_gives_what_fits_in_memory_and_refuses_the_rest() {
+        try (QuantumCircuit circuit = new QuantumCircuit(21)) {
+            circuit.x(20);
+
+            try (Statevector state = Simulator.getStatevector(circuit)) {
+                double[] probabilities = state.probabilities();
+                assertEquals(1 << 21, probabilities.length);
+                assertEquals(1, probabilities[1 << 20]);
+                assertEquals(new Complex(1, 0), state.amplitude(1 << 20));
+                for (Executable refused : List.<Executable>of(state::amplitudes, state::probabilitiesDict)) {
+                    AlqontrolException refusal = assertThrows(AlqontrolException.class, refused);
+                    assertEquals(ErrorKind.UNSUPPORTED, refusal.getKind());
+                    assertContains(
+                        "for 20 qubits at most, and the state has 21: use probabilities()",
+                        refusal.getMessage());
+                }
+            }
+        }
+    }
+
+    @Test
+    void a_state_that_is_closed_is_refused() {
+        try (QuantumCircuit circuit = new QuantumCircuit(1)) {
+            Statevector state = Simulator.getStatevector(circuit);
+            state.close();
+            state.close();
+
+            assertThrows(IllegalStateException.class, state::probabilities);
+        }
+    }
+
+    @Test
+    void an_observable_is_asked_of_a_state_and_of_counts() {
+        List<PauliTerm> terms = List.of(new PauliTerm("ZZ", 1), new PauliTerm("XX", 0.5));
+        Map<String, Long> measured = Map.of("00", 60L, "01", 10L, "11", 30L);
+        try (QuantumCircuit circuit = new QuantumCircuit(2);
+            SparsePauliOp observable = SparsePauliOp.fromList(terms);
+            SparsePauliOp parity = SparsePauliOp.fromList(List.of(new PauliTerm("ZZ", 1)))) {
+            circuit.h(0);
+            circuit.cx(0, 1);
+
+            try (Statevector state = Simulator.getStatevector(circuit)) {
+                assertEquals(1.5, state.expectationValue(observable), 1e-12);
+            }
+            assertEquals(2, observable.numQubits());
+            assertEquals(terms, observable.toList());
+            assertEquals(0.8, Counts.getExpectationValue(measured, parity), 1e-12);
+        }
+    }
+
+    private static void assertRefused(SimulationOptions options, ErrorKind kind, String message) {
+        try (QuantumCircuit circuit = Circuits.newBellPair()) {
+            // A circuit of Clifford gates alone may have any number of qubits.
+            circuit.t(0);
+            AlqontrolException refusal =
+                assertThrows(AlqontrolException.class, () -> Simulator.simulate(circuit, options));
+            assertEquals(kind, refusal.getKind());
+            assertContains(message, refusal.getMessage());
+        }
+    }
+
+    private static void assertContains(String expected, String text) {
+        assertTrue(text.contains(expected), () -> "'" + expected + "' is not in: " + text);
+    }
+}
