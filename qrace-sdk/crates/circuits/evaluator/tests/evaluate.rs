@@ -978,3 +978,72 @@ fn what_an_if_on_a_measurement_cannot_do_is_unsupported() {
         assert_eq!(refusal.message, message, "{program}");
     }
 }
+
+#[test]
+fn the_target_of_a_switch_is_worked_out_once() {
+    let start = "def f(qubit a) -> int { x a; return 3; } qubit q;";
+    for (cases, expected) in [
+        ("default { }", "x 0"),
+        ("case 1 { } case 2 { }", "x 0"),
+        ("case 1 { } case 3 { y q; }", "x 0|y 0"),
+    ] {
+        let instructions = run(&format!("{start} switch (f(q)) {{ {cases} }}"));
+
+        assert_eq!(instructions.join("|"), expected, "{cases}");
+    }
+    let error = get_error_of("switch (nothing) { default { } }");
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+}
+
+#[test]
+fn a_switch_on_what_is_measured_has_a_branch_for_each_case_that_is_reached() {
+    let start = "qubit[2] q; bit c; bit[2] d; c = measure q[0]; d = measure q;";
+    let cases = [
+        (
+            "switch (c) { case 0 { x q[0]; } case 7 { z q[0]; } case 1 { y q[0]; } }",
+            "if [0] is 0 { x 0 } else { y 0 }",
+        ),
+        (
+            "switch (d) { case 9 { x q[0]; } default { z q[0]; } }",
+            "z 0",
+        ),
+        (
+            "switch (d) { case 1 { x q[0]; } case 1, 2 { y q[0]; } }",
+            "if [1, 2] is 1 { x 0 } else { if [1, 2] is 1, 2 { y 0 } else {  } }",
+        ),
+    ];
+
+    for (program, expected) in cases {
+        let instructions = run(&format!("{start} {program}"));
+
+        assert_eq!(instructions[3..].join("|"), expected, "{program}");
+    }
+}
+
+#[test]
+fn a_switch_of_many_cases_does_not_fill_the_stack() {
+    let mut cases = String::new();
+    for number in 0..20_000 {
+        cases.push_str(&format!("case {number} {{ x q[0]; }} "));
+    }
+
+    let known = run(&format!(
+        "qubit q0; qubit[1] q; switch (19999) {{ {cases} }}"
+    ));
+    let measured = get_error_of(&format!(
+        "qubit[10] q; bit[10] c; c = measure q; switch (c) {{ {cases} }}"
+    ));
+
+    assert_eq!(known, ["x 1"]);
+    assert_eq!(measured.kind, ErrorKind::Unsupported);
+    assert!(
+        measured.message.contains("more than 20"),
+        "{}",
+        measured.message
+    );
+}
+
+fn get_error_of(text: &str) -> rfqontrol_error::Error {
+    let program = rfqontrol_qasm::parse(text).expect("a program that parses");
+    evaluate(&program).expect_err("a program that is refused")
+}

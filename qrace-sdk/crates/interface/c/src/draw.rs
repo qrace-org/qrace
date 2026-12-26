@@ -71,7 +71,8 @@ pub unsafe extern "C" fn alq_draw_options_set_fold(
 /// a register of bits. Each line ends with a line break.
 ///
 /// `options` is null, or how to draw it. On success `*drawing` is text to free with
-/// `alq_free_string`; on failure it is null.
+/// `alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is
+/// `ALQ_UNSUPPORTED`.
 ///
 /// # Safety
 ///

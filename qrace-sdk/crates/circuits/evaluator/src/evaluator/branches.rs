@@ -25,17 +25,39 @@ use crate::scopes::Scopes;
 /// The most measured bits an `if` may read: it is worked out for each value they can have.
 const MAX_CONDITION_CLBITS: usize = 10;
 
-/// What an `if`, or a case of a `switch`, asks.
+/// How many forks may be open, one inside a side of the other. The parser reads what is nested 64
+/// deep: an `if` takes 2 of these, and a condition on 10 bits up to 20.
+const MAX_FORK_DEPTH: usize = 20;
+
+/// What an `if` or a `switch` asks. The answer is a whole number.
 pub(super) enum Question<'program> {
+    /// Whether a condition holds: 1 if it does, and 0 if not.
     IsTrue(&'program Expression),
-    /// Whether the first has the value of any of the others.
-    IsAnyOf(&'program Expression, &'program [Expression]),
+    WhichNumber(&'program Expression),
 }
 
 pub(super) enum Answer {
-    Known(bool),
+    Known(i64),
     /// It depends on bits that are measured as the program runs.
-    Measured(Condition),
+    Measured(MeasuredAnswer),
+}
+
+/// The answer for each value the bits it depends on can have.
+pub(super) struct MeasuredAnswer {
+    clbits: Vec<usize>,
+    /// At place `n`, the answer where the bits make the number `n`, the first the lowest.
+    pub numbers: Vec<i64>,
+}
+
+impl MeasuredAnswer {
+    /// The condition that the answer is one of some numbers.
+    pub fn is_any_of(&self, wanted: &[i64]) -> Condition {
+        let holds = self.numbers.iter().map(|number| wanted.contains(number));
+        Condition {
+            clbits: self.clbits.clone(),
+            holds: holds.collect(),
+        }
+    }
 }
 
 /// A place where a program goes one of two ways, and all that is known there.
@@ -56,7 +78,7 @@ impl Evaluator<'_> {
     pub(super) fn answer(&mut self, question: &Question) -> Result<Answer> {
         let count_before = self.instruction_count;
         let error = match self.ask(question) {
-            Ok(is_so) => return Ok(Answer::Known(is_so)),
+            Ok(number) => return Ok(Answer::Known(number)),
             Err(error) => error,
         };
         let Some(clbit) = self.unknown_clbit.take() else {
@@ -65,27 +87,35 @@ impl Evaluator<'_> {
         if !self.is_branching {
             return Err(error);
         }
-        let condition = self.work_out_condition(question, clbit)?;
+        let measured = self.work_out_answer(question, clbit)?;
         if self.instruction_count != count_before {
             let message = "a condition on what is measured does something to the circuit";
             return Err(get_unsupported(question.get_span(), message));
         }
         // It may be the same whatever is measured, as `c || !c` is.
-        let holds_first = condition.holds[0];
-        if condition.holds.iter().all(|holds| *holds == holds_first) {
-            return Ok(Answer::Known(holds_first));
+        let first = measured.numbers[0];
+        if measured.numbers.iter().all(|number| *number == first) {
+            return Ok(Answer::Known(first));
         }
-        Ok(Answer::Measured(condition))
+        Ok(Answer::Measured(measured))
     }
 
-    pub(super) fn start_fork(&mut self, span: Span) -> Fork {
-        Fork {
+    pub(super) fn start_fork(&mut self, span: Span) -> Result<Fork> {
+        if self.fork_depth == MAX_FORK_DEPTH {
+            let message = format!(
+                "an 'if' or a 'switch' on what is measured has more than {MAX_FORK_DEPTH} ways \
+                 one inside the other"
+            );
+            return Err(get_unsupported(span, message));
+        }
+        self.fork_depth += 1;
+        Ok(Fork {
             span,
             // `take` gives what is there and leaves an empty list for the first side.
             instructions: mem::take(&mut self.instructions),
             scopes: self.scopes.clone(),
             clbits: self.clbits.clone(),
-        }
+        })
     }
 
     /// Ends one side of a fork, and goes back to where the fork is for the other.
@@ -114,6 +144,7 @@ impl Evaluator<'_> {
         if_side: Side,
         else_side: Side,
     ) -> Result<Flow> {
+        self.fork_depth -= 1;
         self.instructions = fork.instructions;
         for (clbit, value) in self.clbits.iter_mut().enumerate() {
             let (after_if, after_else) = (if_side.clbits[clbit], else_side.clbits[clbit]);
@@ -134,31 +165,27 @@ impl Evaluator<'_> {
         Ok(Flow::Next)
     }
 
-    fn ask(&mut self, question: &Question) -> Result<bool> {
+    fn ask(&mut self, question: &Question) -> Result<i64> {
         match question {
-            Question::IsTrue(condition) => self.is_true(condition),
-            Question::IsAnyOf(target, values) => {
-                let wanted = self.get_integer(target)?;
-                for value in *values {
-                    if self.get_integer(value)? == wanted {
-                        return Ok(true);
-                    }
-                }
-                Ok(false)
-            }
+            Question::IsTrue(condition) => Ok(i64::from(self.is_true(condition)?)),
+            Question::WhichNumber(expression) => self.get_integer(expression),
         }
     }
 
     /// Asks a question for each value the measured bits it reads can have. One of them is
     /// given: the others are found as they are read.
-    fn work_out_condition(&mut self, question: &Question, first_clbit: usize) -> Result<Condition> {
+    fn work_out_answer(
+        &mut self,
+        question: &Question,
+        first_clbit: usize,
+    ) -> Result<MeasuredAnswer> {
         let clbits_before = self.clbits.clone();
         let mut clbits = vec![first_clbit];
         loop {
             let answers = self.ask_for_each_value(question, &clbits);
             self.clbits.clone_from(&clbits_before);
             match (answers, self.unknown_clbit.take()) {
-                (Ok(holds), _) => return Ok(Condition { clbits, holds }),
+                (Ok(numbers), _) => return Ok(MeasuredAnswer { clbits, numbers }),
                 (Err(_), Some(clbit)) if clbits.len() < MAX_CONDITION_CLBITS => clbits.push(clbit),
                 (Err(_), Some(_)) => {
                     let message = format!(
@@ -171,23 +198,23 @@ impl Evaluator<'_> {
         }
     }
 
-    fn ask_for_each_value(&mut self, question: &Question, clbits: &[usize]) -> Result<Vec<bool>> {
+    fn ask_for_each_value(&mut self, question: &Question, clbits: &[usize]) -> Result<Vec<i64>> {
         let value_count = 1 << clbits.len();
-        let mut holds = Vec::with_capacity(value_count);
+        let mut numbers = Vec::with_capacity(value_count);
         for number in 0..value_count {
             for (place, clbit) in clbits.iter().enumerate() {
                 self.clbits[*clbit] = Some(number >> place & 1 == 1);
             }
-            holds.push(self.ask(question)?);
+            numbers.push(self.ask(question)?);
         }
-        Ok(holds)
+        Ok(numbers)
     }
 }
 
 impl Question<'_> {
     fn get_span(&self) -> Span {
         match self {
-            Question::IsTrue(expression) | Question::IsAnyOf(expression, _) => expression.span,
+            Question::IsTrue(expression) | Question::WhichNumber(expression) => expression.span,
         }
     }
 }

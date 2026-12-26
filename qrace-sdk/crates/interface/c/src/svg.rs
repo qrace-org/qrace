@@ -123,7 +123,8 @@ pub unsafe extern "C" fn alq_svg_options_set_theme(
 /// other file, with in each column what `alq_draw` has in it.
 ///
 /// `options` is null, or how to draw it. On success `*svg` is text to free with
-/// `alq_free_string`; on failure it is null.
+/// `alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is
+/// `ALQ_UNSUPPORTED`.
 ///
 /// # Safety
 ///

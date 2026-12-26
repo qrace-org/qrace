@@ -116,7 +116,8 @@ An `if` or a `switch` on bits that were measured, as `if (c) { x q; }`, comes to
 - Its `condition` has the bits it reads, `clbits`, and whether it holds for each value they can have, `holds`:
   `c == 2` on two bits is `[false, false, true, false]`. It reads 10 measured bits at most.
 - Its `if_block` and `else_block` are the instructions of its sides, which may have branches of their own.
-- A `switch` is a branch for each case, each in the `else_block` of the one before.
+- A `switch` is a branch for each case that a measured value leads to, each in the `else_block` of the one before.
+- At most 20 branches are one inside the other, so that the circuit written out can be read back.
 - One that holds whatever is measured is no branch: the instructions of that side are done.
 - A bit that the two sides leave different is not known after them, and a later `if` on it is a branch too.
 

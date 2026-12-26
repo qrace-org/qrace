@@ -62,6 +62,9 @@ the counts are read as those of the first circuit are.
 An `if` on [what is measured](evaluation.md#what-depends-on-a-measurement) is fitted on both its sides. Each side
 swaps its qubits back at its end, so that what comes after finds them in one place, whichever side was done.
 
+rfqontrol refuses to measure a qubit again after an `if` that read its first result and did nothing to it. A
+`barrier q;` before the second measurement makes it wait for the `if`.
+
 ## Options
 
 `optimization_level` says how much is done to make the circuit short. It is 2 unless told otherwise.
@@ -89,9 +92,9 @@ A `barrier` keeps the gates before it apart from those after it, at every level.
 - `InvalidInput`: more qubits than the target has, a target with a qubit twice, a layout with a qubit twice or
   one the target lacks, and qubits that meet in the circuit and cannot be joined on the target. On a target of
   many separate groups that the circuit all but fills, the search for room can give up before it finds it.
-- `Unsupported`: a `while`, an angle or an index that depends on a measurement; `cal` and `defcal`, whose gates are the pulses they give
-  them; a gate with more than 64 controls; more than 10,000,000 gates; a target with a qubit numbered above
-  2047; and gates of a target that do not make every gate.
+- `Unsupported`: a `while`, an angle or an index that depends on a measurement; `cal` and `defcal`, whose gates
+  are the pulses they give them; a gate with more than 64 controls; more than 10,000,000 gates; a target with a
+  qubit numbered above 2047; and gates of a target that do not make every gate.
 
 Every parameter needs a value first.
 

@@ -144,6 +144,8 @@ struct Evaluator<'device> {
     is_branching: bool,
     /// The bit that was read last with only a run to give it a value.
     unknown_clbit: Option<usize>,
+    /// How many forks are open, one inside a side of the other.
+    fork_depth: usize,
     /// The gates the program defines, by name. `Rc` is a shared pointer: a copy of it is a
     /// second pointer to the same definition, and not a copy of the gate's body.
     definitions: BTreeMap<String, Rc<Definition>>,
@@ -231,6 +233,7 @@ impl<'device> Evaluator<'device> {
             is_run_needed: false,
             is_branching: false,
             unknown_clbit: None,
+            fork_depth: 0,
             definitions: BTreeMap::new(),
             subroutines: BTreeMap::new(),
             calibrated: BTreeSet::new(),

@@ -18,7 +18,8 @@ use rfqontrol_qasm::ast::{
 };
 
 use crate::errors::{get_invalid, get_unsupported};
-use crate::evaluator::branches::{Answer, Question};
+use crate::evaluation::Condition;
+use crate::evaluator::branches::{Answer, MeasuredAnswer, Question};
 use crate::evaluator::expressions::Range;
 use crate::evaluator::{Evaluator, Flow, refuse};
 use crate::scopes::Binding;
@@ -28,6 +29,13 @@ use crate::values::{self, Value, ValueType};
 enum LoopValues {
     Range(Range),
     Listed(Vec<Value>),
+}
+
+/// A case of a `switch` on what is measured. `'program` is a lifetime: the block is part of the
+/// program, and is there as long as it is.
+struct ReachedCase<'program> {
+    condition: Condition,
+    block: &'program [Statement],
 }
 
 impl LoopValues {
@@ -62,15 +70,15 @@ impl Evaluator<'_> {
         else_block: &[Statement],
     ) -> Result<Flow> {
         match self.answer(&Question::IsTrue(condition))? {
-            Answer::Known(true) => self.run_block(if_block),
-            Answer::Known(false) => self.run_block(else_block),
+            Answer::Known(0) => self.run_block(else_block),
+            Answer::Known(_) => self.run_block(if_block),
             Answer::Measured(measured) => {
-                let fork = self.start_fork(condition.span);
+                let fork = self.start_fork(condition.span)?;
                 let flow = self.run_block(if_block)?;
                 let if_side = self.end_side(&fork, flow)?;
                 let flow = self.run_block(else_block)?;
                 let else_side = self.end_side(&fork, flow)?;
-                self.join(fork, measured, if_side, else_side)
+                self.join(fork, measured.is_any_of(&[1]), if_side, else_side)
             }
         }
     }
@@ -83,24 +91,73 @@ impl Evaluator<'_> {
         cases: &[(Vec<Expression>, CompoundStatement)],
         default: Option<&CompoundStatement>,
     ) -> Result<Flow> {
-        let Some(((values, block), other_cases)) = cases.split_first() else {
-            return match default {
-                Some(block) => self.run_block(&block.statements),
-                None => Ok(Flow::Next),
-            };
-        };
-        match self.answer(&Question::IsAnyOf(target, values))? {
-            Answer::Known(true) => self.run_block(&block.statements),
-            Answer::Known(false) => self.run_switch(target, other_cases, default),
+        let default = default.map_or(&[][..], |block| &block.statements);
+        let number = match self.answer(&Question::WhichNumber(target))? {
+            Answer::Known(number) => number,
             Answer::Measured(measured) => {
-                let fork = self.start_fork(target.span);
-                let flow = self.run_block(&block.statements)?;
-                let if_side = self.end_side(&fork, flow)?;
-                let flow = self.run_switch(target, other_cases, default)?;
-                let else_side = self.end_side(&fork, flow)?;
-                self.join(fork, measured, if_side, else_side)
+                let (reached, otherwise) = self.find_reached_cases(&measured, cases, default)?;
+                return self.run_measured_cases(target.span, &reached, otherwise);
+            }
+        };
+        for (values, block) in cases {
+            if self.get_integers(values)?.contains(&number) {
+                return self.run_block(&block.statements);
             }
         }
+        self.run_block(default)
+    }
+
+    /// The cases of a `switch` that some measured value leads to, each with the condition for
+    /// it, and the block for every other value.
+    fn find_reached_cases<'program>(
+        &mut self,
+        measured: &MeasuredAnswer,
+        cases: &'program [(Vec<Expression>, CompoundStatement)],
+        default: &'program [Statement],
+    ) -> Result<(Vec<ReachedCase<'program>>, &'program [Statement])> {
+        let mut reached = Vec::new();
+        let mut left = measured.numbers.clone();
+        for (values, block) in cases {
+            let wanted = self.get_integers(values)?;
+            let count_before = left.len();
+            left.retain(|number| !wanted.contains(number));
+            if left.is_empty() {
+                return Ok((reached, &block.statements));
+            }
+            if left.len() < count_before {
+                reached.push(ReachedCase {
+                    condition: measured.is_any_of(&wanted),
+                    block: &block.statements,
+                });
+            }
+        }
+        Ok((reached, default))
+    }
+
+    /// Runs the first case as one side of a fork, and the cases after it as the other.
+    fn run_measured_cases(
+        &mut self,
+        span: Span,
+        cases: &[ReachedCase],
+        otherwise: &[Statement],
+    ) -> Result<Flow> {
+        let Some((case, other_cases)) = cases.split_first() else {
+            return self.run_block(otherwise);
+        };
+        let fork = self.start_fork(span)?;
+        let flow = self.run_block(case.block)?;
+        let if_side = self.end_side(&fork, flow)?;
+        let flow = self.run_measured_cases(span, other_cases, otherwise)?;
+        let else_side = self.end_side(&fork, flow)?;
+        self.join(fork, case.condition.clone(), if_side, else_side)
+    }
+
+    fn get_integers(&mut self, expressions: &[Expression]) -> Result<Vec<i64>> {
+        let mut numbers = Vec::with_capacity(expressions.len());
+        for expression in expressions {
+            numbers.push(self.get_integer(expression)?);
+        }
+        Ok(numbers)
     }
 
     pub(super) fn run_while(

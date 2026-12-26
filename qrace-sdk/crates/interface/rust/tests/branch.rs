@@ -10,6 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+use alqontrol::evaluator::{Branch, Condition, Evaluation, Instruction, Register};
 use alqontrol::{
     Counts, DrawOptions, ErrorKind, QuantumCircuit, SimulationOptions, draw, get_statevector,
     simulate,
@@ -125,4 +126,92 @@ fn a_circuit_that_branches_has_no_one_state_and_is_not_undone_or_drawn() {
         refusal.message,
         "a circuit whose gates depend on what it measures is not drawn yet"
     );
+}
+
+#[test]
+fn a_condition_of_any_bits_nested_as_deep_as_it_may_be_is_read_back() {
+    for step in [1, 7, 331] {
+        // A mix of 0 and 1 with no pattern, in which each step gives another.
+        let holds: Vec<bool> = (0..1024_usize)
+            .map(|number| (number * number * step + number * 5) % 1009 % 2 == 1)
+            .collect();
+        let mut block = vec![get_flip()];
+        for _ in 0..20 {
+            block = vec![get_branch(holds.clone(), block)];
+        }
+
+        let written = QuantumCircuit::from_evaluation(&measure_then(block)).unwrap();
+        let evaluation = read(&written.to_qasm()).evaluate().unwrap();
+
+        let Some(Instruction::Branch(branch)) = evaluation.instructions.last() else {
+            panic!("no branch: {:?}", evaluation.instructions.last());
+        };
+        for (number, does_hold) in holds.iter().enumerate() {
+            assert_eq!(is_held(&branch.condition, number), *does_hold, "{number}");
+        }
+    }
+}
+
+#[test]
+fn a_condition_on_many_bits_is_written_short() {
+    let start = "qubit[8] q; bit[8] c; h q; c = measure q;";
+    let parity = "(c[0] ^ c[1] ^ c[2] ^ c[3] ^ c[4] ^ c[5] ^ c[6] ^ c[7])";
+    for condition in ["c < 100", "c >= 37", parity] {
+        let circuit = read(&format!(
+            "{start} if ({condition}) {{ x q[0]; }} c = measure q;"
+        ));
+
+        let written = QuantumCircuit::from_evaluation(&circuit.evaluate().unwrap()).unwrap();
+
+        let program = written.to_qasm();
+        assert!(program.len() < 1000, "{condition}: {program}");
+        assert_eq!(count(&read(&program)), count(&circuit), "{condition}");
+    }
+}
+
+/// A circuit of 10 qubits, all measured, and then some instructions.
+fn measure_then(block: Vec<Instruction>) -> Evaluation {
+    let register = |name: &str| Register {
+        name: name.to_owned(),
+        size: 10,
+        is_indexed: true,
+    };
+    let mut instructions = Vec::new();
+    for number in 0..10 {
+        instructions.push(Instruction::Measure {
+            qubit: number,
+            clbit: Some(number),
+        });
+    }
+    instructions.extend(block);
+    Evaluation {
+        qregs: vec![register("q")],
+        cregs: vec![register("c")],
+        instructions,
+    }
+}
+
+fn get_branch(holds: Vec<bool>, if_block: Vec<Instruction>) -> Instruction {
+    Instruction::Branch(Branch {
+        condition: Condition {
+            clbits: (0..10).collect(),
+            holds,
+        },
+        if_block,
+        else_block: Vec::new(),
+    })
+}
+
+/// Whether a condition holds where bit `n` is digit `n` of a number, the lowest digit first.
+fn is_held(condition: &Condition, number: usize) -> bool {
+    let mut place = 0;
+    for (index, clbit) in condition.clbits.iter().enumerate() {
+        place += (number >> clbit & 1) << index;
+    }
+    condition.holds[place]
+}
+
+fn get_flip() -> Instruction {
+    let circuit = read("qubit q; x q;");
+    circuit.evaluate().unwrap().instructions.remove(0)
 }

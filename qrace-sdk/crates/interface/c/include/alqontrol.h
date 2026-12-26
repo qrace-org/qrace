@@ -316,7 +316,7 @@ AlqStatus alq_quantum_circuit_compose(const struct AlqQuantumCircuit *circuit,
                                       struct AlqQuantumCircuit **composed);
 
 // Makes the circuit that undoes another: the inverse of each gate, the last first. A circuit that
-// measures, resets or sets a bit is ALQ_INVALID_INPUT.
+// measures, resets, sets a bit or has an if on what it measures is ALQ_INVALID_INPUT.
 //
 // On success *inverse is a handle to free with alq_quantum_circuit_free; on failure it
 // is null.
@@ -327,8 +327,8 @@ AlqStatus alq_quantum_circuit_inverse(const struct AlqQuantumCircuit *circuit,
                                       struct AlqQuantumCircuit **inverse);
 
 // Makes the circuit that does what another does where num_ctrl_qubits more qubits are all 1.
-// They are its first qubits, in a register control. A circuit that measures, resets or sets a
-// bit is ALQ_INVALID_INPUT.
+// They are its first qubits, in a register control. A circuit that measures, resets, sets a
+// bit or has an if on what it measures is ALQ_INVALID_INPUT.
 //
 // On success *controlled is a handle to free with alq_quantum_circuit_free; on failure it
 // is null.
@@ -388,7 +388,8 @@ AlqStatus alq_draw_options_set_fold(struct AlqDrawOptions *options, int32_t fold
 // a register of bits. Each line ends with a line break.
 //
 // options is null, or how to draw it. On success *drawing is text to free with
-// alq_free_string; on failure it is null.
+// alq_free_string; on failure it is null. A circuit with an if on what it measures is
+// ALQ_UNSUPPORTED.
 //
 // circuit must be a handle of a circuit, options null or a handle of draw options, and
 // drawing must point to memory a pointer can be written to.
@@ -855,7 +856,8 @@ AlqStatus alq_svg_options_set_theme(struct AlqSvgOptions *options, AlqTheme them
 // other file, with in each column what alq_draw has in it.
 //
 // options is null, or how to draw it. On success *svg is text to free with
-// alq_free_string; on failure it is null.
+// alq_free_string; on failure it is null. A circuit with an if on what it measures is
+// ALQ_UNSUPPORTED.
 //
 // circuit must be a handle of a circuit, options null or a handle of SVG options, and
 // svg must point to memory a pointer can be written to.

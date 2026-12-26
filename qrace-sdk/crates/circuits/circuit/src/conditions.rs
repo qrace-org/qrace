@@ -17,9 +17,9 @@
 
 use alqontrol_evaluator::{Condition, Register};
 use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{BinaryOperator, Expression};
+use rfqontrol_qasm::ast::{BinaryOperator, Expression, ExpressionKind};
 
-use crate::syntax::{get_binary, get_member_value, get_not};
+use crate::syntax::{get_binary, get_bool, get_member_value, get_not};
 
 /// A condition as an expression: `c[0] && c[1]`.
 pub(crate) fn write_condition(condition: &Condition, cregs: &[Register]) -> Result<Expression> {
@@ -27,62 +27,76 @@ pub(crate) fn write_condition(condition: &Condition, cregs: &[Register]) -> Resu
     for clbit in &condition.clbits {
         bits.push(find_value(cregs, *clbit)?);
     }
-    if let [first, second] = bits.as_slice() {
-        // Whether it holds for 00, 01, 10 and 11.
-        let comparison = match condition.holds.as_slice() {
-            [false, true, true, false] => Some(BinaryOperator::NotEqual),
-            [true, false, false, true] => Some(BinaryOperator::Equal),
-            _ => None,
-        };
-        if let Some(op) = comparison {
-            return Ok(get_binary(op, first.clone(), second.clone()));
-        }
-    }
-    let numbers_that_hold = find_numbers(condition, true);
-    let numbers_that_do_not = find_numbers(condition, false);
-    if let [number] = numbers_that_do_not.as_slice() {
-        // It holds if any bit is not what it is in the one number.
-        let others = !*number;
-        return join(BinaryOperator::Or, get_bits_as_in(&bits, others));
-    }
-    let mut cases = Vec::with_capacity(numbers_that_hold.len());
-    for number in numbers_that_hold {
-        cases.push(join(BinaryOperator::And, get_bits_as_in(&bits, number))?);
-    }
-    join(BinaryOperator::Or, cases)
+    write_function(&bits, &condition.holds)
 }
 
-/// The numbers its bits make for which a condition holds, or does not.
-fn find_numbers(condition: &Condition, is_held: bool) -> Vec<usize> {
-    let mut numbers = Vec::new();
-    for (number, holds) in condition.holds.iter().enumerate() {
-        if *holds == is_held {
-            numbers.push(number);
-        }
+/// An expression that is true where `holds` says, for each number the bits can make.
+///
+/// It is put together from the function of the bits before the last, where the last is 0 and
+/// where it is 1.
+fn write_function(bits: &[Expression], holds: &[bool]) -> Result<Expression> {
+    let Some((last, others)) = bits.split_last() else {
+        return Err(get_invalid("a condition that reads no bits"));
+    };
+    let (if_0, if_1) = holds.split_at(holds.len() / 2);
+    if if_0 == if_1 {
+        return write_function(others, if_0);
     }
-    numbers
+    let (is_1, is_0) = (last.clone(), get_not(last.clone()));
+    let expression = match (get_constant(if_0), get_constant(if_1)) {
+        (Some(false), Some(_)) => is_1,
+        (Some(true), Some(_)) => is_0,
+        (Some(false), None) => get_and(write_function(others, if_1)?, is_1),
+        (Some(true), None) => get_or(write_function(others, if_1)?, is_0),
+        (None, Some(false)) => get_and(write_function(others, if_0)?, is_0),
+        (None, Some(true)) => get_or(write_function(others, if_0)?, is_1),
+        (None, None) if are_opposite(if_0, if_1) => write_comparison(others, if_0, if_1, is_1)?,
+        (None, None) => get_or(
+            get_and(write_function(others, if_0)?, is_0),
+            get_and(write_function(others, if_1)?, is_1),
+        ),
+    };
+    Ok(expression)
 }
 
-/// Each bit, or its opposite where a number has a 0: `c[0]` and `!c[1]` for 1.
-fn get_bits_as_in(bits: &[Expression], number: usize) -> Vec<Expression> {
-    let mut expressions = Vec::with_capacity(bits.len());
-    for (place, bit) in bits.iter().enumerate() {
-        let is_one = number >> place & 1 == 1;
-        expressions.push(if is_one {
-            bit.clone()
-        } else {
-            get_not(bit.clone())
-        });
-    }
-    expressions
+/// `rest != last` or `rest == last`, whichever has the `rest` that does not hold where all its
+/// bits are 0, and so is written with fewer `!`.
+fn write_comparison(
+    others: &[Expression],
+    if_0: &[bool],
+    if_1: &[bool],
+    last: Expression,
+) -> Result<Expression> {
+    let (op, rest) = if if_0[0] {
+        (BinaryOperator::Equal, if_1)
+    } else {
+        (BinaryOperator::NotEqual, if_0)
+    };
+    let rest = write_function(others, rest)?;
+    // OpenQASM compares a bit with a bit, and what an operator gives with a `bool`.
+    let last = match rest.kind {
+        ExpressionKind::BinaryExpression { .. } => get_bool(last),
+        _ => last,
+    };
+    Ok(get_binary(op, rest, last))
 }
 
-/// `a op b op c`
-fn join(op: BinaryOperator, expressions: Vec<Expression>) -> Result<Expression> {
-    expressions
-        .into_iter()
-        .reduce(|joined, next| get_binary(op, joined, next))
-        .ok_or_else(|| get_invalid("a condition that never holds, or reads no bits"))
+/// What a function is, if it is the same for every number.
+fn get_constant(holds: &[bool]) -> Option<bool> {
+    let is_same = holds.iter().all(|value| *value == holds[0]);
+    is_same.then_some(holds[0])
+}
+
+fn are_opposite(first: &[bool], second: &[bool]) -> bool {
+    first.iter().zip(second).all(|(a, b)| a != b)
+}
+
+fn get_and(first: Expression, second: Expression) -> Expression {
+    get_binary(BinaryOperator::And, first, second)
+}
+
+fn get_or(first: Expression, second: Expression) -> Expression {
+    get_binary(BinaryOperator::Or, first, second)
 }
 
 fn find_value(cregs: &[Register], clbit: usize) -> Result<Expression> {

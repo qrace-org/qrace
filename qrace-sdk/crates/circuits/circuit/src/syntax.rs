@@ -172,6 +172,17 @@ pub(crate) fn get_not(value: Expression) -> Expression {
     })
 }
 
+/// `bool(value)`
+pub(crate) fn get_bool(value: Expression) -> Expression {
+    get_expression(ExpressionKind::Cast {
+        classical_type: Box::new(ClassicalType {
+            span: NOWHERE,
+            kind: ClassicalTypeKind::BoolType,
+        }),
+        argument: Box::new(value),
+    })
+}
+
 /// `lhs op rhs`
 pub(crate) fn get_binary(op: BinaryOperator, lhs: Expression, rhs: Expression) -> Expression {
     get_expression(ExpressionKind::BinaryExpression {
