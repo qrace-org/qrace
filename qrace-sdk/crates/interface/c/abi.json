@@ -14,7 +14,7 @@
   },
   "error_classes": {
     "csharp": "Alqontrol.AlqontrolException",
-    "java": null,
+    "java": "alqontrol.AlqontrolException",
     "javascript": "../../dist/errors.js#LibraryError"
   },
   "free_text": "alq_free_string",

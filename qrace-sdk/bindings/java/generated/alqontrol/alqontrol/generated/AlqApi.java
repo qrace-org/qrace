@@ -1,0 +1,1402 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Generated from the abi.json of alqontrol by rfqontrol-bindgen. Do not edit.
+
+package alqontrol.generated;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BOOLEAN;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+import static java.lang.foreign.ValueLayout.JAVA_SHORT;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.MemoryLayout;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SymbolLookup;
+import java.lang.invoke.MethodHandle;
+
+/** The functions of alqontrol_ffi, version 2026.12.0. */
+public final class AlqApi {
+    /** The version of the library this was generated from. */
+    public static final String VERSION = "2026.12.0";
+
+    private AlqApi() {
+    }
+
+    /**
+     * Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
+     * becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
+     * lacks and the program uses.
+     *
+     * On success `*converted` is text to free with `alq_free_string`; on failure it is null. A
+     * program that does not say it is OpenQASM 2 is `ALQ_INVALID_INPUT`, and one with an `opaque`
+     * gate `ALQ_UNSUPPORTED`.
+     */
+    public static String convertQasm2(String qasm) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment convertedNative = arena.allocate(8L, 8L);
+            check(Native.alq_convert_qasm2(Memory.text(arena, qasm), convertedNative));
+            return takeText(convertedNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes counts of keys from elsewhere, as those a device measured: `values[i]` is the count of
+     * `keys[i]`. They are drawn and asked of an observable as those of a simulation are.
+     *
+     * On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. Keys
+     * and values that are not as many are `ALQ_INVALID_INPUT`, and so is a key given twice.
+     */
+    public static AlqCounts countsFromList(String[] keys, long[] values) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment keysNative = Memory.allocate(arena, 8L, 8L, keys.length);
+            for (int i = 0; i < keys.length; i++) {
+                keysNative.set(ADDRESS, i * 8L, Memory.text(arena, keys[i]));
+            }
+            long keyCountNative = Memory.length("key_count", keys.length);
+            MemorySegment valuesNative = Memory.allocate(arena, 8L, 8L, values.length);
+            for (int i = 0; i < values.length; i++) {
+                valuesNative.set(JAVA_LONG, i * 8L, values[i]);
+            }
+            long valueCountNative = Memory.length("value_count", values.length);
+            MemorySegment countsNative = arena.allocate(8L, 8L);
+            check(Native.alq_counts_from_list(keysNative, keyCountNative, valuesNative, valueCountNative, countsNative));
+            return new AlqCounts(countsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*entry` the key at `index`, from 0, and its count. The keys are in their order
+     * as text: `00` before `01`.
+     */
+    public static AlqCount countsGet(AlqCounts counts, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(counts)) {
+            MemorySegment countsNative = uses.getPointer(counts);
+            MemorySegment entryNative = arena.allocate(AlqCount.SIZE, AlqCount.ALIGNMENT);
+            check(Native.alq_counts_get(countsNative, index, entryNative));
+            return AlqCount.read(entryNative, 0);
+        }
+    }
+
+    /**
+     * Writes to `*count` how many keys the counts have: how many values of the bits were
+     * measured, or how many operations of different names a circuit has.
+     */
+    public static long countsGetCount(AlqCounts counts) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(counts)) {
+            MemorySegment countsNative = uses.getPointer(counts);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.alq_counts_get_count(countsNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Draws a circuit as text for a terminal, as Qiskit draws one: a line a qubit, a double line
+     * a register of bits. Each line ends with a line break.
+     *
+     * `options` is null, or how to draw it. On success `*drawing` is text to free with
+     * `alq_free_string`; on failure it is null. An `if` on what is measured is drawn
+     * with both its sides.
+     */
+    public static String draw(AlqQuantumCircuit circuit, AlqDrawOptions options) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit, options)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment drawingNative = arena.allocate(8L, 8L);
+            check(Native.alq_draw(circuitNative, optionsNative, drawingNative));
+            return takeText(drawingNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
+     * high as its count. It is one `&lt;svg&gt;` element that needs no other file.
+     *
+     * `options` is null, or how to draw it. On success `*svg` is text to free with
+     * `alq_free_string`; on failure it is null.
+     */
+    public static String drawHistogramSvg(AlqCounts counts, AlqHistogramOptions options) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(counts, options)) {
+            MemorySegment countsNative = uses.getPointer(counts);
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment svgNative = arena.allocate(8L, 8L);
+            check(Native.alq_draw_histogram_svg(countsNative, optionsNative, svgNative));
+            return takeText(svgNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the options a drawing has unless told otherwise: lines of at most 80 characters.
+     *
+     * On success `*options` is a handle to free with `alq_draw_options_free`; on failure it is
+     * null.
+     */
+    public static AlqDrawOptions drawOptionsNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment optionsNative = arena.allocate(8L, 8L);
+            check(Native.alq_draw_options_new(optionsNative));
+            return new AlqDrawOptions(optionsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sets the most characters a line has: a longer drawing goes on below, marked with `»` and
+     * `«`. A `fold` of -1 is for lines as long as the circuit.
+     */
+    public static void drawOptionsSetFold(AlqDrawOptions options, int fold) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_draw_options_set_fold(optionsNative, fold));
+        }
+    }
+
+    /**
+     * Draws a circuit as the text of an SVG file, for a page: one `&lt;svg&gt;` element that needs no
+     * other file, with in each column what `alq_draw` has in it.
+     *
+     * `options` is null, or how to draw it. On success `*svg` is text to free with
+     * `alq_free_string`; on failure it is null. An `if` on what is measured is drawn
+     * with both its sides.
+     */
+    public static String drawSvg(AlqQuantumCircuit circuit, AlqSvgOptions options) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit, options)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment svgNative = arena.allocate(8L, 8L);
+            check(Native.alq_draw_svg(circuitNative, optionsNative, svgNative));
+            return takeText(svgNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it
+     * is null. It may outlive the fitted circuit.
+     */
+    public static AlqQuantumCircuit fittedCircuitGetCircuit(AlqFittedCircuit fitted) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(fitted)) {
+            MemorySegment fittedNative = uses.getPointer(fitted);
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_fitted_circuit_get_circuit(fittedNative, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*qubits` the qubit of the device that each qubit of the circuit is on at the end,
+     * and to `*qubit_count` how many there are. The array is the fitted circuit's, and valid until it
+     * is freed. On a failure neither is written.
+     */
+    public static long[] fittedCircuitGetFinalLayout(AlqFittedCircuit fitted) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(fitted)) {
+            MemorySegment fittedNative = uses.getPointer(fitted);
+            MemorySegment qubitsNative = arena.allocate(8L, 8L);
+            MemorySegment qubitCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_fitted_circuit_get_final_layout(fittedNative, qubitsNative, qubitCountNative));
+            long[] qubitsNativeRead = new long[Memory.count(qubitsNative.get(ADDRESS, 0), qubitCountNative.get(JAVA_LONG, 0))];
+            MemorySegment qubitsNativeReadView = Memory.view(qubitsNative.get(ADDRESS, 0), qubitsNativeRead.length * 8L);
+            for (int i = 0; i < qubitsNativeRead.length; i++) {
+                qubitsNativeRead[i] = qubitsNativeReadView.get(JAVA_LONG, i * 8L);
+            }
+            return qubitsNativeRead;
+        }
+    }
+
+    /**
+     * Writes to `*qubits` the qubit of the device that each qubit of the circuit starts on, and to
+     * `*qubit_count` how many there are. The array is the fitted circuit's, and valid until it is
+     * freed. On a failure neither is written.
+     */
+    public static long[] fittedCircuitGetInitialLayout(AlqFittedCircuit fitted) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(fitted)) {
+            MemorySegment fittedNative = uses.getPointer(fitted);
+            MemorySegment qubitsNative = arena.allocate(8L, 8L);
+            MemorySegment qubitCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_fitted_circuit_get_initial_layout(fittedNative, qubitsNative, qubitCountNative));
+            long[] qubitsNativeRead = new long[Memory.count(qubitsNative.get(ADDRESS, 0), qubitCountNative.get(JAVA_LONG, 0))];
+            MemorySegment qubitsNativeReadView = Memory.view(qubitsNative.get(ADDRESS, 0), qubitsNativeRead.length * 8L);
+            for (int i = 0; i < qubitsNativeRead.length; i++) {
+                qubitsNativeRead[i] = qubitsNativeReadView.get(JAVA_LONG, i * 8L);
+            }
+            return qubitsNativeRead;
+        }
+    }
+
+    /**
+     * Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks
+     * indented by four spaces. Comments are not kept. An OpenQASM 2 program is written as
+     * OpenQASM 3.
+     *
+     * On success `*formatted` is text to free with `alq_free_string`; on failure it is null.
+     */
+    public static String formatQasm(String qasm) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment formattedNative = arena.allocate(8L, 8L);
+            check(Native.alq_format_qasm(Memory.text(arena, qasm), formattedNative));
+            return takeText(formattedNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Counts what the bits of a circuit were at the end of each shot, under the keys a simulation
+     * counts them under. The circuit is the one that ran: that of a fitted circuit.
+     *
+     * On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. A bit
+     * that is measured into and has no values, or not as many as the others, is
+     * `ALQ_INVALID_INPUT`. A circuit that measures into a bit, or sets one, in an `if` on what it
+     * measures is `ALQ_UNSUPPORTED`.
+     */
+    public static AlqCounts getCountsOfShots(AlqQuantumCircuit circuit, AlqMeasuredBits measured) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit, measured)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment measuredNative = uses.getPointer(measured);
+            MemorySegment countsNative = arena.allocate(8L, 8L);
+            check(Native.alq_get_counts_of_shots(circuitNative, measuredNative, countsNative));
+            return new AlqCounts(countsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*value` the mean of an observable over the shots that were counted.
+     *
+     * The observable is of `I` and `Z` only, since a count says what each qubit was and nothing of
+     * its phase: one with an `X` or a `Y` is `ALQ_INVALID_INPUT`. The last character of a key is
+     * the bit of qubit 0, so qubit `i` is to be measured into bit `i`.
+     */
+    public static double getExpectationValueOfCounts(AlqCounts counts, AlqSparsePauliOp observable) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(counts, observable)) {
+            MemorySegment countsNative = uses.getPointer(counts);
+            MemorySegment observableNative = uses.getPointer(observable);
+            MemorySegment valueNative = arena.allocate(8L, 8L);
+            check(Native.alq_get_expectation_value_of_counts(countsNative, observableNative, valueNative));
+            return valueNative.get(JAVA_DOUBLE, 0);
+        }
+    }
+
+    /**
+     * Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
+     *
+     * On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+     * null. Any other circuit is `ALQ_INVALID_INPUT`, since it leaves a different
+     * state from shot to shot, and one of more than 28 qubits is `ALQ_UNSUPPORTED`.
+     */
+    public static AlqStatevector getStatevector(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment statevectorNative = arena.allocate(8L, 8L);
+            check(Native.alq_get_statevector(circuitNative, statevectorNative));
+            return new AlqStatevector(statevectorNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the options a histogram has unless told otherwise: its own size, for a light page.
+     *
+     * On success `*options` is a handle to free with `alq_histogram_options_free`; on failure it
+     * is null.
+     */
+    public static AlqHistogramOptions histogramOptionsNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment optionsNative = arena.allocate(8L, 8L);
+            check(Native.alq_histogram_options_new(optionsNative));
+            return new AlqHistogramOptions(optionsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sets how many times its own size the chart is shown at: 2 for twice as large. A scale that
+     * is not above 0, or is above 1000, is refused.
+     */
+    public static void histogramOptionsSetScale(AlqHistogramOptions options, double scale) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_histogram_options_set_scale(optionsNative, scale));
+        }
+    }
+
+    /**
+     * Sets whether the chart is for a light page or a dark one.
+     */
+    public static void histogramOptionsSetTheme(AlqHistogramOptions options, AlqTheme theme) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_histogram_options_set_theme(optionsNative, theme.value));
+        }
+    }
+
+    /**
+     * Makes measured bits with no bit in them.
+     *
+     * On success `*measured` is a handle to free with `alq_measured_bits_free`; on failure it
+     * is null.
+     */
+    public static AlqMeasuredBits measuredBitsNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment measuredNative = arena.allocate(8L, 8L);
+            check(Native.alq_measured_bits_new(measuredNative));
+            return new AlqMeasuredBits(measuredNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sets what a bit was measured as: under its name, `c[0]`, a 0 or a 1 for every measurement into
+     * it, shot by shot, as rfqontrol gives it. The bits take a copy.
+     */
+    public static void measuredBitsSet(AlqMeasuredBits measured, String name, double[] values) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(measured)) {
+            MemorySegment measuredNative = uses.getPointer(measured);
+            MemorySegment valuesNative = Memory.allocate(arena, 8L, 8L, values.length);
+            for (int i = 0; i < values.length; i++) {
+                valuesNative.set(JAVA_DOUBLE, i * 8L, values[i]);
+            }
+            long valueCountNative = Memory.length("value_count", values.length);
+            check(Native.alq_measured_bits_set(measuredNative, Memory.text(arena, name), valuesNative, valueCountNative));
+        }
+    }
+
+    /**
+     * Makes a noise model without noise, to set the noise of.
+     *
+     * On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
+     */
+    public static AlqNoiseModel noiseModelNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment noiseNative = arena.allocate(8L, 8L);
+            check(Native.alq_noise_model_new(noiseNative));
+            return new AlqNoiseModel(noiseNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sets the chance that a gate flips a qubit it is on: an X after it.
+     */
+    public static void noiseModelSetBitFlip(AlqNoiseModel noise, double chance) {
+        try (Memory.Uses uses = new Memory.Uses(noise)) {
+            MemorySegment noiseNative = uses.getPointer(noise);
+            check(Native.alq_noise_model_set_bit_flip(noiseNative, chance));
+        }
+    }
+
+    /**
+     * Sets the chance that a gate on one qubit is followed by an X, a Y or a Z, each as likely.
+     */
+    public static void noiseModelSetDepolarizing(AlqNoiseModel noise, double chance) {
+        try (Memory.Uses uses = new Memory.Uses(noise)) {
+            MemorySegment noiseNative = uses.getPointer(noise);
+            check(Native.alq_noise_model_set_depolarizing(noiseNative, chance));
+        }
+    }
+
+    /**
+     * Sets the same chance as `alq_noise_model_set_depolarizing` for a gate on two qubits or more,
+     * for each of its qubits.
+     */
+    public static void noiseModelSetDepolarizingTwoQubit(AlqNoiseModel noise, double chance) {
+        try (Memory.Uses uses = new Memory.Uses(noise)) {
+            MemorySegment noiseNative = uses.getPointer(noise);
+            check(Native.alq_noise_model_set_depolarizing_two_qubit(noiseNative, chance));
+        }
+    }
+
+    /**
+     * Sets the chance that a gate flips the phase of a qubit it is on: a Z after it.
+     */
+    public static void noiseModelSetPhaseFlip(AlqNoiseModel noise, double chance) {
+        try (Memory.Uses uses = new Memory.Uses(noise)) {
+            MemorySegment noiseNative = uses.getPointer(noise);
+            check(Native.alq_noise_model_set_phase_flip(noiseNative, chance));
+        }
+    }
+
+    /**
+     * Sets the chance that a qubit at 0 is read as 1.
+     */
+    public static void noiseModelSetReadout0As1(AlqNoiseModel noise, double chance) {
+        try (Memory.Uses uses = new Memory.Uses(noise)) {
+            MemorySegment noiseNative = uses.getPointer(noise);
+            check(Native.alq_noise_model_set_readout_0_as_1(noiseNative, chance));
+        }
+    }
+
+    /**
+     * Sets the chance that a qubit at 1 is read as 0.
+     */
+    public static void noiseModelSetReadout1As0(AlqNoiseModel noise, double chance) {
+        try (Memory.Uses uses = new Memory.Uses(noise)) {
+            MemorySegment noiseNative = uses.getPointer(noise);
+            check(Native.alq_noise_model_set_readout_1_as_0(noiseNative, chance));
+        }
+    }
+
+    /**
+     * Sets how a qubit loses its state as time passes, during a `delay` and during each gate. All
+     * three times are in seconds.
+     *
+     * `t1` is how long a qubit at 1 takes to have fallen to 0 with a chance of 63%, `t2` how long
+     * the phase between 0 and 1 takes to fade to 37%, at most twice `t1`, and `gate_seconds` how
+     * long a gate lasts, 0 for gates that take no time. A qubit keeps its state unless this is set.
+     */
+    public static void noiseModelSetRelaxation(AlqNoiseModel noise, double t1, double t2, double gateSeconds) {
+        try (Memory.Uses uses = new Memory.Uses(noise)) {
+            MemorySegment noiseNative = uses.getPointer(noise);
+            check(Native.alq_noise_model_set_relaxation(noiseNative, t1, t2, gateSeconds));
+        }
+    }
+
+    /**
+     * Adds `size` bits under a name. They are numbered after the bits there are.
+     */
+    public static void quantumCircuitAddClassicalRegister(AlqQuantumCircuit circuit, long size, String name) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            check(Native.alq_quantum_circuit_add_classical_register(circuitNative, size, Memory.text(arena, name)));
+        }
+    }
+
+    /**
+     * Adds `size` qubits under a name. They are numbered after the qubits there are.
+     */
+    public static void quantumCircuitAddQuantumRegister(AlqQuantumCircuit circuit, long size, String name) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            check(Native.alq_quantum_circuit_add_quantum_register(circuitNative, size, Memory.text(arena, name)));
+        }
+    }
+
+    /**
+     * Applies a gate by its name: `U`, a gate of `stdgates.inc`, or one the program defines. It is
+     * what the `h`, `cx` and `rz` of a wrapper call.
+     *
+     * `params` are the angles of the gate, in radians, and `qubits` what it is on, in Qiskit's
+     * order: controls before targets. `rz` is `("rz", &amp;phi, 1, &amp;qubit, 1)`.
+     */
+    public static void quantumCircuitAppend(AlqQuantumCircuit circuit, String name, double[] params, long[] qubits) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment paramsNative = Memory.allocate(arena, 8L, 8L, params.length);
+            for (int i = 0; i < params.length; i++) {
+                paramsNative.set(JAVA_DOUBLE, i * 8L, params[i]);
+            }
+            long paramCountNative = Memory.length("param_count", params.length);
+            MemorySegment qubitsNative = Memory.allocate(arena, 8L, 8L, qubits.length);
+            for (int i = 0; i < qubits.length; i++) {
+                qubitsNative.set(JAVA_LONG, i * 8L, qubits[i]);
+            }
+            long qubitCountNative = Memory.length("qubit_count", qubits.length);
+            check(Native.alq_quantum_circuit_append(circuitNative, Memory.text(arena, name), paramsNative, paramCountNative, qubitsNative, qubitCountNative));
+        }
+    }
+
+    /**
+     * Makes the circuit with parameters given values: `values[i]` is for the parameter
+     * `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
+     *
+     * An integer is given as a whole number, and a `bool` or a `bit` as 0 or 1. On success
+     * `*assigned` is a handle to free with `alq_quantum_circuit_free`; on failure it is null. A
+     * name that is no parameter of the circuit is `ALQ_INVALID_INPUT`, and so are names and values
+     * that are not as many.
+     */
+    public static AlqQuantumCircuit quantumCircuitAssignParameters(AlqQuantumCircuit circuit, String[] names, double[] values) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment namesNative = Memory.allocate(arena, 8L, 8L, names.length);
+            for (int i = 0; i < names.length; i++) {
+                namesNative.set(ADDRESS, i * 8L, Memory.text(arena, names[i]));
+            }
+            long nameCountNative = Memory.length("name_count", names.length);
+            MemorySegment valuesNative = Memory.allocate(arena, 8L, 8L, values.length);
+            for (int i = 0; i < values.length; i++) {
+                valuesNative.set(JAVA_DOUBLE, i * 8L, values[i]);
+            }
+            long valueCountNative = Memory.length("value_count", values.length);
+            MemorySegment assignedNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_assign_parameters(circuitNative, namesNative, nameCountNative, valuesNative, valueCountNative, assignedNative));
+            return new AlqQuantumCircuit(assignedNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Keeps what is before it on these qubits apart from what is after it, in a drawing and when
+     * gates are merged. With no qubits, `qubit_count` 0, it is on all of them.
+     */
+    public static void quantumCircuitBarrier(AlqQuantumCircuit circuit, long[] qubits) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment qubitsNative = Memory.allocate(arena, 8L, 8L, qubits.length);
+            for (int i = 0; i < qubits.length; i++) {
+                qubitsNative.set(JAVA_LONG, i * 8L, qubits[i]);
+            }
+            long qubitCountNative = Memory.length("qubit_count", qubits.length);
+            check(Native.alq_quantum_circuit_barrier(circuitNative, qubitsNative, qubitCountNative));
+        }
+    }
+
+    /**
+     * Makes a circuit with another after it: qubit `n` of `other` is `qubits[n]` of `circuit`, and
+     * bit `n` is `clbits[n]`. With no qubits given they are the first of `circuit`, and so with the
+     * bits.
+     *
+     * `circuit` keeps its program and its parameters. `other` is written as the instructions it
+     * comes to, so its parameters need values. On success `*composed` is a handle to free with
+     * `alq_quantum_circuit_free`; on failure it is null. A `circuit` that defines a gate of
+     * `stdgates.inc` itself is `ALQ_UNSUPPORTED`, and one with an `end` is `ALQ_INVALID_INPUT`.
+     */
+    public static AlqQuantumCircuit quantumCircuitCompose(AlqQuantumCircuit circuit, AlqQuantumCircuit other, long[] qubits, long[] clbits) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit, other)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment otherNative = uses.getPointer(other);
+            MemorySegment qubitsNative = Memory.allocate(arena, 8L, 8L, qubits.length);
+            for (int i = 0; i < qubits.length; i++) {
+                qubitsNative.set(JAVA_LONG, i * 8L, qubits[i]);
+            }
+            long qubitCountNative = Memory.length("qubit_count", qubits.length);
+            MemorySegment clbitsNative = Memory.allocate(arena, 8L, 8L, clbits.length);
+            for (int i = 0; i < clbits.length; i++) {
+                clbitsNative.set(JAVA_LONG, i * 8L, clbits[i]);
+            }
+            long clbitCountNative = Memory.length("clbit_count", clbits.length);
+            MemorySegment composedNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_compose(circuitNative, otherNative, qubitsNative, qubitCountNative, clbitsNative, clbitCountNative, composedNative));
+            return new AlqQuantumCircuit(composedNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the circuit that does what another does where `num_ctrl_qubits` more qubits are all 1.
+     * They are its first qubits, in a register `control`. A circuit that measures, resets, sets a
+     * bit or has an `if` or a `switch` on a bit is `ALQ_INVALID_INPUT`.
+     *
+     * On success `*controlled` is a handle to free with `alq_quantum_circuit_free`; on failure it
+     * is null.
+     */
+    public static AlqQuantumCircuit quantumCircuitControl(AlqQuantumCircuit circuit, long numCtrlQubits) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment controlledNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_control(circuitNative, numCtrlQubits, controlledNative));
+            return new AlqQuantumCircuit(controlledNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes a circuit that is the same as another, and apart from it: a change to one is no change
+     * to the other. One may then be simulated on a thread while the other is added to.
+     *
+     * On success `*copy` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit quantumCircuitCopy(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment copyNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_copy(circuitNative, copyNative));
+            return new AlqQuantumCircuit(copyNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Gives how many of each operation the circuit has, by name: 1 for the key `cx`, 2 for
+     * `measure`. A barrier is counted too. The circuit is evaluated for it.
+     *
+     * On success `*counts` is a handle to read as the counts of a simulation are and to free with
+     * `alq_counts_free`; on failure it is null.
+     */
+    public static AlqCounts quantumCircuitCountOps(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment countsNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_count_ops(circuitNative, countsNative));
+            return new AlqCounts(countsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes these qubits wait for a duration in a unit: `ns`, `us`, `ms` or `s`. With no qubits,
+     * `qubit_count` 0, all of them wait. A duration below 0, or one that is no number, is refused.
+     */
+    public static void quantumCircuitDelay(AlqQuantumCircuit circuit, double duration, long[] qubits, String unit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment qubitsNative = Memory.allocate(arena, 8L, 8L, qubits.length);
+            for (int i = 0; i < qubits.length; i++) {
+                qubitsNative.set(JAVA_LONG, i * 8L, qubits[i]);
+            }
+            long qubitCountNative = Memory.length("qubit_count", qubits.length);
+            check(Native.alq_quantum_circuit_delay(circuitNative, duration, qubitsNative, qubitCountNative, Memory.text(arena, unit)));
+        }
+    }
+
+    /**
+     * Writes to `*depth` how many steps the circuit takes if operations on different qubits are
+     * done at once: the longest row of operations that each wait for the one before. A barrier is
+     * no step.
+     *
+     * The circuit is evaluated for it, so a circuit that cannot be is refused as it is when it is
+     * drawn.
+     */
+    public static long quantumCircuitDepth(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment depthNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_depth(circuitNative, depthNative));
+            return depthNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Reads the circuit an OpenQASM 3 program is. All of the program is kept. An OpenQASM 2 program
+     * is read too, converted first as `alq_convert_qasm2` converts one.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null.
+     */
+    public static AlqQuantumCircuit quantumCircuitFromQasm(String qasm) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_from_qasm(Memory.text(arena, qasm), circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Reads the circuit of an OpenQASM 3 program in a file. A file the program includes is read
+     * from beside it, and its statements are part of the circuit.
+     *
+     * `path` is where the file is, as UTF-8 text. On success `*circuit` is a handle to free with
+     * `alq_quantum_circuit_free`; on failure it is null. A mistake in an included file is at the
+     * line and column of the `include`, and its message names the file and the place in it. A
+     * program that holds a zero byte, where a text of C ends, is refused.
+     */
+    public static AlqQuantumCircuit quantumCircuitFromQasmFile(String path) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_from_qasm_file(Memory.text(arena, path), circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*creg` the classical register at `index`, from 0. The registers are in the order
+     * of their bits.
+     */
+    public static AlqRegister quantumCircuitGetCreg(AlqQuantumCircuit circuit, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment cregNative = arena.allocate(AlqRegister.SIZE, AlqRegister.ALIGNMENT);
+            check(Native.alq_quantum_circuit_get_creg(circuitNative, index, cregNative));
+            return AlqRegister.read(cregNative, 0);
+        }
+    }
+
+    /**
+     * Writes to `*count` how many classical registers the circuit has.
+     */
+    public static long quantumCircuitGetCregCount(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_get_creg_count(circuitNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*name` the name of the parameter at `index`, from 0. The parameters are in the
+     * order the program declares them.
+     *
+     * The name is zero-terminated text the circuit owns: do not free it. It is valid until the
+     * circuit is freed.
+     */
+    public static String quantumCircuitGetParameter(AlqQuantumCircuit circuit, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment nameNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_get_parameter(circuitNative, index, nameNative));
+            return Memory.readText(nameNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*count` how many parameters the circuit has: the inputs of its program that are
+     * yet to be given a value, as `input float theta;`.
+     */
+    public static long quantumCircuitGetParameterCount(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_get_parameter_count(circuitNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*qreg` the quantum register at `index`, from 0. The registers are in the order
+     * of their qubits: those of a program that names hardware qubits come first, `$0` and up.
+     */
+    public static AlqRegister quantumCircuitGetQreg(AlqQuantumCircuit circuit, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment qregNative = arena.allocate(AlqRegister.SIZE, AlqRegister.ALIGNMENT);
+            check(Native.alq_quantum_circuit_get_qreg(circuitNative, index, qregNative));
+            return AlqRegister.read(qregNative, 0);
+        }
+    }
+
+    /**
+     * Writes to `*count` how many quantum registers the circuit has.
+     */
+    public static long quantumCircuitGetQregCount(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_get_qreg_count(circuitNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Makes the circuit that undoes another: the inverse of each gate, the last first. A circuit that
+     * measures, resets, sets a bit or has an `if` or a `switch` on a bit is `ALQ_INVALID_INPUT`.
+     *
+     * On success `*inverse` is a handle to free with `alq_quantum_circuit_free`; on failure it
+     * is null.
+     */
+    public static AlqQuantumCircuit quantumCircuitInverse(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment inverseNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_inverse(circuitNative, inverseNative));
+            return new AlqQuantumCircuit(inverseNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Measures a qubit into a bit.
+     */
+    public static void quantumCircuitMeasure(AlqQuantumCircuit circuit, long qubit, long clbit) {
+        try (Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            check(Native.alq_quantum_circuit_measure(circuitNative, qubit, clbit));
+        }
+    }
+
+    /**
+     * Measures every qubit into a new register of bits, `meas`, after a barrier.
+     */
+    public static void quantumCircuitMeasureAll(AlqQuantumCircuit circuit) {
+        try (Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            check(Native.alq_quantum_circuit_measure_all(circuitNative));
+        }
+    }
+
+    /**
+     * Makes a circuit of `num_qubits` qubits in a register `q` and `num_clbits` bits in a register
+     * `c`, with the gates of `stdgates.inc`.
+     *
+     * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+     * null. More than 65536 qubits, or as many bits, is `ALQ_INVALID_INPUT`.
+     */
+    public static AlqQuantumCircuit quantumCircuitNew(long numQubits, long numClbits) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment circuitNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_new(numQubits, numClbits, circuitNative));
+            return new AlqQuantumCircuit(circuitNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*num_clbits` how many bits the circuit has.
+     */
+    public static long quantumCircuitNumClbits(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment numClbitsNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_num_clbits(circuitNative, numClbitsNative));
+            return numClbitsNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*num_qubits` how many qubits the circuit has.
+     */
+    public static long quantumCircuitNumQubits(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment numQubitsNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_num_qubits(circuitNative, numQubitsNative));
+            return numQubitsNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Makes the circuit that does another `exponent` times, or its inverse if that is below 0. One of
+     * more than 1,000,000 instructions is `ALQ_UNSUPPORTED`.
+     *
+     * On success `*power` is a handle to free with `alq_quantum_circuit_free`; on failure it
+     * is null.
+     */
+    public static AlqQuantumCircuit quantumCircuitPower(AlqQuantumCircuit circuit, int exponent) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment powerNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_power(circuitNative, exponent, powerNative));
+            return new AlqQuantumCircuit(powerNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Puts a qubit back to 0.
+     */
+    public static void quantumCircuitReset(AlqQuantumCircuit circuit, long qubit) {
+        try (Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            check(Native.alq_quantum_circuit_reset(circuitNative, qubit));
+        }
+    }
+
+    /**
+     * Writes to `*size` how many operations the circuit has: its gates, measurements, resets and
+     * delays. The circuit is evaluated for it.
+     */
+    public static long quantumCircuitSize(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment sizeNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_size(circuitNative, sizeNative));
+            return sizeNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes the circuit as the text of an OpenQASM 3 program.
+     *
+     * On success `*qasm` is text to free with `alq_free_string`; on failure it is null.
+     */
+    public static String quantumCircuitToQasm(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment qasmNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_to_qasm(circuitNative, qasmNative));
+            return takeText(qasmNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Runs a circuit shot by shot, with the noise of the options if they have any, and counts what
+     * its bits measured.
+     *
+     * `options` is null, or what is asked of the run. On success `*result` is a handle to free
+     * with `alq_simulation_result_free`; on failure it is null. A circuit of more qubits than the
+     * options allow is `ALQ_UNSUPPORTED`, and noise whose chances are not from 0 to 1, or whose
+     * times are not possible, is `ALQ_INVALID_INPUT`.
+     */
+    public static AlqSimulationResult simulate(AlqQuantumCircuit circuit, AlqSimulationOptions options) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit, options)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment resultNative = arena.allocate(8L, 8L);
+            check(Native.alq_simulate(circuitNative, optionsNative, resultNative));
+            return new AlqSimulationResult(resultNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the options a simulation has unless told otherwise: 1024 shots, a seed of its own for
+     * each run, at most 28 qubits, and no noise.
+     *
+     * On success `*options` is a handle to free with `alq_simulation_options_free`; on failure it
+     * is null.
+     */
+    public static AlqSimulationOptions simulationOptionsNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment optionsNative = arena.allocate(8L, 8L);
+            check(Native.alq_simulation_options_new(optionsNative));
+            return new AlqSimulationOptions(optionsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sets the most qubits a circuit may use, unless its gates are Clifford gates alone. A state
+     * takes 16 bytes times 2 to the power of its qubits, so each qubit more doubles it: the 28 it
+     * is unless set are 4 GiB.
+     */
+    public static void simulationOptionsSetMaxQubits(AlqSimulationOptions options, long maxQubits) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_simulation_options_set_max_qubits(optionsNative, maxQubits));
+        }
+    }
+
+    /**
+     * Sets how noisy the qubits are. The options take a copy, so the noise model may be changed or
+     * freed after. Gates are exact unless this is set.
+     */
+    public static void simulationOptionsSetNoise(AlqSimulationOptions options, AlqNoiseModel noise) {
+        try (Memory.Uses uses = new Memory.Uses(options, noise)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment noiseNative = uses.getPointer(noise);
+            check(Native.alq_simulation_options_set_noise(optionsNative, noiseNative));
+        }
+    }
+
+    /**
+     * Sets what the random numbers start from: the same seed gives the same counts. Options whose
+     * seed is not set give each run a seed of its own, which its result names.
+     */
+    public static void simulationOptionsSetSeed(AlqSimulationOptions options, long seed) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_simulation_options_set_seed(optionsNative, seed));
+        }
+    }
+
+    /**
+     * Sets how many times the circuit is run. A simulation with no shots is refused.
+     */
+    public static void simulationOptionsSetShots(AlqSimulationOptions options, long shots) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_simulation_options_set_shots(optionsNative, shots));
+        }
+    }
+
+    /**
+     * Gives how many shots measured each value of the bits, as counts of their own.
+     *
+     * On success `*counts` is a handle to free with `alq_counts_free`, which may outlive the
+     * result; on failure it is null.
+     */
+    public static AlqCounts simulationResultGetCounts(AlqSimulationResult result) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment countsNative = arena.allocate(8L, 8L);
+            check(Native.alq_simulation_result_get_counts(resultNative, countsNative));
+            return new AlqCounts(countsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*seed` the seed the run used: given again, it gives the same counts again.
+     */
+    public static long simulationResultGetSeed(AlqSimulationResult result) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment seedNative = arena.allocate(8L, 8L);
+            check(Native.alq_simulation_result_get_seed(resultNative, seedNative));
+            return seedNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*shots` how many times the circuit was run.
+     */
+    public static long simulationResultGetShots(AlqSimulationResult result) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(result)) {
+            MemorySegment resultNative = uses.getPointer(result);
+            MemorySegment shotsNative = arena.allocate(8L, 8L);
+            check(Native.alq_simulation_result_get_shots(resultNative, shotsNative));
+            return shotsNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Makes the sum of some Pauli strings: `labels[i]` is multiplied by `coefficients[i]`.
+     *
+     * The strings are as long as one another, of 1 to 10,000 letters. On success `*observable` is a
+     * handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
+     */
+    public static AlqSparsePauliOp sparsePauliOpFromList(String[] labels, double[] coefficients) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment labelsNative = Memory.allocate(arena, 8L, 8L, labels.length);
+            for (int i = 0; i < labels.length; i++) {
+                labelsNative.set(ADDRESS, i * 8L, Memory.text(arena, labels[i]));
+            }
+            long labelCountNative = Memory.length("label_count", labels.length);
+            MemorySegment coefficientsNative = Memory.allocate(arena, 8L, 8L, coefficients.length);
+            for (int i = 0; i < coefficients.length; i++) {
+                coefficientsNative.set(JAVA_DOUBLE, i * 8L, coefficients[i]);
+            }
+            long coefficientCountNative = Memory.length("coefficient_count", coefficients.length);
+            MemorySegment observableNative = arena.allocate(8L, 8L);
+            check(Native.alq_sparse_pauli_op_from_list(labelsNative, labelCountNative, coefficientsNative, coefficientCountNative, observableNative));
+            return new AlqSparsePauliOp(observableNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*term` the Pauli string at `index`, from 0, and its number. They are in the order
+     * they were given in.
+     */
+    public static AlqPauliTerm sparsePauliOpGetTerm(AlqSparsePauliOp observable, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(observable)) {
+            MemorySegment observableNative = uses.getPointer(observable);
+            MemorySegment termNative = arena.allocate(AlqPauliTerm.SIZE, AlqPauliTerm.ALIGNMENT);
+            check(Native.alq_sparse_pauli_op_get_term(observableNative, index, termNative));
+            return AlqPauliTerm.read(termNative, 0);
+        }
+    }
+
+    /**
+     * Writes to `*count` how many Pauli strings the observable is the sum of.
+     */
+    public static long sparsePauliOpGetTermCount(AlqSparsePauliOp observable) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(observable)) {
+            MemorySegment observableNative = uses.getPointer(observable);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.alq_sparse_pauli_op_get_term_count(observableNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*num_qubits` how many qubits the observable is on: how many letters each of its
+     * strings has.
+     */
+    public static long sparsePauliOpNumQubits(AlqSparsePauliOp observable) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(observable)) {
+            MemorySegment observableNative = uses.getPointer(observable);
+            MemorySegment numQubitsNative = arena.allocate(8L, 8L);
+            check(Native.alq_sparse_pauli_op_num_qubits(observableNative, numQubitsNative));
+            return numQubitsNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*value` what a state is expected to measure of an observable: its mean over many
+     * shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
+     */
+    public static double statevectorExpectationValue(AlqStatevector statevector, AlqSparsePauliOp observable) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(statevector, observable)) {
+            MemorySegment statevectorNative = uses.getPointer(statevector);
+            MemorySegment observableNative = uses.getPointer(observable);
+            MemorySegment valueNative = arena.allocate(8L, 8L);
+            check(Native.alq_statevector_expectation_value(statevectorNative, observableNative, valueNative));
+            return valueNative.get(JAVA_DOUBLE, 0);
+        }
+    }
+
+    /**
+     * Writes to `*amplitude` one amplitude of the state: the one at `index` of the array
+     * `alq_statevector_get_amplitudes` gives.
+     *
+     * An index past the last amplitude is `ALQ_INVALID_INPUT`.
+     */
+    public static AlqComplex statevectorGetAmplitude(AlqStatevector statevector, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(statevector)) {
+            MemorySegment statevectorNative = uses.getPointer(statevector);
+            MemorySegment amplitudeNative = arena.allocate(AlqComplex.SIZE, AlqComplex.ALIGNMENT);
+            check(Native.alq_statevector_get_amplitude(statevectorNative, index, amplitudeNative));
+            return AlqComplex.read(amplitudeNative, 0);
+        }
+    }
+
+    /**
+     * Writes to `*amplitudes` the amplitudes of the state, and to `*amplitude_count` how many
+     * there are: 2 to the power of the qubits.
+     *
+     * The amplitude at an index is that of the value of the qubits whose number the index is,
+     * where bit `q` of the number is qubit `q`. The array is the state's, and valid until the
+     * state is freed. On a failure neither is written.
+     */
+    public static AlqComplex[] statevectorGetAmplitudes(AlqStatevector statevector) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(statevector)) {
+            MemorySegment statevectorNative = uses.getPointer(statevector);
+            MemorySegment amplitudesNative = arena.allocate(8L, 8L);
+            MemorySegment amplitudeCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_statevector_get_amplitudes(statevectorNative, amplitudesNative, amplitudeCountNative));
+            AlqComplex[] amplitudesNativeRead = new AlqComplex[Memory.count(amplitudesNative.get(ADDRESS, 0), amplitudeCountNative.get(JAVA_LONG, 0))];
+            MemorySegment amplitudesNativeReadView = Memory.view(amplitudesNative.get(ADDRESS, 0), amplitudesNativeRead.length * AlqComplex.SIZE);
+            for (int i = 0; i < amplitudesNativeRead.length; i++) {
+                amplitudesNativeRead[i] = AlqComplex.read(amplitudesNativeReadView, i * AlqComplex.SIZE);
+            }
+            return amplitudesNativeRead;
+        }
+    }
+
+    /**
+     * Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
+     * `*probabilities_count` how many there are: 2 to the power of the qubits.
+     *
+     * The probability at an index is that of the value whose number the index is, as with
+     * `alq_statevector_get_amplitudes`. The array is the state's, and valid until the state is
+     * freed. The first call works it out, and takes half as much memory again as the state does.
+     * On a failure neither is written.
+     */
+    public static double[] statevectorGetProbabilities(AlqStatevector statevector) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(statevector)) {
+            MemorySegment statevectorNative = uses.getPointer(statevector);
+            MemorySegment probabilitiesNative = arena.allocate(8L, 8L);
+            MemorySegment probabilitiesCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_statevector_get_probabilities(statevectorNative, probabilitiesNative, probabilitiesCountNative));
+            double[] probabilitiesNativeRead = new double[Memory.count(probabilitiesNative.get(ADDRESS, 0), probabilitiesCountNative.get(JAVA_LONG, 0))];
+            MemorySegment probabilitiesNativeReadView = Memory.view(probabilitiesNative.get(ADDRESS, 0), probabilitiesNativeRead.length * 8L);
+            for (int i = 0; i < probabilitiesNativeRead.length; i++) {
+                probabilitiesNativeRead[i] = probabilitiesNativeReadView.get(JAVA_DOUBLE, i * 8L);
+            }
+            return probabilitiesNativeRead;
+        }
+    }
+
+    /**
+     * Writes to `*num_qubits` how many qubits the state is of.
+     */
+    public static long statevectorNumQubits(AlqStatevector statevector) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(statevector)) {
+            MemorySegment statevectorNative = uses.getPointer(statevector);
+            MemorySegment numQubitsNative = arena.allocate(8L, 8L);
+            check(Native.alq_statevector_num_qubits(statevectorNative, numQubitsNative));
+            return numQubitsNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in
+     * its own size, for a light page.
+     *
+     * On success `*options` is a handle to free with `alq_svg_options_free`; on failure it is
+     * null.
+     */
+    public static AlqSvgOptions svgOptionsNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment optionsNative = arena.allocate(8L, 8L);
+            check(Native.alq_svg_options_new(optionsNative));
+            return new AlqSvgOptions(optionsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,
+     * marked with `»` and `«`. A `fold` of -1 is for one row as long as the circuit.
+     */
+    public static void svgOptionsSetFold(AlqSvgOptions options, int fold) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_svg_options_set_fold(optionsNative, fold));
+        }
+    }
+
+    /**
+     * Sets how many times its own size the drawing is shown at: 2 for twice as large. A scale
+     * that is not above 0, or is above 1000, is refused.
+     */
+    public static void svgOptionsSetScale(AlqSvgOptions options, double scale) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_svg_options_set_scale(optionsNative, scale));
+        }
+    }
+
+    /**
+     * Sets whether the drawing is for a light page or a dark one.
+     */
+    public static void svgOptionsSetTheme(AlqSvgOptions options, AlqTheme theme) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_svg_options_set_theme(optionsNative, theme.value));
+        }
+    }
+
+    /**
+     * Makes a device that is the same as another, and apart from it: a circuit may be fitted to one
+     * on a thread while the other is used, or freed.
+     *
+     * On success `*copy` is a handle to free with `alq_target_free`; on failure it is null.
+     */
+    public static AlqTarget targetCopy(AlqTarget target) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(target)) {
+            MemorySegment targetNative = uses.getPointer(target);
+            MemorySegment copyNative = arena.allocate(8L, 8L);
+            check(Native.alq_target_copy(targetNative, copyNative));
+            return new AlqTarget(copyNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the device a device configuration of rfqontrol describes, from the text of its JSON or
+     * YAML file. Qubits and couplings that are not calibrated are left out.
+     *
+     * On success `*target` is a handle to free with `alq_target_free`; on failure it
+     * is null.
+     */
+    public static AlqTarget targetFromDeviceConfig(String text) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment targetNative = arena.allocate(8L, 8L);
+            check(Native.alq_target_from_device_config(Memory.text(arena, text), targetNative));
+            return new AlqTarget(targetNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*coupling` the coupling at an index.
+     */
+    public static AlqCoupling targetGetCoupling(AlqTarget target, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(target)) {
+            MemorySegment targetNative = uses.getPointer(target);
+            MemorySegment couplingNative = arena.allocate(AlqCoupling.SIZE, AlqCoupling.ALIGNMENT);
+            check(Native.alq_target_get_coupling(targetNative, index, couplingNative));
+            return AlqCoupling.read(couplingNative, 0);
+        }
+    }
+
+    /**
+     * Writes to `*count` how many couplings the device has.
+     */
+    public static long targetGetCouplingCount(AlqTarget target) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(target)) {
+            MemorySegment targetNative = uses.getPointer(target);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.alq_target_get_coupling_count(targetNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Writes to `*qubits` the numbers of the device's qubits, and to `*qubit_count` how many there
+     * are. The array is the target's, and valid until the target is freed. On a failure neither is
+     * written.
+     */
+    public static long[] targetGetQubits(AlqTarget target) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(target)) {
+            MemorySegment targetNative = uses.getPointer(target);
+            MemorySegment qubitsNative = arena.allocate(8L, 8L);
+            MemorySegment qubitCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_target_get_qubits(targetNative, qubitsNative, qubitCountNative));
+            long[] qubitsNativeRead = new long[Memory.count(qubitsNative.get(ADDRESS, 0), qubitCountNative.get(JAVA_LONG, 0))];
+            MemorySegment qubitsNativeReadView = Memory.view(qubitsNative.get(ADDRESS, 0), qubitsNativeRead.length * 8L);
+            for (int i = 0; i < qubitsNativeRead.length; i++) {
+                qubitsNativeRead[i] = qubitsNativeReadView.get(JAVA_LONG, i * 8L);
+            }
+            return qubitsNativeRead;
+        }
+    }
+
+    /**
+     * Makes a device of `num_qubits` qubits, counted from 0, with these couplings and gates. A gate
+     * has its name in `stdgates.inc`, or is `U`. More than 2048 qubits are `ALQ_UNSUPPORTED`.
+     *
+     * On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+     */
+    public static AlqTarget targetNew(long numQubits, AlqCoupling[] couplings, String[] basisGates) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment couplingsNative = Memory.allocate(arena, AlqCoupling.SIZE, AlqCoupling.ALIGNMENT, couplings.length);
+            for (int i = 0; i < couplings.length; i++) {
+                couplings[i].write(couplingsNative, i * AlqCoupling.SIZE, arena);
+            }
+            long couplingCountNative = Memory.length("coupling_count", couplings.length);
+            MemorySegment basisGatesNative = Memory.allocate(arena, 8L, 8L, basisGates.length);
+            for (int i = 0; i < basisGates.length; i++) {
+                basisGatesNative.set(ADDRESS, i * 8L, Memory.text(arena, basisGates[i]));
+            }
+            long basisGateCountNative = Memory.length("basis_gate_count", basisGates.length);
+            MemorySegment targetNative = arena.allocate(8L, 8L);
+            check(Native.alq_target_new(numQubits, couplingsNative, couplingCountNative, basisGatesNative, basisGateCountNative, targetNative));
+            return new AlqTarget(targetNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Fits a circuit to a device: gives one that does the same, but for a phase of the whole state,
+     * with the gates of the device only, on qubits it couples.
+     *
+     * `options` is null, or how it is fitted. On success `*fitted` is a handle to free with
+     * `alq_fitted_circuit_free`; on failure it is null. A circuit the device has no room for is
+     * `ALQ_INVALID_INPUT`.
+     */
+    public static AlqFittedCircuit transpile(AlqQuantumCircuit circuit, AlqTarget target, AlqTranspileOptions options) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit, target, options)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment targetNative = uses.getPointer(target);
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment fittedNative = arena.allocate(8L, 8L);
+            check(Native.alq_transpile(circuitNative, targetNative, optionsNative, fittedNative));
+            return new AlqFittedCircuit(fittedNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Makes the options a circuit is fitted with unless told otherwise: optimization level 2, a
+     * layout that is chosen, and a reset of the qubits it uses at its start.
+     *
+     * On success `*options` is a handle to free with `alq_transpile_options_free`; on failure it
+     * is null.
+     */
+    public static AlqTranspileOptions transpileOptionsNew() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment optionsNative = arena.allocate(8L, 8L);
+            check(Native.alq_transpile_options_new(optionsNative));
+            return new AlqTranspileOptions(optionsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Sets the qubit of the device that each qubit of the circuit starts on. The options take a copy.
+     */
+    public static void transpileOptionsSetInitialLayout(AlqTranspileOptions options, long[] qubits) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment qubitsNative = Memory.allocate(arena, 8L, 8L, qubits.length);
+            for (int i = 0; i < qubits.length; i++) {
+                qubitsNative.set(JAVA_LONG, i * 8L, qubits[i]);
+            }
+            long qubitCountNative = Memory.length("qubit_count", qubits.length);
+            check(Native.alq_transpile_options_set_initial_layout(optionsNative, qubitsNative, qubitCountNative));
+        }
+    }
+
+    /**
+     * Sets how much is done to make the circuit short, from 0 to 3. `alq_transpile` refuses another
+     * level.
+     */
+    public static void transpileOptionsSetOptimizationLevel(AlqTranspileOptions options, int level) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_transpile_options_set_optimization_level(optionsNative, Memory.toU8(level)));
+        }
+    }
+
+    /**
+     * Sets whether the circuit starts by resetting the qubits it uses. A device starts a shot with
+     * them as its last one left them.
+     */
+    public static void transpileOptionsSetShouldResetQubits(AlqTranspileOptions options, boolean shouldResetQubits) {
+        try (Memory.Uses uses = new Memory.Uses(options)) {
+            MemorySegment optionsNative = uses.getPointer(options);
+            check(Native.alq_transpile_options_set_should_reset_qubits(optionsNative, shouldResetQubits));
+        }
+    }
+
+    private static void check(int status) {
+        if (status == 0) {
+            return;
+        }
+        String message = Memory.readText(Native.alq_last_error_message());
+        long line = Integer.toUnsignedLong(Native.alq_last_error_line());
+        long column = Integer.toUnsignedLong(Native.alq_last_error_column());
+        String detail = null;
+        throw new alqontrol.AlqontrolException(AlqStatus.of(status), message == null ? "" : message, line, column, detail);
+    }
+
+    private static String takeText(MemorySegment text) {
+        String read = Memory.readText(text);
+        Native.alq_free_string(text);
+        return read;
+    }
+}

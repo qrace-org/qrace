@@ -10,3 +10,7 @@
 /bindings/csharp/*/obj/
 /bindings/csharp/packages/
 /bindings/csharp/runtimes/
+/bindings/java/.gradle/
+/bindings/java/build/
+/bindings/java/native/
+/bindings/java/packages/

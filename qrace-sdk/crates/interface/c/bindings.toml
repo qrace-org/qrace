@@ -23,4 +23,5 @@ long = ["alq_simulate", "alq_get_statevector", "alq_transpile"]
 # a module, seen from where the package keeps index.js: native/<system>.
 [errors]
 csharp = "Alqontrol.AlqontrolException"
+java = "alqontrol.AlqontrolException"
 javascript = "../../dist/errors.js#LibraryError"
