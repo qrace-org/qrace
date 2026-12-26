@@ -14,10 +14,12 @@
 
 mod utils;
 
+use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
 use alqontrol_simulator::{Complex64, SimulationOptions, get_statevector, simulate};
 use rfqontrol_error::ErrorKind;
 use utils::{count, list, parse};
 
+const CLOSE: f64 = 1e-12;
 const BELL: &str = "qubit[2] q; bit[2] c; h q[0]; cx q[0], q[1]; c = measure q;";
 
 #[test]
@@ -146,9 +148,41 @@ fn the_state_of_a_circuit_has_an_amplitude_for_each_value_of_its_qubits() {
     let measured = get_statevector(&parse(BELL)).unwrap_err();
 
     let (zero, one) = (Complex64::new(0.0, 0.0), Complex64::new(1.0, 0.0));
-    assert_eq!(state, [zero, zero, one, zero]);
+    assert_eq!(state.amplitudes(), [zero, zero, one, zero]);
+    assert_eq!(state.num_qubits(), 2);
     assert_eq!(
         measured.message,
         "a circuit that measures or resets leaves no one state"
     );
+}
+
+#[test]
+fn a_state_says_how_likely_each_value_is_and_what_an_operator_measures() {
+    let state = get_statevector(&parse("qubit[2] q; ry(pi / 3) q[0]; cx q[0], q[1];")).unwrap();
+    let energy = SparsePauliOp::from_list(&[("ZZ", 1.0), ("IZ", 2.0), ("XX", 4.0)]).unwrap();
+
+    let probabilities = state.probabilities();
+    let named = state.probabilities_dict();
+    let value = state.expectation_value(&energy).unwrap();
+
+    // The qubits are both 0 with cos²(π/6), and both 1 with sin²(π/6).
+    assert!((probabilities[0] - 0.75).abs() < CLOSE);
+    assert!((probabilities[3] - 0.25).abs() < CLOSE);
+    assert_eq!(named.keys().collect::<Vec<_>>(), ["00", "11"]);
+    assert!((named["11"] - 0.25).abs() < CLOSE);
+    // ZZ is 1, Z of qubit 0 is 0.75 - 0.25, and XX is twice cos(π/6) sin(π/6).
+    let expected = 1.0 + 2.0 * 0.5 + 4.0 * 3.0_f64.sqrt() / 2.0;
+    assert!((value - expected).abs() < CLOSE, "{value}");
+}
+
+#[test]
+fn counts_give_what_an_operator_of_z_measures_within_chance() {
+    let program = "qubit[2] q; bit[2] c; ry(pi / 3) q[0]; cx q[0], q[1]; c = measure q;";
+    let parity = SparsePauliOp::from_list(&[("ZZ", 1.0), ("IZ", 2.0)]).unwrap();
+
+    let counts = count(program, 4000, 3);
+    let value = get_expectation_value_of_counts(&counts, &parity).unwrap();
+
+    // The state gives 2: a shot gives 3 or -1, and 4000 of them spread by about 0.03.
+    assert!((value - 2.0).abs() < 0.15, "{value}");
 }

@@ -41,9 +41,10 @@ writes it:
 
 ## The state
 
-`get_statevector` gives the state a circuit leaves: an amplitude for each value of its qubits, at the index
-whose bit `q` is the value of qubit `q`. It is for a circuit that neither measures nor resets, since one that
-does leaves a different state from shot to shot. It is given for 28 qubits at most.
+`get_statevector` gives the state a circuit leaves as a [`Statevector`](observables.md#from-a-state): an
+amplitude for each value of its qubits, at the index whose bit `q` is the value of qubit `q`. It is for a
+circuit that neither measures nor resets, since one that does leaves a different state from shot to shot. It
+is given for 28 qubits at most, and with exact gates.
 
 ## Noise
 

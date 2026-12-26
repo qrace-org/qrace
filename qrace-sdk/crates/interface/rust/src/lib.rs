@@ -32,8 +32,9 @@
 
 pub use alqontrol_circuit::{QuantumCircuit, Register};
 pub use alqontrol_diagram::DrawOptions;
+pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
 pub use alqontrol_simulator::{
-    Complex64, Counts, NoiseModel, Relaxation, SimulationOptions, SimulationResult,
+    Complex64, Counts, NoiseModel, Relaxation, SimulationOptions, SimulationResult, Statevector,
 };
 pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
@@ -60,9 +61,10 @@ pub fn simulate(circuit: &QuantumCircuit, options: &SimulationOptions) -> Result
     alqontrol_simulator::simulate(circuit.get_program(), options)
 }
 
-/// The state a circuit that neither measures nor resets leaves: the amplitude of each value
-/// of its qubits, by the number the value is, where bit `q` of the number is qubit `q`.
-pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Vec<Complex64>> {
+/// The state a circuit that neither measures nor resets leaves, with exact gates: its
+/// amplitudes, how likely each value of the qubits is, and what an operator is expected to
+/// measure of it.
+pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
     alqontrol_simulator::get_statevector(circuit.get_program())
 }
 

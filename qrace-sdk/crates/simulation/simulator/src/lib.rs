@@ -13,7 +13,8 @@
 //! Runs a program on a state of its qubits, and counts what it measures.
 //!
 //! [`simulate`] runs a program shot by shot. Gates are their matrices, with no noise.
-//! [`get_statevector`] gives the state a program without measurements leaves.
+//! [`get_statevector`] gives the state a program without measurements leaves, as a
+//! [`Statevector`] to ask probabilities and expectation values of.
 //!
 //! ```
 //! use alqontrol_simulator::{SimulationOptions, simulate};
@@ -35,8 +36,10 @@ mod random;
 mod shots;
 mod simulate;
 mod state;
+mod statevector;
 
 pub use counts::Counts;
 pub use noise::{NoiseModel, Relaxation};
 pub use num_complex::Complex64;
 pub use simulate::{SimulationOptions, SimulationResult, get_statevector, simulate};
+pub use statevector::Statevector;

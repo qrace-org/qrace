@@ -12,7 +12,9 @@
 
 //! A circuit is built and simulated through the public API alone.
 
-use alqontrol::{ErrorKind, QuantumCircuit, SimulationOptions, get_statevector, simulate};
+use alqontrol::{
+    ErrorKind, QuantumCircuit, SimulationOptions, SparsePauliOp, get_statevector, simulate,
+};
 
 #[test]
 fn a_bell_pair_that_is_built_counts_only_00_and_11() {
@@ -50,8 +52,10 @@ fn the_state_of_a_circuit_is_read_before_it_measures() {
     circuit.x(0).unwrap();
 
     let state = get_statevector(&circuit).unwrap();
+    let z = SparsePauliOp::from_list(&[("Z", 1.0)]).unwrap();
 
-    assert_eq!((state[0].norm(), state[1].norm()), (0.0, 1.0));
+    assert_eq!(state.probabilities(), [0.0, 1.0]);
+    assert_eq!(state.expectation_value(&z).unwrap(), -1.0);
 }
 
 #[test]

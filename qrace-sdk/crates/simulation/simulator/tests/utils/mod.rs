@@ -55,7 +55,9 @@ pub fn list(counts: &Counts) -> Vec<(&str, u64)> {
 
 /// The state a program leaves.
 pub fn get_state(text: &str) -> Vec<Complex64> {
-    get_statevector(&parse(text)).expect("a circuit with one state")
+    get_statevector(&parse(text))
+        .expect("a circuit with one state")
+        .into_amplitudes()
 }
 
 pub fn assert_is_close(state: &[Complex64], expected: &[Complex64], program: &str) {

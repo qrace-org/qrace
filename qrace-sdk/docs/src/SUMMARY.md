@@ -9,6 +9,7 @@
   - [Circuits](reference/circuit.md)
   - [What a program comes to](reference/evaluation.md)
   - [Simulating](reference/simulator.md)
+  - [Observables](reference/observables.md)
   - [Drawing](reference/drawing.md)
   - [The alq command](reference/cli.md)
 - [Contributing](CONTRIBUTING.md)

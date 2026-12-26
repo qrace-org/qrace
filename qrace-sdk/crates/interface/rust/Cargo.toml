@@ -9,6 +9,7 @@ license.workspace = true
 alqontrol-circuit.workspace = true
 alqontrol-diagram.workspace = true
 alqontrol-evaluator.workspace = true
+alqontrol-observables.workspace = true
 alqontrol-simulator.workspace = true
 rfqontrol-error.workspace = true
 rfqontrol-qasm.workspace = true

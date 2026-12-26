@@ -15,7 +15,6 @@
 use alqontrol_evaluator::{
     Evaluation, Instruction, Register, evaluate, evaluate_static, get_registers, get_size,
 };
-use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::Program;
 
@@ -24,6 +23,7 @@ use crate::device::SimulatedDevice;
 use crate::noise::NoiseModel;
 use crate::random::{Random, get_fresh_seed};
 use crate::shots;
+use crate::statevector::Statevector;
 
 const DEFAULT_SHOTS: u64 = 1024;
 /// A state of 28 qubits takes 4 GiB.
@@ -95,17 +95,16 @@ pub fn simulate(program: &Program, options: &SimulationOptions) -> Result<Simula
     })
 }
 
-/// The state a program leaves: the amplitude of each value of its qubits, by the number the
-/// value is, where bit `q` of the number is qubit `q`.
+/// The state a program leaves, with exact gates.
 ///
 /// It is for a program of at most 28 qubits that neither measures nor resets: one that does
 /// leaves a different state from shot to shot.
-pub fn get_statevector(program: &Program) -> Result<Vec<Complex64>> {
+pub fn get_statevector(program: &Program) -> Result<Statevector> {
     let evaluation = evaluate(program)?;
     check_has_one_state(&evaluation)?;
     check_fits(&evaluation.qregs, DEFAULT_MAX_QUBITS)?;
     let state = shots::play_gates(&evaluation)?;
-    Ok(state.into_amplitudes())
+    Ok(Statevector::new(state.into_amplitudes()))
 }
 
 /// Counts the shots of a circuit that does the same gates in every shot.
