@@ -23,19 +23,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Node-API addon in Rust that links the library, an `index.js` with a class for each handle and an error with
   the kind, line and column of a failure, and an `index.d.ts`. A function that may take long returns a promise
   and runs off the event loop; before, Node had no way to call the library.
-- The generator refuses a pointer it would take for one value beside an integer named as a length, such as
-  `n`, `len` or a `uint32_t` count, until `bindings.toml` states the array's length or, under the new
-  `values`, that it is one value. Before, such an array was passed as one value with no error.
-- The generator refuses a struct that is packed, aligned or has a field under a `cfg`, a variant that does
-  not fit an `int`, two public types of one name, and a function exported with `export_name` or as `extern`
-  with no `"C"`. Before, the first three gave a wrapper with a wrong layout, and such a function was left out.
-- The generator takes a function to free a handle only if its name ends in `_free`, `_close` or `_stop`,
-  or `bindings.toml` states it under the new `free`. Before, a function that reset a handle, which has the
-  same shape, could be taken for the one that frees it.
-- The generator refuses a function that returns a value and also writes a result, whose result every layer
-  dropped, and one named `<prefix>version`, the name every layer gives the version it was generated from.
-- `rfqontrol-bindgen generate` removes from its output folder only files that say they are generated, and
-  names the others it leaves. Before, it deleted every file there that it had not written.
+- The generator refuses a pointer beside an integer named as a length, and a text beside one, until
+  `bindings.toml` states the length or, under `values`, that there is none. Before, it passed one value.
+- The generator refuses a struct or an enum whose layout is not plain C, two types of one name, and a function
+  that C finds under another name. Before, it wrote a wrong layout or left the function out.
+- The generator takes what frees a handle from its name, `_free`, `_close` or `_stop`, or from `free` in
+  `bindings.toml`. Before, a function that reset a handle could be taken for it.
+- The generator refuses a function that returns a value and writes a result, which every layer dropped, and
+  one named `<prefix>version`, a name the layers use.
+- `rfqontrol-bindgen generate` removes only files that say at their top that they are generated. Before, it
+  deleted every file in the folder that it had not written.
 - An image with the compiler and package tool of every language a wrapper is written in, each at one version:
   `tools/toolchains/Dockerfile`, built and used with `tools/toolchains/image.sh`. Before, testing a wrapper
   meant installing its language by hand, and .NET, R and a JDK of 22 or later were on no developer's machine.
