@@ -28,21 +28,23 @@ public sealed class Statevector : IDisposable
     private const long BytesOfAmplitude = 16;
 
     private readonly AlqStatevector handle;
-    private readonly long byteCount;
+
+    /// <summary>What the garbage collector was told that the state takes, and 0 once it is given back.</summary>
+    private long memoryPressure;
 
     internal Statevector(AlqStatevector handle)
     {
         this.handle = handle;
         NumQubits = (int)AlqApi.StatevectorNumQubits(handle);
-        byteCount = BytesOfAmplitude << NumQubits;
         // The garbage collector does not see the memory of the library, and would be in no hurry.
-        GC.AddMemoryPressure(byteCount);
+        memoryPressure = BytesOfAmplitude << NumQubits;
+        GC.AddMemoryPressure(memoryPressure);
     }
 
     /// <summary>Tells the garbage collector that the memory of a state nobody disposed of is given back.</summary>
     ~Statevector()
     {
-        GC.RemoveMemoryPressure(byteCount);
+        RemoveMemoryPressure();
     }
 
     /// <summary>How many qubits the state is of.</summary>
@@ -116,17 +118,24 @@ public sealed class Statevector : IDisposable
     /// <summary>Gives the memory of the state back now.</summary>
     public void Dispose()
     {
-        if (!handle.IsClosed)
-        {
-            handle.Dispose();
-            GC.RemoveMemoryPressure(byteCount);
-            GC.SuppressFinalize(this);
-        }
+        handle.Dispose();
+        RemoveMemoryPressure();
+        GC.SuppressFinalize(this);
     }
 
     private static Complex ToComplex(AlqComplex amplitude)
     {
         return new Complex(amplitude.Re, amplitude.Im);
+    }
+
+    /// <summary>Does nothing after the first time, whichever threads call it.</summary>
+    private void RemoveMemoryPressure()
+    {
+        var byteCount = Interlocked.Exchange(ref memoryPressure, 0);
+        if (byteCount > 0)
+        {
+            GC.RemoveMemoryPressure(byteCount);
+        }
     }
 
     /// <summary>Refuses a state whose values, each as an object, would fill the memory.</summary>
