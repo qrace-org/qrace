@@ -1,8 +1,12 @@
-stages: [check]
+stages: [check, build, package, install]
 
 variables:
   CARGO_TERM_COLOR: always
   LICENSE_HEADER: "This code is part of alqontrol"
+  # What a macOS job installs, checked against the sum nodejs.org publishes: the version of the
+  # toolchain image.
+  NODE_VERSION: "26.15.1"
+  NODE_SHA256_MACOS_ARM64: 6c0bb15defe2f5ce840456c1fbb47a9e53a5783ae6a6da0014b73bb81f0d2d20
 
 # rfqontrol is a git dependency over SSH, which the runner has no key for: fetched over HTTPS with
 # the job's token. rfqontrol's job token allowlist (Settings > CI/CD > Job token permissions) must
@@ -20,8 +24,103 @@ checks:
     - rustup component add rustfmt clippy
     - !reference [.rfqontrol-over-https, before_script]
   script:
-    - missing=$(git ls-files '*.rs' '*.sh' | xargs grep -L "$LICENSE_HEADER" || true)
+    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' | xargs grep -L "$LICENSE_HEADER" || true)
     - test -z "$missing" || { echo "No licence header in $missing"; exit 1; }
     - cargo fmt --check
     - cargo clippy --workspace --all-targets --locked -- -D warnings
     - cargo test --workspace --locked
+
+# The systems the packages are built on. Each needs a runner, and Linux the toolchain image of
+# rfqontrol, so a job runs only where the CI/CD variables say there is one:
+#
+#   TOOLCHAINS_IMAGE     the image, built from rfqontrol's tools/toolchains, in a registry
+#   HAS_ARM64_RUNNER     "true" with a runner for Linux on arm64, tagged arm64
+#   HAS_MACOS_RUNNER     "true" with a Mac on arm64 and the shell executor, tagged macos
+.linux-x86_64:
+  image: $TOOLCHAINS_IMAGE
+  rules:
+    - if: $TOOLCHAINS_IMAGE
+  before_script:
+    - !reference [.rfqontrol-over-https, before_script]
+
+.linux-arm64:
+  image: $TOOLCHAINS_IMAGE
+  tags: [arm64]
+  rules:
+    - if: $TOOLCHAINS_IMAGE && $HAS_ARM64_RUNNER == "true"
+  before_script:
+    - !reference [.rfqontrol-over-https, before_script]
+
+# A shell runner has no image, so the job installs its tools: Rust in the home folder, where it
+# stays, and Node in the job's own folder.
+.macos-arm64:
+  tags: [macos]
+  rules:
+    - if: $TOOLCHAINS_IMAGE && $HAS_MACOS_RUNNER == "true"
+  before_script:
+    - !reference [.rfqontrol-over-https, before_script]
+    - export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+    - command -v cargo || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
+    - node_name="node-v${NODE_VERSION}-darwin-arm64"
+    - curl --proto '=https' --tlsv1.2 -fsSL -o node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/${node_name}.tar.xz"
+    - echo "${NODE_SHA256_MACOS_ARM64}  node.tar.xz" | shasum -a 256 -c -
+    - tar -xJf node.tar.xz
+    - export PATH="$PWD/${node_name}/bin:$PATH"
+
+# Builds the addon for the system of the job, and tests the package with it.
+.javascript-addon:
+  stage: build
+  needs: []
+  script:
+    - cd bindings/javascript
+    - npm ci
+    - npm run build
+    - npm test
+  artifacts:
+    paths: [bindings/javascript/native/]
+
+javascript addon linux x86_64:
+  extends: [.linux-x86_64, .javascript-addon]
+
+javascript addon linux arm64:
+  extends: [.linux-arm64, .javascript-addon]
+
+javascript addon macos arm64:
+  extends: [.macos-arm64, .javascript-addon]
+
+# One package with the addon of every system that was built. Nothing is published.
+javascript package:
+  extends: .linux-x86_64
+  stage: package
+  needs:
+    - job: javascript addon linux x86_64
+    - job: javascript addon linux arm64
+      optional: true
+    - job: javascript addon macos arm64
+      optional: true
+  script:
+    - cd bindings/javascript
+    - ls native
+    - npm ci
+    - npm run build:package
+    - npm pack
+  artifacts:
+    paths: [bindings/javascript/*.tgz]
+
+# Runs the example from the package that all systems share, installed apart from the checkout.
+.javascript-install:
+  stage: install
+  needs: [javascript package]
+  script:
+    - cd bindings/javascript
+    - npm ci
+    - scripts/test-package.sh ./*.tgz
+
+javascript install linux x86_64:
+  extends: [.linux-x86_64, .javascript-install]
+
+javascript install linux arm64:
+  extends: [.linux-arm64, .javascript-install]
+
+javascript install macos arm64:
+  extends: [.macos-arm64, .javascript-install]
