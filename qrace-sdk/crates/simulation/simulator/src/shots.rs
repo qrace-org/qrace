@@ -230,6 +230,10 @@ mod tests {
             ("qubit q; bit c; c = measure q; c = measure q;", true),
             ("qubit q; bit c; c = measure q; x q;", false),
             ("qubit[2] q; bit c; c = measure q[0]; cx q[0], q[1];", false),
+            (
+                "qubit[2] q; bit c; c = measure q[0]; negctrl @ x q[0], q[1];",
+                false,
+            ),
             ("qubit q; bit c; h q; reset q;", false),
             ("qubit q; bit c; c = measure q; reset q;", false),
         ];
