@@ -15,7 +15,9 @@
 //! A gate is first worked out without its modifiers, as the gates and phases it is made of.
 //! Each modifier then changes that list, the one written nearest the gate first.
 
-use rfqontrol_gates::one_qubit::{Matrix, X, get_inverse, get_phase_gate, get_power};
+use std::f64::consts::PI;
+
+use rfqontrol_gates::one_qubit::{Matrix, X, get_inverse, get_phase_gate, get_power, scale};
 
 use crate::evaluation::{Gate, Instruction, Operation};
 use crate::values::Fault;
@@ -37,6 +39,9 @@ const INVERSE_NAMES: [(&str, &str); 6] = [
 const INVERSE_SUFFIX: &str = "_dg";
 /// What the name of a gate gains for each qubit that controls it.
 const CONTROL_PREFIX: &str = "c";
+/// How near half a turn the other way an angle is to be half a turn: rounding leaves it on
+/// either side.
+const HALF_TURN_TOLERANCE: f64 = 1e-12;
 const PHASE_GATE: &str = "p";
 const X_GATE: &str = "x";
 
@@ -178,32 +183,89 @@ fn raise(
     Ok(power)
 }
 
+/// Instructions to a power that is no whole number: the principal power of the one gate they
+/// have, with their phase of the whole state as part of its matrix. A gate with controls keeps
+/// the phase apart, as the phase is not under them, and each is raised alone.
 fn raise_to_fraction(
     instructions: &[Instruction],
     exponent: f64,
 ) -> Result<Vec<Instruction>, Fault> {
+    check_has_one_gate_at_most(instructions, exponent)?;
+    let phase = get_total_phase(instructions);
+    let is_phase_in_gate = instructions.iter().any(is_gate_without_controls);
     let mut power = Vec::with_capacity(instructions.len());
-    let mut gate_count = 0;
-    for instruction in instructions {
-        power.push(match instruction {
-            Instruction::Gate(gate) => {
-                gate_count += 1;
-                Instruction::Gate(raise_gate(gate, exponent)?)
-            }
-            Instruction::GlobalPhase { angle } => Instruction::GlobalPhase {
-                angle: angle * exponent,
-            },
-            other => other.clone(),
-        });
+    if !is_phase_in_gate && phase != 0.0 {
+        let angle = get_principal_angle(phase) * exponent;
+        power.push(Instruction::GlobalPhase { angle });
     }
-    if gate_count > 1 {
-        let message = format!(
-            "the power {exponent} is not a whole number, and is taken of a gate made of \
-             {gate_count} gates: only one gate has such a power"
-        );
-        return Err(message);
+    for instruction in instructions {
+        match instruction {
+            Instruction::GlobalPhase { .. } => {}
+            Instruction::Gate(gate) if is_phase_in_gate => {
+                let raised = raise_gate(&add_phase(gate, phase), exponent)?;
+                power.push(Instruction::Gate(raised));
+            }
+            Instruction::Gate(gate) => power.push(Instruction::Gate(raise_gate(gate, exponent)?)),
+            other => power.push(other.clone()),
+        }
     }
     Ok(power)
+}
+
+fn check_has_one_gate_at_most(instructions: &[Instruction], exponent: f64) -> Result<(), Fault> {
+    let mut gate_count = 0;
+    for instruction in instructions {
+        if matches!(instruction, Instruction::Gate(_)) {
+            gate_count += 1;
+        }
+    }
+    if gate_count <= 1 {
+        return Ok(());
+    }
+    Err(format!(
+        "the power {exponent} is not a whole number, and is taken of a gate made of \
+         {gate_count} gates: only one gate has such a power"
+    ))
+}
+
+/// The sum of the phases of the whole state among instructions.
+fn get_total_phase(instructions: &[Instruction]) -> f64 {
+    let mut total = 0.0;
+    for instruction in instructions {
+        if let Instruction::GlobalPhase { angle } = instruction {
+            total += angle;
+        }
+    }
+    total
+}
+
+fn is_gate_without_controls(instruction: &Instruction) -> bool {
+    match instruction {
+        Instruction::Gate(gate) => {
+            let is_matrix = matches!(gate.operation, Operation::Unitary(_));
+            is_matrix && gate.controls.is_empty() && gate.open_controls.is_empty()
+        }
+        _ => false,
+    }
+}
+
+/// A gate with a phase of the whole state made part of its matrix.
+fn add_phase(gate: &Gate, phase: f64) -> Gate {
+    let mut with_phase = gate.clone();
+    if let Operation::Unitary(matrix) = gate.operation {
+        with_phase.operation = Operation::Unitary(scale(&matrix, phase));
+    }
+    with_phase
+}
+
+/// An angle as the same turn from -pi to pi, with half a turn as pi.
+fn get_principal_angle(angle: f64) -> f64 {
+    // `atan2` gives the angle of a point: here the point the angle itself turns to.
+    let principal = angle.sin().atan2(angle.cos());
+    if (principal + PI).abs() < HALF_TURN_TOLERANCE {
+        return PI;
+    }
+    principal
 }
 
 fn raise_gate(gate: &Gate, exponent: f64) -> Result<Gate, Fault> {

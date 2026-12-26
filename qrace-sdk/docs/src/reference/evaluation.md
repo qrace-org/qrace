@@ -75,7 +75,7 @@ then changes those, the one written nearest the gate first: `ctrl @ inv @ s a, b
 |---|---|
 | `inv @` | The inverse of each, the last first |
 | `pow(n) @`, `n` whole | The gates `n` times, or their inverses for an `n` below 0 |
-| `pow(x) @`, any other `x` | The principal power of the matrix, for one gate. A gate made of several is refused, and so is a swap |
+| `pow(x) @`, any other `x` | The principal power of the matrix of one gate, with a `gphase` beside it as part of the matrix. A gate with controls is raised under them, and the phase apart. A gate made of several is refused, and so is a swap |
 | `ctrl @`, `ctrl(n) @` | Each gate with `n` more controls: the first qubits the statement names |
 | `negctrl @`, `negctrl(n) @` | The same, with open controls: the gate is applied where they are 0 |
 

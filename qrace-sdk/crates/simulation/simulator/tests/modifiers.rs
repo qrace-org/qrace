@@ -78,6 +78,20 @@ fn a_whole_power_repeats_its_gate_and_one_below_zero_its_inverse() {
 }
 
 #[test]
+fn a_phase_of_the_whole_state_is_part_of_the_gate_a_power_is_taken_of() {
+    // The principal root of -X and then that of X are a quarter turn of phase and no gate.
+    assert_are_same(
+        "gate minus_x a { gphase(pi); x a; } pow(0.5) @ minus_x q[0]; sx q[0];",
+        "gphase(pi / 2);",
+    );
+    assert_are_same(
+        "ctrl @ pow(0.5) @ gphase(3 * pi) q[0];",
+        "pow(0.5) @ ctrl @ gphase(3 * pi) q[0];",
+    );
+    assert_are_same("pow(0.5) @ gphase(3 * pi);", "gphase(pi / 2);");
+}
+
+#[test]
 fn a_power_that_is_not_whole_is_the_principal_one() {
     assert_are_same("pow(0.5) @ z q[0];", "s q[0];");
     assert_are_same("pow(0.5) @ x q[0];", "sx q[0];");
