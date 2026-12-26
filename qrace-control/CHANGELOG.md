@@ -185,6 +185,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The packages for Python, C#, Java and JavaScript hold the `NOTICE` file, with the licence of the code of
+  qblox-scheduler that the library is derived from, and the wheel holds our own licence too. Before, they left it out,
+  and that licence asks for it beside a built library.
 - No program overflows the stack and aborts the process: not one whose subroutines, calibrations,
   gate definitions, blocks and includes nest in one another, nor gate definitions that come to use
   one another.

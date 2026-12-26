@@ -29,13 +29,14 @@
   },
   "files": [
     "dist",
-    "native"
+    "native",
+    "NOTICE"
   ],
   "scripts": {
     "build": "scripts/build-addons.sh && npm run build:package",
     "build:package": "tsc --project tsconfig.build.json",
     "test": "npm run build:package && tsc && node --expose-gc --test \"tests/*.test.mts\"",
-    "prepack": "cp ../../LICENSE LICENSE",
+    "prepack": "cp ../../LICENSE ../../NOTICE .",
     "test:package": "scripts/test-package.sh"
   },
   "devDependencies": {

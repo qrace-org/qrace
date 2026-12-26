@@ -53,10 +53,10 @@ tasks.processResources {
     }
 }
 
-// Whoever gets a jar gets its licence too.
+// Whoever gets a jar gets its licence too, and that of the code it is derived from.
 tasks.withType<Jar>().configureEach {
     metaInf {
-        from("../../LICENSE")
+        from("../../LICENSE", "../../NOTICE")
     }
 }
 
