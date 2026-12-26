@@ -239,5 +239,9 @@ What is used after it is disposed of is an `ObjectDisposedException`.
 
 A `QuantumCircuit`, a `Statevector`, a `SparsePauliOp` and a `Target` hold memory of the library's, outside that of
 .NET. `using`, or `Dispose()`, gives it back at once. One that is not disposed of is freed by the garbage collector
-some time after nothing uses it, so forgetting one is no leak. It is a state of many qubits that is worth a `using`: one
-of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB.
+some time after nothing uses it, which may be late. Two are worth a `using`:
+
+- **A circuit of many gates, or one that a loop makes.** The garbage collector does not know how much memory a circuit
+  takes, and may not run at all: a loop that reads a program of 20,000 gates again and again takes gigabytes in seconds.
+- **A state of many qubits.** One of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB. The garbage collector is told of
+  it, but runs when it chooses to.
