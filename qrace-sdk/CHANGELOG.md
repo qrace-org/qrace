@@ -11,10 +11,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `alqontrol`: `get_counts_of_shots` counts what rfqontrol measured, with the keys a simulation counts under.
   The bits of a run on hardware came one by one before.
+- `alqontrol`: `transpile` starts a circuit with a reset of the qubits it uses, unless `should_reset_qubits` is
+  false. A device starts a shot with them as the last one left them.
+- `alqontrol`: `get_statevector` takes a circuit that resets qubits before it uses them. Any reset was refused
+  before.
 - `alqontrol`: `alq transpile` fits a program to a device configuration of rfqontrol, and prints it. Only a
   Rust program could before.
 - `alqontrol`: `Target::from_device_config` reads the qubits and couplings of a device configuration of
-  rfqontrol, those that are calibrated. A target was typed in before.
+  rfqontrol, those that are calibrated. A `Target` is built by hand otherwise.
 - `alqontrol`: `transpile` fits a circuit to the gates and couplings of a `Target`, with swaps where qubits that
   meet are apart, and says where each qubit is. A circuit for a device was rewritten by hand before.
 - `alqontrol-ffi`: a C ABI with the generated header `alqontrol.h`, for circuits, OpenQASM, drawings,

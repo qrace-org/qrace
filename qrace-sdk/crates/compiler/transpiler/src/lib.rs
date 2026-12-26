@@ -19,7 +19,8 @@
 //! 2. each qubit of the circuit is placed on one of the device (`layout`),
 //! 3. qubits that are to meet are swapped next to one another (`routing`, `couplings`),
 //! 4. gates that follow one another are merged (`merging`),
-//! 5. what is left is written in the gates of the target (`basis`).
+//! 5. what is left is written in the gates of the target (`basis`),
+//! 6. the qubits it uses are reset first (`resetting`).
 //!
 //! ```
 //! use alqontrol_circuit::QuantumCircuit;
@@ -44,6 +45,7 @@ mod couplings;
 mod layout;
 mod merging;
 mod opening;
+mod resetting;
 mod routing;
 mod step;
 mod target;

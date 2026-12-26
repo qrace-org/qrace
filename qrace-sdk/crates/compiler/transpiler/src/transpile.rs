@@ -22,6 +22,7 @@ use crate::couplings::{Couplings, UNREACHABLE};
 use crate::layout::choose_layout;
 use crate::merging::merge_blocks;
 use crate::opening::open_gates;
+use crate::resetting::reset_used_qubits;
 use crate::routing::route;
 use crate::step::get_pairs;
 use crate::target::Target;
@@ -41,6 +42,9 @@ pub struct TranspileOptions {
     /// The qubit of the target that each qubit of the circuit starts on. Chosen if it is not
     /// given.
     pub initial_layout: Option<Vec<usize>>,
+    /// Whether the circuit starts by resetting the qubits it uses. A simulation starts with
+    /// them at 0, and a device with them as its last shot left them.
+    pub should_reset_qubits: bool,
 }
 
 impl Default for TranspileOptions {
@@ -48,6 +52,7 @@ impl Default for TranspileOptions {
         Self {
             optimization_level: 2,
             initial_layout: None,
+            should_reset_qubits: true,
         }
     }
 }
@@ -104,7 +109,10 @@ pub fn transpile(
     if level >= 2 {
         steps = merge_blocks(steps, num_places);
     }
-    let instructions = write_in_basis(&steps, basis, num_places, level >= 1)?;
+    let mut instructions = write_in_basis(&steps, basis, num_places, level >= 1)?;
+    if options.should_reset_qubits {
+        instructions = reset_used_qubits(instructions);
+    }
 
     let fitted = Evaluation {
         qregs: get_hardware_qubits(num_places),

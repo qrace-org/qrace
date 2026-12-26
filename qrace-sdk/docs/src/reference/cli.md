@@ -96,6 +96,9 @@ alq transpile examples/bell.qasm --device examples/device.json
 OPENQASM 3.0;
 include "stdgates.inc";
 bit[2] c;
+reset $0;
+reset $1;
+barrier $0, $1;
 rz(3.141592653589793) $0;
 ry(1.5707963267948966) $0;
 rz(3.141592653589793) $1;

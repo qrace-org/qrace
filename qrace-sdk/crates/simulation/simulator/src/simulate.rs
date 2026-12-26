@@ -97,8 +97,8 @@ pub fn simulate(program: &Program, options: &SimulationOptions) -> Result<Simula
 
 /// The state a program leaves, with exact gates.
 ///
-/// It is for a program of at most 28 qubits that neither measures nor resets: one that does
-/// leaves a different state from shot to shot.
+/// It is for a program of at most 28 qubits that neither measures nor resets a qubit it has
+/// used: one that does leaves a different state from shot to shot.
 pub fn get_statevector(program: &Program) -> Result<Statevector> {
     let evaluation = evaluate(program)?;
     check_has_one_state(&evaluation)?;
@@ -168,15 +168,11 @@ fn check_fits(qregs: &[Register], max_qubits: usize) -> Result<()> {
 }
 
 fn check_has_one_state(evaluation: &Evaluation) -> Result<()> {
-    for instruction in &evaluation.instructions {
-        let is_random = matches!(
-            instruction,
-            Instruction::Measure { .. } | Instruction::Reset { .. }
-        );
-        if is_random {
-            let message = "a circuit that measures or resets leaves no one state";
-            return Err(Error::new(ErrorKind::InvalidInput, message));
-        }
+    let instructions = &evaluation.instructions;
+    let measures = |instruction| matches!(instruction, &Instruction::Measure { .. });
+    if !instructions.iter().any(measures) && shots::is_measured_only_at_end(instructions) {
+        return Ok(());
     }
-    Ok(())
+    let message = "a circuit that measures, or resets a qubit it has used, leaves no one state";
+    Err(Error::new(ErrorKind::InvalidInput, message))
 }

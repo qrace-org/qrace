@@ -39,10 +39,10 @@ pub struct AlqStatevector {
     probabilities: OnceLock<Vec<f64>>,
 }
 
-/// Gives the state a circuit that neither measures nor resets leaves.
+/// Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
 ///
 /// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
-/// null. A circuit that measures or resets is `ALQ_INVALID_INPUT`, since it leaves a different
+/// null. Any other circuit is `ALQ_INVALID_INPUT`, since it leaves a different
 /// state from shot to shot, and one of more than 28 qubits is `ALQ_UNSUPPORTED`.
 ///
 /// # Safety

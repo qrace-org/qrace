@@ -87,9 +87,10 @@ pub fn get_counts_of_shots(
     alqontrol_simulator::get_counts_of_shots(&evaluation, measured)
 }
 
-/// The state a circuit that neither measures nor resets leaves, with exact gates: its
-/// amplitudes, how likely each value of the qubits is, and what an operator is expected to
-/// measure of it.
+/// The state a circuit leaves, with exact gates: its amplitudes, how likely each value of the
+/// qubits is, and what an operator is expected to measure of it.
+///
+/// It is for a circuit that neither measures nor resets a qubit it has used.
 pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
     alqontrol_simulator::get_statevector(circuit.get_program())
         .map_err(|error| circuit.place_error(error))

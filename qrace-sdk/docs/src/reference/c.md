@@ -167,7 +167,7 @@ reads both libraries.
 | `alq_simulation_result_free(result)` | Frees a result. Its counts may outlive it. |
 | `alq_counts_get_count(counts, &count)`, `alq_counts_get(counts, index, &entry)` | How many keys the counts have, and the one at an index, in the order of the keys as text, as an `AlqCount`: a `key`, written as Qiskit writes it, with the first bit last, and its `count`. |
 | `alq_counts_free(counts)` | Frees counts. |
-| `alq_get_statevector(circuit, &statevector)` | The state a circuit that neither measures nor resets leaves, as an `AlqStatevector`. |
+| `alq_get_statevector(circuit, &statevector)` | The state a circuit leaves, as an `AlqStatevector`. It is for one that neither measures nor resets a qubit it has used. |
 | `alq_statevector_get_amplitudes(statevector, &amplitudes, &amplitude_count)` | The amplitudes of the state, as `AlqComplex`es of a `re` and an `im`: the one at an index is that of the value whose number the index is, where bit `q` of the number is qubit `q`. |
 | `alq_statevector_get_probabilities(statevector, &probabilities, &probabilities_count)` | How likely each value of the qubits is to be measured, at the index its amplitude is at. |
 | `alq_statevector_num_qubits(statevector, &num_qubits)` | How many qubits the state is of. |

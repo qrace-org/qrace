@@ -665,10 +665,10 @@ AlqStatus alq_quantum_circuit_size(const struct AlqQuantumCircuit *circuit, size
 AlqStatus alq_quantum_circuit_count_ops(const struct AlqQuantumCircuit *circuit,
                                         struct AlqCounts **counts);
 
-// Gives the state a circuit that neither measures nor resets leaves.
+// Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
 //
 // On success *statevector is a handle to free with alq_statevector_free; on failure it is
-// null. A circuit that measures or resets is ALQ_INVALID_INPUT, since it leaves a different
+// null. Any other circuit is ALQ_INVALID_INPUT, since it leaves a different
 // state from shot to shot, and one of more than 28 qubits is ALQ_UNSUPPORTED.
 //
 // circuit must be a handle of a circuit, and statevector must point to memory a pointer

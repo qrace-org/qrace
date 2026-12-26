@@ -151,8 +151,18 @@ fn the_state_of_a_circuit_has_an_amplitude_for_each_value_of_its_qubits() {
     assert_eq!(state.num_qubits(), 2);
     assert_eq!(
         measured.message,
-        "a circuit that measures or resets leaves no one state"
+        "a circuit that measures, or resets a qubit it has used, leaves no one state"
     );
+}
+
+#[test]
+fn a_reset_changes_the_state_only_of_a_qubit_that_was_used() {
+    let fresh = get_statevector(&parse("qubit[2] q; reset q; x q[1];")).unwrap();
+    let used = get_statevector(&parse("qubit[2] q; x q[1]; reset q[1];"));
+
+    let expected = get_statevector(&parse("qubit[2] q; x q[1];")).unwrap();
+    assert_eq!(fresh.amplitudes(), expected.amplitudes());
+    assert!(used.is_err());
 }
 
 #[test]

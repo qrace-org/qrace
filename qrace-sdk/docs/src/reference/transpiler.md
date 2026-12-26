@@ -70,6 +70,10 @@ A higher level is not a shorter circuit every time: the fewest gates are looked 
 
 `initial_layout` places the qubits: `Some(vec![2, 0, 1])` starts qubit 0 on qubit 2 of the target.
 
+`should_reset_qubits`, which is `true` unless told otherwise, starts the circuit with a `reset` of every qubit it
+uses. A circuit is written as if its qubits start at 0, and simulated so. A device starts a shot with them as the
+last shot left them: without the resets, an `x` that is measured gives 1 in every other shot only.
+
 A `barrier` keeps the gates before it apart from those after it, at every level.
 
 ## Refused

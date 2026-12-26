@@ -43,7 +43,7 @@ let value = get_statevector(&circuit)?.expectation_value(&operator)?;
 | `probabilities_dict()` | The same by the value as a count's key writes it, without the values that are never measured |
 | `expectation_value(operator)` | What the state is expected to measure of an operator |
 
-The state is for a circuit that neither measures nor resets, of 28 qubits at most.
+The state is for a circuit that neither measures nor resets a qubit it has used, of 28 qubits at most.
 
 ## From counts
 

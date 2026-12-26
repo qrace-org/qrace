@@ -27,7 +27,11 @@ fn read(program: &str) -> QuantumCircuit {
 }
 
 fn fit(program: &str, target: &Target) -> FittedCircuit {
-    transpile(&read(program), target, &TranspileOptions::default()).unwrap()
+    let options = TranspileOptions {
+        should_reset_qubits: false,
+        ..TranspileOptions::default()
+    };
+    transpile(&read(program), target, &options).unwrap()
 }
 
 /// The statements of a fitted circuit after its version and its include.
@@ -83,6 +87,7 @@ fn what_is_no_gate_is_kept_on_the_qubits_it_was_on() {
                    c[1] = measure q[2];";
     let options = TranspileOptions {
         initial_layout: Some(vec![2, 0, 1]),
+        should_reset_qubits: false,
         ..TranspileOptions::default()
     };
 
@@ -198,6 +203,24 @@ fn a_target_that_cannot_be_used_is_refused() {
 }
 
 #[test]
+fn the_qubits_a_circuit_uses_are_reset_unless_it_resets_them_first() {
+    let options = TranspileOptions::default();
+    let program = "qubit[4] q; rx(pi) q[0]; rx(pi) q[1]; reset q[2]; rx(pi) q[2];";
+
+    let fitted = transpile(&read(program), &get_row(4), &options).unwrap();
+    let again = transpile(&fitted.circuit, &get_row(4), &options).unwrap();
+
+    let text = fitted.circuit.to_qasm();
+    assert!(
+        text.contains("reset $0;\nreset $1;\nbarrier $0, $1;\n"),
+        "{text}"
+    );
+    assert_eq!(text.matches("reset $2;").count(), 1);
+    assert!(!text.contains("$3"), "{text}");
+    assert_eq!(again.circuit.count_ops().unwrap()["reset"], 3);
+}
+
+#[test]
 fn options_that_cannot_be_used_are_refused() {
     let target = Target::new(4, &[(0, 1), (2, 3)], &BASIS);
     let pair = "qubit[2] q; cx q[0], q[1];";
@@ -208,7 +231,7 @@ fn options_that_cannot_be_used_are_refused() {
 
     let level = TranspileOptions {
         optimization_level: 4,
-        initial_layout: None,
+        ..TranspileOptions::default()
     };
     assert_is_refused(pair, &target, &level, "0 to 3, and is given as 4");
     assert_is_refused(pair, &target, &get_options(&[0]), "places 1 qubits");
