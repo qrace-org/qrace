@@ -38,18 +38,11 @@ impl WakeUpListener {
         folders: impl IntoIterator<Item = &'a Path>,
         kinds: &[&str],
     ) -> io::Result<Self> {
-        let socket = UdpSocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
-        socket.set_nonblocking(true)?;
+        let socket = bind_loopback()?;
         let port = socket.local_addr()?.port();
         let mut port_files = Vec::new();
         for folder in folders {
-            fs::create_dir_all(folder)?;
-            delete_dead_port_files(folder);
-            for kind in kinds {
-                let file = folder.join(format!("{kind}-{}.port", std::process::id()));
-                fs::write(&file, port.to_string())?;
-                port_files.push(file);
-            }
+            port_files.extend(write_port_files(folder, kinds, port)?);
         }
         Ok(Self {
             socket: tokio::net::UdpSocket::from_std(socket)?,
@@ -78,13 +71,33 @@ impl Drop for WakeUpListener {
     }
 }
 
+/// A socket on a free port of the loopback, which never blocks
+fn bind_loopback() -> io::Result<UdpSocket> {
+    let socket = UdpSocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+    socket.set_nonblocking(true)?;
+    Ok(socket)
+}
+
+/// Names the port in the folder, in a file for each kind of this process
+fn write_port_files(folder: &Path, kinds: &[&str], port: u16) -> io::Result<Vec<PathBuf>> {
+    fs::create_dir_all(folder)?;
+    delete_dead_port_files(folder);
+    let mut port_files = Vec::new();
+    for kind in kinds {
+        let file = folder.join(format!("{kind}-{}.port", std::process::id()));
+        fs::write(&file, port.to_string())?;
+        port_files.push(file);
+    }
+    Ok(port_files)
+}
+
 /// Deletes the port files that workers killed before closing their listeners left
 fn delete_dead_port_files(folder: &Path) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
     };
     for entry in entries.flatten() {
-        let pid = port_file_pid(&entry.file_name().to_string_lossy());
+        let pid = parse_port_file_pid(&entry.file_name().to_string_lossy());
         if let Some(pid) = pid
             && test_kill_process(pid) == Err(rustix::io::Errno::SRCH)
         {
@@ -94,7 +107,7 @@ fn delete_dead_port_files(folder: &Path) {
 }
 
 /// The process of a `<kind>-<pid>.port` file name
-fn port_file_pid(name: &str) -> Option<Pid> {
+fn parse_port_file_pid(name: &str) -> Option<Pid> {
     let stem = name.strip_suffix(".port")?;
     let (_, pid) = stem.rsplit_once('-')?;
     Pid::from_raw(pid.parse().ok()?)

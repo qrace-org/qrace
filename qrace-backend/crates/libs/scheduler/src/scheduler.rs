@@ -73,12 +73,14 @@ pub struct StopHandle {
 }
 
 impl StopHandle {
+    /// Ends the run after the work under way
     pub fn stop(&self) {
         self.is_stopped.store(true, Ordering::SeqCst);
         // a permit, so that the wait under way, or else the next, ends
         self.notify.notify_one();
     }
 
+    /// Whether [`Self::stop`] was called
     fn is_stopped(&self) -> bool {
         self.is_stopped.load(Ordering::SeqCst)
     }
@@ -94,6 +96,7 @@ pub struct Scheduler {
 }
 
 impl Scheduler {
+    /// A scheduler that sets the deadline, if given one, for each step
     pub fn new(deadline: Option<WorkerDeadline>) -> Self {
         Self {
             limits: Limits::new(deadline),
@@ -101,6 +104,7 @@ impl Scheduler {
         }
     }
 
+    /// What stops this scheduler
     pub fn stop_handle(&self) -> StopHandle {
         self.stop.clone()
     }
@@ -114,7 +118,11 @@ impl Scheduler {
         max_runs: Option<usize>,
     ) -> Result<RunOutcome, RunError<W::Error>> {
         // a burst never waits, so listens for nothing
-        let listener = if is_burst { None } else { Some(listen(work)?) };
+        let listener = if is_burst {
+            None
+        } else {
+            Some(open_listener(work)?)
+        };
         let mut run_count = 0;
         while !self.stop.is_stopped() && !self.limits.is_stuck() {
             if let Some(most) = max_runs
@@ -170,7 +178,7 @@ impl Scheduler {
 }
 
 /// Listens for the wake-ups of the work's devices
-fn listen<W: Work>(work: &W) -> Result<WakeUpListener, RunError<W::Error>> {
+fn open_listener<W: Work>(work: &W) -> Result<WakeUpListener, RunError<W::Error>> {
     let (folders, kinds) = work.wakeups();
     WakeUpListener::new(folders.iter().map(|folder| folder.as_path()), &kinds)
         .map_err(RunError::WakeUps)
