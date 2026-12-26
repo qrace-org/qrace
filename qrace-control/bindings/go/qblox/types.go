@@ -58,7 +58,9 @@ func NewSequence(
 ) (Sequence, error) {
 	handle, err := ffi.NewSequence(
 		program, getEntries(waveforms, newWaveform), getEntries(weights, newWaveform),
-		getEntries(acquisitions, newAcquisitionSpec),
+		getEntries(acquisitions, func(spec AcquisitionSpec) ffi.AcquisitionSpec {
+			return ffi.AcquisitionSpec{NumBins: spec.NumBins, Index: spec.Index}
+		}),
 	)
 	return Sequence{handle}, err
 }
@@ -67,12 +69,7 @@ func newWaveform(waveform Waveform) ffi.Waveform {
 	return ffi.Waveform{Data: waveform.Data, Index: waveform.Index}
 }
 
-// newAcquisitionSpec is a spec as the library takes it.
-func newAcquisitionSpec(spec AcquisitionSpec) ffi.AcquisitionSpec {
-	return ffi.AcquisitionSpec{NumBins: spec.NumBins, Index: spec.Index}
-}
-
-// getEntries converts each value of a map. It is generic: T and U are any types.
+// getEntries converts each value of a map.
 func getEntries[T, U any](entries map[string]T, convert func(T) U) map[string]U {
 	converted := make(map[string]U, len(entries))
 	for name, entry := range entries {

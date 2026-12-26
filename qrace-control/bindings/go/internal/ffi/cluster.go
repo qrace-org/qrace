@@ -169,6 +169,30 @@ func (c *QbloxCluster) WaitForSequencer(slot, sequencer, timeoutMs uint32) (Sequ
 	})
 }
 
+func (c *QbloxCluster) Prepare(instructions Document[ClusterInstructions]) error {
+	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
+		return C.rfq_qblox_prepare(cluster, i)
+	})
+}
+
+func (c *QbloxCluster) Start(instructions Document[ClusterInstructions]) error {
+	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
+		return C.rfq_qblox_start(cluster, i)
+	})
+}
+
+func (c *QbloxCluster) Arm(instructions Document[ClusterInstructions]) error {
+	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
+		return C.rfq_qblox_arm(cluster, i)
+	})
+}
+
+func (c *QbloxCluster) WaitDone(instructions Document[ClusterInstructions], timeoutMs uint32) error {
+	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
+		return C.rfq_qblox_wait_done(cluster, i, C.uint32_t(timeoutMs))
+	})
+}
+
 // getStatus runs a call that writes a sequencer's report, reads it and frees it.
 func getStatus(action func(report **C.RfqSequencerReport) C.RfqStatus) (SequencerStatus, error) {
 	var report *C.RfqSequencerReport
@@ -202,28 +226,4 @@ func (c *QbloxCluster) runInstructions(
 	}
 	defer runtime.KeepAlive(h)
 	return call(func() C.RfqStatus { return action(c.handle, (*C.RfqClusterInstructions)(h.pointer)) })
-}
-
-func (c *QbloxCluster) Prepare(instructions Document[ClusterInstructions]) error {
-	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
-		return C.rfq_qblox_prepare(cluster, i)
-	})
-}
-
-func (c *QbloxCluster) Start(instructions Document[ClusterInstructions]) error {
-	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
-		return C.rfq_qblox_start(cluster, i)
-	})
-}
-
-func (c *QbloxCluster) Arm(instructions Document[ClusterInstructions]) error {
-	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
-		return C.rfq_qblox_arm(cluster, i)
-	})
-}
-
-func (c *QbloxCluster) WaitDone(instructions Document[ClusterInstructions], timeoutMs uint32) error {
-	return c.runInstructions(instructions, func(cluster *C.RfqQbloxCluster, i *C.RfqClusterInstructions) C.RfqStatus {
-		return C.rfq_qblox_wait_done(cluster, i, C.uint32_t(timeoutMs))
-	})
 }

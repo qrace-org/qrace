@@ -180,11 +180,11 @@ func printOperations(timed schedule.TimedSchedule) error {
 	for _, operation := range fields.Operations {
 		seconds, _ := operation["time"].(float64)
 		delete(operation, "time")
-		fields, err := json.Marshal(operation)
+		rest, err := json.Marshal(operation)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("%12.1f ns  %s\n", seconds*1e9, fields)
+		fmt.Printf("%12.1f ns  %s\n", seconds*1e9, rest)
 	}
 	return nil
 }

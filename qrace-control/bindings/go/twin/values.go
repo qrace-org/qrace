@@ -507,13 +507,26 @@ func getWiring(wiring *C.RfqTwinWiring) (Wiring, error) {
 		copied.Feedlines = append(copied.Feedlines, getFeedline(line))
 	}
 	for _, line := range unsafe.Slice(values.fluxes, values.flux_count) {
-		copied.Fluxes[C.GoString(line.coupler)] = getFluxLine(line)
+		copied.Fluxes[C.GoString(line.coupler)] = FluxLine{
+			Port:           getConnector(line.port),
+			MixerFrequency: copyNumber[float64](line.mixer_frequency),
+		}
 	}
 	for _, line := range unsafe.Slice(values.biases, values.bias_count) {
-		copied.Biases[C.GoString(line.coupler)] = getBiasLine(line)
+		copied.Biases[C.GoString(line.coupler)] = BiasLine{
+			Component:  C.GoString(line.component),
+			Module:     uint8(line.module),
+			Dac:        uint8(line.dac),
+			Resistance: copyNumber[float64](line.resistance),
+		}
 	}
 	for _, value := range unsafe.Slice(values.crosstalk, values.crosstalk_count) {
-		copied.Crosstalk = append(copied.Crosstalk, getCrosstalk(value))
+		copied.Crosstalk = append(copied.Crosstalk, Crosstalk{
+			Line:     C.GoString(value.line),
+			Transmon: C.GoString(value.transmon),
+			Gain:     float64(value.gain),
+			Phase:    float64(value.phase),
+		})
 	}
 	for _, cluster := range unsafe.Slice(values.synq, values.synq_count) {
 		copied.SYNQ = append(copied.SYNQ, C.GoString(cluster))
@@ -533,34 +546,6 @@ func getFeedline(line C.RfqTwinFeedline) Feedline {
 		Sink:      getConnector(line.sink),
 		Noise:     float64(line.noise),
 		Delay:     int64(line.delay),
-	}
-}
-
-// getFluxLine copies a flux line of the library's.
-func getFluxLine(line C.RfqTwinFluxLine) FluxLine {
-	return FluxLine{
-		Port:           getConnector(line.port),
-		MixerFrequency: copyNumber[float64](line.mixer_frequency),
-	}
-}
-
-// getBiasLine copies a bias line of the library's.
-func getBiasLine(line C.RfqTwinBiasLine) BiasLine {
-	return BiasLine{
-		Component:  C.GoString(line.component),
-		Module:     uint8(line.module),
-		Dac:        uint8(line.dac),
-		Resistance: copyNumber[float64](line.resistance),
-	}
-}
-
-// getCrosstalk copies a crosstalk of the library's.
-func getCrosstalk(value C.RfqTwinCrosstalk) Crosstalk {
-	return Crosstalk{
-		Line:     C.GoString(value.line),
-		Transmon: C.GoString(value.transmon),
-		Gain:     float64(value.gain),
-		Phase:    float64(value.phase),
 	}
 }
 

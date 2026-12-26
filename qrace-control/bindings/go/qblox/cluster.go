@@ -262,7 +262,6 @@ func (c *Cluster) runInstructions(
 
 func (c *Cluster) run(action func(handle *ffi.QbloxCluster) error) error {
 	c.mutex.Lock()
-	// Deferred, so the lock is held until action has returned.
 	defer c.mutex.Unlock()
 	if c.handle == nil {
 		return closedError()

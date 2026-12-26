@@ -129,8 +129,8 @@ func getResult(result *C.RfqAcquisitionResult) Result {
 }
 
 // getPoints joins the two parts of points in the IQ plane, which the library keeps apart.
-func getPoints(real, imaginary *C.double, length int) []complex128 {
-	i, q := getSlice[float64](real, length), getSlice[float64](imaginary, length)
+func getPoints(realParts, imaginaryParts *C.double, length int) []complex128 {
+	i, q := getSlice[float64](realParts, length), getSlice[float64](imaginaryParts, length)
 	points := make([]complex128, length)
 	for index := range points {
 		points[index] = complex(i[index], q[index])
