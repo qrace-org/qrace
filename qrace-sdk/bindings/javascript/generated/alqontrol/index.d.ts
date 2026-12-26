@@ -131,6 +131,13 @@ export declare class AlqHistogramOptions extends AlqHandle {
 }
 
 /**
+ * How a circuit is drawn as LaTeX. Each option is set by a function of its own.
+ */
+export declare class AlqLatexOptions extends AlqHandle {
+  private readonly type: 'AlqLatexOptions';
+}
+
+/**
  * What each bit of a circuit was measured as in every shot, by the name of the bit.
  */
 export declare class AlqMeasuredBits extends AlqHandle {
@@ -335,6 +342,16 @@ export declare function draw(circuit: AlqQuantumCircuit | null, options: AlqDraw
 export declare function drawHistogramSvg(counts: AlqCounts | null, options: AlqHistogramOptions | null): string | null;
 
 /**
+ * Draws a circuit as the text of a LaTeX file, for a paper, with in each column what `alq_draw`
+ * has in it. It uses the package quantikz, of version 1 or later.
+ *
+ * `options` is null, or how to draw it. On success `*latex` is text to free with
+ * `alq_free_string`; on failure it is null. An `if` on what is measured is drawn with both its
+ * sides.
+ */
+export declare function drawLatex(circuit: AlqQuantumCircuit | null, options: AlqLatexOptions | null): string | null;
+
+/**
  * Makes the options a drawing has unless told otherwise: lines of at most 80 characters.
  *
  * On success `*options` is a handle to free with `alq_draw_options_free`; on failure it is
@@ -487,6 +504,20 @@ export declare function histogramOptionsSetScale(options: AlqHistogramOptions | 
  * Sets whether the chart is for a light page or a dark one.
  */
 export declare function histogramOptionsSetTheme(options: AlqHistogramOptions | null, theme: AlqTheme): void;
+
+/**
+ * Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
+ *
+ * On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
+ * null.
+ */
+export declare function latexOptionsNew(): AlqLatexOptions;
+
+/**
+ * Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,
+ * marked with `…`. A `fold` of -1 is for one row as long as the circuit.
+ */
+export declare function latexOptionsSetFold(options: AlqLatexOptions | null, fold: number): void;
 
 /**
  * Makes measured bits with no bit in them.

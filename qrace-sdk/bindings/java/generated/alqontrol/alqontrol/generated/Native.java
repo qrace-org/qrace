@@ -145,6 +145,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_draw_latex_handle = find("alq_draw_latex", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+    static int alq_draw_latex(MemorySegment circuit, MemorySegment options, MemorySegment latex) {
+        try {
+            return (int) alq_draw_latex_handle.invokeExact(circuit, options, latex);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_draw_options_free_handle = find("alq_draw_options_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void alq_draw_options_free(MemorySegment options) {
@@ -450,6 +462,42 @@ final class Native {
     static MemorySegment alq_last_error_message() {
         try {
             return (MemorySegment) alq_last_error_message_handle.invokeExact();
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_latex_options_free_handle = find("alq_latex_options_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void alq_latex_options_free(MemorySegment options) {
+        try {
+            alq_latex_options_free_handle.invokeExact(options);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_latex_options_new_handle = find("alq_latex_options_new", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+
+    static int alq_latex_options_new(MemorySegment options) {
+        try {
+            return (int) alq_latex_options_new_handle.invokeExact(options);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_latex_options_set_fold_handle = find("alq_latex_options_set_fold", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT));
+
+    static int alq_latex_options_set_fold(MemorySegment options, int fold) {
+        try {
+            return (int) alq_latex_options_set_fold_handle.invokeExact(options, fold);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

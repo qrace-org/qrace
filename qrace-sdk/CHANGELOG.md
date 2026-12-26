@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_draw_latex` draws a circuit as LaTeX. It could be drawn so from Rust and from a terminal only
+  before.
 - `alqontrol-ffi`: `alq_get_gradient` gives how fast an expectation value grows with each parameter of a circuit, and
   `alq_sparse_pauli_op_copy` an observable for a thread of its own. Both could be had from Rust only before.
 - `alqontrol-ffi`: the C ABI makes the ready-made circuits, from `alq_qft` to `alq_prepare_state`. They could be reached

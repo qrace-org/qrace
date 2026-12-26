@@ -110,6 +110,9 @@ typedef struct AlqGradient AlqGradient;
 // How counts are drawn as SVG. Each option is set by a function of its own.
 typedef struct AlqHistogramOptions AlqHistogramOptions;
 
+// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
+typedef struct AlqLatexOptions AlqLatexOptions;
+
 // What each bit of a circuit was measured as in every shot, by the name of the bit.
 typedef struct AlqMeasuredBits AlqMeasuredBits;
 
@@ -659,6 +662,38 @@ AlqStatus alq_gradient_get_values(const struct AlqGradient *gradient,
 //
 // gradient must be null or a handle of a gradient that was not freed before.
 void alq_gradient_free(struct AlqGradient *gradient);
+
+// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
+//
+// On success *options is a handle to free with alq_latex_options_free; on failure it is
+// null.
+//
+// options must point to memory a pointer can be written to.
+AlqStatus alq_latex_options_new(struct AlqLatexOptions **options);
+
+// Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,
+// marked with …. A fold of -1 is for one row as long as the circuit.
+//
+// options must be a handle of LaTeX options that nothing else is using.
+AlqStatus alq_latex_options_set_fold(struct AlqLatexOptions *options, int32_t fold);
+
+// Draws a circuit as the text of a LaTeX file, for a paper, with in each column what alq_draw
+// has in it. It uses the package quantikz, of version 1 or later.
+//
+// options is null, or how to draw it. On success *latex is text to free with
+// alq_free_string; on failure it is null. An if on what is measured is drawn with both its
+// sides.
+//
+// circuit must be a handle of a circuit, options null or a handle of LaTeX options, and
+// latex must point to memory a pointer can be written to.
+AlqStatus alq_draw_latex(const struct AlqQuantumCircuit *circuit,
+                         const struct AlqLatexOptions *options,
+                         char **latex);
+
+// Frees LaTeX options. Passing null does nothing.
+//
+// options must be null or a handle of LaTeX options that was not freed before.
+void alq_latex_options_free(struct AlqLatexOptions *options);
 
 // Makes measured bits with no bit in them.
 //

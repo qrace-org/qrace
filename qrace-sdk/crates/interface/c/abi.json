@@ -224,6 +224,11 @@
       "free": "alq_histogram_options_free"
     },
     {
+      "name": "AlqLatexOptions",
+      "docs": "How a circuit is drawn as LaTeX. Each option is set by a function of its own.",
+      "free": "alq_latex_options_free"
+    },
+    {
       "name": "AlqMeasuredBits",
       "docs": "What each bit of a circuit was measured as in every shot, by the name of the bit.",
       "free": "alq_measured_bits_free"
@@ -467,6 +472,33 @@
         },
         {
           "name": "svg",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_draw_latex",
+      "docs": "Draws a circuit as the text of a LaTeX file, for a paper, with in each column what `alq_draw`\nhas in it. It uses the package quantikz, of version 1 or later.\n\n`options` is null, or how to draw it. On success `*latex` is text to free with\n`alq_free_string`; on failure it is null. An `if` on what is measured is drawn with both its\nsides.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqLatexOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "latex",
           "type": "owned_text",
           "pass": "out"
         }
@@ -1042,6 +1074,56 @@
         "value": "text"
       },
       "parameters": []
+    },
+    {
+      "name": "alq_latex_options_free",
+      "docs": "Frees LaTeX options. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqLatexOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_latex_options_new",
+      "docs": "Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.\n\nOn success `*options` is a handle to free with `alq_latex_options_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqLatexOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_latex_options_set_fold",
+      "docs": "Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,\nmarked with `…`. A `fold` of -1 is for one row as long as the circuit.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqLatexOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "fold",
+          "type": "i32",
+          "pass": "value"
+        }
+      ]
     },
     {
       "name": "alq_measured_bits_free",

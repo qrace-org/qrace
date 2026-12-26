@@ -486,6 +486,7 @@ mod library {
         pub fn alq_counts_get_count(counts: *mut c_void, count: *mut usize) -> i32;
         pub fn alq_draw(circuit: *mut c_void, options: *mut c_void, drawing: *mut *mut c_char) -> i32;
         pub fn alq_draw_histogram_svg(counts: *mut c_void, options: *mut c_void, svg: *mut *mut c_char) -> i32;
+        pub fn alq_draw_latex(circuit: *mut c_void, options: *mut c_void, latex: *mut *mut c_char) -> i32;
         pub fn alq_draw_options_free(options: *mut c_void);
         pub fn alq_draw_options_new(options: *mut *mut c_void) -> i32;
         pub fn alq_draw_options_set_fold(options: *mut c_void, fold: i32) -> i32;
@@ -512,6 +513,9 @@ mod library {
         pub fn alq_last_error_column() -> u32;
         pub fn alq_last_error_line() -> u32;
         pub fn alq_last_error_message() -> *const c_char;
+        pub fn alq_latex_options_free(options: *mut c_void);
+        pub fn alq_latex_options_new(options: *mut *mut c_void) -> i32;
+        pub fn alq_latex_options_set_fold(options: *mut c_void, fold: i32) -> i32;
         pub fn alq_measured_bits_free(measured: *mut c_void);
         pub fn alq_measured_bits_new(measured: *mut *mut c_void) -> i32;
         pub fn alq_measured_bits_set(measured: *mut c_void, name: *const c_char, values: *const f64, value_count: usize) -> i32;
@@ -995,6 +999,26 @@ fn call_alq_draw_histogram_svg(counts: Option<Arc<Handle>>, options: Option<Arc<
     Ok(svg_read)
 }
 
+#[napi(js_name = "alqDrawLatex")]
+pub fn alq_draw_latex(circuit: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Option<String>> {
+    let circuit = share(circuit);
+    let options = share(options);
+    call_alq_draw_latex(circuit, options, false)
+}
+
+fn call_alq_draw_latex(circuit: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
+    let holds = Holds::new(&[(&circuit, "AlqQuantumCircuit"), (&options, "AlqLatexOptions")], is_waiting)?;
+    let circuit_native = holds.get_pointer(&circuit);
+    let options_native = holds.get_pointer(&options);
+    let mut latex_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_draw_latex(circuit_native, options_native, &mut latex_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let latex_read = unsafe { take_text(latex_native) };
+    Ok(latex_read)
+}
+
 #[napi(js_name = "alqDrawOptionsNew")]
 pub fn alq_draw_options_new() -> Result<NativeHandle> {
     call_alq_draw_options_new()
@@ -1332,6 +1356,36 @@ fn call_alq_histogram_options_set_theme(options: Option<Arc<Handle>>, theme: f64
     let theme_native = check_enum("AlqTheme", &ALQ_THEME_VALUES, theme)?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_histogram_options_set_theme(options_native, theme_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "alqLatexOptionsNew")]
+pub fn alq_latex_options_new() -> Result<NativeHandle> {
+    call_alq_latex_options_new()
+}
+
+fn call_alq_latex_options_new() -> Result<NativeHandle> {
+    let mut options_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_latex_options_new(&mut options_native) };
+    check(status)?;
+    let options_read = make_handle(options_native, library::alq_latex_options_free, "AlqLatexOptions");
+    Ok(options_read)
+}
+
+#[napi(js_name = "alqLatexOptionsSetFold")]
+pub fn alq_latex_options_set_fold(options: Option<&NativeHandle>, fold: f64) -> Result<()> {
+    let options = share(options);
+    call_alq_latex_options_set_fold(options, fold, false)
+}
+
+fn call_alq_latex_options_set_fold(options: Option<Arc<Handle>>, fold: f64, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&options, "AlqLatexOptions")], is_waiting)?;
+    let options_native = holds.get_pointer(&options);
+    let fold_native = to_i32("fold", fold)?;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_latex_options_set_fold(options_native, fold_native) };
     check(status)?;
     Ok(())
 }

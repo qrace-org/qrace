@@ -115,6 +115,8 @@ class AlqGradient extends AlqHandle {}
 
 class AlqHistogramOptions extends AlqHandle {}
 
+class AlqLatexOptions extends AlqHandle {}
+
 class AlqMeasuredBits extends AlqHandle {}
 
 class AlqNoiseModel extends AlqHandle {}
@@ -186,6 +188,14 @@ function draw(circuit, options) {
 function drawHistogramSvg(counts, options) {
   try {
     return addon.alqDrawHistogramSvg(unwrap(counts, AlqCounts, 'counts'), unwrap(options, AlqHistogramOptions, 'options'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function drawLatex(circuit, options) {
+  try {
+    return addon.alqDrawLatex(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(options, AlqLatexOptions, 'options'));
   } catch (error) {
     throw convert(error);
   }
@@ -330,6 +340,22 @@ function histogramOptionsSetScale(options, scale) {
 function histogramOptionsSetTheme(options, theme) {
   try {
     return addon.alqHistogramOptionsSetTheme(unwrap(options, AlqHistogramOptions, 'options'), theme);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function latexOptionsNew() {
+  try {
+    return new AlqLatexOptions(addon.alqLatexOptionsNew());
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function latexOptionsSetFold(options, fold) {
+  try {
+    return addon.alqLatexOptionsSetFold(unwrap(options, AlqLatexOptions, 'options'), fold);
   } catch (error) {
     throw convert(error);
   }
@@ -986,6 +1012,7 @@ module.exports = {
   AlqFittedCircuit,
   AlqGradient,
   AlqHistogramOptions,
+  AlqLatexOptions,
   AlqMeasuredBits,
   AlqNoiseModel,
   AlqQuantumCircuit,
@@ -1003,6 +1030,7 @@ module.exports = {
   countsGetCount,
   draw,
   drawHistogramSvg,
+  drawLatex,
   drawOptionsNew,
   drawOptionsSetFold,
   drawSvg,
@@ -1021,6 +1049,8 @@ module.exports = {
   histogramOptionsNew,
   histogramOptionsSetScale,
   histogramOptionsSetTheme,
+  latexOptionsNew,
+  latexOptionsSetFold,
   measuredBitsNew,
   measuredBitsSet,
   multiplier,

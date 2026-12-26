@@ -162,6 +162,9 @@ reads both libraries.
 | `alq_svg_options_new(&options)`, `alq_svg_options_free(options)` | The options of an SVG drawing: rows of at most 25 columns, in its own size, for a light page. |
 | `alq_svg_options_set_fold(options, fold)` | The most columns of the circuit a row has, or -1 for one row. |
 | `alq_svg_options_set_scale(options, scale)`, `alq_svg_options_set_theme(options, theme)` | How many times its own size the drawing is shown at, above 0 and at most 1000, and `ALQ_THEME_LIGHT` or `ALQ_THEME_DARK`. |
+| `alq_draw_latex(circuit, options, &latex)` | The circuit [drawn as LaTeX](./drawing.md#as-latex) for a paper: the text of a file that compiles as it is. `options` may be null. |
+| `alq_latex_options_new(&options)`, `alq_latex_options_free(options)` | The options of a LaTeX drawing: rows of at most 25 columns. |
+| `alq_latex_options_set_fold(options, fold)` | The most columns of the circuit a row has, or -1 for one row. |
 | `alq_draw_histogram_svg(counts, options, &svg)` | Counts drawn as SVG: a bar for each key, as high as its count. `options` may be null. |
 | `alq_histogram_options_new(&options)`, `alq_histogram_options_free(options)` | The options of a histogram: its own size, for a light page. |
 | `alq_histogram_options_set_scale(options, scale)`, `alq_histogram_options_set_theme(options, theme)` | As those of an SVG drawing. |

@@ -49,6 +49,9 @@ internal static unsafe class Native
     internal static extern int alq_draw_histogram_svg(nint @counts, nint @options, byte** @svg);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_draw_latex(nint @circuit, nint @options, byte** @latex);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_draw_options_free(nint @options);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -125,6 +128,15 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern byte* alq_last_error_message();
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_latex_options_free(nint @options);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_latex_options_new(nint* @options);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_latex_options_set_fold(nint @options, int @fold);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_measured_bits_free(nint @measured);

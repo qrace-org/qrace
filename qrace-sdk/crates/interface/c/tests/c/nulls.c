@@ -201,6 +201,20 @@ static void an_svg_is_not_made_of_null_or_into_null(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void latex_is_not_made_of_null_or_into_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    char *latex = NULL;
+    CHECK(alq_quantum_circuit_new(1, 0, &circuit) == ALQ_OK);
+
+    CHECK(is_refused_as_null(alq_draw_latex(NULL, NULL, &latex), "circuit"));
+    CHECK(is_refused_as_null(alq_draw_latex(circuit, NULL, NULL), "latex"));
+    CHECK(is_refused_as_null(alq_latex_options_new(NULL), "options"));
+    CHECK(is_refused_as_null(alq_latex_options_set_fold(NULL, 1), "options"));
+    CHECK(latex == NULL);
+    alq_latex_options_free(NULL);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void a_simulation_is_not_run_on_null_or_into_null(void) {
     AlqQuantumCircuit *circuit = NULL;
     CHECK(alq_quantum_circuit_new(1, 1, &circuit) == ALQ_OK);
@@ -552,6 +566,7 @@ int main(void) {
     parameters_are_not_read_into_null_or_named_by_null();
     a_drawing_is_not_made_of_null_or_into_null();
     an_svg_is_not_made_of_null_or_into_null();
+    latex_is_not_made_of_null_or_into_null();
     a_simulation_is_not_run_on_null_or_into_null();
     noise_is_not_set_on_null_or_to_null();
     a_result_is_not_read_from_null_or_into_null();

@@ -106,6 +106,22 @@ public sealed class AlqHistogramOptions : AlqHandle
 }
 
 /// <summary>
+/// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
+/// </summary>
+public sealed class AlqLatexOptions : AlqHandle
+{
+    internal AlqLatexOptions(nint pointer)
+        : base(pointer)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_latex_options_free(pointer);
+    }
+}
+
+/// <summary>
 /// What each bit of a circuit was measured as in every shot, by the name of the bit.
 /// </summary>
 public sealed class AlqMeasuredBits : AlqHandle

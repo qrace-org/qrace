@@ -142,6 +142,23 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Draws a circuit as the text of a LaTeX file, for a paper, with in each column what `alq_draw`
+    /// has in it. It uses the package quantikz, of version 1 or later.
+    ///
+    /// `options` is null, or how to draw it. On success `*latex` is text to free with
+    /// `alq_free_string`; on failure it is null. An `if` on what is measured is drawn with both its
+    /// sides.
+    /// </summary>
+    public static string? DrawLatex(AlqQuantumCircuit? circuit, AlqLatexOptions? options)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(circuit, options);
+        byte* latexNative = null;
+        Check(Native.alq_draw_latex(uses.GetPointer(circuit), uses.GetPointer(options), &latexNative));
+        return TakeText(latexNative);
+    }
+
+    /// <summary>
     /// Makes the options a drawing has unless told otherwise: lines of at most 80 characters.
     ///
     /// On success `*options` is a handle to free with `alq_draw_options_free`; on failure it is
@@ -420,6 +437,31 @@ public static unsafe class AlqApi
         using var arena = new Arena();
         using var uses = new HandleUses(options);
         Check(Native.alq_histogram_options_set_theme(uses.GetPointer(options), (int)Arena.Checked(theme)));
+    }
+
+    /// <summary>
+    /// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
+    ///
+    /// On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqLatexOptions LatexOptionsNew()
+    {
+        using var arena = new Arena();
+        nint optionsNative = default;
+        Check(Native.alq_latex_options_new(&optionsNative));
+        return new AlqLatexOptions(optionsNative);
+    }
+
+    /// <summary>
+    /// Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,
+    /// marked with `…`. A `fold` of -1 is for one row as long as the circuit.
+    /// </summary>
+    public static void LatexOptionsSetFold(AlqLatexOptions? options, int fold)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(options);
+        Check(Native.alq_latex_options_set_fold(uses.GetPointer(options), fold));
     }
 
     /// <summary>

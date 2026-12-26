@@ -74,6 +74,7 @@ fn use_the_library() {
     assign_the_parameters_of_a_circuit();
     draw_a_circuit();
     draw_a_circuit_and_counts_as_svg();
+    draw_a_circuit_as_latex();
     simulate_a_circuit();
     read_the_state_of_a_circuit();
     make_an_observable();
@@ -261,6 +262,25 @@ fn draw_a_circuit_and_counts_as_svg() {
         alq_histogram_options_free(histogram_options);
         alq_svg_options_free(svg_options);
         alq_counts_free(counts);
+        alq_quantum_circuit_free(circuit);
+    }
+}
+
+fn draw_a_circuit_as_latex() {
+    let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
+    let mut options: *mut AlqLatexOptions = ptr::null_mut();
+    let mut latex: *mut c_char = ptr::null_mut();
+    // SAFETY: each output can be written to, and each handle and text is freed once.
+    unsafe {
+        alq_quantum_circuit_new(2, 2, &mut circuit);
+        alq_quantum_circuit_measure_all(circuit);
+        alq_latex_options_new(&mut options);
+        assert_eq!(
+            alq_draw_latex(circuit, options, &mut latex),
+            AlqStatus::ALQ_OK
+        );
+        alq_free_string(latex);
+        alq_latex_options_free(options);
         alq_quantum_circuit_free(circuit);
     }
 }
