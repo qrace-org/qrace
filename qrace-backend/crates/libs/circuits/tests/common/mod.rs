@@ -100,6 +100,7 @@ pub fn hardware_config() -> Value {
     load_hardware_config(&fixture("dummy-hardware-config.json")).expect("a hardware config")
 }
 
+/// A compiler of the config for the fixtures' hardware
 pub fn compiler(config: BackendConfig) -> Compiler {
     Compiler::new(Arc::new(config), hardware_config()).expect("a compiler")
 }

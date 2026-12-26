@@ -30,16 +30,19 @@ use serde_json::Value;
 const DT: f64 = 1e-9;
 const NUM_QUBITS: usize = 3;
 
+/// A complex number
 fn c(re: f64, im: f64) -> Complex64 {
     Complex64::new(re, im)
 }
 
 type Matrix = Vec<Vec<Complex64>>;
 
+/// A matrix of the rows
 fn matrix(rows: &[&[Complex64]]) -> Matrix {
     rows.iter().map(|row| row.to_vec()).collect()
 }
 
+/// The identity matrix of the size
 fn identity(size: usize) -> Matrix {
     (0..size)
         .map(|row| {
@@ -50,6 +53,7 @@ fn identity(size: usize) -> Matrix {
         .collect()
 }
 
+/// The matrix product of the two
 fn product(first: &Matrix, second: &Matrix) -> Matrix {
     let size = first.len();
     (0..size)
@@ -61,6 +65,7 @@ fn product(first: &Matrix, second: &Matrix) -> Matrix {
         .collect()
 }
 
+/// The unit complex number at the angle
 fn phase(angle: f64) -> Complex64 {
     c(angle.cos(), angle.sin())
 }
@@ -74,22 +79,27 @@ fn u(theta: f64, phi: f64, lambda: f64) -> Matrix {
     ])
 }
 
+/// A 2x2 diagonal matrix
 fn diagonal(first: Complex64, second: Complex64) -> Matrix {
     matrix(&[&[first, c(0.0, 0.0)], &[c(0.0, 0.0), second]])
 }
 
+/// The matrix of rz
 fn rz(theta: f64) -> Matrix {
     diagonal(phase(-theta / 2.0), phase(theta / 2.0))
 }
 
+/// The matrix of p
 fn p(lambda: f64) -> Matrix {
     diagonal(c(1.0, 0.0), phase(lambda))
 }
 
+/// The matrix of rx
 fn rx(theta: f64) -> Matrix {
     u(theta, -FRAC_PI_2, FRAC_PI_2)
 }
 
+/// The matrix of ry
 fn ry(theta: f64) -> Matrix {
     u(theta, 0.0, 0.0)
 }
@@ -104,30 +114,36 @@ fn controlled(target: Matrix) -> Matrix {
     result
 }
 
+/// The matrix of x
 fn x() -> Matrix {
     let (o, l) = (c(0.0, 0.0), c(1.0, 0.0));
     matrix(&[&[o, l], &[l, o]])
 }
 
+/// The matrix of y
 fn y() -> Matrix {
     let o = c(0.0, 0.0);
     matrix(&[&[o, c(0.0, -1.0)], &[c(0.0, 1.0), o]])
 }
 
+/// The matrix of z
 fn z() -> Matrix {
     diagonal(c(1.0, 0.0), c(-1.0, 0.0))
 }
 
+/// The matrix of h
 fn h() -> Matrix {
     let v = c(1.0 / SQRT_2, 0.0);
     matrix(&[&[v, v], &[v, -v]])
 }
 
+/// The matrix of sx
 fn sx() -> Matrix {
     let (a, b) = (c(0.5, 0.5), c(0.5, -0.5));
     matrix(&[&[a, b], &[b, a]])
 }
 
+/// The matrix of swap
 fn swap() -> Matrix {
     let mut result = identity(4);
     result.swap(1, 2);
@@ -189,6 +205,7 @@ fn schedule_unitary(operations: &[Value]) -> Matrix {
     unitary
 }
 
+/// Whether the matrices are one gate, a global phase apart
 fn is_equal_up_to_phase(first: &Matrix, second: &Matrix) -> bool {
     let overlap: Complex64 = first
         .iter()
@@ -217,6 +234,7 @@ type Unitary = (&'static str, Vec<(Matrix, Vec<usize>)>);
 /// (statements, classical bits, (qubit, clbit, channel) of each measurement)
 type Measured = (&'static str, u64, &'static [(i64, u64, u64)]);
 
+/// Each gate with the matrix it is to be read as
 fn unitaries() -> Vec<Unitary> {
     let on = |gate: Matrix, qubits: &[usize]| (gate, qubits.to_vec());
     let scaled = |factor: Complex64, gate: Matrix| -> Matrix {
@@ -338,10 +356,12 @@ fn the_gates_make_the_circuit_unitary() {
     }
 }
 
+/// A qubit measured into a classical bit
 fn measured(qubit_id: i64, clbit: u64) -> Measurement {
     Measurement { qubit_id, clbit }
 }
 
+/// A calibrated pulse needed of the qubits
 fn need(kind: NeedKind, qubit_ids: &[i64]) -> GateNeed {
     GateNeed {
         kind,
@@ -655,10 +675,12 @@ fn read_pulses(
     )
 }
 
+/// What the read circuit does on the frames
 fn operations(got: &ReadCircuit) -> &[PulseOperation] {
     &got.pulses.as_ref().expect("pulses").operations
 }
 
+/// Asserts the two are within a millionth of each other
 fn approx(got: f64, expected: f64) {
     let tolerance = (1e-6 * expected.abs()).max(1e-12);
     assert!(
@@ -667,6 +689,7 @@ fn approx(got: f64, expected: f64) {
     );
 }
 
+/// The frame, samples, peak and energy of a play
 fn play(op: &PulseOperation) -> (&str, u64, f64, f64) {
     let PulseOperation::Play {
         frame,
@@ -753,6 +776,7 @@ fn waveforms_may_be_declared_or_be_arrays_of_samples() {
     approx(energy, 0.14 * DT);
 }
 
+/// A use of a frame that neither plays nor captures
 fn frame_use(frame: &str) -> PulseOperation {
     PulseOperation::FrameUse {
         frame: frame.to_owned(),

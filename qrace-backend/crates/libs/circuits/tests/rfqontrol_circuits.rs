@@ -42,6 +42,7 @@ fn ahead_config() -> BackendConfig {
     config
 }
 
+/// Asserts the two are within a millionth of each other
 fn approx(got: f64, expected: f64) {
     let tolerance = (1e-6 * expected.abs()).max(1e-12);
     assert!(
@@ -50,6 +51,7 @@ fn approx(got: f64, expected: f64) {
     );
 }
 
+/// The ports played on, in order
 fn ports(played: &[Played]) -> Vec<&str> {
     played.iter().filter_map(|op| op.port.as_deref()).collect()
 }
@@ -265,6 +267,7 @@ fn a_phase_shift_moves_a_carrier_ahead_whose_lo_sits_below_it_or_as_configured()
     }
 }
 
+/// Each phase shift's clock and angle, in order
 fn shifts(played: &[Played]) -> Vec<(&str, f64)> {
     played
         .iter()

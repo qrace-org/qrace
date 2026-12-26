@@ -90,6 +90,21 @@ pub struct ReadingContext {
     dt: f64,
 }
 
+/// What rfqontrol converted a circuit to, the device configuration it converted it for, and the
+/// device's frame that is not calibrated, if it uses one
+type Converted = (Schedule, Arc<QuantumDevice>, Option<String>);
+
+/// What a circuit's operations acquire, need of the calibration and do on the frames
+// `'s`: the labels are borrowed from the schedule the operations are of
+#[derive(Default)]
+struct Uses<'s> {
+    /// the qubit measured, by the label of its acquisition
+    acquisitions: BTreeMap<&'s str, i64>,
+    needs: IndexSet<GateNeed>,
+    frames: IndexSet<String>,
+    operations: Vec<PulseOperation>,
+}
+
 /// Reads a circuit of a gate-level job for the device, each circuit qubit i being the device's
 /// i-th qubit; see [`ReadingContext::read`]
 pub fn read_circuit(
@@ -100,6 +115,7 @@ pub fn read_circuit(
 }
 
 impl ReadingContext {
+    /// What circuits are read with on the device of the config
     pub fn new(config: &BackendConfig) -> Self {
         let device = &config.device_config;
         Self {
@@ -125,19 +141,124 @@ impl ReadingContext {
     /// This needs the stack of a [`CircuitPool`](crate::CircuitPool) thread.
     pub fn read(&self, circuit: &QasmCircuit) -> Result<ReadCircuit, CircuitError> {
         let summary = get_summary(circuit)?;
-        let num_clbits = self.check_size(circuit, &summary)?;
+        self.check_qubit_count(circuit, &summary)?;
+        let num_clbits = self.count_clbits(circuit, &summary)?;
         check_declarations(&summary)?;
+        match self.convert(circuit, &summary)? {
+            Ok(converted) => self.read_converted(circuit, num_clbits, &summary, converted),
+            Err(error) => read_unconverted(circuit, num_clbits, &error, &summary),
+        }
+    }
 
-        let (schedule, device_config, missing_frame) = match self.convert(circuit, &summary)? {
-            Ok(converted) => converted,
-            Err(error) => return unconverted(circuit, num_clbits, &error, &summary),
+    /// Checks the circuit has no more qubits than the device, counted without making its
+    /// registers
+    fn check_qubit_count(
+        &self,
+        circuit: &QasmCircuit,
+        summary: &ProgramSummary,
+    ) -> Result<(), CircuitError> {
+        // a circuit may name the device's qubits, as $5, without declaring any
+        let highest = match summary.highest_hardware_qubit {
+            Some(highest) => u128::from(highest) + 1,
+            None => 0,
         };
-        let bits = bit_indices(&summary);
-        let acquired = acquired_bits(&schedule, &bits)?;
-        check_assignments(&schedule.assigned_bits, &summary)?;
+        let num_qubits = sum_global_sizes(&summary.qubit_registers).max(highest);
+        let max_qubits = self.qubit_ids.len() as u128;
+        if num_qubits > max_qubits {
+            let name = &circuit.name;
+            return Err(CircuitError::unsupported(format!(
+                "circuit {name} has {num_qubits} qubits, but the device has {max_qubits}"
+            )));
+        }
+        Ok(())
+    }
+
+    /// The number of the circuit's classical bits, which must be within the device's
+    fn count_clbits(
+        &self,
+        circuit: &QasmCircuit,
+        summary: &ProgramSummary,
+    ) -> Result<u64, CircuitError> {
+        let num_clbits = sum_global_sizes(&summary.bit_registers);
+        let max_clbits = self.max_clbits;
+        if num_clbits > max_clbits.max(0) as u128 {
+            let name = &circuit.name;
+            return Err(CircuitError::unsupported(format!(
+                "circuit {name} has {num_clbits} classical bits, but the device takes at most \
+                 {max_clbits}"
+            )));
+        }
+        Ok(num_clbits as u64)
+    }
+
+    /// Converts the circuit for the device's calibrated frames; if it uses a frame of the
+    /// device's that is not calibrated, converts it again with a stand-in for each, for the
+    /// device's limits to refuse. The inner error is rfqontrol's.
+    // two layers of `Result`: the outer is an error of this backend's, the inner rfqontrol's
+    fn convert(
+        &self,
+        circuit: &QasmCircuit,
+        summary: &ProgramSummary,
+    ) -> Result<Result<Converted, rfqontrol::Error>, CircuitError> {
+        let calibrated = self
+            .calibrated
+            .as_ref()
+            .map_err(|message| CircuitError::Internal(message.clone()))?;
+        let mut frames = list_calibrated_frames(calibrated);
+        let error = match self.convert_with_frames(circuit, &frames) {
+            Ok((schedule, device)) => return Ok(Ok((schedule, device, None))),
+            Err(error) => error,
+        };
+        let missing = find_unknown_frame(&error, summary).filter(|name| Frame::is_canonical(name));
+        let Some(missing) = missing else {
+            return Ok(Err(error));
+        };
+        frames.extend(list_placeholder_frames(summary, calibrated));
+        let converted = self.convert_with_frames(circuit, &frames);
+        Ok(converted.map(|(schedule, device)| (schedule, device, Some(missing))))
+    }
+
+    /// Converts the circuit for a device that has these frames
+    // `Arc`: the configuration is shared with the cache it comes from
+    fn convert_with_frames(
+        &self,
+        circuit: &QasmCircuit,
+        frames: &[(String, String, f64)],
+    ) -> Result<(Schedule, Arc<QuantumDevice>), rfqontrol::Error> {
+        let device = get_reading_config(&self.qubit_ids, &self.couplings, frames)?;
+        let schedule = self.convert_program(circuit, &device)?;
+        Ok((schedule, device))
+    }
+
+    /// rfqontrol's schedule of the circuit, its loops written out
+    fn convert_program(
+        &self,
+        circuit: &QasmCircuit,
+        device: &QuantumDevice,
+    ) -> Result<Schedule, rfqontrol::Error> {
+        let program = qasm::parse(&circuit.qasm)?;
+        let mut options = ConversionOptions::default();
+        options.time_step = Some(self.dt);
+        options.loop_strategy = Some(LoopStrategy::Unrolled);
+        options.device = Some(device.clone());
+        options.max_operations = Some(MAX_OPERATIONS);
+        schedule::convert_to_schedule_with(&program, &options)
+    }
+
+    /// Reads a converted circuit: its measurements, its pulses and what it needs
+    fn read_converted(
+        &self,
+        circuit: &QasmCircuit,
+        num_clbits: u64,
+        summary: &ProgramSummary,
+        (schedule, device_config, missing_frame): Converted,
+    ) -> Result<ReadCircuit, CircuitError> {
+        let bits = index_bits(summary);
+        let acquired = find_acquired_bits(&schedule, &bits)?;
+        check_assignments(&schedule.assigned_bits, summary)?;
         check_num_clbits(circuit, num_clbits)?;
         let timed = schedule::compile_to_device(&schedule, &device_config)
-            .map_err(|error| raise_refusal(&error, &summary))?;
+            .map_err(|error| to_circuit_error(&error, summary))?;
 
         let mut uses = Uses::default();
         for timed_operation in timed.get_leaf_operations() {
@@ -147,7 +268,7 @@ impl ReadingContext {
             uses.add_missing_frame(missing);
         }
 
-        let measurements = measurements(&acquired, &uses.acquisitions, &bits)?;
+        let measurements = list_measurements(&acquired, &uses.acquisitions, &bits)?;
         let blocks = &schedule.calibration_blocks;
         let pulses = if blocks.is_empty() {
             None
@@ -170,116 +291,6 @@ impl ReadingContext {
             refusal: None,
         })
     }
-
-    /// Checks the circuit's qubits and classical bits are within the device's, counted without
-    /// making its registers, and gets the number of its classical bits
-    fn check_size(
-        &self,
-        circuit: &QasmCircuit,
-        summary: &ProgramSummary,
-    ) -> Result<u64, CircuitError> {
-        let sum = |registers: &[schedule::RegisterSummary]| {
-            registers
-                .iter()
-                .filter(|register| register.is_global)
-                .map(|register| u128::from(register.size))
-                .sum::<u128>()
-        };
-        // a circuit may name the device's qubits, as $5, without declaring any
-        let highest = match summary.highest_hardware_qubit {
-            Some(highest) => u128::from(highest) + 1,
-            None => 0,
-        };
-        let num_qubits = sum(&summary.qubit_registers).max(highest);
-        let max_qubits = self.qubit_ids.len() as u128;
-        let name = &circuit.name;
-        if num_qubits > max_qubits {
-            return Err(CircuitError::unsupported(format!(
-                "circuit {name} has {num_qubits} qubits, but the device has {max_qubits}"
-            )));
-        }
-        let num_clbits = sum(&summary.bit_registers);
-        let max_clbits = self.max_clbits;
-        if num_clbits > max_clbits.max(0) as u128 {
-            return Err(CircuitError::unsupported(format!(
-                "circuit {name} has {num_clbits} classical bits, but the device takes at most \
-                 {max_clbits}"
-            )));
-        }
-        Ok(num_clbits as u64)
-    }
-
-    /// Converts the circuit for the device's calibrated frames; if it uses a frame of the
-    /// device's that is not calibrated, converts it again with a stand-in for each, for the
-    /// device's limits to refuse. The inner error is rfqontrol's.
-    // two layers of `Result`: the outer is an error of this backend's, the inner rfqontrol's.
-    // `Arc`: the configuration is shared with the cache it comes from
-    #[expect(clippy::type_complexity)]
-    fn convert(
-        &self,
-        circuit: &QasmCircuit,
-        summary: &ProgramSummary,
-    ) -> Result<
-        Result<(Schedule, Arc<QuantumDevice>, Option<String>), rfqontrol::Error>,
-        CircuitError,
-    > {
-        let calibrated = self
-            .calibrated
-            .as_ref()
-            .map_err(|message| CircuitError::Internal(message.clone()))?;
-        let mut frames: Vec<(String, String, f64)> = calibrated
-            .iter()
-            .map(|(name, frequency)| (name.clone(), format!("frame:{name}"), *frequency))
-            .collect();
-        let attempt = |frames: &[(String, String, f64)]| {
-            let device = get_reading_config(&self.qubit_ids, &self.couplings, frames)?;
-            let schedule = self.schedule(circuit, &device)?;
-            Ok::<_, rfqontrol::Error>((schedule, device))
-        };
-        match attempt(&frames) {
-            Ok((schedule, device)) => Ok(Ok((schedule, device, None))),
-            Err(error) => {
-                let missing =
-                    unknown_frame(&error, summary).filter(|name| Frame::is_canonical(name));
-                let Some(missing) = missing else {
-                    return Ok(Err(error));
-                };
-                frames.extend(
-                    summary
-                        .frames
-                        .iter()
-                        .filter(|name| !calibrated.contains_key(*name) && Frame::is_canonical(name))
-                        .map(|name| (name.clone(), format!("placeholder:{name}"), 1e9)),
-                );
-                Ok(attempt(&frames).map(|(schedule, device)| (schedule, device, Some(missing))))
-            }
-        }
-    }
-
-    fn schedule(
-        &self,
-        circuit: &QasmCircuit,
-        device: &QuantumDevice,
-    ) -> Result<Schedule, rfqontrol::Error> {
-        let program = qasm::parse(&circuit.qasm)?;
-        let mut options = ConversionOptions::default();
-        options.time_step = Some(self.dt);
-        options.loop_strategy = Some(LoopStrategy::Unrolled);
-        options.device = Some(device.clone());
-        options.max_operations = Some(MAX_OPERATIONS);
-        schedule::convert_to_schedule_with(&program, &options)
-    }
-}
-
-/// What a circuit's operations acquire, need of the calibration and do on the frames
-// `'s`: the labels are borrowed from the schedule the operations are of
-#[derive(Default)]
-struct Uses<'s> {
-    /// the qubit measured, by the label of its acquisition
-    acquisitions: BTreeMap<&'s str, i64>,
-    needs: IndexSet<GateNeed>,
-    frames: IndexSet<String>,
-    operations: Vec<PulseOperation>,
 }
 
 impl<'s> Uses<'s> {
@@ -288,27 +299,10 @@ impl<'s> Uses<'s> {
         match op {
             Op::ShiftClockPhase { clock, .. } => self.add_phase_shift(clock)?,
             Op::SetClockFrequency { clock, frequency } => {
-                let name = match clock.split_once('.') {
-                    Some((_, name)) => name,
-                    None => "",
-                };
-                self.frames.insert(name.to_owned());
-                if let Some(frequency) = frequency {
-                    self.operations.push(PulseOperation::FrequencySetting {
-                        frame: name.to_owned(),
-                        frequency: *frequency,
-                    });
-                }
+                self.add_frequency_setting(clock, *frequency);
             }
             Op::SquarePulse { port, .. } | Op::NumericalPulse { port, .. } => {
-                let (kind, name, line) = split_port(port);
-                if kind == "gate" {
-                    self.needs.insert(need(name, line)?);
-                } else {
-                    self.frames.insert(name.to_owned());
-                    let duration = schedule::get_duration(op);
-                    self.operations.push(play(name, op, duration, dt)?);
-                }
+                self.add_pulse(op, port, dt)?;
             }
             Op::IqIntegration {
                 port, acq_label, ..
@@ -324,6 +318,17 @@ impl<'s> Uses<'s> {
         Ok(())
     }
 
+    /// Records a frame that is only delayed or barred, which leaves no operation to show it
+    fn add_missing_frame(&mut self, missing: String) {
+        if self.frames.contains(&missing) {
+            return;
+        }
+        self.frames.insert(missing.clone());
+        self.operations
+            .push(PulseOperation::FrameUse { frame: missing });
+    }
+
+    /// A shift of the phase of a frame, or that a gate makes on a qubit's drive
     fn add_phase_shift(&mut self, clock: &str) -> Result<(), CircuitError> {
         let (kind, name) = clock.split_once('.').unwrap_or((clock, ""));
         if kind == "frame" || kind == "placeholder" {
@@ -335,8 +340,36 @@ impl<'s> Uses<'s> {
             // a gate's phase shift, on the clock of a qubit's drive
             self.needs.insert(GateNeed {
                 kind: NeedKind::Drive,
-                qubit_ids: vec![qubit_id(kind)?],
+                qubit_ids: vec![parse_qubit_id(kind)?],
             });
+        }
+        Ok(())
+    }
+
+    /// A setting of the frequency of a frame's clock
+    fn add_frequency_setting(&mut self, clock: &str, frequency: Option<f64>) {
+        let name = match clock.split_once('.') {
+            Some((_, name)) => name,
+            None => "",
+        };
+        self.frames.insert(name.to_owned());
+        if let Some(frequency) = frequency {
+            self.operations.push(PulseOperation::FrequencySetting {
+                frame: name.to_owned(),
+                frequency,
+            });
+        }
+    }
+
+    /// A gate's pulse, or one played on a frame
+    fn add_pulse(&mut self, op: &Op, port: &str, dt: f64) -> Result<(), CircuitError> {
+        let (kind, name, line) = split_port(port);
+        if kind == "gate" {
+            self.needs.insert(get_gate_need(name, line)?);
+        } else {
+            self.frames.insert(name.to_owned());
+            let duration = schedule::get_duration(op);
+            self.operations.push(get_play(name, op, duration, dt)?);
         }
         Ok(())
     }
@@ -350,8 +383,8 @@ impl<'s> Uses<'s> {
     ) -> Result<(), CircuitError> {
         let (kind, name, line) = split_port(port);
         if kind == "gate" {
-            self.needs.insert(need(name, line)?);
-            self.acquisitions.insert(acq_label, qubit_id(name)?);
+            self.needs.insert(get_gate_need(name, line)?);
+            self.acquisitions.insert(acq_label, parse_qubit_id(name)?);
         } else {
             self.frames.insert(name.to_owned());
             let qubit = check_capture(name, op)?;
@@ -362,118 +395,6 @@ impl<'s> Uses<'s> {
             self.acquisitions.insert(acq_label, qubit);
         }
         Ok(())
-    }
-
-    /// Records a frame that is only delayed or barred, which leaves no operation to show it
-    fn add_missing_frame(&mut self, missing: String) {
-        if self.frames.contains(&missing) {
-            return;
-        }
-        self.frames.insert(missing.clone());
-        self.operations
-            .push(PulseOperation::FrameUse { frame: missing });
-    }
-}
-
-/// What to make of a circuit that rfqontrol does not convert: a refusal, unless it moves a
-/// frame below 0 Hz, which the device's limits are to refuse
-fn unconverted(
-    circuit: &QasmCircuit,
-    num_clbits: u64,
-    error: &rfqontrol::Error,
-    summary: &ProgramSummary,
-) -> Result<ReadCircuit, CircuitError> {
-    if let Some(Detail::NegativeFrequency { frame, hertz }) = error.detail.as_deref() {
-        check_num_clbits(circuit, num_clbits)?;
-        return Ok(refused_setting(
-            circuit,
-            num_clbits,
-            frame,
-            *hertz,
-            &error.message,
-        ));
-    }
-    Err(raise_refusal(error, summary))
-}
-
-/// The classical bit, if any, of each acquisition's label, in the labels' order; refused if a
-/// measurement keeps no result
-// `'s`: the labels and bits are borrowed from the schedule
-fn acquired_bits<'s>(
-    schedule: &'s Schedule,
-    bits: &BTreeMap<String, u64>,
-) -> Result<IndexMap<&'s str, Option<&'s str>>, CircuitError> {
-    // a label of a later acquisition takes the place of the earlier, where it was first
-    let mut acquired = IndexMap::new();
-    for acquisition in &schedule.acquisitions {
-        acquired.insert(acquisition.label.as_str(), acquisition.bit.as_deref());
-    }
-    for bit in acquired.values() {
-        let is_kept = matches!(bit, Some(bit) if bits.contains_key(*bit));
-        if !is_kept {
-            return Err(CircuitError::unsupported(UNKEPT_MEASUREMENT));
-        }
-    }
-    Ok(acquired)
-}
-
-/// Each acquisition's qubit and classical bit, in the labels' order
-fn measurements(
-    acquired: &IndexMap<&str, Option<&str>>,
-    qubits: &BTreeMap<&str, i64>,
-    bits: &BTreeMap<String, u64>,
-) -> Result<Vec<Measurement>, CircuitError> {
-    let mut measurements = Vec::new();
-    for (label, bit) in acquired {
-        let unknown = || CircuitError::Internal(format!("'{label}'"));
-        let qubit_id = *qubits.get(label).ok_or_else(unknown)?;
-        let found = match bit {
-            Some(bit) => bits.get(*bit),
-            None => None,
-        };
-        let clbit = *found.ok_or_else(unknown)?;
-        measurements.push(Measurement { qubit_id, clbit });
-    }
-    Ok(measurements)
-}
-
-/// A circuit that moves a frame below 0 Hz, which rfqontrol does not convert, as the setting of
-/// the frame's frequency alone: the device's limits are on how far a frame moves, and say that it
-/// is too far
-fn refused_setting(
-    circuit: &QasmCircuit,
-    num_clbits: u64,
-    frame: &str,
-    hertz: f64,
-    reason: &str,
-) -> ReadCircuit {
-    ReadCircuit {
-        readout: CircuitReadout {
-            name: circuit.name.clone(),
-            num_clbits,
-            measurements: Vec::new(),
-        },
-        labels: Vec::new(),
-        pulses: Some(PulseUse {
-            operations: vec![PulseOperation::FrequencySetting {
-                frame: frame.to_owned(),
-                frequency: hertz,
-            }],
-            duration: 0.0,
-        }),
-        needs: Vec::new(),
-        frames: vec![frame.to_owned()],
-        refusal: Some(format!("rfqontrol refuses the circuit: {reason}")),
-    }
-}
-
-fn check_num_clbits(circuit: &QasmCircuit, num_clbits: u64) -> Result<(), CircuitError> {
-    match circuit.num_clbits {
-        Some(declared) if declared != num_clbits => Err(CircuitError::unsupported(format!(
-            "circuit {} declares {declared} classical bits, but its OpenQASM has {num_clbits}",
-            circuit.name
-        ))),
-        _ => Ok(()),
     }
 }
 
@@ -491,13 +412,13 @@ fn get_summary(circuit: &QasmCircuit) -> Result<ProgramSummary, CircuitError> {
             }
             // what is evaluated here is a register's size
             Some(Detail::UnknownValue { .. }) => CircuitError::unsupported(NOT_A_NUMBER),
-            _ => invalid_qasm(circuit, &error),
+            _ => refuse_invalid_qasm(circuit, &error),
         }
     })
 }
 
 /// The circuit's text is not OpenQASM 3, at the place given where it is known
-fn invalid_qasm(circuit: &QasmCircuit, error: &rfqontrol::Error) -> CircuitError {
+fn refuse_invalid_qasm(circuit: &QasmCircuit, error: &rfqontrol::Error) -> CircuitError {
     let prefix = format!("circuit {} is not valid OpenQASM 3", circuit.name);
     let reason = &error.message;
     let Some(position) = error.position else {
@@ -513,6 +434,15 @@ fn invalid_qasm(circuit: &QasmCircuit, error: &rfqontrol::Error) -> CircuitError
         line: Some(position.line),
         column: Some(column),
     })
+}
+
+/// The qubits or bits of the registers declared outside subroutines
+fn sum_global_sizes(registers: &[schedule::RegisterSummary]) -> u128 {
+    registers
+        .iter()
+        .filter(|register| register.is_global)
+        .map(|register| u128::from(register.size))
+        .sum()
 }
 
 /// Refuses the defcals and externs the device takes none of
@@ -549,30 +479,17 @@ fn check_declarations(summary: &ProgramSummary) -> Result<(), CircuitError> {
     Ok(())
 }
 
-/// Refuses an assignment to a classical bit of other than what is measured into it, which
-/// rfqontrol leaves out of the results
-fn check_assignments(assigned: &[String], summary: &ProgramSummary) -> Result<(), CircuitError> {
-    let names: BTreeSet<&str> = summary
-        .bit_registers
+/// Each calibrated frame, as its name, its port and its frequency
+fn list_calibrated_frames(calibrated: &IndexMap<String, f64>) -> Vec<(String, String, f64)> {
+    calibrated
         .iter()
-        .filter(|register| register.is_global)
-        .map(|register| register.name.as_str())
-        .collect();
-    if assigned
-        .iter()
-        .any(|bit| names.contains(bit.split('[').next().unwrap_or(bit)))
-    {
-        return Err(CircuitError::unsupported(
-            "an assignment to a classical bit is not supported: a job's results are what is \
-             measured into its bits",
-        ));
-    }
-    Ok(())
+        .map(|(name, frequency)| (name.clone(), format!("frame:{name}"), *frequency))
+        .collect()
 }
 
 /// The name rfqontrol takes for no frame of the device, if that is why it refuses the circuit: a
 /// delay or barrier of such a name it takes for one of a qubit
-fn unknown_frame(error: &rfqontrol::Error, summary: &ProgramSummary) -> Option<String> {
+fn find_unknown_frame(error: &rfqontrol::Error, summary: &ProgramSummary) -> Option<String> {
     match error.detail.as_deref()? {
         Detail::UnknownFrame { name } => Some(name.clone()),
         Detail::UndeclaredQubit { name } if summary.frames.contains(name) => Some(name.clone()),
@@ -580,10 +497,85 @@ fn unknown_frame(error: &rfqontrol::Error, summary: &ProgramSummary) -> Option<S
     }
 }
 
+/// A stand-in for each frame the circuit uses that the device has and has not calibrated
+fn list_placeholder_frames(
+    summary: &ProgramSummary,
+    calibrated: &IndexMap<String, f64>,
+) -> Vec<(String, String, f64)> {
+    summary
+        .frames
+        .iter()
+        .filter(|name| !calibrated.contains_key(*name) && Frame::is_canonical(name))
+        .map(|name| (name.clone(), format!("placeholder:{name}"), 1e9))
+        .collect()
+}
+
+/// What to make of a circuit that rfqontrol does not convert: a refusal, unless it moves a
+/// frame below 0 Hz, which the device's limits are to refuse
+fn read_unconverted(
+    circuit: &QasmCircuit,
+    num_clbits: u64,
+    error: &rfqontrol::Error,
+    summary: &ProgramSummary,
+) -> Result<ReadCircuit, CircuitError> {
+    if let Some(Detail::NegativeFrequency { frame, hertz }) = error.detail.as_deref() {
+        check_num_clbits(circuit, num_clbits)?;
+        return Ok(get_refused_setting(
+            circuit,
+            num_clbits,
+            frame,
+            *hertz,
+            &error.message,
+        ));
+    }
+    Err(to_circuit_error(error, summary))
+}
+
+/// Checks the number of bits a job declares for a circuit is that of its OpenQASM
+fn check_num_clbits(circuit: &QasmCircuit, num_clbits: u64) -> Result<(), CircuitError> {
+    match circuit.num_clbits {
+        Some(declared) if declared != num_clbits => Err(CircuitError::unsupported(format!(
+            "circuit {} declares {declared} classical bits, but its OpenQASM has {num_clbits}",
+            circuit.name
+        ))),
+        _ => Ok(()),
+    }
+}
+
+/// A circuit that moves a frame below 0 Hz, which rfqontrol does not convert, as the setting of
+/// the frame's frequency alone: the device's limits are on how far a frame moves, and say that it
+/// is too far
+fn get_refused_setting(
+    circuit: &QasmCircuit,
+    num_clbits: u64,
+    frame: &str,
+    hertz: f64,
+    reason: &str,
+) -> ReadCircuit {
+    ReadCircuit {
+        readout: CircuitReadout {
+            name: circuit.name.clone(),
+            num_clbits,
+            measurements: Vec::new(),
+        },
+        labels: Vec::new(),
+        pulses: Some(PulseUse {
+            operations: vec![PulseOperation::FrequencySetting {
+                frame: frame.to_owned(),
+                frequency: hertz,
+            }],
+            duration: 0.0,
+        }),
+        needs: Vec::new(),
+        frames: vec![frame.to_owned()],
+        refusal: Some(format!("rfqontrol refuses the circuit: {reason}")),
+    }
+}
+
 /// A circuit that rfqontrol refuses, in the backend's words where the device's users have been
 /// told the reason in them
-fn raise_refusal(error: &rfqontrol::Error, summary: &ProgramSummary) -> CircuitError {
-    let message = match unknown_frame(error, summary) {
+fn to_circuit_error(error: &rfqontrol::Error, summary: &ProgramSummary) -> CircuitError {
+    let message = match find_unknown_frame(error, summary) {
         Some(name) => get_refusal(&Detail::UnknownFrame { name }),
         None => match error.detail.as_deref() {
             Some(detail) => get_refusal(detail),
@@ -595,7 +587,7 @@ fn raise_refusal(error: &rfqontrol::Error, summary: &ProgramSummary) -> CircuitE
 
 /// The index of each classical bit of the program's global registers, by the names rfqontrol
 /// gives it, as c or c[1]; a name a local register shares is left out
-fn bit_indices(summary: &ProgramSummary) -> BTreeMap<String, u64> {
+fn index_bits(summary: &ProgramSummary) -> BTreeMap<String, u64> {
     let local: BTreeSet<&str> = summary
         .bit_registers
         .iter()
@@ -618,8 +610,50 @@ fn bit_indices(summary: &ProgramSummary) -> BTreeMap<String, u64> {
     indices
 }
 
+/// The classical bit, if any, of each acquisition's label, in the labels' order; refused if a
+/// measurement keeps no result
+// `'s`: the labels and bits are borrowed from the schedule
+fn find_acquired_bits<'s>(
+    schedule: &'s Schedule,
+    bits: &BTreeMap<String, u64>,
+) -> Result<IndexMap<&'s str, Option<&'s str>>, CircuitError> {
+    // a label of a later acquisition takes the place of the earlier, where it was first
+    let mut acquired = IndexMap::new();
+    for acquisition in &schedule.acquisitions {
+        acquired.insert(acquisition.label.as_str(), acquisition.bit.as_deref());
+    }
+    for bit in acquired.values() {
+        let is_kept = matches!(bit, Some(bit) if bits.contains_key(*bit));
+        if !is_kept {
+            return Err(CircuitError::unsupported(UNKEPT_MEASUREMENT));
+        }
+    }
+    Ok(acquired)
+}
+
+/// Refuses an assignment to a classical bit of other than what is measured into it, which
+/// rfqontrol leaves out of the results
+fn check_assignments(assigned: &[String], summary: &ProgramSummary) -> Result<(), CircuitError> {
+    let names: BTreeSet<&str> = summary
+        .bit_registers
+        .iter()
+        .filter(|register| register.is_global)
+        .map(|register| register.name.as_str())
+        .collect();
+    if assigned
+        .iter()
+        .any(|bit| names.contains(bit.split('[').next().unwrap_or(bit)))
+    {
+        return Err(CircuitError::unsupported(
+            "an assignment to a classical bit is not supported: a job's results are what is \
+             measured into its bits",
+        ));
+    }
+    Ok(())
+}
+
 /// The number in the qubit's element name, e.g. 6 of q06
-fn qubit_id(element: &str) -> Result<i64, CircuitError> {
+fn parse_qubit_id(element: &str) -> Result<i64, CircuitError> {
     parse_qubit_name(element).ok_or_else(|| {
         CircuitError::Internal(format!(
             "invalid literal for int() with base 10: '{}'",
@@ -637,9 +671,12 @@ fn split_port(port: &str) -> (&str, &str, &str) {
 }
 
 /// The calibrated pulse a gate's pulse on the element's line needs
-fn need(name: &str, line: &str) -> Result<GateNeed, CircuitError> {
+fn get_gate_need(name: &str, line: &str) -> Result<GateNeed, CircuitError> {
     if line == "fl" {
-        let qubit_ids = name.split('_').map(qubit_id).collect::<Result<_, _>>()?;
+        let qubit_ids = name
+            .split('_')
+            .map(parse_qubit_id)
+            .collect::<Result<_, _>>()?;
         return Ok(GateNeed {
             kind: NeedKind::Coupler,
             qubit_ids,
@@ -651,12 +688,17 @@ fn need(name: &str, line: &str) -> Result<GateNeed, CircuitError> {
         } else {
             NeedKind::Read
         },
-        qubit_ids: vec![qubit_id(name)?],
+        qubit_ids: vec![parse_qubit_id(name)?],
     })
 }
 
 /// The play of a pulse on a frame
-fn play(name: &str, pulse: &Op, duration: f64, dt: f64) -> Result<PulseOperation, CircuitError> {
+fn get_play(
+    name: &str,
+    pulse: &Op,
+    duration: f64,
+    dt: f64,
+) -> Result<PulseOperation, CircuitError> {
     let (num_samples, peak, total) = match pulse {
         Op::SquarePulse { amplitude, .. } => {
             let samples = (duration / dt).round_ties_even();
@@ -665,7 +707,7 @@ fn play(name: &str, pulse: &Op, duration: f64, dt: f64) -> Result<PulseOperation
         }
         Op::NumericalPulse {
             samples, amplitude, ..
-        } => sampled_play(samples, *amplitude)?,
+        } => measure_samples(samples, *amplitude)?,
         _ => return Err(CircuitError::Internal("not a pulse".to_owned())),
     };
     if peak > 1.0 + 1e-9 {
@@ -683,7 +725,7 @@ fn play(name: &str, pulse: &Op, duration: f64, dt: f64) -> Result<PulseOperation
 
 /// How many samples a sampled pulse plays, their largest magnitude and the sum of the squares
 /// of their magnitudes
-fn sampled_play(
+fn measure_samples(
     samples: &[Complex64],
     amplitude: Complex64,
 ) -> Result<(u64, f64, f64), CircuitError> {
@@ -691,27 +733,20 @@ fn sampled_play(
     let kept = samples.len().saturating_sub(1);
     let magnitudes: Vec<f64> = samples[..kept]
         .iter()
-        .map(|sample| magnitude(sample * amplitude))
+        .map(|sample| get_magnitude(sample * amplitude))
         .collect();
     if magnitudes.is_empty() {
         return Err(CircuitError::Internal(
             "zero-size array to reduction operation maximum which has no identity".to_owned(),
         ));
     }
-    // as numpy's maximum: a sample that is not a number makes the whole peak one
-    let mut peak = f64::NEG_INFINITY;
-    for &x in &magnitudes {
-        if x > peak || x.is_nan() {
-            peak = x;
-        }
-    }
     let squares: Vec<f64> = magnitudes.iter().map(|x| x * x).collect();
-    Ok((kept as u64, peak, pairwise_sum(&squares)))
+    Ok((kept as u64, find_peak(&magnitudes), pairwise_sum(&squares)))
 }
 
 /// numpy's absolute value of a complex number, which the energies and peaks are got with; it
 /// differs from `hypot` in the last bit of many
-fn magnitude(value: Complex64) -> f64 {
+fn get_magnitude(value: Complex64) -> f64 {
     let (re, im) = (value.re.abs(), value.im.abs());
     let (larger, smaller) = (re.max(im), re.min(im));
     if larger == 0.0 || !larger.is_finite() {
@@ -719,6 +754,18 @@ fn magnitude(value: Complex64) -> f64 {
     }
     let ratio = smaller / larger;
     ratio.mul_add(ratio, 1.0).sqrt() * larger
+}
+
+/// The largest of the magnitudes, as numpy's maximum: one that is not a number makes the whole
+/// peak one
+fn find_peak(magnitudes: &[f64]) -> f64 {
+    let mut peak = f64::NEG_INFINITY;
+    for &x in magnitudes {
+        if x > peak || x.is_nan() {
+            peak = x;
+        }
+    }
+    peak
 }
 
 /// numpy's sum of floats, which adds in pairs
@@ -729,24 +776,30 @@ fn pairwise_sum(values: &[f64]) -> f64 {
         return values.iter().fold(0.0, |total, value| total + value);
     }
     if count <= 128 {
-        let mut parts = [0.0; 8];
-        parts.copy_from_slice(&values[..8]);
-        let mut index = 8;
-        while index < count - count % 8 {
-            for (part, value) in parts.iter_mut().zip(&values[index..index + 8]) {
-                *part += value;
-            }
-            index += 8;
-        }
-        let total = ((parts[0] + parts[1]) + (parts[2] + parts[3]))
-            + ((parts[4] + parts[5]) + (parts[6] + parts[7]));
-        return values[index..]
-            .iter()
-            .fold(total, |total, value| total + value);
+        return sum_block(values);
     }
     let half = count / 2;
     let half = half - half % 8;
     pairwise_sum(&values[..half]) + pairwise_sum(&values[half..])
+}
+
+/// The sum of a block of at least eight floats, by eight partial sums
+fn sum_block(values: &[f64]) -> f64 {
+    let count = values.len();
+    let mut parts = [0.0; 8];
+    parts.copy_from_slice(&values[..8]);
+    let mut index = 8;
+    while index < count - count % 8 {
+        for (part, value) in parts.iter_mut().zip(&values[index..index + 8]) {
+            *part += value;
+        }
+        index += 8;
+    }
+    let total = ((parts[0] + parts[1]) + (parts[2] + parts[3]))
+        + ((parts[4] + parts[5]) + (parts[6] + parts[7]));
+    values[index..]
+        .iter()
+        .fold(total, |total, value| total + value)
 }
 
 /// Refuses a capture on a frame that is not capture_v1's of a readout frame, and gets the
@@ -763,4 +816,24 @@ fn check_capture(name: &str, capture: &Op) -> Result<i64, CircuitError> {
         ));
     }
     Ok(frame.qubit_ids[0])
+}
+
+/// Each acquisition's qubit and classical bit, in the labels' order
+fn list_measurements(
+    acquired: &IndexMap<&str, Option<&str>>,
+    qubits: &BTreeMap<&str, i64>,
+    bits: &BTreeMap<String, u64>,
+) -> Result<Vec<Measurement>, CircuitError> {
+    let mut measurements = Vec::new();
+    for (label, bit) in acquired {
+        let unknown = || CircuitError::Internal(format!("'{label}'"));
+        let qubit_id = *qubits.get(label).ok_or_else(unknown)?;
+        let found = match bit {
+            Some(bit) => bits.get(*bit),
+            None => None,
+        };
+        let clbit = *found.ok_or_else(unknown)?;
+        measurements.push(Measurement { qubit_id, clbit });
+    }
+    Ok(measurements)
 }

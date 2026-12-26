@@ -52,11 +52,7 @@ impl CircuitPool {
         // at a time to take from it
         let queue = Arc::new(Mutex::new(queue));
         for index in 0..threads.max(1) {
-            let queue = queue.clone();
-            thread::Builder::new()
-                .name(format!("circuit-{index}"))
-                .stack_size(STACK_SIZE)
-                .spawn(move || work(&queue))?;
+            start_thread(index, queue.clone())?;
         }
         Ok(Self { tasks })
     }
@@ -70,7 +66,7 @@ impl CircuitPool {
         task: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T, PoolError> {
         let (sender, receiver) = oneshot::channel();
-        self.send(task, move |result| {
+        self.queue_task(task, move |result| {
             // the caller may have stopped waiting
             let _ = sender.send(result);
         })?;
@@ -88,27 +84,38 @@ impl CircuitPool {
         task: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T, PoolError> {
         let (sender, receiver) = mpsc::channel();
-        self.send(task, move |result| {
+        self.queue_task(task, move |result| {
             let _ = sender.send(result);
         })?;
         receiver.recv().map_err(|_| PoolError::Closed)?
     }
 
-    fn send<T: Send + 'static>(
+    /// Queues the task for a thread, which hands its result to `answer`
+    fn queue_task<T: Send + 'static>(
         &self,
         task: impl FnOnce() -> T + Send + 'static,
         answer: impl FnOnce(Result<T, PoolError>) + Send + 'static,
     ) -> Result<(), PoolError> {
         let task: Task = Box::new(move || {
             let result = catch_unwind(AssertUnwindSafe(task))
-                .map_err(|panic| PoolError::Panicked(message_of(panic.as_ref())));
+                .map_err(|panic| PoolError::Panicked(get_panic_message(panic.as_ref())));
             answer(result);
         });
         self.tasks.send(task).map_err(|_| PoolError::Closed)
     }
 }
 
-fn work(queue: &Mutex<Receiver<Task>>) {
+/// Starts a thread that runs the tasks of the queue
+fn start_thread(index: usize, queue: Arc<Mutex<Receiver<Task>>>) -> std::io::Result<()> {
+    thread::Builder::new()
+        .name(format!("circuit-{index}"))
+        .stack_size(STACK_SIZE)
+        .spawn(move || run_tasks(&queue))?;
+    Ok(())
+}
+
+/// Runs the queue's tasks until no handle of the pool is left
+fn run_tasks(queue: &Mutex<Receiver<Task>>) {
     loop {
         let task = queue.lock().unwrap_or_else(PoisonError::into_inner).recv();
         match task {
@@ -119,7 +126,8 @@ fn work(queue: &Mutex<Receiver<Task>>) {
     }
 }
 
-fn message_of(panic: &(dyn Any + Send)) -> String {
+/// The message of a panic, empty if it has none
+fn get_panic_message(panic: &(dyn Any + Send)) -> String {
     // a panic's message is a `&str` or a `String`, by how it was raised
     if let Some(message) = panic.downcast_ref::<&str>() {
         return (*message).to_owned();
@@ -133,6 +141,7 @@ mod tests {
 
     #[test]
     fn a_task_has_a_large_stack_and_its_panic_is_an_error() {
+        /// Recurses to the depth, holding a page of the stack at each level
         fn descend(depth: u32) -> u32 {
             let frame = std::hint::black_box([0u8; 4096]);
             if depth == 0 {

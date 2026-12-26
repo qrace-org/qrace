@@ -38,16 +38,6 @@ pub struct Refusal {
     pub column: Option<u32>,
 }
 
-impl Refusal {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-            line: None,
-            column: None,
-        }
-    }
-}
-
 /// Why a circuit was not read or compiled
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CircuitError {
@@ -60,7 +50,19 @@ pub enum CircuitError {
     Internal(String),
 }
 
+impl Refusal {
+    /// A refusal of no known place in the circuit
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            line: None,
+            column: None,
+        }
+    }
+}
+
 impl CircuitError {
+    /// The error of a circuit the device does not take, saying why
     pub(crate) fn unsupported(message: impl Into<String>) -> Self {
         Self::Unsupported(Refusal::new(message))
     }
@@ -83,7 +85,7 @@ pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
             takes_qubits,
             given_arguments,
             given_qubits,
-        } => arity_refusal(
+        } => get_arity_refusal(
             gate,
             [*takes_arguments, *takes_qubits],
             [*given_arguments, *given_qubits],
@@ -91,15 +93,16 @@ pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
         Detail::UnknownGate { name } => format!("gate {name} is not supported"),
         Detail::NoCalibration { gate, .. } => format!("gate {gate} is not supported"),
         Detail::Computation { fault, gate: None } => {
-            format!("an expression cannot be computed: {}", value_fault(*fault)?)
+            let reason = describe_value_fault(*fault)?;
+            format!("an expression cannot be computed: {reason}")
         }
         Detail::Computation {
             fault,
             gate: Some(gate),
-        } => format!(
-            "gate {gate} has a parameter that cannot be computed: {}",
-            value_fault(*fault)?
-        ),
+        } => {
+            let reason = describe_value_fault(*fault)?;
+            format!("gate {gate} has a parameter that cannot be computed: {reason}")
+        }
         Detail::NotANumber { gate }
         | Detail::UnknownValue {
             gate: Some(gate), ..
@@ -117,7 +120,7 @@ pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
             function: Some(_), ..
         } => NOT_A_NUMBER.to_owned(),
         Detail::NotAWaveform { found, .. } => {
-            format!("waveform {} is not supported", node_type(found))
+            format!("waveform {} is not supported", get_node_type(found))
         }
         Detail::IndexOutOfRange {
             of_capture: true, ..
@@ -173,18 +176,7 @@ pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
         Detail::EmptyWaveform {} => "a waveform of no samples is not supported".to_owned(),
         Detail::ArgumentCount {
             function, takes, ..
-        } => match function.as_str() {
-            "capture_v1" => {
-                format!("capture_v1 takes a readout frame and a duration, as {CAPTURE_USAGE}")
-            }
-            name if FRAME_INSTRUCTIONS.contains(&name) => {
-                format!("{name} takes a frame and one argument")
-            }
-            name => {
-                let counts: Vec<String> = takes.iter().map(ToString::to_string).collect();
-                format!("waveform {name} takes {} arguments", counts.join(" or "))
-            }
-        },
+        } => get_argument_count_refusal(function, takes),
         Detail::UnknownFunction { name } => {
             format!("{name} in a pulse-level block is not supported")
         }
@@ -200,32 +192,42 @@ pub(crate) fn get_refusal(detail: &Detail) -> Option<String> {
     })
 }
 
-/// A gate given other numbers of parameters or qubits than it takes, each as
-/// `[parameters, qubits]`
-fn arity_refusal(gate: &str, takes: [u64; 2], given: [u64; 2]) -> String {
-    let [takes_arguments, takes_qubits] = takes;
-    let [given_arguments, given_qubits] = given;
-    let mut wrong = Vec::new();
-    if given_arguments != takes_arguments {
-        wrong.push(quantity(given_arguments, "parameter"));
-    }
-    if given_qubits != takes_qubits {
-        wrong.push(quantity(given_qubits, "qubit"));
-    }
-    format!(
-        "gate {gate} takes {} and {}, but got {}",
-        quantity(takes_arguments, "parameter"),
-        quantity(takes_qubits, "qubit"),
-        wrong.join(" and ")
-    )
-}
-
 /// The reason rfqontrol gives, where it has no wording of the device's
 pub(crate) fn get_generic_refusal(error: &Error) -> String {
     format!("rfqontrol refuses the circuit: {}", error.message)
 }
 
-fn value_fault(fault: ValueFault) -> Option<&'static str> {
+/// A gate given other numbers of parameters or qubits than it takes, each as
+/// `[parameters, qubits]`
+fn get_arity_refusal(gate: &str, takes: [u64; 2], given: [u64; 2]) -> String {
+    let [takes_arguments, takes_qubits] = takes;
+    let [given_arguments, given_qubits] = given;
+    let mut wrong = Vec::new();
+    if given_arguments != takes_arguments {
+        wrong.push(format_count(given_arguments, "parameter"));
+    }
+    if given_qubits != takes_qubits {
+        wrong.push(format_count(given_qubits, "qubit"));
+    }
+    format!(
+        "gate {gate} takes {} and {}, but got {}",
+        format_count(takes_arguments, "parameter"),
+        format_count(takes_qubits, "qubit"),
+        wrong.join(" and ")
+    )
+}
+
+/// The count of the noun in words, as 1 qubit or 2 qubits
+fn format_count(count: u64, noun: &str) -> String {
+    if count == 1 {
+        format!("{count} {noun}")
+    } else {
+        format!("{count} {noun}s")
+    }
+}
+
+/// Why a value cannot be computed, in the words of Python's errors
+fn describe_value_fault(fault: ValueFault) -> Option<&'static str> {
     match fault {
         ValueFault::DivisionByZero => Some("division by zero"),
         ValueFault::Overflow => Some("overflow"),
@@ -235,7 +237,7 @@ fn value_fault(fault: ValueFault) -> Option<&'static str> {
 }
 
 /// The node of OpenPulse's syntax tree each way of writing a value is
-fn node_type(found: &str) -> &str {
+fn get_node_type(found: &str) -> &str {
     match found {
         "name" => "Identifier",
         "integer" => "IntegerLiteral",
@@ -255,11 +257,18 @@ fn node_type(found: &str) -> &str {
     }
 }
 
-/// The count of the noun in words, as 1 qubit or 2 qubits
-fn quantity(count: u64, noun: &str) -> String {
-    if count == 1 {
-        format!("{count} {noun}")
-    } else {
-        format!("{count} {noun}s")
+/// The wording of a call given other than the arguments its function takes
+fn get_argument_count_refusal(function: &str, takes: &[u64]) -> String {
+    match function {
+        "capture_v1" => {
+            format!("capture_v1 takes a readout frame and a duration, as {CAPTURE_USAGE}")
+        }
+        name if FRAME_INSTRUCTIONS.contains(&name) => {
+            format!("{name} takes a frame and one argument")
+        }
+        name => {
+            let counts: Vec<String> = takes.iter().map(ToString::to_string).collect();
+            format!("waveform {name} takes {} arguments", counts.join(" or "))
+        }
     }
 }

@@ -27,6 +27,7 @@ const SAMPLE_TOLERANCE: f64 = 1e-9;
 const FREQUENCY_TOLERANCE: f64 = 1e-3;
 const PHASE_TOLERANCE: f64 = 1e-6;
 
+/// A pulse as played, its times in samples
 #[derive(Debug, Clone)]
 pub struct Pulse {
     pub start: i64,
@@ -47,6 +48,7 @@ pub struct ClockChange {
     pub is_frequency_set: bool,
 }
 
+/// An acquisition as made, its times in samples
 #[derive(Debug, Clone)]
 pub struct Acquisition {
     pub start: i64,
@@ -67,6 +69,7 @@ pub struct Timeline {
     pub frequencies: BTreeMap<String, f64>,
 }
 
+/// The nearest whole number of samples in the seconds
 fn samples_in(seconds: f64) -> i64 {
     (seconds / SAMPLE).round_ties_even() as i64
 }
@@ -146,6 +149,7 @@ pub fn get_timeline(timed: &TimedSchedule) -> Timeline {
     timeline
 }
 
+/// The unit complex number at the angle, in radians
 fn rotation(angle: f64) -> Complex64 {
     Complex64::new(angle.cos(), angle.sin())
 }
@@ -209,6 +213,7 @@ struct Clocks {
 }
 
 impl Clocks {
+    /// The clocks' states after each of the timeline's changes
     fn new(timeline: &Timeline) -> Self {
         let mut states: BTreeMap<String, Vec<(i64, f64, f64)>> = timeline
             .frequencies
@@ -237,10 +242,12 @@ impl Clocks {
         Self { states }
     }
 
+    /// The clock's frequency at the sample
     fn frequency(&self, clock: &str, sample: i64) -> f64 {
         state_at(&self.states[clock], sample).2
     }
 
+    /// The clock's phase at the sample, in turns
     fn phase(&self, clock: &str, sample: i64) -> f64 {
         let (start, phase, frequency) = state_at(&self.states[clock], sample);
         advanced(phase, frequency, sample - start)
@@ -253,10 +260,12 @@ fn state_at(states: &[(i64, f64, f64)], sample: i64) -> (i64, f64, f64) {
     states[position.saturating_sub(1)]
 }
 
+/// The turns a clock of the frequency makes in the samples, less the whole ones
 fn turns(frequency: f64, samples: i64) -> f64 {
     ((frequency * SAMPLE % 1.0) * samples as f64).rem_euclid(1.0)
 }
 
+/// The phase, in turns, after the samples
 fn advanced(phase: f64, frequency: f64, samples: i64) -> f64 {
     (phase + turns(frequency, samples)).rem_euclid(1.0)
 }
@@ -277,6 +286,7 @@ pub struct QubitEvent {
 }
 
 impl QubitEvent {
+    /// Whether it is a pulse or an acquisition, in words
     fn kind(&self) -> &'static str {
         if self.is_pulse {
             "pulse"
@@ -285,6 +295,7 @@ impl QubitEvent {
         }
     }
 
+    /// What a difference calls the event
     fn describe(&self) -> String {
         format!("{} on {}", self.kind(), self.port)
     }
@@ -373,6 +384,7 @@ pub fn get_differences(expected: &Timeline, got: &Timeline) -> Vec<String> {
     differences
 }
 
+/// How the event played differs from the expected one
 fn get_event_differences(expected: &QubitEvent, got: &QubitEvent) -> Vec<String> {
     let mut differences = Vec::new();
     let is_same_samples = expected.samples.len() == got.samples.len()

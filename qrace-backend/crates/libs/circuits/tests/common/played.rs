@@ -33,6 +33,7 @@ pub fn timed(program: &str, device: &QuantumDevice) -> Vec<TimedOperation> {
         .operations
 }
 
+/// The name of the kind of operation
 pub fn name(operation: &PulseOperation) -> &'static str {
     match operation {
         PulseOperation::IdlePulse { .. } => "IdlePulse",

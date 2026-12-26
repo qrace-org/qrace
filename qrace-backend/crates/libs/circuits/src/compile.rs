@@ -87,37 +87,19 @@ impl Compiler {
         let text = bcc_config::pyjson::to_dumps(&hardware_config)
             .map_err(|error| SetupError::Config(error.to_string()))?;
         let hardware = Arc::new(HardwareConfig::from_json(&text)?);
-        Self::with(config, Arc::new(hardware_config), hardware)
-    }
-
-    fn with(
-        config: Arc<BackendConfig>,
-        hardware_document: Arc<Value>,
-        hardware: Arc<HardwareConfig>,
-    ) -> Result<Self, SetupError> {
-        let device = get_device(&config)?;
-        let frame_frequencies = get_frame_frequencies(&config)?;
-        let device_config = Arc::new(get_device_config(&config, Some(&hardware_document))?);
-        Ok(Self {
-            reading: ReadingContext::new(&config),
-            config,
-            hardware_document,
-            hardware,
-            device,
-            frame_frequencies,
-            device_config,
-        })
+        Self::build(config, Arc::new(hardware_config), hardware)
     }
 
     /// The same device with the backend config of a new calibration
     pub fn recalibrated(&self, config: Arc<BackendConfig>) -> Result<Self, SetupError> {
-        Self::with(
+        Self::build(
             config,
             self.hardware_document.clone(),
             self.hardware.clone(),
         )
     }
 
+    /// The backend config, with the calibration it compiles with
     pub fn backend_config(&self) -> &Arc<BackendConfig> {
         &self.config
     }
@@ -132,6 +114,7 @@ impl Compiler {
         &self.hardware_document
     }
 
+    /// The device's calibrated qubits and couplers
     pub fn device(&self) -> &Device {
         &self.device
     }
@@ -155,30 +138,16 @@ impl Compiler {
     ///
     /// This needs the stack of a [`CircuitPool`](crate::CircuitPool) thread.
     pub fn preprocess(&self, params: &CircuitJobParams) -> Result<Preprocessed, CircuitError> {
-        // checked again here, where the job runs, whatever way its file came
         let reads = self.read_all(&params.circuits)?;
-        let frequencies = get_calibrated_frame_frequencies(&self.config)
-            .map_err(|error| CircuitError::Internal(error.to_string()))?;
-        check_pulse_limits(
-            reads.iter().map(|read| read.pulses.as_ref()),
-            params.shots,
-            self.config.pulse_limits.as_ref(),
-            &frequencies,
-        )?;
-        let experiments = self.compile_read(&params.circuits, reads, params.shots)?;
+        // checked again here, where the job runs, whatever way its file came
+        self.check_job_limits(&reads, params.shots)?;
+        let experiments = self.compile_all(&params.circuits, reads, params.shots)?;
         check_every_circuit_measures(&params.circuits, &experiments)?;
         let duration = python_sum(experiments.iter().map(|experiment| experiment.duration));
         Ok(Preprocessed {
             experiments,
             duration,
         })
-    }
-
-    fn read_all(&self, circuits: &[QasmCircuit]) -> Result<Vec<ReadCircuit>, CircuitError> {
-        circuits
-            .iter()
-            .map(|circuit| self.reading.read(circuit))
-            .collect()
     }
 
     /// Compiles the circuits of a job for the clusters, each circuit qubit i being the i-th
@@ -193,12 +162,53 @@ impl Compiler {
         let mut experiments = Vec::with_capacity(circuits.len());
         for (index, circuit) in circuits.iter().enumerate() {
             let read = self.reading.read(circuit)?;
-            experiments.push(self.experiment(index, circuit, read, shots)?);
+            experiments.push(self.compile_experiment(index, circuit, read, shots)?);
         }
         Ok(experiments)
     }
 
-    fn compile_read(
+    /// A compiler of the config and the clusters' hardware
+    fn build(
+        config: Arc<BackendConfig>,
+        hardware_document: Arc<Value>,
+        hardware: Arc<HardwareConfig>,
+    ) -> Result<Self, SetupError> {
+        let device = get_device(&config)?;
+        let frame_frequencies = get_frame_frequencies(&config)?;
+        let device_config = Arc::new(get_device_config(&config, Some(&hardware_document))?);
+        Ok(Self {
+            reading: ReadingContext::new(&config),
+            config,
+            hardware_document,
+            hardware,
+            device,
+            frame_frequencies,
+            device_config,
+        })
+    }
+
+    /// Reads each circuit for the device
+    fn read_all(&self, circuits: &[QasmCircuit]) -> Result<Vec<ReadCircuit>, CircuitError> {
+        circuits
+            .iter()
+            .map(|circuit| self.reading.read(circuit))
+            .collect()
+    }
+
+    /// Refuses a job whose pulse-level blocks are beyond the device's limits
+    fn check_job_limits(&self, reads: &[ReadCircuit], shots: u64) -> Result<(), CircuitError> {
+        let frequencies = get_calibrated_frame_frequencies(&self.config)
+            .map_err(|error| CircuitError::Internal(error.to_string()))?;
+        check_pulse_limits(
+            reads.iter().map(|read| read.pulses.as_ref()),
+            shots,
+            self.config.pulse_limits.as_ref(),
+            &frequencies,
+        )
+    }
+
+    /// Compiles the circuits already read
+    fn compile_all(
         &self,
         circuits: &[QasmCircuit],
         reads: Vec<ReadCircuit>,
@@ -206,12 +216,13 @@ impl Compiler {
     ) -> Result<Vec<CircuitExperiment<CompiledProgram>>, CircuitError> {
         let mut experiments = Vec::with_capacity(circuits.len());
         for (index, (circuit, read)) in circuits.iter().zip(reads).enumerate() {
-            experiments.push(self.experiment(index, circuit, read, shots)?);
+            experiments.push(self.compile_experiment(index, circuit, read, shots)?);
         }
         Ok(experiments)
     }
 
-    fn experiment(
+    /// Compiles the job's circuit at the index, if the calibration can run it
+    fn compile_experiment(
         &self,
         index: usize,
         circuit: &QasmCircuit,
@@ -223,7 +234,7 @@ impl Compiler {
         }
         self.check_calibration(&read)?;
         self.check_sample_time(&read)?;
-        let compiled = self.compile(&circuit.qasm, read.labels, shots)?;
+        let compiled = self.compile_program(&circuit.qasm, read.labels, shots)?;
         Ok(CircuitExperiment {
             name: get_experiment_name(&circuit.name, index + 1),
             duration: round_to_12(compiled.shot_duration * shots as f64),
@@ -232,32 +243,14 @@ impl Compiler {
         })
     }
 
-    /// Refuses waveforms whose samples are not rfqontrol's, which would be played at the wrong
-    /// rate
-    fn check_sample_time(&self, read: &ReadCircuit) -> Result<(), CircuitError> {
-        let dt = self.config.general_config.dt;
-        let plays = read.pulses.iter().any(|pulses| {
-            pulses
-                .operations
-                .iter()
-                .any(|op| matches!(op, PulseOperation::Play { .. }))
-        });
-        if (dt - 1e-9).abs() > 1e-9 * dt.abs().max(1e-9) && plays {
-            return Err(CircuitError::unsupported(format!(
-                "a block's samples are {} s apart, but rfqontrol plays one a nanosecond",
-                bcc_config::pyjson::float_repr(dt)
-            )));
-        }
-        Ok(())
-    }
-
     /// Refuses a circuit that needs a frame or a pulse the calibration lacks
     fn check_calibration(&self, read: &ReadCircuit) -> Result<(), CircuitError> {
         for frame in &read.frames {
             self.check_frame(frame)?;
         }
         for need in &read.needs {
-            self.check_need(need)?;
+            self.check_calibrated_qubits(need)?;
+            self.check_coupler(need)?;
         }
         Ok(())
     }
@@ -279,8 +272,8 @@ impl Compiler {
         )))
     }
 
-    /// Requires the calibration to have the pulse that a gate needs
-    fn check_need(&self, need: &GateNeed) -> Result<(), CircuitError> {
+    /// Requires the qubits a gate or measurement acts on to be calibrated for it
+    fn check_calibrated_qubits(&self, need: &GateNeed) -> Result<(), CircuitError> {
         // a CZ plays on its coupler's flux and shifts the phases of its drives
         let is_read = need.kind == NeedKind::Read;
         for &qubit_id in &need.qubit_ids {
@@ -296,6 +289,11 @@ impl Compiler {
                 )));
             }
         }
+        Ok(())
+    }
+
+    /// Requires the coupler a two-qubit gate needs
+    fn check_coupler(&self, need: &GateNeed) -> Result<(), CircuitError> {
         if need.kind == NeedKind::Coupler
             && let [first, second] = need.qubit_ids[..]
             && self.device.get_coupler(first, second).is_none()
@@ -309,19 +307,37 @@ impl Compiler {
         Ok(())
     }
 
+    /// Refuses waveforms whose samples are not rfqontrol's, which would be played at the wrong
+    /// rate
+    fn check_sample_time(&self, read: &ReadCircuit) -> Result<(), CircuitError> {
+        let dt = self.config.general_config.dt;
+        let plays = read.pulses.iter().any(|pulses| {
+            pulses
+                .operations
+                .iter()
+                .any(|op| matches!(op, PulseOperation::Play { .. }))
+        });
+        if (dt - 1e-9).abs() > 1e-9 * dt.abs().max(1e-9) && plays {
+            return Err(CircuitError::unsupported(format!(
+                "a block's samples are {} s apart, but rfqontrol plays one a nanosecond",
+                bcc_config::pyjson::float_repr(dt)
+            )));
+        }
+        Ok(())
+    }
+
     /// Compiles a circuit's program to each cluster's instructions
-    fn compile(
+    fn compile_program(
         &self,
         qasm: &str,
         labels: Vec<String>,
         shots: u64,
     ) -> Result<CompiledProgram, CircuitError> {
-        let refused = |error: rfqontrol::Error| {
-            CircuitError::unsupported(format!("rfqontrol refuses the circuit: {error}"))
-        };
-        let timed = self.schedule(qasm, shots).map_err(refused)??;
-        let compiled = qblox::compile(&timed, &self.hardware).map_err(refused)?;
-        let shot_duration = shot_duration(&timed);
+        let timed = self
+            .compile_timed_schedule(qasm, shots)
+            .map_err(refuse_for_rfqontrol)??;
+        let compiled = qblox::compile(&timed, &self.hardware).map_err(refuse_for_rfqontrol)?;
+        let shot_duration = get_shot_duration(&timed);
         Ok(CompiledProgram {
             qasm: qasm.to_owned(),
             labels,
@@ -333,7 +349,7 @@ impl Compiler {
     /// The circuit's timed schedule, run `shots` times
     // two layers of `Result`: the outer is rfqontrol's error, for the caller to word, and the
     // inner one that is worded already
-    fn schedule(
+    fn compile_timed_schedule(
         &self,
         qasm: &str,
         shots: u64,
@@ -383,9 +399,14 @@ fn check_every_circuit_measures(
     )))
 }
 
+/// The refusal of a circuit rfqontrol does not compile
+fn refuse_for_rfqontrol(error: rfqontrol::Error) -> CircuitError {
+    CircuitError::unsupported(format!("rfqontrol refuses the circuit: {error}"))
+}
+
 /// The seconds a shot takes: to the end of the longest of the operations, as the Python
 /// binding's duration is
-fn shot_duration(timed: &TimedSchedule) -> f64 {
+fn get_shot_duration(timed: &TimedSchedule) -> f64 {
     let mut longest: f64 = 0.0;
     for operation in &timed.operations {
         let end = operation.time + schedule::get_duration(&operation.operation);

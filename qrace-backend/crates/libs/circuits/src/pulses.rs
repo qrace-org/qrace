@@ -37,6 +37,7 @@ pub enum PulseOperation {
 }
 
 impl PulseOperation {
+    /// The name of the frame it is done on
     pub fn frame(&self) -> &str {
         match self {
             Self::Play { frame, .. }

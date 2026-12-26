@@ -18,7 +18,7 @@ use bcc_config::device_parameters::{BackendConfig, DeviceCalibration, FrameKind,
 use indexmap::IndexMap;
 
 use crate::device::{get_element_name, parse_qubit_name};
-use crate::frame::Frame;
+use crate::frame::{Frame, get_kind_name};
 use crate::pulses::{PulseOperation, PulseUse};
 use crate::refusal::CircuitError;
 
@@ -53,16 +53,7 @@ pub fn check_pulse_limits<'a>(
             *job_energies.entry(frame).or_insert(0.0) += energy * shots as f64;
         }
     }
-    for (frame, energy) in &job_energies {
-        let limit = kind_limit(&limits.max_energy_per_job, frame)?;
-        check_at_most(
-            || format!("the energy on {frame} over the job"),
-            *energy,
-            limit,
-            None,
-        )?;
-    }
-    Ok(())
+    check_energies(&job_energies, &limits.max_energy_per_job, "over the job")
 }
 
 /// The calibrated frequency of each frame the device publishes: each qubit's drive and readout,
@@ -92,25 +83,10 @@ pub fn get_calibrated_frame_frequencies(
         if full_name.is_empty() {
             continue;
         }
-        let name = coupler_frame_name(full_name)?;
+        let name = format_coupler_frame_name(full_name)?;
         frequencies.insert(name, frequency.value);
     }
     Ok(frequencies)
-}
-
-/// The name of the flux frame of a coupler named after its qubits, their numbers padded
-fn coupler_frame_name(full_name: &str) -> Result<String, ConfigError> {
-    let mut qubits = Vec::new();
-    for qubit in full_name.split('_') {
-        let Some(id) = parse_qubit_name(qubit) else {
-            return Err(ConfigError::Refused(format!(
-                "invalid literal for int() with base 10: '{}'",
-                qubit.trim_start_matches('q')
-            )));
-        };
-        qubits.push(get_element_name(id));
-    }
-    Ok(format!("{}_coupler", qubits.join("_")))
 }
 
 /// Checks a circuit's pulses keep to the limits, and gets each frame's energy in a shot
@@ -136,15 +112,7 @@ fn check_circuit_pulses(
         limits.max_pulse_duration,
         Some((1e-6, "us")),
     )?;
-    for (frame, energy) in &energies {
-        let limit = kind_limit(&limits.max_energy_per_shot, frame)?;
-        check_at_most(
-            || format!("the energy on {frame} in a shot"),
-            *energy,
-            limit,
-            None,
-        )?;
-    }
+    check_energies(&energies, &limits.max_energy_per_shot, "in a shot")?;
     Ok(energies)
 }
 
@@ -158,20 +126,7 @@ fn check_operation(
     match op {
         PulseOperation::Play {
             num_samples, peak, ..
-        } => {
-            check_at_most(
-                || format!("the amplitude of a waveform on {frame}"),
-                *peak,
-                kind_limit(&limits.max_amplitude, frame)?,
-                None,
-            )?;
-            check_at_most(
-                || format!("the samples of a waveform on {frame}"),
-                *num_samples as f64,
-                limits.max_samples_per_waveform as f64,
-                None,
-            )
-        }
+        } => check_play(frame, *num_samples, *peak, limits),
         PulseOperation::FrequencySetting { frequency, .. } => check_at_most(
             || format!("moving {frame} from its calibrated frequency"),
             (frequency - calibrated).abs(),
@@ -188,17 +143,52 @@ fn check_operation(
     }
 }
 
+/// Checks a waveform played on the frame for its amplitude and its samples
+fn check_play(
+    frame: &str,
+    num_samples: u64,
+    peak: f64,
+    limits: &PulseLimits,
+) -> Result<(), CircuitError> {
+    check_at_most(
+        || format!("the amplitude of a waveform on {frame}"),
+        peak,
+        get_kind_limit(&limits.max_amplitude, frame)?,
+        None,
+    )?;
+    check_at_most(
+        || format!("the samples of a waveform on {frame}"),
+        num_samples as f64,
+        limits.max_samples_per_waveform as f64,
+        None,
+    )
+}
+
+/// Checks each frame's energy is within the limit of its kind, over the `span` of time named
+fn check_energies(
+    energies: &IndexMap<String, f64>,
+    limits: &IndexMap<FrameKind, f64>,
+    span: &str,
+) -> Result<(), CircuitError> {
+    for (frame, energy) in energies {
+        let limit = get_kind_limit(limits, frame)?;
+        check_at_most(
+            || format!("the energy on {frame} {span}"),
+            *energy,
+            limit,
+            None,
+        )?;
+    }
+    Ok(())
+}
+
 /// The limit of the frame's kind
-fn kind_limit(limits: &IndexMap<FrameKind, f64>, frame: &str) -> Result<f64, CircuitError> {
+fn get_kind_limit(limits: &IndexMap<FrameKind, f64>, frame: &str) -> Result<f64, CircuitError> {
     let kind = Frame::from_name(frame)
         .ok_or_else(|| CircuitError::Internal(format!("{frame} is not a frame's name")))?
         .kind;
     limits.get(&kind).copied().ok_or_else(|| {
-        let name = match kind {
-            FrameKind::Drive => "drive",
-            FrameKind::Readout => "readout",
-            FrameKind::Coupler => "coupler",
-        };
+        let name = get_kind_name(kind);
         CircuitError::unsupported(format!("{name} frames may not be played on this device"))
     })
 }
@@ -237,22 +227,39 @@ fn format_general(value: f64) -> String {
     if value == 0.0 {
         return if value.is_sign_negative() { "-0" } else { "0" }.to_owned();
     }
-    let trim = |text: &str| {
-        if text.contains('.') {
-            text.trim_end_matches('0').trim_end_matches('.').to_owned()
-        } else {
-            text.to_owned()
-        }
-    };
     let scientific = format!("{value:.5e}");
     let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
     let exponent: i32 = exponent.parse().unwrap_or(0);
     if !(-4..6).contains(&exponent) {
         let sign = if exponent < 0 { '-' } else { '+' };
-        format!("{}e{sign}{:02}", trim(mantissa), exponent.abs())
+        format!("{}e{sign}{:02}", trim_zeros(mantissa), exponent.abs())
     } else {
-        trim(&format!("{value:.*}", (5 - exponent) as usize))
+        trim_zeros(&format!("{value:.*}", (5 - exponent) as usize))
     }
+}
+
+/// The number without the zeros, or the point, that end its fraction
+fn trim_zeros(text: &str) -> String {
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        text.to_owned()
+    }
+}
+
+/// The name of the flux frame of a coupler named after its qubits, their numbers padded
+fn format_coupler_frame_name(full_name: &str) -> Result<String, ConfigError> {
+    let mut qubits = Vec::new();
+    for qubit in full_name.split('_') {
+        let Some(id) = parse_qubit_name(qubit) else {
+            return Err(ConfigError::Refused(format!(
+                "invalid literal for int() with base 10: '{}'",
+                qubit.trim_start_matches('q')
+            )));
+        };
+        qubits.push(get_element_name(id));
+    }
+    Ok(format!("{}_coupler", qubits.join("_")))
 }
 
 #[cfg(test)]
