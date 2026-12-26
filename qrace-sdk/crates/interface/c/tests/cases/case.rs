@@ -1,0 +1,150 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! What `bindings/cases/cases.json` has in it.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+
+/// A circuit, or counts, and what is asked of them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Case {
+    pub name: String,
+    /// The circuit starts with as many qubits and bits, or else as the program `qasm`, or as the
+    /// one in the file `qasm_file` of `bindings/cases`.
+    #[serde(default)]
+    pub circuit: Size,
+    pub qasm: Option<String>,
+    pub qasm_file: Option<String>,
+    /// Whether `qasm` is asked for as `format_qasm` writes it.
+    #[serde(default)]
+    pub is_formatted: bool,
+    /// Whether `qasm`, of OpenQASM 2, is asked for as OpenQASM 3.
+    #[serde(default)]
+    pub is_converted: bool,
+    #[serde(default)]
+    pub calls: Vec<Call>,
+    /// What is done to a copy of the circuit, which leaves the circuit as it is.
+    #[serde(default)]
+    pub calls_on_copy: Vec<Call>,
+    /// Values for the parameters of the circuit.
+    #[serde(default)]
+    pub values: BTreeMap<String, f64>,
+    /// False for a circuit whose gates depend on what it measures: it has no drawing or size.
+    #[serde(default = "get_true")]
+    pub is_drawn: bool,
+    /// Drawings with options of their own.
+    #[serde(default)]
+    pub drawings: Vec<Drawing>,
+    pub run: Option<Run>,
+    /// Counts that are not from a simulation, each with its key.
+    #[serde(default)]
+    pub counts: Vec<(String, u64)>,
+    /// How the counts are drawn.
+    #[serde(default)]
+    pub histogram: Chart,
+    #[serde(default)]
+    pub has_state: bool,
+    #[serde(default)]
+    pub observable: Vec<(String, f64)>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Size {
+    pub qubits: usize,
+    pub clbits: usize,
+}
+
+/// A method of the circuit, by Qiskit's name, and its arguments. `append` applies the gate `name`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Call {
+    pub method: String,
+    #[serde(default)]
+    pub params: Vec<f64>,
+    #[serde(default)]
+    pub qubits: Vec<usize>,
+    #[serde(default)]
+    pub clbits: Vec<usize>,
+    #[serde(default)]
+    pub unit: String,
+    #[serde(default)]
+    pub size: usize,
+    #[serde(default)]
+    pub name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Run {
+    pub shots: u64,
+    pub seed: u64,
+    pub max_qubits: Option<usize>,
+    #[serde(default)]
+    pub noise: Noise,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields, default)]
+pub struct Noise {
+    pub bit_flip: f64,
+    pub phase_flip: f64,
+    pub depolarizing: f64,
+    pub depolarizing_two_qubit: f64,
+    pub readout_0_as_1: f64,
+    pub readout_1_as_0: f64,
+    pub relaxation: Option<Times>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Times {
+    pub t1: f64,
+    pub t2: f64,
+    pub gate_seconds: f64,
+}
+
+/// A drawing of the circuit, as `text` or `svg`. An option that is left out is the library's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Drawing {
+    pub output: String,
+    /// The most characters or columns, or -1 for no limit.
+    pub fold: Option<i32>,
+    pub scale: Option<f64>,
+    pub theme: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Chart {
+    pub scale: Option<f64>,
+    pub theme: Option<String>,
+}
+
+pub fn read_cases() -> Vec<Case> {
+    let text = fs::read_to_string(get_cases_dir().join("cases.json")).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+pub fn get_cases_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../bindings/cases")
+}
+
+fn get_true() -> bool {
+    true
+}

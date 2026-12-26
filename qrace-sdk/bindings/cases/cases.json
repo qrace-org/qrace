@@ -147,5 +147,78 @@
       {"method": "measure", "qubits": [0], "clbits": [0]}
     ],
     "run": {"shots": 1, "seed": 1, "noise": {"bit_flip": 1.5}}
+  },
+  {
+    "name": "a program in a file, with a file it includes",
+    "qasm_file": "programs/bell.qasm",
+    "run": {"shots": 200, "seed": 4},
+    "histogram": {"scale": 1.5, "theme": "dark"}
+  },
+  {
+    "name": "a program that is formatted",
+    "qasm": "qubit   q;h    q; // a comment\nif(true){x q;}",
+    "is_formatted": true
+  },
+  {
+    "name": "a program of OpenQASM 2 that is converted",
+    "qasm": "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[2];\ncu1(pi/2) q[0], q[1];\n",
+    "is_converted": true
+  },
+  {
+    "name": "a gate the program defines, by its name",
+    "qasm": "include \"stdgates.inc\";\ngate turn(theta) a, b {\n    rx(theta) a;\n    cx a, b;\n}\nqubit[2] q;\n",
+    "calls": [
+      {"method": "append", "name": "turn", "params": [0.5], "qubits": [1, 0]},
+      {"method": "append", "name": "h", "qubits": [0]}
+    ],
+    "has_state": true
+  },
+  {
+    "name": "a copy that is changed",
+    "circuit": {"qubits": 1, "clbits": 0},
+    "calls": [
+      {"method": "h", "qubits": [0]}
+    ],
+    "calls_on_copy": [
+      {"method": "x", "qubits": [0]}
+    ]
+  },
+  {
+    "name": "drawings with options",
+    "circuit": {"qubits": 2, "clbits": 0},
+    "calls": [
+      {"method": "h", "qubits": [0]},
+      {"method": "cx", "qubits": [0, 1]},
+      {"method": "rz", "params": [0.25], "qubits": [1]},
+      {"method": "cx", "qubits": [0, 1]},
+      {"method": "h", "qubits": [0]}
+    ],
+    "drawings": [
+      {"output": "text", "fold": 20},
+      {"output": "text", "fold": -1},
+      {"output": "svg", "fold": 2},
+      {"output": "svg", "fold": -1, "scale": 2, "theme": "dark"}
+    ]
+  },
+  {
+    "name": "a state with values that are never measured",
+    "circuit": {"qubits": 3, "clbits": 0},
+    "calls": [
+      {"method": "x", "qubits": [0]},
+      {"method": "h", "qubits": [2]}
+    ],
+    "has_state": true
+  },
+  {
+    "name": "counts that are not from a simulation",
+    "counts": [["00", 60], ["01", 10], ["11", 30]],
+    "observable": [["ZZ", 1.0], ["IZ", 0.5]]
+  },
+  {
+    "name": "more qubits to measure than bits",
+    "circuit": {"qubits": 2, "clbits": 2},
+    "calls": [
+      {"method": "measure", "qubits": [0, 1], "clbits": [0]}
+    ]
   }
 ]

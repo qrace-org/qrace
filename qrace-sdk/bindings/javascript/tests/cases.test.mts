@@ -11,79 +11,69 @@
 // that they have been altered from the originals.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import {
   AlqontrolError,
+  type Counts,
   type NoiseModel,
   QuantumCircuit,
   type Register,
   type SimulationOptions,
   SparsePauliOp,
+  convertQasm2,
   drawHistogramSvg,
+  formatQasm,
   getExpectationValueOfCounts,
   getStatevector,
   simulate,
 } from '@placeholder/alqontrol';
 
-/** A number is rounded to 12 decimals, as its last digits differ between processors. */
-const ROUNDING = 1e12;
+import {
+  type Call,
+  type Case,
+  type Drawing,
+  getCasesPath,
+  type Noise,
+  readCasesFile,
+  type Run,
+} from './utils/cases.mts';
 
-/** A circuit and what is asked of it: see `crates/interface/c/tests/cases.rs`. */
-interface Case {
-  name: string;
-  circuit?: { qubits: number; clbits: number };
-  qasm?: string;
-  calls: Call[];
-  values?: Record<string, number>;
-  is_drawn?: boolean;
-  run?: Run;
-  has_state?: boolean;
-  observable?: [string, number][];
-}
-
-/** A method of the circuit, by Qiskit's name, and its arguments. */
-interface Call {
-  method: string;
-  params?: number[];
-  qubits?: number[];
-  clbits?: number[];
-  unit?: 'ns' | 'us' | 'ms' | 's';
-  size?: number;
-  name?: string;
-}
-
-interface Run {
-  shots: number;
-  seed: number;
-  max_qubits?: number;
-  noise?: Noise;
-}
-
-interface Noise {
-  bit_flip?: number;
-  phase_flip?: number;
-  depolarizing?: number;
-  depolarizing_two_qubit?: number;
-  readout_0_as_1?: number;
-  readout_1_as_0?: number;
-  relaxation?: { t1: number; t2: number; gate_seconds: number };
-}
+/**
+ * How far apart two numbers may be that are the same, as their last digits differ between
+ * processors.
+ */
+const TOLERANCE = 1e-9;
 
 type Outcome = Record<string, unknown>;
 
-const cases: Case[] = readJson('cases.json');
-const expected: Record<string, Outcome> = readJson('expected.json');
+const cases: Case[] = readCasesFile('cases.json');
+const expected: Record<string, Outcome> = readCasesFile('expected.json');
 
 for (const testCase of cases) {
   test(testCase.name, async () => {
-    assert.deepEqual(await getOutcomeOrError(testCase), expected[testCase.name]);
+    assertSame(await getOutcomeOrError(testCase), expected[testCase.name], testCase.name);
   });
 }
 
-function readJson(name: string) {
-  return JSON.parse(readFileSync(new URL(`../../cases/${name}`, import.meta.url), 'utf8'));
+/** Checks that two values are the same, but for the last digits of their numbers. */
+function assertSame(actual: unknown, wanted: unknown, place: string): void {
+  if (typeof actual === 'number' && typeof wanted === 'number') {
+    const isNear = Math.abs(actual - wanted) <= TOLERANCE;
+    assert.ok(isNear, `${place} is ${actual}, and not ${wanted}`);
+  } else if (isObject(actual) && isObject(wanted)) {
+    assert.deepEqual(Object.keys(actual).sort(), Object.keys(wanted).sort(), place);
+    for (const [name, value] of Object.entries(actual)) {
+      assertSame(value, wanted[name], `${place}, ${name}`);
+    }
+  } else {
+    assert.equal(actual, wanted, place);
+  }
+}
+
+/** Whether a value is an array or an object, whose values are compared each by its name. */
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
 }
 
 async function getOutcomeOrError(testCase: Case): Promise<Outcome> {
@@ -96,25 +86,46 @@ async function getOutcomeOrError(testCase: Case): Promise<Outcome> {
 
 /** All that is known of a case, by name. */
 async function getOutcome(testCase: Case): Promise<Outcome> {
+  if (testCase.counts) {
+    return describeCounts(new Map(testCase.counts), testCase);
+  }
   const unassigned = getCircuit(testCase);
   const circuit = unassigned.assignParameters(testCase.values ?? {});
   return {
+    ...writePrograms(testCase),
+    ...(testCase.calls_on_copy && changeCopy(unassigned, testCase.calls_on_copy)),
     ...describeCircuit(unassigned),
-    ...((testCase.is_drawn ?? true) && drawCircuit(circuit)),
+    ...((testCase.is_drawn ?? true) && drawCircuit(circuit, testCase)),
     ...(testCase.run && (await runCircuit(circuit, testCase.run, testCase))),
     ...(testCase.has_state && (await describeState(circuit, testCase))),
   };
 }
 
+/** The program of the case, formatted and as OpenQASM 3, if it is asked for so. */
+function writePrograms(testCase: Case): Outcome {
+  const { qasm = '' } = testCase;
+  return {
+    ...(testCase.is_formatted && { formatted: formatQasm(qasm) }),
+    ...(testCase.is_converted && { converted: convertQasm2(qasm) }),
+  };
+}
+
 function getCircuit(testCase: Case): QuantumCircuit {
-  const { qasm, circuit: size } = testCase;
-  const circuit = qasm
-    ? QuantumCircuit.fromQasm(qasm)
-    : new QuantumCircuit(size?.qubits, size?.clbits);
-  for (const call of testCase.calls) {
+  const circuit = startCircuit(testCase);
+  for (const call of testCase.calls ?? []) {
     makeCall(circuit, call);
   }
   return circuit;
+}
+
+function startCircuit({ qasm, qasm_file: file, circuit: size }: Case): QuantumCircuit {
+  if (qasm !== undefined) {
+    return QuantumCircuit.fromQasm(qasm);
+  }
+  if (file !== undefined) {
+    return QuantumCircuit.fromQasmFile(getCasesPath(file));
+  }
+  return new QuantumCircuit(size?.qubits, size?.clbits);
 }
 
 function makeCall(circuit: QuantumCircuit, call: Call): void {
@@ -130,6 +141,8 @@ function makeCall(circuit: QuantumCircuit, call: Call): void {
       return circuit.measureAll();
     case 'delay':
       return circuit.delay(params[0]!, qubits, call.unit!);
+    case 'append':
+      return circuit.append(call.name!, params, qubits);
     default:
       return callByName(circuit, method, [...params, ...qubits]);
   }
@@ -139,6 +152,14 @@ function makeCall(circuit: QuantumCircuit, call: Call): void {
 function callByName(circuit: QuantumCircuit, name: string, numbers: number[]): void {
   const method = circuit[name as 'barrier'];
   method.apply(circuit, numbers);
+}
+
+function changeCopy(circuit: QuantumCircuit, calls: Call[]): Outcome {
+  const copy = circuit.copy();
+  for (const call of calls) {
+    makeCall(copy, call);
+  }
+  return { qasm_of_copy: copy.toQasm() };
 }
 
 function describeCircuit(circuit: QuantumCircuit): Outcome {
@@ -156,28 +177,48 @@ function describeRegisters(registers: Register[]): [string, number][] {
   return registers.map(({ name, size }) => [name, size]);
 }
 
-function drawCircuit(circuit: QuantumCircuit): Outcome {
+function drawCircuit(circuit: QuantumCircuit, { drawings = [] }: Case): Outcome {
   return {
     text: circuit.draw(),
     svg: circuit.draw('svg'),
     depth: circuit.depth(),
     size: circuit.size(),
-    count_ops: Object.fromEntries(circuit.countOps()),
+    count_ops: [...circuit.countOps()],
+    drawings: drawings.map((drawing) => drawWithOptions(circuit, drawing)),
   };
+}
+
+function drawWithOptions(circuit: QuantumCircuit, { output, ...options }: Drawing): string {
+  return output === 'text' ? circuit.draw(output, options) : circuit.draw(output, options);
 }
 
 async function runCircuit(circuit: QuantumCircuit, run: Run, testCase: Case): Promise<Outcome> {
   const result = await simulate(circuit, getSimulationOptions(run));
-  const counts = result.getCounts();
+  return {
+    shots: result.shots,
+    seed: Number(result.seed),
+    ...describeCounts(result.getCounts(), testCase),
+  };
+}
+
+function describeCounts(counts: Counts, testCase: Case): Outcome {
   const outcome: Outcome = {
-    counts: Object.fromEntries(counts),
-    histogram: drawHistogramSvg(counts),
+    counts: [...counts],
+    histogram: drawHistogramSvg(counts, testCase.histogram),
   };
   if (testCase.observable) {
     const observable = SparsePauliOp.fromList(testCase.observable);
-    outcome.expectation_value_of_counts = round(getExpectationValueOfCounts(counts, observable));
+    Object.assign(outcome, describeObservable(observable));
+    outcome.expectation_value_of_counts = getExpectationValueOfCounts(counts, observable);
   }
   return outcome;
+}
+
+function describeObservable(observable: SparsePauliOp): Outcome {
+  return {
+    observable: observable.toList(),
+    num_qubits_of_observable: observable.numQubits,
+  };
 }
 
 function getSimulationOptions(run: Run): SimulationOptions {
@@ -210,19 +251,16 @@ function getNoise(noise: Noise): NoiseModel {
 async function describeState(circuit: QuantumCircuit, testCase: Case): Promise<Outcome> {
   const state = await getStatevector(circuit);
   const outcome: Outcome = {
-    amplitudes: state.amplitudes().map(({ re, im }) => [round(re), round(im)]),
-    probabilities: Array.from(state.probabilities(), round),
+    amplitudes: state.amplitudes().map(({ re, im }) => [re, im]),
+    probabilities: [...state.probabilities()],
+    probabilities_dict: [...state.probabilitiesDict()],
   };
   if (testCase.observable) {
     const observable = SparsePauliOp.fromList(testCase.observable);
-    outcome.expectation_value_of_state = round(state.expectationValue(observable));
+    Object.assign(outcome, describeObservable(observable));
+    outcome.expectation_value_of_state = state.expectationValue(observable);
   }
   return outcome;
-}
-
-function round(number: number): number {
-  // Adding 0 makes 0 of the -0 a small negative number is rounded to.
-  return Math.round(number * ROUNDING) / ROUNDING + 0;
 }
 
 function describeError(error: unknown): Outcome {

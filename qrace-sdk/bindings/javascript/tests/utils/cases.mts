@@ -1,0 +1,85 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+import type { HistogramOptions, SvgOptions } from '@placeholder/alqontrol';
+
+const CASES_FOLDER = new URL('../../../cases/', import.meta.url);
+
+/**
+ * A circuit, or counts, and what is asked of them: see
+ * `crates/interface/c/tests/cases/case.rs`.
+ */
+export interface Case {
+  name: string;
+  circuit?: { qubits: number; clbits: number };
+  qasm?: string;
+  qasm_file?: string;
+  is_formatted?: boolean;
+  is_converted?: boolean;
+  calls?: Call[];
+  calls_on_copy?: Call[];
+  values?: Record<string, number>;
+  is_drawn?: boolean;
+  drawings?: Drawing[];
+  run?: Run;
+  counts?: [string, number][];
+  histogram?: HistogramOptions;
+  has_state?: boolean;
+  observable?: [string, number][];
+}
+
+/** A method of the circuit, by Qiskit's name, and its arguments. */
+export interface Call {
+  method: string;
+  params?: number[];
+  qubits?: number[];
+  clbits?: number[];
+  unit?: 'ns' | 'us' | 'ms' | 's';
+  size?: number;
+  name?: string;
+}
+
+export interface Run {
+  shots: number;
+  seed: number;
+  max_qubits?: number;
+  noise?: Noise;
+}
+
+export interface Noise {
+  bit_flip?: number;
+  phase_flip?: number;
+  depolarizing?: number;
+  depolarizing_two_qubit?: number;
+  readout_0_as_1?: number;
+  readout_1_as_0?: number;
+  relaxation?: { t1: number; t2: number; gate_seconds: number };
+}
+
+/** A drawing of the circuit, with options of its own. */
+export interface Drawing extends SvgOptions {
+  output: 'text' | 'svg';
+}
+
+/** What a JSON file of `bindings/cases` has in it. */
+export function readCasesFile(name: string) {
+  return JSON.parse(readFileSync(new URL(name, CASES_FOLDER), 'utf8'));
+}
+
+/** Where a file of `bindings/cases` is. */
+export function getCasesPath(name: string): string {
+  return fileURLToPath(new URL(name, CASES_FOLDER));
+}

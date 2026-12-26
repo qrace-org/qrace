@@ -40,7 +40,8 @@ listed in `crates/interface/c/bindings.toml`.
 
 Every wrapper runs the cases of `bindings/cases/cases.json`: circuits, and what is asked of them. What each must
 give is what Rust gives, in `expected.json` beside them, which
-`ALQONTROL_UPDATE_CASES=1 cargo test -p alqontrol-ffi --test cases` rewrites.
+`ALQONTROL_UPDATE_CASES=1 cargo test -p alqontrol-ffi --test cases` rewrites. Numbers are the same within 1e-9, as
+their last digits differ between processors, and what has an order, such as counts, is a list of pairs.
 
 A change to the C ABI or to `bindings/javascript` passes the tests of the JavaScript package too, with Node 24:
 
