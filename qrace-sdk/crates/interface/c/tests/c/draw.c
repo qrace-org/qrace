@@ -56,6 +56,21 @@ static void a_bell_pair_is_drawn_as_qiskit_draws_it(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void an_if_on_what_is_measured_is_drawn_with_its_condition(void) {
+    AlqQuantumCircuit *circuit = read_circuit("qubit q; bit c; c = measure q; if (c) { x q; }");
+    char *drawing = NULL;
+    char *svg = NULL;
+
+    CHECK(alq_draw(circuit, NULL, &drawing) == ALQ_OK);
+    CHECK(alq_draw_svg(circuit, NULL, &svg) == ALQ_OK);
+
+    CHECK(strstr(drawing, "┤ If c ├") != NULL);
+    CHECK(strstr(svg, ">If c<") != NULL);
+    alq_free_string(drawing);
+    alq_free_string(svg);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void a_wide_circuit_is_folded_at_the_width_it_is_given(void) {
     AlqQuantumCircuit *circuit = read_circuit(WIDE);
     AlqDrawOptions *options = new_options(40);
@@ -117,6 +132,7 @@ static void a_fold_below_minus_one_is_refused(void) {
 
 int main(void) {
     a_bell_pair_is_drawn_as_qiskit_draws_it();
+    an_if_on_what_is_measured_is_drawn_with_its_condition();
     a_wide_circuit_is_folded_at_the_width_it_is_given();
     a_fold_of_minus_one_is_for_lines_as_long_as_the_circuit();
     a_fold_of_zero_draws_a_column_a_page();

@@ -19,7 +19,6 @@ prototypes grow into is in [the design](./design.md).
   another, in an array and looped over.
 - `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, and a
   measurement given to an integer.
-- A program whose gates depend on what it measures, drawn.
 - A `switch` on what is measured with more than 20 cases that are reached: it is written as an `if` in the
   `else` of the one before, and a program is read 64 levels deep.
 - Externs, an `end` in a subroutine, and a parameter added to a circuit that is built: `rx(theta, 0)`.

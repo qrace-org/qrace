@@ -413,8 +413,8 @@ AlqStatus alq_draw_options_set_fold(struct AlqDrawOptions *options, int32_t fold
 // a register of bits. Each line ends with a line break.
 //
 // options is null, or how to draw it. On success *drawing is text to free with
-// alq_free_string; on failure it is null. A circuit with an if on what it measures is
-// ALQ_UNSUPPORTED.
+// alq_free_string; on failure it is null. An if on what is measured is drawn
+// with both its sides.
 //
 // circuit must be a handle of a circuit, options null or a handle of draw options, and
 // drawing must point to memory a pointer can be written to.
@@ -892,8 +892,8 @@ AlqStatus alq_svg_options_set_theme(struct AlqSvgOptions *options, AlqTheme them
 // other file, with in each column what alq_draw has in it.
 //
 // options is null, or how to draw it. On success *svg is text to free with
-// alq_free_string; on failure it is null. A circuit with an if on what it measures is
-// ALQ_UNSUPPORTED.
+// alq_free_string; on failure it is null. An if on what is measured is drawn
+// with both its sides.
 //
 // circuit must be a handle of a circuit, options null or a handle of SVG options, and
 // svg must point to memory a pointer can be written to.

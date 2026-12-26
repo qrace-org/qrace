@@ -50,16 +50,17 @@ pub mod evaluator {
 /// A circuit as text for a terminal, drawn as Qiskit draws one: a line a qubit, a double line a
 /// register of bits.
 ///
-/// What a loop or a gate definition of the program does is drawn gate by gate.
+/// What a loop or a gate definition of the program does is drawn gate by gate, and an `if` on
+/// what is measured with both its sides, one after the other.
 pub fn draw(circuit: &QuantumCircuit, options: &DrawOptions) -> Result<String> {
-    let evaluation = evaluate_to_draw(circuit)?;
+    let evaluation = circuit.evaluate()?;
     Ok(alqontrol_diagram::draw(&evaluation, options))
 }
 
 /// A circuit as the text of an SVG file, for a page: one `<svg>` element that needs no other
 /// file, with in each column what [`draw`] has in it.
 pub fn draw_svg(circuit: &QuantumCircuit, options: &SvgOptions) -> Result<String> {
-    let evaluation = evaluate_to_draw(circuit)?;
+    let evaluation = circuit.evaluate()?;
     Ok(alqontrol_diagram::draw_svg(&evaluation, options))
 }
 
@@ -115,17 +116,4 @@ pub fn transpile(
 pub fn format_qasm(text: &str) -> Result<String> {
     let program = alqontrol_circuit::parse_qasm(text)?;
     Ok(program.to_string())
-}
-
-/// What a circuit comes to, if it has a drawing.
-fn evaluate_to_draw(circuit: &QuantumCircuit) -> Result<evaluator::Evaluation> {
-    let evaluation = circuit.evaluate()?;
-    let is_branch = |instruction: &evaluator::Instruction| {
-        matches!(instruction, evaluator::Instruction::Branch(_))
-    };
-    if evaluation.instructions.iter().any(is_branch) {
-        let message = "a circuit whose gates depend on what it measures is not drawn yet";
-        return Err(Error::new(ErrorKind::Unsupported, message));
-    }
-    Ok(evaluation)
 }

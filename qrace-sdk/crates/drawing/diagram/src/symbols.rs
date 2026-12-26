@@ -12,8 +12,9 @@
 
 //! What is drawn for each instruction, and on which wires.
 
-use alqontrol_evaluator::{Gate, Instruction, Operation};
+use alqontrol_evaluator::{Branch, Gate, Instruction, Operation};
 
+use crate::conditions::get_condition_text;
 use crate::labels::{get_duration_text, get_gate_label};
 use crate::wires::{Clbit, Wires};
 
@@ -50,6 +51,14 @@ pub(crate) enum Symbol {
     Barrier {
         qubits: Vec<usize>,
     },
+    /// A box over the qubits of an `if`, from the topmost to the lowest: one where it starts,
+    /// with a line down to the registers it reads, one before its `else`, and one at its end.
+    Branch {
+        label: String,
+        top: usize,
+        bottom: usize,
+        registers: Vec<usize>,
+    },
 }
 
 /// The symbol of each instruction that has one. A phase of the whole circuit has none.
@@ -69,11 +78,9 @@ pub(crate) fn get_symbols(instructions: &[Instruction], wires: &Wires) -> Vec<Sy
             Instruction::Delay { qubits, seconds } => {
                 symbols.extend(get_delay_symbols(qubits, *seconds));
             }
+            Instruction::Branch(branch) => symbols.extend(get_branch_symbols(branch, wires)),
             // Neither is drawn on a wire.
-            // A circuit with a branch is refused before it is drawn.
-            Instruction::GlobalPhase { .. }
-            | Instruction::SetClbit { .. }
-            | Instruction::Branch(_) => {}
+            Instruction::GlobalPhase { .. } | Instruction::SetClbit { .. } => {}
         }
     }
     symbols
@@ -82,7 +89,9 @@ pub(crate) fn get_symbols(instructions: &[Instruction], wires: &Wires) -> Vec<Sy
 /// How many columns a symbol takes.
 pub(crate) fn get_width(symbol: &Symbol) -> usize {
     match symbol {
-        Symbol::Gate { label, .. } => label.chars().count() + BOX_PADDING,
+        Symbol::Gate { label, .. } | Symbol::Branch { label, .. } => {
+            label.chars().count() + BOX_PADDING
+        }
         Symbol::Measure {
             clbit: Some(clbit), ..
         } => MARK_WIDTH.max(clbit.place.to_string().len()),
@@ -116,6 +125,55 @@ fn get_delay_symbols(qubits: &[usize], seconds: f64) -> Vec<Symbol> {
         });
     }
     symbols
+}
+
+/// What is done on each side of an `if`, between the boxes that mark it. An `if` that does
+/// nothing to a qubit has no symbol.
+fn get_branch_symbols(branch: &Branch, wires: &Wires) -> Vec<Symbol> {
+    let if_symbols = get_symbols(&branch.if_block, wires);
+    let else_symbols = get_symbols(&branch.else_block, wires);
+    let Some((top, bottom)) = get_qubit_range(&[&if_symbols, &else_symbols], wires) else {
+        return Vec::new();
+    };
+    let get_mark = |label: String, registers: Vec<usize>| Symbol::Branch {
+        label,
+        top,
+        bottom,
+        registers,
+    };
+    let condition = get_condition_text(&branch.condition, wires);
+    let registers = get_registers(&branch.condition.clbits, wires);
+    let mut symbols = vec![get_mark(format!("If {condition}"), registers)];
+    symbols.extend(if_symbols);
+    if !else_symbols.is_empty() {
+        symbols.push(get_mark("Else".to_owned(), Vec::new()));
+        symbols.extend(else_symbols);
+    }
+    symbols.push(get_mark("End".to_owned(), Vec::new()));
+    symbols
+}
+
+/// The topmost and the lowest qubit that some symbols are on, if they are on any.
+fn get_qubit_range(blocks: &[&[Symbol]], wires: &Wires) -> Option<(usize, usize)> {
+    let mut qubits = Vec::new();
+    for symbol in blocks.iter().copied().flatten() {
+        qubits.extend(get_wires_touched(symbol));
+    }
+    qubits.retain(|wire| wires.is_qubit(*wire));
+    let top = qubits.iter().min()?;
+    let bottom = qubits.iter().max()?;
+    Some((*top, *bottom))
+}
+
+/// The wire of each register that has one of the bits, from the topmost down.
+fn get_registers(clbits: &[usize], wires: &Wires) -> Vec<usize> {
+    let mut registers = Vec::with_capacity(clbits.len());
+    for clbit in clbits {
+        registers.push(wires.get_clbit(*clbit).wire);
+    }
+    registers.sort_unstable();
+    registers.dedup();
+    registers
 }
 
 fn get_gate_symbol(gate: &Gate) -> Symbol {
@@ -153,5 +211,11 @@ fn get_wires_touched(symbol: &Symbol) -> Vec<usize> {
         },
         Symbol::Reset { qubit } => vec![*qubit],
         Symbol::Barrier { qubits } => qubits.clone(),
+        Symbol::Branch {
+            top,
+            bottom,
+            registers,
+            ..
+        } => [&[*top, *bottom], registers.as_slice()].concat(),
     }
 }

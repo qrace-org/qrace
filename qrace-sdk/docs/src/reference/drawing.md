@@ -39,6 +39,7 @@ c: 2/═══════════╩══╩═
 | <code>&#124;0></code> | A reset |
 | `░` | A barrier |
 | `┤ Delay(100ns) ├` | A delay, on each qubit it is on |
+| `┤ If c[0] ├`, `┤ Else ├`, `┤ End ├` | An `if` on what is measured. `■` is on each register it reads |
 | `global phase: π/4` | A phase of the whole circuit, above the drawing |
 
 An angle is written as a fraction of π where it is one, and with four decimals otherwise.
@@ -49,6 +50,34 @@ A gate under modifiers is drawn as what it became: `inv @ s` is `┤ Sdg ├`, `
 What is done at one time is in one column, and a gate is as far left as the gates before it on its qubits
 allow. What a loop or a gate definition of the program does is drawn gate by gate, as the program is
 [evaluated](evaluation.md) first.
+
+### An `if` on what is measured
+
+```text
+     ┌─┐   ┌───────────┐┌───┐┌──────┐     ┌─────┐
+q_0: ┤M├───┤           ├┤ X ├┤      ├─────┤     ├
+     └╥┘┌─┐│ If c == 2 │└───┘│ Else │┌───┐│ End │
+q_1: ─╫─┤M├┤           ├─────┤      ├┤ H ├┤     ├
+      ║ └╥┘└─────╥─────┘     └──────┘└───┘└─────┘
+c: 2/═╩══╩═══════■═══════════════════════════════
+      0  1
+```
+
+What is done where the condition holds is after its box, and what is done where it does not is after `Else`.
+Each box is over all the qubits of the `if`, and those between them. A `switch` is an `if` in the `Else` of the
+one before.
+
+| Condition | |
+|---|---|
+| `c[0]`, `!c[0]` | The bit is 1, or 0 |
+| `c == 2` | The number the bits of `c` make. Also with `!=`, `<=`, `>=`, and `in {1, 2}` for one of a few |
+| `c[0] ++ d[1] == 3` | The number that some bits make, the first of them the lowest |
+
+It says what the condition comes to, not how the program has it: `c[1] && !c[0]` is `c == 2` for a register of
+two bits. Of a list, the first four numbers are written, and `…` for the rest.
+
+What an `if` gives a bit as a value and does to the phase of the whole circuit is not drawn, nor in the line of
+the `global phase`. An `if` that does nothing else is left out.
 
 ## Options
 
@@ -104,9 +133,10 @@ What is in each column is what the text drawing has in it: the two are laid out 
 | A grey box, <code>&#124;0⟩</code> | A reset |
 | A dashed line down the qubits | A barrier |
 | A box, `Delay(100ns)` | A delay, on each qubit it is on |
+| Grey boxes, `If c[0]`, `Else` and `End` | An `if` on what is measured. A dot is on each register it reads |
 | `global phase: π/4` | A phase of the whole circuit, above the drawing |
 
-Angles, and gates under modifiers, are written as in the text drawing.
+Angles, conditions, and gates under modifiers, are written as in the text drawing.
 
 ### Options
 

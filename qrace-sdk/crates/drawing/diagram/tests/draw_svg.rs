@@ -32,6 +32,8 @@ const TWO_REGISTERS: &str = "qubit[2] q; bit[2] c; bit[12] m; gphase(pi/4); rz(p
 const LONG: &str = "qubit[2] q; for int i in [0:3] { h q[0]; cx q[0], q[1]; rx(0.5) q[1]; }";
 const HARDWARE_QUBITS: &str = "qubit a; qubit[2] r; bit flag; x $1; cx r[1], $0; \
     barrier $0, r[0]; x a; flag = measure a;";
+const BRANCHES: &str = "qubit[3] q; bit[2] c; bit d; c = measure q[0:1]; d = measure q[2]; \
+    if (c[1] && d) { x q[0]; if (c != 0) { cx q[0], q[2]; } } else { reset q[1]; }";
 /// The ink of a light drawing, which the wires of its qubits are drawn in.
 const LIGHT_INK: &str = "#191919";
 /// The elements a drawing is made of: none runs a script or reads another file.
@@ -65,6 +67,11 @@ fn is_qubit_wire(element: &Element) -> bool {
 #[test]
 fn a_bell_pair_is_drawn_with_its_measurements_into_a_register() {
     assert_matches_snapshot("bell.svg", &draw_default(BELL));
+}
+
+#[test]
+fn an_if_is_boxes_with_a_dot_on_each_register_it_reads() {
+    assert_matches_snapshot("branches.svg", &draw_default(BRANCHES));
 }
 
 #[test]

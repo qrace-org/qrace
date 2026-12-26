@@ -274,8 +274,8 @@ export declare function countsGetCount(counts: AlqCounts | null): number;
  * a register of bits. Each line ends with a line break.
  *
  * `options` is null, or how to draw it. On success `*drawing` is text to free with
- * `alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is
- * `ALQ_UNSUPPORTED`.
+ * `alq_free_string`; on failure it is null. An `if` on what is measured is drawn
+ * with both its sides.
  */
 export declare function draw(circuit: AlqQuantumCircuit | null, options: AlqDrawOptions | null): string | null;
 
@@ -307,8 +307,8 @@ export declare function drawOptionsSetFold(options: AlqDrawOptions | null, fold:
  * other file, with in each column what `alq_draw` has in it.
  *
  * `options` is null, or how to draw it. On success `*svg` is text to free with
- * `alq_free_string`; on failure it is null. A circuit with an `if` on what it measures is
- * `ALQ_UNSUPPORTED`.
+ * `alq_free_string`; on failure it is null. An `if` on what is measured is drawn
+ * with both its sides.
  */
 export declare function drawSvg(circuit: AlqQuantumCircuit | null, options: AlqSvgOptions | null): string | null;
 

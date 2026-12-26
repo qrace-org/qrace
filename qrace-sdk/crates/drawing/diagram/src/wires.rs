@@ -24,6 +24,7 @@ pub(crate) struct Wires {
     register_sizes: Vec<usize>,
     /// For each bit, the wire of its register and its place in the register.
     clbits: Vec<Clbit>,
+    clbit_names: Vec<String>,
 }
 
 /// Where a bit is drawn.
@@ -48,6 +49,7 @@ impl Wires {
             num_qubits,
             register_sizes: get_sizes(&evaluation.cregs),
             clbits: get_clbits(&evaluation.cregs, num_qubits),
+            clbit_names: get_clbit_names(&evaluation.cregs),
         }
     }
 
@@ -57,6 +59,11 @@ impl Wires {
 
     pub(crate) fn get_clbit(&self, clbit: usize) -> Clbit {
         self.clbits[clbit]
+    }
+
+    /// The name of a bit in its program: `c[0]`, or `c` for one declared without a size.
+    pub(crate) fn get_clbit_name(&self, clbit: usize) -> String {
+        self.clbit_names[clbit].clone()
     }
 
     pub(crate) fn is_qubit(&self, wire: usize) -> bool {
@@ -126,4 +133,18 @@ fn get_clbits(cregs: &[Register], first_wire: usize) -> Vec<Clbit> {
         }
     }
     clbits
+}
+
+fn get_clbit_names(cregs: &[Register]) -> Vec<String> {
+    let mut names = Vec::new();
+    for register in cregs {
+        if !register.is_indexed {
+            names.push(register.name.clone());
+            continue;
+        }
+        for place in 0..register.size {
+            names.push(format!("{}[{place}]", register.name));
+        }
+    }
+    names
 }

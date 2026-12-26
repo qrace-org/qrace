@@ -35,6 +35,7 @@
 //! ```
 
 mod canvas;
+mod conditions;
 mod labels;
 mod layout;
 mod page;

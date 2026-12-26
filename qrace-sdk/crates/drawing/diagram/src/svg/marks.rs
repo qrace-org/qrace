@@ -53,6 +53,7 @@ const X_LABEL: &str = "X";
 pub(crate) fn get_width(symbol: &Symbol) -> f64 {
     match symbol {
         Symbol::Gate { label, .. } if !is_target_mark(symbol) => get_box_width(label),
+        Symbol::Branch { label, .. } => get_box_width(label),
         Symbol::Reset { .. } => get_box_width(RESET_TEXT),
         Symbol::Barrier { .. } => BARRIER_WIDTH,
         Symbol::Gate { .. } | Symbol::Swap { .. } | Symbol::Measure { .. } => BOX_HEIGHT,
@@ -97,6 +98,15 @@ pub(crate) fn paint_symbol(picture: &mut Picture, symbol: &Symbol, x: f64, ys: &
         }
         Symbol::Reset { qubit } => paint_reset(picture, x, ys[*qubit]),
         Symbol::Barrier { qubits } => paint_barrier(picture, x, qubits, ys),
+        Symbol::Branch {
+            label,
+            top,
+            bottom,
+            registers,
+        } => {
+            paint_reading(picture, x, ys[*bottom], registers, ys);
+            paint_branch_box(picture, x, (ys[*top], ys[*bottom]), label);
+        }
     }
 }
 
@@ -191,15 +201,8 @@ fn paint_cross(picture: &mut Picture, x: f64, y: f64) {
 /// ends, and the place of the bit in the register below it.
 fn paint_readout(picture: &mut Picture, x: f64, qubit_y: f64, register_y: f64, clbit: Clbit) {
     let quiet_ink = picture.palette.quiet_ink;
-    let stroke = Stroke {
-        colour: quiet_ink,
-        width: LINE_WIDTH,
-    };
     let arrow_top = register_y - ARROW_HEIGHT;
-    for side in [-1.0, 1.0] {
-        let line_x = x + side * DOUBLE_LINE_GAP / 2.0;
-        picture.add_line(line_x, qubit_y, line_x, arrow_top, stroke);
-    }
+    paint_double_line(picture, x, qubit_y, arrow_top);
     picture.add_shape(&get_arrow_path(x, arrow_top, register_y), quiet_ink);
     let lettering = Lettering {
         size: SMALL_FONT_SIZE,
@@ -212,6 +215,36 @@ fn paint_readout(picture: &mut Picture, x: f64, qubit_y: f64, register_y: f64, c
         &clbit.place.to_string(),
         lettering,
     );
+}
+
+/// Draws the double line from an `if` down to the lowest register it reads, with a dot on each.
+fn paint_reading(picture: &mut Picture, x: f64, qubit_y: f64, registers: &[usize], ys: &[f64]) {
+    let Some(lowest) = registers.last() else {
+        return;
+    };
+    paint_double_line(picture, x, qubit_y, ys[*lowest]);
+    let stroke = get_quiet_stroke(picture);
+    for register in registers {
+        picture.add_circle(x, ys[*register], CONTROL_RADIUS, stroke.colour, stroke);
+    }
+}
+
+/// Draws a double line down from one height to another.
+fn paint_double_line(picture: &mut Picture, x: f64, top: f64, bottom: f64) {
+    let stroke = get_quiet_stroke(picture);
+    for side in [-1.0, 1.0] {
+        let line_x = x + side * DOUBLE_LINE_GAP / 2.0;
+        picture.add_line(line_x, top, line_x, bottom, stroke);
+    }
+}
+
+/// Draws a box from one wire down to another, with its label in the middle.
+fn paint_branch_box(picture: &mut Picture, x: f64, (top, bottom): (f64, f64), label: &str) {
+    let size = (get_box_width(label), bottom - top + BOX_HEIGHT);
+    let corner = (x - size.0 / 2.0, top - BOX_HEIGHT / 2.0);
+    let edge = get_quiet_stroke(picture);
+    picture.add_box(corner, size, BOX_RADIUS, picture.palette.plain_fill, edge);
+    paint_label(picture, x, f64::midpoint(top, bottom), label);
 }
 
 /// A triangle that points down, from the middle of its top side to its tip.
@@ -275,10 +308,7 @@ fn get_runs(numbers: &[usize]) -> Vec<(usize, usize)> {
 }
 
 fn paint_plain_box(picture: &mut Picture, x: f64, y: f64, width: f64) {
-    let edge = Stroke {
-        colour: picture.palette.quiet_ink,
-        width: LINE_WIDTH,
-    };
+    let edge = get_quiet_stroke(picture);
     paint_box(picture, x, y, width, picture.palette.plain_fill, edge);
 }
 
@@ -295,6 +325,14 @@ fn paint_label(picture: &mut Picture, x: f64, y: f64, label: &str) {
         anchor: Anchor::Middle,
     };
     picture.add_text(x, y, label, lettering);
+}
+
+/// The stroke of what has to do with bits, and of the boxes that are no gates.
+fn get_quiet_stroke(picture: &Picture) -> Stroke {
+    Stroke {
+        colour: picture.palette.quiet_ink,
+        width: LINE_WIDTH,
+    }
 }
 
 fn get_tie_stroke(picture: &Picture) -> Stroke {

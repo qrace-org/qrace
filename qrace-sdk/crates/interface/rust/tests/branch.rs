@@ -113,7 +113,7 @@ fn a_branch_is_one_operation_on_all_it_reads_and_does() {
 }
 
 #[test]
-fn a_circuit_that_branches_has_no_one_state_and_is_not_undone_or_drawn() {
+fn a_circuit_that_branches_has_no_one_state_and_is_not_undone() {
     let circuit = read_with("if (c[0]) { x q[0]; }");
 
     assert_eq!(
@@ -121,11 +121,22 @@ fn a_circuit_that_branches_has_no_one_state_and_is_not_undone_or_drawn() {
         ErrorKind::InvalidInput
     );
     assert_eq!(circuit.inverse().unwrap_err().kind, ErrorKind::InvalidInput);
-    let refusal = draw(&circuit, &DrawOptions::default()).unwrap_err();
-    assert_eq!(
-        refusal.message,
-        "a circuit whose gates depend on what it measures is not drawn yet"
-    );
+}
+
+#[test]
+fn a_circuit_that_branches_is_drawn_with_its_condition() {
+    let circuit = read("qubit q; bit c; c = measure q; if (c) { x q; }");
+
+    let drawing = draw(&circuit, &DrawOptions::default()).unwrap();
+
+    let expected = [
+        "     ┌─┐┌──────┐┌───┐┌─────┐",
+        "  q: ┤M├┤ If c ├┤ X ├┤ End ├",
+        "     └╥┘└───╥──┘└───┘└─────┘",
+        "c: 1/═╩═════■═══════════════",
+        "      0",
+    ];
+    assert_eq!(drawing.lines().collect::<Vec<_>>(), expected);
 }
 
 #[test]

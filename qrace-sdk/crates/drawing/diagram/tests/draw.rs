@@ -194,3 +194,65 @@ fn a_delay_is_a_box_on_each_of_its_qubits_with_how_long_it_lasts() {
     ];
     assert_eq!(drawing, join(&expected));
 }
+
+#[test]
+fn an_if_is_a_box_over_its_qubits_before_each_side_and_one_at_its_end() {
+    let drawing = draw_whole(
+        "qubit[3] q; bit[2] c; c[0] = measure q[0]; c[1] = measure q[1];
+         if (c == 2) { x q[0]; } else { h q[1]; } x q[2];",
+    );
+
+    let expected = [
+        "     ┌─┐   ┌───────────┐┌───┐┌──────┐     ┌─────┐",
+        "q_0: ┤M├───┤           ├┤ X ├┤      ├─────┤     ├",
+        "     └╥┘┌─┐│ If c == 2 │└───┘│ Else │┌───┐│ End │",
+        "q_1: ─╫─┤M├┤           ├─────┤      ├┤ H ├┤     ├",
+        "      ║ └╥┘└─────╥─────┘┌───┐└──────┘└───┘└─────┘",
+        "q_2: ─╫──╫───────╫──────┤ X ├────────────────────",
+        "      ║  ║       ║      └───┘",
+        "c: 2/═╩══╩═══════■═══════════════════════════════",
+        "      0  1",
+    ];
+    assert_eq!(drawing, join(&expected));
+}
+
+#[test]
+fn an_if_in_an_if_is_drawn_between_its_boxes() {
+    let drawing = draw_whole(
+        "qubit q; bit[2] c; bit d; c[1] = measure q; d = measure q;
+         if (c[1]) { if (!d) { x q; } h q; }",
+    );
+
+    let boxes = drawing.lines().nth(1).unwrap();
+    assert_eq!(
+        boxes,
+        "  q: ┤M├┤M├┤ If c[1] ├┤ If !d ├┤ X ├┤ End ├┤ H ├┤ End ├"
+    );
+}
+
+/// Neither value of a bit nor a phase is drawn on a wire, so there is nothing to put a box on.
+#[test]
+fn an_if_that_does_nothing_to_a_qubit_is_not_drawn() {
+    let drawing = draw_whole("qubit q; bit[2] c; c[0] = measure q; if (c[0]) { c[1] = 1; }");
+
+    assert!(!drawing.contains("If"), "{drawing}");
+}
+
+#[test]
+fn a_condition_is_written_with_the_lowest_bit_first() {
+    let cases = [
+        ("c[2] && !c[0]", "If c[0] ++ c[2] == 2"),
+        ("c[0] || c[1] || c[2]", "If c != 0"),
+        ("c[0] ^ c[1]", "If c[0] ++ c[1] in {1, 2}"),
+        ("int(c) > 4", "If c >= 5"),
+        ("!c[1]", "If !c[1]"),
+    ];
+
+    for (condition, expected) in cases {
+        let drawing = draw_whole(&format!(
+            "qubit[3] q; bit[3] c; c = measure q; if ({condition}) {{ x q[0]; }}"
+        ));
+
+        assert!(drawing.contains(&format!("┤ {expected} ├")), "{drawing}");
+    }
+}

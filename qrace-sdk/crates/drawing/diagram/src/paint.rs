@@ -85,7 +85,8 @@ fn paint_symbol(canvas: &mut Canvas, symbol: &Symbol, left: usize, wires: &Wires
             open_controls,
             target,
         } => {
-            paint_box(canvas, get_row(*target), left, &format!(" {label} "));
+            let row = get_row(*target);
+            paint_box(canvas, (row, row), left, &format!(" {label} "));
             let tied = [controls.as_slice(), open_controls, &[*target]].concat();
             tie(canvas, centre, &tied, Some(*target));
             mark(canvas, centre, controls, CONTROL_MARK);
@@ -103,31 +104,50 @@ fn paint_symbol(canvas: &mut Canvas, symbol: &Symbol, left: usize, wires: &Wires
             mark(canvas, centre, targets, SWAP_MARK);
         }
         Symbol::Measure { qubit, clbit } => {
-            paint_box(canvas, get_row(*qubit), centre - 1, MEASURE_TEXT);
+            let row = get_row(*qubit);
+            paint_box(canvas, (row, row), centre - 1, MEASURE_TEXT);
             if let Some(clbit) = clbit {
                 paint_readout(canvas, centre, *qubit, *clbit, wires);
             }
         }
         Symbol::Reset { qubit } => canvas.put_text(get_row(*qubit), left + 1, RESET_TEXT),
         Symbol::Barrier { qubits } => paint_barrier(canvas, centre, qubits),
+        Symbol::Branch {
+            label,
+            top,
+            bottom,
+            registers,
+        } => {
+            let rows = (get_row(*top), get_row(*bottom));
+            paint_box(canvas, rows, left, &format!(" {label} "));
+            if let Some(lowest) = registers.last() {
+                paint_double_line(canvas, centre, *bottom, *lowest, wires);
+                mark(canvas, centre, registers, CONTROL_MARK);
+            }
+        }
     }
 }
 
-/// Draws a box around text on the row of a wire. Its top and bottom are joined to a box on
-/// the wire above or below.
-fn paint_box(canvas: &mut Canvas, row: usize, left: usize, text: &str) {
+/// Draws a box around text, from the row of one wire to that of another, or on the row of one
+/// alone. Its top and bottom are joined to a box on the wire above or below.
+fn paint_box(canvas: &mut Canvas, (first, last): (usize, usize), left: usize, text: &str) {
     let right = left + text.chars().count() + 1;
-    canvas.join(row - 1, left, TOP_LEFT_CORNER);
-    canvas.join(row + 1, left, BOTTOM_LEFT_CORNER);
+    canvas.join(first - 1, left, TOP_LEFT_CORNER);
+    canvas.join(last + 1, left, BOTTOM_LEFT_CORNER);
     for column in left + 1..right {
-        canvas.join(row - 1, column, ACROSS);
-        canvas.join(row + 1, column, ACROSS);
+        canvas.join(first - 1, column, ACROSS);
+        canvas.join(last + 1, column, ACROSS);
     }
-    canvas.join(row - 1, right, TOP_RIGHT_CORNER);
-    canvas.join(row + 1, right, BOTTOM_RIGHT_CORNER);
-    canvas.put(row, left, '┤');
-    canvas.put_text(row, left + 1, text);
-    canvas.put(row, right, '├');
+    canvas.join(first - 1, right, TOP_RIGHT_CORNER);
+    canvas.join(last + 1, right, BOTTOM_RIGHT_CORNER);
+    let blank = " ".repeat(right - left - 1);
+    for row in first..=last {
+        let is_on_wire = get_wire(row).is_some();
+        canvas.put(row, left, if is_on_wire { '┤' } else { '│' });
+        canvas.put_text(row, left + 1, &blank);
+        canvas.put(row, right, if is_on_wire { '├' } else { '│' });
+    }
+    canvas.put_text((first + last) / 2, left + 1, text);
 }
 
 /// Draws the line that ties the wires of one symbol, from its topmost to its lowest. It ends
@@ -161,15 +181,26 @@ fn mark(canvas: &mut Canvas, column: usize, wires: &[usize], character: char) {
 /// Draws the double line from a measurement down to the register of its bit, and the place of
 /// the bit in the register below it.
 fn paint_readout(canvas: &mut Canvas, column: usize, qubit: usize, clbit: Clbit, wires: &Wires) {
-    let box_bottom = get_row(qubit) + 1;
+    paint_double_line(canvas, column, qubit, clbit.wire, wires);
     let register_row = get_row(clbit.wire);
-    canvas.put(box_bottom, column, '╥');
-    for row in box_bottom + 1..register_row {
-        canvas.put(row, column, get_crossing(row, wires));
-    }
     canvas.put(register_row, column, '╩');
     let place = clbit.place.to_string();
     canvas.put_text(register_row + 1, column - place.len() / 2, &place);
+}
+
+/// Draws a double line from the bottom of the box on a qubit down to the row above a register.
+fn paint_double_line(
+    canvas: &mut Canvas,
+    column: usize,
+    qubit: usize,
+    register: usize,
+    wires: &Wires,
+) {
+    let box_bottom = get_row(qubit) + 1;
+    canvas.put(box_bottom, column, '╥');
+    for row in box_bottom + 1..get_row(register) {
+        canvas.put(row, column, get_crossing(row, wires));
+    }
 }
 
 /// The character of a double line going down through a row.

@@ -59,8 +59,8 @@ fn a_circuit_that_is_built_is_drawn_as_svg() {
 
 #[test]
 fn a_program_that_is_not_evaluated_yet_is_not_drawn() {
-    let circuit =
-        QuantumCircuit::from_qasm("qubit q; bit c; c = measure q; if (c) { x q; }").unwrap();
+    let program = "qubit q; bit c; c = measure q; while (c) { h q; c = measure q; }";
+    let circuit = QuantumCircuit::from_qasm(program).unwrap();
 
     assert!(draw(&circuit, &DrawOptions::default()).is_err());
     assert!(draw_svg(&circuit, &SvgOptions::default()).is_err());
