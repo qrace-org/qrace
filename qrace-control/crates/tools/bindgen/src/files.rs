@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
 
-/// What a file the generator wrote says of itself, in a comment among its first lines. A
-/// file without it is somebody else's, and is never removed.
+/// What a line of the comment at the top of every file the generator writes ends with. A file
+/// without it there is somebody else's, and is never removed.
 pub const GENERATED_MARK: &str = "by rfqontrol-bindgen. Do not edit.";
 
 /// A file to write: its path below the folder it goes into, and its text.
@@ -111,12 +111,21 @@ fn find_files_not_written(
     Ok(not_written)
 }
 
-/// Whether a file says that the generator wrote it. One that is no text does not.
+/// Whether a file says that the generator wrote it, in the lines before its first empty one.
+/// One that says it further down only quotes it, and one that is no text says nothing.
 fn is_generated(path: &Path) -> bool {
-    match fs::read_to_string(path) {
-        Ok(text) => text.contains(GENERATED_MARK),
-        Err(_) => false,
+    let Ok(text) = fs::read_to_string(path) else {
+        return false;
+    };
+    for line in text.lines() {
+        if line.is_empty() {
+            return false;
+        }
+        if line.ends_with(GENERATED_MARK) {
+            return true;
+        }
     }
+    false
 }
 
 fn list_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
@@ -156,7 +165,8 @@ mod tests {
         let generated = format!("// Generated from the abi.json of abc {GENERATED_MARK}\n");
         fs::write(folder.join("Kept.cs"), &generated).unwrap();
         fs::write(folder.join("inner/Old.cs"), &generated).unwrap();
-        fs::write(folder.join("inner/Notes.md"), "Written by hand.\n").unwrap();
+        let quoting = format!("# Notes\n\nA file here starts with:\n\n{generated}");
+        fs::write(folder.join("inner/Notes.md"), quoting).unwrap();
         fs::write(folder.join("abc.node"), [0xff, 0xfe, 0x00]).unwrap();
         let files = [GeneratedFile {
             path: "Kept.cs".to_owned(),

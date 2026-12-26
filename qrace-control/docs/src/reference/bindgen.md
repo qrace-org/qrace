@@ -365,8 +365,9 @@ A language is a folder in `crates/tools/bindgen/src/languages`, with one functio
 The `abi.json` of each C ABI and what each language is given from it are checked in, and
 `cargo test` fails if one is not what the generator writes from the source now, or if a generated
 folder holds a file the generator wrote once and no longer writes. Such a file is removed when
-the folder is written again. A file without the line that says it is generated is not the
-generator's: it is left where it is, and `generate` names it. After changing a C ABI, write them again:
+the folder is written again. A file without the line that says it is generated in the
+comment at its top is not the generator's: it is left where it is, and `generate` names it.
+After changing a C ABI, write them again:
 
 ```sh
 RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated
