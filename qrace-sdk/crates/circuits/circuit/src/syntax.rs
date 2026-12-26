@@ -15,8 +15,8 @@
 use alqontrol_evaluator::Register;
 use rfqontrol_qasm::ast::{
     ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, IndexElement,
-    IndexItem, IndexedIdentifier, Measurement, Operand, QuantumMeasurement, Span, Statement,
-    StatementKind, UnaryOperator,
+    IndexItem, IndexedIdentifier, Measurement, Operand, Program, QuantumMeasurement, Span,
+    Statement, StatementKind, UnaryOperator,
 };
 
 /// The place of what a circuit builds: it is in no text.
@@ -101,6 +101,46 @@ pub(crate) fn get_member(register: &Register, place: usize) -> Operand {
         name,
         indices: vec![IndexElement::Items(vec![index])],
     })
+}
+
+/// Whether a program can use a text as a name: the parser reads `qubit name;` as one qubit of
+/// that name. It does not for a keyword, as `if`, nor for text that is more than a name.
+pub(crate) fn is_name(text: &str) -> bool {
+    let Ok(program) = rfqontrol_qasm::parse(&format!("qubit {text};")) else {
+        return false;
+    };
+    match program.statements.as_slice() {
+        [statement] => get_declared_name(statement) == Some(text),
+        _ => false,
+    }
+}
+
+/// The names a program declares outside every block: its qubits, bits, variables, constants,
+/// gates and subroutines.
+pub(crate) fn get_declared_names(program: &Program) -> Vec<&str> {
+    let mut names = Vec::new();
+    for statement in &program.statements {
+        if let Some(name) = get_declared_name(statement) {
+            names.push(name);
+        }
+    }
+    names
+}
+
+/// The name a statement declares, if it declares one.
+fn get_declared_name(statement: &Statement) -> Option<&str> {
+    let name = match &statement.kind {
+        StatementKind::QubitDeclaration { qubit, .. } => qubit,
+        StatementKind::ClassicalDeclaration { identifier, .. }
+        | StatementKind::ConstantDeclaration { identifier, .. }
+        | StatementKind::IODeclaration { identifier, .. } => identifier,
+        StatementKind::AliasStatement { target, .. } => target,
+        StatementKind::QuantumGateDefinition { name, .. }
+        | StatementKind::SubroutineDefinition { name, .. }
+        | StatementKind::ExternDeclaration { name, .. } => name,
+        _ => return None,
+    };
+    Some(&name.name)
 }
 
 fn get_statement(kind: StatementKind) -> Statement {

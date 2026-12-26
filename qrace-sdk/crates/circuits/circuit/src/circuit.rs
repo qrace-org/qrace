@@ -204,6 +204,11 @@ impl QuantumCircuit {
                 )));
             }
         }
+        if syntax::get_declared_names(&self.program).contains(&name) {
+            return Err(get_invalid(format!(
+                "the program of the circuit uses the name '{name}' already"
+            )));
+        }
         Ok(())
     }
 
@@ -240,11 +245,7 @@ fn get_operand(registers: &[Register], number: usize, kind: &str) -> Result<Oper
 
 /// A name a program can declare: letters, digits and `_`, not starting with a digit.
 fn check_is_name(name: &str) -> Result<()> {
-    let starts_as_name = name.starts_with(|first: char| first.is_alphabetic() || first == '_');
-    let is_all_of_name = name
-        .chars()
-        .all(|part| part.is_alphanumeric() || part == '_');
-    if starts_as_name && is_all_of_name {
+    if syntax::is_name(name) {
         return Ok(());
     }
     Err(get_invalid(format!(

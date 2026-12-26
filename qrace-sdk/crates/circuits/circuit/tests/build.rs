@@ -229,3 +229,37 @@ fn what_cannot_be_added_is_refused_and_leaves_the_circuit_as_it_was() {
     );
     assert_eq!(circuit, before);
 }
+
+#[test]
+fn a_name_the_language_keeps_or_the_program_uses_is_refused() {
+    let text = "const int n = 2; qubit[n] q; float meas = 0.5; gate pair a, b { cx a, b; }";
+    let mut circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+    let before = circuit.clone();
+
+    let refusals = [
+        circuit.add_quantum_register(2, "if").unwrap_err(),
+        circuit.add_classical_register(1, "bit").unwrap_err(),
+        circuit.append("while", &[], &[0]).unwrap_err(),
+        circuit.add_quantum_register(1, "n").unwrap_err(),
+        circuit.add_classical_register(1, "pair").unwrap_err(),
+        circuit.measure_all().unwrap_err(),
+    ];
+
+    let messages: Vec<&str> = refusals
+        .iter()
+        .map(|error| error.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        [
+            "'if' is not a name a program can use",
+            "'bit' is not a name a program can use",
+            "'while' is not a name a program can use",
+            "the program of the circuit uses the name 'n' already",
+            "the program of the circuit uses the name 'pair' already",
+            "the program of the circuit uses the name 'meas' already",
+        ]
+    );
+    assert_eq!(circuit, before);
+    assert!(QuantumCircuit::from_qasm(&circuit.to_qasm()).is_ok());
+}
