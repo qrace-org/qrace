@@ -35,6 +35,8 @@ const I: Complex64 = Complex64::new(0.0, 1.0);
 const TOLERANCE: f64 = 1e-12;
 /// How close to minus half a turn a phase is half a turn.
 const HALF_TURN_CLOSE: f64 = 1e-9;
+/// How far apart two entries may be and still be the same.
+const CLOSE: f64 = 1e-9;
 
 /// A matrix as a phase and three rotations: `e^(i alpha) Rz(beta) Ry(gamma) Rz(delta)`, in
 /// radians.
@@ -56,50 +58,29 @@ pub fn get_phase_gate(lambda: f64) -> Matrix {
     [[ONE, ZERO], [ZERO, Complex64::from_polar(1.0, lambda)]]
 }
 
-/// The built-in `U`, as OpenQASM 3 defines it: `e^(i theta / 2)` times the `u3` of old.
-fn get_u(theta: f64, phi: f64, lambda: f64) -> Matrix {
-    scale(&get_su(theta, phi, lambda), (theta + phi + lambda) / 2.0)
-}
-
-/// `Rz(phi) Ry(theta) Rz(lambda)`.
-fn get_su(theta: f64, phi: f64, lambda: f64) -> Matrix {
-    let (sin, cos) = (theta / 2.0).sin_cos();
-    let get = |magnitude: f64, angle: f64| Complex64::from_polar(magnitude, angle);
-    [
-        [
-            get(cos, -(phi + lambda) / 2.0),
-            -get(sin, -(phi - lambda) / 2.0),
-        ],
-        [
-            get(sin, (phi - lambda) / 2.0),
-            get(cos, (phi + lambda) / 2.0),
-        ],
-    ]
-}
-
 /// A rotation by `theta` about the axis in the equator at `phi` from x, in degrees: the gate
 /// `Rxy` of a schedule.
 pub fn get_rxy(theta: f64, phi: f64) -> Matrix {
     let phi = phi.to_radians();
-    get_su(theta.to_radians(), phi - FRAC_PI_2, FRAC_PI_2 - phi)
+    get_zyz_matrix(theta.to_radians(), phi - FRAC_PI_2, FRAC_PI_2 - phi)
 }
 
 /// A rotation by `theta` about z, in degrees: the gate `Rz` of a schedule.
 pub fn get_rz(theta: f64) -> Matrix {
-    get_su(0.0, theta.to_radians(), 0.0)
+    get_zyz_matrix(0.0, theta.to_radians(), 0.0)
 }
 
 /// The matrix of a gate on one qubit of `stdgates.inc`, or of `U`, with its phase as the
 /// file defines it. `angles` are in radians and as many as the gate takes.
 pub fn get_matrix(name: &str, angles: &[f64]) -> Option<Matrix> {
     let matrix = match (name, angles) {
-        ("U", &[theta, phi, lambda]) => get_u(theta, phi, lambda),
-        ("u3" | "u", &[theta, phi, lambda]) => get_su(theta, phi, lambda),
-        ("u2", &[phi, lambda]) => get_su(FRAC_PI_2, phi, lambda),
+        ("U", &[theta, phi, lambda]) => get_builtin_u(theta, phi, lambda),
+        ("u3" | "u", &[theta, phi, lambda]) => get_zyz_matrix(theta, phi, lambda),
+        ("u2", &[phi, lambda]) => get_zyz_matrix(FRAC_PI_2, phi, lambda),
         ("u1" | "p" | "phase", &[lambda]) => get_phase_gate(lambda),
-        ("rz", &[lambda]) => get_su(0.0, lambda, 0.0),
-        ("rx", &[theta]) => get_su(theta, -FRAC_PI_2, FRAC_PI_2),
-        ("ry", &[theta]) => get_su(theta, 0.0, 0.0),
+        ("rz", &[lambda]) => get_zyz_matrix(0.0, lambda, 0.0),
+        ("rx", &[theta]) => get_zyz_matrix(theta, -FRAC_PI_2, FRAC_PI_2),
+        ("ry", &[theta]) => get_zyz_matrix(theta, 0.0, 0.0),
         ("x", []) => X,
         ("y", []) => [[ZERO, -I], [I, ZERO]],
         ("z", []) => Z,
@@ -121,9 +102,12 @@ pub fn get_matrix(name: &str, angles: &[f64]) -> Option<Matrix> {
 
 /// `lhs` times `rhs`: the gate `rhs`, then the gate `lhs`.
 pub fn multiply(lhs: &Matrix, rhs: &Matrix) -> Matrix {
-    let get =
+    let get_entry =
         |row: usize, column: usize| lhs[row][0] * rhs[0][column] + lhs[row][1] * rhs[1][column];
-    [[get(0, 0), get(0, 1)], [get(1, 0), get(1, 1)]]
+    [
+        [get_entry(0, 0), get_entry(0, 1)],
+        [get_entry(1, 0), get_entry(1, 1)],
+    ]
 }
 
 /// The inverse of a unitary: its conjugate transpose.
@@ -140,52 +124,22 @@ pub fn scale(matrix: &Matrix, angle: f64) -> Matrix {
     matrix.map(|row| row.map(|entry| entry * phase))
 }
 
-/// A unitary as a phase and a rotation by an angle about an axis:
-/// `e^(i alpha) (cos(half) - i sin(half) (x X + y Y + z Z))`, with `half` from 0 to pi.
-fn get_rotation(matrix: &Matrix) -> (f64, f64, [f64; 3]) {
-    let determinant = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0];
-    let alpha = determinant.arg() / 2.0;
-    let special = scale(matrix, -alpha);
-    let axis = [-special[0][1].im, -special[0][1].re, -special[0][0].im];
-    let sin = axis.iter().map(|part| part * part).sum::<f64>().sqrt();
-    let half = sin.atan2(special[0][0].re);
-    let axis = if sin > TOLERANCE {
-        axis.map(|part| part / sin)
-    } else {
-        [0.0, 0.0, 1.0]
-    };
-    (alpha, half, axis)
-}
-
 /// The principal power of a unitary: each of its two phases, taken from -pi to pi, times
 /// `exponent`.
 pub fn get_power(matrix: &Matrix, exponent: f64) -> Matrix {
-    let (alpha, half, axis) = get_rotation(matrix);
-    // A phase of half a turn is pi, whichever side of it rounding left it on.
-    let principal = |angle: f64| {
-        let angle = Complex64::from_polar(1.0, angle).arg();
-        if angle < HALF_TURN_CLOSE - PI {
-            -angle
-        } else {
-            angle
-        }
-    };
-    let (first, second) = (principal(alpha + half), principal(alpha - half));
+    let (alpha, half_angle, axis) = get_axis_rotation(matrix);
+    let first = get_principal_angle(alpha + half_angle);
+    let second = get_principal_angle(alpha - half_angle);
+
     let alpha = exponent * (first + second) / 2.0;
-    let (sin, cos) = (exponent * (first - second) / 2.0).sin_cos();
-    let [x, y, z] = axis.map(|part| part * sin);
-    let rotation = [
-        [Complex64::new(cos, -z), Complex64::new(-y, -x)],
-        [Complex64::new(y, -x), Complex64::new(cos, z)],
-    ];
+    let half_angle = exponent * (first - second) / 2.0;
+    let rotation = get_matrix_about(axis, half_angle);
     scale(&rotation, alpha)
 }
 
 /// The phase and the rotations about z, y and z that a unitary is.
 pub fn get_rotations(matrix: &Matrix) -> Rotations {
-    let determinant = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0];
-    let alpha = determinant.arg() / 2.0;
-    let special = scale(matrix, -alpha);
+    let (alpha, special) = split_phase(matrix);
     let (cos, sin) = (special[1][1].norm(), special[1][0].norm());
     let gamma = 2.0 * sin.atan2(cos);
     // The sum of the two angles about z shows where the cosine is, their difference where
@@ -210,8 +164,75 @@ pub fn get_rotations(matrix: &Matrix) -> Rotations {
 
 /// Whether two matrices are the same, to the precision angles are computed with.
 pub fn is_close(lhs: &Matrix, rhs: &Matrix) -> bool {
-    const CLOSE: f64 = 1e-9;
-    (0..2).all(|row| (0..2).all(|column| (lhs[row][column] - rhs[row][column]).norm() < CLOSE))
+    let mut entries = lhs.iter().flatten().zip(rhs.iter().flatten());
+    entries.all(|(ours, theirs)| (ours - theirs).norm() < CLOSE)
+}
+
+/// The built-in `U`, as OpenQASM 3 defines it: `e^(i theta / 2)` times the `u3` of old.
+fn get_builtin_u(theta: f64, phi: f64, lambda: f64) -> Matrix {
+    let u3 = get_zyz_matrix(theta, phi, lambda);
+    scale(&u3, (theta + phi + lambda) / 2.0)
+}
+
+/// `Rz(phi) Ry(theta) Rz(lambda)`.
+fn get_zyz_matrix(theta: f64, phi: f64, lambda: f64) -> Matrix {
+    let (sin, cos) = (theta / 2.0).sin_cos();
+    [
+        [
+            Complex64::from_polar(cos, -(phi + lambda) / 2.0),
+            -Complex64::from_polar(sin, -(phi - lambda) / 2.0),
+        ],
+        [
+            Complex64::from_polar(sin, (phi - lambda) / 2.0),
+            Complex64::from_polar(cos, (phi + lambda) / 2.0),
+        ],
+    ]
+}
+
+/// A unitary as a phase and a rotation by an angle about an axis, returned as
+/// `(alpha, half_angle, [x, y, z])`:
+/// `e^(i alpha) (cos(half_angle) - i sin(half_angle) (x X + y Y + z Z))`, with `half_angle`
+/// from 0 to pi.
+fn get_axis_rotation(matrix: &Matrix) -> (f64, f64, [f64; 3]) {
+    let (alpha, special) = split_phase(matrix);
+    let axis = [-special[0][1].im, -special[0][1].re, -special[0][0].im];
+    let sin = axis.iter().map(|part| part * part).sum::<f64>().sqrt();
+    let half_angle = sin.atan2(special[0][0].re);
+    let axis = if sin > TOLERANCE {
+        axis.map(|part| part / sin)
+    } else {
+        [0.0, 0.0, 1.0]
+    };
+    (alpha, half_angle, axis)
+}
+
+/// A phase from -pi to pi, where half a turn is pi, whichever side of it rounding left it on.
+fn get_principal_angle(angle: f64) -> f64 {
+    let angle = Complex64::from_polar(1.0, angle).arg();
+    if angle < HALF_TURN_CLOSE - PI {
+        -angle
+    } else {
+        angle
+    }
+}
+
+/// The rotation by twice `half_angle` about an axis of length 1.
+fn get_matrix_about(axis: [f64; 3], half_angle: f64) -> Matrix {
+    let (sin, cos) = half_angle.sin_cos();
+    let [x, y, z] = axis.map(|part| part * sin);
+    [
+        [Complex64::new(cos, -z), Complex64::new(-y, -x)],
+        [Complex64::new(y, -x), Complex64::new(cos, z)],
+    ]
+}
+
+/// A unitary as a phase `alpha` and a matrix of determinant 1, returned as
+/// `(alpha, special)`.
+fn split_phase(matrix: &Matrix) -> (f64, Matrix) {
+    let determinant = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0];
+    let alpha = determinant.arg() / 2.0;
+    let special = scale(matrix, -alpha);
+    (alpha, special)
 }
 
 #[cfg(test)]
@@ -248,7 +269,7 @@ mod tests {
 
     fn get_from_rotations(rotations: Rotations) -> Matrix {
         scale(
-            &get_su(rotations.gamma, rotations.beta, rotations.delta),
+            &get_zyz_matrix(rotations.gamma, rotations.beta, rotations.delta),
             rotations.alpha,
         )
     }

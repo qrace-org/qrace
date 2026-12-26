@@ -39,6 +39,7 @@ pub enum Step {
 }
 
 const ZERO: Complex64 = Complex64::new(0.0, 0.0);
+const ONE: Complex64 = Complex64::new(1.0, 0.0);
 /// A coordinate this close to zero, or to π/4, is it.
 const COORDINATE_TOLERANCE: f64 = 1e-10;
 /// The largest part off the diagonal of a matrix that is taken as diagonal.
@@ -49,14 +50,37 @@ const CLOSE: f64 = 1e-9;
 /// one of them, eigenvalues that differ give sums that differ.
 const WEIGHTS: [f64; 5] = [0.271, 1.732, -0.577, 4.669, -2.503];
 
-fn multiply(lhs: &TwoQubitMatrix, rhs: &TwoQubitMatrix) -> TwoQubitMatrix {
-    std::array::from_fn(|row| {
-        std::array::from_fn(|column| (0..4).map(|k| lhs[row][k] * rhs[k][column]).sum())
-    })
+/// The parts of a matrix: the gates `before`, then `N(a, b, c)` of the `coordinates`, then
+/// the gates `after`, each of the outer two being one gate on each qubit.
+struct CartanParts {
+    before: TwoQubitMatrix,
+    coordinates: [f64; 3],
+    after: TwoQubitMatrix,
 }
 
-fn transpose(matrix: &TwoQubitMatrix) -> TwoQubitMatrix {
-    std::array::from_fn(|row| std::array::from_fn(|column| matrix[column][row]))
+/// The fewest `CNOT`, with gates on one qubit, that do what `matrix` does but for a phase,
+/// the first one first. None if they are not found, which is not expected of any unitary.
+pub fn decompose(matrix: &TwoQubitMatrix) -> Option<Vec<Step>> {
+    // `?` returns None from here if there are no parts.
+    let CartanParts {
+        before,
+        mut coordinates,
+        after,
+    } = get_cartan_parts(matrix)?;
+
+    let mut steps = get_local_steps(&before).to_vec();
+    for (value, pauli) in coordinates.iter_mut().zip(["x", "y", "z"]) {
+        let (reduced, is_pauli_needed) = reduce_coordinate(*value);
+        *value = reduced;
+        if is_pauli_needed {
+            steps.extend([get_local(0, pauli, &[]), get_local(1, pauli, &[])]);
+        }
+    }
+    steps.extend(get_core(coordinates));
+    steps.extend(get_local_steps(&after));
+
+    let is_found = is_same(&get_product(&steps), matrix);
+    is_found.then_some(steps)
 }
 
 /// The inverse of a unitary: its conjugate transpose.
@@ -64,14 +88,367 @@ pub fn get_inverse(matrix: &TwoQubitMatrix) -> TwoQubitMatrix {
     transpose(matrix).map(|row| row.map(|entry| entry.conj()))
 }
 
+/// The Cartan parts of a unitary. None if the matrix is not made diagonal, as one that is no
+/// unitary may not be.
+fn get_cartan_parts(matrix: &TwoQubitMatrix) -> Option<CartanParts> {
+    let basis = get_magic_basis();
+    let back = get_inverse(&basis);
+    let special = remove_phase(matrix);
+    let magic = multiply(&back, &multiply(&special, &basis));
+    let square = multiply(&transpose(&magic), &magic);
+    let (mut vectors, angles) = diagonalise_symmetric(&square)?;
+    // Turns, not reflections.
+    if get_determinant(&vectors).re < 0.0 {
+        vectors.iter_mut().for_each(|row| row[0] = -row[0]);
+    }
+    let halves = halve_angles(angles);
+
+    // `magic` is `left · diag · vectorsᵀ`.
+    let left = get_left_factor(&magic, &vectors, halves);
+    let to_states = |matrix: &TwoQubitMatrix| multiply(&basis, &multiply(matrix, &back));
+    let before = to_states(&transpose(&vectors));
+    let after = to_states(&left);
+
+    // The diagonal of `XX`, `YY` and `ZZ` in the magic basis.
+    let [first, second, third, fourth] = halves;
+    let coordinates = [
+        (first + second - third - fourth) / 4.0,
+        (-first + second - third + fourth) / 4.0,
+        (first - second - third + fourth) / 4.0,
+    ];
+    Some(CartanParts {
+        before,
+        coordinates,
+        after,
+    })
+}
+
+/// The matrix with the phase that gives it a determinant of 1.
+fn remove_phase(matrix: &TwoQubitMatrix) -> TwoQubitMatrix {
+    let phase = Complex64::from_polar(1.0, -get_determinant(matrix).arg() / 4.0);
+    matrix.map(|row| row.map(|entry| entry * phase))
+}
+
+/// The magic basis, one state in each column: `|00⟩ + |11⟩`, `i(|01⟩ + |10⟩)`,
+/// `|01⟩ - |10⟩` and `i(|00⟩ - |11⟩)`, each over √2.
+fn get_magic_basis() -> TwoQubitMatrix {
+    let one = Complex64::new(FRAC_1_SQRT_2, 0.0);
+    let i = Complex64::new(0.0, FRAC_1_SQRT_2);
+    [
+        [one, ZERO, ZERO, i],
+        [ZERO, i, one, ZERO],
+        [ZERO, i, -one, ZERO],
+        [one, ZERO, ZERO, -i],
+    ]
+}
+
+/// A real orthogonal matrix that makes a symmetric unitary diagonal, and the phases of the
+/// diagonal. None if none of the weights finds one.
+fn diagonalise_symmetric(matrix: &TwoQubitMatrix) -> Option<(TwoQubitMatrix, [f64; 4])> {
+    for weight in WEIGHTS {
+        let vectors = get_eigenvectors(matrix, weight);
+        let diagonal = multiply(&transpose(&vectors), &multiply(matrix, &vectors));
+        if is_diagonal(&diagonal) {
+            let angles = std::array::from_fn(|k| diagonal[k][k].arg());
+            return Some((vectors, angles));
+        }
+    }
+    None
+}
+
+/// The real eigenvectors, one in each column, of the real part of a matrix plus `weight`
+/// times its imaginary part. The two parts of a symmetric unitary share them.
+fn get_eigenvectors(matrix: &TwoQubitMatrix, weight: f64) -> TwoQubitMatrix {
+    let mut sum: Vec<Vec<Complex64>> = matrix
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|entry| Complex64::from(entry.re + weight * entry.im))
+                .collect()
+        })
+        .collect();
+    let found = make_diagonal(&mut sum);
+    std::array::from_fn(|row| std::array::from_fn(|column| Complex64::from(found[row][column].re)))
+}
+
+/// Whether nothing but the diagonal of a matrix is more than [`DIAGONAL_TOLERANCE`].
+fn is_diagonal(matrix: &TwoQubitMatrix) -> bool {
+    for (row, entries) in matrix.iter().enumerate() {
+        for (column, entry) in entries.iter().enumerate() {
+            let is_off_diagonal = row != column;
+            let is_negligible = entry.norm() < DIAGONAL_TOLERANCE;
+            if is_off_diagonal && !is_negligible {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Half of each angle, chosen so that the halves add up to whole turns, as a determinant of 1
+/// needs.
+fn halve_angles(angles: [f64; 4]) -> [f64; 4] {
+    let mut halves = angles.map(|angle| angle / 2.0);
+    let half_turns = (halves.iter().sum::<f64>() / PI).round();
+    if half_turns.rem_euclid(2.0) > 0.5 {
+        halves[0] += PI;
+    }
+    halves
+}
+
+/// `magic · vectors`, with each column turned back by its half angle.
+fn get_left_factor(
+    magic: &TwoQubitMatrix,
+    vectors: &TwoQubitMatrix,
+    halves: [f64; 4],
+) -> TwoQubitMatrix {
+    let mut left = multiply(magic, vectors);
+    for row in &mut left {
+        for (entry, half) in row.iter_mut().zip(halves) {
+            *entry *= Complex64::from_polar(1.0, -half);
+        }
+    }
+    left
+}
+
+/// The gates on one qubit that a matrix that is one of each is, but for a phase.
+fn get_local_steps(matrix: &TwoQubitMatrix) -> [Step; 2] {
+    let (first, second) = split_into_factors(matrix);
+    [
+        Step::Local {
+            qubit: 0,
+            matrix: first,
+        },
+        Step::Local {
+            qubit: 1,
+            matrix: second,
+        },
+    ]
+}
+
+/// The gates on the first and the second qubit that a matrix that is one of each is, but for a
+/// phase that the second one takes.
+fn split_into_factors(matrix: &TwoQubitMatrix) -> (Matrix, Matrix) {
+    // Each block is the first gate times one entry of the second; the largest one carries the
+    // least rounding.
+    let largest = find_largest_block(matrix);
+    let determinant = largest[0][0] * largest[1][1] - largest[0][1] * largest[1][0];
+    let root = determinant.sqrt();
+    let first: Matrix = largest.map(|row| row.map(|entry| entry / root));
+    let second = std::array::from_fn(|row| {
+        std::array::from_fn(|column| {
+            let block = get_block(matrix, row, column);
+            get_overlap(&first, &block) / 2.0
+        })
+    });
+    (first, second)
+}
+
+/// The 2 by 2 block of a matrix that is at `row` and `column` of the second qubit.
+fn get_block(matrix: &TwoQubitMatrix, row: usize, column: usize) -> Matrix {
+    std::array::from_fn(|r| std::array::from_fn(|c| matrix[2 * row + r][2 * column + c]))
+}
+
+/// The block with the largest sum of squares; the first of equal ones.
+fn find_largest_block(matrix: &TwoQubitMatrix) -> Matrix {
+    let get_size = |block: &Matrix| -> f64 { block.iter().flatten().map(|e| e.norm_sqr()).sum() };
+    let mut largest = get_block(matrix, 0, 0);
+    for (row, column) in [(0, 1), (1, 0), (1, 1)] {
+        let block = get_block(matrix, row, column);
+        if get_size(&block) > get_size(&largest) {
+            largest = block;
+        }
+    }
+    largest
+}
+
+/// The trace of the inverse of `lhs` times `rhs`.
+fn get_overlap(lhs: &Matrix, rhs: &Matrix) -> Complex64 {
+    let mut trace = ZERO;
+    for row in 0..2 {
+        for column in 0..2 {
+            trace += lhs[row][column].conj() * rhs[row][column];
+        }
+    }
+    trace
+}
+
+/// A coordinate moved to within π/4 of zero by quarter turns, and whether the move was by an
+/// odd number of them. `exp(i π/2 XX)` is `X` on both qubits, but for a phase, and so for `Y`
+/// and `Z`: an odd move is made up for by that pair of gates.
+fn reduce_coordinate(value: f64) -> (f64, bool) {
+    let mut shifts = (value / FRAC_PI_2).round();
+    let mut reduced = value - shifts * FRAC_PI_2;
+    // -π/4 is π/4.
+    if reduced < COORDINATE_TOLERANCE - FRAC_PI_4 {
+        reduced += FRAC_PI_2;
+        shifts -= 1.0;
+    }
+    let is_odd = shifts.rem_euclid(2.0) > 0.5;
+    (reduced, is_odd)
+}
+
+/// `N(a, b, c)` as `CNOT` and gates on one qubit, for coordinates within π/4 of zero.
+fn get_core(coordinates: [f64; 3]) -> Vec<Step> {
+    let is_zero = coordinates.map(|value| value.abs() < COORDINATE_TOLERANCE);
+    let nonzero_count = is_zero.iter().filter(|is_zero| !**is_zero).count();
+    if nonzero_count == 0 {
+        return Vec::new();
+    }
+    let quarter_axis = coordinates
+        .iter()
+        .position(|value| (value - FRAC_PI_4).abs() < COORDINATE_TOLERANCE);
+    if let (1, Some(axis)) = (nonzero_count, quarter_axis) {
+        return get_one_cnot_core(axis);
+    }
+    let [a, b, c] = coordinates;
+    match is_zero {
+        [_, true, _] => get_two_cnot_core(a, c),
+        [true, ..] => change_basis("s", &[], get_two_cnot_core(b, c)),
+        [_, _, true] => change_basis("rx", &[FRAC_PI_2], get_two_cnot_core(a, b)),
+        _ => get_three_cnot_core(a, b, c),
+    }
+}
+
+/// `exp(i π/4 PP)` for the Pauli `P` of an axis: 0 for `X`, 1 for `Y`, 2 for `Z`.
+fn get_one_cnot_core(axis: usize) -> Vec<Step> {
+    // `exp(i π/4 XX)`.
+    let steps = vec![
+        get_local(0, "h", &[]),
+        get_cnot(0),
+        get_local(0, "rz", &[-FRAC_PI_2]),
+        get_local(1, "rx", &[-FRAC_PI_2]),
+        get_local(0, "h", &[]),
+    ];
+    match axis {
+        0 => steps,
+        1 => change_basis("s", &[], steps),
+        _ => change_basis("h", &[], steps),
+    }
+}
+
+/// `N(a, 0, c)`: between two `CNOT`, a turn of the first qubit about x is one of `XX`, and a
+/// turn of the second about z is one of `ZZ`.
+fn get_two_cnot_core(a: f64, c: f64) -> Vec<Step> {
+    vec![
+        get_cnot(0),
+        get_local(0, "rx", &[-2.0 * a]),
+        get_local(1, "rz", &[-2.0 * c]),
+        get_cnot(0),
+    ]
+}
+
+/// `N(a, b, c)` for any coordinates.
+fn get_three_cnot_core(a: f64, b: f64, c: f64) -> Vec<Step> {
+    vec![
+        get_local(1, "rz", &[-FRAC_PI_2]),
+        get_cnot(1),
+        get_local(0, "rz", &[FRAC_PI_2 - 2.0 * c]),
+        get_local(1, "ry", &[2.0 * a - FRAC_PI_2]),
+        get_cnot(0),
+        get_local(1, "ry", &[FRAC_PI_2 - 2.0 * b]),
+        get_cnot(1),
+        get_local(0, "rz", &[FRAC_PI_2]),
+    ]
+}
+
+/// The steps with the same gate on both qubits before, and its inverse after, which puts one
+/// coordinate in the place of another.
+fn change_basis(name: &str, angles: &[f64], steps: Vec<Step>) -> Vec<Step> {
+    let matrix = get_gate(name, angles);
+    let inverse = one_qubit::get_inverse(&matrix);
+    let get_on_both = |matrix: Matrix| [0, 1].map(|qubit| Step::Local { qubit, matrix });
+    let mut all = get_on_both(matrix).to_vec();
+    all.extend(steps);
+    all.extend(get_on_both(inverse));
+    all
+}
+
+/// The gate of a name, on one qubit.
+fn get_local(qubit: usize, name: &str, angles: &[f64]) -> Step {
+    let matrix = get_gate(name, angles);
+    Step::Local { qubit, matrix }
+}
+
+/// The matrix of a gate that this module names.
+fn get_gate(name: &str, angles: &[f64]) -> Matrix {
+    // A name that is not of a gate does not get here.
+    one_qubit::get_matrix(name, angles).unwrap_or(one_qubit::X)
+}
+
+/// A `CNOT` from `control` to the other qubit.
+fn get_cnot(control: usize) -> Step {
+    Step::Cnot {
+        control,
+        target: 1 - control,
+    }
+}
+
+/// What gates do, one after the other.
+fn get_product(steps: &[Step]) -> TwoQubitMatrix {
+    let mut product: TwoQubitMatrix = std::array::from_fn(|row| {
+        std::array::from_fn(|column| if row == column { ONE } else { ZERO })
+    });
+    for step in steps {
+        let gate = get_step_matrix(step);
+        product = multiply(&gate, &product);
+    }
+    product
+}
+
+/// What one gate does to the two qubits.
+fn get_step_matrix(step: &Step) -> TwoQubitMatrix {
+    std::array::from_fn(|row| {
+        std::array::from_fn(|column| match *step {
+            Step::Local { qubit, matrix } => {
+                // The other qubit is left as it is.
+                let other = 1 - qubit;
+                if row >> other & 1 == column >> other & 1 {
+                    matrix[row >> qubit & 1][column >> qubit & 1]
+                } else {
+                    ZERO
+                }
+            }
+            Step::Cnot { control, target } => {
+                let flipped = column ^ ((column >> control & 1) << target);
+                if row == flipped { ONE } else { ZERO }
+            }
+        })
+    })
+}
+
+/// Whether two matrices are the same but for a phase.
+fn is_same(lhs: &TwoQubitMatrix, rhs: &TwoQubitMatrix) -> bool {
+    let overlap: Complex64 = lhs
+        .iter()
+        .flatten()
+        .zip(rhs.iter().flatten())
+        .map(|(ours, theirs)| ours * theirs.conj())
+        .sum();
+    let phase = overlap / overlap.norm();
+    let mut entries = lhs.iter().flatten().zip(rhs.iter().flatten());
+    entries.all(|(ours, theirs)| (ours - theirs * phase).norm() < CLOSE)
+}
+
+/// `lhs` times `rhs`.
+fn multiply(lhs: &TwoQubitMatrix, rhs: &TwoQubitMatrix) -> TwoQubitMatrix {
+    std::array::from_fn(|row| {
+        std::array::from_fn(|column| (0..4).map(|k| lhs[row][k] * rhs[k][column]).sum())
+    })
+}
+
+/// The matrix with its rows as columns.
+fn transpose(matrix: &TwoQubitMatrix) -> TwoQubitMatrix {
+    std::array::from_fn(|row| std::array::from_fn(|column| matrix[column][row]))
+}
+
+/// The determinant, by Gaussian elimination.
 fn get_determinant(matrix: &TwoQubitMatrix) -> Complex64 {
+    // An array is copied when assigned: the caller's matrix stays as it is.
     let mut rows = *matrix;
-    let mut determinant = Complex64::new(1.0, 0.0);
+    let mut determinant = ONE;
     for column in 0..4 {
-        let size = |row: &usize| rows[*row][column].norm();
-        let pivot = (column..4)
-            .max_by(|a, b| size(a).total_cmp(&size(b)))
-            .unwrap_or(column);
+        let pivot = find_pivot(&rows, column);
         if pivot != column {
             rows.swap(pivot, column);
             determinant = -determinant;
@@ -91,251 +468,17 @@ fn get_determinant(matrix: &TwoQubitMatrix) -> Complex64 {
     determinant
 }
 
-/// The magic basis, one state in each column: `|00⟩ + |11⟩`, `i(|01⟩ + |10⟩)`,
-/// `|01⟩ - |10⟩` and `i(|00⟩ - |11⟩)`, each over √2.
-fn get_magic_basis() -> TwoQubitMatrix {
-    let one = Complex64::new(FRAC_1_SQRT_2, 0.0);
-    let i = Complex64::new(0.0, FRAC_1_SQRT_2);
-    [
-        [one, ZERO, ZERO, i],
-        [ZERO, i, one, ZERO],
-        [ZERO, i, -one, ZERO],
-        [one, ZERO, ZERO, -i],
-    ]
-}
-
-/// A real orthogonal matrix that makes a symmetric unitary diagonal, and the phases of the
-/// diagonal. The real and imaginary parts of such a matrix have the same real eigenvectors.
-fn diagonalise_symmetric(matrix: &TwoQubitMatrix) -> Option<(TwoQubitMatrix, [f64; 4])> {
-    WEIGHTS.iter().find_map(|weight| {
-        let mut sum: Vec<Vec<Complex64>> = matrix
-            .iter()
-            .map(|row| {
-                row.iter()
-                    .map(|entry| Complex64::from(entry.re + weight * entry.im))
-                    .collect()
-            })
-            .collect();
-        let found = make_diagonal(&mut sum);
-        let vectors: TwoQubitMatrix = std::array::from_fn(|row| {
-            std::array::from_fn(|column| Complex64::from(found[row][column].re))
-        });
-        let diagonal = multiply(&transpose(&vectors), &multiply(matrix, &vectors));
-        let is_diagonal = (0..4).all(|row| {
-            (0..4).all(|column| row == column || diagonal[row][column].norm() < DIAGONAL_TOLERANCE)
-        });
-        is_diagonal.then(|| (vectors, std::array::from_fn(|k| diagonal[k][k].arg())))
-    })
-}
-
-/// The gates on the first and the second qubit that a matrix that is one of each is, but for a
-/// phase that the second one takes.
-fn split(matrix: &TwoQubitMatrix) -> (Matrix, Matrix) {
-    let get_block = |row: usize, column: usize| -> Matrix {
-        std::array::from_fn(|r| std::array::from_fn(|c| matrix[2 * row + r][2 * column + c]))
-    };
-    let get_size = |block: &Matrix| -> f64 { block.iter().flatten().map(|e| e.norm_sqr()).sum() };
-    let mut largest = get_block(0, 0);
-    for (row, column) in [(0, 1), (1, 0), (1, 1)] {
-        let block = get_block(row, column);
-        if get_size(&block) > get_size(&largest) {
-            largest = block;
+/// The row, from `column` down, whose entry in `column` is largest; the last of equal ones.
+fn find_pivot(rows: &TwoQubitMatrix, column: usize) -> usize {
+    let mut pivot = column;
+    for row in column + 1..4 {
+        let size = rows[row][column].norm();
+        let largest = rows[pivot][column].norm();
+        if size.total_cmp(&largest).is_ge() {
+            pivot = row;
         }
     }
-    let determinant = largest[0][0] * largest[1][1] - largest[0][1] * largest[1][0];
-    let root = determinant.sqrt();
-    let first: Matrix = largest.map(|row| row.map(|entry| entry / root));
-    let second = std::array::from_fn(|row| {
-        std::array::from_fn(|column| {
-            let block = get_block(row, column);
-            let trace: Complex64 = (0..2)
-                .flat_map(|r| (0..2).map(move |c| (r, c)))
-                .map(|(r, c)| first[r][c].conj() * block[r][c])
-                .sum();
-            trace / 2.0
-        })
-    });
-    (first, second)
-}
-
-fn get_local(qubit: usize, name: &str, angles: &[f64]) -> Step {
-    // A name that is not of a gate does not get here.
-    let matrix = one_qubit::get_matrix(name, angles).unwrap_or(one_qubit::X);
-    Step::Local { qubit, matrix }
-}
-
-fn get_cnot(control: usize) -> Step {
-    Step::Cnot {
-        control,
-        target: 1 - control,
-    }
-}
-
-/// `N(a, b, c)` as `CNOT` and gates on one qubit, for coordinates within π/4 of zero.
-fn get_core(coordinates: [f64; 3]) -> Vec<Step> {
-    let [a, b, c] = coordinates;
-    let is_zero = coordinates.map(|value| value.abs() < COORDINATE_TOLERANCE);
-    let count = is_zero.iter().filter(|is_zero| !**is_zero).count();
-    // The same gate on both qubits before, and its inverse after, puts one coordinate in the
-    // place of another.
-    let in_basis = |name: &str, angles: &[f64], steps: Vec<Step>| {
-        let matrix = one_qubit::get_matrix(name, angles).unwrap_or(one_qubit::X);
-        let inverse = one_qubit::get_inverse(&matrix);
-        let both = |matrix: Matrix| [0, 1].map(|qubit| Step::Local { qubit, matrix });
-        let mut all = both(matrix).to_vec();
-        all.extend(steps);
-        all.extend(both(inverse));
-        all
-    };
-    if count == 0 {
-        return Vec::new();
-    }
-    let single = coordinates
-        .iter()
-        .position(|value| (value - FRAC_PI_4).abs() < COORDINATE_TOLERANCE);
-    if let (1, Some(axis)) = (count, single) {
-        // `exp(i π/4 XX)`.
-        let steps = vec![
-            get_local(0, "h", &[]),
-            get_cnot(0),
-            get_local(0, "rz", &[-FRAC_PI_2]),
-            get_local(1, "rx", &[-FRAC_PI_2]),
-            get_local(0, "h", &[]),
-        ];
-        return match axis {
-            0 => steps,
-            1 => in_basis("s", &[], steps),
-            _ => in_basis("h", &[], steps),
-        };
-    }
-    // Between two `CNOT`, a turn of the first qubit about x is one of `XX`, and a turn of the
-    // second about z is one of `ZZ`.
-    let pair = |a: f64, c: f64| {
-        vec![
-            get_cnot(0),
-            get_local(0, "rx", &[-2.0 * a]),
-            get_local(1, "rz", &[-2.0 * c]),
-            get_cnot(0),
-        ]
-    };
-    match is_zero {
-        [_, true, _] => pair(a, c),
-        [true, ..] => in_basis("s", &[], pair(b, c)),
-        [_, _, true] => in_basis("rx", &[FRAC_PI_2], pair(a, b)),
-        _ => vec![
-            get_local(1, "rz", &[-FRAC_PI_2]),
-            get_cnot(1),
-            get_local(0, "rz", &[FRAC_PI_2 - 2.0 * c]),
-            get_local(1, "ry", &[2.0 * a - FRAC_PI_2]),
-            get_cnot(0),
-            get_local(1, "ry", &[FRAC_PI_2 - 2.0 * b]),
-            get_cnot(1),
-            get_local(0, "rz", &[FRAC_PI_2]),
-        ],
-    }
-}
-
-/// What gates do, one after the other.
-fn get_product(steps: &[Step]) -> TwoQubitMatrix {
-    let identity: TwoQubitMatrix = std::array::from_fn(|row| {
-        std::array::from_fn(|column| Complex64::from(f64::from(u8::from(row == column))))
-    });
-    steps.iter().fold(identity, |product, step| {
-        let gate = std::array::from_fn(|row| {
-            std::array::from_fn(|column| match *step {
-                Step::Local { qubit, matrix } => {
-                    let other = 1 - qubit;
-                    if row >> other & 1 == column >> other & 1 {
-                        matrix[row >> qubit & 1][column >> qubit & 1]
-                    } else {
-                        ZERO
-                    }
-                }
-                Step::Cnot { control, target } => {
-                    let flipped = column ^ ((column >> control & 1) << target);
-                    Complex64::from(f64::from(u8::from(row == flipped)))
-                }
-            })
-        });
-        multiply(&gate, &product)
-    })
-}
-
-/// Whether two matrices are the same but for a phase.
-fn is_same(lhs: &TwoQubitMatrix, rhs: &TwoQubitMatrix) -> bool {
-    let overlap: Complex64 = lhs
-        .iter()
-        .flatten()
-        .zip(rhs.iter().flatten())
-        .map(|(ours, theirs)| ours * theirs.conj())
-        .sum();
-    let phase = overlap / overlap.norm();
-    let mut entries = lhs.iter().flatten().zip(rhs.iter().flatten());
-    entries.all(|(ours, theirs)| (ours - theirs * phase).norm() < CLOSE)
-}
-
-/// The fewest `CNOT`, with gates on one qubit, that do what `matrix` does but for a phase,
-/// the first one first. None if they are not found, which is not expected of any unitary.
-pub fn decompose(matrix: &TwoQubitMatrix) -> Option<Vec<Step>> {
-    let basis = get_magic_basis();
-    let back = get_inverse(&basis);
-    // With a determinant of 1.
-    let phase = Complex64::from_polar(1.0, -get_determinant(matrix).arg() / 4.0);
-    let special = matrix.map(|row| row.map(|entry| entry * phase));
-    let magic = multiply(&back, &multiply(&special, &basis));
-    let (mut vectors, angles) = diagonalise_symmetric(&multiply(&transpose(&magic), &magic))?;
-    // Turns, not reflections.
-    if get_determinant(&vectors).re < 0.0 {
-        vectors.iter_mut().for_each(|row| row[0] = -row[0]);
-    }
-    let mut halves = angles.map(|angle| angle / 2.0);
-    let turns = (halves.iter().sum::<f64>() / PI).round();
-    if turns.rem_euclid(2.0) > 0.5 {
-        halves[0] += PI;
-    }
-
-    // `magic` is `left · diag · vectorsᵀ`.
-    let mut left = multiply(&magic, &vectors);
-    for row in &mut left {
-        for (entry, half) in row.iter_mut().zip(halves) {
-            *entry *= Complex64::from_polar(1.0, -half);
-        }
-    }
-    let to_states = |matrix: &TwoQubitMatrix| multiply(&basis, &multiply(matrix, &back));
-    let (before, after) = (to_states(&transpose(&vectors)), to_states(&left));
-
-    // The diagonal of `XX`, `YY` and `ZZ` in the magic basis.
-    let [first, second, third, fourth] = halves;
-    let mut coordinates = [
-        (first + second - third - fourth) / 4.0,
-        (-first + second - third + fourth) / 4.0,
-        (first - second - third + fourth) / 4.0,
-    ];
-    let locals = |matrix: &TwoQubitMatrix| {
-        let (a, b) = split(matrix);
-        [a, b]
-            .into_iter()
-            .enumerate()
-            .map(|(qubit, matrix)| Step::Local { qubit, matrix })
-            .collect::<Vec<Step>>()
-    };
-    let mut steps = locals(&before);
-    for (value, name) in coordinates.iter_mut().zip(["x", "y", "z"]) {
-        let mut shifts = (*value / FRAC_PI_2).round();
-        *value -= shifts * FRAC_PI_2;
-        // -π/4 is π/4.
-        if *value < COORDINATE_TOLERANCE - FRAC_PI_4 {
-            *value += FRAC_PI_2;
-            shifts -= 1.0;
-        }
-        // `exp(i π/2 XX)` is `X` on both qubits, but for a phase; so for `Y` and `Z`.
-        if shifts.rem_euclid(2.0) > 0.5 {
-            steps.extend([get_local(0, name, &[]), get_local(1, name, &[])]);
-        }
-    }
-    steps.extend(get_core(coordinates));
-    steps.extend(locals(&after));
-    is_same(&get_product(&steps), matrix).then_some(steps)
+    pivot
 }
 
 #[cfg(test)]
