@@ -67,6 +67,8 @@ program.
 - **The gates of `qelib1.inc` that `stdgates.inc` lacks** are defined in the program: `u0`, `u`, `sxdg`,
   `cu1`, `cu3`, `csx`, `rxx`, `rzz`, `rccx`, `rc3x`, `c3x`, `c3sqrtx` and `c4x`. One the program defines
   itself is left to it.
+- **A register named as one of those gates is refused**, as `qreg u[2];` is: the program then has a gate of
+  the name.
 - **A gate may differ by a phase of the whole state**, which no measurement sees: the `U` and the `rz` of the
   two languages are not the same matrices.
 - **An `opaque` gate is refused** as `Unsupported`: nothing says what it does.

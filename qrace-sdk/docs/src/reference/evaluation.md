@@ -131,8 +131,8 @@ qubit was, `reset` and `delay`. A barrier and a bit the program sets are not tol
 A program is `InvalidInput` for what the language does not allow, such as a gate on one qubit twice, and
 `Unsupported` for what is not evaluated yet. Both say the line and the column.
 
-A gate, a subroutine and what is declared outside every block share their names: one of them named as
-another is refused.
+A gate the program defines, a subroutine and what is declared outside every block share their names: one of
+them named as another is refused. The gates of `stdgates.inc` are not among them: a variable may be named `x`.
 
 Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 
