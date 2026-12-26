@@ -15,8 +15,8 @@
 //! long. And `index.d.ts`, which says the same to TypeScript.
 
 use super::Context;
-use super::types::get_script_type;
-use super::types::{get_parameter_name, get_script_member_type, get_script_name};
+use super::types::get_script_name;
+use super::types::{get_parameter_name, get_script_field, get_script_member_type};
 use crate::abi::{Abi, Function, Parameter, Pass, Returns, Struct, ValueType, is_called_by_users};
 use crate::languages::code::Code;
 use crate::languages::names::{get_constant_words, get_function_words, get_variant_words};
@@ -232,15 +232,8 @@ fn write_interface(code: &mut Code, item: &Struct) {
             continue;
         }
         write_docs(code, &field.docs);
-        let name = get_script_name(&field.name);
-        let is_text = matches!(field.value, ValueType::Text | ValueType::OwnedText);
-        let is_left_out = field.pass == Pass::Optional || (field.pass == Pass::Value && is_text);
-        if is_left_out {
-            code.line(&format!("{name}?: {};", get_script_type(&field.value)));
-        } else {
-            let script_type = get_script_member_type(&field.value, &field.pass);
-            code.line(&format!("{name}: {script_type};"));
-        }
+        let declared = get_script_field(&field.name, &field.value, &field.pass);
+        code.line(&format!("{declared};"));
     }
     code.close("}");
 }
@@ -260,10 +253,7 @@ fn write_declaration(code: &mut Code, abi: &Abi, function: &Function) {
         (_, [only]) => get_script_member_type(&only.value, &only.pass),
         (_, several) => {
             let fields: Vec<String> = (several.iter())
-                .map(|result| {
-                    let script_type = get_script_member_type(&result.value, &result.pass);
-                    format!("{}: {script_type}", get_script_name(&result.name))
-                })
+                .map(|result| get_script_field(&result.name, &result.value, &result.pass))
                 .collect();
             format!("{{ {} }}", fields.join("; "))
         }

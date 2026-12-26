@@ -232,6 +232,18 @@ pub fn get_script_member_type(value: &ValueType, pass: &Pass) -> String {
     }
 }
 
+/// A field of an object, in TypeScript. A text, or a value that may be left out, is a field
+/// that may be left out: the addon does not take null for one, and gives none.
+pub fn get_script_field(name: &str, value: &ValueType, pass: &Pass) -> String {
+    let script_name = get_script_name(name);
+    let is_text = matches!(value, ValueType::Text | ValueType::OwnedText);
+    let is_one = matches!(pass, Pass::Value | Pass::Out);
+    if *pass == Pass::Optional || (is_one && is_text) {
+        return format!("{script_name}?: {}", get_script_type(value));
+    }
+    format!("{script_name}: {}", get_script_member_type(value, pass))
+}
+
 /// The name of a parameter or of a field of an object: `relTime` for `rel_time`.
 pub fn get_script_name(name: &str) -> String {
     to_camel_case(&split_words(name))

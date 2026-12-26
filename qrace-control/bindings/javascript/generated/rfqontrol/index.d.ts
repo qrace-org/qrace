@@ -888,7 +888,7 @@ export declare function compiledInstructionsGetCluster(compiled: RfqCompiledInst
  * `*name` what is set, `lo0.frequency`, in hertz, or `lo0.power`, and to `*value` what to set it
  * to. The string is valid until the instructions are freed.
  */
-export declare function compiledInstructionsGetGeneric(compiled: RfqCompiledInstructions | null, index: number): { name: string | null; value: number };
+export declare function compiledInstructionsGetGeneric(compiled: RfqCompiledInstructions | null, index: number): { name?: string; value: number };
 
 /**
  * Writes to `*count` how many settings there are of the local oscillators outside the clusters.
