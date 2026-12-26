@@ -32,7 +32,6 @@ prototypes grow into is in [the design](./design.md).
 - A range that ends below its start, as `q[0:-1]`, checked against the language: it now names nothing.
 - What a noisy circuit is expected to measure of an X or a Y, by turning its qubits before they are measured.
 - Noise that differs from qubit to qubit and from gate to gate, and an error on both qubits of a gate at once.
-- The simulator compared with Qiskit Aer on fixtures, which Python writes.
 - The rest of Qiskit's methods of a `Statevector`: a state from a label, `evolve`, `sample_counts` and
   `measure`.
 - An OpenQASM 2 program that includes files of its own, each converted as the program is.

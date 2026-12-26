@@ -97,6 +97,9 @@ let options = SimulationOptions { noise, ..SimulationOptions::default() };
 `depolarizing` is not Qiskit Aer's number of that name. Aer's error leaves the qubit as it was a quarter of
 the times it strikes, so the same noise is three quarters of Aer's number here.
 
+The tests hold the simulator to what Qiskit works out, for each of its standard gates, for random circuits of them, and
+for each kind of noise.
+
 ## How shots are run
 
 With noise, every shot is played from its start. Without it:

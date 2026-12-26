@@ -64,6 +64,14 @@ dotnet test tests
 scripts/test-package.sh   # the example, run from the package installed in a new project
 ```
 
+The simulator is compared with Qiskit on the fixtures in `crates/simulation/simulator/tests/fixtures`: circuits that
+Qiskit wrote as OpenQASM 3, with the state it works out for each, or how likely each result is on noisy qubits. After
+changing which circuits they are, rewrite them, which needs Python:
+
+```shell
+uv run --python 3.13 --with qiskit==2.6.1 tests/reference/qiskit_fixtures.py
+```
+
 ### Layout
 
 The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off

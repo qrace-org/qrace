@@ -13,5 +13,8 @@ rfqontrol-error.workspace = true
 rfqontrol-gates.workspace = true
 rfqontrol-qasm.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

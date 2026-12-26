@@ -106,6 +106,7 @@ dependencies = [
  "rfqontrol-error",
  "rfqontrol-gates",
  "rfqontrol-qasm",
+ "serde_json",
 ]
 
 [[package]]
