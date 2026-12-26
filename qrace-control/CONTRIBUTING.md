@@ -52,6 +52,7 @@ tools/toolchains/image.sh run toolchain-versions
 tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
 tools/toolchains/image.sh run dotnet run --project bindings/csharp/tests
 tools/toolchains/image.sh run bindings/java/tests/run.sh
+tools/toolchains/image.sh run bindings/javascript/tests/run.sh
 ```
 
 A command runs as you, with the repository mounted. Cargo builds into `target/toolchains` there, apart from
@@ -245,7 +246,8 @@ detail below it.
    an error. Errors are the one error type in `error.rs`.
 8. **One home per kind of thing.** Each crate knows only what the design says it knows: the parser nothing of
    instruments, the schedule nothing of any one instrument, an instrument's transport nothing of schedules.
-   `unsafe` appears in `rfqontrol-ffi` and `rfqontrol-twin-ffi` only. Shared test helpers live in `tests/utils/`.
+   `unsafe` appears in `rfqontrol-ffi` and `rfqontrol-twin-ffi` only, and in the addons for JavaScript that
+   are generated from them. Shared test helpers live in `tests/utils/`.
 9. **Names are qblox-scheduler's** wherever it has one: operations, ports, clocks, acquisition protocols and
    configuration keys. Invent a name only for what it lacks.
 10. **Protocol and physics constants are named once**, at the top of the module that owns them.

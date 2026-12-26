@@ -1,0 +1,1715 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Generated from the abi.json of rfqontrol by rfqontrol-bindgen. Do not edit.
+
+/** The version of the library this was generated from. */
+export declare const version: string;
+
+/**
+ * The most modules an SPI rack holds: they are at the addresses 1 to 15.
+ */
+export declare const SPI_MAX_MODULES: 15;
+
+/** A call the library refused or failed. */
+export declare class RfqError extends Error {
+  /** What kind of failure it is. */
+  readonly kind: RfqStatus;
+  /** The line of the program's text the failure is at, from 1, or 0 if it is at none. */
+  readonly line: number;
+  /** The column of that line, from 1, or 0. */
+  readonly column: number;
+  /** What a program was refused for, as JSON text, or null. */
+  readonly detail: string | null;
+}
+
+/**
+ * Something the library keeps. It is freed when it is closed, or when nothing holds it
+ * any more; closing it twice is safe, and one that is closed cannot be passed on.
+ */
+export declare class RfqHandle {
+  protected constructor(native: never);
+  readonly isClosed: boolean;
+  /** Frees it now, or when the calls that are using it have returned. */
+  close(): void;
+  [Symbol.dispose](): void;
+}
+
+/**
+ * How an acquisition was made.
+ */
+export declare const RfqAcquisitionProtocol: {
+  readonly SSB_INTEGRATION_COMPLEX: 0;
+  readonly NUMERICAL_SEPARATED_WEIGHTED_INTEGRATION: 1;
+  readonly THRESHOLDED_IQ_INTEGRATION: 2;
+  readonly TRACE: 3;
+  readonly TRIGGER_COUNT: 4;
+  readonly THRESHOLDED_TRIGGER_COUNT: 5;
+  readonly TIMETAG: 6;
+  readonly TIMETAG_TRACE: 7;
+};
+export type RfqAcquisitionProtocol = (typeof RfqAcquisitionProtocol)[keyof typeof RfqAcquisitionProtocol];
+
+/**
+ * What repeating the schedule did to an acquisition.
+ */
+export declare const RfqBinMode: {
+  readonly AVERAGE: 0;
+  readonly APPEND: 1;
+  readonly DISTRIBUTION: 2;
+};
+export type RfqBinMode = (typeof RfqBinMode)[keyof typeof RfqBinMode];
+
+/**
+ * How the text of a document is written. Defined alike in `rfqontrol_twin.h`.
+ */
+export declare const RfqFormat: {
+  readonly JSON: 0;
+  readonly YAML: 1;
+  readonly TOML: 2;
+};
+export type RfqFormat = (typeof RfqFormat)[keyof typeof RfqFormat];
+
+/**
+ * A gate that is no more than its qubits, for `rfq_operation_gate`.
+ */
+export declare const RfqGate: {
+  /**
+   * On one qubit, as each up to `RFQ_GATE_T_DAGGER`.
+   */
+  readonly X: 1;
+  readonly Y: 2;
+  readonly X90: 3;
+  readonly Y90: 4;
+  readonly Z: 5;
+  readonly Z90: 6;
+  readonly S: 7;
+  readonly S_DAGGER: 8;
+  readonly T: 9;
+  readonly T_DAGGER: 10;
+  /**
+   * On one qubit or more, as `RFQ_GATE_RESET`.
+   */
+  readonly H: 11;
+  /**
+   * Waits for the qubits to relax.
+   */
+  readonly RESET: 12;
+  /**
+   * On a control and a target qubit, in that order, as `RFQ_GATE_CNOT`.
+   */
+  readonly CZ: 13;
+  readonly CNOT: 14;
+};
+export type RfqGate = (typeof RfqGate)[keyof typeof RfqGate];
+
+/**
+ * How a numerical pulse's samples become samples on the instrument's time grid. 0 is
+ * `RFQ_INTERPOLATION_LINEAR`.
+ */
+export declare const RfqInterpolation: {
+  readonly LINEAR: 1;
+  readonly NEAREST: 2;
+  readonly ZERO: 3;
+  readonly SLINEAR: 4;
+  readonly QUADRATIC: 5;
+  readonly CUBIC: 6;
+};
+export type RfqInterpolation = (typeof RfqInterpolation)[keyof typeof RfqInterpolation];
+
+/**
+ * How a loop is run. 0 is the default, which writes it out unless it is told otherwise.
+ */
+export declare const RfqLoopStrategy: {
+  /**
+   * The instrument runs the loop: its program has the body once.
+   */
+  readonly REALTIME: 1;
+  /**
+   * The body is written out in the timed schedule, pass after pass.
+   */
+  readonly UNROLLED: 2;
+};
+export type RfqLoopStrategy = (typeof RfqLoopStrategy)[keyof typeof RfqLoopStrategy];
+
+/**
+ * A setting of a module that is one number. The index says which output, input or oscillator.
+ */
+export declare const RfqModuleParameter: {
+  /**
+   * Decibels, a whole even number. RF modules only.
+   */
+  readonly OUTPUT_ATTENUATION: 1;
+  /**
+   * Decibels, a whole even number. RF readout modules only.
+   */
+  readonly INPUT_ATTENUATION: 2;
+  /**
+   * Decibels, a whole number. Baseband readout modules only.
+   */
+  readonly INPUT_GAIN: 3;
+  /**
+   * Volts, on a baseband module's output.
+   */
+  readonly DAC_OFFSET: 4;
+  /**
+   * Millivolts, on one path of an RF module's output: index 0 and 1 are output 0.
+   */
+  readonly OUTPUT_AMPLIFIER_OFFSET: 5;
+  /**
+   * Volts, on a readout module's input.
+   */
+  readonly INPUT_OFFSET: 6;
+  /**
+   * Hertz, a whole number. RF modules only. A control module has oscillator 0 for output 0
+   * and 1 for output 1; a readout module has only oscillator 1.
+   */
+  readonly LO_FREQUENCY: 7;
+  /**
+   * 1 if the local oscillator is on, else 0. RF modules only.
+   */
+  readonly LO_ENABLED: 8;
+};
+export type RfqModuleParameter = (typeof RfqModuleParameter)[keyof typeof RfqModuleParameter];
+
+/**
+ * The type an `output` is declared with, or the type of its elements.
+ */
+export declare const RfqOutputType: {
+  readonly BOOL: 0;
+  readonly INT: 1;
+  readonly UINT: 2;
+  readonly FLOAT: 3;
+  /**
+   * In radians.
+   */
+  readonly ANGLE: 4;
+  readonly BIT: 5;
+};
+export type RfqOutputType = (typeof RfqOutputType)[keyof typeof RfqOutputType];
+
+/**
+ * What a device override is.
+ */
+export declare const RfqOverrideKind: {
+  /**
+   * `number`.
+   */
+  readonly NUMBER: 1;
+  /**
+   * `text`.
+   */
+  readonly TEXT: 2;
+  /**
+   * `flag`.
+   */
+  readonly FLAG: 3;
+};
+export type RfqOverrideKind = (typeof RfqOverrideKind)[keyof typeof RfqOverrideKind];
+
+/**
+ * A point of an operation that another is placed against. 0 is the default.
+ */
+export declare const RfqReferencePoint: {
+  readonly START: 1;
+  readonly CENTER: 2;
+  readonly END: 3;
+};
+export type RfqReferencePoint = (typeof RfqReferencePoint)[keyof typeof RfqReferencePoint];
+
+/**
+ * Where a sequencer is in a run.
+ */
+export declare const RfqSequencerStates: {
+  readonly IDLE: 0;
+  readonly ARMED: 1;
+  readonly RUNNING: 2;
+  /**
+   * The program has ended; the real-time part is still finishing.
+   */
+  readonly Q1_STOPPED: 3;
+  readonly STOPPED: 4;
+};
+export type RfqSequencerStates = (typeof RfqSequencerStates)[keyof typeof RfqSequencerStates];
+
+/**
+ * How bad a sequencer's flags are.
+ */
+export declare const RfqSequencerStatuses: {
+  readonly OKAY: 0;
+  readonly WARNING: 1;
+  readonly ERROR: 2;
+};
+export type RfqSequencerStatuses = (typeof RfqSequencerStatuses)[keyof typeof RfqSequencerStatuses];
+
+/**
+ * The range of a DAC. Its 18 bits are spread over the span, so a narrower span has finer
+ * steps.
+ */
+export declare const RfqSpan: {
+  /**
+   * 0 to 50 mA, on an S4g.
+   */
+  readonly SPAN_MAX_UNI: 0;
+  /**
+   * -50 to 50 mA, on an S4g.
+   */
+  readonly SPAN_MAX_BI: 1;
+  /**
+   * -25 to 25 mA, on an S4g.
+   */
+  readonly SPAN_MIN_BI: 2;
+  /**
+   * 0 to 4 V, on a D5a.
+   */
+  readonly SPAN_4V_UNI: 3;
+  /**
+   * -4 to 4 V, on a D5a.
+   */
+  readonly SPAN_4V_BI: 4;
+  /**
+   * 0 to 8 V, on a D5a.
+   */
+  readonly SPAN_8V_UNI: 5;
+  /**
+   * -8 to 8 V, on a D5a.
+   */
+  readonly SPAN_8V_BI: 6;
+  /**
+   * -2 to 2 V, on a D5a.
+   */
+  readonly SPAN_2V_BI: 7;
+};
+export type RfqSpan = (typeof RfqSpan)[keyof typeof RfqSpan];
+
+/**
+ * The type of a module of an SPI rack.
+ */
+export declare const RfqSpiModuleType: {
+  /**
+   * Four current sources.
+   */
+  readonly S4G: 0;
+  /**
+   * Sixteen voltage sources.
+   */
+  readonly D5A: 1;
+};
+export type RfqSpiModuleType = (typeof RfqSpiModuleType)[keyof typeof RfqSpiModuleType];
+
+/**
+ * What a call came to. Anything but `RFQ_OK` is a failure.
+ */
+export declare const RfqStatus: {
+  readonly OK: 0;
+  /**
+   * The instrument could not be reached, or the connection broke.
+   */
+  readonly CONNECTION_ERROR: 1;
+  /**
+   * The instrument did not answer in time.
+   */
+  readonly TIMEOUT: 2;
+  /**
+   * The instrument answered with something its protocol does not allow.
+   */
+  readonly PROTOCOL_ERROR: 3;
+  /**
+   * The instrument reported an error of its own.
+   */
+  readonly INSTRUMENT_ERROR: 4;
+  /**
+   * The instrument, or something asked of it, is not supported.
+   */
+  readonly UNSUPPORTED: 5;
+  /**
+   * The caller passed a value that cannot be used.
+   */
+  readonly INVALID_INPUT: 6;
+  /**
+   * A fault in rfqontrol itself.
+   */
+  readonly INTERNAL_ERROR: 7;
+  /**
+   * The caller stopped what was being done before it was done.
+   */
+  readonly STOPPED: 8;
+};
+export type RfqStatus = (typeof RfqStatus)[keyof typeof RfqStatus];
+
+/**
+ * What the time of a time tag is counted from. 0 is `RFQ_TIME_REF_START`.
+ */
+export declare const RfqTimeRef: {
+  readonly START: 1;
+  readonly END: 2;
+  readonly FIRST: 3;
+  readonly TIMESTAMP: 4;
+  /**
+   * The first trigger on `time_ref_port`.
+   */
+  readonly PORT: 5;
+};
+export type RfqTimeRef = (typeof RfqTimeRef)[keyof typeof RfqTimeRef];
+
+/**
+ * The trigger of a window whose time a time tag is. 0 is `RFQ_TIME_SOURCE_FIRST`.
+ */
+export declare const RfqTimeSource: {
+  readonly FIRST: 1;
+  readonly SECOND: 2;
+  readonly LAST: 3;
+};
+export type RfqTimeSource = (typeof RfqTimeSource)[keyof typeof RfqTimeSource];
+
+/**
+ * The counts of triggers a thresholded count is 1 for. 0 is
+ * `RFQ_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO`.
+ */
+export declare const RfqTriggerCondition: {
+  readonly LESS_THAN: 1;
+  readonly GREATER_THAN_EQUAL_TO: 2;
+};
+export type RfqTriggerCondition = (typeof RfqTriggerCondition)[keyof typeof RfqTriggerCondition];
+
+/**
+ * Which of the measurements a conditional operation is on came to 1 for it to be done. 0 is
+ * `RFQ_TRIGGER_OPERATOR_OR`.
+ */
+export declare const RfqTriggerOperator: {
+  readonly OR: 1;
+  readonly NOR: 2;
+  readonly AND: 3;
+  readonly NAND: 4;
+  readonly XOR: 5;
+  readonly XNOR: 6;
+};
+export type RfqTriggerOperator = (typeof RfqTriggerOperator)[keyof typeof RfqTriggerOperator];
+
+/**
+ * Which arrays of an `RfqAcquisitionResult` hold its values.
+ */
+export declare const RfqValuesKind: {
+  /**
+   * Points in the IQ plane: `values` is I and `imaginary` is Q.
+   */
+  readonly IQ: 0;
+  /**
+   * 0 or 1 per value, or the fraction that were 1: `values`.
+   */
+  readonly THRESHOLDED: 1;
+  /**
+   * Counts of triggers: `values`.
+   */
+  readonly COUNTS: 2;
+  /**
+   * How many repetitions had each count of triggers: `counts` and `occurrences`.
+   */
+  readonly DISTRIBUTION: 3;
+  /**
+   * Times of time tags, in nanoseconds: `values`.
+   */
+  readonly TIMES: 4;
+  /**
+   * The times of the triggers of each window, in nanoseconds, one after the other in
+   * `values`: window `k` ends before `trace_ends[k]`.
+   */
+  readonly TIME_TRACES: 5;
+};
+export type RfqValuesKind = (typeof RfqValuesKind)[keyof typeof RfqValuesKind];
+
+/**
+ * What a sequencer acquired, by name, from `rfq_qblox_get_acquisitions`.
+ */
+export declare class RfqAcquisitions extends RfqHandle {
+  private readonly type: 'RfqAcquisitions';
+}
+
+/**
+ * A channel map a cluster answered with, from `rfq_qblox_get_channel_map`.
+ */
+export declare class RfqChannels extends RfqHandle {
+  private readonly type: 'RfqChannels';
+}
+
+/**
+ * What one cluster runs.
+ */
+export declare class RfqClusterInstructions extends RfqHandle {
+  private readonly type: 'RfqClusterInstructions';
+}
+
+/**
+ * The instructions of each cluster, by name, and the settings of the instruments outside them.
+ */
+export declare class RfqCompiledInstructions extends RfqHandle {
+  private readonly type: 'RfqCompiledInstructions';
+}
+
+/**
+ * What an OpenQASM 3 program is given when it is converted: the values of its inputs, the files
+ * it includes, how long `1dt` is and the device whose gates are timed.
+ */
+export declare class RfqConversionOptions extends RfqHandle {
+  private readonly type: 'RfqConversionOptions';
+}
+
+/**
+ * A qblox-scheduler device configuration, checked.
+ */
+export declare class RfqDeviceConfig extends RfqHandle {
+  private readonly type: 'RfqDeviceConfig';
+}
+
+/**
+ * A qblox-scheduler hardware configuration, checked.
+ */
+export declare class RfqHardwareConfig extends RfqHandle {
+  private readonly type: 'RfqHardwareConfig';
+}
+
+/**
+ * The numbers `rfq_qblox_join_bits` made.
+ */
+export declare class RfqNumbers extends RfqHandle {
+  private readonly type: 'RfqNumbers';
+}
+
+/**
+ * An operation of a schedule, checked.
+ */
+export declare class RfqOperation extends RfqHandle {
+  private readonly type: 'RfqOperation';
+}
+
+/**
+ * The outputs of a program, by name, from `rfq_compute_outputs`.
+ */
+export declare class RfqOutputs extends RfqHandle {
+  private readonly type: 'RfqOutputs';
+}
+
+/**
+ * An open connection to a Qblox cluster. Use it from one thread at a time.
+ */
+export declare class RfqQbloxCluster extends RfqHandle {
+  private readonly type: 'RfqQbloxCluster';
+}
+
+/**
+ * What stops the ramps of an SPI rack, and tells whether one is under way. It may be used
+ * from any thread, also while another uses the rack, and after the rack is closed.
+ */
+export declare class RfqRampControl extends RfqHandle {
+  private readonly type: 'RfqRampControl';
+}
+
+/**
+ * What a run measured, by acquisition label, from `rfq_qblox_get_results`.
+ */
+export declare class RfqResults extends RfqHandle {
+  private readonly type: 'RfqResults';
+}
+
+/**
+ * A schedule of gates and pulse-level operations, checked.
+ */
+export declare class RfqSchedule extends RfqHandle {
+  private readonly type: 'RfqSchedule';
+}
+
+/**
+ * A schedule being built: operations are added to it one by one.
+ */
+export declare class RfqScheduleBuilder extends RfqHandle {
+  private readonly type: 'RfqScheduleBuilder';
+}
+
+/**
+ * What one sequencer runs, checked.
+ */
+export declare class RfqSequence extends RfqHandle {
+  private readonly type: 'RfqSequence';
+}
+
+/**
+ * What a sequencer answered, from `rfq_qblox_get_sequencer_status`.
+ */
+export declare class RfqSequencerReport extends RfqHandle {
+  private readonly type: 'RfqSequencerReport';
+}
+
+/**
+ * An open connection to an SPI rack. It is used by one thread at a time.
+ */
+export declare class RfqSpiRack extends RfqHandle {
+  private readonly type: 'RfqSpiRack';
+}
+
+/**
+ * A schedule whose operations each have a time, checked.
+ */
+export declare class RfqTimedSchedule extends RfqHandle {
+  private readonly type: 'RfqTimedSchedule';
+}
+
+/**
+ * One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are
+ * into an `RfqAcquisitions`, and valid until that is freed; an empty array is null, with a length
+ * of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
+ */
+export interface RfqAcquisition {
+  /**
+   * Zero-terminated.
+   */
+  name?: string;
+  index: number;
+  scopePath0: RfqScopePath;
+  scopePath1: RfqScopePath;
+  /**
+   * The integrated input of each path, one value per bin.
+   */
+  integrationPath0: number[];
+  integrationPath1: number[];
+  threshold: number[];
+  avgCnt: number[];
+}
+
+/**
+ * What one acquisition label measured. Its pointers are into an `RfqResults`, and valid until
+ * that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
+ * value nothing was acquired for is NaN.
+ */
+export interface RfqAcquisitionResult {
+  /**
+   * The acquisition label, zero-terminated.
+   */
+  label?: string;
+  protocol: RfqAcquisitionProtocol;
+  binMode: RfqBinMode;
+  /**
+   * How many repetitions the values hold: 1 if they were averaged into one.
+   */
+  repetitions: number;
+  kind: RfqValuesKind;
+  /**
+   * The values, or the I of points in the IQ plane.
+   */
+  values: number[];
+  /**
+   * The Q of points in the IQ plane, as many as `values`.
+   */
+  imaginary: number[];
+  /**
+   * Of a distribution: each count of triggers, and how many repetitions had it.
+   */
+  counts: number[];
+  occurrences: number[];
+  /**
+   * Of time traces: where each window's times end in `values`.
+   */
+  traceEnds: number[];
+}
+
+/**
+ * Room for what a program acquires, by name.
+ */
+export interface RfqAcquisitionSpec {
+  /**
+   * Zero-terminated.
+   */
+  name?: string;
+  numBins: number;
+  /**
+   * The number the program refers to it by, or null for the cluster to pick one.
+   */
+  index?: number;
+}
+
+/**
+ * The outputs, or the inputs, a sequencer's paths are connected to: those of path 0 (I) and
+ * those of path 1 (Q). A list of none may be null, with a length of 0.
+ */
+export interface RfqChannelMap {
+  path0: number[];
+  path1: number[];
+}
+
+/**
+ * A complex number.
+ */
+export interface RfqComplex {
+  re: number;
+  im: number;
+}
+
+/**
+ * A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
+ * such as `amp180`. `kind`, an `RfqOverrideKind`, says which of the values it is.
+ */
+export interface RfqDeviceOverride {
+  /**
+   * Zero-terminated.
+   */
+  name?: string;
+  kind: number;
+  number: number;
+  /**
+   * Zero-terminated, or null if `kind` is not `RFQ_OVERRIDE_TEXT`.
+   */
+  text?: string;
+  flag: boolean;
+}
+
+/**
+ * A cluster's answer to `*IDN?`. Its strings are the cluster handle's, valid until it is closed.
+ */
+export interface RfqIdentity {
+  manufacturer?: string;
+  model?: string;
+  /**
+   * Null if the cluster did not report it.
+   */
+  serial?: string;
+  /**
+   * Null if the cluster did not report it.
+   */
+  firmwareVersion?: string;
+  /**
+   * The version of the SCPI command set the firmware speaks.
+   */
+  scpiMajor: number;
+  scpiMinor: number;
+}
+
+/**
+ * A module in one of a cluster's slots.
+ */
+export interface RfqModule {
+  slot: number;
+  /**
+   * As the cluster names it, e.g. `cluster_qcm`; the cluster handle's, valid until it is closed.
+   */
+  model?: string;
+  isRf: boolean;
+}
+
+/**
+ * What one `output` is in each repetition. Its pointers are into an `RfqOutputs`, and valid
+ * until that is freed.
+ */
+export interface RfqOutput {
+  /**
+   * The name of the variable, zero-terminated.
+   */
+  name?: string;
+  outputType: RfqOutputType;
+  /**
+   * The width in bits an int or a uint is declared with; 0 if none.
+   */
+  width: number;
+  /**
+   * None for one value; the size of a register of bits, or the dimensions of an array.
+   */
+  shape: number[];
+  /**
+   * The values repetition by repetition, elements in the order of their indexes, the last
+   * changing first. One of these is set, by the type: `bools` for bool and bit, `integers`
+   * for int and uint, `floats` for float and angle. The others are null.
+   */
+  bools: boolean[];
+  integers: bigint[];
+  floats: number[];
+}
+
+/**
+ * Where an operation goes: `rel_time` seconds from the point `ref_pt` of the operation
+ * labelled `ref_op` to its own point `ref_pt_new`. All zero and null, it starts when the one
+ * before it ends, or at the start of the schedule for the first.
+ */
+export interface RfqPlacement {
+  /**
+   * The name others refer to it by, or null.
+   */
+  label?: string;
+  relTime: number;
+  /**
+   * The label of the operation it is placed against, or null for the one before it.
+   */
+  refOp?: string;
+  /**
+   * An `RfqReferencePoint`, or 0 for the end.
+   */
+  refPt: number;
+  /**
+   * An `RfqReferencePoint`, or 0 for the start.
+   */
+  refPtNew: number;
+}
+
+/**
+ * The raw input of one path: samples between -1 and 1, averaged over `avg_cnt` traces.
+ */
+export interface RfqScopePath {
+  data: number[];
+  isOutOfRange: boolean;
+  avgCnt: number;
+}
+
+/**
+ * A sequencer's status. Its pointers are into an `RfqSequencerReport`, and valid until that is
+ * freed; a list of no flags is null, with a count of 0.
+ */
+export interface RfqSequencerStatus {
+  status: RfqSequencerStatuses;
+  state: RfqSequencerStates;
+  /**
+   * Zero on firmware that reports none.
+   */
+  exitCode: number;
+  infoFlags: (string | null)[];
+  warnFlags: (string | null)[];
+  errFlags: (string | null)[];
+  /**
+   * Zero-terminated, and empty if there is nothing in it.
+   */
+  log?: string;
+}
+
+/**
+ * A module that was added to an SPI rack, at its address.
+ */
+export interface RfqSpiModule {
+  address: number;
+  moduleType: RfqSpiModuleType;
+}
+
+/**
+ * The modules that were added to an SPI rack: the first `count` of `modules`, in the order of
+ * their addresses.
+ */
+export interface RfqSpiModules {
+  modules: RfqSpiModule[];
+}
+
+/**
+ * One more place an operation may go: as `RfqPlacement`, from the operation labelled
+ * `ref_schedulable`, or from the start of the schedule if it is null. The operation starts at
+ * the latest of its places.
+ */
+export interface RfqTimingConstraint {
+  relTime: number;
+  refSchedulable?: string;
+  refPt: number;
+  refPtNew: number;
+}
+
+/**
+ * A waveform or a weight of a sequence, by name.
+ */
+export interface RfqWaveform {
+  /**
+   * Zero-terminated.
+   */
+  name?: string;
+  /**
+   * The samples, each between -1 and 1; null if `length` is 0.
+   */
+  data: number[];
+  /**
+   * The number the program refers to it by, or null for the cluster to pick one.
+   */
+  index?: number;
+}
+
+/**
+ * Writes to `*acquisition` the acquisition at `index`, from 0, in the order of the names as
+ * strings. Its pointers are valid until the acquisitions are freed.
+ */
+export declare function acquisitionsGet(acquisitions: RfqAcquisitions | null, index: number): RfqAcquisition;
+
+/**
+ * Writes to `*count` how many acquisitions there are.
+ */
+export declare function acquisitionsGetCount(acquisitions: RfqAcquisitions | null): number;
+
+/**
+ * Writes to `*map` the channel map a handle holds. Its pointers are valid until the handle is
+ * freed.
+ */
+export declare function channelsGet(channels: RfqChannels | null): RfqChannelMap;
+
+/**
+ * Reads one cluster's instructions from JSON, as `rfq_cluster_instructions_to_json` writes them.
+ * An attribute they do not have, or one of the wrong type, is `RFQ_INVALID_INPUT`. Free them with
+ * `rfq_cluster_instructions_free`.
+ */
+export declare function clusterInstructionsRead(text: string | null, format: RfqFormat): RfqClusterInstructions;
+
+/**
+ * Writes one cluster's instructions to `*json`. Free it with `rfq_free_string`.
+ */
+export declare function clusterInstructionsToJson(instructions: RfqClusterInstructions | null): string | null;
+
+/**
+ * Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.
+ *
+ * `options` is null, or as for `rfq_convert_to_schedule`. On success `*compiled` is a handle to
+ * free with `rfq_compiled_instructions_free`; on failure it is null.
+ */
+export declare function compile(qasm: string | null, device: RfqDeviceConfig | null, hardware: RfqHardwareConfig | null, repetitions: number, options: RfqConversionOptions | null): Promise<RfqCompiledInstructions>;
+
+/**
+ * Compiles a schedule of gates and pulse-level operations to a timed schedule, which
+ * `rfq_qblox_compile` takes.
+ *
+ * On success `*timed` is a handle to free with `rfq_timed_schedule_free`; on failure it is null.
+ */
+export declare function compileToDevice(schedule: RfqSchedule | null, device: RfqDeviceConfig | null): Promise<RfqTimedSchedule>;
+
+/**
+ * Writes to `*instructions` a handle of the instructions of the cluster `name`, which
+ * `rfq_qblox_prepare` takes. Free it with `rfq_cluster_instructions_free`. Fails with
+ * `RFQ_INVALID_INPUT`, and writes null, if no such cluster was compiled for.
+ */
+export declare function compiledInstructionsGetCluster(compiled: RfqCompiledInstructions | null, name: string | null): RfqClusterInstructions;
+
+/**
+ * Writes the setting at `index`, from 0, of the local oscillators outside the clusters: to
+ * `*name` what is set, `lo0.frequency`, in hertz, or `lo0.power`, and to `*value` what to set it
+ * to. The string is valid until the instructions are freed.
+ */
+export declare function compiledInstructionsGetGeneric(compiled: RfqCompiledInstructions | null, index: number): { name: string | null; value: number };
+
+/**
+ * Writes to `*count` how many settings there are of the local oscillators outside the clusters.
+ */
+export declare function compiledInstructionsGetGenericCount(compiled: RfqCompiledInstructions | null): number;
+
+/**
+ * Writes to `*name` the name of the cluster at `index`, from 0, which
+ * `rfq_compiled_instructions_get_cluster` takes. The string is valid until the instructions are
+ * freed.
+ */
+export declare function compiledInstructionsGetName(compiled: RfqCompiledInstructions | null, index: number): string | null;
+
+/**
+ * Writes to `*count` how many clusters were compiled for.
+ */
+export declare function compiledInstructionsGetNameCount(compiled: RfqCompiledInstructions | null): number;
+
+/**
+ * Writes compiled instructions to `*json`: an object from cluster name to that cluster's
+ * instructions, and beside them, under `generic`, what to set the local oscillators outside the
+ * clusters to, if any. Free it with `rfq_free_string`.
+ */
+export declare function compiledInstructionsToJson(compiled: RfqCompiledInstructions | null): string | null;
+
+/**
+ * Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.
+ *
+ * `results` are `count` acquisition labels and what they measured, as `rfq_results_get` writes
+ * them, of all the clusters that ran the program; `repetitions` is what it was compiled for,
+ * and `options` is null or those it was compiled with. On success `*outputs` is a handle to
+ * free with `rfq_outputs_free`; on failure it is null.
+ */
+export declare function computeOutputs(qasm: string | null, options: RfqConversionOptions | null, results: RfqAcquisitionResult[], repetitions: number): Promise<RfqOutputs>;
+
+/**
+ * Gives an `input` of the program that is a `bool`, or an array of them.
+ *
+ * With no dimensions, `dimension_count` 0, the input is the one value of `values`. Else it is an
+ * array of those dimensions, each at least 1, whose values are given one after the other, the
+ * last dimension varying fastest, and `count` of them is the product of the dimensions. A name
+ * that was given before is `RFQ_INVALID_INPUT`.
+ */
+export declare function conversionOptionsAddBools(options: RfqConversionOptions | null, name: string | null, values: boolean[], dimensions: number[]): void;
+
+/**
+ * Gives an `input` of the program that is a number, a duration in seconds among them, or an
+ * array of them, as `rfq_conversion_options_add_bools` does a `bool`. A value that is not finite
+ * is `RFQ_INVALID_INPUT`.
+ */
+export declare function conversionOptionsAddFloats(options: RfqConversionOptions | null, name: string | null, values: number[], dimensions: number[]): void;
+
+/**
+ * Gives the text of a file the program includes, by the name it is included as. A name that was
+ * given before is `RFQ_INVALID_INPUT`.
+ */
+export declare function conversionOptionsAddInclude(options: RfqConversionOptions | null, name: string | null, text: string | null): void;
+
+/**
+ * Gives an `input` of the program that is a whole number, or an array of them, as
+ * `rfq_conversion_options_add_bools` does a `bool`.
+ */
+export declare function conversionOptionsAddIntegers(options: RfqConversionOptions | null, name: string | null, values: bigint[], dimensions: number[]): void;
+
+/**
+ * Makes conversion options with nothing in them, to be given what a program takes with the
+ * functions below. On success `*options` is a handle to free with `rfq_conversion_options_free`;
+ * on failure it is null.
+ */
+export declare function conversionOptionsNew(): RfqConversionOptions;
+
+/**
+ * Gives the device the program is for, which says how long its gates take: a `durationof` or a
+ * `stretch` of them needs it, to be converted or to have its outputs worked out. `rfq_compile`
+ * uses the device it compiles for, whatever is given here. The options keep a copy.
+ */
+export declare function conversionOptionsSetDevice(options: RfqConversionOptions | null, device: RfqDeviceConfig | null): void;
+
+/**
+ * Says how a `for` over a range is converted whose passes differ only in what a loop of the
+ * instrument can step: `strategy` is an `RfqLoopStrategy`. It is such a loop unless the
+ * strategy is `RFQ_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.
+ */
+export declare function conversionOptionsSetLoopStrategy(options: RfqConversionOptions | null, strategy: number): void;
+
+/**
+ * Sets the most operations the schedule may have; a program that needs more is
+ * `RFQ_STATUS_UNSUPPORTED`.
+ */
+export declare function conversionOptionsSetMaxOperations(options: RfqConversionOptions | null, maxOperations: bigint): void;
+
+/**
+ * Says how long `1dt` is, in seconds. What is not above 0 is refused by what converts with the
+ * options.
+ */
+export declare function conversionOptionsSetTimeStep(options: RfqConversionOptions | null, timeStep: number): void;
+
+/**
+ * Converts an OpenQASM 3 program to a schedule of gates that is run once, which
+ * `rfq_compile_to_device` takes.
+ *
+ * `options` is null, or the values of the program's inputs and the files it includes. On success
+ * `*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.
+ */
+export declare function convertToSchedule(qasm: string | null, options: RfqConversionOptions | null): Promise<RfqSchedule>;
+
+/**
+ * Reads a device configuration from JSON or YAML text, as `rfq_hardware_config_read` reads a
+ * hardware configuration. Free it with `rfq_device_config_free`.
+ */
+export declare function deviceConfigRead(text: string | null, format: RfqFormat): RfqDeviceConfig;
+
+/**
+ * Writes a device configuration to `*json`. Free it with `rfq_free_string`.
+ */
+export declare function deviceConfigToJson(config: RfqDeviceConfig | null): string | null;
+
+/**
+ * Reads a hardware configuration from JSON or YAML text.
+ *
+ * On success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is
+ * null. A configuration with an attribute it should not have, one of the wrong type or one out of
+ * its range is `RFQ_INVALID_INPUT`.
+ */
+export declare function hardwareConfigRead(text: string | null, format: RfqFormat): RfqHardwareConfig;
+
+/**
+ * Writes a hardware configuration to `*json`. Free it with `rfq_free_string`.
+ */
+export declare function hardwareConfigToJson(config: RfqHardwareConfig | null): string | null;
+
+/**
+ * Writes to `*values` the numbers, and to `*length` how many there are. The array is valid until
+ * the numbers are freed, and null if there are none.
+ */
+export declare function numbersGet(numbers: RfqNumbers | null): bigint[];
+
+/**
+ * Makes an operation that does `body` only if the measurements with the `labels`, one at least,
+ * came to 1 as `operator`, an `RfqTriggerOperator`, says: with one label, if its last
+ * measurement came to 1. The body is copied.
+ */
+export declare function operationConditional(body: RfqOperation | null, labels: (string | null)[], operator: number): RfqOperation;
+
+/**
+ * Makes a measurement of a qubit that, if it is found in 1, turns it to 0 with an `X`.
+ * `acq_label` and `average_segment_repetitions` are as for `rfq_operation_measure`.
+ */
+export declare function operationConditionalReset(qubit: string | null, acqLabel: string | null, averageSegmentRepetitions: boolean | null): RfqOperation;
+
+/**
+ * Makes a Gaussian with its derivative on the other quadrature. `sigma` is an eighth of the
+ * duration if it is null. The clock is not optional.
+ */
+export declare function operationDragPulse(amplitude: number, beta: number, duration: number, port: string | null, clock: string | null, sigma: number | null, phase: number): RfqOperation;
+
+/**
+ * Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+ * a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
+ * one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
+ * configuration for this gate.
+ *
+ * On success `*operation` is a handle to free with `rfq_operation_free`; on failure it is null.
+ * Each function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value
+ * the operation cannot have.
+ */
+export declare function operationGate(gate: number, qubits: (string | null)[], overrides: RfqDeviceOverride[]): RfqOperation;
+
+/**
+ * Makes a Gaussian. `sigma` is an eighth of the duration if it is null.
+ */
+export declare function operationGaussPulse(amplitude: number, duration: number, port: string | null, clock: string | null, sigma: number | null, phase: number): RfqOperation;
+
+/**
+ * Makes nothing, for `duration` seconds.
+ */
+export declare function operationIdlePulse(duration: number): RfqOperation;
+
+/**
+ * Makes an integration of the input against weights: real ones for each path, spread evenly
+ * over `duration`, or a square window if they are null. A null `duration` is a nanosecond per
+ * weight. Its repetitions are averaged unless `average_segment_repetitions` points to false.
+ */
+export declare function operationIqIntegration(port: string | null, clock: string | null, duration: number | null, acqLabel: string | null, weightsA: number[], weightsB: number[], averageSegmentRepetitions: boolean | null): RfqOperation;
+
+/**
+ * Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,
+ * an `RfqLoopStrategy`, says. The body is copied.
+ */
+export declare function operationLoop(body: RfqOperation | null, repetitions: number, strategy: number): RfqOperation;
+
+/**
+ * Makes a digital output high for a while.
+ */
+export declare function operationMarkerPulse(duration: number, port: string | null, clock: string | null, fineStartDelay: number, fineEndDelay: number): RfqOperation;
+
+/**
+ * Makes a measurement of qubits. The result is returned under `acq_label`, the device's if it is
+ * null, by the protocol `acq_protocol`, such as `ThresholdedAcquisition`, `SSBIntegrationComplex`
+ * if it is null. Its repetitions are averaged unless `average_segment_repetitions` points to
+ * false. `feedback_trigger_label` is the name its result is sent under to a conditional
+ * operation, or null.
+ */
+export declare function operationMeasure(qubits: (string | null)[], acqLabel: string | null, acqProtocol: string | null, averageSegmentRepetitions: boolean | null, feedbackTriggerLabel: string | null, overrides: RfqDeviceOverride[]): RfqOperation;
+
+/**
+ * Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the
+ * pulse, interpolated onto the instrument's time grid as `interpolation`, an
+ * `RfqInterpolation`, says. `amplitude` scales them; null is 1.
+ */
+export declare function operationNumericalPulse(samples: RfqComplex[], tSamples: number[], port: string | null, clock: string | null, amplitude: RfqComplex | null, interpolation: number, phase: number): RfqOperation;
+
+/**
+ * Makes a line from zero to the amplitude.
+ */
+export declare function operationRampPulse(amplitude: number, duration: number, port: string | null, clock: string | null, phase: number): RfqOperation;
+
+/**
+ * Makes a reading of the phase a clock has by then, under a name.
+ */
+export declare function operationReadClockPhase(clock: string | null, reading: string | null): RfqOperation;
+
+/**
+ * Makes a reset of the phase of a clock to 0.
+ */
+export declare function operationResetClockPhase(clock: string | null): RfqOperation;
+
+/**
+ * Makes a rotation by `theta` about the axis in the equator at the angle `phi` from x.
+ */
+export declare function operationRxy(theta: number, phi: number, qubit: string | null, overrides: RfqDeviceOverride[]): RfqOperation;
+
+/**
+ * Makes a rotation by `theta` about z.
+ */
+export declare function operationRz(theta: number, qubit: string | null, overrides: RfqDeviceOverride[]): RfqOperation;
+
+/**
+ * Makes a schedule an operation of another, done as one. It is copied.
+ */
+export declare function operationSchedule(schedule: RfqSchedule | null): RfqOperation;
+
+/**
+ * Makes a setting of the frequency of a clock; a null `frequency` returns it to its own.
+ */
+export declare function operationSetClockFrequency(clock: string | null, frequency: number | null): RfqOperation;
+
+/**
+ * Makes a setting of the phase of a clock, whatever it was shifted by before.
+ */
+export declare function operationSetClockPhase(phase: number, clock: string | null): RfqOperation;
+
+/**
+ * Makes a setting of the phase of a clock to `phase` degrees and each of the `count`
+ * readings times its factor.
+ */
+export declare function operationSetClockPhaseByReadings(phase: number, clock: string | null, names: (string | null)[], factors: number[]): RfqOperation;
+
+/**
+ * Makes a shift of the phase of a clock.
+ */
+export declare function operationShiftClockPhase(phaseShift: number, clock: string | null): RfqOperation;
+
+/**
+ * Makes a shift of the phase of a clock by `phase_shift` degrees and by each of the `count`
+ * readings times its factor.
+ */
+export declare function operationShiftClockPhaseByReadings(phaseShift: number, clock: string | null, names: (string | null)[], factors: number[]): RfqOperation;
+
+/**
+ * Makes a square with Hann-shaped edges.
+ */
+export declare function operationSoftSquarePulse(amplitude: number, duration: number, port: string | null, clock: string | null, phase: number): RfqOperation;
+
+/**
+ * Makes a pulse of a constant amplitude. A null `clock` is `cl0.baseband`, as for each pulse
+ * that has a default clock.
+ */
+export declare function operationSquarePulse(amplitude: RfqComplex, duration: number, port: string | null, clock: string | null, phase: number): RfqOperation;
+
+/**
+ * Makes a pulse of which a parameter steps each pass of the loop it is in: what `operation`
+ * is given in the first pass, and `step` more in each pass after it. The parameter is the
+ * amplitude of a pulse, the frequency of a `SetClockFrequency` in Hz, the shift of a
+ * `ShiftClockPhase` in degrees, or the duration of an `IdlePulse` in seconds. `operation` is
+ * copied.
+ */
+export declare function operationStepped(operation: RfqOperation | null, step: number): RfqOperation;
+
+/**
+ * Makes a wait of `duration` seconds and of each of the `count` stretches times its factor,
+ * which compiling for a device solves.
+ */
+export declare function operationStretchDelay(duration: number, names: (string | null)[], factors: number[]): RfqOperation;
+
+/**
+ * Makes a point where lines meet, which the lines with a stretch end at.
+ */
+export declare function operationSynchronize(): RfqOperation;
+
+/**
+ * Makes an integration of the input whose result, rotated by `acq_rotation` degrees, is
+ * compared with `acq_threshold`. `feedback_trigger_label` is the name the result is sent under
+ * to a conditional operation, or null.
+ */
+export declare function operationThresholdedIqIntegration(port: string | null, clock: string | null, duration: number, acqLabel: string | null, acqRotation: number, acqThreshold: number, averageSegmentRepetitions: boolean | null, feedbackTriggerLabel: string | null): RfqOperation;
+
+/**
+ * Makes a count of the triggers on an input compared with `threshold`: 1 for the counts
+ * `feedback_trigger_condition`, an `RfqTriggerCondition`, names.
+ */
+export declare function operationThresholdedTriggerCount(port: string | null, clock: string | null, duration: number, threshold: number, feedbackTriggerCondition: number, acqLabel: string | null, averageSegmentRepetitions: boolean | null, feedbackTriggerLabel: string | null): RfqOperation;
+
+/**
+ * Makes the mark of the instant that time tags with `RFQ_TIME_REF_TIMESTAMP` are counted from.
+ */
+export declare function operationTimestamp(port: string | null, clock: string | null): RfqOperation;
+
+/**
+ * Makes a record of the time of one trigger on an input: the one `time_source`, an
+ * `RfqTimeSource`, names, counted from what `time_ref`, an `RfqTimeRef`, names. A null clock is
+ * `digital`, as for each operation on a digital port. `time_ref_port` is the port whose first
+ * trigger the time is counted from with `RFQ_TIME_REF_PORT`, and null otherwise.
+ */
+export declare function operationTimetag(duration: number, port: string | null, clock: string | null, acqLabel: string | null, averageSegmentRepetitions: boolean | null, timeSource: number, timeRef: number, timeRefPort: string | null, fineStartDelay: number, fineEndDelay: number): RfqOperation;
+
+/**
+ * Makes a record of the times of all the triggers on an input, as `rfq_operation_timetag`
+ * counts them.
+ */
+export declare function operationTimetagTrace(duration: number, port: string | null, clock: string | null, acqLabel: string | null, timeRef: number, timeRefPort: string | null, fineStartDelay: number, fineEndDelay: number): RfqOperation;
+
+/**
+ * Makes a recording of the raw input.
+ */
+export declare function operationTrace(duration: number, port: string | null, clock: string | null, acqLabel: string | null): RfqOperation;
+
+/**
+ * Makes a count of the triggers on an input. The window opens `fine_start_delay` seconds after
+ * the operation starts and closes `fine_end_delay` seconds after it ends, finer than a
+ * nanosecond.
+ */
+export declare function operationTriggerCount(port: string | null, clock: string | null, duration: number, acqLabel: string | null, averageSegmentRepetitions: boolean | null, fineStartDelay: number, fineEndDelay: number): RfqOperation;
+
+/**
+ * Makes a count of the triggers on an input that keeps how many repetitions had each count.
+ */
+export declare function operationTriggerCountDistribution(port: string | null, clock: string | null, duration: number, acqLabel: string | null, fineStartDelay: number, fineEndDelay: number): RfqOperation;
+
+/**
+ * Makes a constant output level, which holds until it is set again.
+ */
+export declare function operationVoltageOffset(offsetPathI: number, offsetPathQ: number, port: string | null, clock: string | null): RfqOperation;
+
+/**
+ * Writes to `*output` the output at `index`, from 0; they are in the order of their names as
+ * strings. Its pointers are valid until the outputs are freed.
+ */
+export declare function outputsGet(outputs: RfqOutputs | null, index: number): RfqOutput;
+
+/**
+ * Writes to `*count` how many outputs there are.
+ */
+export declare function outputsGetCount(outputs: RfqOutputs | null): number;
+
+/**
+ * Reads what a program, and the files it includes, declare, without converting it.
+ *
+ * `options` is null, or gives the files the program includes. `*json` becomes an object of
+ * `qubit_registers` and `bit_registers` (each `name`, `size`, `is_global`),
+ * `highest_hardware_qubit` (a number or null), `calibrations` (`name`, `qubits`,
+ * `argument_count`, `has_result`), `externs` (`name`, `argument_count`) and `frames` (names).
+ * Free it with
+ * `rfq_free_string`.
+ */
+export declare function qasmInspect(qasm: string | null, options: RfqConversionOptions | null): Promise<string | null>;
+
+/**
+ * Parses an OpenQASM 3 program.
+ *
+ * `*json` becomes the syntax tree, in the shape of the Python package `openqasm3`: each node
+ * an object with its type under `node`. Free it with `rfq_free_string`.
+ */
+export declare function qasmParse(qasm: string | null): Promise<string | null>;
+
+/**
+ * Arms the sequencers of prepared instructions, to be started by
+ * `rfq_qblox_start_all_sequencers`. Anything still running on the cluster is stopped first,
+ * and what the sequencers acquired before is cleared. Clusters joined by SYNQ play together
+ * when each is armed before any is started.
+ */
+export declare function qbloxArm(cluster: RfqQbloxCluster | null, instructions: RfqClusterInstructions | null): Promise<void>;
+
+/**
+ * Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.
+ */
+export declare function qbloxArmSequencer(cluster: RfqQbloxCluster | null, slot: number, sequencer: number): Promise<void>;
+
+/**
+ * Empties the cluster's error queue. Fails with `RFQ_INSTRUMENT_ERROR` if it held anything.
+ */
+export declare function qbloxCheckErrorQueue(cluster: RfqQbloxCluster | null): Promise<void>;
+
+/**
+ * Compiles a timed schedule for the Qblox clusters of a hardware configuration.
+ *
+ * On success `*compiled` is a handle to free with `rfq_compiled_instructions_free`; on failure it
+ * is null. `rfq_compiled_instructions_get_cluster` gives the instructions of each cluster.
+ */
+export declare function qbloxCompile(schedule: RfqTimedSchedule | null, hardware: RfqHardwareConfig | null): Promise<RfqCompiledInstructions>;
+
+/**
+ * Connects to the cluster at `address`: a host, or a `host:port` (the port defaults to 5025).
+ *
+ * `timeout_ms` bounds the connection attempt and every later exchange with the cluster.
+ * On success `*cluster` is a handle to close with `rfq_qblox_close`; on failure it is null.
+ */
+export declare function qbloxConnect(address: string | null, timeoutMs: number): Promise<RfqQbloxCluster>;
+
+/**
+ * Clears what a sequencer acquired, keeping its acquisitions.
+ */
+export declare function qbloxDeleteAcquisitionData(cluster: RfqQbloxCluster | null, slot: number, sequencer: number): Promise<void>;
+
+/**
+ * Writes to `*channels` the inputs a sequencer's acquisition paths are connected to, as
+ * `rfq_qblox_get_channel_map` does for outputs. Readout modules only.
+ */
+export declare function qbloxGetAcquisitionChannelMap(cluster: RfqQbloxCluster | null, slot: number, sequencer: number): Promise<RfqChannels>;
+
+/**
+ * Writes to `*acquisitions` a handle of everything a sequencer acquired, by acquisition name,
+ * which `rfq_acquisitions_get_count` and `rfq_acquisitions_get` read as arrays. Free it with
+ * `rfq_acquisitions_free`; on failure it is null.
+ */
+export declare function qbloxGetAcquisitions(cluster: RfqQbloxCluster | null, slot: number, sequencer: number): Promise<RfqAcquisitions>;
+
+/**
+ * Writes to `*channels` a handle of the outputs a sequencer's paths are connected to, which
+ * `rfq_channels_get` reads. Free it with `rfq_channels_free`; on failure it is null.
+ */
+export declare function qbloxGetChannelMap(cluster: RfqQbloxCluster | null, slot: number, sequencer: number): Promise<RfqChannels>;
+
+/**
+ * Writes to `*identity` what the cluster said it is when it was connected to. Its strings are
+ * valid until the cluster is closed.
+ */
+export declare function qbloxGetIdentity(cluster: RfqQbloxCluster | null): Promise<RfqIdentity>;
+
+/**
+ * Writes to `*json` the configuration of a channel of a QTM. Free it with `rfq_free_string`.
+ * Fails with `RFQ_INVALID_INPUT` on a module that is not a QTM.
+ */
+export declare function qbloxGetIoChannelConfig(cluster: RfqQbloxCluster | null, slot: number, channel: number): Promise<string | null>;
+
+/**
+ * Writes to `*json` what the scope of a channel of a QTM recorded since it was last read: a
+ * JSON list of its level each nanosecond, or of `[kind, time]` for each event, as the
+ * channel's `scope_mode` says. Free it with `rfq_free_string`.
+ */
+export declare function qbloxGetIoChannelScopeData(cluster: RfqQbloxCluster | null, slot: number, channel: number): Promise<string | null>;
+
+/**
+ * Writes to `*module` the module at `index`, from 0, in the order of the slots. Its strings are
+ * valid until the cluster is closed.
+ */
+export declare function qbloxGetModule(cluster: RfqQbloxCluster | null, index: number): Promise<RfqModule>;
+
+/**
+ * Writes to `*count` how many modules were in the cluster when it was connected to.
+ */
+export declare function qbloxGetModuleCount(cluster: RfqQbloxCluster | null): Promise<number>;
+
+/**
+ * Writes a setting of a module to `*value`. The parameters are those of
+ * `rfq_qblox_set_module_parameter`.
+ */
+export declare function qbloxGetModuleParameter(cluster: RfqQbloxCluster | null, slot: number, parameter: number, index: number): Promise<number>;
+
+/**
+ * Writes to `*results` a handle of what a run of the instructions measured, by acquisition
+ * label, which `rfq_results_get_count` and `rfq_results_get` read as arrays. Call it after
+ * `rfq_qblox_wait_done`. Free it with `rfq_results_free`; on failure it is null.
+ */
+export declare function qbloxGetResults(cluster: RfqQbloxCluster | null, instructions: RfqClusterInstructions | null): Promise<RfqResults>;
+
+/**
+ * Writes to `*json` the configuration of a readout module's scope, which records raw input.
+ * Free it with `rfq_free_string`. Fails with `RFQ_INVALID_INPUT` on a module that does not
+ * acquire.
+ */
+export declare function qbloxGetScopeConfig(cluster: RfqQbloxCluster | null, slot: number): Promise<string | null>;
+
+/**
+ * Writes the whole configuration of a sequencer to `*json`, as the cluster keeps it. Free it
+ * with `rfq_free_string`.
+ */
+export declare function qbloxGetSequencerConfig(cluster: RfqQbloxCluster | null, slot: number, sequencer: number): Promise<string | null>;
+
+/**
+ * Writes to `*report` a handle of a sequencer's status, state and flags, which
+ * `rfq_sequencer_report_get` reads. Free it with `rfq_sequencer_report_free`; on failure it is
+ * null.
+ */
+export declare function qbloxGetSequencerStatus(cluster: RfqQbloxCluster | null, slot: number, sequencer: number): Promise<RfqSequencerReport>;
+
+/**
+ * Joins the bits of a register into one number for each repetition: bit `k` of the number is
+ * what `register[k]` was measured as.
+ *
+ * `results` are `count` acquisition labels and what they measured, as `rfq_results_get` writes
+ * them; arrays a kind of values does not use may be null. `register` is the name of a register of
+ * bits, or of one bit. On success `*numbers` is a handle, which `rfq_numbers_get` reads, to free
+ * with `rfq_numbers_free`; on failure it is null. A result whose enums are none of theirs, whose
+ * kind of values its protocol and bin mode do not have, or whose label is given twice is
+ * `RFQ_INVALID_INPUT`, as is what is not a bit of the register.
+ */
+export declare function qbloxJoinBits(results: RfqAcquisitionResult[], register: string | null): Promise<RfqNumbers>;
+
+/**
+ * Sets the cluster up to run one cluster's instructions: its settings, and each sequencer's
+ * program, waveforms, weights and acquisitions.
+ */
+export declare function qbloxPrepare(cluster: RfqQbloxCluster | null, instructions: RfqClusterInstructions | null): Promise<void>;
+
+/**
+ * Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.
+ */
+export declare function qbloxSetAcquisitionChannelMap(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, map: RfqChannelMap | null): Promise<void>;
+
+/**
+ * Connects a sequencer's paths to the module's outputs; a map of two empty lists disconnects it.
+ */
+export declare function qbloxSetChannelMap(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, map: RfqChannelMap | null): Promise<void>;
+
+/**
+ * Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
+ * `index` says which output, input or oscillator of the module.
+ */
+export declare function qbloxSetModuleParameter(cluster: RfqQbloxCluster | null, slot: number, parameter: number, index: number, value: number): Promise<void>;
+
+/**
+ * Takes the 10 MHz reference from the cluster's own clock, or from its reference input.
+ */
+export declare function qbloxSetReferenceSource(cluster: RfqQbloxCluster | null, isInternal: boolean): Promise<void>;
+
+/**
+ * Starts the sequencers of prepared instructions together: `rfq_qblox_arm`, then
+ * `rfq_qblox_start_all_sequencers`.
+ */
+export declare function qbloxStart(cluster: RfqQbloxCluster | null, instructions: RfqClusterInstructions | null): Promise<void>;
+
+/**
+ * Starts every armed sequencer of every module together.
+ */
+export declare function qbloxStartAllSequencers(cluster: RfqQbloxCluster | null): Promise<void>;
+
+/**
+ * Starts an armed sequencer.
+ */
+export declare function qbloxStartSequencer(cluster: RfqQbloxCluster | null, slot: number, sequencer: number): Promise<void>;
+
+/**
+ * Stops every sequencer of every module, armed ones included.
+ */
+export declare function qbloxStopAllSequencers(cluster: RfqQbloxCluster | null): Promise<void>;
+
+/**
+ * Stops a sequencer.
+ */
+export declare function qbloxStopSequencer(cluster: RfqQbloxCluster | null, slot: number, sequencer: number): Promise<void>;
+
+/**
+ * Moves the trace the module's scope recorded into the acquisition `name` of a sequencer, where
+ * `rfq_qblox_get_acquisitions` finds it.
+ */
+export declare function qbloxStoreScopeAcquisition(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, name: string | null): Promise<void>;
+
+/**
+ * Sets some values of the configuration of a channel of a QTM and leaves the rest as it is.
+ * `changes_json` is a JSON object from the name of a value, such as `out_mode`, to what to
+ * set it to. Fails with `RFQ_INVALID_INPUT` if the configuration has no such value.
+ */
+export declare function qbloxUpdateIoChannelConfig(cluster: RfqQbloxCluster | null, slot: number, channel: number, changesJson: string | null): Promise<void>;
+
+/**
+ * Sets some values of a scope's configuration, as `rfq_qblox_update_sequencer_config` does
+ * for a sequencer.
+ */
+export declare function qbloxUpdateScopeConfig(cluster: RfqQbloxCluster | null, slot: number, changesJson: string | null): Promise<void>;
+
+/**
+ * Sets some values of a sequencer's configuration and leaves the rest as it is.
+ *
+ * `changes_json` is an object: each key is a JSON pointer into the configuration, such as
+ * `/awg/0/nco/freq_hz`, and its value is what to put there. Fails with `RFQ_INVALID_INPUT` if
+ * the configuration has no such value.
+ */
+export declare function qbloxUpdateSequencerConfig(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, changesJson: string | null): Promise<void>;
+
+/**
+ * Replaces the sequence of a sequencer.
+ */
+export declare function qbloxUploadSequence(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, sequence: RfqSequence | null): Promise<void>;
+
+/**
+ * Waits until every sequencer of the instructions has stopped. Fails with `RFQ_TIMEOUT`
+ * if one is still running after `timeout_ms`, and with `RFQ_INSTRUMENT_ERROR` if one stopped
+ * on an error.
+ */
+export declare function qbloxWaitDone(cluster: RfqQbloxCluster | null, instructions: RfqClusterInstructions | null, timeoutMs: number): Promise<void>;
+
+/**
+ * Waits until a sequencer is no longer running, then writes its status to `*report` as
+ * `rfq_qblox_get_sequencer_status` does. Fails with `RFQ_TIMEOUT` if it is still running after
+ * `timeout_ms`.
+ */
+export declare function qbloxWaitForSequencer(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, timeoutMs: number): Promise<RfqSequencerReport>;
+
+/**
+ * Writes to `*is_ramping` whether a call that ramps is under way on the rack: a set of a DAC
+ * that has a ramp, or `rfq_spi_rack_set_dacs_zero`.
+ */
+export declare function rampControlIsRamping(control: RfqRampControl | null): boolean;
+
+/**
+ * Stops the ramp that is under way on the rack, if one is: its DAC stays at the step it is
+ * on, and the call that ramps returns `RFQ_STOPPED`. `rfq_spi_rack_set_dacs_zero` is stopped
+ * as a whole. Does nothing if no ramp is under way.
+ */
+export declare function rampControlStop(control: RfqRampControl | null): void;
+
+/**
+ * Writes to `*result` what the acquisition label at `index`, from 0, measured; the labels are
+ * in their order as strings. Its pointers are valid until the results are freed.
+ */
+export declare function resultsGet(results: RfqResults | null, index: number): RfqAcquisitionResult;
+
+/**
+ * Writes to `*count` how many acquisition labels the results hold.
+ */
+export declare function resultsGetCount(results: RfqResults | null): number;
+
+/**
+ * Adds an operation where `placement` says, or, if it is null, where the one before it ends.
+ * `constraints` are more places it may go. The operation is copied. The placement is checked
+ * here: a label another operation has is `RFQ_INVALID_INPUT`. That each label it is placed
+ * against is one an operation has is checked when the schedule is built.
+ */
+export declare function scheduleBuilderAdd(builder: RfqScheduleBuilder | null, operation: RfqOperation | null, placement: RfqPlacement | null, constraints: RfqTimingConstraint[]): void;
+
+/**
+ * Writes to `*schedule` the schedule of the operations added so far, checked. The builder is
+ * left as it is, to add to and build again.
+ *
+ * On success `*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.
+ */
+export declare function scheduleBuilderBuild(builder: RfqScheduleBuilder | null): RfqSchedule;
+
+/**
+ * Starts a schedule called `name`, which may be null for none, run `repetitions` times.
+ *
+ * On success `*builder` is a handle to free with `rfq_schedule_builder_free`; on failure it is
+ * null.
+ */
+export declare function scheduleBuilderNew(name: string | null, repetitions: number): RfqScheduleBuilder;
+
+/**
+ * Gives a clock the frequency the schedule runs it at, in hertz, in place of the device
+ * configuration's.
+ */
+export declare function scheduleBuilderSetClock(builder: RfqScheduleBuilder | null, clock: string | null, frequency: number): void;
+
+/**
+ * Gives the schedule a length, in seconds: its operations end within it, and what follows it
+ * waits for all of it.
+ */
+export declare function scheduleBuilderSetDuration(builder: RfqScheduleBuilder | null, duration: number): void;
+
+/**
+ * Reads a schedule of gates and pulse-level operations from JSON: `name`, `repetitions`,
+ * `clocks` and `operations`. Free it with `rfq_schedule_free`.
+ */
+export declare function scheduleRead(text: string | null, format: RfqFormat): RfqSchedule;
+
+/**
+ * Writes a schedule to `*json`. Free it with `rfq_free_string`.
+ */
+export declare function scheduleToJson(schedule: RfqSchedule | null): string | null;
+
+/**
+ * Makes a sequence of a Q1ASM program, its waveforms, its weights and its acquisitions, which
+ * `rfq_qblox_upload_sequence` takes. All of them are copied. An array with a count of 0 may be
+ * null.
+ *
+ * On success `*sequence` is a handle to free with `rfq_sequence_free`; on failure it is null. A
+ * program that is not ASCII or too long, a name a cluster cannot hold or that is given twice, and
+ * a sample outside -1 to 1 are `RFQ_INVALID_INPUT`.
+ */
+export declare function sequenceNew(program: string | null, waveforms: RfqWaveform[], weights: RfqWaveform[], acquisitions: RfqAcquisitionSpec[]): RfqSequence;
+
+/**
+ * Writes to `*status` the status a report holds. Its pointers are valid until the report is
+ * freed.
+ */
+export declare function sequencerReportGet(report: RfqSequencerReport | null): RfqSequencerStatus;
+
+/**
+ * Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.
+ * Nothing they output changes. A module is added before its DACs are used.
+ */
+export declare function spiRackAddSpiModule(rack: RfqSpiRack | null, address: number, moduleType: RfqSpiModuleType): Promise<void>;
+
+/**
+ * Makes a DAC go to each new value at once, which is how a DAC starts.
+ */
+export declare function spiRackClearRamp(rack: RfqSpiRack | null, module: number, dac: number): Promise<void>;
+
+/**
+ * Opens the serial port of an SPI rack's controller, such as `/dev/ttyACM0` or `COM4`, and
+ * unlocks the rack. A port that starts with `socket://`, as `socket://127.0.0.1:5026` does, is
+ * the TCP socket of an emulated rack.
+ *
+ * `timeout_ms` is how long the rack has to answer anything asked of it. On success `*rack` is a
+ * handle to close with `rfq_spi_rack_close`; on failure it is null.
+ */
+export declare function spiRackConnect(port: string | null, timeoutMs: number): Promise<RfqSpiRack>;
+
+/**
+ * Writes the positive and the negative battery voltage, in volts, to `*positive` and
+ * `*negative`.
+ */
+export declare function spiRackGetBatteryVoltages(rack: RfqSpiRack | null): Promise<{ positive: number; negative: number }>;
+
+/**
+ * Writes the current, in amperes, that a DAC of an S4g outputs to `*current`.
+ */
+export declare function spiRackGetCurrent(rack: RfqSpiRack | null, module: number, dac: number): Promise<number>;
+
+/**
+ * Writes the firmware version of the controller to `*text`, as plain text. Free it with
+ * `rfq_free_string`.
+ */
+export declare function spiRackGetFirmwareVersion(rack: RfqSpiRack | null): Promise<string | null>;
+
+/**
+ * Writes the modules that were added to `*modules`.
+ */
+export declare function spiRackGetModules(rack: RfqSpiRack | null): Promise<RfqSpiModules>;
+
+/**
+ * Writes the ramp of a DAC to `*rate` and `*max_step`; both are 0 for a DAC with no ramp.
+ */
+export declare function spiRackGetRamp(rack: RfqSpiRack | null, module: number, dac: number): Promise<{ rate: number; maxStep: number }>;
+
+/**
+ * Writes a handle to what stops the ramps of a rack to `*control`. Free it with
+ * `rfq_ramp_control_free`; on failure it is null.
+ *
+ * Ask for it before a ramp starts: the rack is used by one thread at a time, and a ramp
+ * holds it until it is done. The control is then used from another thread.
+ */
+export declare function spiRackGetRampControl(rack: RfqSpiRack | null): Promise<RfqRampControl>;
+
+/**
+ * Writes the span of a DAC to `*span`.
+ */
+export declare function spiRackGetSpan(rack: RfqSpiRack | null, module: number, dac: number): Promise<RfqSpan>;
+
+/**
+ * Writes the smallest change a DAC makes in its span, in amperes or volts, to `*stepsize`.
+ */
+export declare function spiRackGetStepsize(rack: RfqSpiRack | null, module: number, dac: number): Promise<number>;
+
+/**
+ * Writes the temperature of the controller, in degrees Celsius, to `*temperature`.
+ */
+export declare function spiRackGetTemperature(rack: RfqSpiRack | null): Promise<number>;
+
+/**
+ * Writes the voltage, in volts, that a DAC of a D5a outputs to `*voltage`.
+ */
+export declare function spiRackGetVoltage(rack: RfqSpiRack | null, module: number, dac: number): Promise<number>;
+
+/**
+ * Sets the current, in amperes, that DAC `dac` of the S4g at address `module` outputs. It
+ * must be within the span of the DAC. If the DAC has a ramp, this returns when the ramp is
+ * done.
+ */
+export declare function spiRackSetCurrent(rack: RfqSpiRack | null, module: number, dac: number, current: number): Promise<void>;
+
+/**
+ * Sets every DAC of every module that was added to 0, each by its ramp if it has one.
+ */
+export declare function spiRackSetDacsZero(rack: RfqSpiRack | null): Promise<void>;
+
+/**
+ * Makes a DAC go to each new value in steps of at most `max_step`, in amperes or volts, at
+ * `rate`, in amperes or volts a second. Both are above 0. A rate that takes more than a day
+ * to cross the widest span of the module is taken for a mistake, and refused.
+ */
+export declare function spiRackSetRamp(rack: RfqSpiRack | null, module: number, dac: number, rate: number, maxStep: number): Promise<void>;
+
+/**
+ * Changes the span of a DAC to `span`, keeping what it outputs. Fails if the span does not
+ * hold that.
+ */
+export declare function spiRackSetSpan(rack: RfqSpiRack | null, module: number, dac: number, span: RfqSpan): Promise<void>;
+
+/**
+ * Sets the voltage, in volts, that DAC `dac` of the D5a at address `module` outputs. It must
+ * be within the span of the DAC. If the DAC has a ramp, this returns when the ramp is done.
+ */
+export declare function spiRackSetVoltage(rack: RfqSpiRack | null, module: number, dac: number, voltage: number): Promise<void>;
+
+/**
+ * Reads a timed schedule from JSON. Free it with `rfq_timed_schedule_free`.
+ */
+export declare function timedScheduleRead(text: string | null, format: RfqFormat): RfqTimedSchedule;
+
+/**
+ * Writes a timed schedule to `*json`. Free it with `rfq_free_string`.
+ */
+export declare function timedScheduleToJson(schedule: RfqTimedSchedule | null): string | null;

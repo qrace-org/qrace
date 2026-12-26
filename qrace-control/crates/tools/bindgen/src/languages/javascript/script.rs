@@ -1,0 +1,294 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! `index.js`, which loads the addon and gives its functions the shape JavaScript expects:
+//! a class for each handle, the ABI's error thrown, a promise from a function that may take
+//! long. And `index.d.ts`, which says the same to TypeScript.
+
+use super::Context;
+use super::types::get_script_type;
+use super::types::{get_parameter_name, get_script_member_type, get_script_name};
+use crate::abi::{Abi, Function, Parameter, Pass, Returns, Struct, ValueType, is_called_by_users};
+use crate::languages::code::Code;
+use crate::languages::names::{get_constant_words, get_function_words, get_variant_words};
+use crate::languages::names::{to_camel_case, to_upper_snake_case};
+use crate::languages::plan::{Plan, get_plan};
+
+const SCRIPT_RUNTIME: &str = include_str!("runtime.js");
+const INDENT: &str = "  ";
+
+pub fn write_script(context: &Context) -> String {
+    let abi = context.abi;
+    let mut code = Code::new(INDENT);
+    let runtime = SCRIPT_RUNTIME
+        .replace("__ADDON_VARIABLE__", &context.addon_variable)
+        .replace("__ADDON_FILE__", &format!("{}.node", abi.name))
+        .replace("__NAME__", &abi.name)
+        .replace("__PREFIX__", &context.prefix)
+        .replace("__VERSION__", &abi.version);
+    for line in runtime.lines() {
+        code.line(line);
+    }
+    let mut exports = vec![
+        "version".to_owned(),
+        format!("{}Error", context.prefix),
+        format!("{}Handle", context.prefix),
+    ];
+    for constant in &abi.constants {
+        let name = to_upper_snake_case(&get_constant_words(abi, &constant.name));
+        code.line("");
+        code.line(&format!("const {name} = {};", constant.value));
+        exports.push(name);
+    }
+    for item in &abi.enums {
+        code.line("");
+        code.open(&format!("const {} = Object.freeze({{", item.name));
+        let names = get_variant_words(abi, item);
+        for (variant, words) in item.variants.iter().zip(names) {
+            let name = to_upper_snake_case(&words);
+            code.line(&format!("{name}: {},", variant.value));
+        }
+        code.close("});");
+        exports.push(item.name.clone());
+    }
+    for handle in &abi.handles {
+        code.line("");
+        code.line(&format!(
+            "class {} extends {}Handle {{}}",
+            handle.name, context.prefix
+        ));
+        exports.push(handle.name.clone());
+    }
+    for function in &abi.functions {
+        if is_called_by_users(abi, function) {
+            code.line("");
+            write_function(&mut code, abi, function);
+            exports.push(to_camel_case(&get_function_words(abi, &function.name)));
+        }
+    }
+    code.line("");
+    code.open("module.exports = {");
+    for export in exports {
+        code.line(&format!("{export},"));
+    }
+    code.close("};");
+    code.finish()
+}
+
+/// A function that passes what it is given to the addon, with each handle unwrapped, and
+/// wraps the handle it gets back.
+fn write_function(code: &mut Code, abi: &Abi, function: &Function) {
+    let plan = get_plan(function);
+    let name = to_camel_case(&get_function_words(abi, &function.name));
+    let parameters: Vec<String> = (plan.inputs.iter())
+        .map(|input| get_parameter_name(&input.name))
+        .collect();
+    let arguments: Vec<String> = (plan.inputs.iter())
+        .map(|input| get_argument(input))
+        .collect();
+    let keyword = if function.is_long {
+        "async function"
+    } else {
+        "function"
+    };
+    let wait = if function.is_long { "await " } else { "" };
+    let call = format!(
+        "{wait}addon.{}({})",
+        get_script_name(&function.name),
+        arguments.join(", ")
+    );
+    code.open(&format!("{keyword} {name}({}) {{", parameters.join(", ")));
+    code.open("try {");
+    match get_handle_result(function, &plan) {
+        Some(type_name) => code.line(&format!("return new {type_name}({call});")),
+        None => code.line(&format!("return {call};")),
+    }
+    code.close("} catch (error) {");
+    code.line("  throw convert(error);");
+    code.line("}");
+    code.close("}");
+}
+
+/// What the addon is passed for a parameter: the value, or what is inside a handle.
+fn get_argument(input: &Parameter) -> String {
+    let name = get_parameter_name(&input.name);
+    match &input.value {
+        ValueType::Handle(type_name) => format!("unwrap({name}, {type_name}, '{name}')"),
+        _ => name,
+    }
+}
+
+/// The type of the handle a function returns, if it returns one.
+fn get_handle_result<'a>(function: &'a Function, plan: &Plan<'a>) -> Option<&'a str> {
+    let only = match (&function.returns, plan.results.as_slice()) {
+        (Returns::Value(value), _) => value,
+        (_, [only]) => &only.value,
+        (_, _) => return None,
+    };
+    match only {
+        ValueType::Handle(type_name) => Some(type_name),
+        _ => None,
+    }
+}
+
+pub fn write_declarations(context: &Context) -> String {
+    let abi = context.abi;
+    let prefix = &context.prefix;
+    let mut code = Code::new(INDENT);
+    code.line("/** The version of the library this was generated from. */");
+    code.line("export declare const version: string;");
+    for constant in &abi.constants {
+        let name = to_upper_snake_case(&get_constant_words(abi, &constant.name));
+        code.line("");
+        write_docs(&mut code, &constant.docs);
+        code.line(&format!("export declare const {name}: {};", constant.value));
+    }
+    code.line("");
+    code.line("/** A call the library refused or failed. */");
+    code.open(&format!(
+        "export declare class {prefix}Error extends Error {{"
+    ));
+    code.line("/** What kind of failure it is. */");
+    code.line(&format!("readonly kind: {};", abi.status));
+    code.line(
+        "/** The line of the program's text the failure is at, from 1, or 0 if it is at none. */",
+    );
+    code.line("readonly line: number;");
+    code.line("/** The column of that line, from 1, or 0. */");
+    code.line("readonly column: number;");
+    code.line("/** What a program was refused for, as JSON text, or null. */");
+    code.line("readonly detail: string | null;");
+    code.close("}");
+    code.line("");
+    code.line("/**");
+    code.line(
+        " * Something the library keeps. It is freed when it is closed, or when nothing holds it",
+    );
+    code.line(" * any more; closing it twice is safe, and one that is closed cannot be passed on.");
+    code.line(" */");
+    code.open(&format!("export declare class {prefix}Handle {{"));
+    code.line("protected constructor(native: never);");
+    code.line("readonly isClosed: boolean;");
+    code.line("/** Frees it now, or when the calls that are using it have returned. */");
+    code.line("close(): void;");
+    code.line("[Symbol.dispose](): void;");
+    code.close("}");
+    for item in &abi.enums {
+        code.line("");
+        write_docs(&mut code, &item.docs);
+        code.open(&format!("export declare const {}: {{", item.name));
+        let names = get_variant_words(abi, item);
+        for (variant, words) in item.variants.iter().zip(names) {
+            write_docs(&mut code, &variant.docs);
+            let name = to_upper_snake_case(&words);
+            code.line(&format!("readonly {name}: {};", variant.value));
+        }
+        code.close("};");
+        code.line(&format!(
+            "export type {0} = (typeof {0})[keyof typeof {0}];",
+            item.name
+        ));
+    }
+    for handle in &abi.handles {
+        code.line("");
+        write_docs(&mut code, &handle.docs);
+        code.open(&format!(
+            "export declare class {} extends {prefix}Handle {{",
+            handle.name
+        ));
+        // TypeScript tells classes apart by what is in them, so each is given something.
+        code.line(&format!("private readonly type: '{}';", handle.name));
+        code.close("}");
+    }
+    for item in &abi.structs {
+        code.line("");
+        write_interface(&mut code, item);
+    }
+    for function in &abi.functions {
+        if is_called_by_users(abi, function) {
+            code.line("");
+            write_declaration(&mut code, abi, function);
+        }
+    }
+    code.finish()
+}
+
+/// An interface for a struct. A text, or a value that may be left out, is a field that may
+/// be left out.
+fn write_interface(code: &mut Code, item: &Struct) {
+    write_docs(code, &item.docs);
+    code.open(&format!("export interface {} {{", item.name));
+    for field in &item.fields {
+        if field.pass == Pass::Length {
+            continue;
+        }
+        write_docs(code, &field.docs);
+        let name = get_script_name(&field.name);
+        let is_text = matches!(field.value, ValueType::Text | ValueType::OwnedText);
+        let is_left_out = field.pass == Pass::Optional || (field.pass == Pass::Value && is_text);
+        if is_left_out {
+            code.line(&format!("{name}?: {};", get_script_type(&field.value)));
+        } else {
+            let script_type = get_script_member_type(&field.value, &field.pass);
+            code.line(&format!("{name}: {script_type};"));
+        }
+    }
+    code.close("}");
+}
+
+fn write_declaration(code: &mut Code, abi: &Abi, function: &Function) {
+    let plan = get_plan(function);
+    let name = to_camel_case(&get_function_words(abi, &function.name));
+    let parameters: Vec<String> = (plan.inputs.iter())
+        .map(|input| {
+            let script_type = get_script_member_type(&input.value, &input.pass);
+            format!("{}: {script_type}", get_parameter_name(&input.name))
+        })
+        .collect();
+    let returned = match (&function.returns, plan.results.as_slice()) {
+        (Returns::Value(value), _) => get_script_member_type(value, &Pass::Out),
+        (_, []) => "void".to_owned(),
+        (_, [only]) => get_script_member_type(&only.value, &only.pass),
+        (_, several) => {
+            let fields: Vec<String> = (several.iter())
+                .map(|result| {
+                    let script_type = get_script_member_type(&result.value, &result.pass);
+                    format!("{}: {script_type}", get_script_name(&result.name))
+                })
+                .collect();
+            format!("{{ {} }}", fields.join("; "))
+        }
+    };
+    let returned = if function.is_long {
+        format!("Promise<{returned}>")
+    } else {
+        returned
+    };
+    write_docs(code, &function.docs);
+    code.line(&format!(
+        "export declare function {name}({}): {returned};",
+        parameters.join(", ")
+    ));
+}
+
+/// Writes a doc comment, if there is anything to say.
+fn write_docs(code: &mut Code, docs: &str) {
+    if docs.is_empty() {
+        return;
+    }
+    code.line("/**");
+    for line in docs.lines() {
+        let escaped = line.replace("*/", "*\\/");
+        code.line(format!(" * {escaped}").trim_end());
+    }
+    code.line(" */");
+}

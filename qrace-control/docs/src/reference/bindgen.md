@@ -22,6 +22,8 @@ cargo run -p rfqontrol-bindgen -- generate crates/interface/c/abi.json \
     --language csharp --output bindings/csharp/generated/rfqontrol
 ```
 
+The languages are `csharp`, `java` and `javascript`.
+
 ## What it reads
 
 - **Every `.rs` file under the crate's `src`**, in any folder and module, so that moving a function
@@ -177,9 +179,13 @@ Every language keeps the same rules:
 - **The version** of the library the layer was generated from is a constant, as the C ABIs have no
   function for it.
 
-Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C# and `RfqApi.qasmParse` in
-Java, `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` and `RfqStatus.INVALID_INPUT`. The variants
-of an enum lose the words they all start with.
+- **A function that may take long**, as `bindings.toml` says, does not hold up a language that
+  has one thread for everything: in JavaScript it returns a promise and runs on another thread.
+
+Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in
+Java and `qasmParse` in JavaScript; `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C# and
+`RfqStatus.INVALID_INPUT` in the others. The variants of an enum lose the words they all start
+with.
 
 ### C\#
 
@@ -240,12 +246,58 @@ compiles the layer with every warning an error:
 tools/toolchains/image.sh run bindings/java/tests/run.sh
 ```
 
+### JavaScript and TypeScript
+
+For Node, and whatever else loads a Node-API addon. JavaScript cannot call C by itself, so the
+layer is three things:
+
+- **`addon/`**, a crate in Rust that links the library and is built into the addon, with
+  [napi-rs](https://napi.rs). It declares the functions as C has them, and has a function for each
+  that takes JavaScript's values, copies them to where C reads them, and calls. It is a member of
+  the workspace, which states the versions of `napi`, `napi-derive` and `napi-build` and the path
+  of the C ABI's crate, so the manifest that is generated names no version and no path.
+- **`index.js`**, which loads the addon and gives it the shape JavaScript expects: a class for
+  each handle, `<Prefix>Error` thrown with its `kind`, `line`, `column` and `detail`, the enums
+  as frozen objects.
+- **`index.d.ts`**, which says the same to TypeScript, with the docs of the ABI.
+
+A function that may take long is `async`: it runs on a thread of Node's pool, where its failure
+is read too, and the event loop goes on. A handle is closed with `close`, or by `using`; it is
+used by one call at a time, so a call on the event loop is refused a handle that a long call is
+still using, and a long call waits for it. A `uint64_t` or `int64_t` is a `bigint`, every other
+number a `number`. In an object, a text or a value that may be left out is a field that may be
+left out, not `null`. A value no enum has is refused, as the library must not be given one.
+
+```ts
+import { qasmParse, RfqError, RfqStatus } from './generated/rfqontrol/index.js';
+
+try {
+  await qasmParse('qubit q;\n\n  ¤');
+} catch (error) {
+  if (error instanceof RfqError && error.kind === RfqStatus.INVALID_INPUT) {
+    console.log(`${error.line}:${error.column}: ${error.message}`);
+  }
+}
+```
+
+The addon is the file the environment variable `<NAME>_ADDON` names, `RFQONTROL_ADDON`, or else
+`<name>.node` beside `index.js`, where a package would put it. Its test is
+`bindings/javascript/tests`, whose script builds the addons, checks the test's types against
+`index.d.ts`, and runs it in Node:
+
+```sh
+tools/toolchains/image.sh run bindings/javascript/tests/run.sh
+```
+
+The Rust of the addon is not laid out by rustfmt, which would make it differ from what the
+generator writes; clippy checks it as it checks every crate.
+
 ### What a layer does not do yet
 
 A parameter that is an enum's value passed as a `uint32_t`, as the gate of `rfq_operation_gate`,
 stays a number: the source does not say which enum it is. An array of enums or of handles is
-refused when a language is written, as no ABI has one yet; so is, in Java, a handle inside a
-struct.
+refused when a language is written, as no ABI has one yet; so is a handle inside a struct in
+Java and JavaScript, and a handle among several results in JavaScript.
 
 ## Adding a language
 
@@ -259,7 +311,8 @@ A language is a folder in `crates/tools/bindgen/src/languages`, with one functio
    ABI changes, such as the base class of handles, is a file of that language beside the Rust,
    included as text.
 2. Add the language to `Language` and `LANGUAGES` in `languages/mod.rs`, with the name of its
-   folder under `bindings/`.
+   folder under `bindings/`. A language that needs a crate of its own, as JavaScript does, adds
+   its generated folder to the members of the workspace.
 3. Test what it writes on the small ABI of `languages/tests.rs`.
 4. Write `bindings/<language>/tests` by hand: it loads the built library and reads the version, a
    syntax error with its line and column, and a handle that it closes. Run it in the toolchain

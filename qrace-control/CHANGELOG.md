@@ -19,6 +19,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The generator writes the low layer for Java 22 or later, in `bindings/java/generated`: the functions called
   through Java's foreign function and memory API, under records, handles that are `AutoCloseable` and an
   exception with the kind, line and column of a failure. Before, Java had no way to call the library.
+- The generator writes the low layer for JavaScript and TypeScript, in `bindings/javascript/generated`: a
+  Node-API addon in Rust that links the library, an `index.js` with a class for each handle and an error with
+  the kind, line and column of a failure, and an `index.d.ts`. A function that may take long returns a promise
+  and runs off the event loop; before, Node had no way to call the library.
 - An image with the compiler and package tool of every language a wrapper is written in, each at one version:
   `tools/toolchains/Dockerfile`, built and used with `tools/toolchains/image.sh`. Before, testing a wrapper
   meant installing its language by hand, and .NET, R and a JDK of 22 or later were on no developer's machine.

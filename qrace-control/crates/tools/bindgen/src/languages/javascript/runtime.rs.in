@@ -1,0 +1,359 @@
+use std::any::Any;
+use std::ffi::{CStr, CString, c_char, c_void};
+use std::ptr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
+
+use napi::bindgen_prelude::{AsyncTask, BigInt, ToNapiValue, TypeName};
+use napi::{Env, Error, Result, Status, Task};
+use napi_derive::napi;
+
+// Links the library, whose functions are declared below as C has them.
+use __LIBRARY__ as _;
+
+/// What the message of a failure of the library starts with. The rest is JSON: its kind,
+/// message, line, column and detail, which `index.js` makes the error of.
+const ERROR_MARK: &str = "__NAME__-error:";
+
+/// What frees the handle a pointer is to.
+type Free = unsafe extern "C" fn(*mut c_void);
+
+/// Something the library keeps and JavaScript points to. It is freed when it is closed, or
+/// when JavaScript lets go of it.
+pub struct Handle {
+    /// Null once freed. Whoever holds the lock is the one call that uses the handle.
+    pointer: Mutex<*mut c_void>,
+    is_closed: AtomicBool,
+    free: Free,
+    type_name: &'static str,
+}
+
+// SAFETY: the pointer is read and freed only under its mutex, so by one thread at a time,
+// and the library lets a handle be used and freed on another thread than made it.
+unsafe impl Send for Handle {}
+// SAFETY: as above.
+unsafe impl Sync for Handle {}
+
+impl Handle {
+    /// Closes the handle: now if no call is using it, else when that call returns.
+    fn close(&self) {
+        self.is_closed.store(true, Ordering::SeqCst);
+        if let Ok(mut pointer) = self.pointer.try_lock() {
+            self.free_pointer(&mut pointer);
+        }
+    }
+
+    fn free_pointer(&self, pointer: &mut *mut c_void) {
+        if pointer.is_null() {
+            return;
+        }
+        // SAFETY: the pointer is the library's, not yet freed, and no call is using it, as
+        // the caller holds its lock.
+        unsafe { (self.free)(*pointer) };
+        *pointer = ptr::null_mut();
+    }
+}
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        let mut pointer = match self.pointer.get_mut() {
+            Ok(pointer) => *pointer,
+            Err(poisoned) => **poisoned.get_ref(),
+        };
+        self.free_pointer(&mut pointer);
+    }
+}
+
+/// A handle in the hands of one call. A close asked for meanwhile is done when this drops.
+struct Held<'a> {
+    handle: &'a Handle,
+    pointer: MutexGuard<'a, *mut c_void>,
+}
+
+impl Drop for Held<'_> {
+    fn drop(&mut self) {
+        if self.handle.is_closed.load(Ordering::SeqCst) {
+            self.handle.free_pointer(&mut self.pointer);
+        }
+    }
+}
+
+/// The handles a call holds, so that none is freed or used by another call under it.
+#[derive(Default)]
+struct Holds<'a> {
+    held: Vec<Held<'a>>,
+}
+
+impl<'a> Holds<'a> {
+    /// The pointer of a handle, held until this drops; null for no handle. A call off the
+    /// event loop waits for a handle in use, and one on it is refused.
+    fn hold(
+        &mut self,
+        handle: &'a Option<Arc<Handle>>,
+        type_name: &str,
+        is_waiting: bool,
+    ) -> Result<*mut c_void> {
+        let Some(handle) = handle else {
+            return Ok(ptr::null_mut());
+        };
+        let handle: &Handle = handle;
+        if handle.type_name != type_name {
+            let message = format!("a {} was passed for a {type_name}", handle.type_name);
+            return Err(get_usage_error(message));
+        }
+        // A handle passed twice to one call is held once.
+        for earlier in &self.held {
+            if ptr::eq(earlier.handle, handle) {
+                return Ok(*earlier.pointer);
+            }
+        }
+        if handle.is_closed.load(Ordering::SeqCst) {
+            return Err(get_usage_error(format!("the {type_name} is closed")));
+        }
+        let pointer = if is_waiting {
+            handle.pointer.lock().map_err(|_| get_broken_error(type_name))?
+        } else {
+            match handle.pointer.try_lock() {
+                Ok(pointer) => pointer,
+                Err(TryLockError::WouldBlock) => {
+                    let message =
+                        format!("the {type_name} is in use by a call that has not returned");
+                    return Err(get_usage_error(message));
+                }
+                Err(TryLockError::Poisoned(_)) => return Err(get_broken_error(type_name)),
+            }
+        };
+        let address = *pointer;
+        self.held.push(Held { handle, pointer });
+        Ok(address)
+    }
+}
+
+/// A handle as JavaScript holds it. `index.js` wraps it in the class of its type.
+#[napi]
+pub struct NativeHandle {
+    handle: Arc<Handle>,
+}
+
+#[napi]
+impl NativeHandle {
+    #[napi]
+    pub fn close(&self) {
+        self.handle.close();
+    }
+
+    #[napi(getter, js_name = "isClosed")]
+    pub fn is_closed(&self) -> bool {
+        self.handle.is_closed.load(Ordering::SeqCst)
+    }
+}
+
+fn make_handle(pointer: *mut c_void, free: Free, type_name: &'static str) -> NativeHandle {
+    let handle = Handle {
+        pointer: Mutex::new(pointer),
+        is_closed: AtomicBool::new(false),
+        free,
+        type_name,
+    };
+    NativeHandle {
+        handle: Arc::new(handle),
+    }
+}
+
+/// The handle behind what JavaScript passed, to keep through a call that outlives it.
+fn share(handle: Option<&NativeHandle>) -> Option<Arc<Handle>> {
+    handle.map(|native| native.handle.clone())
+}
+
+/// What a call's arguments point to, kept until the call has returned.
+#[derive(Default)]
+struct Arena {
+    texts: Vec<CString>,
+    arrays: Vec<Box<dyn Any>>,
+}
+
+impl Arena {
+    /// The text as C reads it, or null for none.
+    fn text(&mut self, text: &Option<String>) -> Result<*const c_char> {
+        let Some(text) = text else {
+            return Ok(ptr::null());
+        };
+        let Ok(copy) = CString::new(text.as_str()) else {
+            return Err(get_usage_error("a text has a zero byte in it".to_owned()));
+        };
+        let pointer = copy.as_ptr();
+        self.texts.push(copy);
+        Ok(pointer)
+    }
+
+    /// A pointer to the values, or null for none: an empty array is passed as null.
+    fn array<T: 'static>(&mut self, values: Vec<T>) -> *const T {
+        if values.is_empty() {
+            return ptr::null();
+        }
+        // The values stay where they are when the vector that owns them moves.
+        let pointer = values.as_ptr();
+        self.arrays.push(Box::new(values));
+        pointer
+    }
+
+    /// A pointer to one value.
+    fn value<T: 'static>(&mut self, value: T) -> *const T {
+        self.array(vec![value])
+    }
+}
+
+/// A call that may take long, run off the event loop. JavaScript gets a promise of what it
+/// returns.
+pub struct LongCall<T> {
+    run: Option<Box<dyn FnOnce() -> Result<T> + Send>>,
+}
+
+impl<T> LongCall<T> {
+    fn start(run: impl FnOnce() -> Result<T> + Send + 'static) -> AsyncTask<LongCall<T>>
+    where
+        T: ToNapiValue + TypeName + Send + 'static,
+    {
+        AsyncTask::new(LongCall {
+            run: Some(Box::new(run)),
+        })
+    }
+}
+
+impl<T: ToNapiValue + TypeName + Send + 'static> Task for LongCall<T> {
+    type Output = T;
+    type JsValue = T;
+
+    fn compute(&mut self) -> Result<T> {
+        match self.run.take() {
+            Some(run) => run(),
+            None => Err(get_usage_error("a call was run twice".to_owned())),
+        }
+    }
+
+    fn resolve(&mut self, _env: Env, output: T) -> Result<T> {
+        Ok(output)
+    }
+}
+
+/// The error of a caller who passed what cannot be passed on to the library.
+fn get_usage_error(message: String) -> Error {
+    Error::new(Status::InvalidArg, message)
+}
+
+fn get_broken_error(type_name: &str) -> Error {
+    get_usage_error(format!("a call that used the {type_name} broke off"))
+}
+
+/// The error of a call the library refused or failed, for `index.js` to read.
+fn get_library_error(
+    kind: i32,
+    message: Option<String>,
+    line: u32,
+    column: u32,
+    detail: Option<String>,
+) -> Error {
+    let fields = serde_json::json!({
+        "kind": kind,
+        "message": message.unwrap_or_default(),
+        "line": line,
+        "column": column,
+        "detail": detail,
+    });
+    Error::new(Status::GenericFailure, format!("{ERROR_MARK}{fields}"))
+}
+
+fn to_u8(name: &str, value: u32) -> Result<u8> {
+    u8::try_from(value).map_err(|_| get_range_error(name, "from 0 to 255"))
+}
+
+fn to_u16(name: &str, value: u32) -> Result<u16> {
+    u16::try_from(value).map_err(|_| get_range_error(name, "from 0 to 65535"))
+}
+
+fn to_usize(name: &str, value: i64) -> Result<usize> {
+    usize::try_from(value).map_err(|_| get_range_error(name, "a whole number from 0"))
+}
+
+fn to_u64(name: &str, value: &BigInt) -> Result<u64> {
+    let (is_negative, number, is_exact) = value.get_u64();
+    if is_negative || !is_exact {
+        return Err(get_range_error(name, "from 0 to 2^64 - 1"));
+    }
+    Ok(number)
+}
+
+fn to_i64(name: &str, value: &BigInt) -> Result<i64> {
+    let (number, is_exact) = value.get_i64();
+    if !is_exact {
+        return Err(get_range_error(name, "from -2^63 to 2^63 - 1"));
+    }
+    Ok(number)
+}
+
+fn from_usize(value: usize) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+fn get_range_error(name: &str, range: &str) -> Error {
+    get_usage_error(format!("{name} is not {range}"))
+}
+
+/// The value of an enum, if the enum has it. The library must not be given any other.
+fn check_enum(type_name: &str, values: &[i32], value: i32) -> Result<i32> {
+    if values.contains(&value) {
+        return Ok(value);
+    }
+    Err(get_usage_error(format!("{type_name} has no variant {value}")))
+}
+
+/// The one length of the arrays that share it. An empty array is left out, so only those
+/// with values must be as long as each other.
+fn get_length(name: &str, lengths: &[usize]) -> Result<usize> {
+    let longest = lengths.iter().copied().max().unwrap_or(0);
+    for length in lengths {
+        if *length != 0 && *length != longest {
+            let message = format!("the arrays counted by {name} have {length} and {longest} values");
+            return Err(get_usage_error(message));
+        }
+    }
+    Ok(longest)
+}
+
+/// Refuses an array that does not fit the place C has for it.
+fn check_size(name: &str, length: usize, size: usize, is_exact: bool) -> Result<()> {
+    if length > size || (is_exact && length != size) {
+        let wanted = if is_exact { "exactly" } else { "at most" };
+        let message = format!("{name} takes {wanted} {size} values, not {length}");
+        return Err(get_usage_error(message));
+    }
+    Ok(())
+}
+
+/// A copy of the text C keeps at a pointer, or none for null.
+///
+/// # Safety
+///
+/// The pointer is null or to zero-terminated text.
+unsafe fn read_text(pointer: *const c_char) -> Option<String> {
+    if pointer.is_null() {
+        return None;
+    }
+    // SAFETY: the pointer is to zero-terminated text, as the caller promises.
+    let text = unsafe { CStr::from_ptr(pointer) };
+    Some(text.to_string_lossy().into_owned())
+}
+
+/// A copy of the `count` values C keeps at a pointer: none if the pointer is null.
+///
+/// # Safety
+///
+/// The pointer is null or to `count` values.
+unsafe fn read_array<T: Copy>(pointer: *const T, count: usize) -> Vec<T> {
+    if pointer.is_null() {
+        return Vec::new();
+    }
+    // SAFETY: the pointer is to `count` values, as the caller promises.
+    let values = unsafe { std::slice::from_raw_parts(pointer, count) };
+    values.to_vec()
+}

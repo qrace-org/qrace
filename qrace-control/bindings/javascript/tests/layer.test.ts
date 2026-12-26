@@ -1,0 +1,210 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+// Checks the generated layer against the built addons. Run it from the root of the
+// repository with run.sh, which builds the addons and says where they are.
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import * as rfq from '../generated/rfqontrol/index.js';
+import * as twin from '../generated/rfqontrol_twin/index.js';
+
+const ABI_PATH = 'crates/interface/c/abi.json';
+const PROGRAM_PATH = 'crates/interface/rust/examples/data/program.qasm';
+
+/** A program whose third line has a character no program has, at column 3. */
+const BROKEN_PROGRAM = 'qubit q;\n\n  ¤';
+
+/** The error of a call that must fail as the library's own. */
+async function getError(call: Promise<unknown>): Promise<rfq.RfqError> {
+  try {
+    await call;
+  } catch (error) {
+    assert.ok(error instanceof rfq.RfqError, String(error));
+    return error;
+  }
+  throw new assert.AssertionError({ message: 'the call did not fail' });
+}
+
+test('the version is that of the library\'s source', () => {
+  const abi = JSON.parse(readFileSync(ABI_PATH, 'utf8')) as { version: string };
+
+  assert.equal(rfq.version, abi.version);
+});
+
+test('a syntax error is an error with its line and column', async () => {
+  const error = await getError(rfq.qasmParse(BROKEN_PROGRAM));
+
+  assert.equal(error.kind, rfq.RfqStatus.INVALID_INPUT);
+  assert.deepEqual([error.line, error.column], [3, 3]);
+  assert.match(error.message, /line 3, column 3/);
+  assert.equal(error.name, 'RfqError');
+});
+
+test('an error is read on the thread that failed', async () => {
+  const calls: Promise<rfq.RfqError>[] = [];
+  for (let round = 0; round < 200; round++) {
+    calls.push(getError(rfq.qasmParse('¤')), getError(rfq.qasmParse(BROKEN_PROGRAM)));
+  }
+
+  const errors = await Promise.all(calls);
+
+  for (let round = 0; round < 200; round++) {
+    assert.equal(errors[2 * round]?.line, 1);
+    assert.equal(errors[2 * round + 1]?.line, 3);
+  }
+});
+
+test('a long call does not block the event loop', async () => {
+  const program = 'qubit q;\n' + 'x q;\n'.repeat(50_000);
+  let turns = 0;
+  let isDone = false;
+  const countTurn = () => {
+    turns += 1;
+    if (!isDone) {
+      setImmediate(countTurn);
+    }
+  };
+  setImmediate(countTurn);
+
+  const parsed = rfq.qasmParse(program);
+  assert.ok(parsed instanceof Promise);
+  const json = await parsed;
+  isDone = true;
+
+  assert.ok(json?.startsWith('{'));
+  assert.ok(turns > 0, 'the event loop did not turn while the program was parsed');
+});
+
+test('a handle is used, closed early, and refused after', async () => {
+  const schedule = await rfq.convertToSchedule(readFileSync(PROGRAM_PATH, 'utf8'), null);
+  assert.ok(schedule instanceof rfq.RfqSchedule);
+  assert.ok(rfq.scheduleToJson(schedule)?.startsWith('{'));
+
+  schedule.close();
+  schedule[Symbol.dispose]();
+
+  assert.equal(schedule.isClosed, true);
+  assert.throws(() => rfq.scheduleToJson(schedule), /the RfqSchedule is closed/);
+});
+
+test('a handle nobody closes is freed by the collector', async () => {
+  for (let round = 0; round < 1000; round++) {
+    rfq.conversionOptionsNew();
+  }
+  (globalThis as { gc?: () => void }).gc?.();
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
+test('a handle of another type, or a value no enum has, is refused', () => {
+  const options = rfq.conversionOptionsNew();
+
+  assert.throws(() => rfq.scheduleToJson(options as never), /schedule is not a RfqSchedule/);
+  assert.throws(() => rfq.scheduleRead('{}', 99 as never), /RfqFormat has no variant 99/);
+  options.close();
+});
+
+test('structs cross both ways with their arrays', async () => {
+  const program =
+    'qubit q; bit c; c = measure q; output int[8] sign; sign = 1 - 2 * int(c); ' +
+    'output array[bool, 2] flags; flags[0] = bool(c); flags[1] = true;';
+  const result: rfq.RfqAcquisitionResult = {
+    label: 'c',
+    protocol: rfq.RfqAcquisitionProtocol.THRESHOLDED_IQ_INTEGRATION,
+    binMode: rfq.RfqBinMode.APPEND,
+    repetitions: 2,
+    kind: rfq.RfqValuesKind.THRESHOLDED,
+    values: [1.0, 0.0],
+    imaginary: [],
+    counts: [],
+    occurrences: [],
+    traceEnds: [],
+  };
+
+  const outputs = await rfq.computeOutputs(program, null, [result], 2);
+  assert.equal(rfq.outputsGetCount(outputs), 2);
+  const flags = rfq.outputsGet(outputs, 0);
+  const sign = rfq.outputsGet(outputs, 1);
+  outputs.close();
+
+  assert.equal(flags.name, 'flags');
+  assert.equal(flags.outputType, rfq.RfqOutputType.BOOL);
+  assert.deepEqual(flags.shape, [2]);
+  assert.deepEqual(flags.bools, [true, true, false, true]);
+  assert.equal(sign.name, 'sign');
+  assert.equal(sign.outputType, rfq.RfqOutputType.INT);
+  assert.equal(sign.width, 8);
+  assert.deepEqual(sign.integers, [-1n, 1n]);
+  assert.deepEqual(sign.bools, []);
+
+  const numbers = await rfq.qbloxJoinBits([result], 'c');
+  assert.deepEqual(rfq.numbersGet(numbers), [1n, 0n]);
+  numbers.close();
+});
+
+test('a struct is passed by value', () => {
+  const builder = rfq.scheduleBuilderNew('pulse', 1);
+  const pulse = rfq.operationSquarePulse({ re: 0.4375, im: -0.15625 }, 2e-8, 'q0:mw', null, 0.0);
+  rfq.scheduleBuilderAdd(builder, pulse, null, []);
+  const schedule = rfq.scheduleBuilderBuild(builder);
+
+  const json = rfq.scheduleToJson(schedule) ?? '';
+  assert.ok(json.includes('0.4375') && json.includes('-0.15625'), json);
+  for (const handle of [builder, pulse, schedule]) {
+    handle.close();
+  }
+});
+
+test('the twin\'s chip is made of values and read back', () => {
+  const transmon: twin.RfqTwinTransmon = {
+    name: 'q0',
+    frequency: 4.8e9,
+    anharmonicity: -230e6,
+    rabiFrequency: 25e6,
+    t1: 60e-6,
+    t2: 50e-6,
+    phaseDirection: twin.RfqTwinPhaseDirection.AHEAD,
+    residualPopulation: 0.02,
+    frequencyDrift: 1e3,
+  };
+  const resonator: twin.RfqTwinResonator = {
+    name: 'q0',
+    frequency: 6.5e9,
+    dispersiveShift: -1e6,
+    bareFrequency: 6.502e9,
+    criticalAmplitude: 0.5,
+    internalQuality: 1e6,
+    couplingQuality: 2e4,
+  };
+  const values: twin.RfqTwinChipValues = { transmons: [transmon], resonators: [resonator], couplers: [] };
+
+  const chip = twin.chipNew(values);
+  const read = twin.chipGetValues(chip);
+  chip.close();
+
+  assert.deepEqual(read.transmons, [transmon]);
+  assert.deepEqual(read.resonators, [resonator]);
+  assert.deepEqual(read.couplers, []);
+  assert.equal(read.staticZz, true);
+  assert.equal(read.noiseSeed, undefined);
+
+  const slow = { ...values, transmons: [{ ...transmon, t2: 1.0 }] };
+  assert.throws(
+    () => twin.chipNew(slow),
+    (error: unknown) =>
+      error instanceof twin.RfqTwinError &&
+      error.kind === twin.RfqTwinStatus.INVALID_INPUT &&
+      error.message.includes('longer than twice its t1'),
+  );
+});
