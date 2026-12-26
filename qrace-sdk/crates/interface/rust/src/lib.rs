@@ -119,6 +119,16 @@ pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
         .map_err(|error| circuit.place_error(error))
 }
 
+/// What an operator is expected to measure of the state a circuit leaves: its mean over many
+/// shots, exactly.
+///
+/// The circuit is one that [`get_statevector`] takes, or one of Clifford gates alone, as `h`, `s`
+/// and `cx` are, on up to 10,000 qubits.
+pub fn get_expectation_value(circuit: &QuantumCircuit, operator: &SparsePauliOp) -> Result<f64> {
+    alqontrol_simulator::get_expectation_value(circuit.get_program(), operator)
+        .map_err(|error| circuit.place_error(error))
+}
+
 /// How fast the value of `operator` that a circuit is expected to measure grows with each of its
 /// parameters, where they have `values`: a number a parameter, in the order of
 /// `circuit.parameters()`.

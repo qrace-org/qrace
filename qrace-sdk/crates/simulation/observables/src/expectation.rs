@@ -23,7 +23,10 @@ use crate::pauli::{BITS_PER_WORD, SparsePauliOp, Term};
 ///
 /// `amplitudes` has the amplitude of each value of the qubits, at the index whose bit `q` is
 /// the value of qubit `q`.
-pub fn get_expectation_value(amplitudes: &[Complex64], operator: &SparsePauliOp) -> Result<f64> {
+pub fn get_expectation_value_of_amplitudes(
+    amplitudes: &[Complex64],
+    operator: &SparsePauliOp,
+) -> Result<f64> {
     check_is_state_of(amplitudes.len(), operator.num_qubits())?;
     let mut value = 0.0;
     for term in operator.get_terms() {

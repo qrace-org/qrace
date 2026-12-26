@@ -14,7 +14,7 @@
 
 use std::collections::BTreeMap;
 
-use alqontrol_observables::{SparsePauliOp, get_expectation_value};
+use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
 use num_complex::Complex64;
 use rfqontrol_error::Result;
 
@@ -68,6 +68,6 @@ impl Statevector {
 
     /// What the state is expected to measure of an operator: its mean over many shots.
     pub fn expectation_value(&self, operator: &SparsePauliOp) -> Result<f64> {
-        get_expectation_value(&self.amplitudes, operator)
+        get_expectation_value_of_amplitudes(&self.amplitudes, operator)
     }
 }

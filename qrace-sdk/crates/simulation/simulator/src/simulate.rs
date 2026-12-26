@@ -189,7 +189,7 @@ fn count_circuit(
 }
 
 /// Whether a circuit has too many qubits for amplitudes, and only what stabilizers can do.
-fn is_for_stabilizers(evaluation: &Evaluation, options: &SimulationOptions) -> bool {
+pub(crate) fn is_for_stabilizers(evaluation: &Evaluation, options: &SimulationOptions) -> bool {
     let num_qubits = get_size(&evaluation.qregs);
     num_qubits > options.max_qubits.min(MAX_ADDRESSABLE_QUBITS)
         && num_qubits <= MAX_STABILIZER_QUBITS
@@ -234,14 +234,15 @@ fn check_fits(qregs: &[Register], max_qubits: usize) -> Result<()> {
     }
     let message = format!(
         "the circuit needs a state of {num_qubits} qubits, and at most {allowed} are simulated: a \
-         state takes 16 bytes times 2 to the power of its qubits. Shots, and no state, are had of up \
-         to {MAX_STABILIZER_QUBITS} qubits where every gate is a Clifford gate, as h, s and cx are, \
-         nothing relaxes, and no loop, angle or variable depends on what is measured"
+         state takes 16 bytes times 2 to the power of its qubits. A circuit may have up to \
+         {MAX_STABILIZER_QUBITS} qubits, to be simulated or for an expectation value, if every gate \
+         is a Clifford gate, as h, s and cx are, nothing relaxes, and only an if depends on what is \
+         measured"
     );
     Err(Error::new(ErrorKind::Unsupported, message))
 }
 
-fn check_has_one_state(evaluation: &Evaluation) -> Result<()> {
+pub(crate) fn check_has_one_state(evaluation: &Evaluation) -> Result<()> {
     let instructions = &evaluation.instructions;
     let measures = |instruction| matches!(instruction, &Instruction::Measure { .. });
     if !instructions.iter().any(measures) && shots::is_measured_only_at_end(instructions) {

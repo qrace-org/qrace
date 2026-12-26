@@ -60,7 +60,7 @@ prototypes grow into is in [the design](./design.md).
 
 - The ready-made circuits in the C ABI and in the languages with a package. They are in Rust only.
 - Gradients in the C ABI and in the languages with a package.
-- What an operator is expected to measure of a Clifford circuit on many qubits.
+- `get_expectation_value` in the C ABI and in the languages with a package.
 - Circuits as LaTeX in the C ABI and in the languages with a package.
 
 ## Prototype 6: a public release

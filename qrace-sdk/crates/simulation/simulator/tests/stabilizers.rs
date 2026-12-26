@@ -14,8 +14,10 @@
 
 mod utils;
 
+use alqontrol_observables::SparsePauliOp;
 use alqontrol_simulator::{
-    Counts, NoiseModel, Relaxation, SimulationOptions, get_statevector, simulate,
+    Counts, NoiseModel, Relaxation, SimulationOptions, get_expectation_value, get_statevector,
+    simulate,
 };
 use utils::parse;
 
@@ -208,5 +210,113 @@ fn a_large_circuit_with_another_gate_or_with_relaxation_is_refused() {
         let refusal = simulate(&parse(&text), &options).unwrap_err();
 
         assert!(refusal.message.contains("Clifford"), "{refusal}");
+    }
+}
+
+/// Every string of Pauli matrices on some qubits, each with a number of its own.
+fn get_every_pauli_string(num_qubits: usize) -> Vec<(String, f64)> {
+    let mut labels = vec![String::new()];
+    for _ in 0..num_qubits {
+        labels = labels
+            .iter()
+            .flat_map(|label| ["I", "X", "Y", "Z"].map(|letter| format!("{label}{letter}")))
+            .collect();
+    }
+    let numbers = (1..).map(|place| f64::from(place).sqrt());
+    labels.into_iter().zip(numbers).collect()
+}
+
+fn get_operator(list: &[(String, f64)]) -> SparsePauliOp {
+    let list: Vec<(&str, f64)> = list
+        .iter()
+        .map(|(label, number)| (label.as_str(), *number))
+        .collect();
+    SparsePauliOp::from_list(&list).unwrap()
+}
+
+#[test]
+fn a_large_circuit_is_expected_to_measure_what_its_state_is() {
+    let mut dice = Dice(2);
+    let on_four = get_every_pauli_string(4);
+    // The same strings on 40 qubits, of which 36 are not used.
+    let on_forty: Vec<(String, f64)> = on_four
+        .iter()
+        .map(|(label, number)| ("I".repeat(18) + "Z" + &"I".repeat(17) + label, *number))
+        .collect();
+    let (on_four, on_forty) = (get_operator(&on_four), get_operator(&on_forty));
+    for _ in 0..100 {
+        let mut gates = String::new();
+        for _ in 0..25 {
+            gates += &dice.get_statement(4);
+        }
+        let state = get_statevector(&parse(&format!("qubit[4] q; {gates}"))).unwrap();
+        let expected = state.expectation_value(&on_four).unwrap();
+
+        let large = parse(&format!("qubit[40] q; {gates}"));
+        let value = get_expectation_value(&large, &on_forty).unwrap();
+
+        assert!(
+            (value - expected).abs() < 1e-9,
+            "{value} {expected}\n{gates}"
+        );
+    }
+}
+
+#[test]
+fn a_small_circuit_with_any_gate_is_expected_to_measure_what_its_state_is() {
+    let program = parse("qubit[2] q; ry(0.4) q[0]; t q[0]; cx q[0], q[1];");
+    let operator = get_operator(&get_every_pauli_string(2));
+
+    let value = get_expectation_value(&program, &operator).unwrap();
+
+    let state = get_statevector(&program).unwrap();
+    assert_eq!(value, state.expectation_value(&operator).unwrap());
+}
+
+#[test]
+fn a_thousand_qubits_agree_with_the_strings_of_their_state() {
+    let text = "qubit[1000] q; h q[0]; for int i in [0:998] { cx q[i], q[i + 1]; }";
+    let program = parse(text);
+    let on_others = "X".repeat(998);
+    let cases = [
+        ("X".repeat(1000), 1.0),
+        (format!("YY{on_others}"), -1.0),
+        (format!("ZZ{}", "I".repeat(998)), 1.0),
+        (format!("Z{}", "I".repeat(999)), 0.0),
+    ];
+
+    for (label, expected) in cases {
+        let operator = SparsePauliOp::from_list(&[(&label, 1.0)]).unwrap();
+        assert_eq!(
+            get_expectation_value(&program, &operator).unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn a_circuit_with_no_state_or_too_large_a_one_has_no_expectation_value() {
+    let cases = [
+        (
+            "qubit[29] q; t q[0];",
+            29,
+            "the circuit needs a state of 29 qubits",
+        ),
+        (
+            "qubit[40] q; bit c; h q[0]; c = measure q[0];",
+            40,
+            "a circuit that measures",
+        ),
+        (
+            "qubit[40] q; h q[0];",
+            39,
+            "the operator is on 39 qubits, and the circuit on 40",
+        ),
+    ];
+
+    for (text, num_qubits, message) in cases {
+        let operator = SparsePauliOp::from_list(&[(&"Z".repeat(num_qubits), 1.0)]).unwrap();
+        let error = get_expectation_value(&parse(text), &operator).unwrap_err();
+        assert!(error.message.starts_with(message), "{}", error.message);
     }
 }

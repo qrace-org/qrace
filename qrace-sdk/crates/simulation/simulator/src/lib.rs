@@ -15,8 +15,9 @@
 //! [`simulate`] runs a program shot by shot. Gates are their matrices, and a [`NoiseModel`]
 //! says what goes wrong after them.
 //! [`get_statevector`] gives the state a program without measurements leaves, as a
-//! [`Statevector`] to ask probabilities and expectation values of, and [`get_gradient`] how fast
-//! an expectation value grows with the inputs of a program.
+//! [`Statevector`] to ask probabilities and expectation values of. [`get_expectation_value`] gives
+//! one of those with no state asked for, and [`get_gradient`] how fast it grows with the inputs
+//! of a program.
 //!
 //! ```
 //! use alqontrol_simulator::{SimulationOptions, simulate};
@@ -33,6 +34,7 @@
 
 mod counts;
 mod device;
+mod expectation;
 mod gradient;
 mod idle;
 mod measured;
@@ -47,6 +49,7 @@ mod statevector;
 mod turns;
 
 pub use counts::Counts;
+pub use expectation::get_expectation_value;
 pub use gradient::get_gradient;
 pub use measured::get_counts_of_shots;
 pub use noise::{NoiseModel, Relaxation};

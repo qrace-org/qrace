@@ -45,6 +45,29 @@ let value = get_statevector(&circuit)?.expectation_value(&operator)?;
 
 The state is for a circuit that neither measures nor resets a qubit it has used, of 28 qubits at most.
 
+## From a circuit
+
+`get_expectation_value` gives what an operator is expected to measure of the state a circuit leaves, with no state asked
+for. So it is also for a [Clifford circuit](./simulator.md#clifford-circuits-on-many-qubits) of more than 28 qubits, up
+to 10,000, whose state no memory holds:
+
+```rust
+use alqontrol::{QuantumCircuit, SparsePauliOp, get_expectation_value};
+
+let mut circuit = QuantumCircuit::new(500, 0)?;
+circuit.h(0)?;
+for qubit in 0..499 {
+    circuit.cx(qubit, qubit + 1)?;
+}
+
+let parity = SparsePauliOp::from_list(&[(&"X".repeat(500), 1.0)])?;
+assert_eq!(get_expectation_value(&circuit, &parity)?, 1.0);
+```
+
+- **It is exact**, as from a state: no shots, and no noise.
+- **The operator is on every qubit of the circuit**, those it does not use among them.
+- **It is fast**: the parities of all 499 neighbours in this circuit take 10 milliseconds, its gates among them.
+
 ## From counts
 
 `get_expectation_value_of_counts` gives the mean of an operator over the shots a simulation counted, noise

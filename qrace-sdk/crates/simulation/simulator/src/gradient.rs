@@ -21,10 +21,11 @@ use alqontrol_evaluator::{
     Gate, Instruction, Operation, bind_inputs, evaluate, get_input_names, get_size,
 };
 use alqontrol_observables::{SparsePauliOp, apply_operator};
-use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_error::Result;
 use rfqontrol_gates::one_qubit::get_inverse;
 use rfqontrol_qasm::ast::Program;
 
+use crate::expectation::check_is_on_qubits;
 use crate::shots;
 use crate::simulate::check_has_state;
 use crate::state::State;
@@ -58,17 +59,6 @@ pub fn get_gradient(
         }
     }
     Ok(gradient)
-}
-
-fn check_is_on_qubits(operator: &SparsePauliOp, num_qubits: usize) -> Result<()> {
-    if operator.num_qubits() == num_qubits {
-        return Ok(());
-    }
-    let message = format!(
-        "the operator is on {} qubits, and the circuit on {num_qubits}",
-        operator.num_qubits()
-    );
-    Err(Error::new(ErrorKind::InvalidInput, message))
 }
 
 /// Adds to the gradient what comes from one gate. `state` and `measured` are as they are right

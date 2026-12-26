@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::f64::consts::FRAC_1_SQRT_2;
 
 use alqontrol_observables::{
-    Complex64, SparsePauliOp, apply_operator, get_expectation_value,
+    Complex64, SparsePauliOp, apply_operator, get_expectation_value_of_amplitudes,
     get_expectation_value_of_counts,
 };
 use rfqontrol_error::ErrorKind;
@@ -29,7 +29,7 @@ const ROOT_HALF_I: Complex64 = Complex64::new(0.0, FRAC_1_SQRT_2);
 /// What a state is expected to measure of one Pauli string.
 fn get_mean(state: &[Complex64], label: &str) -> f64 {
     let operator = SparsePauliOp::from_list(&[(label, 1.0)]).expect("a Pauli string");
-    get_expectation_value(state, &operator).expect("a state of the operator's qubits")
+    get_expectation_value_of_amplitudes(state, &operator).expect("a state of the operator's qubits")
 }
 
 fn count(pairs: &[(&str, u64)]) -> BTreeMap<String, u64> {
@@ -78,7 +78,7 @@ fn a_bell_pair_agrees_in_x_and_z_and_disagrees_in_y() {
     assert!((get_mean(&bell, "YY") + 1.0).abs() < CLOSE);
     assert!((get_mean(&bell, "ZZ") - 1.0).abs() < CLOSE);
     assert!(get_mean(&bell, "ZI").abs() < CLOSE);
-    let value = get_expectation_value(&bell, &energy).unwrap();
+    let value = get_expectation_value_of_amplitudes(&bell, &energy).unwrap();
     assert!((value - 2.25).abs() < CLOSE, "{value}");
 }
 
@@ -200,7 +200,9 @@ fn a_state_or_counts_that_are_not_of_the_operator_are_refused() {
     let state = [Complex64::ONE, ZERO];
 
     let messages = [
-        get_expectation_value(&state, &on_two).unwrap_err().message,
+        get_expectation_value_of_amplitudes(&state, &on_two)
+            .unwrap_err()
+            .message,
         get_expectation_value_of_counts(&count(&[("0", 1)]), &on_two)
             .unwrap_err()
             .message,

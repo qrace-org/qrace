@@ -19,7 +19,7 @@ const BITS_PER_WORD: usize = u64::BITS as usize;
 /// An X, a Y, a Z or nothing on each qubit. A bit of `xs` and one of `zs` say which: a Y has
 /// both. The bits are kept 64 in a number, so that two strings are multiplied 64 qubits at once.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct PauliString {
+pub(crate) struct PauliString {
     xs: Vec<u64>,
     zs: Vec<u64>,
     pub(super) is_negative: bool,
@@ -45,6 +45,27 @@ impl PauliString {
         let mut string = Self::identity(num_qubits);
         set_bit(&mut string.zs, qubit, true);
         string
+    }
+
+    /// The string that a text writes, of the letters I, X, Y and Z with qubit 0 last.
+    pub(crate) fn from_label(label: &str) -> Self {
+        let mut string = Self::identity(label.len());
+        for (qubit, letter) in label.chars().rev().enumerate() {
+            set_bit(&mut string.xs, qubit, matches!(letter, 'X' | 'Y'));
+            set_bit(&mut string.zs, qubit, matches!(letter, 'Z' | 'Y'));
+        }
+        string
+    }
+
+    /// Whether two strings are each other's negative when multiplied the other way round: where
+    /// their matrices differ on an odd number of qubits, those without a matrix aside.
+    pub(super) fn anticommutes_with(&self, other: &Self) -> bool {
+        let mut is_odd = false;
+        for word in 0..self.xs.len() {
+            let differing = (self.xs[word] & other.zs[word]) ^ (self.zs[word] & other.xs[word]);
+            is_odd ^= differing.count_ones() % 2 == 1;
+        }
+        is_odd
     }
 
     /// Whether the string has an X or a Y on a qubit, so that it anticommutes with its Z.

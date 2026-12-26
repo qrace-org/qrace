@@ -25,9 +25,9 @@ use alqontrol_evaluator::{Gate, Matrix};
 
 use crate::random::Random;
 use crate::stabilizers::clifford::{Step, get_steps, get_turn};
-use crate::stabilizers::pauli_string::PauliString;
 
 pub(crate) use clifford::has_clifford_gates_only;
+pub(crate) use pauli_string::PauliString;
 
 pub(crate) struct StabilizerState {
     /// The strings the state agrees with: an operator that leaves it as it is.
@@ -117,9 +117,29 @@ impl StabilizerState {
     /// The value of a qubit whose Z the state agrees with: the sign of the product of the
     /// stabilizers that make up that Z.
     fn get_certain_value(&self, qubit: usize) -> bool {
+        self.get_sign_of_product(|partner| partner.has_x(qubit))
+    }
+
+    /// The mean of a string of Pauli matrices: 1 or -1 if the state agrees with it or with its
+    /// negative, and 0 if it is as often the one as the other.
+    pub(crate) fn get_mean(&self, string: &PauliString) -> f64 {
+        let mut stabilizers = self.stabilizers.iter();
+        if stabilizers.any(|stabilizer| stabilizer.anticommutes_with(string)) {
+            return 0.0;
+        }
+        let is_negative = self.get_sign_of_product(|partner| partner.anticommutes_with(string));
+        if is_negative == string.is_negative {
+            1.0
+        } else {
+            -1.0
+        }
+    }
+
+    /// Whether the product of some stabilizers is negative: those whose partner is chosen.
+    fn get_sign_of_product(&self, is_chosen: impl Fn(&PauliString) -> bool) -> bool {
         let mut product = PauliString::identity(self.stabilizers.len());
         for (stabilizer, partner) in self.stabilizers.iter().zip(&self.partners) {
-            if partner.has_x(qubit) {
+            if is_chosen(partner) {
                 product.multiply_by(stabilizer);
             }
         }

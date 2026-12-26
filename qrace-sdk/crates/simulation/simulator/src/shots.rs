@@ -88,12 +88,7 @@ pub(crate) fn sample_final_stabilizers(
     shots: u64,
     random: &mut Random,
 ) -> Counts {
-    let mut state = StabilizerState::new(get_size(&evaluation.qregs));
-    for instruction in &evaluation.instructions {
-        if let Instruction::Gate(gate) = instruction {
-            state.apply(gate);
-        }
-    }
+    let state = play_clifford_gates(evaluation);
     let sources = get_sources(&evaluation.instructions, get_size(&evaluation.cregs));
     let sampler = state.into_sampler(random);
     let mut counts = Counts::new();
@@ -149,6 +144,17 @@ pub(crate) fn play_gates(evaluation: &Evaluation) -> Result<State> {
         }
     }
     Ok(state)
+}
+
+/// Does as [`play_gates`] for a circuit of Clifford gates alone.
+pub(crate) fn play_clifford_gates(evaluation: &Evaluation) -> StabilizerState {
+    let mut state = StabilizerState::new(get_size(&evaluation.qregs));
+    for instruction in &evaluation.instructions {
+        if let Instruction::Gate(gate) = instruction {
+            state.apply(gate);
+        }
+    }
+    state
 }
 
 /// Runs one shot on a device with every qubit at 0, and gives what its bits were measured as.
