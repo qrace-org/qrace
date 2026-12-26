@@ -65,6 +65,7 @@ static void a_null_circuit_is_refused_by_every_function(void) {
     char *qasm = NULL;
     const char *name = NULL;
     AlqQuantumCircuit *made = NULL;
+    AlqCounts *ops = NULL;
 
     CHECK(is_refused_as_null(alq_quantum_circuit_add_quantum_register(NULL, 1, "a"), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_add_classical_register(NULL, 1, "a"), "circuit"));
@@ -73,6 +74,10 @@ static void a_null_circuit_is_refused_by_every_function(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_measure_all(NULL), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_reset(NULL, 0), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_barrier(NULL, NULL, 0), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_delay(NULL, 1.0, NULL, 0, "ns"), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_depth(NULL, &number), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_size(NULL, &number), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_count_ops(NULL, &ops), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_num_qubits(NULL, &number), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_num_clbits(NULL, &number), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_get_qreg_count(NULL, &number), "circuit"));
@@ -105,6 +110,10 @@ static void what_is_added_to_a_circuit_is_not_null_or_what_is_not_utf8(void) {
                              "params"));
     CHECK(is_refused_as_null(alq_quantum_circuit_append(circuit, "h", NULL, 0, NULL, 1), "qubits"));
     CHECK(is_refused_as_null(alq_quantum_circuit_barrier(circuit, NULL, 2), "qubits"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_delay(circuit, 1.0, NULL, 2, "ns"), "qubits"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_delay(circuit, 1.0, NULL, 0, NULL), "unit"));
+    CHECK(is_refused_as_not_utf8(alq_quantum_circuit_delay(circuit, 1.0, NULL, 0, NOT_UTF8),
+                                 "unit"));
     alq_quantum_circuit_free(circuit);
 }
 
@@ -120,6 +129,9 @@ static void what_is_read_of_a_circuit_is_not_written_to_null(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_get_creg(circuit, 0, NULL), "creg"));
     CHECK(is_refused_as_null(alq_quantum_circuit_to_qasm(circuit, NULL), "qasm"));
     CHECK(is_refused_as_null(alq_quantum_circuit_get_parameter_count(circuit, NULL), "count"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_depth(circuit, NULL), "depth"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_size(circuit, NULL), "size"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_count_ops(circuit, NULL), "counts"));
     alq_quantum_circuit_free(circuit);
 }
 

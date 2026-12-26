@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_quantum_circuit_delay` makes qubits wait, and `alq_quantum_circuit_depth`, `_size` and
+  `_count_ops` say how large a circuit is. A C caller added a delay only by reading a program, and had no size.
 - `alqontrol-ffi`: `alq_quantum_circuit_get_parameter_count` and `_get_parameter` name the parameters of a
   circuit, and `alq_quantum_circuit_assign_parameters` gives a circuit with values for them. A program with an
   `input` could be read from C and not run before.

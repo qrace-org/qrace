@@ -114,6 +114,7 @@ fn use_a_circuit() {
     let mut circuit: *mut AlqQuantumCircuit = ptr::null_mut();
     let mut read: *mut AlqQuantumCircuit = ptr::null_mut();
     let mut qasm: *mut c_char = ptr::null_mut();
+    let mut ops: *mut AlqCounts = ptr::null_mut();
     let qubits = [0, 1];
     // SAFETY: each text is zero-terminated, each output can be written to, the array has the
     // length it is passed with, and each handle and text is freed once.
@@ -127,6 +128,12 @@ fn use_a_circuit() {
         alq_quantum_circuit_reset(circuit, 0);
         alq_quantum_circuit_measure(circuit, 0, 0);
         alq_quantum_circuit_measure_all(circuit);
+        alq_quantum_circuit_delay(circuit, 1.0, qubits.as_ptr(), 2, c"ns".as_ptr());
+        assert_eq!(
+            alq_quantum_circuit_count_ops(circuit, &mut ops),
+            AlqStatus::ALQ_OK
+        );
+        alq_counts_free(ops);
         assert_eq!(
             alq_quantum_circuit_to_qasm(circuit, &mut qasm),
             AlqStatus::ALQ_OK

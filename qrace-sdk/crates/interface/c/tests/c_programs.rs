@@ -64,6 +64,11 @@ fn the_parameters_of_a_circuit_are_read_and_given_values() {
 }
 
 #[test]
+fn a_circuit_waits_and_says_how_large_it_is() {
+    run_program("size");
+}
+
+#[test]
 fn a_circuit_is_drawn_folded_or_not() {
     run_program("draw");
 }

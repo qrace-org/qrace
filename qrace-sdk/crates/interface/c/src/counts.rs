@@ -10,7 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The counts of a simulation, read key by key.
+//! Counts by a key, read key by key: the shots of a simulation by what they measured, and the
+//! operations of a circuit by name.
 
 use std::ffi::{CString, c_char};
 
@@ -20,25 +21,27 @@ use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, set};
 use crate::text::get_c_string;
 
-/// How many shots measured each value of the bits, in the order of the values as text.
+/// A count for each key, in the order of the keys as text: how many shots measured each value
+/// of the bits, or how many of each operation a circuit has.
 pub struct AlqCounts {
     /// Each key as C reads text, which an `AlqCount` points to, and its count.
     entries: Vec<(CString, u64)>,
 }
 
-/// One value of the bits, and how many shots measured it.
+/// One key and its count: a value of the bits and how many shots measured it, or the name of
+/// an operation and how many of it a circuit has.
 #[repr(C)]
 #[derive(Debug)]
 pub struct AlqCount {
-    /// The value as Qiskit writes it: a character a bit, the first bit of a register last, and
-    /// the registers apart by a space, the first register last. Zero-terminated text the counts
-    /// own, valid until the counts are freed.
+    /// A value of the bits is written as Qiskit writes it: a character a bit, the first bit of
+    /// a register last, and the registers apart by a space, the first register last.
+    /// Zero-terminated text the counts own, valid until the counts are freed.
     pub key: *const c_char,
     pub count: u64,
 }
 
-/// Writes to `*count` how many values of the bits were measured: how many keys the counts
-/// have.
+/// Writes to `*count` how many keys the counts have: how many values of the bits were
+/// measured, or how many operations of different names a circuit has.
 ///
 /// # Safety
 ///

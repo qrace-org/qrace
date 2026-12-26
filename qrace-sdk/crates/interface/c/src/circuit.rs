@@ -245,6 +245,31 @@ pub unsafe extern "C" fn alq_quantum_circuit_barrier(
     }
 }
 
+/// Makes these qubits wait for a duration in a unit: `ns`, `us`, `ms` or `s`. With no qubits,
+/// `qubit_count` 0, all of them wait. A duration below 0, or one that is no number, is refused.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit that nothing else is using, `qubits` an array of
+/// `qubit_count` numbers, which may be null if there are none, and `unit` zero-terminated text.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_delay(
+    circuit: *mut AlqQuantumCircuit,
+    duration: f64,
+    qubits: *const usize,
+    qubit_count: usize,
+    unit: *const c_char,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        change(circuit, |circuit| {
+            let qubits = get_array(qubits, qubit_count, "qubits")?;
+            let unit = get_text(unit, "unit")?;
+            circuit.delay(duration, qubits, unit)
+        })
+    }
+}
+
 /// Writes to `*num_qubits` how many qubits the circuit has.
 ///
 /// # Safety

@@ -30,6 +30,7 @@ mod parameters;
 mod qasm;
 mod registers;
 mod simulate;
+mod size;
 mod statevector;
 mod text;
 
@@ -41,5 +42,6 @@ pub use parameters::*;
 pub use qasm::{alq_convert_qasm2, alq_format_qasm};
 pub use registers::*;
 pub use simulate::*;
+pub use size::*;
 pub use statevector::*;
 pub use text::alq_free_string;

@@ -47,7 +47,8 @@ typedef int32_t AlqStatus;
 #endif // __STDC_VERSION__ >= 202311L
 #endif // __cplusplus
 
-// How many shots measured each value of the bits, in the order of the values as text.
+// A count for each key, in the order of the keys as text: how many shots measured each value
+// of the bits, or how many of each operation a circuit has.
 typedef struct AlqCounts AlqCounts;
 
 // How a circuit is drawn.
@@ -74,11 +75,12 @@ typedef struct AlqSimulationResult AlqSimulationResult;
 // The state of the qubits of a circuit: an amplitude for each value they can have.
 typedef struct AlqStatevector AlqStatevector;
 
-// One value of the bits, and how many shots measured it.
+// One key and its count: a value of the bits and how many shots measured it, or the name of
+// an operation and how many of it a circuit has.
 typedef struct AlqCount {
-  // The value as Qiskit writes it: a character a bit, the first bit of a register last, and
-  // the registers apart by a space, the first register last. Zero-terminated text the counts
-  // own, valid until the counts are freed.
+  // A value of the bits is written as Qiskit writes it: a character a bit, the first bit of
+  // a register last, and the registers apart by a space, the first register last.
+  // Zero-terminated text the counts own, valid until the counts are freed.
   const char *key;
   uint64_t count;
 } AlqCount;
@@ -193,6 +195,17 @@ AlqStatus alq_quantum_circuit_barrier(struct AlqQuantumCircuit *circuit,
                                       const size_t *qubits,
                                       size_t qubit_count);
 
+// Makes these qubits wait for a duration in a unit: ns, us, ms or s. With no qubits,
+// qubit_count 0, all of them wait. A duration below 0, or one that is no number, is refused.
+//
+// circuit must be a handle of a circuit that nothing else is using, qubits an array of
+// qubit_count numbers, which may be null if there are none, and unit zero-terminated text.
+AlqStatus alq_quantum_circuit_delay(struct AlqQuantumCircuit *circuit,
+                                    double duration,
+                                    const size_t *qubits,
+                                    size_t qubit_count,
+                                    const char *unit);
+
 // Writes to *num_qubits how many qubits the circuit has.
 //
 // circuit must be a handle of a circuit, and num_qubits must point to memory a size_t
@@ -220,8 +233,8 @@ AlqStatus alq_quantum_circuit_to_qasm(const struct AlqQuantumCircuit *circuit, c
 // circuit must be null or a handle of a circuit that was not freed before.
 void alq_quantum_circuit_free(struct AlqQuantumCircuit *circuit);
 
-// Writes to *count how many values of the bits were measured: how many keys the counts
-// have.
+// Writes to *count how many keys the counts have: how many values of the bits were
+// measured, or how many operations of different names a circuit has.
 //
 // counts must be a handle of counts, and count must point to memory a size_t can be
 // written to.
@@ -448,6 +461,35 @@ void alq_simulation_options_free(struct AlqSimulationOptions *options);
 //
 // result must be null or a handle of a simulation result that was not freed before.
 void alq_simulation_result_free(struct AlqSimulationResult *result);
+
+// Writes to *depth how many steps the circuit takes if operations on different qubits are
+// done at once: the longest row of operations that each wait for the one before. A barrier is
+// no step.
+//
+// The circuit is evaluated for it, so a circuit that cannot be is refused as it is when it is
+// drawn.
+//
+// circuit must be a handle of a circuit, and depth must point to memory a size_t can be
+// written to.
+AlqStatus alq_quantum_circuit_depth(const struct AlqQuantumCircuit *circuit, size_t *depth);
+
+// Writes to *size how many operations the circuit has: its gates, measurements, resets and
+// delays. The circuit is evaluated for it.
+//
+// circuit must be a handle of a circuit, and size must point to memory a size_t can be
+// written to.
+AlqStatus alq_quantum_circuit_size(const struct AlqQuantumCircuit *circuit, size_t *size);
+
+// Gives how many of each operation the circuit has, by name: 1 for the key cx, 2 for
+// measure. A barrier is counted too. The circuit is evaluated for it.
+//
+// On success *counts is a handle to read as the counts of a simulation are and to free with
+// alq_counts_free; on failure it is null.
+//
+// circuit must be a handle of a circuit, and counts must point to memory a pointer can be
+// written to.
+AlqStatus alq_quantum_circuit_count_ops(const struct AlqQuantumCircuit *circuit,
+                                        struct AlqCounts **counts);
 
 // Gives the state a circuit that neither measures nor resets leaves.
 //

@@ -130,6 +130,9 @@ reads both libraries.
 | `alq_quantum_circuit_measure_all(circuit)` | Measures every qubit into a new register of bits, `meas`, after a barrier. |
 | `alq_quantum_circuit_reset(circuit, qubit)` | Puts a qubit back to 0. |
 | `alq_quantum_circuit_barrier(circuit, qubits, qubit_count)` | A barrier on qubits, or on all of them if there are none. |
+| `alq_quantum_circuit_delay(circuit, duration, qubits, qubit_count, unit)` | Makes qubits wait, or all of them if there are none. The unit is `ns`, `us`, `ms` or `s`. |
+| `alq_quantum_circuit_depth(circuit, &depth)`, `alq_quantum_circuit_size(circuit, &size)` | How many steps the circuit takes if operations on different qubits are done at once, and how many gates, measurements, resets and delays it has. |
+| `alq_quantum_circuit_count_ops(circuit, &counts)` | How many of each operation the circuit has, by name, as an `AlqCounts` to free with `alq_counts_free`. |
 | `alq_quantum_circuit_num_qubits(circuit, &num_qubits)`, `alq_quantum_circuit_num_clbits(circuit, &num_clbits)` | How many qubits, and bits, the circuit has. |
 | `alq_quantum_circuit_get_qreg_count(circuit, &count)`, `alq_quantum_circuit_get_qreg(circuit, index, &qreg)` | The quantum registers, in the order of their qubits, as `AlqRegister`s: a `name`, a `size`, and `is_indexed`, which is false for one declared without a size, as `qubit q;`. |
 | `alq_quantum_circuit_get_creg_count(circuit, &count)`, `alq_quantum_circuit_get_creg(circuit, index, &creg)` | The classical registers, in the order of their bits. |
