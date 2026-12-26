@@ -955,19 +955,19 @@ fn what_an_if_on_a_measurement_cannot_do_is_unsupported() {
     let cases = [
         (
             "if (c[0]) { n = 1; }",
-            "a variable is given a value here that depends on what is measured, which is known only in a run",
+            "a variable is given a value here that depends on a bit whose value is known only in a run",
         ),
         (
             "for int i in [0:1] { if (c[0]) { break; } }",
-            "a 'break', 'continue', 'return' or 'end' that depends on what is measured is known only in a run",
+            "a 'break', 'continue', 'return' or 'end' depends on a bit whose value is known only in a run",
         ),
         (
             "if (c == 5) { x q[0]; }",
-            "a condition reads more than 10 bits that are measured",
+            "a condition reads more than 10 bits whose values are known only in a run",
         ),
         (
             "def f(qubit a) -> int { x a; return 1; } if (c[0] && f(q[0]) == 1) { x q[1]; }",
-            "a condition on what is measured does something to the circuit",
+            "a condition on a bit does something to the circuit",
         ),
     ];
 

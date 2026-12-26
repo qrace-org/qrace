@@ -89,7 +89,7 @@ impl Evaluator<'_> {
         }
         let measured = self.work_out_answer(question, clbit)?;
         if self.instruction_count != count_before {
-            let message = "a condition on what is measured does something to the circuit";
+            let message = "a condition on a bit does something to the circuit";
             return Err(get_unsupported(question.get_span(), message));
         }
         // It may be the same whatever is measured, as `c || !c` is.
@@ -103,8 +103,8 @@ impl Evaluator<'_> {
     pub(super) fn start_fork(&mut self, span: Span) -> Result<Fork> {
         if self.fork_depth == MAX_FORK_DEPTH {
             let message = format!(
-                "an 'if' or a 'switch' on what is measured has more than {MAX_FORK_DEPTH} ways \
-                 one inside the other"
+                "an 'if' or a 'switch' on a bit has more than {MAX_FORK_DEPTH} ways one inside \
+                 the other"
             );
             return Err(get_unsupported(span, message));
         }
@@ -121,13 +121,13 @@ impl Evaluator<'_> {
     /// Ends one side of a fork, and goes back to where the fork is for the other.
     pub(super) fn end_side(&mut self, fork: &Fork, flow: Flow) -> Result<Side> {
         if flow != Flow::Next {
-            let message = "a 'break', 'continue', 'return' or 'end' that depends on what is \
-                           measured is known only in a run";
+            let message = "a 'break', 'continue', 'return' or 'end' depends on a bit whose \
+                           value is known only in a run";
             return Err(get_unsupported(fork.span, message));
         }
         if self.scopes != fork.scopes {
-            let message = "a variable is given a value here that depends on what is measured, \
-                           which is known only in a run";
+            let message = "a variable is given a value here that depends on a bit whose value \
+                           is known only in a run";
             return Err(get_unsupported(fork.span, message));
         }
         Ok(Side {
@@ -189,7 +189,8 @@ impl Evaluator<'_> {
                 (Err(_), Some(clbit)) if clbits.len() < MAX_CONDITION_CLBITS => clbits.push(clbit),
                 (Err(_), Some(_)) => {
                     let message = format!(
-                        "a condition reads more than {MAX_CONDITION_CLBITS} bits that are measured"
+                        "a condition reads more than {MAX_CONDITION_CLBITS} bits whose values are \
+                         known only in a run"
                     );
                     return Err(get_unsupported(question.get_span(), message));
                 }

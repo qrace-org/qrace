@@ -326,7 +326,7 @@
       "column": 0,
       "kind": "invalid input",
       "line": 0,
-      "message": "invalid input: a circuit that measures, resets, sets a bit or has an 'if' on a bit cannot be undone"
+      "message": "invalid input: a circuit that measures, resets, sets a bit or has an 'if' or a 'switch' on a bit cannot be undone"
     }
   },
   "a circuit with an if on a measurement, before and after another": {

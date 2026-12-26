@@ -180,7 +180,8 @@ fn negate(angle: f64) -> f64 {
 
 fn get_not_a_gate(change: &str) -> Error {
     let message = format!(
-        "a circuit that measures, resets, sets a bit or has an 'if' on a bit cannot be {change}"
+        "a circuit that measures, resets, sets a bit or has an 'if' or a 'switch' on a bit cannot \
+         be {change}"
     );
     Error::new(ErrorKind::InvalidInput, message)
 }

@@ -211,7 +211,8 @@ fn an_if_on_a_bit_the_circuit_does_not_measure_is_not_left_out() {
         (correct.power(-1), "undone"),
     ] {
         let message = format!(
-            "a circuit that measures, resets, sets a bit or has an 'if' on a bit cannot be {change}"
+            "a circuit that measures, resets, sets a bit or has an 'if' or a 'switch' on a bit \
+             cannot be {change}"
         );
         let refusal = refused.unwrap_err();
         assert_eq!(refusal.kind, ErrorKind::InvalidInput);
