@@ -12,14 +12,15 @@
 
 //! Qblox SPI racks across the C ABI.
 
+use std::collections::BTreeMap;
 use std::ffi::c_char;
 use std::panic::AssertUnwindSafe;
-use std::ptr;
 use std::time::Duration;
 
+use rfqontrol::Result;
 use rfqontrol::spirack::{ModuleType, Ramp, RampControl, Span, SpiRack};
-use rfqontrol::{Error, ErrorKind, Result};
 
+use crate::documents::{free, get, put};
 use crate::error::{RfqStatus, run};
 use crate::text::{get_null_error, get_text, set_text};
 
@@ -106,23 +107,16 @@ pub unsafe extern "C" fn rfq_spi_rack_connect(
     timeout_ms: u32,
     rack: *mut *mut RfqSpiRack,
 ) -> RfqStatus {
-    // Nothing of the rack is left half-changed if this unwinds: the handle is not yet made.
-    run(AssertUnwindSafe(|| {
-        if rack.is_null() {
-            return Err(get_null_error("rack"));
-        }
-        // SAFETY: `rack` is not null, and the caller guarantees it can be written to.
-        unsafe { *rack = ptr::null_mut() };
-        // SAFETY: the caller guarantees `port` is a zero-terminated string.
-        let port = unsafe { get_text(port, "port") }?;
-        let timeout = Duration::from_millis(u64::from(timeout_ms));
-        let handle = Box::new(RfqSpiRack {
-            rack: SpiRack::connect(port, timeout)?,
-        });
-        // SAFETY: as above.
-        unsafe { *rack = Box::into_raw(handle) };
-        Ok(())
-    }))
+    // SAFETY: the caller guarantees `rack` can be written to, and `port` is a zero-terminated
+    // string.
+    unsafe {
+        put(rack, "rack", || {
+            let port = get_text(port, "port")?;
+            let timeout = Duration::from_millis(u64::from(timeout_ms));
+            let rack = SpiRack::connect(port, timeout)?;
+            Ok(RfqSpiRack { rack })
+        })
+    }
 }
 
 /// Closes a connection and frees its handle. What the rack outputs stays as it is. Passing
@@ -133,16 +127,8 @@ pub unsafe extern "C" fn rfq_spi_rack_connect(
 /// `rack` must be null or a handle from `rfq_spi_rack_connect` that was not closed before.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_spi_rack_close(rack: *mut RfqSpiRack) {
-    if rack.is_null() {
-        return;
-    }
-    // SAFETY: the caller guarantees `rack` came from `Box::into_raw` in `rfq_spi_rack_connect`.
-    let handle = unsafe { Box::from_raw(rack) };
-    // Dropping a connection only closes a port, but nothing may unwind into the caller.
-    let _ = run(AssertUnwindSafe(move || {
-        drop(handle);
-        Ok(())
-    }));
+    // SAFETY: the caller guarantees `rack` is null or came from `rfq_spi_rack_connect`.
+    unsafe { free(rack) }
 }
 
 /// Writes the firmware version of the controller to `*text`, as plain text. Free it with
@@ -227,10 +213,7 @@ pub unsafe extern "C" fn rfq_spi_rack_add_spi_module(
     module_type: RfqSpiModuleType,
 ) -> RfqStatus {
     run(AssertUnwindSafe(|| {
-        let module_type = match module_type {
-            RfqSpiModuleType::RFQ_SPI_S4G => ModuleType::S4g,
-            RfqSpiModuleType::RFQ_SPI_D5A => ModuleType::D5a,
-        };
+        let module_type = get_module_type(module_type);
         // SAFETY: the caller guarantees `rack` is an open handle.
         unsafe { get_rack(rack) }?.add_spi_module(address, module_type)
     }))
@@ -253,27 +236,8 @@ pub unsafe extern "C" fn rfq_spi_rack_get_modules(
         }
         // SAFETY: the caller guarantees `rack` is an open handle.
         let added = unsafe { get_rack(rack) }?.get_modules();
-        let none = RfqSpiModule {
-            address: 0,
-            module_type: RfqSpiModuleType::RFQ_SPI_S4G,
-        };
-        let mut written = RfqSpiModules {
-            count: added.len(),
-            modules: [none; RFQ_SPI_MAX_MODULES],
-        };
-        // A rack takes modules at 15 addresses only, so each has its place.
-        for (module, (address, module_type)) in written.modules.iter_mut().zip(added) {
-            let module_type = match module_type {
-                ModuleType::S4g => RfqSpiModuleType::RFQ_SPI_S4G,
-                ModuleType::D5a => RfqSpiModuleType::RFQ_SPI_D5A,
-            };
-            *module = RfqSpiModule {
-                address,
-                module_type,
-            };
-        }
         // SAFETY: `modules` is not null, and the caller guarantees it can be written to.
-        unsafe { modules.write(written) };
+        unsafe { modules.write(get_module_list(added)) };
         Ok(())
     }))
 }
@@ -397,18 +361,9 @@ pub unsafe extern "C" fn rfq_spi_rack_get_span(
             return Err(get_null_error("span"));
         }
         // SAFETY: the caller guarantees `rack` is an open handle.
-        let value = match unsafe { get_rack(rack) }?.get_span(module, dac)? {
-            Span::RangeMaxUni => RfqSpan::RFQ_SPAN_MAX_UNI,
-            Span::RangeMaxBi => RfqSpan::RFQ_SPAN_MAX_BI,
-            Span::RangeMinBi => RfqSpan::RFQ_SPAN_MIN_BI,
-            Span::Range4VUni => RfqSpan::RFQ_SPAN_4V_UNI,
-            Span::Range4VBi => RfqSpan::RFQ_SPAN_4V_BI,
-            Span::Range8VUni => RfqSpan::RFQ_SPAN_8V_UNI,
-            Span::Range8VBi => RfqSpan::RFQ_SPAN_8V_BI,
-            Span::Range2VBi => RfqSpan::RFQ_SPAN_2V_BI,
-        };
+        let value = unsafe { get_rack(rack) }?.get_span(module, dac)?;
         // SAFETY: `span` is not null, and the caller guarantees it can be written to.
-        unsafe { span.write(value) };
+        unsafe { span.write(get_span_code(value)) };
         Ok(())
     }))
 }
@@ -532,21 +487,13 @@ pub unsafe extern "C" fn rfq_spi_rack_get_ramp_control(
     rack: *mut RfqSpiRack,
     control: *mut *mut RfqRampControl,
 ) -> RfqStatus {
-    run(AssertUnwindSafe(|| {
-        if control.is_null() {
-            return Err(get_null_error("control"));
-        }
-        // SAFETY: `control` is not null, and the caller guarantees it can be written to.
-        unsafe { *control = ptr::null_mut() };
-        // SAFETY: the caller guarantees `rack` is an open handle.
-        let ramp_control = unsafe { get_rack(rack) }?.get_ramp_control();
-        let handle = Box::new(RfqRampControl {
-            control: ramp_control,
-        });
-        // SAFETY: as above.
-        unsafe { *control = Box::into_raw(handle) };
-        Ok(())
-    }))
+    // SAFETY: the caller guarantees `control` can be written to, and `rack` is an open handle.
+    unsafe {
+        put(control, "control", || {
+            let control = get_rack(rack)?.get_ramp_control();
+            Ok(RfqRampControl { control })
+        })
+    }
 }
 
 /// Stops the ramp that is under way on the rack, if one is: its DAC stays at the step it is
@@ -560,7 +507,7 @@ pub unsafe extern "C" fn rfq_spi_rack_get_ramp_control(
 pub unsafe extern "C" fn rfq_ramp_control_stop(control: *const RfqRampControl) -> RfqStatus {
     run(AssertUnwindSafe(|| {
         // SAFETY: the caller guarantees a pointer that is not null is a handle that is not freed.
-        let handle = unsafe { control.as_ref() }.ok_or_else(|| get_null_error("control"))?;
+        let handle = unsafe { get(control, "control") }?;
         handle.control.stop();
         Ok(())
     }))
@@ -583,7 +530,7 @@ pub unsafe extern "C" fn rfq_ramp_control_is_ramping(
             return Err(get_null_error("is_ramping"));
         }
         // SAFETY: the caller guarantees a pointer that is not null is a handle that is not freed.
-        let handle = unsafe { control.as_ref() }.ok_or_else(|| get_null_error("control"))?;
+        let handle = unsafe { get(control, "control") }?;
         // SAFETY: `is_ramping` is not null, and the caller guarantees it can be written to.
         unsafe { *is_ramping = handle.control.is_ramping() };
         Ok(())
@@ -598,27 +545,58 @@ pub unsafe extern "C" fn rfq_ramp_control_is_ramping(
 /// before, and that no other thread is using.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_ramp_control_free(control: *mut RfqRampControl) {
-    if control.is_null() {
-        return;
-    }
-    // SAFETY: the caller guarantees `control` came from `Box::into_raw` and is not in use.
-    let handle = unsafe { Box::from_raw(control) };
-    let _ = run(AssertUnwindSafe(move || {
-        drop(handle);
-        Ok(())
-    }));
+    // SAFETY: the caller guarantees `control` is null or a handle that is not freed or in use.
+    unsafe { free(control) }
 }
 
+/// Borrows the rack of an open handle, to use it.
+///
 /// # Safety
 ///
 /// `rack` must be null or an open handle that outlives `'a` and that nothing else is using.
+// The lifetime `'a` is how long the borrow lasts. The compiler cannot see it behind a raw
+// pointer, so the caller of this function answers for it.
 unsafe fn get_rack<'a>(rack: *mut RfqSpiRack) -> Result<&'a mut SpiRack> {
     // SAFETY: the caller guarantees a pointer that is not null is an open handle in sole use.
-    unsafe { rack.as_mut() }
-        .map(|handle| &mut handle.rack)
-        .ok_or_else(|| get_null_error("rack"))
+    let Some(handle) = (unsafe { rack.as_mut() }) else {
+        return Err(get_null_error("rack"));
+    };
+    Ok(&mut handle.rack)
 }
 
+/// The type of module that C names.
+fn get_module_type(module_type: RfqSpiModuleType) -> ModuleType {
+    match module_type {
+        RfqSpiModuleType::RFQ_SPI_S4G => ModuleType::S4g,
+        RfqSpiModuleType::RFQ_SPI_D5A => ModuleType::D5a,
+    }
+}
+
+/// The modules by address as C reads them.
+fn get_module_list(added: BTreeMap<u8, ModuleType>) -> RfqSpiModules {
+    let unused = RfqSpiModule {
+        address: 0,
+        module_type: RfqSpiModuleType::RFQ_SPI_S4G,
+    };
+    let mut list = RfqSpiModules {
+        count: added.len(),
+        modules: [unused; RFQ_SPI_MAX_MODULES],
+    };
+    // A rack takes modules at 15 addresses only, so each has its place.
+    for (module, (address, module_type)) in list.modules.iter_mut().zip(added) {
+        let module_type = match module_type {
+            ModuleType::S4g => RfqSpiModuleType::RFQ_SPI_S4G,
+            ModuleType::D5a => RfqSpiModuleType::RFQ_SPI_D5A,
+        };
+        *module = RfqSpiModule {
+            address,
+            module_type,
+        };
+    }
+    list
+}
+
+/// The span that C names.
 fn get_span(span: RfqSpan) -> Span {
     match span {
         RfqSpan::RFQ_SPAN_MAX_UNI => Span::RangeMaxUni,
@@ -632,12 +610,24 @@ fn get_span(span: RfqSpan) -> Span {
     }
 }
 
+/// The span as the C ABI numbers it.
+fn get_span_code(span: Span) -> RfqSpan {
+    match span {
+        Span::RangeMaxUni => RfqSpan::RFQ_SPAN_MAX_UNI,
+        Span::RangeMaxBi => RfqSpan::RFQ_SPAN_MAX_BI,
+        Span::RangeMinBi => RfqSpan::RFQ_SPAN_MIN_BI,
+        Span::Range4VUni => RfqSpan::RFQ_SPAN_4V_UNI,
+        Span::Range4VBi => RfqSpan::RFQ_SPAN_4V_BI,
+        Span::Range8VUni => RfqSpan::RFQ_SPAN_8V_UNI,
+        Span::Range8VBi => RfqSpan::RFQ_SPAN_8V_BI,
+        Span::Range2VBi => RfqSpan::RFQ_SPAN_2V_BI,
+    }
+}
+
+/// Refuses a null pointer to a number that is to be written.
 fn check_is_not_null(output: *mut f64, name: &str) -> Result<()> {
     if output.is_null() {
-        return Err(Error::new(
-            ErrorKind::InvalidInput,
-            format!("'{name}' is null"),
-        ));
+        return Err(get_null_error(name));
     }
     Ok(())
 }

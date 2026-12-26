@@ -14,9 +14,7 @@
 
 use std::ffi::c_char;
 
-use rfqontrol::schedule::{
-    BASEBAND_CLOCK, Complex64, DIGITAL_CLOCK, Interpolation, PulseOperation,
-};
+use rfqontrol::schedule::{BASEBAND_CLOCK, DIGITAL_CLOCK, Interpolation, PulseOperation};
 
 use super::{
     RfqComplex, RfqOperation, get_clock, get_complex, get_string, get_value, get_variant, make,
@@ -223,12 +221,14 @@ pub unsafe extern "C" fn rfq_operation_numerical_pulse(
         make(operation, || {
             let samples = get_array(samples, count, "samples")?;
             let interpolations = [Linear, Nearest, Zero, Slinear, Quadratic, Cubic];
+            let unscaled = RfqComplex { re: 1.0, im: 0.0 };
+            let scale = get_value(amplitude).unwrap_or(unscaled);
             Ok(PulseOperation::NumericalPulse {
                 samples: samples.iter().copied().map(get_complex).collect(),
                 t_samples: get_array(t_samples, count, "t_samples")?.to_vec(),
                 port: get_string(port, "port")?,
                 clock: get_clock(clock, BASEBAND_CLOCK)?,
-                amplitude: get_value(amplitude).map_or(Complex64::new(1.0, 0.0), get_complex),
+                amplitude: get_complex(scale),
                 interpolation: get_variant(interpolation, "interpolation", &interpolations)?
                     .unwrap_or_default(),
                 phase,

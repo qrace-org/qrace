@@ -17,6 +17,7 @@
 //! the `_free` function of its type, and written back as JSON with its `_to_json` function.
 
 use std::ffi::{CString, c_char};
+use std::fmt::Display;
 use std::panic::AssertUnwindSafe;
 use std::ptr;
 
@@ -24,7 +25,7 @@ use rfqontrol::qblox::{ClusterInstructions, CompiledInstructions, HardwareConfig
 use rfqontrol::schedule::{QuantumDevice, Schedule, TimedSchedule};
 use rfqontrol::{Error, ErrorKind, Result};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::answers::get_index_error;
 use crate::error::{RfqStatus, run};
@@ -61,6 +62,7 @@ pub struct RfqCompiledInstructions {
 }
 
 impl RfqCompiledInstructions {
+    /// Keeps the instructions, with the names the getters hand out ready as C strings.
     pub(crate) fn new(compiled: CompiledInstructions) -> Result<Self> {
         let names = compiled
             .clusters
@@ -102,7 +104,7 @@ pub unsafe extern "C" fn rfq_hardware_config_read(
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, config, "config", |text| {
-            Ok(RfqHardwareConfig(match format {
+            let config = match format {
                 RfqFormat::RFQ_FORMAT_JSON => HardwareConfig::from_json(text)?,
                 RfqFormat::RFQ_FORMAT_YAML => HardwareConfig::from_yaml(text)?,
                 RfqFormat::RFQ_FORMAT_TOML => {
@@ -112,7 +114,8 @@ pub unsafe extern "C" fn rfq_hardware_config_read(
                         format,
                     ));
                 }
-            }))
+            };
+            Ok(RfqHardwareConfig(config))
         })
     }
 }
@@ -158,7 +161,7 @@ pub unsafe extern "C" fn rfq_device_config_read(
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, config, "config", |text| {
-            Ok(RfqDeviceConfig(match format {
+            let config = match format {
                 RfqFormat::RFQ_FORMAT_JSON => QuantumDevice::from_json(text)?,
                 RfqFormat::RFQ_FORMAT_YAML => QuantumDevice::from_yaml(text)?,
                 RfqFormat::RFQ_FORMAT_TOML => {
@@ -168,7 +171,8 @@ pub unsafe extern "C" fn rfq_device_config_read(
                         format,
                     ));
                 }
-            }))
+            };
+            Ok(RfqDeviceConfig(config))
         })
     }
 }
@@ -214,10 +218,11 @@ pub unsafe extern "C" fn rfq_schedule_read(
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, schedule, "schedule", |text| {
-            Ok(RfqSchedule(match format {
+            let schedule = match format {
                 RfqFormat::RFQ_FORMAT_JSON => Schedule::from_json(text)?,
                 _ => return Err(get_format_error("a schedule", "JSON", format)),
-            }))
+            };
+            Ok(RfqSchedule(schedule))
         })
     }
 }
@@ -262,10 +267,11 @@ pub unsafe extern "C" fn rfq_timed_schedule_read(
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, schedule, "schedule", |text| {
-            Ok(RfqTimedSchedule(match format {
+            let schedule = match format {
                 RfqFormat::RFQ_FORMAT_JSON => TimedSchedule::from_json(text)?,
                 _ => return Err(get_format_error("a timed schedule", "JSON", format)),
-            }))
+            };
+            Ok(RfqTimedSchedule(schedule))
         })
     }
 }
@@ -332,11 +338,9 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_cluster(
         put(instructions, "instructions", || {
             let compiled = get(compiled, "compiled")?;
             let name = get_text(name, "name")?;
-            let cluster = compiled.compiled.clusters.get(name).ok_or_else(|| {
-                let names: Vec<&String> = compiled.compiled.clusters.keys().collect();
-                let message = format!("no cluster '{name}' was compiled for; there are {names:?}");
-                Error::new(ErrorKind::InvalidInput, message)
-            })?;
+            let Some(cluster) = compiled.compiled.clusters.get(name) else {
+                return Err(get_cluster_error(name, &compiled.compiled));
+            };
             Ok(RfqClusterInstructions(cluster.clone()))
         })
     }
@@ -385,7 +389,9 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_name(
         if name.is_null() {
             return Err(get_null_error("name"));
         }
-        let found = (compiled.names.get(index))
+        let found = compiled
+            .names
+            .get(index)
             .ok_or_else(|| get_index_error(index, "clusters number", compiled.names.len()))?;
         // SAFETY: `name` is not null, and the caller guarantees it can be written to.
         unsafe { name.write(found.as_ptr()) };
@@ -436,11 +442,13 @@ pub unsafe extern "C" fn rfq_compiled_instructions_get_generic(
         if name.is_null() || value.is_null() {
             return Err(get_null_error("name' or 'value"));
         }
-        let (found, number) = (compiled.generic.get(index))
+        let (setting, number) = compiled
+            .generic
+            .get(index)
             .ok_or_else(|| get_index_error(index, "settings number", compiled.generic.len()))?;
         // SAFETY: neither is null, and the caller guarantees they can be written to.
         unsafe {
-            name.write(found.as_ptr());
+            name.write(setting.as_ptr());
             value.write(*number);
         }
         Ok(())
@@ -474,10 +482,11 @@ pub unsafe extern "C" fn rfq_cluster_instructions_read(
     // SAFETY: as the caller guarantees.
     unsafe {
         read(text, instructions, "instructions", |text| {
-            Ok(RfqClusterInstructions(match format {
+            let instructions = match format {
                 RfqFormat::RFQ_FORMAT_JSON => read_instructions(text)?,
                 _ => return Err(get_format_error("a cluster's instructions", "JSON", format)),
-            }))
+            };
+            Ok(RfqClusterInstructions(instructions))
         })
     }
 }
@@ -512,7 +521,7 @@ pub unsafe extern "C" fn rfq_cluster_instructions_free(instructions: *mut RfqClu
     unsafe { free(instructions) }
 }
 
-/// Reads text into a boxed `T`, written to `*output`, which is null if it fails.
+/// Reads text into a boxed `H`, written to `*output`, which is null if it fails.
 ///
 /// # Safety
 ///
@@ -533,6 +542,8 @@ unsafe fn read<H>(
 /// # Safety
 ///
 /// `output` must be null or point to memory a pointer can be written to.
+// `T` is whatever type the handle is of. `Box` puts the value where it stays put until `free`, and
+// `into_raw` gives C the pointer to it without dropping it.
 pub(crate) unsafe fn put<T>(
     output: *mut *mut T,
     name: &str,
@@ -556,15 +567,20 @@ pub(crate) unsafe fn put<T>(
 /// # Safety
 ///
 /// `handle` must be null or a live handle that outlives `'a`.
+// `H` is whatever type the handle is of. The compiler cannot tell how long `'a` is behind a raw
+// pointer, so the caller of this function answers for it.
 pub(crate) unsafe fn get<'a, H>(handle: *const H, name: &str) -> Result<&'a H> {
     // SAFETY: as the caller guarantees.
     unsafe { handle.as_ref() }.ok_or_else(|| get_null_error(name))
 }
 
+/// Writes to `*json` the part of a handle that `value` picks.
+///
 /// # Safety
 ///
 /// `handle` must be null or a live handle, and `json` null or point to memory a pointer can be
 /// written to.
+// `H` is the handle's type and `T` any type that can be written as JSON.
 unsafe fn to_json<H, T: Serialize>(
     handle: *const H,
     name: &str,
@@ -579,6 +595,8 @@ unsafe fn to_json<H, T: Serialize>(
     }))
 }
 
+/// Frees a handle. Passing null does nothing.
+///
 /// # Safety
 ///
 /// `handle` must be null or a handle that was boxed by this library and not freed before.
@@ -587,14 +605,17 @@ pub(crate) unsafe fn free<H>(handle: *mut H) {
         return;
     }
     // SAFETY: as the caller guarantees.
+    // `from_raw` takes back the `Box` that `into_raw` gave away, so that dropping it frees it.
     let handle = unsafe { Box::from_raw(handle) };
-    // Dropping a document only frees memory, but nothing may unwind into the caller.
+    // Dropping a handle only frees memory or closes a connection, but nothing may unwind into the
+    // caller.
     let _ = run(AssertUnwindSafe(move || {
         drop(handle);
         Ok(())
     }));
 }
 
+/// The error of text in a format that `what` is not read from.
 fn get_format_error(what: &str, formats: &str, format: RfqFormat) -> Error {
     let format = match format {
         RfqFormat::RFQ_FORMAT_JSON => "JSON",
@@ -605,42 +626,70 @@ fn get_format_error(what: &str, formats: &str, format: RfqFormat) -> Error {
     Error::new(ErrorKind::InvalidInput, message)
 }
 
+/// The error of a cluster that nothing was compiled for.
+fn get_cluster_error(name: &str, compiled: &CompiledInstructions) -> Error {
+    let names: Vec<&String> = compiled.clusters.keys().collect();
+    let message = format!("no cluster '{name}' was compiled for; there are {names:?}");
+    Error::new(ErrorKind::InvalidInput, message)
+}
+
 /// Reads a cluster's instructions, refusing an attribute they do not have, which their type alone
 /// would ignore.
 fn read_instructions(text: &str) -> Result<ClusterInstructions> {
-    let invalid = |fault: String| {
-        let message = format!("the cluster's instructions cannot be read: {fault}");
-        Error::new(ErrorKind::InvalidInput, message)
-    };
-    let given: Value = serde_json::from_str(text).map_err(|error| invalid(error.to_string()))?;
+    let given: Value = serde_json::from_str(text).map_err(get_instructions_error)?;
     let instructions: ClusterInstructions =
-        serde_json::from_value(given.clone()).map_err(|error| invalid(error.to_string()))?;
-    let written =
-        serde_json::to_value(&instructions).map_err(|error| invalid(error.to_string()))?;
-    match find_unknown(&given, &written) {
-        Some(path) => Err(invalid(format!("they have no attribute {path}"))),
-        None => Ok(instructions),
+        serde_json::from_value(given.clone()).map_err(get_instructions_error)?;
+    // What the type kept of the text: an attribute it lacks was ignored.
+    let written = serde_json::to_value(&instructions).map_err(get_instructions_error)?;
+    if let Some(path) = find_unknown(&given, &written) {
+        let fault = format!("they have no attribute {path}");
+        return Err(get_instructions_error(fault));
     }
+    Ok(instructions)
+}
+
+/// The error of a cluster's instructions that cannot be read; `fault` is anything that can be
+/// shown, as `str()` shows it in Python.
+fn get_instructions_error(fault: impl Display) -> Error {
+    let message = format!("the cluster's instructions cannot be read: {fault}");
+    Error::new(ErrorKind::InvalidInput, message)
 }
 
 /// The path of the first attribute of `given` that `written` lacks. One that is null is taken to
 /// be left out.
 fn find_unknown(given: &Value, written: &Value) -> Option<String> {
     match (given, written) {
-        (Value::Object(given), Value::Object(written)) => {
-            given
-                .iter()
-                .find_map(|(key, value)| match written.get(key) {
-                    Some(found) => find_unknown(value, found).map(|path| format!("{key}/{path}")),
-                    None if value.is_null() => None,
-                    None => Some(key.clone()),
-                })
-        }
-        (Value::Array(given), Value::Array(written)) => (given.iter().zip(written))
-            .enumerate()
-            .find_map(|(index, (value, found))| {
-                find_unknown(value, found).map(|path| format!("{index}/{path}"))
-            }),
+        (Value::Object(given), Value::Object(written)) => find_unknown_in_object(given, written),
+        (Value::Array(given), Value::Array(written)) => find_unknown_in_array(given, written),
         _ => None,
     }
+}
+
+/// As `find_unknown`, for the attributes of an object.
+fn find_unknown_in_object(
+    given: &Map<String, Value>,
+    written: &Map<String, Value>,
+) -> Option<String> {
+    for (key, value) in given {
+        let Some(found) = written.get(key) else {
+            if value.is_null() {
+                continue;
+            }
+            return Some(key.clone());
+        };
+        if let Some(path) = find_unknown(value, found) {
+            return Some(format!("{key}/{path}"));
+        }
+    }
+    None
+}
+
+/// As `find_unknown`, for the elements of an array.
+fn find_unknown_in_array(given: &[Value], written: &[Value]) -> Option<String> {
+    for (index, (value, found)) in given.iter().zip(written).enumerate() {
+        if let Some(path) = find_unknown(value, found) {
+            return Some(format!("{index}/{path}"));
+        }
+    }
+    None
 }

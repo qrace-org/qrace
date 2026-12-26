@@ -13,6 +13,7 @@
 //! Strings across the boundary: borrowed on the way in, owned by the caller on the way out.
 
 use std::ffi::{CStr, CString, c_char};
+use std::ptr;
 
 use rfqontrol::{Error, ErrorKind, Result};
 use serde::Serialize;
@@ -42,7 +43,8 @@ pub(crate) unsafe fn get_text<'a>(text: *const c_char, name: &str) -> Result<&'a
         return Err(get_null_error(name));
     }
     // SAFETY: `text` is not null, and the caller guarantees it is a zero-terminated string.
-    unsafe { CStr::from_ptr(text) }.to_str().map_err(|_| {
+    let text = unsafe { CStr::from_ptr(text) };
+    text.to_str().map_err(|_| {
         Error::new(
             ErrorKind::InvalidInput,
             format!("'{name}' is not UTF-8 text"),
@@ -76,6 +78,21 @@ pub(crate) fn get_c_string(text: &str) -> Result<CString> {
         .map_err(|_| Error::new(ErrorKind::Protocol, format!("{text:?} holds a zero byte")))
 }
 
+/// A pointer to a string for C to read, or null if there is none. It is valid for as long as
+/// the string is kept.
+pub(crate) fn get_pointer(text: &Option<CString>) -> *const c_char {
+    match text {
+        Some(text) => text.as_ptr(),
+        None => ptr::null(),
+    }
+}
+
+/// `value` as a JSON string for C, if it can be written as one.
+pub(crate) fn get_json_c_string(value: &impl Serialize) -> Option<CString> {
+    let json = serde_json::to_string(value).ok()?;
+    CString::new(json).ok()
+}
+
 /// Hands `value` to the caller as a JSON string, which `rfq_free_string` frees.
 ///
 /// # Safety
@@ -89,10 +106,12 @@ pub(crate) unsafe fn set_json(
     if output.is_null() {
         return Err(get_null_error(name));
     }
-    let json = serde_json::to_string(value)
-        .ok()
-        .and_then(|json| CString::new(json).ok())
-        .ok_or_else(|| Error::new(ErrorKind::Protocol, "the result cannot be written as JSON"))?;
+    let Some(json) = get_json_c_string(value) else {
+        return Err(Error::new(
+            ErrorKind::Protocol,
+            "the result cannot be written as JSON",
+        ));
+    };
     // SAFETY: `output` is not null, and the caller guarantees it can be written to.
     unsafe { *output = json.into_raw() };
     Ok(())
@@ -114,6 +133,7 @@ pub(crate) unsafe fn set_text(output: *mut *mut c_char, name: &str, text: &str) 
     Ok(())
 }
 
+/// The error of a pointer that is null where it may not be.
 pub(crate) fn get_null_error(name: &str) -> Error {
     Error::new(ErrorKind::InvalidInput, format!("'{name}' is null"))
 }

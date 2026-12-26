@@ -10,7 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Schedules inside a schedule: one played as an operation, stepped, looped or played on a\ncondition.
+//! Schedules inside a schedule: one played as an operation, stepped, looped or played on a
+//! condition.
 
 use std::ffi::c_char;
 

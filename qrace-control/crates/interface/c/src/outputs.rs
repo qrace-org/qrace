@@ -12,8 +12,10 @@
 
 //! The `output` variables of a program, worked out from what a run measured, as typed arrays.
 
+use std::collections::BTreeMap;
 use std::ffi::{CString, c_char};
 use std::panic::AssertUnwindSafe;
+use std::ptr;
 
 use rfqontrol::schedule::{OutputResult, OutputType, OutputValues};
 use rfqontrol::{Error, compute_outputs};
@@ -67,6 +69,17 @@ pub struct RfqOutputs {
     entries: Vec<(CString, OutputResult)>,
 }
 
+impl RfqOutputs {
+    /// Keeps the outputs, each with its name as C reads it.
+    fn new(outputs: BTreeMap<String, OutputResult>) -> Result<Self, Error> {
+        let entries = outputs
+            .into_iter()
+            .map(|(name, output)| Ok((get_c_string(&name)?, output)))
+            .collect::<Result<_, Error>>()?;
+        Ok(Self { entries })
+    }
+}
+
 /// Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.
 ///
 /// `results` are `count` acquisition labels and what they measured, as `rfq_results_get` writes
@@ -95,11 +108,7 @@ pub unsafe extern "C" fn rfq_compute_outputs(
             let results = read_results(results, count)?;
             let options = get_options(options);
             let outputs = compute_outputs(program, &results, repetitions, &options)?;
-            let entries = outputs
-                .into_iter()
-                .map(|(name, output)| Ok((get_c_string(&name)?, output)))
-                .collect::<Result<_, Error>>()?;
-            Ok(RfqOutputs { entries })
+            RfqOutputs::new(outputs)
         })
     }
 }
@@ -150,37 +159,8 @@ pub unsafe extern "C" fn rfq_outputs_get(
             .entries
             .get(index)
             .ok_or_else(|| get_index_error(index, "outputs are", outputs.entries.len()))?;
-        let mut written = RfqOutput {
-            name: name.as_ptr(),
-            output_type: match result.kind {
-                OutputType::Bool => RfqOutputType::RFQ_OUTPUT_BOOL,
-                OutputType::Int => RfqOutputType::RFQ_OUTPUT_INT,
-                OutputType::Uint => RfqOutputType::RFQ_OUTPUT_UINT,
-                OutputType::Float => RfqOutputType::RFQ_OUTPUT_FLOAT,
-                OutputType::Angle => RfqOutputType::RFQ_OUTPUT_ANGLE,
-                OutputType::Bit => RfqOutputType::RFQ_OUTPUT_BIT,
-            },
-            width: result.width.unwrap_or(0),
-            shape: get_start(&result.shape),
-            dimension_count: result.shape.len(),
-            length: 0,
-            bools: std::ptr::null(),
-            integers: std::ptr::null(),
-            floats: std::ptr::null(),
-        };
-        match &result.values {
-            OutputValues::Bool(values) => {
-                (written.bools, written.length) = (get_start(values), values.len());
-            }
-            OutputValues::Int(values) => {
-                (written.integers, written.length) = (get_start(values), values.len());
-            }
-            OutputValues::Float(values) => {
-                (written.floats, written.length) = (get_start(values), values.len());
-            }
-        }
         // SAFETY: `output` is not null, and the caller guarantees it can be written to.
-        unsafe { output.write(written) };
+        unsafe { output.write(get_output(name, result)) };
         Ok(())
     }))
 }
@@ -194,4 +174,43 @@ pub unsafe extern "C" fn rfq_outputs_get(
 pub unsafe extern "C" fn rfq_outputs_free(outputs: *mut RfqOutputs) {
     // SAFETY: as the caller guarantees.
     unsafe { free(outputs) }
+}
+
+/// One output as C reads it, with pointers into `name` and `result`.
+fn get_output(name: &CString, result: &OutputResult) -> RfqOutput {
+    let mut output = RfqOutput {
+        name: name.as_ptr(),
+        output_type: get_output_type(result.kind),
+        width: result.width.unwrap_or(0),
+        shape: get_start(&result.shape),
+        dimension_count: result.shape.len(),
+        length: 0,
+        bools: ptr::null(),
+        integers: ptr::null(),
+        floats: ptr::null(),
+    };
+    match &result.values {
+        OutputValues::Bool(values) => {
+            (output.bools, output.length) = (get_start(values), values.len());
+        }
+        OutputValues::Int(values) => {
+            (output.integers, output.length) = (get_start(values), values.len());
+        }
+        OutputValues::Float(values) => {
+            (output.floats, output.length) = (get_start(values), values.len());
+        }
+    }
+    output
+}
+
+/// The type of an output as the C ABI numbers it.
+fn get_output_type(output_type: OutputType) -> RfqOutputType {
+    match output_type {
+        OutputType::Bool => RfqOutputType::RFQ_OUTPUT_BOOL,
+        OutputType::Int => RfqOutputType::RFQ_OUTPUT_INT,
+        OutputType::Uint => RfqOutputType::RFQ_OUTPUT_UINT,
+        OutputType::Float => RfqOutputType::RFQ_OUTPUT_FLOAT,
+        OutputType::Angle => RfqOutputType::RFQ_OUTPUT_ANGLE,
+        OutputType::Bit => RfqOutputType::RFQ_OUTPUT_BIT,
+    }
 }

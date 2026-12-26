@@ -120,6 +120,7 @@ struct Entry {
 }
 
 impl RfqResults {
+    /// Lays the results out as C reads them.
     pub(crate) fn new(results: BTreeMap<String, AcquisitionResult>) -> Result<Self, Error> {
         let entries = results
             .iter()
@@ -129,21 +130,33 @@ impl RfqResults {
     }
 }
 
+impl Entry {
+    /// The result as C reads it, with pointers into `self`.
+    fn get_result(&self) -> RfqAcquisitionResult {
+        RfqAcquisitionResult {
+            label: self.label.as_ptr(),
+            protocol: self.protocol,
+            bin_mode: self.bin_mode,
+            repetitions: self.repetitions,
+            kind: self.kind,
+            values: get_start(&self.values),
+            imaginary: get_start(&self.imaginary),
+            length: self.values.len(),
+            counts: get_start(&self.counts),
+            occurrences: get_start(&self.occurrences),
+            distribution_length: self.counts.len(),
+            trace_ends: get_start(&self.trace_ends),
+            trace_count: self.trace_ends.len(),
+        }
+    }
+}
+
+/// What one label measured, laid out as C reads it.
 fn get_entry(label: &str, result: &AcquisitionResult) -> Result<Entry, Error> {
-    let label = CString::new(label).map_err(|_| {
-        Error::new(
-            ErrorKind::InvalidInput,
-            format!("the acquisition label {label:?} holds a zero byte"),
-        )
-    })?;
     let mut entry = Entry {
-        label,
+        label: get_label(label)?,
         protocol: get_protocol(result.protocol),
-        bin_mode: match result.bin_mode {
-            BinMode::Average => RfqBinMode::RFQ_BIN_MODE_AVERAGE,
-            BinMode::Append => RfqBinMode::RFQ_BIN_MODE_APPEND,
-            BinMode::Distribution => RfqBinMode::RFQ_BIN_MODE_DISTRIBUTION,
-        },
+        bin_mode: get_bin_mode(result.bin_mode),
         repetitions: result.repetitions,
         kind: RfqValuesKind::RFQ_VALUES_IQ,
         values: Vec::new(),
@@ -152,8 +165,25 @@ fn get_entry(label: &str, result: &AcquisitionResult) -> Result<Entry, Error> {
         occurrences: Vec::new(),
         trace_ends: Vec::new(),
     };
-    match &result.values {
+    set_values(&mut entry, &result.values);
+    Ok(entry)
+}
+
+/// The label as C reads it.
+fn get_label(label: &str) -> Result<CString, Error> {
+    CString::new(label).map_err(|_| {
+        Error::new(
+            ErrorKind::InvalidInput,
+            format!("the acquisition label {label:?} holds a zero byte"),
+        )
+    })
+}
+
+/// Copies the values into the arrays of an entry that their kind uses, and says the kind.
+fn set_values(entry: &mut Entry, values: &AcquisitionValues) {
+    match values {
         AcquisitionValues::Iq(points) => {
+            entry.kind = RfqValuesKind::RFQ_VALUES_IQ;
             entry.values = points.iter().map(|point| point.re).collect();
             entry.imaginary = points.iter().map(|point| point.im).collect();
         }
@@ -185,9 +215,18 @@ fn get_entry(label: &str, result: &AcquisitionResult) -> Result<Entry, Error> {
             }
         }
     }
-    Ok(entry)
 }
 
+/// The bin mode as the C ABI numbers it.
+fn get_bin_mode(bin_mode: BinMode) -> RfqBinMode {
+    match bin_mode {
+        BinMode::Average => RfqBinMode::RFQ_BIN_MODE_AVERAGE,
+        BinMode::Append => RfqBinMode::RFQ_BIN_MODE_APPEND,
+        BinMode::Distribution => RfqBinMode::RFQ_BIN_MODE_DISTRIBUTION,
+    }
+}
+
+/// The protocol as the C ABI numbers it.
 fn get_protocol(protocol: AcquisitionProtocol) -> RfqAcquisitionProtocol {
     use RfqAcquisitionProtocol::*;
     match protocol {
@@ -259,23 +298,8 @@ pub unsafe extern "C" fn rfq_results_get(
             .entries
             .get(index)
             .ok_or_else(|| get_index_error(index, "results hold", results.entries.len()))?;
-        let written = RfqAcquisitionResult {
-            label: entry.label.as_ptr(),
-            protocol: entry.protocol,
-            bin_mode: entry.bin_mode,
-            repetitions: entry.repetitions,
-            kind: entry.kind,
-            values: get_start(&entry.values),
-            imaginary: get_start(&entry.imaginary),
-            length: entry.values.len(),
-            counts: get_start(&entry.counts),
-            occurrences: get_start(&entry.occurrences),
-            distribution_length: entry.counts.len(),
-            trace_ends: get_start(&entry.trace_ends),
-            trace_count: entry.trace_ends.len(),
-        };
         // SAFETY: `result` is not null, and the caller guarantees it can be written to.
-        unsafe { result.write(written) };
+        unsafe { result.write(entry.get_result()) };
         Ok(())
     }))
 }
@@ -313,6 +337,7 @@ struct GivenResult {
     trace_count: usize,
 }
 
+// Checked when compiling: `read_results` reads one struct as the other.
 const _: () = assert!(size_of::<GivenResult>() == size_of::<RfqAcquisitionResult>());
 
 /// Joins the bits of a register into one number for each repetition: bit `k` of the number is
@@ -342,7 +367,8 @@ pub unsafe extern "C" fn rfq_qblox_join_bits(
         put(numbers, "numbers", || {
             let results = read_results(results, count)?;
             let register = get_text(register, "register")?;
-            join_bits(&results, register).map(RfqNumbers)
+            let numbers = join_bits(&results, register)?;
+            Ok(RfqNumbers(numbers))
         })
     }
 }
@@ -356,6 +382,7 @@ pub(crate) unsafe fn read_results(
     results: *const RfqAcquisitionResult,
     count: usize,
 ) -> Result<BTreeMap<String, AcquisitionResult>, Error> {
+    // `cast` reads the same memory as `GivenResult`, whose enums are plain numbers.
     // SAFETY: as the caller guarantees.
     let given = unsafe { get_array(results.cast::<GivenResult>(), count, "results") }?;
     let mut results = BTreeMap::new();
@@ -372,14 +399,16 @@ pub(crate) unsafe fn read_results(
     Ok(results)
 }
 
+/// What a caller says one label measured.
+///
 /// # Safety
 ///
 /// The arrays of `given` must have its lengths.
 unsafe fn read_result(label: &str, given: &GivenResult) -> Result<AcquisitionResult, Error> {
     let (protocol, bin_mode) = read_kinds(label, given)?;
-    check_values_kind(label, given.kind, protocol, bin_mode)?;
+    let kind = read_values_kind(label, given.kind, protocol, bin_mode)?;
     // SAFETY: as the caller guarantees.
-    let values = unsafe { read_values(label, given) }?;
+    let values = unsafe { read_values(label, kind, given) }?;
     Ok(AcquisitionResult {
         protocol,
         bin_mode,
@@ -388,14 +417,10 @@ unsafe fn read_result(label: &str, given: &GivenResult) -> Result<AcquisitionRes
     })
 }
 
-fn refuse(label: &str, fault: String) -> Error {
-    let message = format!("the result '{label}' {fault}");
-    Error::new(ErrorKind::InvalidInput, message)
-}
-
 /// The protocol and the bin mode of a result, from the numbers that C gives them as.
 fn read_kinds(label: &str, given: &GivenResult) -> Result<(AcquisitionProtocol, BinMode), Error> {
     use AcquisitionProtocol as Protocol;
+    // In the order of the values of their enums.
     let protocols = [
         Protocol::SsbIntegrationComplex,
         Protocol::NumericalSeparatedWeightedIntegration,
@@ -406,50 +431,55 @@ fn read_kinds(label: &str, given: &GivenResult) -> Result<(AcquisitionProtocol, 
         Protocol::Timetag,
         Protocol::TimetagTrace,
     ];
-    // In the order of the values of their enums.
     let Some(&protocol) = protocols.get(given.protocol as usize) else {
-        return Err(refuse(label, format!("has no protocol {}", given.protocol)));
+        let fault = format!("has no protocol {}", given.protocol);
+        return Err(get_refusal(label, fault));
     };
     let bin_modes = [BinMode::Average, BinMode::Append, BinMode::Distribution];
     let Some(&bin_mode) = bin_modes.get(given.bin_mode as usize) else {
-        return Err(refuse(label, format!("has no bin mode {}", given.bin_mode)));
+        let fault = format!("has no bin mode {}", given.bin_mode);
+        return Err(get_refusal(label, fault));
     };
     Ok((protocol, bin_mode))
 }
 
-/// Checks that the values given are of the kind the protocol and bin mode have.
-fn check_values_kind(
+/// The kind of values a caller gives, refusing one that the protocol and bin mode do not have.
+fn read_values_kind(
     label: &str,
     kind: u32,
     protocol: AcquisitionProtocol,
     bin_mode: BinMode,
-) -> Result<(), Error> {
+) -> Result<RfqValuesKind, Error> {
+    for &fitting in get_values_kinds(protocol, bin_mode) {
+        if fitting as u32 == kind {
+            return Ok(fitting);
+        }
+    }
+    let fault = format!("has values of kind {kind}, which its protocol and bin mode do not have");
+    Err(get_refusal(label, fault))
+}
+
+/// The kinds of values that an acquisition of this protocol and bin mode can have.
+// `'static`: the lists are part of the program, not made on each call.
+fn get_values_kinds(protocol: AcquisitionProtocol, bin_mode: BinMode) -> &'static [RfqValuesKind] {
     use AcquisitionProtocol as Protocol;
-    let is_kind = |expected: RfqValuesKind| kind == expected as u32;
-    let is_distribution = bin_mode == BinMode::Distribution;
-    let fits = match protocol {
-        _ if is_distribution => is_kind(RfqValuesKind::RFQ_VALUES_DISTRIBUTION),
+    use RfqValuesKind::*;
+    if bin_mode == BinMode::Distribution {
+        return &[RFQ_VALUES_DISTRIBUTION];
+    }
+    match protocol {
         Protocol::SsbIntegrationComplex | Protocol::NumericalSeparatedWeightedIntegration => {
-            is_kind(RfqValuesKind::RFQ_VALUES_IQ)
+            &[RFQ_VALUES_IQ]
         }
         // A QTM's trace is the level of its input each nanosecond.
-        Protocol::Trace => {
-            is_kind(RfqValuesKind::RFQ_VALUES_IQ) || is_kind(RfqValuesKind::RFQ_VALUES_THRESHOLDED)
-        }
+        Protocol::Trace => &[RFQ_VALUES_IQ, RFQ_VALUES_THRESHOLDED],
         Protocol::ThresholdedIqIntegration | Protocol::ThresholdedTriggerCount => {
-            is_kind(RfqValuesKind::RFQ_VALUES_THRESHOLDED)
+            &[RFQ_VALUES_THRESHOLDED]
         }
-        Protocol::TriggerCount => is_kind(RfqValuesKind::RFQ_VALUES_COUNTS),
-        Protocol::Timetag => is_kind(RfqValuesKind::RFQ_VALUES_TIMES),
-        Protocol::TimetagTrace => is_kind(RfqValuesKind::RFQ_VALUES_TIME_TRACES),
-    };
-    if !fits {
-        return Err(refuse(
-            label,
-            format!("has values of kind {kind}, which its protocol and bin mode do not have"),
-        ));
+        Protocol::TriggerCount => &[RFQ_VALUES_COUNTS],
+        Protocol::Timetag => &[RFQ_VALUES_TIMES],
+        Protocol::TimetagTrace => &[RFQ_VALUES_TIME_TRACES],
     }
-    Ok(())
 }
 
 /// Copies the values of a result out of the arrays that hold them.
@@ -457,47 +487,96 @@ fn check_values_kind(
 /// # Safety
 ///
 /// The arrays of `given` must have its lengths.
-unsafe fn read_values(label: &str, given: &GivenResult) -> Result<AcquisitionValues, Error> {
-    let is_kind = |expected: RfqValuesKind| given.kind == expected as u32;
+unsafe fn read_values(
+    label: &str,
+    kind: RfqValuesKind,
+    given: &GivenResult,
+) -> Result<AcquisitionValues, Error> {
+    use RfqValuesKind::*;
+    // SAFETY: as the caller guarantees, here and in each arm.
+    unsafe {
+        Ok(match kind {
+            RFQ_VALUES_DISTRIBUTION => read_distribution(given)?,
+            RFQ_VALUES_IQ => read_points(given)?,
+            RFQ_VALUES_THRESHOLDED => AcquisitionValues::Thresholded(read_numbers(given)?.to_vec()),
+            RFQ_VALUES_COUNTS => AcquisitionValues::Counts(read_numbers(given)?.to_vec()),
+            RFQ_VALUES_TIMES => AcquisitionValues::Times(read_numbers(given)?.to_vec()),
+            RFQ_VALUES_TIME_TRACES => read_time_traces(label, given)?,
+        })
+    }
+}
+
+/// The `values` array of a result.
+///
+/// # Safety
+///
+/// The arrays of `given` must have its lengths.
+// The numbers are borrowed from the caller's memory, for as long as `given` is.
+unsafe fn read_numbers(given: &GivenResult) -> Result<&[f64], Error> {
     // SAFETY: as the caller guarantees.
-    let numbers = || unsafe { get_array(given.values, given.length, "values") };
-    Ok(if is_kind(RfqValuesKind::RFQ_VALUES_DISTRIBUTION) {
-        let length = given.distribution_length;
-        // SAFETY: as the caller guarantees.
-        unsafe {
-            AcquisitionValues::Distribution {
-                counts: get_array(given.counts, length, "counts")?.to_vec(),
-                occurrences: get_array(given.occurrences, length, "occurrences")?.to_vec(),
-            }
-        }
-    } else if is_kind(RfqValuesKind::RFQ_VALUES_IQ) {
-        // SAFETY: as the caller guarantees.
-        let imaginary = unsafe { get_array(given.imaginary, given.length, "imaginary") }?;
-        let points = numbers()?.iter().zip(imaginary);
-        AcquisitionValues::Iq(points.map(|(i, q)| Complex64::new(*i, *q)).collect())
-    } else if is_kind(RfqValuesKind::RFQ_VALUES_THRESHOLDED) {
-        AcquisitionValues::Thresholded(numbers()?.to_vec())
-    } else if is_kind(RfqValuesKind::RFQ_VALUES_COUNTS) {
-        AcquisitionValues::Counts(numbers()?.to_vec())
-    } else if is_kind(RfqValuesKind::RFQ_VALUES_TIMES) {
-        AcquisitionValues::Times(numbers()?.to_vec())
-    } else {
-        let numbers = numbers()?;
-        // SAFETY: as the caller guarantees.
-        let ends = unsafe { get_array(given.trace_ends, given.trace_count, "trace_ends") }?;
-        let mut start = 0;
-        let traces = ends.iter().map(|&end| {
-            let trace = numbers.get(start..end).ok_or_else(|| {
-                refuse(
-                    label,
-                    format!("has a time trace that ends at {end}, outside its values"),
-                )
-            })?;
-            start = end;
-            Ok(trace.to_vec())
-        });
-        AcquisitionValues::TimeTraces(traces.collect::<Result<_, Error>>()?)
+    unsafe { get_array(given.values, given.length, "values") }
+}
+
+/// The counts of a distribution and how often each was seen.
+///
+/// # Safety
+///
+/// The arrays of `given` must have its lengths.
+unsafe fn read_distribution(given: &GivenResult) -> Result<AcquisitionValues, Error> {
+    let length = given.distribution_length;
+    // SAFETY: as the caller guarantees.
+    let counts = unsafe { get_array(given.counts, length, "counts") }?.to_vec();
+    // SAFETY: as the caller guarantees.
+    let occurrences = unsafe { get_array(given.occurrences, length, "occurrences") }?.to_vec();
+    Ok(AcquisitionValues::Distribution {
+        counts,
+        occurrences,
     })
+}
+
+/// Points in the IQ plane, from the arrays of their I and of their Q.
+///
+/// # Safety
+///
+/// The arrays of `given` must have its lengths.
+unsafe fn read_points(given: &GivenResult) -> Result<AcquisitionValues, Error> {
+    // SAFETY: as the caller guarantees.
+    let imaginary = unsafe { get_array(given.imaginary, given.length, "imaginary") }?;
+    // SAFETY: as the caller guarantees.
+    let real = unsafe { read_numbers(given) }?;
+    let points = real.iter().zip(imaginary);
+    let points = points.map(|(i, q)| Complex64::new(*i, *q)).collect();
+    Ok(AcquisitionValues::Iq(points))
+}
+
+/// The times of each window, cut from `values` where `trace_ends` says each ends.
+///
+/// # Safety
+///
+/// The arrays of `given` must have its lengths.
+unsafe fn read_time_traces(label: &str, given: &GivenResult) -> Result<AcquisitionValues, Error> {
+    // SAFETY: as the caller guarantees.
+    let numbers = unsafe { read_numbers(given) }?;
+    // SAFETY: as the caller guarantees.
+    let ends = unsafe { get_array(given.trace_ends, given.trace_count, "trace_ends") }?;
+    let mut traces = Vec::with_capacity(ends.len());
+    let mut start = 0;
+    for &end in ends {
+        // `get` gives `None` for a range outside the array, or one that ends before it starts.
+        let Some(trace) = numbers.get(start..end) else {
+            let fault = format!("has a time trace that ends at {end}, outside its values");
+            return Err(get_refusal(label, fault));
+        };
+        traces.push(trace.to_vec());
+        start = end;
+    }
+    Ok(AcquisitionValues::TimeTraces(traces))
+}
+
+/// The error of a result that a caller wrote and that cannot be used.
+fn get_refusal(label: &str, fault: String) -> Error {
+    let message = format!("the result '{label}' {fault}");
+    Error::new(ErrorKind::InvalidInput, message)
 }
 
 /// Writes to `*values` the numbers, and to `*length` how many there are. The array is valid until

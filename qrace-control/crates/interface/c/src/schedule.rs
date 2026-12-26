@@ -36,7 +36,8 @@ pub unsafe extern "C" fn rfq_compile_to_device(
     unsafe {
         put(timed, "timed", || {
             let (schedule, device) = (get(schedule, "schedule")?, get(device, "device")?);
-            compile_to_device(&schedule.0, &device.0).map(RfqTimedSchedule)
+            let compiled = compile_to_device(&schedule.0, &device.0)?;
+            Ok(RfqTimedSchedule(compiled))
         })
     }
 }

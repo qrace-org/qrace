@@ -14,7 +14,10 @@
 
 use std::ffi::c_char;
 
-use rfqontrol::schedule::{GateOperation, Operation, QubitGate, QubitsGate, TwoQubitGate};
+use rfqontrol::schedule::{
+    DeviceOverrides, GateOperation, Operation, QubitGate, QubitsGate, TwoQubitGate,
+};
+use rfqontrol::{Error, Result};
 
 use super::{
     RfqDeviceOverride, RfqGate, RfqOperation, get_invalid, get_optional, get_overrides, get_string,
@@ -44,71 +47,14 @@ pub unsafe extern "C" fn rfq_operation_gate(
     override_count: usize,
     operation: *mut *mut RfqOperation,
 ) -> RfqStatus {
-    use RfqGate::*;
-    let gates = [
-        RFQ_GATE_X,
-        RFQ_GATE_Y,
-        RFQ_GATE_X90,
-        RFQ_GATE_Y90,
-        RFQ_GATE_Z,
-        RFQ_GATE_Z90,
-        RFQ_GATE_S,
-        RFQ_GATE_S_DAGGER,
-        RFQ_GATE_T,
-        RFQ_GATE_T_DAGGER,
-        RFQ_GATE_H,
-        RFQ_GATE_RESET,
-        RFQ_GATE_CZ,
-        RFQ_GATE_CNOT,
-    ];
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
-            let gate = get_variant(gate, "gate", &gates)?
-                .ok_or_else(|| get_invalid("'gate' is 0, which is no gate".to_owned()))?;
+            let gate = get_gate(gate)?;
             let qubits = get_strings(qubits, qubit_count, "qubits")?;
             let device_overrides = get_overrides(overrides, override_count)?;
-            let get_count_error = |count: &str| {
-                get_invalid(format!(
-                    "the gate {gate:?} is on {count}, and is given {} qubits",
-                    qubits.len()
-                ))
-            };
-            let one = || match qubits.as_slice() {
-                [qubit] => Ok(QubitGate {
-                    qubit: qubit.clone(),
-                    device_overrides: device_overrides.clone(),
-                }),
-                _ => Err(get_count_error("one qubit")),
-            };
-            let many = || QubitsGate {
-                qubits: qubits.clone(),
-                device_overrides: device_overrides.clone(),
-            };
-            let two = || match qubits.as_slice() {
-                [control, target] => Ok(TwoQubitGate {
-                    control: control.clone(),
-                    target: target.clone(),
-                    device_overrides: device_overrides.clone(),
-                }),
-                _ => Err(get_count_error("two qubits")),
-            };
-            Ok(Operation::Gate(match gate {
-                RFQ_GATE_X => GateOperation::X(one()?),
-                RFQ_GATE_Y => GateOperation::Y(one()?),
-                RFQ_GATE_X90 => GateOperation::X90(one()?),
-                RFQ_GATE_Y90 => GateOperation::Y90(one()?),
-                RFQ_GATE_Z => GateOperation::Z(one()?),
-                RFQ_GATE_Z90 => GateOperation::Z90(one()?),
-                RFQ_GATE_S => GateOperation::S(one()?),
-                RFQ_GATE_S_DAGGER => GateOperation::SDagger(one()?),
-                RFQ_GATE_T => GateOperation::T(one()?),
-                RFQ_GATE_T_DAGGER => GateOperation::TDagger(one()?),
-                RFQ_GATE_H => GateOperation::H(many()),
-                RFQ_GATE_RESET => GateOperation::Reset(many()),
-                RFQ_GATE_CZ => GateOperation::Cz(two()?),
-                RFQ_GATE_CNOT => GateOperation::Cnot(two()?),
-            }))
+            let gate = get_gate_operation(gate, &qubits, &device_overrides)?;
+            Ok(Operation::Gate(gate))
         })
     }
 }
@@ -230,4 +176,100 @@ pub unsafe extern "C" fn rfq_operation_conditional_reset(
             }))
         })
     }
+}
+
+/// The gate an `RfqGate` names, taken as a number so that one that names none is refused.
+fn get_gate(number: u32) -> Result<RfqGate> {
+    use RfqGate::*;
+    // In the order of the values of the enum, which start at 1.
+    let gates = [
+        RFQ_GATE_X,
+        RFQ_GATE_Y,
+        RFQ_GATE_X90,
+        RFQ_GATE_Y90,
+        RFQ_GATE_Z,
+        RFQ_GATE_Z90,
+        RFQ_GATE_S,
+        RFQ_GATE_S_DAGGER,
+        RFQ_GATE_T,
+        RFQ_GATE_T_DAGGER,
+        RFQ_GATE_H,
+        RFQ_GATE_RESET,
+        RFQ_GATE_CZ,
+        RFQ_GATE_CNOT,
+    ];
+    let Some(gate) = get_variant(number, "gate", &gates)? else {
+        return Err(get_invalid("'gate' is 0, which is no gate".to_owned()));
+    };
+    Ok(gate)
+}
+
+/// The gate on the qubits, refusing a number of qubits the gate is not on.
+fn get_gate_operation(
+    gate: RfqGate,
+    qubits: &[String],
+    device_overrides: &DeviceOverrides,
+) -> Result<GateOperation> {
+    use RfqGate::*;
+    // Each closure (Python's `lambda`) gives the qubits as one kind of gate takes them.
+    let one = || get_qubit_gate(gate, qubits, device_overrides);
+    let two = || get_two_qubit_gate(gate, qubits, device_overrides);
+    let many = || QubitsGate {
+        qubits: qubits.to_vec(),
+        device_overrides: device_overrides.clone(),
+    };
+    Ok(match gate {
+        RFQ_GATE_X => GateOperation::X(one()?),
+        RFQ_GATE_Y => GateOperation::Y(one()?),
+        RFQ_GATE_X90 => GateOperation::X90(one()?),
+        RFQ_GATE_Y90 => GateOperation::Y90(one()?),
+        RFQ_GATE_Z => GateOperation::Z(one()?),
+        RFQ_GATE_Z90 => GateOperation::Z90(one()?),
+        RFQ_GATE_S => GateOperation::S(one()?),
+        RFQ_GATE_S_DAGGER => GateOperation::SDagger(one()?),
+        RFQ_GATE_T => GateOperation::T(one()?),
+        RFQ_GATE_T_DAGGER => GateOperation::TDagger(one()?),
+        RFQ_GATE_H => GateOperation::H(many()),
+        RFQ_GATE_RESET => GateOperation::Reset(many()),
+        RFQ_GATE_CZ => GateOperation::Cz(two()?),
+        RFQ_GATE_CNOT => GateOperation::Cnot(two()?),
+    })
+}
+
+/// A gate on the one qubit given.
+fn get_qubit_gate(
+    gate: RfqGate,
+    qubits: &[String],
+    device_overrides: &DeviceOverrides,
+) -> Result<QubitGate> {
+    let [qubit] = qubits else {
+        return Err(get_count_error(gate, "one qubit", qubits.len()));
+    };
+    Ok(QubitGate {
+        qubit: qubit.clone(),
+        device_overrides: device_overrides.clone(),
+    })
+}
+
+/// A gate on the control and the target given.
+fn get_two_qubit_gate(
+    gate: RfqGate,
+    qubits: &[String],
+    device_overrides: &DeviceOverrides,
+) -> Result<TwoQubitGate> {
+    let [control, target] = qubits else {
+        return Err(get_count_error(gate, "two qubits", qubits.len()));
+    };
+    Ok(TwoQubitGate {
+        control: control.clone(),
+        target: target.clone(),
+        device_overrides: device_overrides.clone(),
+    })
+}
+
+/// The error of a gate given the wrong number of qubits; `wanted` says how many it is on.
+fn get_count_error(gate: RfqGate, wanted: &str, given: usize) -> Error {
+    get_invalid(format!(
+        "the gate {gate:?} is on {wanted}, and is given {given} qubits"
+    ))
 }

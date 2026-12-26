@@ -19,13 +19,13 @@ use rfqontrol::qasm::parse;
 use rfqontrol::schedule::{
     ConversionOptions, Input, LoopStrategy, convert_to_schedule_with, inspect_program,
 };
-use rfqontrol::{Error, ErrorKind, Result, compile_with};
+use rfqontrol::{Result, compile_with};
 
 use crate::documents::{
     RfqCompiledInstructions, RfqDeviceConfig, RfqHardwareConfig, RfqSchedule, free, get, put,
 };
 use crate::error::{RfqStatus, run};
-use crate::operations::get_variant;
+use crate::operations::{get_invalid, get_variant};
 use crate::text::{get_array, get_null_error, get_text, set_json};
 
 /// The most dimensions an array input is given with.
@@ -106,7 +106,9 @@ pub unsafe extern "C" fn rfq_convert_to_schedule(
         put(schedule, "schedule", || {
             let program = get_text(qasm, "qasm")?;
             let options = get_options(options);
-            convert_to_schedule_with(&parse(program)?, &options).map(RfqSchedule)
+            let tree = parse(program)?;
+            let converted = convert_to_schedule_with(&tree, &options)?;
+            Ok(RfqSchedule(converted))
         })
     }
 }
@@ -149,8 +151,10 @@ pub unsafe extern "C" fn rfq_compile(
 /// `options` must be null or a handle of conversion options.
 pub(crate) unsafe fn get_options(options: *const RfqConversionOptions) -> ConversionOptions {
     // SAFETY: as the caller guarantees.
-    let options = unsafe { options.as_ref() };
-    options.map(|options| options.0.clone()).unwrap_or_default()
+    match unsafe { options.as_ref() } {
+        Some(options) => options.0.clone(),
+        None => ConversionOptions::default(),
+    }
 }
 
 /// Makes conversion options with nothing in them, to be given what a program takes with the
@@ -247,7 +251,9 @@ pub unsafe extern "C" fn rfq_conversion_options_add_floats(
         add_input(options, name, dimensions, dimension_count, || {
             let values = get_array(values, count, "values")?;
             if values.iter().any(|value| !value.is_finite()) {
-                return Err(invalid("a value of an input is not a number".to_owned()));
+                return Err(get_invalid(
+                    "a value of an input is not a number".to_owned(),
+                ));
             }
             Ok(values.iter().map(|value| Input::Float(*value)).collect())
         })
@@ -277,7 +283,7 @@ pub unsafe extern "C" fn rfq_conversion_options_add_include(
             )
         };
         if options.includes.contains_key(name) {
-            return Err(invalid(format!("the file '{name}' is given twice")));
+            return Err(get_invalid(format!("the file '{name}' is given twice")));
         }
         options.includes.insert(name.to_owned(), text.to_owned());
         Ok(())
@@ -373,17 +379,22 @@ pub unsafe extern "C" fn rfq_conversion_options_free(options: *mut RfqConversion
     unsafe { free(options) }
 }
 
+/// The options of a handle, to change.
+///
 /// # Safety
 ///
 /// `options` must be null or a handle of conversion options that outlives `'a` and that nothing
 /// else is using.
+// The lifetime `'a` is how long the borrow lasts. The compiler cannot see it behind a raw
+// pointer, so the caller of this function answers for it.
 unsafe fn get_options_mut<'a>(
     options: *mut RfqConversionOptions,
 ) -> Result<&'a mut ConversionOptions> {
     // SAFETY: as the caller guarantees.
-    unsafe { options.as_mut() }
-        .map(|handle| &mut handle.0)
-        .ok_or_else(|| get_null_error("options"))
+    let Some(handle) = (unsafe { options.as_mut() }) else {
+        return Err(get_null_error("options"));
+    };
+    Ok(&mut handle.0)
 }
 
 /// Gives the input `name` the values `read` returns, shaped by the dimensions.
@@ -407,9 +418,9 @@ unsafe fn add_input(
                 get_array(dimensions, dimension_count, "dimensions")?,
             )
         };
-        let input = shape(name, read()?, dimensions)?;
+        let input = get_shaped_input(name, read()?, dimensions)?;
         if options.inputs.contains_key(name) {
-            return Err(invalid(format!("the input '{name}' is given twice")));
+            return Err(get_invalid(format!("the input '{name}' is given twice")));
         }
         options.inputs.insert(name.to_owned(), input);
         Ok(())
@@ -417,12 +428,10 @@ unsafe fn add_input(
 }
 
 /// The values as one input: the value itself with no dimensions, else lists in lists.
-fn shape(name: &str, mut values: Vec<Input>, dimensions: &[usize]) -> Result<Input> {
+fn get_shaped_input(name: &str, mut values: Vec<Input>, dimensions: &[usize]) -> Result<Input> {
     let count = values.len();
-    let product =
-        (dimensions.iter()).try_fold(1_usize, |product, &length| product.checked_mul(length));
-    if dimensions.len() > MAX_DIMENSIONS || dimensions.contains(&0) || product != Some(count) {
-        return Err(invalid(format!(
+    if !is_shape_of(dimensions, count) {
+        return Err(get_invalid(format!(
             "the input '{name}' has {count} values, which are not an array of the dimensions \
              {dimensions:?}, each at least 1"
         )));
@@ -431,17 +440,36 @@ fn shape(name: &str, mut values: Vec<Input>, dimensions: &[usize]) -> Result<Inp
         return Ok(values.remove(0));
     };
     for &length in inner.iter().rev() {
-        let mut rows = Vec::with_capacity(values.len() / length);
-        let mut rest = values.into_iter();
-        while rest.len() > 0 {
-            rows.push(Input::Array(rest.by_ref().take(length).collect()));
-        }
-        values = rows;
+        values = group_into_arrays(values, length);
     }
     debug_assert_eq!(values.len(), outermost);
     Ok(Input::Array(values))
 }
 
-fn invalid(message: String) -> Error {
-    Error::new(ErrorKind::InvalidInput, message)
+/// Whether an array of these dimensions holds `count` values.
+fn is_shape_of(dimensions: &[usize], count: usize) -> bool {
+    if dimensions.len() > MAX_DIMENSIONS || dimensions.contains(&0) {
+        return false;
+    }
+    let mut product = 1_usize;
+    for &length in dimensions {
+        // `checked_mul` gives `None` where the product is too large for a `usize`.
+        let Some(larger) = product.checked_mul(length) else {
+            return false;
+        };
+        product = larger;
+    }
+    product == count
+}
+
+/// Each run of `length` values as one array.
+fn group_into_arrays(values: Vec<Input>, length: usize) -> Vec<Input> {
+    let mut arrays = Vec::with_capacity(values.len() / length);
+    let mut rest = values.into_iter();
+    while rest.len() > 0 {
+        // `by_ref` lets `take` use up `length` values of `rest` and leave the others in it.
+        let array = rest.by_ref().take(length).collect();
+        arrays.push(Input::Array(array));
+    }
+    arrays
 }

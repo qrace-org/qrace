@@ -13,6 +13,7 @@
 //! A schedule built from operations, one at a time.
 
 use std::ffi::c_char;
+use std::panic::AssertUnwindSafe;
 
 use rfqontrol::Result;
 use rfqontrol::schedule::{Schedulable, Schedule, TimingConstraint};
@@ -128,35 +129,13 @@ pub unsafe extern "C" fn rfq_schedule_builder_add(
         change(builder, |schedule| {
             let mut schedulable = Schedulable::new(get(operation, "operation")?.0.clone());
             if let Some(placement) = placement.as_ref() {
-                schedulable.label = get_optional(placement.label, "label")?;
-                schedulable.rel_time = placement.rel_time;
-                schedulable.ref_op = get_optional(placement.ref_op, "ref_op")?;
-                schedulable.ref_pt = get_variant(placement.ref_pt, "ref_pt", &REFERENCE_POINTS)?;
-                schedulable.ref_pt_new =
-                    get_variant(placement.ref_pt_new, "ref_pt_new", &REFERENCE_POINTS)?;
+                place(&mut schedulable, placement)?;
             }
             for constraint in get_array(constraints, constraint_count, "constraints")? {
-                schedulable.timing_constraints.push(TimingConstraint {
-                    rel_time: constraint.rel_time,
-                    ref_schedulable: get_optional(constraint.ref_schedulable, "ref_schedulable")?,
-                    ref_pt: get_variant(constraint.ref_pt, "ref_pt", &REFERENCE_POINTS)?,
-                    ref_pt_new: get_variant(
-                        constraint.ref_pt_new,
-                        "ref_pt_new",
-                        &REFERENCE_POINTS,
-                    )?,
-                });
+                let constraint = read_constraint(constraint)?;
+                schedulable.timing_constraints.push(constraint);
             }
-            (schedulable.check()).map_err(|fault| get_invalid(format!("the operation {fault}")))?;
-            if let Some(label) = &schedulable.label
-                && (schedule.operations.iter()).any(|other| other.label.as_ref() == Some(label))
-            {
-                return Err(get_invalid(format!(
-                    "an operation of the schedule has the label '{label}' already"
-                )));
-            }
-            schedule.operations.push(schedulable);
-            Ok(())
+            add_schedulable(schedule, schedulable)
         })
     }
 }
@@ -201,13 +180,62 @@ pub unsafe extern "C" fn rfq_schedule_builder_free(builder: *mut RfqScheduleBuil
 /// # Safety
 ///
 /// `builder` must be null or a handle of a builder that nothing else is using.
-pub(super) unsafe fn change(
+unsafe fn change(
     builder: *mut RfqScheduleBuilder,
     action: impl FnOnce(&mut Schedule) -> Result<()>,
 ) -> RfqStatus {
-    run(std::panic::AssertUnwindSafe(|| {
+    run(AssertUnwindSafe(|| {
         // SAFETY: as the caller guarantees.
         let builder = unsafe { builder.as_mut() }.ok_or_else(|| get_null_error("builder"))?;
         action(&mut builder.0)
     }))
+}
+
+/// Gives an operation the label and the place that `placement` says.
+///
+/// # Safety
+///
+/// The strings of `placement` must be null or zero-terminated.
+unsafe fn place(schedulable: &mut Schedulable, placement: &RfqPlacement) -> Result<()> {
+    // SAFETY: as the caller guarantees.
+    schedulable.label = unsafe { get_optional(placement.label, "label") }?;
+    schedulable.rel_time = placement.rel_time;
+    // SAFETY: as the caller guarantees.
+    schedulable.ref_op = unsafe { get_optional(placement.ref_op, "ref_op") }?;
+    schedulable.ref_pt = get_variant(placement.ref_pt, "ref_pt", &REFERENCE_POINTS)?;
+    schedulable.ref_pt_new = get_variant(placement.ref_pt_new, "ref_pt_new", &REFERENCE_POINTS)?;
+    Ok(())
+}
+
+/// The constraint as the schedule keeps it.
+///
+/// # Safety
+///
+/// The string of `constraint` must be null or zero-terminated.
+unsafe fn read_constraint(constraint: &RfqTimingConstraint) -> Result<TimingConstraint> {
+    // SAFETY: as the caller guarantees.
+    let ref_schedulable = unsafe { get_optional(constraint.ref_schedulable, "ref_schedulable") }?;
+    Ok(TimingConstraint {
+        rel_time: constraint.rel_time,
+        ref_schedulable,
+        ref_pt: get_variant(constraint.ref_pt, "ref_pt", &REFERENCE_POINTS)?,
+        ref_pt_new: get_variant(constraint.ref_pt_new, "ref_pt_new", &REFERENCE_POINTS)?,
+    })
+}
+
+/// Appends an operation to a schedule, refusing one that cannot be placed or whose label is
+/// taken.
+fn add_schedulable(schedule: &mut Schedule, schedulable: Schedulable) -> Result<()> {
+    if let Err(fault) = schedulable.check() {
+        return Err(get_invalid(format!("the operation {fault}")));
+    }
+    if let Some(label) = &schedulable.label
+        && (schedule.operations.iter()).any(|other| other.label.as_ref() == Some(label))
+    {
+        return Err(get_invalid(format!(
+            "an operation of the schedule has the label '{label}' already"
+        )));
+    }
+    schedule.operations.push(schedulable);
+    Ok(())
 }

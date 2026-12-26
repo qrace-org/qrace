@@ -14,6 +14,7 @@
 
 use std::ffi::c_char;
 
+use rfqontrol::Result;
 use rfqontrol::schedule::{DIGITAL_CLOCK, PulseOperation, TimeSource, TriggerCondition};
 
 use super::{
@@ -46,19 +47,13 @@ pub unsafe extern "C" fn rfq_operation_iq_integration(
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
-            let get_weights = |weights: *const f64, name| {
-                if weights.is_null() {
-                    return Ok(None);
-                }
-                get_array(weights, weights_count, name).map(|weights| Some(weights.to_vec()))
-            };
             Ok(PulseOperation::IqIntegration {
                 port: get_string(port, "port")?,
                 clock: get_string(clock, "clock")?,
                 duration: get_value(duration),
                 acq_label: get_string(acq_label, "acq_label")?,
-                weights_a: get_weights(weights_a, "weights_a")?,
-                weights_b: get_weights(weights_b, "weights_b")?,
+                weights_a: get_weights(weights_a, weights_count, "weights_a")?,
+                weights_b: get_weights(weights_b, weights_count, "weights_b")?,
                 average_segment_repetitions: get_value(average_segment_repetitions).unwrap_or(true),
             }
             .into())
@@ -349,4 +344,18 @@ pub unsafe extern "C" fn rfq_operation_timestamp(
             .into())
         })
     }
+}
+
+/// The weights of one path, copied, or none if the pointer is null.
+///
+/// # Safety
+///
+/// `weights` must be null or point to `count` doubles.
+unsafe fn get_weights(weights: *const f64, count: usize, name: &str) -> Result<Option<Vec<f64>>> {
+    if weights.is_null() {
+        return Ok(None);
+    }
+    // SAFETY: as the caller guarantees.
+    let weights = unsafe { get_array(weights, count, name) }?;
+    Ok(Some(weights.to_vec()))
 }

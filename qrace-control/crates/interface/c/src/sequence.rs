@@ -82,14 +82,7 @@ pub unsafe extern "C" fn rfq_sequence_new(
                 program: get_text(program, "program")?.to_owned(),
                 waveforms: get_waveforms(waveforms, waveform_count, "waveform")?,
                 weights: get_waveforms(weights, weight_count, "weight")?,
-                acquisitions: get_named(acquisitions.iter(), "acquisition", |spec| {
-                    let name = get_text(spec.name, "name")?;
-                    let spec = AcquisitionSpec {
-                        num_bins: spec.num_bins,
-                        index: spec.index.as_ref().copied(),
-                    };
-                    Ok((name, spec))
-                })?,
+                acquisitions: get_acquisition_specs(acquisitions)?,
             };
             made.check()?;
             Ok(RfqSequence(made))
@@ -108,6 +101,8 @@ pub unsafe extern "C" fn rfq_sequence_free(sequence: *mut RfqSequence) {
     unsafe { free(sequence) }
 }
 
+/// The waveforms or weights by name, copied; `what` is what an error calls them.
+///
 /// # Safety
 ///
 /// As `rfq_sequence_new` requires of `waveforms`.
@@ -118,30 +113,47 @@ unsafe fn get_waveforms(
 ) -> Result<BTreeMap<String, Waveform>> {
     // SAFETY: as the caller guarantees.
     let waveforms = unsafe { get_array(waveforms, count, what) }?;
-    get_named(waveforms.iter(), what, |waveform| {
-        // SAFETY: as the caller guarantees.
-        unsafe {
-            let name = get_text(waveform.name, "name")?;
-            let data = get_array(waveform.data, waveform.length, "data")?.to_vec();
-            let index = waveform.index.as_ref().copied();
-            Ok((name, Waveform { data, index }))
-        }
-    })
-}
-
-/// The entries by name, refusing a name that is given twice.
-fn get_named<'a, E, T>(
-    entries: impl Iterator<Item = E>,
-    what: &str,
-    read: impl Fn(E) -> Result<(&'a str, T)>,
-) -> Result<BTreeMap<String, T>> {
     let mut named = BTreeMap::new();
-    for entry in entries {
-        let (name, value) = read(entry)?;
-        if named.insert(name.to_owned(), value).is_some() {
-            let message = format!("the {what} '{name}' is given twice");
-            return Err(Error::new(ErrorKind::InvalidInput, message));
-        }
+    for waveform in waveforms {
+        // SAFETY: as the caller guarantees.
+        let name = unsafe { get_text(waveform.name, "name") }?;
+        // SAFETY: as the caller guarantees.
+        let data = unsafe { get_array(waveform.data, waveform.length, "data") }?.to_vec();
+        // SAFETY: as the caller guarantees: null, which gives `None`, or a number.
+        let index = unsafe { waveform.index.as_ref() }.copied();
+        add_named(&mut named, what, name, Waveform { data, index })?;
     }
     Ok(named)
+}
+
+/// The room for each acquisition, by name.
+///
+/// # Safety
+///
+/// As `rfq_sequence_new` requires of `acquisitions`.
+unsafe fn get_acquisition_specs(
+    acquisitions: &[RfqAcquisitionSpec],
+) -> Result<BTreeMap<String, AcquisitionSpec>> {
+    let mut named = BTreeMap::new();
+    for acquisition in acquisitions {
+        // SAFETY: as the caller guarantees.
+        let name = unsafe { get_text(acquisition.name, "name") }?;
+        // SAFETY: as the caller guarantees: null, which gives `None`, or a number.
+        let index = unsafe { acquisition.index.as_ref() }.copied();
+        let spec = AcquisitionSpec {
+            num_bins: acquisition.num_bins,
+            index,
+        };
+        add_named(&mut named, "acquisition", name, spec)?;
+    }
+    Ok(named)
+}
+
+/// Adds an entry under its name, refusing a name that is given twice.
+fn add_named<T>(named: &mut BTreeMap<String, T>, what: &str, name: &str, value: T) -> Result<()> {
+    if named.insert(name.to_owned(), value).is_some() {
+        let message = format!("the {what} '{name}' is given twice");
+        return Err(Error::new(ErrorKind::InvalidInput, message));
+    }
+    Ok(())
 }

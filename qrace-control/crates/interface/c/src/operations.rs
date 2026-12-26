@@ -42,6 +42,19 @@ use crate::documents::{free, put};
 use crate::error::RfqStatus;
 use crate::text::{get_array, get_text};
 
+pub(super) const REFERENCE_POINTS: [ReferencePoint; 3] = [
+    ReferencePoint::Start,
+    ReferencePoint::Center,
+    ReferencePoint::End,
+];
+const TIME_REFS: [TimeRef; 5] = [
+    TimeRef::Start,
+    TimeRef::End,
+    TimeRef::First,
+    TimeRef::Timestamp,
+    TimeRef::Port,
+];
+
 /// An operation of a schedule, checked.
 pub struct RfqOperation(pub(crate) Operation);
 
@@ -216,6 +229,18 @@ pub struct RfqTimingConstraint {
     pub ref_pt_new: u32,
 }
 
+/// Frees an operation. Passing null does nothing.
+///
+/// # Safety
+///
+/// `operation` must be null or a handle that was not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_operation_free(operation: *mut RfqOperation) {
+    // SAFETY: as the caller guarantees.
+    unsafe { free(operation) }
+}
+
+/// The error of a value the caller passed that cannot be used.
 pub(super) fn get_invalid(message: String) -> Error {
     Error::new(ErrorKind::InvalidInput, message)
 }
@@ -225,12 +250,13 @@ pub(crate) fn get_variant<T: Copy>(value: u32, name: &str, variants: &[T]) -> Re
     if value == 0 {
         return Ok(None);
     }
-    (variants.get(value as usize - 1).copied().map(Some)).ok_or_else(|| {
-        get_invalid(format!(
+    let Some(&variant) = variants.get(value as usize - 1) else {
+        return Err(get_invalid(format!(
             "'{name}' is {value}, and must be from 1 to {}",
             variants.len()
-        ))
-    })
+        )));
+    };
+    Ok(Some(variant))
 }
 
 /// Text the caller passed in, copied.
@@ -253,7 +279,8 @@ pub(super) unsafe fn get_optional(text: *const c_char, name: &str) -> Result<Opt
         return Ok(None);
     }
     // SAFETY: as the caller guarantees.
-    unsafe { get_string(text, name) }.map(Some)
+    let text = unsafe { get_string(text, name) }?;
+    Ok(Some(text))
 }
 
 /// A clock that is `default` when it is null.
@@ -263,7 +290,8 @@ pub(super) unsafe fn get_optional(text: *const c_char, name: &str) -> Result<Opt
 /// `clock` must be null or a zero-terminated string.
 unsafe fn get_clock(clock: *const c_char, default: &str) -> Result<String> {
     // SAFETY: as the caller guarantees.
-    unsafe { get_optional(clock, "clock") }.map(|clock| clock.unwrap_or_else(|| default.to_owned()))
+    let clock = unsafe { get_optional(clock, "clock") }?;
+    Ok(clock.unwrap_or_else(|| default.to_owned()))
 }
 
 /// A value that may be left out, as null.
@@ -336,27 +364,8 @@ unsafe fn get_overrides(
     for given in overrides {
         // SAFETY: as the caller guarantees.
         let name = unsafe { get_string(given.name, "the name of an override") }?;
-        let kinds = [
-            RfqOverrideKind::RFQ_OVERRIDE_NUMBER,
-            RfqOverrideKind::RFQ_OVERRIDE_TEXT,
-            RfqOverrideKind::RFQ_OVERRIDE_FLAG,
-        ];
-        let value = match get_variant(given.kind, "kind", &kinds)? {
-            Some(RfqOverrideKind::RFQ_OVERRIDE_NUMBER) => Number::from_f64(given.number)
-                .map(Value::Number)
-                .ok_or_else(|| {
-                    get_invalid(format!(
-                        "the override '{name}' is {}; it must be a number",
-                        given.number
-                    ))
-                })?,
-            Some(RfqOverrideKind::RFQ_OVERRIDE_TEXT) => {
-                // SAFETY: as the caller guarantees.
-                Value::String(unsafe { get_string(given.text, "text") }?)
-            }
-            Some(RfqOverrideKind::RFQ_OVERRIDE_FLAG) => Value::Bool(given.flag),
-            None => return Err(get_invalid(format!("the override '{name}' has no kind"))),
-        };
+        // SAFETY: as the caller guarantees.
+        let value = unsafe { get_override_value(&name, given) }?;
         if name.is_empty() || read.insert(name.clone(), value).is_some() {
             return Err(get_invalid(format!(
                 "an override is named '{name}'; each has a name of its own"
@@ -364,6 +373,38 @@ unsafe fn get_overrides(
         }
     }
     Ok(read)
+}
+
+/// The value of the kind an override says it is.
+///
+/// # Safety
+///
+/// The text of `given` must be null or a zero-terminated string.
+unsafe fn get_override_value(name: &str, given: &RfqDeviceOverride) -> Result<Value> {
+    let kinds = [
+        RfqOverrideKind::RFQ_OVERRIDE_NUMBER,
+        RfqOverrideKind::RFQ_OVERRIDE_TEXT,
+        RfqOverrideKind::RFQ_OVERRIDE_FLAG,
+    ];
+    match get_variant(given.kind, "kind", &kinds)? {
+        Some(RfqOverrideKind::RFQ_OVERRIDE_NUMBER) => {
+            // JSON has no NaN or infinity, and there is no `Number` for them.
+            let Some(number) = Number::from_f64(given.number) else {
+                return Err(get_invalid(format!(
+                    "the override '{name}' is {}; it must be a number",
+                    given.number
+                )));
+            };
+            Ok(Value::Number(number))
+        }
+        Some(RfqOverrideKind::RFQ_OVERRIDE_TEXT) => {
+            // SAFETY: as the caller guarantees.
+            let text = unsafe { get_string(given.text, "text") }?;
+            Ok(Value::String(text))
+        }
+        Some(RfqOverrideKind::RFQ_OVERRIDE_FLAG) => Ok(Value::Bool(given.flag)),
+        None => Err(get_invalid(format!("the override '{name}' has no kind"))),
+    }
 }
 
 /// Makes an operation, checks it, and writes it boxed to `*output`, or null if it is refused.
@@ -387,34 +428,12 @@ unsafe fn make(
     }
 }
 
+/// The complex number as the schedule keeps it.
 fn get_complex(value: RfqComplex) -> Complex64 {
     Complex64::new(value.re, value.im)
 }
 
-pub(super) const REFERENCE_POINTS: [ReferencePoint; 3] = [
-    ReferencePoint::Start,
-    ReferencePoint::Center,
-    ReferencePoint::End,
-];
-const TIME_REFS: [TimeRef; 5] = [
-    TimeRef::Start,
-    TimeRef::End,
-    TimeRef::First,
-    TimeRef::Timestamp,
-    TimeRef::Port,
-];
-
+/// What an `RfqTimeRef` names; 0 is the default.
 fn get_time_ref(time_ref: u32) -> Result<TimeRef> {
     Ok(get_variant(time_ref, "time_ref", &TIME_REFS)?.unwrap_or_default())
-}
-
-/// Frees an operation. Passing null does nothing.
-///
-/// # Safety
-///
-/// `operation` must be null or a handle that was not freed before.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn rfq_operation_free(operation: *mut RfqOperation) {
-    // SAFETY: as the caller guarantees.
-    unsafe { free(operation) }
 }

@@ -10,7 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! The phase and frequency of clocks, and delays and synchronization, as operations of a\nschedule.
+//! The phase and frequency of clocks, and delays and synchronization, as operations of a
+//! schedule.
 
 use std::ffi::c_char;
 

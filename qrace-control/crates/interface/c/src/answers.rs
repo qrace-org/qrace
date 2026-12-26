@@ -15,7 +15,6 @@
 use std::collections::BTreeMap;
 use std::ffi::{CString, c_char};
 use std::panic::AssertUnwindSafe;
-use std::ptr;
 
 use rfqontrol::qblox::{
     Acquisition, ChannelMap, Identity, Module, ScopePath, SequencerStates, SequencerStatus,
@@ -26,7 +25,7 @@ use rfqontrol::{Error, ErrorKind, Result};
 use crate::documents::{free, get};
 use crate::error::{RfqStatus, run};
 use crate::results::get_start;
-use crate::text::{get_c_string, get_null_error};
+use crate::text::{get_c_string, get_null_error, get_pointer};
 
 /// A cluster's answer to `*IDN?`. Its strings are the cluster handle's, valid until it is closed.
 #[repr(C)]
@@ -65,14 +64,23 @@ pub(crate) struct Answers {
 }
 
 impl Answers {
+    /// Copies what the cluster said into C strings.
     pub(crate) fn new(identity: &Identity, modules: &BTreeMap<u32, Module>) -> Result<Self> {
+        let manufacturer = get_c_string(&identity.manufacturer)?;
+        let model = get_c_string(&identity.model)?;
+        let serial = match &identity.serial {
+            Some(serial) => Some(get_c_string(serial)?),
+            None => None,
+        };
+        let firmware_version = match &identity.firmware_version {
+            Some(version) => Some(get_c_string(version)?),
+            None => None,
+        };
         Ok(Self {
-            manufacturer: get_c_string(&identity.manufacturer)?,
-            model: get_c_string(&identity.model)?,
-            serial: identity.serial.as_deref().map(get_c_string).transpose()?,
-            firmware_version: (identity.firmware_version.as_deref())
-                .map(get_c_string)
-                .transpose()?,
+            manufacturer,
+            model,
+            serial,
+            firmware_version,
             scpi_major: identity.scpi_version.major,
             scpi_minor: identity.scpi_version.minor,
             modules: modules
@@ -82,18 +90,19 @@ impl Answers {
         })
     }
 
+    /// What the cluster said it is, with pointers into `self`.
     pub(crate) fn get_identity(&self) -> RfqIdentity {
-        let get = |text: &Option<CString>| text.as_ref().map_or(ptr::null(), |text| text.as_ptr());
         RfqIdentity {
             manufacturer: self.manufacturer.as_ptr(),
             model: self.model.as_ptr(),
-            serial: get(&self.serial),
-            firmware_version: get(&self.firmware_version),
+            serial: get_pointer(&self.serial),
+            firmware_version: get_pointer(&self.firmware_version),
             scpi_major: self.scpi_major,
             scpi_minor: self.scpi_minor,
         }
     }
 
+    /// How many modules the cluster has.
     pub(crate) fn get_module_count(&self) -> usize {
         self.modules.len()
     }
@@ -112,6 +121,7 @@ impl Answers {
     }
 }
 
+/// The error of an index past the end: `what` reads as in "the index is 3, and the cluster has 2".
 pub(crate) fn get_index_error(index: usize, what: &str, count: usize) -> Error {
     let message = format!("the index is {index}, and the {what} {count}");
     Error::new(ErrorKind::InvalidInput, message)
@@ -178,6 +188,7 @@ struct Flags {
 }
 
 impl Flags {
+    /// Copies the names, and points to each copy.
     fn new(flags: &[String]) -> Result<Self> {
         let names = flags
             .iter()
@@ -192,28 +203,33 @@ impl Flags {
 }
 
 impl RfqSequencerReport {
+    /// Copies a sequencer's status into the form C reads it in.
     pub(crate) fn new(status: &SequencerStatus) -> Result<Self> {
-        use RfqSequencerStates::*;
-        use RfqSequencerStatuses::*;
         Ok(Self {
-            status: match status.status {
-                SequencerStatuses::Okay => RFQ_SEQUENCER_STATUS_OKAY,
-                SequencerStatuses::Warning => RFQ_SEQUENCER_STATUS_WARNING,
-                SequencerStatuses::Error => RFQ_SEQUENCER_STATUS_ERROR,
-            },
-            state: match status.state {
-                SequencerStates::Idle => RFQ_SEQUENCER_STATE_IDLE,
-                SequencerStates::Armed => RFQ_SEQUENCER_STATE_ARMED,
-                SequencerStates::Running => RFQ_SEQUENCER_STATE_RUNNING,
-                SequencerStates::Q1Stopped => RFQ_SEQUENCER_STATE_Q1_STOPPED,
-                SequencerStates::Stopped => RFQ_SEQUENCER_STATE_STOPPED,
-            },
+            status: get_status_code(status.status),
+            state: get_state_code(status.state),
             exit_code: status.exit_code,
             info_flags: Flags::new(&status.info_flags)?,
             warn_flags: Flags::new(&status.warn_flags)?,
             err_flags: Flags::new(&status.err_flags)?,
             log: get_c_string(&status.log)?,
         })
+    }
+
+    /// The status, with pointers into `self`.
+    fn get_status(&self) -> RfqSequencerStatus {
+        RfqSequencerStatus {
+            status: self.status,
+            state: self.state,
+            exit_code: self.exit_code,
+            info_flags: get_start(&self.info_flags.pointers),
+            info_flag_count: self.info_flags.pointers.len(),
+            warn_flags: get_start(&self.warn_flags.pointers),
+            warn_flag_count: self.warn_flags.pointers.len(),
+            err_flags: get_start(&self.err_flags.pointers),
+            err_flag_count: self.err_flags.pointers.len(),
+            log: self.log.as_ptr(),
+        }
     }
 }
 
@@ -235,20 +251,8 @@ pub unsafe extern "C" fn rfq_sequencer_report_get(
         if status.is_null() {
             return Err(get_null_error("status"));
         }
-        let written = RfqSequencerStatus {
-            status: report.status,
-            state: report.state,
-            exit_code: report.exit_code,
-            info_flags: get_start(&report.info_flags.pointers),
-            info_flag_count: report.info_flags.pointers.len(),
-            warn_flags: get_start(&report.warn_flags.pointers),
-            warn_flag_count: report.warn_flags.pointers.len(),
-            err_flags: get_start(&report.err_flags.pointers),
-            err_flag_count: report.err_flags.pointers.len(),
-            log: report.log.as_ptr(),
-        };
         // SAFETY: `status` is not null, and the caller guarantees it can be written to.
-        unsafe { status.write(written) };
+        unsafe { status.write(report.get_status()) };
         Ok(())
     }))
 }
@@ -300,6 +304,7 @@ pub struct RfqAcquisition {
 pub struct RfqAcquisitions(Vec<(CString, Acquisition)>);
 
 impl RfqAcquisitions {
+    /// Keeps the acquisitions, each with its name as C reads it.
     pub(crate) fn new(acquisitions: BTreeMap<String, Acquisition>) -> Result<Self> {
         let entries = acquisitions
             .into_iter()
@@ -355,29 +360,8 @@ pub unsafe extern "C" fn rfq_acquisitions_get(
             .0
             .get(index)
             .ok_or_else(|| get_index_error(index, "acquisitions number", acquisitions.0.len()))?;
-        let (scope, bins) = (&entry.acquisition.scope, &entry.acquisition.bins);
-        let get_path = |path: &ScopePath| RfqScopePath {
-            data: get_start(&path.data),
-            length: path.data.len(),
-            is_out_of_range: path.is_out_of_range,
-            avg_cnt: path.avg_cnt,
-        };
-        let written = RfqAcquisition {
-            name: name.as_ptr(),
-            index: entry.index,
-            scope_path0: get_path(&scope.path0),
-            scope_path1: get_path(&scope.path1),
-            integration_path0: get_start(&bins.integration.path0),
-            integration_path0_length: bins.integration.path0.len(),
-            integration_path1: get_start(&bins.integration.path1),
-            integration_path1_length: bins.integration.path1.len(),
-            threshold: get_start(&bins.threshold),
-            threshold_length: bins.threshold.len(),
-            avg_cnt: get_start(&bins.avg_cnt),
-            avg_cnt_length: bins.avg_cnt.len(),
-        };
         // SAFETY: `acquisition` is not null, and the caller guarantees it can be written to.
-        unsafe { acquisition.write(written) };
+        unsafe { acquisition.write(get_acquisition(name, entry)) };
         Ok(())
     }))
 }
@@ -447,4 +431,56 @@ pub unsafe extern "C" fn rfq_channels_get(
 pub unsafe extern "C" fn rfq_channels_free(channels: *mut RfqChannels) {
     // SAFETY: as the caller guarantees.
     unsafe { free(channels) }
+}
+
+/// The status of a sequencer as the C ABI numbers it.
+fn get_status_code(status: SequencerStatuses) -> RfqSequencerStatuses {
+    use RfqSequencerStatuses::*;
+    match status {
+        SequencerStatuses::Okay => RFQ_SEQUENCER_STATUS_OKAY,
+        SequencerStatuses::Warning => RFQ_SEQUENCER_STATUS_WARNING,
+        SequencerStatuses::Error => RFQ_SEQUENCER_STATUS_ERROR,
+    }
+}
+
+/// The state of a sequencer as the C ABI numbers it.
+fn get_state_code(state: SequencerStates) -> RfqSequencerStates {
+    use RfqSequencerStates::*;
+    match state {
+        SequencerStates::Idle => RFQ_SEQUENCER_STATE_IDLE,
+        SequencerStates::Armed => RFQ_SEQUENCER_STATE_ARMED,
+        SequencerStates::Running => RFQ_SEQUENCER_STATE_RUNNING,
+        SequencerStates::Q1Stopped => RFQ_SEQUENCER_STATE_Q1_STOPPED,
+        SequencerStates::Stopped => RFQ_SEQUENCER_STATE_STOPPED,
+    }
+}
+
+/// One acquisition as C reads it, with pointers into `name` and `entry`.
+fn get_acquisition(name: &CString, entry: &Acquisition) -> RfqAcquisition {
+    let scope = &entry.acquisition.scope;
+    let bins = &entry.acquisition.bins;
+    RfqAcquisition {
+        name: name.as_ptr(),
+        index: entry.index,
+        scope_path0: get_scope_path(&scope.path0),
+        scope_path1: get_scope_path(&scope.path1),
+        integration_path0: get_start(&bins.integration.path0),
+        integration_path0_length: bins.integration.path0.len(),
+        integration_path1: get_start(&bins.integration.path1),
+        integration_path1_length: bins.integration.path1.len(),
+        threshold: get_start(&bins.threshold),
+        threshold_length: bins.threshold.len(),
+        avg_cnt: get_start(&bins.avg_cnt),
+        avg_cnt_length: bins.avg_cnt.len(),
+    }
+}
+
+/// The trace of one path as C reads it, with a pointer into `path`.
+fn get_scope_path(path: &ScopePath) -> RfqScopePath {
+    RfqScopePath {
+        data: get_start(&path.data),
+        length: path.data.len(),
+        is_out_of_range: path.is_out_of_range,
+        avg_cnt: path.avg_cnt,
+    }
 }

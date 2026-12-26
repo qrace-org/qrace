@@ -18,6 +18,10 @@ use std::panic::{UnwindSafe, catch_unwind};
 
 use rfqontrol::{Error, ErrorKind, Result};
 
+use crate::text::{get_json_c_string, get_pointer};
+
+// Each thread has its own copy of these. A `static` cannot be assigned to, so `RefCell` and
+// `Cell` are what let the value inside be replaced.
 thread_local! {
     static LAST_ERROR_MESSAGE: RefCell<CString> = RefCell::new(CString::default());
     static LAST_ERROR_DETAIL: RefCell<Option<CString>> = const { RefCell::new(None) };
@@ -64,12 +68,7 @@ pub extern "C" fn rfq_last_error_message() -> *const c_char {
 /// The library owns the string, as that of `rfq_last_error_message`.
 #[unsafe(no_mangle)]
 pub extern "C" fn rfq_last_error_detail() -> *const c_char {
-    LAST_ERROR_DETAIL.with(|detail| {
-        let detail = detail.borrow();
-        detail
-            .as_ref()
-            .map_or(std::ptr::null(), |detail| detail.as_ptr())
-    })
+    LAST_ERROR_DETAIL.with(|detail| get_pointer(&detail.borrow()))
 }
 
 /// The line of the program text that the last failure on the calling thread is in, from 1.
@@ -89,21 +88,14 @@ pub extern "C" fn rfq_last_error_column() -> u32 {
 }
 
 /// Runs `action`, turning its failure or panic into a status and a last error message.
+///
+/// `UnwindSafe` is the compiler's check that a panic midway leaves nothing half-changed behind;
+/// a caller that hands over something it changes promises that with `AssertUnwindSafe`.
 pub(crate) fn run(action: impl FnOnce() -> Result<()> + UnwindSafe) -> RfqStatus {
     match catch_unwind(action) {
         Ok(Ok(())) => RfqStatus::RFQ_OK,
         Ok(Err(error)) => {
-            set_last_error_message(&error.to_string());
-            let position = error
-                .position
-                .map_or((0, 0), |place| (place.line, place.column));
-            LAST_ERROR_POSITION.with(|last| last.set(position));
-            let detail = error.detail.as_deref();
-            // JSON has no zero byte: one in a name is written as an escape.
-            let detail = detail
-                .and_then(|detail| serde_json::to_string(detail).ok())
-                .and_then(|detail| CString::new(detail).ok());
-            LAST_ERROR_DETAIL.with(|last| *last.borrow_mut() = detail);
+            set_last_error(&error);
             get_status(&error)
         }
         Err(_) => {
@@ -113,6 +105,20 @@ pub(crate) fn run(action: impl FnOnce() -> Result<()> + UnwindSafe) -> RfqStatus
     }
 }
 
+/// Keeps the message, the place and the detail of a failure for the caller to ask for.
+fn set_last_error(error: &Error) {
+    set_last_error_message(&error.to_string());
+    if let Some(place) = error.position {
+        LAST_ERROR_POSITION.with(|last| last.set((place.line, place.column)));
+    }
+    if let Some(detail) = &error.detail {
+        // JSON has no zero byte: one in a name is written as an escape.
+        let json = get_json_c_string(detail);
+        LAST_ERROR_DETAIL.with(|last| *last.borrow_mut() = json);
+    }
+}
+
+/// The status a failure of this kind is returned as.
 fn get_status(error: &Error) -> RfqStatus {
     match error.kind {
         ErrorKind::Connection => RfqStatus::RFQ_CONNECTION_ERROR,
@@ -126,6 +132,7 @@ fn get_status(error: &Error) -> RfqStatus {
     }
 }
 
+/// Keeps a message, and forgets the place and the detail of the failure before it.
 fn set_last_error_message(message: &str) {
     // C strings end at the first zero byte, so a message cannot hold one.
     let message = CString::new(message.replace('\0', " ")).unwrap_or_default();
