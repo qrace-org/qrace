@@ -12,16 +12,19 @@
 
 //! One run of a node: measured, stored and written.
 
-use std::fs;
+use std::collections::BTreeMap;
 
+use num_complex::Complex64;
 use serde_json::json;
 
+use crate::fit::Dataset;
 use crate::nodes::{Element, Node};
 use crate::state::{DeviceState, ERROR_SUFFIX, Record, Status, remove_value, set_value};
-use crate::{Error, ErrorKind, Fit, Fits};
+use crate::{Error, Fit, Fits};
 
 use super::datasets::{DatasetElement, get_dataset};
-use super::output::{RESULTS_FILE, check_node_folder, write_file};
+use super::output::{check_node_folder, create_output};
+use super::sweeps::Sweeps;
 use super::{NodeRun, PARKING_CURRENT, Session, get_parking_current};
 
 impl Session {
@@ -31,13 +34,14 @@ impl Session {
         node: &'static Node,
         elements: &[String],
     ) -> Result<NodeRun, Error> {
-        self.run_node_inner(node, elements).map_err(|mut error| {
+        self.measure_and_keep(node, elements).map_err(|mut error| {
             error.message = format!("{}: {}", node.name, error.message);
             error
         })
     }
 
-    fn run_node_inner(
+    /// Measures the node, writes what it found, parks the couplers it moved and keeps the new state.
+    fn measure_and_keep(
         &mut self,
         node: &'static Node,
         elements: &[String],
@@ -63,9 +67,7 @@ impl Session {
         let Some(folder) = &self.config.output else {
             return Ok(());
         };
-        fs::create_dir_all(folder)
-            .map_err(|error| Error::new(ErrorKind::Io, format!("{}: {error}", folder.display())))?;
-        write_file(&folder.join(RESULTS_FILE), &self.state.to_json())?;
+        create_output(folder, &self.state)?;
         check_node_folder(&folder.join(node.name))
     }
 
@@ -89,23 +91,10 @@ impl Session {
     fn run_qubits(&mut self, node: &Node, qubits: &[String]) -> Result<(NodeRun, String), Error> {
         let records = self.get_node_records(node, qubits)?;
         let measured = self.measure_apart(node, &records)?;
-        let mut parts = Vec::new();
-        for (((qubit, record), (_, points)), values) in
-            records.iter().zip(measured.sweeps).zip(measured.values)
-        {
-            parts.push(DatasetElement {
-                key: qubit.clone(),
-                attributes: [("qubit".to_string(), json!(qubit))].into(),
-                record: record.clone(),
-                points,
-                values,
-            });
-        }
+        let parts = get_qubit_parts(records, measured.sweeps, measured.values);
         let dataset = get_dataset(node, node.sweeps, parts);
-        let fits = (qubits.iter())
-            .map(|qubit| (qubit.clone(), node.analyse_dataset(&dataset, qubit)))
-            .collect();
-        Ok((NodeRun { dataset, fits }, measured.device_file))
+        let run = analyse_elements(node, qubits, dataset);
+        Ok((run, measured.device_file))
     }
 
     /// The couplers whose parking current the run found to be a new one, each with that current.
@@ -136,6 +125,17 @@ impl Session {
     /// Ramps each coupler to its new parking current. A coupler is ramped before the state says it is there,
     /// and never beyond its DAC's max_current, whichever node stored the current: all are checked first.
     fn ramp_to_parking(&mut self, node: &Node, parked: &[(String, f64)]) -> Result<(), Error> {
+        self.check_parking_currents(node, parked)?;
+        for (coupler, current) in parked {
+            let dac = self.get_dac(coupler)?;
+            self.get_rack()?
+                .set_current(dac.module, dac.dac, *current)?;
+        }
+        Ok(())
+    }
+
+    /// That each coupler's new parking current is one its DAC may set.
+    fn check_parking_currents(&self, node: &Node, parked: &[(String, f64)]) -> Result<(), Error> {
         for (coupler, current) in parked {
             let dac = self.get_dac(coupler)?;
             if current.abs() > dac.max_current {
@@ -146,13 +146,36 @@ impl Session {
                 )));
             }
         }
-        for (coupler, current) in parked {
-            let dac = self.get_dac(coupler)?;
-            self.get_rack()?
-                .set_current(dac.module, dac.dac, *current)?;
-        }
         Ok(())
     }
+}
+
+/// The run of a node: its `dataset`, and what the node's analysis finds of each of `elements` in it.
+pub(super) fn analyse_elements(node: &Node, elements: &[String], dataset: Dataset) -> NodeRun {
+    let mut fits = BTreeMap::new();
+    for element in elements {
+        fits.insert(element.clone(), node.analyse_dataset(&dataset, element));
+    }
+    NodeRun { dataset, fits }
+}
+
+/// Each qubit's part of a qubit node's dataset.
+fn get_qubit_parts(
+    records: Vec<(String, Record)>,
+    sweeps: Vec<Sweeps>,
+    values: Vec<Vec<Complex64>>,
+) -> Vec<DatasetElement> {
+    let mut parts = Vec::new();
+    for (((qubit, record), (_, points)), values) in records.into_iter().zip(sweeps).zip(values) {
+        parts.push(DatasetElement {
+            attributes: [("qubit".to_string(), json!(qubit))].into(),
+            key: qubit,
+            record,
+            points,
+            values,
+        });
+    }
+    parts
 }
 
 /// Stores each element's fits, or marks it not calibrated. An element that fails keeps what it had.
@@ -160,9 +183,10 @@ fn store(state: &mut DeviceState, node: &Node, run: &NodeRun) {
     for (element, fits) in &run.fits {
         let status = match fits {
             Ok(fits) => {
-                let records = match node.element.is_coupler() {
-                    false => &mut state.transmons,
-                    true => &mut state.couplers,
+                let records = if node.element.is_coupler() {
+                    &mut state.couplers
+                } else {
+                    &mut state.transmons
                 };
                 let record = records.entry(element.clone()).or_default();
                 store_fits(record, node, fits);
@@ -201,9 +225,10 @@ fn store_list(record: &mut Record, field: &str, fits: &Fits, fit: &str, count: u
     }
     set_value(record, field, json!(values));
     let error_field = format!("{field}{ERROR_SUFFIX}");
-    match errors.len() == values.len() && !values.is_empty() {
-        true => set_value(record, &error_field, json!(errors)),
-        false => remove_value(record, &error_field),
+    if errors.len() == values.len() && !values.is_empty() {
+        set_value(record, &error_field, json!(errors));
+    } else {
+        remove_value(record, &error_field);
     }
 }
 

@@ -14,7 +14,10 @@
 
 //! The coupler's curve: its SQUID's frequency over the current.
 
+use std::f64::consts::PI;
+
 use super::Sweep;
+use crate::nodes::common::get_squid_shape;
 
 /// The most a level may be of the curve's height for the curve to cross it rather than graze it.
 const GRAZE: f64 = 0.999;
@@ -33,7 +36,8 @@ pub(super) struct Curve {
 impl Curve {
     /// The coupler's frequency at `current`.
     pub(super) fn get_frequency(&self, current: f64) -> f64 {
-        let shape = get_shape((current - self.centre) / self.period, self.asymmetry);
+        let turns = (current - self.centre) / self.period;
+        let shape = get_squid_shape(PI * turns, self.asymmetry);
         self.offset + (self.top - self.offset) * shape
     }
 
@@ -101,13 +105,9 @@ impl Curve {
 pub(super) fn get_phase(ratio: f64, asymmetry: f64) -> Option<f64> {
     let squared = asymmetry * asymmetry;
     let cos_squared = (ratio.powi(4) - squared) / (1.0 - squared);
-    (cos_squared >= 0.0).then(|| cos_squared.min(1.0).sqrt().acos() / std::f64::consts::PI)
-}
-
-/// The curve's shape `turns` of a period from its top, of a SQUID of `asymmetry`: 1 at the top.
-pub(super) fn get_shape(turns: f64, asymmetry: f64) -> f64 {
-    let (sin, cos) = (std::f64::consts::PI * turns).sin_cos();
-    (cos * cos + asymmetry * asymmetry * sin * sin)
-        .sqrt()
-        .sqrt()
+    if cos_squared >= 0.0 {
+        Some(cos_squared.min(1.0).sqrt().acos() / PI)
+    } else {
+        None
+    }
 }

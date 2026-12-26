@@ -63,6 +63,8 @@ pub const COUPLER_STATE: &str = "coupler_state";
 const PARKING_CURRENT: &str = "parking_current";
 /// The fields of a coupler's record that name its qubits.
 const ROLES: [&str; 2] = ["control_qubit", "target_qubit"];
+/// What a coupler's qubits are called, in the order of [`ROLES`].
+const SIDES: [&str; 2] = ["control", "target"];
 
 /// A calibration session: the device state, and the clusters it opened. Calls block, and a session is used by
 /// one thread at a time.
@@ -94,6 +96,7 @@ impl Session {
         Self::open_with(config, Graph::default())
     }
 
+    /// As [`Self::open`], running the nodes of `graph`.
     pub fn open_with(config: SessionConfig, mut graph: Graph) -> Result<Self, Error> {
         check_qubits(&config)?;
         check_couplers(&config)?;
@@ -104,10 +107,7 @@ impl Session {
         check_roles(&config, &state)?;
         start_output(&config, &state)?;
         let clusters = connect_clusters(&config)?;
-        let rack = match (&config.spi, config.couplers.is_empty()) {
-            (Some(spi), false) => Some(connect_rack(spi, &config, &state)?),
-            _ => None,
-        };
+        let rack = connect_rack(&config, &state)?;
         Ok(Self {
             config,
             state,
@@ -118,10 +118,13 @@ impl Session {
         })
     }
 
+    /// What the session knows of the device so far.
     pub fn get_state(&self) -> &DeviceState {
         &self.state
     }
 
+    /// The device file of the session's qubits and couplers as calibrated so far, its `measure` giving bits
+    /// where the two-state readout is calibrated.
     pub fn get_device_file(&self) -> Result<String, Error> {
         let records = get_records(&self.config.qubits, &self.state);
         let empty = Record::new();

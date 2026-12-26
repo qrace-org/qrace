@@ -20,14 +20,11 @@ mod qubit;
 #[cfg(test)]
 mod tests;
 
-use std::fmt::Write;
-
 use crate::Error;
-use crate::config::get_cz_mixer_frequency;
 use crate::state::Record;
 
 pub use self::coupler::{COUPLER_FIELDS, MIN_CZ};
-use self::coupler::{get_cz_frame_frequency, get_cz_frequency, get_cz_transition, write_cz};
+use self::coupler::{write_cz, write_cz_frame};
 pub use self::qubit::FIELDS;
 use self::qubit::{get_bit_readout, write_calibrations, write_frames};
 
@@ -67,48 +64,44 @@ pub fn get_device_file_with(
     couplers: &[Coupler],
     readout: Readout,
 ) -> Result<String, Error> {
-    let mut text = String::from("cal {\n");
-    for (index, (qubit, record)) in qubits.iter().enumerate() {
-        let bit = get_bit_readout(record, qubit, readout)?;
-        write_frames(&mut text, index, qubit, record, bit.as_ref())?;
-    }
-    for (index, coupler) in couplers.iter().enumerate() {
-        write_cz_frame(&mut text, index, coupler, qubits)?;
-    }
-    text += "}\n";
-    for (index, (qubit, record)) in qubits.iter().enumerate() {
-        let bit = get_bit_readout(record, qubit, readout)?;
-        write_calibrations(&mut text, index, qubit, record, bit.as_ref())?;
-    }
-    for (index, coupler) in couplers.iter().enumerate() {
-        write_cz(&mut text, index, coupler, qubits)?;
-    }
+    let mut text = String::new();
+    write_cal_block(&mut text, qubits, couplers, readout)?;
+    write_defcals(&mut text, qubits, couplers, readout)?;
     Ok(text)
 }
 
-/// Declares a coupler's flux port and the frame its CZ plays in, at the frequency the frame starts at.
-fn write_cz_frame(
+/// Writes the `cal` block: every port and frame.
+fn write_cal_block(
     text: &mut String,
-    index: usize,
-    coupler: &Coupler,
     qubits: &[(String, Record)],
+    couplers: &[Coupler],
+    readout: Readout,
 ) -> Result<(), Error> {
-    let mixer = get_cz_mixer_frequency(coupler.record, coupler.name)?;
-    let frequency = match get_cz_frequency(coupler)? {
-        Some(frequency) => get_cz_frame_frequency(mixer, frequency),
-        // The compiler takes the sequencer's modulation from this, whatever a program sets later, so behind a
-        // mixer it must be near the frequencies to come: where the qubits put the transition.
-        None => match mixer {
-            Some(mixer) => mixer - get_cz_transition(coupler, qubits).unwrap_or(0.0),
-            None => 0.0,
-        },
-    };
-    let name = coupler.name;
-    // Writing into a `String` cannot fail, so the result is dropped.
-    let _ = write!(
-        text,
-        "    @rfqontrol.port {name}:fl\n    port c{index}_fl;\n    \
-         @rfqontrol.clock {name}.cz\n    frame c{index}_cz = newframe(c{index}_fl, {frequency:?}, 0.0);\n"
-    );
+    *text += "cal {\n";
+    for (index, (qubit, record)) in qubits.iter().enumerate() {
+        let bit = get_bit_readout(record, qubit, readout)?;
+        write_frames(text, index, qubit, record, bit.as_ref())?;
+    }
+    for (index, coupler) in couplers.iter().enumerate() {
+        write_cz_frame(text, index, coupler, qubits)?;
+    }
+    *text += "}\n";
+    Ok(())
+}
+
+/// Writes every `defcal`: the qubits' gates, then the couplers'.
+fn write_defcals(
+    text: &mut String,
+    qubits: &[(String, Record)],
+    couplers: &[Coupler],
+    readout: Readout,
+) -> Result<(), Error> {
+    for (index, (qubit, record)) in qubits.iter().enumerate() {
+        let bit = get_bit_readout(record, qubit, readout)?;
+        write_calibrations(text, index, qubit, record, bit.as_ref())?;
+    }
+    for (index, coupler) in couplers.iter().enumerate() {
+        write_cz(text, index, coupler, qubits)?;
+    }
     Ok(())
 }

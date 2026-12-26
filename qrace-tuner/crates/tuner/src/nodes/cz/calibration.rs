@@ -14,14 +14,16 @@
 
 use serde_json::Value;
 
-use super::super::common::get_numbers;
+use super::super::common::{
+    get_attributes, get_coupler_attribute, get_fit_without_error, get_numbers,
+};
 use super::super::coupler_spectroscopy::get_roles;
 use super::super::randomized_benchmarking::SECTORS;
 use super::super::{Element, Node};
 use super::ramsey::{RAMSEY_SHOTS, get_fringe_phase, get_ones, get_phases, get_pulse_inputs};
 use super::{NEEDS, READS_FROM, get_parking_current};
 use crate::config::DeviceConfig;
-use crate::fit::Fit;
+use crate::fit::Dataset;
 use crate::state::Record;
 use crate::{Error, Fits};
 
@@ -56,9 +58,48 @@ pub const CZ_CALIBRATION: Node = Node {
     ],
 };
 
-pub fn analyse_calibration(dataset: &crate::fit::Dataset, coupler: &str) -> Result<Fits, Error> {
+/// The working point whose conditional phase is nearest 180 degrees, and that phase.
+pub fn analyse_calibration(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [_, target] = get_roles(dataset, coupler)?;
-    let (sweeps, ones) = get_ones(dataset, &target)?;
+    let ramseys = get_ramseys(dataset, &target)?;
+    let frequencies = get_attribute_list(dataset, &target, "cz_working_frequencies")?;
+    let durations = get_attribute_list(dataset, &target, "cz_working_durations")?;
+    let Some((index, conditional)) = find_nearest_180(&ramseys.ones, &ramseys.phases) else {
+        return Err(Error::analysis_failed(format!(
+            "{coupler}: no working point's Ramsey of {target} shows a fringe with the control in 0 and in 1"
+        )));
+    };
+    let point = ramseys.points[index] as usize;
+    let (Some(frequency), Some(duration)) = (frequencies.get(point), durations.get(point)) else {
+        return Err(Error::invalid_input(format!(
+            "y{target} keeps no working point {point}"
+        )));
+    };
+    Ok([
+        (
+            "cz_pulse_frequency".to_string(),
+            get_fit_without_error(*frequency),
+        ),
+        (
+            "cz_pulse_duration".to_string(),
+            get_fit_without_error(*duration),
+        ),
+        ("cz_phase".to_string(), get_fit_without_error(conditional)),
+    ]
+    .into())
+}
+
+/// The target's Ramseys: the working points measured, the phases, and its share of 1 at each working point,
+/// state of the control and phase.
+struct Ramseys {
+    points: Vec<f64>,
+    phases: Vec<f64>,
+    ones: Vec<f64>,
+}
+
+/// The target's Ramseys in the dataset.
+fn get_ramseys(dataset: &Dataset, target: &str) -> Result<Ramseys, Error> {
+    let (sweeps, ones) = get_ones(dataset, target)?;
     let [currents, points, ons, phases] = sweeps.as_slice() else {
         return Err(Error::invalid_input(format!(
             "y{target} is not over a current, working points, the control's states and phases"
@@ -72,26 +113,11 @@ pub fn analyse_calibration(dataset: &crate::fit::Dataset, coupler: &str) -> Resu
             phases.len()
         )));
     }
-    let frequencies = get_attribute_list(dataset, &target, "cz_working_frequencies")?;
-    let durations = get_attribute_list(dataset, &target, "cz_working_durations")?;
-    let Some((index, conditional)) = find_nearest_180(&ones, phases) else {
-        return Err(Error::analysis_failed(format!(
-            "{coupler}: no working point's Ramsey of {target} shows a fringe with the control in 0 and in 1"
-        )));
-    };
-    let point = points[index] as usize;
-    let (Some(frequency), Some(duration)) = (frequencies.get(point), durations.get(point)) else {
-        return Err(Error::invalid_input(format!(
-            "y{target} keeps no working point {point}"
-        )));
-    };
-    let fit = |value| Fit { value, error: None };
-    Ok([
-        ("cz_pulse_frequency".to_string(), fit(*frequency)),
-        ("cz_pulse_duration".to_string(), fit(*duration)),
-        ("cz_phase".to_string(), fit(conditional)),
-    ]
-    .into())
+    Ok(Ramseys {
+        points: points.clone(),
+        phases: phases.clone(),
+        ones,
+    })
 }
 
 /// The coupler's working points from `cz_chevron`, as many frequencies as durations.
@@ -132,11 +158,10 @@ fn get_working_point(
     sweeps: &[Vec<f64>],
 ) -> Result<Vec<(&'static str, Vec<f64>)>, Error> {
     let (frequencies, durations) = get_working_points(qubit, record)?;
-    let index = sweeps
-        .first()
-        .and_then(|points| points.first())
-        .copied()
-        .unwrap_or(-1.0);
+    let index = match sweeps.first() {
+        Some(points) if !points.is_empty() => points[0],
+        _ => -1.0,
+    };
     if !(index >= 0.0 && index.fract() == 0.0 && (index as usize) < frequencies.len()) {
         return Err(Error::invalid_input(format!(
             "{qubit}'s run is of working point {index}, which its coupler does not have"
@@ -147,16 +172,10 @@ fn get_working_point(
 }
 
 /// A list of the coupler's record, which the dataset keeps in each of its qubits' attributes.
-fn get_attribute_list(
-    dataset: &crate::fit::Dataset,
-    element: &str,
-    field: &str,
-) -> Result<Vec<f64>, Error> {
-    let attributes = &dataset.variables[&format!("y{element}")].attributes;
+fn get_attribute_list(dataset: &Dataset, element: &str, field: &str) -> Result<Vec<f64>, Error> {
+    let attributes = get_attributes(dataset, element);
     let missing = || Error::invalid_input(format!("y{element} keeps no list {field}"));
-    let record = attributes.get(crate::session::COUPLER_STATE);
-    let value = record.and_then(|record| record.get(field));
-    let Some(values) = value.and_then(Value::as_array) else {
+    let Some(Value::Array(values)) = get_coupler_attribute(attributes, field) else {
         return Err(missing());
     };
     let numbers: Option<Vec<f64>> = values.iter().map(Value::as_f64).collect();

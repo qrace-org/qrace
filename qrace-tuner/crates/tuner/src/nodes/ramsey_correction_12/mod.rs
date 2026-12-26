@@ -13,6 +13,7 @@
 //! `ramsey_correction_12`: each qubit's frequency from 1 to 2 to a few kHz, from Ramsey fringes of a qubit in
 //! 1 at drive frequencies about it.
 
+use super::common::get_steps;
 use super::ramsey_correction::{self, get_ramsey_sweeps};
 use super::{Element, Node};
 use crate::Error;
@@ -52,13 +53,12 @@ pub const NODE: Node = Node {
     stored: &[("frequency", "clock_freqs:f12")],
 };
 
+/// The drive's frequencies around the transition from 1 to 2, and the delays.
 fn get_sweeps(
     qubit: &str,
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
-    let delays: Vec<f64> = (0..DELAYS)
-        .map(|index| FIRST_DELAY + DELAY_STEP * index as f64)
-        .collect();
+    let delays = get_steps(FIRST_DELAY, DELAY_STEP, DELAYS);
     get_ramsey_sweeps(qubit, record, "clock_freqs:f12", &delays)
 }

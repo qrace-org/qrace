@@ -19,9 +19,17 @@ use super::pull::{Pull, fit_pull, get_branch};
 use super::{Crossing, MAX_TOP, MIN_PEAKS, OFFSETS, PULL_OUTLIER};
 use crate::Error;
 use crate::fit::least_squares::{self, Fitted, Parameter};
+use crate::nodes::common::get_analysis_error;
 
 /// The most an offset fitted may be off, in GHz, to be kept.
 const MAX_OFFSET_ERROR: f64 = 0.1;
+/// How much lower than the lowest offset of [`OFFSETS`], in GHz, a fit's offset may go.
+const OFFSET_SLACK: f64 = 0.2;
+/// The least coupling a pull's fit is taken to say, the most one starts from, and what one starts from where
+/// the pull says none, in GHz.
+const MIN_COUPLING: f64 = 1e-3;
+const MAX_COUPLING: f64 = 0.5;
+const DEFAULT_COUPLING: f64 = 0.05;
 /// The asymmetries of the SQUID's junctions the fit tries, up to `max_asymmetry`: its curve is
 /// `(cos² + d² sin²)^¼`, rounder at its bottom than `sqrt|cos|` as `d` grows.
 const ASYMMETRIES: [f64; 7] = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6];
@@ -40,6 +48,8 @@ pub(super) struct Found {
     pub(super) own: Curve,
 }
 
+/// The best fit of the crossings and pulls, from `start`, over the asymmetries up to `max`, its errors
+/// widened by the asymmetries that fit about as well.
 pub(super) fn fit_asymmetries(
     crossings: &[Crossing],
     pulls: &[(Pull, f64)],
@@ -64,12 +74,13 @@ pub(super) fn fit_asymmetries(
     let best = *(fits.iter())
         .min_by(|a, b| a.cost.total_cmp(&b.cost))
         .expect("the symmetric fit");
-    let near: Vec<&Found> = (fits.iter())
+    let near: Vec<Found> = (fits.iter().copied())
         .filter(|found| found.cost <= best.cost + best.scatter)
         .collect();
     Ok(widen(&best, &near))
 }
 
+/// The fit of the crossings and pulls from `start`, at its asymmetry.
 pub(super) fn fit_assigned(
     crossings: &[Crossing],
     pulls: &[(Pull, f64)],
@@ -87,8 +98,8 @@ pub(super) fn fit_assigned(
 }
 
 /// `best`, its errors widened by how far the `near` fits are from it.
-fn widen(best: &Found, near: &[&Found]) -> Found {
-    let spread = |get: fn(&Curve) -> f64| get_spread(near, &best.curve, get);
+fn widen(best: &Found, near: &[Found]) -> Found {
+    let spreads = get_spreads(near, &best.curve);
     let mut centre_spread: f64 = 0.0;
     for found in near {
         let turns = (found.curve.centre - best.curve.centre) / best.curve.period;
@@ -98,11 +109,11 @@ fn widen(best: &Found, near: &[&Found]) -> Found {
     Found {
         curve: best.curve,
         errors: Curve {
-            top: best.errors.top.hypot(spread(|curve| curve.top)),
+            top: best.errors.top.hypot(spreads.top),
             centre: best.errors.centre.hypot(centre_spread),
-            period: best.errors.period.hypot(spread(|curve| curve.period)),
-            offset: best.errors.offset.hypot(spread(|curve| curve.offset)),
-            asymmetry: spread(|curve| curve.asymmetry).max(ASYMMETRIES[1] / 2.0),
+            period: best.errors.period.hypot(spreads.period),
+            offset: best.errors.offset.hypot(spreads.offset),
+            asymmetry: spreads.asymmetry.max(ASYMMETRIES[1] / 2.0),
         },
         cost: best.cost,
         scatter: best.scatter,
@@ -110,13 +121,24 @@ fn widen(best: &Found, near: &[&Found]) -> Found {
     }
 }
 
-/// The most a value of the fits' curves is from `curve`'s.
-fn get_spread(fits: &[&Found], curve: &Curve, get: fn(&Curve) -> f64) -> f64 {
-    let mut spread: f64 = 0.0;
+/// The most each value of the fits' curves is from `curve`'s.
+fn get_spreads(fits: &[Found], curve: &Curve) -> Curve {
+    let mut spreads = Curve::default();
     for found in fits {
-        spread = spread.max((get(&found.curve) - get(curve)).abs());
+        spreads.top = spreads.top.max((found.curve.top - curve.top).abs());
+        spreads.centre = spreads
+            .centre
+            .max((found.curve.centre - curve.centre).abs());
+        spreads.period = spreads
+            .period
+            .max((found.curve.period - curve.period).abs());
+        spreads.offset = spreads
+            .offset
+            .max((found.curve.offset - curve.offset).abs());
+        let asymmetry = (found.curve.asymmetry - curve.asymmetry).abs();
+        spreads.asymmetry = spreads.asymmetry.max(asymmetry);
     }
-    spread
+    spreads
 }
 
 /// Moves the curve's centre by whole periods to the top nearest the crossings' middle.
@@ -139,21 +161,21 @@ struct Assigned {
 type Kept = Vec<Vec<bool>>;
 
 /// A fit in full from one starting curve.
-// `'a`: the pulls are borrowed from the caller for the fit's length.
-struct Refinement<'a> {
+struct Refinement {
     assigned: Vec<Assigned>,
     /// How many levels are crossed, and the highest.
     level_count: usize,
     highest: f64,
-    pulls: &'a [(Pull, f64)],
+    pulls: Vec<(Pull, f64)>,
     /// Each pull's qubit's frequency and coupling to start from, as it says at `start`.
     starts: Vec<(f64, f64)>,
     start: Curve,
     step: f64,
 }
 
-impl<'a> Refinement<'a> {
-    fn new(crossings: &[Crossing], pulls: &'a [(Pull, f64)], start: Curve, step: f64) -> Self {
+impl Refinement {
+    /// The fit of the crossings, each given its place on `start`, and of the pulls.
+    fn new(crossings: &[Crossing], pulls: &[(Pull, f64)], start: Curve, step: f64) -> Self {
         let assigned: Vec<Assigned> = (crossings.iter())
             .map(|crossing| assign(crossing, &start))
             .collect();
@@ -167,7 +189,7 @@ impl<'a> Refinement<'a> {
             assigned,
             level_count: levels.len(),
             highest: levels[levels.len() - 1],
-            pulls,
+            pulls: pulls.to_vec(),
             starts,
             start,
             step,
@@ -181,7 +203,11 @@ impl<'a> Refinement<'a> {
             return None;
         }
         let found = self.fit_without_outliers(None).ok()?;
-        (found.errors.offset <= MAX_OFFSET_ERROR).then_some(found)
+        if found.errors.offset <= MAX_OFFSET_ERROR {
+            Some(found)
+        } else {
+            None
+        }
     }
 
     /// The fit at each of [`OFFSETS`]: the middle one's curve, their spread part of its errors.
@@ -191,8 +217,7 @@ impl<'a> Refinement<'a> {
             fits.push(self.fit_without_outliers(Some(offset))?);
         }
         let middle = fits[OFFSETS.len() / 2];
-        let fits: Vec<&Found> = fits.iter().collect();
-        let spread = |get: fn(&Curve) -> f64| get_spread(&fits, &middle.curve, get);
+        let spreads = get_spreads(&fits, &middle.curve);
         let mut cost = f64::INFINITY;
         for found in &fits {
             cost = cost.min(found.cost);
@@ -200,9 +225,9 @@ impl<'a> Refinement<'a> {
         Ok(Found {
             curve: middle.curve,
             errors: Curve {
-                top: middle.errors.top.hypot(spread(|curve| curve.top)),
-                centre: middle.errors.centre.hypot(spread(|curve| curve.centre)),
-                period: middle.errors.period.hypot(spread(|curve| curve.period)),
+                top: middle.errors.top.hypot(spreads.top),
+                centre: middle.errors.centre.hypot(spreads.centre),
+                period: middle.errors.period.hypot(spreads.period),
                 offset: (OFFSETS[0] - OFFSETS[OFFSETS.len() - 1]) / 2.0,
                 asymmetry: 0.0,
             },
@@ -256,17 +281,11 @@ impl<'a> Refinement<'a> {
             offset: values[3],
             asymmetry: self.start.asymmetry,
         };
-        let mut residuals: Vec<f64> = (self.assigned.iter())
-            .map(|crossing| {
-                let ratio =
-                    ((crossing.level - curve.offset) / (curve.top - curve.offset)).clamp(0.0, 1.0);
-                // Below its bottom, the curve's nearest is its bottom, half a period from the top.
-                let phase = get_phase(ratio, curve.asymmetry).unwrap_or(0.5);
-                let predicted =
-                    curve.centre + curve.period * (crossing.turn + crossing.side * phase);
-                (crossing.current - predicted) / self.step
-            })
-            .collect();
+        let peaks: usize = kept.iter().map(Vec::len).sum();
+        let mut residuals = Vec::with_capacity(self.assigned.len() + peaks);
+        for crossing in &self.assigned {
+            residuals.push(self.get_crossing_residual(&curve, crossing));
+        }
         for (index, ((pull, _), kept)) in self.pulls.iter().zip(kept).enumerate() {
             let (qubit, coupling) = (values[4 + 2 * index], values[5 + 2 * index]);
             for ((current, frequency), kept) in
@@ -278,6 +297,15 @@ impl<'a> Refinement<'a> {
             }
         }
         residuals
+    }
+
+    /// How far the curve is from a crossing's current, in steps of the sweep.
+    fn get_crossing_residual(&self, curve: &Curve, crossing: &Assigned) -> f64 {
+        let ratio = ((crossing.level - curve.offset) / (curve.top - curve.offset)).clamp(0.0, 1.0);
+        // Below its bottom, the curve's nearest is its bottom, half a period from the top.
+        let phase = get_phase(ratio, curve.asymmetry).unwrap_or(0.5);
+        let predicted = curve.centre + curve.period * (crossing.turn + crossing.side * phase);
+        (crossing.current - predicted) / self.step
     }
 
     /// The curve's four parameters, with the offset fitted, or at `offset`; then each pull's qubit and
@@ -296,7 +324,7 @@ impl<'a> Refinement<'a> {
             Parameter::bounded(
                 "offset",
                 offset.unwrap_or(start.offset).clamp(OFFSETS[2], 0.0),
-                OFFSETS[2].min(offset.unwrap_or(0.0)) - 0.2,
+                OFFSETS[2].min(offset.unwrap_or(0.0)) - OFFSET_SLACK,
                 0.0,
             ),
         ];
@@ -320,7 +348,7 @@ impl<'a> Refinement<'a> {
     fn fit(&self, offset: Option<f64>, kept: &[Vec<bool>]) -> Result<(Found, Vec<f64>), Error> {
         let parameters = self.get_parameters(offset, kept);
         let fitted = least_squares::fit(&parameters, |values| self.get_residuals(values, kept))
-            .map_err(|error| Error::analysis_failed(error.message))?;
+            .map_err(get_analysis_error)?;
         let values: Vec<f64> = (parameters.iter())
             .map(|parameter| fitted.parameters[parameter.name.as_str()].value)
             .collect();
@@ -328,6 +356,7 @@ impl<'a> Refinement<'a> {
         Ok((found, values))
     }
 
+    /// The fitted curve, its errors and its chi-square.
     fn get_found(&self, fitted: &Fitted, offset: Option<f64>) -> Result<Found, Error> {
         let get = |name: &str| fitted.parameters[name];
         let error = |name: &str| get_error(fitted, name);
@@ -380,10 +409,10 @@ fn assign(crossing: &Crossing, start: &Curve) -> Assigned {
 fn get_pull_start(pull: &Pull, median: f64, start: &Curve) -> (f64, f64) {
     let fitted = fit_pull(pull, median, start.centre, start.period, start.asymmetry);
     let coupling = (fitted.pull * (start.top - start.offset)).sqrt();
-    let coupling = if coupling.is_finite() && coupling > 1e-3 {
-        coupling.min(0.5)
+    let coupling = if coupling.is_finite() && coupling > MIN_COUPLING {
+        coupling.min(MAX_COUPLING)
     } else {
-        0.05
+        DEFAULT_COUPLING
     };
     (fitted.qubit, coupling)
 }

@@ -48,6 +48,7 @@ pub const NODE: Node = Node {
     stored: &[("time", "t1_time")],
 };
 
+/// The delays between the pi pulse and the readout.
 fn get_sweeps(
     qubit: &str,
     record: &Record,

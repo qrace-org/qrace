@@ -19,8 +19,6 @@ pub mod coupler_dc_spectroscopy;
 pub mod coupler_spectroscopy;
 pub mod cz;
 mod graph;
-pub use common::get_projection;
-pub use graph::Graph;
 pub mod motzoi_12_parameter;
 pub mod motzoi_parameter;
 pub mod n_rabi_12_oscillations;
@@ -48,6 +46,9 @@ pub mod t2;
 pub mod t2_echo;
 pub mod three_state_discrimination;
 pub mod zz_coupling;
+
+pub use common::get_projection;
+pub use graph::Graph;
 
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
@@ -185,6 +186,7 @@ pub enum Strategy {
 }
 
 impl Strategy {
+    /// Each strategy by the name a coupler's `search` gives it.
     pub const NAMES: [(&str, Strategy); 4] = [
         ("grid", Strategy::Grid),
         ("coarse", Strategy::Coarse),

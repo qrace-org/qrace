@@ -15,15 +15,19 @@
 //! `cz_rb`: two-qubit randomized benchmarking of a coupler's CZ, its sequences of two-qubit Cliffords with
 //! and without the CZ after each.
 
-use super::super::common::get_variable;
+use num_complex::Complex64;
+use serde_json::Value;
+
+use super::super::common::{get_fit_without_error, get_variable};
 use super::super::coupler_spectroscopy::get_roles;
 use super::super::randomized_benchmarking::{
-    SECTORS, check_lengths, get_known_p, get_lengths_at, get_sectors, get_seeds_at,
+    SECTORS, check_lengths, get_interleaved, get_known_p, get_lengths_at, get_sectors, get_seeds_at,
 };
 use super::super::{Element, Node};
 use super::{NEEDS, READS_FROM, get_parking_current};
 use crate::clifford::{self, Random};
 use crate::config::DeviceConfig;
+use crate::fit::discriminant::Sectors;
 use crate::fit::models::decay;
 use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_value};
@@ -34,6 +38,9 @@ use crate::{Error, Fits};
 const DEFAULT_SEEDS: f64 = 7.0;
 const DEFAULT_LENGTHS: [f64; 10] = [0.0, 1.0, 2.0, 3.0, 4.0, 8.0, 16.0, 32.0, 48.0, 64.0];
 const SHOTS: u32 = 500;
+/// Where the fit of a decay starts its amplitude and its `p`.
+const AMPLITUDE_GUESS: f64 = 0.75;
+const P_GUESS: f64 = 0.95;
 
 pub const CZ_RB: Node = Node {
     name: "cz_rb",
@@ -84,9 +91,11 @@ fn get_inputs(
     record: &Record,
     points: &[Vec<f64>],
 ) -> Result<Vec<(&'static str, Vec<f64>)>, Error> {
-    let control = get_value(record, "coupler:control_qubit").and_then(serde_json::Value::as_str);
-    let is_control = control == Some(qubit);
-    let interleaved = (points[1][0] >= 0.0).then_some(points[1][0] as usize);
+    let is_control = matches!(
+        get_value(record, "coupler:control_qubit"),
+        Some(Value::String(control)) if control == qubit
+    );
+    let interleaved = get_interleaved(points[1][0]);
     let lengths = get_lengths_at(
         qubit,
         record,
@@ -102,19 +111,21 @@ fn get_inputs(
         if length != points[2][0] {
             continue;
         }
-        for step in sequence.into_iter().flat_map(two_qubit_clifford::get_steps) {
-            match *step {
-                Step::Local(first, second) => {
-                    let element = if is_control { first } else { second };
-                    for (theta, phi) in clifford::get_turns(element) {
-                        thetas.push(theta);
-                        phis.push(phi);
+        for element in sequence {
+            for step in two_qubit_clifford::get_steps(element) {
+                match *step {
+                    Step::Local(first, second) => {
+                        let own = if is_control { first } else { second };
+                        for (theta, phi) in clifford::get_turns(own) {
+                            thetas.push(theta);
+                            phis.push(phi);
+                        }
+                        kinds.push(0.0);
                     }
-                    kinds.push(0.0);
+                    Step::Cz => kinds.push(1.0),
                 }
-                Step::Cz => kinds.push(1.0),
+                ends.push(thetas.len() as f64);
             }
-            ends.push(thetas.len() as f64);
         }
     }
     Ok(vec![
@@ -125,6 +136,8 @@ fn get_inputs(
     ])
 }
 
+/// `cz_fidelity`, from how much faster the sequences decay with the CZ interleaved; `p` and `interleaved_p`,
+/// their decays.
 pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
     let (control_values, axes) = get_variable(dataset, &control)?;
@@ -148,7 +161,7 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     }
     check_lengths(lengths, &control)?;
     let mut values = control_values.iter().chain(target_values.iter());
-    if values.any(|value| !value.re.is_finite() || !value.im.is_finite()) {
+    if !values.all(|value| value.is_finite()) {
         return Err(Error::analysis_failed(format!(
             "{coupler}'s qubits have a shot that is not finite"
         )));
@@ -164,34 +177,40 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
         .zip(target_values.chunks(count))
         .enumerate()
     {
-        let both = (control.iter().zip(target))
-            .filter(|(control, target)| {
-                sectors[0].get_state(**control) == 0 && sectors[1].get_state(**target) == 0
-            })
-            .count();
+        let both = count_both_ground(control, target, &sectors);
         shares[index % (2 * points)] += both as f64 / (count * seeds.len()) as f64;
     }
     let p = fit_decay(lengths, &shares[..points], coupler, &control)?;
     let interleaved_p = fit_decay(lengths, &shares[points..], coupler, &control)?;
     let fidelity = 0.25 + 0.75 * interleaved_p.value / p.value;
-    let fit = |value| Fit { value, error: None };
     Ok([
         ("p".to_string(), p),
         ("interleaved_p".to_string(), interleaved_p),
-        ("cz_fidelity".to_string(), fit(fidelity)),
+        ("cz_fidelity".to_string(), get_fit_without_error(fidelity)),
     ]
     .into())
 }
 
+/// How many shots read both qubits in 0, each by its own boundaries.
+fn count_both_ground(control: &[Complex64], target: &[Complex64], sectors: &[Sectors; 2]) -> usize {
+    (control.iter().zip(target))
+        .filter(|(control, target)| {
+            sectors[0].get_state(**control) == 0 && sectors[1].get_state(**target) == 0
+        })
+        .count()
+}
+
 /// The `p` of a decay `A p^m + B` fitted to the shares over the lengths, if it is well enough known.
 fn fit_decay(lengths: &[f64], shares: &[f64], coupler: &str, control: &str) -> Result<Fit, Error> {
-    let fitted = decay::fit_power_decay_from(lengths, shares, 0.75, 0.95, None)
+    let fitted = decay::fit_power_decay_from(lengths, shares, AMPLITUDE_GUESS, P_GUESS, None)
         .map_err(|error| Error::analysis_failed(format!("{coupler}: {}", error.message)))?;
     get_known_p(&fitted, lengths, control)
 }
 
 #[cfg(test)]
 mod tests {
+    //! What `cz_rb` sweeps.
+
     use serde_json::json;
 
     use super::*;

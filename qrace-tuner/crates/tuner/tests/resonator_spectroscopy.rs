@@ -10,6 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+//! The resonator's dip, found in recorded and made-up sweeps, and the sweeps refused.
+
 use std::fs;
 use std::path::{Path, PathBuf};
 

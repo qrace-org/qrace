@@ -13,19 +13,18 @@
 //! What a session checks before it connects, and the state it starts from.
 
 use std::collections::BTreeMap;
-use std::fs;
 
 use rfqontrol::qblox::{Cluster, InstrumentDescription};
 use serde_json::Value;
 
+use crate::Error;
 use crate::config::{SessionConfig, SpiConfig};
 use crate::nodes::common::get_points;
 use crate::nodes::{Element, Graph, Node};
 use crate::state::{DeviceState, Record, get_value, merge, set_value};
-use crate::{Error, ErrorKind};
 
 use super::coupler::{STRIDE, get_strategy};
-use super::output::{RESULTS_FILE, write_file};
+use super::output::create_output;
 use super::{PARKING_CURRENT, ROLES};
 
 /// Where the readout frequency starts before it is calibrated: the resonator's in the device configuration.
@@ -38,6 +37,7 @@ const DRIVE_FREQUENCIES: [(&str, &str); 2] = [
     ("VNA_f12_frequency", "clock_freqs:f12"),
 ];
 
+/// That the session has qubits, each named once, plainly, and in the device configuration.
 pub(super) fn check_qubits(config: &SessionConfig) -> Result<(), Error> {
     if config.qubits.is_empty() {
         return Err(Error::invalid_input("the session has no qubits"));
@@ -61,23 +61,7 @@ pub(super) fn check_qubits(config: &SessionConfig) -> Result<(), Error> {
     Ok(())
 }
 
-pub(super) fn check_roles(config: &SessionConfig, state: &DeviceState) -> Result<(), Error> {
-    for coupler in &config.couplers {
-        let record = state.couplers.get(coupler);
-        let mut qubits = Vec::new();
-        for role in ROLES {
-            qubits.push(get_role_qubit(config, record, coupler, role)?);
-        }
-        if qubits[0] == qubits[1] {
-            return Err(Error::invalid_input(format!(
-                "{coupler}'s control_qubit and target_qubit are both {}: give two different qubits",
-                qubits[0]
-            )));
-        }
-    }
-    Ok(())
-}
-
+/// That the couplers can be biased: each in the device configuration, on a DAC of its own.
 pub(super) fn check_couplers(config: &SessionConfig) -> Result<(), Error> {
     if config.spi.is_some() != config.spi_port.is_some() {
         return Err(Error::invalid_input(
@@ -124,27 +108,6 @@ pub(super) fn check_clusters(config: &SessionConfig) -> Result<(), Error> {
     Ok(())
 }
 
-pub(super) fn get_start_state(config: &SessionConfig) -> DeviceState {
-    let mut state = DeviceState::default();
-    for qubit in &config.qubits {
-        let record = get_start_record(config, qubit);
-        state.transmons.insert(qubit.clone(), record);
-    }
-    for coupler in &config.couplers {
-        let record = config
-            .device
-            .couplers
-            .get(coupler)
-            .cloned()
-            .unwrap_or_default();
-        state.couplers.insert(coupler.clone(), record);
-    }
-    if let Some(start) = &config.start {
-        state.load(start);
-    }
-    state
-}
-
 /// Lays the configuration's `depends_on` over the graph's.
 pub(super) fn set_depends_on(graph: &mut Graph, config: &SessionConfig) -> Result<(), Error> {
     for (node, depends_on) in &config.depends_on {
@@ -172,8 +135,47 @@ pub(super) fn check_node_sections(config: &SessionConfig, graph: &Graph) -> Resu
     Ok(())
 }
 
-/// Writes the results the session starts from into its output folder, if it has one: a folder that cannot be
-/// written is found before anything is measured.
+/// The device state a session starts from: the device configuration, with the earlier results over it.
+pub(super) fn get_start_state(config: &SessionConfig) -> DeviceState {
+    let mut state = DeviceState::default();
+    for qubit in &config.qubits {
+        let record = get_start_record(config, qubit);
+        state.transmons.insert(qubit.clone(), record);
+    }
+    for coupler in &config.couplers {
+        let record = config
+            .device
+            .couplers
+            .get(coupler)
+            .cloned()
+            .unwrap_or_default();
+        state.couplers.insert(coupler.clone(), record);
+    }
+    if let Some(start) = &config.start {
+        state.load(start);
+    }
+    state
+}
+
+/// That each coupler's control and target are two different qubits of the session.
+pub(super) fn check_roles(config: &SessionConfig, state: &DeviceState) -> Result<(), Error> {
+    for coupler in &config.couplers {
+        let record = state.couplers.get(coupler);
+        let mut qubits = Vec::new();
+        for role in ROLES {
+            qubits.push(get_role_qubit(config, record, coupler, role)?);
+        }
+        if qubits[0] == qubits[1] {
+            return Err(Error::invalid_input(format!(
+                "{coupler}'s control_qubit and target_qubit are both {}: give two different qubits",
+                qubits[0]
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Writes the results the session starts from into its output folder, if it has one.
 pub(super) fn start_output(config: &SessionConfig, state: &DeviceState) -> Result<(), Error> {
     let Some(folder) = &config.output else {
         return Ok(());
@@ -183,9 +185,7 @@ pub(super) fn start_output(config: &SessionConfig, state: &DeviceState) -> Resul
             "the output is an empty path: give a folder, or none",
         ));
     }
-    fs::create_dir_all(folder)
-        .map_err(|error| Error::new(ErrorKind::Io, format!("{}: {error}", folder.display())))?;
-    write_file(&folder.join(RESULTS_FILE), &state.to_json())
+    create_output(folder, state)
 }
 
 /// Connects to each cluster of the configuration, by name.
@@ -196,63 +196,6 @@ pub(super) fn connect_clusters(config: &SessionConfig) -> Result<BTreeMap<String
         clusters.insert(name.clone(), cluster);
     }
     Ok(clusters)
-}
-
-fn check_coupler_section(config: &SessionConfig, node: &Node, coupler: &str) -> Result<(), Error> {
-    let Element::Coupler {
-        search,
-        get_currents,
-    } = node.element
-    else {
-        return Ok(());
-    };
-    let name = node.name;
-    let record = config.nodes.get_overrides(name, coupler);
-    if let Some(search) = search {
-        get_points(&record, coupler, STRIDE, 1.0, search.stride as f64)?;
-        get_strategy(&record, coupler, search.strategy)?;
-    }
-    let mut parked: Record = config
-        .device
-        .couplers
-        .get(coupler)
-        .cloned()
-        .unwrap_or_default();
-    if node.is_parked() && parked.contains_key(PARKING_CURRENT) {
-        merge(&mut parked, &record);
-        get_currents(coupler, &parked).map_err(|mut error| {
-            error.message = format!("{name}: {}", error.message);
-            error
-        })?;
-    }
-    Ok(())
-}
-
-/// The qubit the coupler's `record` names as its `role`, one of the session's.
-fn get_role_qubit<'a>(
-    config: &SessionConfig,
-    // `'a`: the name returned is the record's own text, not a copy.
-    record: Option<&'a Record>,
-    coupler: &str,
-    role: &str,
-) -> Result<&'a str, Error> {
-    let value = record.and_then(|record| get_value(record, role));
-    let Some(qubit) = value.and_then(Value::as_str) else {
-        let given = match value {
-            Some(value) => value.to_string(),
-            None => "not given".to_string(),
-        };
-        return Err(Error::invalid_input(format!(
-            "{coupler}'s {role} is {given}: give the name of a qubit of the session"
-        )));
-    };
-    if !config.qubits.iter().any(|name| name == qubit) {
-        return Err(Error::invalid_input(format!(
-            "{coupler}'s {role} is {qubit}, which is not a qubit of the session ({}): add it",
-            config.qubits.join(", ")
-        )));
-    }
-    Ok(qubit)
 }
 
 /// That the SPI configuration has a DAC for `coupler`, and none of the `earlier` couplers is on it.
@@ -274,6 +217,37 @@ fn check_own_dac(spi: &SpiConfig, coupler: &str, earlier: &[String]) -> Result<(
     Ok(())
 }
 
+/// That the node's search settings for a coupler, and the currents around its parking current, can be used.
+fn check_coupler_section(config: &SessionConfig, node: &Node, coupler: &str) -> Result<(), Error> {
+    let Element::Coupler {
+        search,
+        get_currents,
+    } = node.element
+    else {
+        return Ok(());
+    };
+    let name = node.name;
+    let overrides = config.nodes.get_overrides(name, coupler);
+    if let Some(search) = search {
+        get_points(&overrides, coupler, STRIDE, 1.0, search.stride as f64)?;
+        get_strategy(&overrides, coupler, search.strategy)?;
+    }
+    let mut parked: Record = config
+        .device
+        .couplers
+        .get(coupler)
+        .cloned()
+        .unwrap_or_default();
+    if node.is_parked() && parked.contains_key(PARKING_CURRENT) {
+        merge(&mut parked, &overrides);
+        get_currents(coupler, &parked).map_err(|mut error| {
+            error.message = format!("{name}: {}", error.message);
+            error
+        })?;
+    }
+    Ok(())
+}
+
 /// A qubit's record from the device configuration, with its readout and drive frequencies where they start.
 fn get_start_record(config: &SessionConfig, qubit: &str) -> Record {
     let mut record = config.device.qubits.get(qubit).cloned().unwrap_or_default();
@@ -288,4 +262,34 @@ fn get_start_record(config: &SessionConfig, qubit: &str) -> Record {
         }
     }
     record
+}
+
+/// The qubit the coupler's `record` names as its `role`, one of the session's.
+// `'a`: the name returned is the record's own text, not a copy.
+fn get_role_qubit<'a>(
+    config: &SessionConfig,
+    record: Option<&'a Record>,
+    coupler: &str,
+    role: &str,
+) -> Result<&'a str, Error> {
+    let value = match record {
+        Some(record) => get_value(record, role),
+        None => None,
+    };
+    let Some(Value::String(qubit)) = value else {
+        let given = match value {
+            Some(value) => value.to_string(),
+            None => "not given".to_string(),
+        };
+        return Err(Error::invalid_input(format!(
+            "{coupler}'s {role} is {given}: give the name of a qubit of the session"
+        )));
+    };
+    if !config.qubits.iter().any(|name| name == qubit) {
+        return Err(Error::invalid_input(format!(
+            "{coupler}'s {role} is {qubit}, which is not a qubit of the session ({}): add it",
+            config.qubits.join(", ")
+        )));
+    }
+    Ok(qubit)
 }

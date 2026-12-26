@@ -24,11 +24,11 @@ use crate::fit::Dataset;
 use crate::nodes::{Node, Search, SearchAxis, Strategy};
 use crate::state::Record;
 
-use super::super::Session;
 use super::super::coupler::Plan;
 use super::super::datasets::{DatasetElement, get_coupler_dataset};
 use super::super::measure::{Measured, Prepared};
 use super::super::sweeps::{Sweeps, get_sweeps};
+use super::super::{SIDES, Session};
 
 /// What a coupler node's qubit has its coupler's record under.
 const COUPLER: &str = "coupler";
@@ -41,6 +41,7 @@ const FIRST_PASS: usize = 5;
 /// no search.
 pub(super) type Blocks = BTreeMap<usize, Vec<Complex64>>;
 
+/// A round of couplers being measured, point by point of the searched axis.
 // `'a`: the round borrows the caller's plans rather than copying them, so it cannot outlive them.
 pub(super) struct Round<'a> {
     node: &'static Node,
@@ -59,6 +60,7 @@ pub(super) struct Round<'a> {
 }
 
 impl<'a> Round<'a> {
+    /// A round with nothing measured yet, its programs compiled where every point runs the same ones.
     pub(super) fn new(
         session: &mut Session,
         node: &'static Node,
@@ -70,19 +72,11 @@ impl<'a> Round<'a> {
             .map(|plan| (plan.coupler.clone(), plan.record.clone()))
             .collect();
         let sweeps = get_sweeps(node, &records, &session.config)?;
-        // A search of the outer sweep measures each of its points at every current.
-        let search = search.filter(|search| {
-            plans[0].strategy != Strategy::Grid
-                && match search.axis {
-                    SearchAxis::Currents => true,
-                    SearchAxis::Outer => node.outer_sweeps == 1,
-                }
-        });
         let blocks = vec![BTreeMap::new(); records.len()];
         let mut round = Self {
             node,
             plans,
-            search,
+            search: get_used_search(node, plans, search),
             records,
             couplers,
             sweeps,
@@ -99,12 +93,14 @@ impl<'a> Round<'a> {
 
     /// The points of the searched axis of one element, a qubit of the round: the grid's.
     pub(super) fn get_axis(&self, element: usize) -> &[f64] {
-        match self.is_outer_search() {
-            true => &self.sweeps[element].1[0],
-            false => &self.plans[element / 2].currents,
+        if self.is_outer_search() {
+            &self.sweeps[element].1[0]
+        } else {
+            &self.plans[element / 2].currents
         }
     }
 
+    /// How many points the searched axis has, the same for every element.
     pub(super) fn get_point_count(&self) -> usize {
         self.get_axis(0).len()
     }
@@ -140,20 +136,14 @@ impl<'a> Round<'a> {
         (parts, device_file)
     }
 
+    /// Whether the round searches its outer sweep, and measures each point of it at every current.
     fn is_outer_search(&self) -> bool {
         matches!(self.search, Some(search) if search.axis == SearchAxis::Outer)
     }
 
     /// Runs the programs at the points at `indices`: of the outer sweep at every current, or of the currents.
     fn run_at(&self, session: &mut Session, indices: &[usize]) -> Result<Measured, Error> {
-        let mut biases: Vec<(SpiDac, Vec<f64>)> = Vec::new();
-        for plan in self.plans {
-            let currents = match self.is_outer_search() {
-                true => plan.currents.clone(),
-                false => indices.iter().map(|index| plan.currents[*index]).collect(),
-            };
-            biases.push((plan.dac, currents));
-        }
+        let biases = self.get_biases(indices);
         if let Some(prepared) = &self.prepared {
             return session.run_prepared(self.node, prepared, &biases);
         }
@@ -161,13 +151,24 @@ impl<'a> Round<'a> {
         session.measure(self.node, &self.records, &self.couplers, &biases, outer)
     }
 
+    /// Each coupler's DAC with the currents a run at `indices` steps it through.
+    fn get_biases(&self, indices: &[usize]) -> Vec<(SpiDac, Vec<f64>)> {
+        let mut biases = Vec::new();
+        for plan in self.plans {
+            let currents = if self.is_outer_search() {
+                plan.currents.clone()
+            } else {
+                indices.iter().map(|index| plan.currents[*index]).collect()
+            };
+            biases.push((plan.dac, currents));
+        }
+        biases
+    }
+
     /// Sorts what a run measured into the block of each point. The runs go current by current: a point of the
     /// outer sweep keeps its values at each current, in their order.
     fn keep_blocks(&mut self, indices: &[usize], values: Vec<Vec<Complex64>>) {
-        let steps = match self.is_outer_search() {
-            true => self.plans[0].currents.len(),
-            false => 1,
-        };
+        let steps = self.get_block_steps(self.plans[0]);
         for (element, values) in values.into_iter().enumerate() {
             let size = values.len() / (indices.len() * steps);
             for (position, index) in indices.iter().enumerate() {
@@ -186,13 +187,12 @@ impl<'a> Round<'a> {
         let mut parts = Vec::new();
         for (position, (qubit, record)) in self.records.iter().enumerate() {
             let plan = self.plans[position / 2];
-            let role = ["control", "target"][position % 2];
             let (points, values) = self.get_measured_values(position);
             parts.push(DatasetElement::of_coupler_qubit(
                 &plan.coupler,
                 &plan.record,
                 qubit,
-                role,
+                SIDES[position % 2],
                 record.clone(),
                 points,
                 values,
@@ -206,17 +206,12 @@ impl<'a> Round<'a> {
         let plan = self.plans[position / 2];
         let blocks = &self.blocks[position];
         let mut points = vec![plan.currents.clone()];
-        points.extend(self.sweeps[position].1.iter().cloned());
-        let axis = match self.is_outer_search() {
-            true => 1,
-            false => 0,
-        };
+        points.extend_from_slice(&self.sweeps[position].1);
+        // The searched axis among them: the currents, or the outer sweep after them.
+        let axis = usize::from(self.is_outer_search());
         points[axis] = blocks.keys().map(|index| points[axis][*index]).collect();
         // A point of the outer sweep keeps its values at each current: the dataset's are current by current.
-        let steps = match self.is_outer_search() {
-            true => plan.currents.len(),
-            false => 1,
-        };
+        let steps = self.get_block_steps(plan);
         let mut values = Vec::new();
         for step in 0..steps {
             for block in blocks.values() {
@@ -226,6 +221,23 @@ impl<'a> Round<'a> {
         }
         (points, values)
     }
+
+    /// How many currents a point's block holds values at.
+    fn get_block_steps(&self, plan: &Plan) -> usize {
+        if self.is_outer_search() {
+            plan.currents.len()
+        } else {
+            1
+        }
+    }
+}
+
+/// The stride of a search's first pass, over `count` points of the grid. A search follows a level from its
+/// first pass: one of too few points sees no trend, and finds nothing where the grid finds crossings, so the
+/// stride is narrowed to give it enough.
+pub(super) fn get_stride(plans: &[&Plan], count: usize) -> usize {
+    let widest = (count.saturating_sub(1) / (FIRST_PASS - 1)).max(1);
+    plans[0].stride.min(widest)
 }
 
 /// Each qubit's record, two to a coupler. A qubit reads its coupler's values under `coupler`, such as
@@ -235,24 +247,33 @@ fn get_round_records(
     node: &Node,
     plans: &[&Plan],
 ) -> Result<Vec<(String, Record)>, Error> {
-    let qubits: Vec<String> = plans.iter().flat_map(|plan| plan.roles.clone()).collect();
+    let mut qubits = Vec::new();
+    for plan in plans {
+        qubits.extend_from_slice(&plan.roles);
+    }
     let mut records = session.get_node_records(node, &qubits)?;
     let pairs: Vec<Record> = records.iter().map(|(_, record)| record.clone()).collect();
     for (position, (_, record)) in records.iter_mut().enumerate() {
         let coupler_record = plans[position / 2].record.clone();
         record.insert(COUPLER.into(), Value::Object(coupler_record));
-        for (role, offset) in [("control", 0), ("target", 1)] {
+        for (offset, side) in SIDES.iter().enumerate() {
             let other = pairs[position / 2 * 2 + offset].clone();
-            record.insert(role.into(), Value::Object(other));
+            record.insert((*side).into(), Value::Object(other));
         }
     }
     Ok(records)
 }
 
-/// The stride of a search's first pass, over `count` points of the grid. A search follows a level from its
-/// first pass: one of too few points sees no trend, and finds nothing where the grid finds crossings, so the
-/// stride is narrowed to give it enough.
-pub(super) fn get_stride(plans: &[&Plan], count: usize) -> usize {
-    let widest = (count.saturating_sub(1) / (FIRST_PASS - 1)).max(1);
-    plans[0].stride.min(widest)
+/// The node's search, or `None` where its strategy or its axis leaves the whole grid to measure.
+fn get_used_search(node: &Node, plans: &[&Plan], search: Option<Search>) -> Option<Search> {
+    let search = search?;
+    if plans[0].strategy == Strategy::Grid {
+        return None;
+    }
+    match search.axis {
+        SearchAxis::Currents => Some(search),
+        // A search of the outer sweep measures each of its points at every current.
+        SearchAxis::Outer if node.outer_sweeps == 1 => Some(search),
+        SearchAxis::Outer => None,
+    }
 }

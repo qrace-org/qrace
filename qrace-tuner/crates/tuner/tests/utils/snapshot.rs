@@ -22,7 +22,7 @@ use std::fs;
 use std::path::Path;
 
 use rfqontrol_tuner::DeviceState;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 /// The relative difference of two numbers on the platform the snapshot was taken on
 const SAME_PLATFORM: f64 = 1e-6;
@@ -90,61 +90,21 @@ fn compare(
     differences: &mut Vec<String>,
 ) {
     match (before, now) {
-        (Value::Object(before_fields), Value::Object(now_fields)) => {
-            let keys: BTreeSet<&String> = before_fields.keys().chain(now_fields.keys()).collect();
-            for key in keys {
-                let place = format!("{path}.{key}");
-                let (Some(was), Some(is)) = (before_fields.get(key), now_fields.get(key)) else {
-                    differences.push(format!("{place}: only in one of them"));
-                    continue;
-                };
-                if let (Value::Number(was), Value::Number(is)) = (was, is) {
-                    let allowed = get_allowed(key, before_fields, now_fields, is_same_platform);
-                    check_number(
-                        was.as_f64().unwrap(),
-                        is.as_f64().unwrap(),
-                        allowed,
-                        &place,
-                        differences,
-                    );
-                } else {
-                    compare(was, is, &place, is_same_platform, differences);
-                }
-            }
+        (Value::Object(before), Value::Object(now)) => {
+            compare_fields(before, now, path, is_same_platform, differences);
         }
-        (Value::Array(before_items), Value::Array(now_items)) => {
-            if before_items.len() != now_items.len() {
-                differences.push(format!(
-                    "{path}: {} items, against {}",
-                    now_items.len(),
-                    before_items.len()
-                ));
-                return;
-            }
-            for (index, (was, is)) in before_items.iter().zip(now_items).enumerate() {
-                compare(
-                    was,
-                    is,
-                    &format!("{path}[{index}]"),
-                    is_same_platform,
-                    differences,
-                );
-            }
+        (Value::Array(before), Value::Array(now)) => {
+            compare_items(before, now, path, is_same_platform, differences);
         }
         (Value::Number(was), Value::Number(is)) => {
-            let allowed = if is_same_platform {
+            let (was, is) = (was.as_f64().unwrap(), is.as_f64().unwrap());
+            let relative = if is_same_platform {
                 SAME_PLATFORM
             } else {
                 VALUE_CHANGE
             };
-            let allowed = allowed * was.as_f64().unwrap().abs().max(is.as_f64().unwrap().abs());
-            check_number(
-                was.as_f64().unwrap(),
-                is.as_f64().unwrap(),
-                allowed,
-                path,
-                differences,
-            );
+            let allowed = relative * was.abs().max(is.abs());
+            check_number(was, is, allowed, path, differences);
         }
         _ => {
             if before != now {
@@ -154,16 +114,61 @@ fn compare(
     }
 }
 
+/// [`compare`] for two tables, a number of which may move as far as its fit error allows.
+fn compare_fields(
+    before: &Map<String, Value>,
+    now: &Map<String, Value>,
+    path: &str,
+    is_same_platform: bool,
+    differences: &mut Vec<String>,
+) {
+    let keys: BTreeSet<&String> = before.keys().chain(now.keys()).collect();
+    for key in keys {
+        let place = format!("{path}.{key}");
+        let (Some(was), Some(is)) = (before.get(key), now.get(key)) else {
+            differences.push(format!("{place}: only in one of them"));
+            continue;
+        };
+        if let (Value::Number(was), Value::Number(is)) = (was, is) {
+            let allowed = get_allowed(key, before, now, is_same_platform);
+            let (was, is) = (was.as_f64().unwrap(), is.as_f64().unwrap());
+            check_number(was, is, allowed, &place, differences);
+        } else {
+            compare(was, is, &place, is_same_platform, differences);
+        }
+    }
+}
+
+/// [`compare`] for two lists, item by item.
+fn compare_items(
+    before: &[Value],
+    now: &[Value],
+    path: &str,
+    is_same_platform: bool,
+    differences: &mut Vec<String>,
+) {
+    if before.len() != now.len() {
+        differences.push(format!(
+            "{path}: {} items, against {}",
+            now.len(),
+            before.len()
+        ));
+        return;
+    }
+    for (index, (was, is)) in before.iter().zip(now).enumerate() {
+        let place = format!("{path}[{index}]");
+        compare(was, is, &place, is_same_platform, differences);
+    }
+}
+
 /// How far the field `key` may move: on another platform, as far as its fit error, when it has one.
 fn get_allowed(
     key: &str,
-    before_fields: &serde_json::Map<String, Value>,
-    now_fields: &serde_json::Map<String, Value>,
+    before_fields: &Map<String, Value>,
+    now_fields: &Map<String, Value>,
     is_same_platform: bool,
 ) -> f64 {
-    let number = |fields: &serde_json::Map<String, Value>, key: &str| {
-        fields.get(key).and_then(Value::as_f64)
-    };
+    let number = |fields: &Map<String, Value>, key: &str| fields.get(key).and_then(Value::as_f64);
     let size = number(before_fields, key)
         .unwrap()
         .abs()
@@ -184,6 +189,7 @@ fn get_allowed(
     VALUE_CHANGE * size
 }
 
+/// Adds to `differences` a number that moved by more than `allowed`.
 fn check_number(was: f64, is: f64, allowed: f64, place: &str, differences: &mut Vec<String>) {
     if (was - is).abs() > allowed {
         differences.push(format!(

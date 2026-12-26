@@ -12,6 +12,8 @@
 
 //! The SPI rack that biases the couplers, and each coupler's DAC.
 
+use std::collections::BTreeSet;
+
 use rfqontrol::spirack::{ModuleType, Ramp, SpiRack};
 
 use crate::Error;
@@ -21,12 +23,17 @@ use crate::state::{DeviceState, get_number, get_value};
 use super::{PARKING_CURRENT, Session};
 
 /// The SPI rack of the couplers, each DAC ramping as the SPI configuration says, and each coupler with a
-/// `parking_current` parked at it, as tergite-tuner parks them for the session.
+/// `parking_current` parked at it, as tergite-tuner parks them for the session. None without couplers.
 pub(super) fn connect_rack(
-    spi: &SpiConfig,
     config: &SessionConfig,
     state: &DeviceState,
-) -> Result<SpiRack, Error> {
+) -> Result<Option<SpiRack>, Error> {
+    let Some(spi) = &config.spi else {
+        return Ok(None);
+    };
+    if config.couplers.is_empty() {
+        return Ok(None);
+    }
     let parked = get_parked(spi, config, state)?;
     let port = config.spi_port.as_deref().unwrap_or_default();
     let mut rack = SpiRack::connect(port, config.timeout)?;
@@ -34,10 +41,11 @@ pub(super) fn connect_rack(
     for (dac, current) in parked {
         rack.set_current(dac.module, dac.dac, current)?;
     }
-    Ok(rack)
+    Ok(Some(rack))
 }
 
 impl Session {
+    /// The session's SPI rack, or an error where it has no couplers.
     pub(super) fn get_rack(&mut self) -> Result<&mut SpiRack, Error> {
         self.rack
             .as_mut()
@@ -92,9 +100,7 @@ fn set_up_dacs(rack: &mut SpiRack, spi: &SpiConfig, config: &SessionConfig) -> R
             dacs.push(dac);
         }
     }
-    let mut modules: Vec<u8> = dacs.iter().map(|dac| dac.module).collect();
-    modules.sort_unstable();
-    modules.dedup();
+    let modules: BTreeSet<u8> = dacs.iter().map(|dac| dac.module).collect();
     for module in modules {
         rack.add_spi_module(module, ModuleType::S4g)?;
     }

@@ -71,6 +71,7 @@ fn get_coupler_number(record: &Record, qubit: &str, field: &str) -> Result<f64, 
     get_number(record, qubit, &format!("coupler:{field}"))
 }
 
+/// A value of the qubit's coupler, or `default` if it has none.
 fn get_coupler_number_or(
     record: &Record,
     qubit: &str,

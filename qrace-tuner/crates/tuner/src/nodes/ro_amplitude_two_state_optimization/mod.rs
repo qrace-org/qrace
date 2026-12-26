@@ -17,11 +17,14 @@ use std::f64::consts::{PI, TAU};
 
 use num_complex::Complex64;
 
-use super::common::{get_linspace, get_number_or, get_points, get_variable};
+use super::common::{
+    find_first_highest, get_analysis_error, get_fit_without_error, get_labels,
+    get_readout_amplitudes, get_variable,
+};
 use super::{Element, Node};
 use crate::config::DeviceConfig;
+use crate::fit::Dataset;
 use crate::fit::discriminant::{self, Discriminant};
-use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
 
@@ -64,30 +67,22 @@ pub const NODE: Node = Node {
     ],
 };
 
-/// `amplitude_points` amplitudes from `amplitude_lowest` to `amplitude_highest` times the readout's,
-/// `measure:pulse_amp`, which `punchout` finds; states 0 and 1; and the frequency that tells them apart
-/// best.
+/// The amplitudes around the readout's, `measure:pulse_amp`, which `punchout` finds; states 0 and 1; and
+/// the frequency that tells them apart best.
 fn get_sweeps(
     qubit: &str,
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
-    let readout = get_number(record, qubit, "measure:pulse_amp")?;
-    let lowest = get_number_or(record, qubit, "amplitude_lowest", DEFAULT_LOWEST)?;
-    let highest = get_number_or(record, qubit, "amplitude_highest", DEFAULT_HIGHEST)?;
-    let points = get_points(record, qubit, "amplitude_points", 1.0, DEFAULT_POINTS)?;
-    if lowest.is_nan() || lowest <= 0.0 || highest < lowest || readout * highest > 1.0 {
-        return Err(Error::invalid_input(format!(
-            "{qubit} sweeps from {lowest} to {highest} times measure:pulse_amp, {readout}: give a lowest \
-             above 0, a highest not below it, and amplitudes within full scale"
-        )));
-    }
+    let amplitudes = get_readout_amplitudes(
+        qubit,
+        record,
+        DEFAULT_LOWEST,
+        DEFAULT_HIGHEST,
+        DEFAULT_POINTS,
+    )?;
     let frequency = get_number(record, qubit, "extended_clock_freqs:readout_2state_opt")?;
-    Ok(vec![
-        get_linspace(readout * lowest, readout * highest, points),
-        vec![0.0, 1.0],
-        vec![frequency],
-    ])
+    Ok(vec![amplitudes, vec![0.0, 1.0], vec![frequency]])
 }
 
 /// At each amplitude, the discriminant of the two states' shots and its assignment fidelity, as
@@ -109,47 +104,46 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         )));
     }
     let count = shots.len();
-    let labels: Vec<u8> = [0, 1]
-        .iter()
-        .flat_map(|state| vec![*state; count])
-        .collect();
+    let labels = get_labels(2, count);
     let mut fitted = Vec::new();
     for shots in values.chunks(2 * count) {
         fitted.push(get_discriminant(shots, &labels)?);
     }
     // The first of the highest, as numpy's argmax in tergite-tuner: the lowest amplitude where the fidelity
     // has stopped rising.
-    let mut best_index = None;
-    for (index, (_, fidelity)) in fitted.iter().enumerate() {
-        if best_index.is_none_or(|best: usize| *fidelity > fitted[best].1) {
-            best_index = Some(index);
-        }
-    }
-    let Some(index) = best_index else {
+    let fidelities: Vec<f64> = fitted.iter().map(|(_, fidelity)| *fidelity).collect();
+    let Some(index) = find_first_highest(&fidelities) else {
         return Err(Error::invalid_input(format!("y{qubit} has no amplitudes")));
     };
     let (best, fidelity) = &fitted[index];
+    Ok(get_readout_fits(amplitudes[index], best, *fidelity))
+}
+
+/// The discriminant of one amplitude's shots, of the states `labels` say, and its fidelity.
+fn get_discriminant(shots: &[Complex64], labels: &[u8]) -> Result<(Discriminant, f64), Error> {
+    let found = discriminant::fit(shots, labels).map_err(get_analysis_error)?;
+    let fidelity = found
+        .get_fidelity(shots, labels)
+        .map_err(get_analysis_error)?;
+    Ok((found, fidelity))
+}
+
+/// The fits of the best amplitude: the amplitude, its discriminant, the rotation and threshold that read a
+/// shot by it, and its fidelity.
+fn get_readout_fits(amplitude: f64, best: &Discriminant, fidelity: f64) -> Fits {
     let [a, b] = best.coefficients;
     let norm = a.hypot(b);
     let rotation = (-b.atan2(a)).rem_euclid(TAU);
     let threshold = -best.intercept / norm;
-    let fit = |value| Fit { value, error: None };
-    Ok([
-        ("pulse_amp".to_string(), fit(amplitudes[index])),
+    let fit = get_fit_without_error;
+    [
+        ("pulse_amp".to_string(), fit(amplitude)),
         ("acq_rotation".to_string(), fit(rotation * 180.0 / PI)),
         ("acq_threshold".to_string(), fit(threshold)),
         ("lda_coef_0".to_string(), fit(a)),
         ("lda_coef_1".to_string(), fit(b)),
         ("lda_intercept".to_string(), fit(best.intercept)),
-        ("fidelity".to_string(), fit(*fidelity)),
+        ("fidelity".to_string(), fit(fidelity)),
     ]
-    .into())
-}
-
-/// The discriminant of one amplitude's shots, of the states `labels` say, and its fidelity.
-fn get_discriminant(shots: &[Complex64], labels: &[u8]) -> Result<(Discriminant, f64), Error> {
-    let failed = |error: crate::fit::Error| Error::analysis_failed(error.message);
-    let found = discriminant::fit(shots, labels).map_err(failed)?;
-    let fidelity = found.get_fidelity(shots, labels).map_err(failed)?;
-    Ok((found, fidelity))
+    .into()
 }

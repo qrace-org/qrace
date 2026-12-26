@@ -89,46 +89,60 @@ pub(super) fn get_dataset(node: &Node, names: &[&str], elements: Vec<DatasetElem
 
 /// Adds one element's axes and variable to the dataset.
 fn add_element(dataset: &mut Dataset, node: &Node, names: &[&str], element: DatasetElement) {
-    let DatasetElement {
-        key,
-        attributes,
-        record,
-        points,
-        values,
-    } = element;
-    let mut kept = attributes.clone();
-    for field in node.keeps_fields {
-        if let Some(value) = get_value(&record, field) {
-            kept.insert(field.to_string(), value.clone());
-        }
+    let mut axes = add_sweep_axes(dataset, names, &element);
+    if node.keeps_shots {
+        axes.push(add_shots_axis(dataset, &element));
     }
+    let variable = Variable {
+        axes,
+        attributes: get_variable_attributes(node, &element),
+        values: Values::Complex(element.values),
+    };
+    dataset
+        .variables
+        .insert(format!("{VARIABLE_PREFIX}{}", element.key), variable);
+}
+
+/// Adds the element's axis of each sweep in `names`, and gives the axes' names.
+fn add_sweep_axes(dataset: &mut Dataset, names: &[&str], element: &DatasetElement) -> Vec<String> {
     let mut axes = Vec::new();
-    for (name, points) in names.iter().zip(&points) {
-        let axis = format!("{name}{key}");
+    for (name, points) in names.iter().zip(&element.points) {
+        let axis = format!("{name}{}", element.key);
         let values_axis = Axis {
             values: points.clone(),
-            attributes: attributes.clone(),
+            attributes: element.attributes.clone(),
         };
         dataset.axes.insert(axis.clone(), values_axis);
         axes.push(axis);
     }
-    if node.keeps_shots {
-        let point_count = points.iter().map(Vec::len).product::<usize>().max(1);
-        let count = values.len() / point_count;
-        let axis = format!("{SHOTS}{key}");
-        let shots = Axis {
-            values: (0..count).map(|shot| shot as f64).collect(),
-            attributes: attributes.clone(),
-        };
-        dataset.axes.insert(axis.clone(), shots);
-        axes.push(axis);
-    }
-    let variable = Variable {
-        axes,
-        values: Values::Complex(values),
-        attributes: kept,
+    axes
+}
+
+/// Adds the element's axis of shots, as many as it has values at each point, and gives the axis' name.
+fn add_shots_axis(dataset: &mut Dataset, element: &DatasetElement) -> String {
+    let point_count = element
+        .points
+        .iter()
+        .map(Vec::len)
+        .product::<usize>()
+        .max(1);
+    let count = element.values.len() / point_count;
+    let axis = format!("{SHOTS}{}", element.key);
+    let shots = Axis {
+        values: (0..count).map(|shot| shot as f64).collect(),
+        attributes: element.attributes.clone(),
     };
-    dataset
-        .variables
-        .insert(format!("{VARIABLE_PREFIX}{key}"), variable);
+    dataset.axes.insert(axis.clone(), shots);
+    axis
+}
+
+/// The attributes of the element's variable: the element's own, and each value of its record the node keeps.
+fn get_variable_attributes(node: &Node, element: &DatasetElement) -> BTreeMap<String, Value> {
+    let mut attributes = element.attributes.clone();
+    for field in node.keeps_fields {
+        if let Some(value) = get_value(&element.record, field) {
+            attributes.insert(field.to_string(), value.clone());
+        }
+    }
+    attributes
 }

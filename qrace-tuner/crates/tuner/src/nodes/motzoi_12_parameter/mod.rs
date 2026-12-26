@@ -51,6 +51,7 @@ pub const NODE: Node = Node {
     stored: &[("motzoi", "r12:ef_motzoi")],
 };
 
+/// The repetitions and coefficients of the pulse from 1 to 2.
 fn get_sweeps(
     qubit: &str,
     record: &Record,

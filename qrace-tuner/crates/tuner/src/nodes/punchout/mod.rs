@@ -14,11 +14,16 @@
 //! transmon to shift the resonator moves its dip to its bare frequency. Each amplitude is a run of its own,
 //! whose device file reads out at it.
 
-use super::common::{get_linspace, get_numbers, get_points, get_variable};
+use num_complex::Complex64;
+
+use super::common::{
+    check_span, get_fit_without_error, get_linspace_around, get_numbers, get_points, get_variable,
+    is_rising,
+};
 use super::resonator_spectroscopy;
 use super::{Element, Node};
 use crate::config::DeviceConfig;
-use crate::fit::{Dataset, Fit};
+use crate::fit::Dataset;
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
 
@@ -58,15 +63,17 @@ fn get_sweeps(
     let centre = get_number(record, qubit, "clock_freqs:readout")?;
     let span = get_number(record, qubit, "frequency_span")?;
     let points = get_points(record, qubit, "frequency_points", 8.0, DEFAULT_POINTS)?;
-    if span <= 0.0 || span / 2.0 >= centre {
-        return Err(Error::invalid_input(format!(
-            "{qubit} sweeps {span} Hz around {centre} Hz: give a span above 0 that keeps every frequency above 0"
-        )));
-    }
+    check_span(qubit, span, centre)?;
+    let amplitudes = get_amplitude_sweep(qubit, record)?;
+    let frequencies = get_linspace_around(centre, span, points);
+    Ok(vec![amplitudes, frequencies])
+}
+
+/// `ro_amplitudes`: at least 2, rising, above 0 and within full scale.
+fn get_amplitude_sweep(qubit: &str, record: &Record) -> Result<Vec<f64>, Error> {
     let amplitudes = get_numbers(record, qubit, "ro_amplitudes")?;
-    let is_rising = amplitudes.windows(2).all(|pair| pair[1] > pair[0]);
     if amplitudes.len() < 2
-        || !is_rising
+        || !is_rising(&amplitudes)
         || amplitudes[0] <= 0.0
         || amplitudes[amplitudes.len() - 1] > 1.0
     {
@@ -74,8 +81,7 @@ fn get_sweeps(
             "{qubit} ro_amplitudes are {amplitudes:?}: give at least 2, rising, above 0 and within full scale"
         )));
     }
-    let frequencies = get_linspace(centre - span / 2.0, centre + span / 2.0, points);
-    Ok(vec![amplitudes, frequencies])
+    Ok(amplitudes)
 }
 
 /// `amplitude`: the strongest readout before the first whose dip has moved more than 0.4 of a linewidth
@@ -90,27 +96,18 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             "y{qubit} is not over an amplitude and a frequency"
         )));
     };
-    let mut dips: Vec<(f64, Fits)> = Vec::new();
-    for (amplitude, row) in amplitudes.iter().zip(values.chunks(frequencies.len())) {
-        if let Ok(fits) = resonator_spectroscopy::analyse_s21(frequencies, row) {
-            dips.push((*amplitude, fits));
-        }
-    }
-    let [(_, weakest), ..] = dips.as_slice() else {
+    let dips = fit_dips(amplitudes, frequencies, values);
+    if dips.is_empty() {
         return Err(Error::analysis_failed(
             "no amplitude's resonator could be fitted",
         ));
-    };
+    }
     if dips.len() < 2 {
         return Err(Error::analysis_failed(
             "one amplitude's resonator could be fitted: a shift needs two",
         ));
     }
-    let reference = weakest["frequency"].value;
-    let linewidth = reference / weakest["Ql"].value;
-    let shifts: Vec<f64> = (dips.iter())
-        .map(|(_, fits)| (fits["frequency"].value - reference).abs() / linewidth)
-        .collect();
+    let shifts = get_shifts(&dips);
     let last = shifts
         .iter()
         .position(|shift| *shift > MAX_SHIFT)
@@ -118,13 +115,50 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     if last == 0 {
         return Err(Error::analysis_failed("the weakest readout's dip moved"));
     }
-    let (amplitude, fits) = &dips[last - 1];
-    let shift = shifts.iter().copied().fold(0.0, f64::max);
-    let fit = |value| Fit { value, error: None };
+    let dip = &dips[last - 1];
+    let mut furthest: f64 = 0.0;
+    for shift in shifts {
+        furthest = furthest.max(shift);
+    }
     Ok([
-        ("amplitude".to_string(), fit(*amplitude)),
-        ("frequency".to_string(), fit(fits["frequency"].value)),
-        ("shift".to_string(), fit(shift)),
+        (
+            "amplitude".to_string(),
+            get_fit_without_error(dip.amplitude),
+        ),
+        (
+            "frequency".to_string(),
+            get_fit_without_error(dip.fits["frequency"].value),
+        ),
+        ("shift".to_string(), get_fit_without_error(furthest)),
     ]
     .into())
+}
+
+/// The fit of the resonator's dip at one readout amplitude.
+struct Dip {
+    amplitude: f64,
+    fits: Fits,
+}
+
+/// The dip of each amplitude whose resonator can be fitted, weakest readout first.
+fn fit_dips(amplitudes: &[f64], frequencies: &[f64], values: &[Complex64]) -> Vec<Dip> {
+    let mut dips = Vec::new();
+    for (amplitude, row) in amplitudes.iter().zip(values.chunks(frequencies.len())) {
+        if let Ok(fits) = resonator_spectroscopy::analyse_s21(frequencies, row) {
+            dips.push(Dip {
+                amplitude: *amplitude,
+                fits,
+            });
+        }
+    }
+    dips
+}
+
+/// How far each dip is from the first, in the first's linewidths.
+fn get_shifts(dips: &[Dip]) -> Vec<f64> {
+    let reference = dips[0].fits["frequency"].value;
+    let linewidth = reference / dips[0].fits["Ql"].value;
+    (dips.iter())
+        .map(|dip| (dip.fits["frequency"].value - reference).abs() / linewidth)
+        .collect()
 }

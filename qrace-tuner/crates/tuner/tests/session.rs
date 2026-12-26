@@ -10,6 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+//! A session on the twin: a run, what it writes, and what it refuses.
+
 mod utils;
 
 use rfqontrol_tuner::fit::{Values, dataset};

@@ -15,14 +15,16 @@
 
 use num_complex::Complex64;
 
-use super::common::{get_linspace, get_number_or, get_points, get_variable};
+use super::common::{
+    find_first_highest, get_fit_without_error, get_readout_amplitudes, get_variable,
+};
 use super::three_state_discrimination::{check_states, get_discriminant, get_fits};
 use super::{Element, Node};
 use crate::config::DeviceConfig;
+use crate::fit::Dataset;
 use crate::fit::discriminant::ThreeStates;
-use crate::fit::{Dataset, Fit};
-use crate::state::{Record, get_number};
-use crate::{Error, Fits};
+use crate::state::Record;
+use crate::{Error, ErrorKind, Fits};
 
 /// tergite-tuner's sweep: 30 amplitudes from 0.4 to 1.4 times the readout's.
 const DEFAULT_LOWEST: f64 = 0.4;
@@ -70,31 +72,21 @@ pub const NODE: Node = Node {
     ],
 };
 
-/// `amplitude_points` amplitudes from `amplitude_lowest` to `amplitude_highest` times the readout's,
-/// `measure:pulse_amp`; and states 0, 1 and 2.
+/// The amplitudes around the readout's, and states 0, 1 and 2.
 fn get_sweeps(
     qubit: &str,
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
-    let readout = get_number(record, qubit, "measure:pulse_amp")?;
-    let lowest = get_number_or(record, qubit, "amplitude_lowest", DEFAULT_LOWEST)?;
-    let highest = get_number_or(record, qubit, "amplitude_highest", DEFAULT_HIGHEST)?;
-    let points = get_points(record, qubit, "amplitude_points", 1.0, DEFAULT_POINTS)?;
-    if lowest.is_nan() || lowest <= 0.0 || highest < lowest || readout * highest > 1.0 {
-        return Err(Error::invalid_input(format!(
-            "{qubit} sweeps from {lowest} to {highest} times measure:pulse_amp, {readout}: give a lowest \
-             above 0, a highest not below it, and amplitudes within full scale"
-        )));
-    }
-    Ok(vec![
-        get_linspace(readout * lowest, readout * highest, points),
-        vec![0.0, 1.0, 2.0],
-    ])
+    let amplitudes = get_readout_amplitudes(
+        qubit,
+        record,
+        DEFAULT_LOWEST,
+        DEFAULT_HIGHEST,
+        DEFAULT_POINTS,
+    )?;
+    Ok(vec![amplitudes, vec![0.0, 1.0, 2.0]])
 }
-
-/// What [`get_discriminants`] finds.
-type Discriminants = (Vec<Option<(ThreeStates, f64)>>, Option<Error>);
 
 /// At each amplitude, the discriminant of the three states' shots and its assignment fidelity, as
 /// tergite-tuner's; `pulse_amp` is the lowest amplitude of the highest. Its boundaries are
@@ -107,62 +99,50 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         )));
     };
     check_states(states, qubit)?;
-    let count = shots.len();
-    let (fitted, failure) = get_discriminants(values, count)?;
-    let Some(index) = find_first_best(&fitted) else {
+    let (discriminants, failure) = get_discriminants(values, shots.len())?;
+    let fidelities: Vec<f64> = discriminants.iter().map(|found| found.fidelity).collect();
+    let Some(index) = find_first_highest(&fidelities) else {
         return Err(
             failure.unwrap_or_else(|| Error::invalid_input(format!("y{qubit} has no amplitudes")))
         );
     };
-    let Some((found, fidelity)) = &fitted[index] else {
-        unreachable!("the best amplitude has a discriminant");
-    };
-    let mut fits = get_fits(found, *fidelity)?;
+    let best = &discriminants[index];
+    let mut fits = get_fits(&best.states, best.fidelity)?;
     // tergite-tuner stores 0 for the inverse of the confusion matrix, which its export reads.
-    fits.insert(
-        "inv_cm_opt".to_string(),
-        Fit {
-            value: 0.0,
-            error: None,
-        },
-    );
+    fits.insert("inv_cm_opt".to_string(), get_fit_without_error(0.0));
     fits.insert(
         "pulse_amp".to_string(),
-        Fit {
-            value: amplitudes[index],
-            error: None,
-        },
+        get_fit_without_error(amplitudes[best.amplitude]),
     );
     Ok(fits)
 }
 
-/// Each amplitude's discriminant and its fidelity, and why the last of those with none has none. An amplitude
-/// whose shots are told apart no better than chance is passed over; too few shots are not.
-fn get_discriminants(values: &[Complex64], count: usize) -> Result<Discriminants, Error> {
-    let mut fitted = Vec::new();
+/// The discriminant of one amplitude's shots.
+struct Discriminant {
+    /// The amplitude's place in the sweep.
+    amplitude: usize,
+    states: ThreeStates,
+    fidelity: f64,
+}
+
+/// The discriminant of each amplitude that has one, and why the last of those with none has none. An
+/// amplitude whose shots are told apart no better than chance is passed over; too few shots are not.
+fn get_discriminants(
+    values: &[Complex64],
+    count: usize,
+) -> Result<(Vec<Discriminant>, Option<Error>), Error> {
+    let mut discriminants = Vec::new();
     let mut failure = None;
-    for shots in values.chunks(3 * count) {
+    for (amplitude, shots) in values.chunks(3 * count).enumerate() {
         match get_discriminant(shots, count) {
-            Ok(found) => fitted.push(Some(found)),
-            Err(error) if error.kind == crate::ErrorKind::AnalysisFailed => {
-                fitted.push(None);
-                failure = Some(error);
-            }
+            Ok((states, fidelity)) => discriminants.push(Discriminant {
+                amplitude,
+                states,
+                fidelity,
+            }),
+            Err(error) if error.kind == ErrorKind::AnalysisFailed => failure = Some(error),
             Err(error) => return Err(error),
         }
     }
-    Ok((fitted, failure))
-}
-
-/// The first amplitude of the highest fidelity.
-fn find_first_best(fitted: &[Option<(ThreeStates, f64)>]) -> Option<usize> {
-    let mut best: Option<(usize, f64)> = None;
-    for (index, found) in fitted.iter().enumerate() {
-        if let Some((_, fidelity)) = found
-            && best.is_none_or(|(_, highest)| *fidelity > highest)
-        {
-            best = Some((index, *fidelity));
-        }
-    }
-    best.map(|(index, _)| index)
+    Ok((discriminants, failure))
 }

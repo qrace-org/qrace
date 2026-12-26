@@ -9,15 +9,19 @@
 // Any modifications or derivative works of this code must retain this
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
+
 //! `qubit_01_spectroscopy`: the readout over the drive's frequency and amplitude, whose peak is the qubit's
 //! frequency from 0 to 1.
 
 use num_complex::Complex64;
 
-use super::common::{get_linspace, get_median, get_numbers, get_points, get_variable, get_vertex};
+use super::common::{
+    check_span, get_fit_without_error, get_linspace_around, get_median, get_numbers, get_points,
+    get_variable, get_vertex,
+};
 use super::{Element, Node};
 use crate::config::DeviceConfig;
-use crate::fit::{Dataset, Fit};
+use crate::fit::Dataset;
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
 
@@ -71,21 +75,27 @@ pub(super) fn get_spectroscopy_sweeps(
     let centre = get_number(record, qubit, centre)?;
     let span = get_number(record, qubit, "frequency_span")?;
     let points = get_points(record, qubit, "frequency_points", 3.0, DEFAULT_POINTS)?;
-    if span <= 0.0 || span / 2.0 >= centre {
-        return Err(Error::invalid_input(format!(
-            "{qubit} sweeps {span} Hz around {centre} Hz: give a span above 0 that keeps every frequency above 0"
-        )));
-    }
+    get_sweeps_around(qubit, record, centre, span, points)
+}
+
+/// `spec_amplitudes`, and `points` frequencies over `span` around `centre`.
+pub(super) fn get_sweeps_around(
+    qubit: &str,
+    record: &Record,
+    centre: f64,
+    span: f64,
+    points: usize,
+) -> Result<Vec<Vec<f64>>, Error> {
+    check_span(qubit, span, centre)?;
     let amplitudes = get_numbers(record, qubit, "spec_amplitudes")?;
-    if let Some(amplitude) = amplitudes
-        .iter()
-        .find(|amplitude| !(-1.0..=1.0).contains(*amplitude))
-    {
-        return Err(Error::invalid_input(format!(
-            "{qubit} spec_amplitudes has {amplitude}, beyond full scale"
-        )));
+    for amplitude in &amplitudes {
+        if !(-1.0..=1.0).contains(amplitude) {
+            return Err(Error::invalid_input(format!(
+                "{qubit} spec_amplitudes has {amplitude}, beyond full scale"
+            )));
+        }
     }
-    let frequencies = get_linspace(centre - span / 2.0, centre + span / 2.0, points);
+    let frequencies = get_linspace_around(centre, span, points);
     Ok(vec![amplitudes, frequencies])
 }
 
@@ -102,19 +112,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             "3 frequencies are the fewest a peak is found in",
         ));
     }
-    let peaks = (values.chunks(frequencies.len()))
-        .map(get_peak)
-        .collect::<Vec<_>>();
-    let Some((strongest, (index, height))) =
-        (peaks.iter().copied().enumerate()).max_by(|(_, (_, a)), (_, (_, b))| a.total_cmp(b))
-    else {
-        return Err(Error::invalid_input("the dataset has no amplitudes"));
-    };
-    if height.is_nan() || height < MIN_PEAK {
-        return Err(Error::analysis_failed(format!(
-            "the clearest peak is {height:.1} times the noise, less than {MIN_PEAK}: no transition is in the sweep"
-        )));
-    }
+    let (strongest, index) = find_clearest_peak(values, frequencies.len())?;
     let row = &values[strongest * frequencies.len()..][..frequencies.len()];
     let deviations = get_deviations(row);
     check_falls(&deviations, index)?;
@@ -122,23 +120,14 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         &frequencies[index - 1..=index + 1],
         &deviations[index - 1..=index + 1],
     );
-    let fits = [
-        ("frequency", frequency),
-        ("amplitude", amplitudes[strongest]),
-    ];
-    Ok(fits
-        .into_iter()
-        .map(|(name, value)| (name.to_string(), Fit { value, error: None }))
-        .collect())
-}
-
-/// Each point's distance from the sweep's median in the IQ plane.
-fn get_deviations(row: &[Complex64]) -> Vec<f64> {
-    let centre = Complex64::new(
-        get_median(&row.iter().map(|value| value.re).collect::<Vec<_>>()),
-        get_median(&row.iter().map(|value| value.im).collect::<Vec<_>>()),
-    );
-    row.iter().map(|value| (value - centre).norm()).collect()
+    Ok([
+        ("frequency".to_string(), get_fit_without_error(frequency)),
+        (
+            "amplitude".to_string(),
+            get_fit_without_error(amplitudes[strongest]),
+        ),
+    ]
+    .into())
 }
 
 /// The point furthest from the rest, and how many times the noise its distance is above theirs.
@@ -156,13 +145,41 @@ pub(super) fn get_peak(row: &[Complex64]) -> (usize, f64) {
     (index, (peak - median) / noise)
 }
 
+/// The amplitude and frequency, as places in their sweeps, of the clearest peak; `count` is how many
+/// frequencies each amplitude has. Fails where none stands clear of the noise.
+fn find_clearest_peak(values: &[Complex64], count: usize) -> Result<(usize, usize), Error> {
+    let mut peaks = Vec::new();
+    for row in values.chunks(count) {
+        peaks.push(get_peak(row));
+    }
+    let Some(strongest) = (0..peaks.len()).max_by(|a, b| peaks[*a].1.total_cmp(&peaks[*b].1))
+    else {
+        return Err(Error::invalid_input("the dataset has no amplitudes"));
+    };
+    let (index, height) = peaks[strongest];
+    if height.is_nan() || height < MIN_PEAK {
+        return Err(Error::analysis_failed(format!(
+            "the clearest peak is {height:.1} times the noise, less than {MIN_PEAK}: no transition is in the sweep"
+        )));
+    }
+    Ok((strongest, index))
+}
+
+/// Each point's distance from the sweep's median in the IQ plane.
+fn get_deviations(row: &[Complex64]) -> Vec<f64> {
+    let real: Vec<f64> = row.iter().map(|value| value.re).collect();
+    let imaginary: Vec<f64> = row.iter().map(|value| value.im).collect();
+    let centre = Complex64::new(get_median(&real), get_median(&imaginary));
+    row.iter().map(|value| (value - centre).norm()).collect()
+}
+
 /// A transition outside the sweep shows as the side of a peak: it does not fall to half its height on both
 /// sides within the sweep.
 fn check_falls(deviations: &[f64], index: usize) -> Result<(), Error> {
     let median = get_median(deviations);
     let half = median + (deviations[index] - median) / 2.0;
-    let falls = |side: &[f64]| side.iter().any(|deviation| *deviation < half);
-    if !falls(&deviations[..index]) || !falls(&deviations[index + 1..]) {
+    let has_fallen = |side: &[f64]| side.iter().any(|deviation| *deviation < half);
+    if !has_fallen(&deviations[..index]) || !has_fallen(&deviations[index + 1..]) {
         return Err(Error::analysis_failed(
             "the clearest peak does not fall to half its height on both sides within the sweep: the \
              transition may be outside it",

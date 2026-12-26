@@ -10,6 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+//! What the device file built from a state holds.
+
 use serde_json::json;
 
 use super::qubit::{
@@ -19,6 +21,7 @@ use super::qubit::{
 };
 use super::*;
 
+/// A qubit with what it takes to be read out and reset, and no drive.
 fn get_record() -> Record {
     json!({
         "clock_freqs": {"readout": 6.5e9},
@@ -30,6 +33,7 @@ fn get_record() -> Record {
     .clone()
 }
 
+/// The record a JSON object of a coupler's fields is.
 fn get_coupler_record(fields: serde_json::Value) -> Record {
     fields.as_object().unwrap().clone()
 }

@@ -24,6 +24,16 @@ use crate::Error;
 /// top over a period.
 const PERIODS: usize = 120;
 const CENTRES: usize = 64;
+/// Tops closer than this, in GHz, are one.
+const TOP_RESOLUTION: f64 = 1e-3;
+/// Curves are alike whose tops are this close, in GHz, and whose currents and periods are within this part of
+/// a period.
+const ALIKE_TOP: f64 = 0.1;
+const ALIKE_PART: f64 = 20.0;
+/// How many of the best curve's errors another must differ by to be unlike it.
+const ALIKE_ERRORS: f64 = 2.0;
+/// The most steps of the sweep the best curve may miss a crossing by, besides its error of the current.
+const MAX_MISS_STEPS: f64 = 3.0;
 /// How much worse than the best, in steps squared, another curve may fit and still be taken for as good.
 const MARGIN: f64 = 4.0;
 /// The most a curve's errors may be, for it to be stored: of its top in GHz, and of its current and period
@@ -50,6 +60,8 @@ const MIN_SPREAD: f64 = 3.0;
 const MIN_PULLED: usize = 8;
 const MIN_CROSSINGS_PULLED: usize = 2;
 
+/// The curve that explains the crossings and pulls, and no other: fails where they are too few, fit no curve,
+/// or fit two as well.
 pub(super) fn fit_curve(
     crossings: &[Crossing],
     sweeps: &[Sweep],
@@ -60,27 +72,34 @@ pub(super) fn fit_curve(
     check_enough(crossings, &pulls)?;
     let step = get_sweep_step(sweeps);
     let cells = search_grid(crossings, sweeps, &pulls, step);
-    let Some(&(least, best)) = cells.iter().min_by(|a, b| a.0.total_cmp(&b.0)) else {
+    let Some(&best) = cells.iter().min_by(|a, b| a.score.total_cmp(&b.score)) else {
         return Err(Error::analysis_failed(
             "no curve crosses the levels where the crossings are",
         ));
     };
-    let start = match pulls.is_empty() {
-        true => best,
-        false => get_best_start(crossings, &pulls, &cells, (least, best), step),
+    let start = if pulls.is_empty() {
+        best.curve
+    } else {
+        get_best_start(crossings, &pulls, &cells, best, step)
     };
     let found = fit_asymmetries(crossings, &pulls, start, step, max_asymmetry)?;
     check_explains(crossings, sweeps, &found, step)?;
-    check_no_rival(crossings, &pulls, &cells, least, &found, step)?;
+    check_no_rival(crossings, &pulls, &cells, best.score, &found, step)?;
     check_errors(&found)?;
     Ok(found)
 }
 
+/// A cell of the grid: its best curve, and its score, how badly that explains the crossings and pulls.
+#[derive(Debug, Clone, Copy)]
+struct Cell {
+    score: f64,
+    curve: Curve,
+}
+
 /// What the grid's cells are scored against.
-// `'a`: all of it is borrowed from the fit's arguments, for as long as the search runs.
-struct Problem<'a> {
-    crossings: &'a [Crossing],
-    sweeps: &'a [Sweep],
+struct Problem {
+    crossings: Vec<Crossing>,
+    sweeps: Vec<Sweep>,
     /// The levels of all the crossings, rising, each once.
     levels: Vec<f64>,
     /// Each crossing's levels, as places in `levels`.
@@ -109,6 +128,7 @@ struct Axes {
 }
 
 impl Axes {
+    /// The grid's axes over the currents of the crossings and sweeps.
     fn new(crossings: &[Crossing], sweeps: &[Sweep], step: f64) -> Self {
         let mut low = f64::INFINITY;
         let mut high = f64::NEG_INFINITY;
@@ -128,11 +148,13 @@ impl Axes {
         }
     }
 
+    /// The `index`th period, from the shortest to the longest in equal ratios.
     fn get_period(&self, index: usize) -> f64 {
         let part = index as f64 / (PERIODS - 1) as f64;
         self.shortest * (self.longest / self.shortest).powf(part)
     }
 
+    /// The `index`th current of the top, over one period from the lowest current.
     fn get_centre(&self, period: f64, index: usize) -> f64 {
         self.low + period * index as f64 / CENTRES as f64
     }
@@ -141,16 +163,18 @@ impl Axes {
 /// The pulls of a few peaks at least that the coupler moves, each with its median; none if they have too few
 /// peaks between them.
 fn get_useful_pulls(pulls: &[Pull]) -> Vec<(Pull, f64)> {
-    let useful: Vec<(Pull, f64)> = (pulls.iter())
-        .filter(|pull| pull.currents.len() >= MIN_PEAKS && pull.get_spread() >= MIN_SPREAD)
-        .map(|pull| (pull.clone(), pull.get_median()))
-        .collect();
-    let peaks: usize = useful.iter().map(|(pull, _)| pull.currents.len()).sum();
-    if peaks >= MIN_PULLED {
-        useful
-    } else {
-        Vec::new()
+    let mut useful = Vec::new();
+    let mut peaks = 0;
+    for pull in pulls {
+        if pull.currents.len() >= MIN_PEAKS && pull.get_spread() >= MIN_SPREAD {
+            peaks += pull.currents.len();
+            useful.push((pull.clone(), pull.get_median()));
+        }
     }
+    if peaks < MIN_PULLED {
+        return Vec::new();
+    }
+    useful
 }
 
 /// That there are crossings enough to fix a curve.
@@ -190,13 +214,16 @@ fn search_grid(
     sweeps: &[Sweep],
     pulls: &[(Pull, f64)],
     step: f64,
-) -> Vec<(f64, Curve)> {
+) -> Vec<Cell> {
     let axes = Axes::new(crossings, sweeps, step);
     let problem = Problem::new(crossings, sweeps, step);
     // The pulls' misfit of each period and centre, less the least, a chi-square of the peaks' steps.
     let misfits = get_pull_misfits(&axes, pulls);
-    let least_misfit = misfits.iter().copied().fold(f64::INFINITY, f64::min);
-    let mut cells: Vec<(f64, Curve)> = Vec::new();
+    let mut least_misfit = f64::INFINITY;
+    for misfit in &misfits {
+        least_misfit = least_misfit.min(*misfit);
+    }
+    let mut cells = Vec::new();
     let mut phases = vec![0.0; problem.levels.len()];
     for period_index in 0..PERIODS {
         let period = axes.get_period(period_index);
@@ -232,6 +259,7 @@ fn get_pull_misfits(axes: &Axes, pulls: &[(Pull, f64)]) -> Vec<f64> {
 }
 
 impl Spot {
+    /// The spot of a period and centre, with each crossing's place and shape there.
     fn new(crossings: &[Crossing], period: f64, centre: f64, misfit: f64) -> Self {
         let mut from_tops = Vec::with_capacity(crossings.len());
         let mut shapes = Vec::with_capacity(crossings.len());
@@ -251,26 +279,26 @@ impl Spot {
     }
 }
 
-impl<'a> Problem<'a> {
-    fn new(crossings: &'a [Crossing], sweeps: &'a [Sweep], step: f64) -> Self {
+impl Problem {
+    /// The crossings and sweeps, with each level once and each crossing's levels among them.
+    fn new(crossings: &[Crossing], sweeps: &[Sweep], step: f64) -> Self {
         let mut levels: Vec<f64> = Vec::new();
         for crossing in crossings {
             levels.extend_from_slice(&crossing.levels);
         }
         levels.sort_by(f64::total_cmp);
         levels.dedup();
-        let get_place = |level: &f64| {
-            levels
-                .iter()
-                .position(|other| other == level)
-                .expect("a level")
-        };
-        let places = (crossings.iter())
-            .map(|crossing| crossing.levels.iter().map(get_place).collect())
-            .collect();
+        let mut places = Vec::with_capacity(crossings.len());
+        for crossing in crossings {
+            let own: Vec<usize> = (crossing.levels.iter())
+                .map(|level| levels.iter().position(|other| other == level))
+                .map(|place| place.expect("a level"))
+                .collect();
+            places.push(own);
+        }
         Self {
-            crossings,
-            sweeps,
+            crossings: crossings.to_vec(),
+            sweeps: sweeps.to_vec(),
             levels,
             places,
             step,
@@ -279,8 +307,9 @@ impl<'a> Problem<'a> {
 
     /// The best score and curve at a spot and an offset. `phases` is room for the curve's phase of each level,
     /// kept by the caller so that the grid does not allocate at each curve.
-    fn get_best_top(&self, spot: &Spot, offset: f64, phases: &mut [f64]) -> Option<(f64, Curve)> {
-        let mut best = (f64::INFINITY, None);
+    fn get_best_top(&self, spot: &Spot, offset: f64, phases: &mut [f64]) -> Option<Cell> {
+        let mut best_score = f64::INFINITY;
+        let mut best_curve = None;
         for top in self.get_tops(spot, offset) {
             let curve = Curve {
                 top,
@@ -293,28 +322,29 @@ impl<'a> Problem<'a> {
                 *phase = curve.get_phase(*level).unwrap_or(f64::INFINITY);
             }
             // The sweeps only for a curve that may be the best.
-            let missed = self.get_missed(spot, phases, best.0);
-            if missed >= best.0 {
+            let missed = self.get_missed(spot, phases, best_score);
+            if missed >= best_score {
                 continue;
             }
             let unseen: usize = (self.sweeps.iter())
                 .map(|sweep| curve.get_unseen(sweep, 0.0).len())
                 .sum();
             let score = missed + CAP * unseen as f64;
-            if score < best.0 {
-                best = (score, Some(curve));
+            if score < best_score {
+                best_score = score;
+                best_curve = Some(curve);
             }
         }
-        match best {
-            (score, Some(curve)) => Some((score, curve)),
-            _ => None,
-        }
+        Some(Cell {
+            score: best_score,
+            curve: best_curve?,
+        })
     }
 
     /// The tops, rising, that put a crossing on the curve at a spot and an offset.
     fn get_tops(&self, spot: &Spot, offset: f64) -> Vec<f64> {
         let mut tops = Vec::new();
-        for (shape, crossing) in spot.shapes.iter().zip(self.crossings) {
+        for (shape, crossing) in spot.shapes.iter().zip(&self.crossings) {
             for level in &crossing.levels {
                 let top = offset + (level - offset) / shape;
                 if top.is_finite() && top <= MAX_TOP {
@@ -323,7 +353,7 @@ impl<'a> Problem<'a> {
             }
         }
         tops.sort_by(f64::total_cmp);
-        tops.dedup_by(|a, b| (*a - *b).abs() < 1e-3);
+        tops.dedup_by(|a, b| (*a - *b).abs() < TOP_RESOLUTION);
         tops
     }
 
@@ -349,41 +379,44 @@ impl<'a> Problem<'a> {
 fn get_best_start(
     crossings: &[Crossing],
     pulls: &[(Pull, f64)],
-    cells: &[(f64, Curve)],
-    (least, start): (f64, Curve),
+    cells: &[Cell],
+    best: Cell,
     step: f64,
 ) -> Curve {
-    let mut near: Vec<&(f64, Curve)> = (cells.iter())
-        .filter(|(score, _)| *score <= least + START_WINDOW)
+    let mut near: Vec<&Cell> = (cells.iter())
+        .filter(|cell| cell.score <= best.score + START_WINDOW)
         .collect();
-    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    near.sort_by(|a, b| a.score.total_cmp(&b.score));
     let mut tried: Vec<Curve> = Vec::new();
-    let mut best = (f64::INFINITY, start);
-    for (_, cell) in near {
+    let mut start = best.curve;
+    let mut least_cost = f64::INFINITY;
+    for cell in near {
         if tried.len() == MAX_STARTS {
             break;
         }
-        if tried.iter().any(|tried| is_alike(cell, tried)) {
+        if tried.iter().any(|tried| is_alike(&cell.curve, tried)) {
             continue;
         }
-        tried.push(*cell);
-        if let Ok(fitted) = fit_assigned(crossings, pulls, *cell, step)
-            && fitted.cost < best.0
+        tried.push(cell.curve);
+        if let Ok(fitted) = fit_assigned(crossings, pulls, cell.curve, step)
+            && fitted.cost < least_cost
         {
-            best = (fitted.cost, *cell);
+            start = cell.curve;
+            least_cost = fitted.cost;
         }
     }
-    best.1
+    start
 }
 
 /// Whether two cells of the grid are of much the same curve.
 fn is_alike(a: &Curve, b: &Curve) -> bool {
     let turns = (a.centre - b.centre) / b.period;
-    (a.top - b.top).abs() <= 0.1
-        && (a.period - b.period).abs() <= b.period / 20.0
-        && (turns - turns.round()).abs() <= 1.0 / 20.0
+    (a.top - b.top).abs() <= ALIKE_TOP
+        && (a.period - b.period).abs() <= b.period / ALIKE_PART
+        && (turns - turns.round()).abs() <= 1.0 / ALIKE_PART
 }
 
+/// The curve in the words of an error.
 fn describe(curve: &Curve) -> String {
     format!(
         "a top of {:.3} GHz at {:.3} mA and a period of {:.3} mA",
@@ -406,7 +439,7 @@ fn check_explains(
         for level in &crossing.levels {
             distance = distance.min(curve.get_distance(*level, crossing.current));
         }
-        if distance > 3.0 * step + errors.centre {
+        if distance > MAX_MISS_STEPS * step + errors.centre {
             return Err(Error::analysis_failed(format!(
                 "the best curve, of {}, misses the crossing at {:.3} mA by {distance:.3} mA",
                 describe(&curve),
@@ -438,14 +471,14 @@ impl Spreads {
     /// Two of the best curve's errors, or a tenth of a GHz in its top and a 20th of a period in its current
     /// and its period, whichever is more.
     fn new(best: &Curve, errors: &Curve) -> Self {
-        let times = 2.0;
         Self {
-            top: 0.1_f64.max(times * errors.top),
-            centre: (best.period / 20.0).max(times * errors.centre),
-            period: (best.period / 20.0).max(times * errors.period),
+            top: ALIKE_TOP.max(ALIKE_ERRORS * errors.top),
+            centre: (best.period / ALIKE_PART).max(ALIKE_ERRORS * errors.centre),
+            period: (best.period / ALIKE_PART).max(ALIKE_ERRORS * errors.period),
         }
     }
 
+    /// Whether `other` differs from `curve` by more than these.
     fn is_unlike(&self, other: &Curve, curve: &Curve) -> bool {
         let turns = (other.centre - curve.centre) / curve.period;
         (other.top - curve.top).abs() > self.top
@@ -458,22 +491,20 @@ impl Spreads {
 fn check_no_rival(
     crossings: &[Crossing],
     pulls: &[(Pull, f64)],
-    cells: &[(f64, Curve)],
+    cells: &[Cell],
     least: f64,
     found: &Found,
     step: f64,
 ) -> Result<(), Error> {
     let curve = found.curve;
     let spreads = Spreads::new(&curve, &found.own);
-    let rivals = (cells.iter())
-        .filter(|(score, _)| *score <= least + MARGIN)
-        .map(|(_, other)| other)
-        .filter(|other| spreads.is_unlike(other, &curve));
-    // A rival is one that, fitted in full, explains the crossings, and the pulls, which the grid counts only
-    // coarsely, as well; one the fit cannot settle is taken for one.
     let mut tried: Vec<Curve> = Vec::new();
-    for other in rivals {
-        if tried.iter().any(|tried| !spreads.is_unlike(other, tried)) {
+    for cell in cells {
+        let other = cell.curve;
+        if cell.score > least + MARGIN || !spreads.is_unlike(&other, &curve) {
+            continue;
+        }
+        if tried.iter().any(|tried| !spreads.is_unlike(&other, tried)) {
             continue;
         }
         if tried.len() == MAX_RIVALS {
@@ -483,25 +514,39 @@ fn check_no_rival(
                 describe(&curve)
             )));
         }
-        tried.push(*other);
-        let start = Curve {
-            asymmetry: curve.asymmetry,
-            ..*other
-        };
-        let rival = match fit_assigned(crossings, pulls, start, step) {
-            Ok(fitted) if fitted.cost > found.cost + MARGIN => continue,
-            Ok(fitted) if !spreads.is_unlike(&fitted.curve, &curve) => continue,
-            Ok(fitted) => fitted.curve,
-            Err(_) => start,
-        };
-        return Err(Error::analysis_failed(format!(
-            "the crossings fit a curve of {} and one of {} as well: sweep the resonators over more of the \
-             coupler's period, or measure its qubits over the currents",
-            describe(&curve),
-            describe(&rival)
-        )));
+        tried.push(other);
+        if let Some(rival) = fit_rival(crossings, pulls, found, &spreads, other, step) {
+            return Err(Error::analysis_failed(format!(
+                "the crossings fit a curve of {} and one of {} as well: sweep the resonators over more of \
+                 the coupler's period, or measure its qubits over the currents",
+                describe(&curve),
+                describe(&rival)
+            )));
+        }
     }
     Ok(())
+}
+
+/// The curve `other` fits to in full, if it rivals the best: explains the crossings, and the pulls, which the
+/// grid counts only coarsely, as well, and stays unlike it. One the fit cannot settle is taken for one.
+fn fit_rival(
+    crossings: &[Crossing],
+    pulls: &[(Pull, f64)],
+    found: &Found,
+    spreads: &Spreads,
+    other: Curve,
+    step: f64,
+) -> Option<Curve> {
+    let start = Curve {
+        asymmetry: found.curve.asymmetry,
+        ..other
+    };
+    match fit_assigned(crossings, pulls, start, step) {
+        Ok(fitted) if fitted.cost > found.cost + MARGIN => None,
+        Ok(fitted) if !spreads.is_unlike(&fitted.curve, &found.curve) => None,
+        Ok(fitted) => Some(fitted.curve),
+        Err(_) => Some(start),
+    }
 }
 
 /// That the crossings fix the curve well enough to store it.

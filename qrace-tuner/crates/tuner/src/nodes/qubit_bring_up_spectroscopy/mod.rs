@@ -14,8 +14,8 @@
 //! known only roughly. `qubit_01_spectroscopy`'s program and analysis, with the amplitudes an outer sweep,
 //! so that each run measures one amplitude's frequencies.
 
-use super::common::{get_linspace, get_number_or, get_numbers, get_points};
-use super::qubit_01_spectroscopy;
+use super::common::{get_number_or, get_points};
+use super::qubit_01_spectroscopy::{self, get_sweeps_around};
 use super::{Element, Node};
 use crate::Error;
 use crate::config::DeviceConfig;
@@ -59,20 +59,5 @@ fn get_sweeps(
     let centre = get_number(record, qubit, "clock_freqs:f01")?;
     let span = get_number_or(record, qubit, "frequency_span", DEFAULT_SPAN)?;
     let points = get_points(record, qubit, "frequency_points", 3.0, DEFAULT_POINTS)?;
-    if span <= 0.0 || span / 2.0 >= centre {
-        return Err(Error::invalid_input(format!(
-            "{qubit} sweeps {span} Hz around {centre} Hz: give a span above 0 that keeps every frequency above 0"
-        )));
-    }
-    let amplitudes = get_numbers(record, qubit, "spec_amplitudes")?;
-    if let Some(amplitude) = amplitudes
-        .iter()
-        .find(|amplitude| !(-1.0..=1.0).contains(*amplitude))
-    {
-        return Err(Error::invalid_input(format!(
-            "{qubit} spec_amplitudes has {amplitude}, beyond full scale"
-        )));
-    }
-    let frequencies = get_linspace(centre - span / 2.0, centre + span / 2.0, points);
-    Ok(vec![amplitudes, frequencies])
+    get_sweeps_around(qubit, record, centre, span, points)
 }

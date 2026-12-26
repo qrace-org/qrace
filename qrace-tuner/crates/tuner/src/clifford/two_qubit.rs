@@ -22,7 +22,22 @@ use num_complex::Complex64;
 use crate::clifford::{self, Random};
 
 /// The number of elements.
-pub const COUNT: usize = 11_520;
+pub const COUNT: usize = SWAP_START + PAIRS;
+
+/// The elements of one single-qubit Clifford on each qubit.
+const PAIRS: usize = clifford::COUNT * clifford::COUNT;
+/// The subgroup of three single-qubit Cliffords that turns x to y to z, PycQED's S1.
+const S1: [usize; 3] = [0, 1, 2];
+/// The elements of each class with an S1 Clifford on each qubit: the CNOT-like and the iSWAP-like.
+const S1_CLASS: usize = S1.len() * S1.len() * PAIRS;
+/// Where each class of elements starts, after the single-qubit-like.
+const CNOT_START: usize = PAIRS;
+const ISWAP_START: usize = CNOT_START + S1_CLASS;
+const SWAP_START: usize = ISWAP_START + S1_CLASS;
+/// How far from 0 an entry of a unitary must be for its phase to be taken.
+const NOT_ZERO: f64 = 0.1;
+/// What an entry is multiplied by before it is rounded: entries are compared to a millionth.
+const KEY_SCALE: f64 = 1e6;
 
 /// One step of an element, as it is played.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +52,10 @@ pub enum Step {
 /// A two-qubit unitary, the first qubit's state the more significant: `|q0 q1>`.
 type Unitary = [[Complex64; 4]; 4];
 
+/// A unitary up to its global phase, rounded: its entries over the phase of its first entry that is not
+/// zero.
+type Key = [i64; 32];
+
 /// The group's elements.
 struct Group {
     /// Each element's steps.
@@ -50,179 +69,14 @@ struct Group {
 // `LazyLock`: the group is worked out once, when first used, and then shared by every thread.
 static GROUP: LazyLock<Group> = LazyLock::new(get_group);
 
-fn get_group() -> Group {
-    let steps: Vec<Vec<Step>> = (0..COUNT).map(get_decomposition).collect();
-    let unitaries: Vec<Unitary> = steps.iter().map(|steps| get_unitary(steps)).collect();
-    let indices = (unitaries.iter().enumerate())
-        .map(|(index, unitary)| (get_key(unitary), index))
-        .collect();
-    Group {
-        steps,
-        unitaries,
-        indices,
-    }
-}
-
-/// A unitary up to its global phase, rounded: its entries over the phase of its first entry that is not
-/// zero, to a millionth.
-type Key = [i64; 32];
-
-/// A gate of the single-qubit group by its name in [`clifford::GATES`].
-fn get_gate(name: &str) -> usize {
-    (clifford::GATES.iter())
-        .find(|(gate, _)| *gate == name)
-        .map(|(_, element)| *element)
-        .expect("the gate is one of the group's")
-}
-
-/// The element of index `index`, as PycQED's `TwoQubitClifford`: the single-qubit-like first, then the
-/// CNOT-like, the iSWAP-like and the SWAP-like.
-fn get_decomposition(index: usize) -> Vec<Step> {
-    let (x90, y90) = (get_gate("X90"), get_gate("Y90"));
-    let minus_y90 = clifford::get_inverse(y90);
-    // The subgroup of three that turns x to y to z, PycQED's S1: the group's first three elements.
-    let s1 = [0, 1, 2];
-    // PycQED's `C1[i] Y90` of transfer matrices: the gate, then the element.
-    let after = |gate: usize, element: usize| clifford::get_product(element, gate);
-    let local = Step::Local(index % 24, (index / 24) % 24);
-    match index {
-        0..576 => vec![local],
-        576..5760 => {
-            let index = index - 576;
-            let (first, second) = ((index / 576) % 3, index / 1728);
-            vec![
-                Step::Local(index % 24, (index / 24) % 24),
-                Step::Cz,
-                Step::Local(s1[first], after(y90, s1[second])),
-            ]
-        }
-        5760..10944 => {
-            let index = index - 5760;
-            let (first, second) = ((index / 576) % 3, index / 1728);
-            vec![
-                Step::Local(index % 24, (index / 24) % 24),
-                Step::Cz,
-                Step::Local(y90, minus_y90),
-                Step::Cz,
-                Step::Local(after(y90, s1[first]), after(x90, s1[second])),
-            ]
-        }
-        _ => {
-            let index = index - 10944;
-            vec![
-                Step::Local(index % 24, (index / 24) % 24),
-                Step::Cz,
-                Step::Local(minus_y90, y90),
-                Step::Cz,
-                Step::Local(y90, minus_y90),
-                Step::Cz,
-                Step::Local(0, y90),
-            ]
-        }
-    }
-}
-
-/// The unitary of a single-qubit element.
-fn get_single(element: usize) -> [[Complex64; 2]; 2] {
-    let identity = [
-        [Complex64::ONE, Complex64::ZERO],
-        [Complex64::ZERO, Complex64::ONE],
-    ];
-    let mut net = identity;
-    for (theta, phi) in clifford::get_turns(element) {
-        let (cos, sin) = ((theta / 2.0).cos(), (theta / 2.0).sin());
-        let turn = [
-            [
-                Complex64::new(cos, 0.0),
-                Complex64::new(0.0, -sin) * Complex64::from_polar(1.0, -phi),
-            ],
-            [
-                Complex64::new(0.0, -sin) * Complex64::from_polar(1.0, phi),
-                Complex64::new(cos, 0.0),
-            ],
-        ];
-        let mut product = [[Complex64::ZERO; 2]; 2];
-        for row in 0..2 {
-            for column in 0..2 {
-                product[row][column] = (0..2).map(|k| turn[row][k] * net[k][column]).sum();
-            }
-        }
-        net = product;
-    }
-    net
-}
-
-fn multiply(left: &Unitary, right: &Unitary) -> Unitary {
-    let mut product = [[Complex64::ZERO; 4]; 4];
-    for row in 0..4 {
-        for column in 0..4 {
-            product[row][column] = (0..4).map(|k| left[row][k] * right[k][column]).sum();
-        }
-    }
-    product
-}
-
-/// The unitary of steps played in order.
-fn get_unitary(steps: &[Step]) -> Unitary {
-    let mut identity = [[Complex64::ZERO; 4]; 4];
-    for (index, row) in identity.iter_mut().enumerate() {
-        row[index] = Complex64::ONE;
-    }
-    let mut net = identity;
-    for step in steps {
-        let gate = match step {
-            Step::Cz => {
-                let mut cz = identity;
-                cz[3][3] = -Complex64::ONE;
-                cz
-            }
-            Step::Local(first, second) => get_local(*first, *second),
-        };
-        net = multiply(&gate, &net);
-    }
-    net
-}
-
-/// The unitary of a single-qubit element on each qubit, played together.
-fn get_local(first: usize, second: usize) -> Unitary {
-    let (first, second) = (get_single(first), get_single(second));
-    let mut gate = [[Complex64::ZERO; 4]; 4];
-    for row in 0..4 {
-        for column in 0..4 {
-            gate[row][column] = first[row / 2][column / 2] * second[row % 2][column % 2];
-        }
-    }
-    gate
-}
-
-fn get_key(unitary: &Unitary) -> Key {
-    let entries = unitary.iter().flatten();
-    let first = (entries.clone())
-        .find(|entry| entry.norm() > 0.1)
-        .copied()
-        .unwrap_or(Complex64::ONE);
-    let phase = first.conj() / first.norm();
-    let mut key = [0; 32];
-    for (index, entry) in entries.enumerate() {
-        let entry = entry * phase;
-        key[2 * index] = (entry.re * 1e6).round() as i64;
-        key[2 * index + 1] = (entry.im * 1e6).round() as i64;
-    }
-    key
-}
-
 /// The element's steps, in the order they are played.
 ///
 /// # Panics
 ///
 /// If `element` is not an element, 0 to 11,519; as each function of an element here.
 pub fn get_steps(element: usize) -> &'static [Step] {
+    // `'static`: the steps are the group's own, which lasts as long as the program.
     &GROUP.steps[element]
-}
-
-/// The element whose unitary this is, up to its global phase, if any is.
-fn get_index(unitary: &Unitary) -> Option<usize> {
-    GROUP.indices.get(&get_key(unitary)).copied()
 }
 
 /// The element that is `first` followed by `then`.
@@ -258,6 +112,7 @@ pub fn get_sequence(
     let mut sequence = Vec::with_capacity(2 * length + 1);
     for _ in 0..length {
         sequence.push(random.get_below(COUNT as u64) as usize);
+        // An `Option` extends by its value, if it has one.
         sequence.extend(interleaved);
     }
     if inverted {
@@ -268,6 +123,199 @@ pub fn get_sequence(
         sequence.push(get_index(&get_adjoint(&net)).expect("every element has an inverse"));
     }
     sequence
+}
+
+/// Every element's steps and unitary, and the element of each unitary.
+fn get_group() -> Group {
+    let steps: Vec<Vec<Step>> = (0..COUNT).map(get_decomposition).collect();
+    let unitaries: Vec<Unitary> = steps.iter().map(|steps| get_unitary(steps)).collect();
+    let mut indices = HashMap::with_capacity(COUNT);
+    for (index, unitary) in unitaries.iter().enumerate() {
+        indices.insert(get_key(unitary), index);
+    }
+    Group {
+        steps,
+        unitaries,
+        indices,
+    }
+}
+
+/// The element of index `index`, as PycQED's `TwoQubitClifford`: the single-qubit-like first, then the
+/// CNOT-like, the iSWAP-like and the SWAP-like.
+fn get_decomposition(index: usize) -> Vec<Step> {
+    // Every class starts with the same pair: each class starts at a multiple of `PAIRS`.
+    let local = Step::Local(
+        index % clifford::COUNT,
+        (index / clifford::COUNT) % clifford::COUNT,
+    );
+    match index {
+        0..CNOT_START => vec![local],
+        CNOT_START..ISWAP_START => get_cnot_like(local, index - CNOT_START),
+        ISWAP_START..SWAP_START => get_iswap_like(local, index - ISWAP_START),
+        _ => get_swap_like(local),
+    }
+}
+
+/// The steps of the CNOT-like element at `index` of its class, after its `local` pair.
+fn get_cnot_like(local: Step, index: usize) -> Vec<Step> {
+    let y90 = get_gate("Y90");
+    let (first, second) = get_s1_pair(index);
+    // PycQED's `C1[i] Y90` of transfer matrices: the gate, then the element.
+    let last = Step::Local(first, clifford::get_product(second, y90));
+    vec![local, Step::Cz, last]
+}
+
+/// The steps of the iSWAP-like element at `index` of its class, after its `local` pair.
+fn get_iswap_like(local: Step, index: usize) -> Vec<Step> {
+    let (x90, y90) = (get_gate("X90"), get_gate("Y90"));
+    let minus_y90 = clifford::get_inverse(y90);
+    let (first, second) = get_s1_pair(index);
+    let last = Step::Local(
+        clifford::get_product(first, y90),
+        clifford::get_product(second, x90),
+    );
+    vec![local, Step::Cz, Step::Local(y90, minus_y90), Step::Cz, last]
+}
+
+/// The steps of the SWAP-like element with the `local` pair.
+fn get_swap_like(local: Step) -> Vec<Step> {
+    let y90 = get_gate("Y90");
+    let minus_y90 = clifford::get_inverse(y90);
+    vec![
+        local,
+        Step::Cz,
+        Step::Local(minus_y90, y90),
+        Step::Cz,
+        Step::Local(y90, minus_y90),
+        Step::Cz,
+        Step::Local(0, y90),
+    ]
+}
+
+/// A gate of the single-qubit group by its name in [`clifford::GATES`].
+fn get_gate(name: &str) -> usize {
+    for (gate, element) in clifford::GATES {
+        if gate == name {
+            return element;
+        }
+    }
+    unreachable!("the gate is one of the group's")
+}
+
+/// The S1 Clifford of each qubit for the element at `index` of its class.
+fn get_s1_pair(index: usize) -> (usize, usize) {
+    (
+        S1[(index / PAIRS) % S1.len()],
+        S1[index / (S1.len() * PAIRS)],
+    )
+}
+
+/// The unitary of steps played in order.
+fn get_unitary(steps: &[Step]) -> Unitary {
+    let mut net = get_identity();
+    for step in steps {
+        let gate = match step {
+            Step::Cz => get_cz_unitary(),
+            Step::Local(first, second) => get_local(*first, *second),
+        };
+        net = multiply(&gate, &net);
+    }
+    net
+}
+
+/// A unitary up to its global phase, to look its element up by.
+fn get_key(unitary: &Unitary) -> Key {
+    let entries = unitary.as_flattened();
+    let first = (entries.iter())
+        .find(|entry| entry.norm() > NOT_ZERO)
+        .copied()
+        .unwrap_or(Complex64::ONE);
+    let phase = first.conj() / first.norm();
+    let mut key = [0; 32];
+    for (index, entry) in entries.iter().enumerate() {
+        let entry = entry * phase;
+        key[2 * index] = (entry.re * KEY_SCALE).round() as i64;
+        key[2 * index + 1] = (entry.im * KEY_SCALE).round() as i64;
+    }
+    key
+}
+
+/// The element whose unitary this is, up to its global phase, if any is.
+fn get_index(unitary: &Unitary) -> Option<usize> {
+    GROUP.indices.get(&get_key(unitary)).copied()
+}
+
+/// The unitary that changes nothing.
+fn get_identity() -> Unitary {
+    let mut identity = [[Complex64::ZERO; 4]; 4];
+    for (index, row) in identity.iter_mut().enumerate() {
+        row[index] = Complex64::ONE;
+    }
+    identity
+}
+
+/// A CZ's unitary: the sign of `|11>` turned.
+fn get_cz_unitary() -> Unitary {
+    let mut cz = get_identity();
+    cz[3][3] = -Complex64::ONE;
+    cz
+}
+
+/// The unitary of a single-qubit element on each qubit, played together.
+fn get_local(first: usize, second: usize) -> Unitary {
+    let (first, second) = (get_single(first), get_single(second));
+    let mut gate = [[Complex64::ZERO; 4]; 4];
+    for row in 0..4 {
+        for column in 0..4 {
+            gate[row][column] = first[row / 2][column / 2] * second[row % 2][column % 2];
+        }
+    }
+    gate
+}
+
+/// The unitary that is `right` followed by `left`.
+fn multiply(left: &Unitary, right: &Unitary) -> Unitary {
+    let mut product = [[Complex64::ZERO; 4]; 4];
+    for row in 0..4 {
+        for column in 0..4 {
+            product[row][column] = (0..4).map(|k| left[row][k] * right[k][column]).sum();
+        }
+    }
+    product
+}
+
+/// The unitary of a single-qubit element.
+fn get_single(element: usize) -> [[Complex64; 2]; 2] {
+    let mut net = [
+        [Complex64::ONE, Complex64::ZERO],
+        [Complex64::ZERO, Complex64::ONE],
+    ];
+    for (theta, phi) in clifford::get_turns(element) {
+        let turn = get_single_turn(theta, phi);
+        let mut product = [[Complex64::ZERO; 2]; 2];
+        for row in 0..2 {
+            for column in 0..2 {
+                product[row][column] = (0..2).map(|k| turn[row][k] * net[k][column]).sum();
+            }
+        }
+        net = product;
+    }
+    net
+}
+
+/// The unitary of a turn by `theta` about the axis at `phi` from x.
+fn get_single_turn(theta: f64, phi: f64) -> [[Complex64; 2]; 2] {
+    let (cos, sin) = ((theta / 2.0).cos(), (theta / 2.0).sin());
+    [
+        [
+            Complex64::new(cos, 0.0),
+            Complex64::new(0.0, -sin) * Complex64::from_polar(1.0, -phi),
+        ],
+        [
+            Complex64::new(0.0, -sin) * Complex64::from_polar(1.0, phi),
+            Complex64::new(cos, 0.0),
+        ],
+    ]
 }
 
 /// The conjugate transpose, a unitary's inverse.

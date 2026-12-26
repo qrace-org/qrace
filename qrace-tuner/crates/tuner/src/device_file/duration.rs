@@ -21,24 +21,19 @@ use super::qubit::{ACQUISITION_DELAY, DRAG_DURATION, DRAG_DURATION_12, RESET_DUR
 const MAX_PULSE: f64 = 100e-6;
 /// The shortest DRAG pulse, in ns.
 const MIN_DRAG: f64 = 8.0;
+/// The nanoseconds of a second.
+pub(super) const NANOSECONDS: f64 = 1e9;
+/// How far from a whole nanosecond a duration may be, in ns: what rounding in a file leaves.
+const WHOLE_WITHIN: f64 = 1e-3;
 
 /// A duration in seconds, as whole nanoseconds of OpenQASM.
 pub(super) fn get_duration(record: &Record, qubit: &str, path: &str) -> Result<String, Error> {
     let seconds = get_number(record, qubit, path)?;
-    // A pulse or an integration lasts; a wait may be none.
-    let is_wait = [ACQUISITION_DELAY, RESET_DURATION].contains(&path);
-    if seconds < 0.0 || (!is_wait && seconds == 0.0) {
-        return Err(Error::invalid_input(format!(
-            "{qubit} {path} is {seconds} s: give one above 0"
-        )));
-    }
-    if !is_wait && seconds > MAX_PULSE {
-        return Err(Error::invalid_input(format!(
-            "{qubit} {path} is {seconds} s, longer than the {MAX_PULSE} s a pulse or an integration may last"
-        )));
-    }
-    let nanoseconds = (seconds * 1e9).round();
-    if !nanoseconds.is_finite() || (seconds * 1e9 - nanoseconds).abs() > 1e-3 {
+    check_length(qubit, path, seconds)?;
+    let nanoseconds = (seconds * NANOSECONDS).round();
+    let is_whole =
+        nanoseconds.is_finite() && (seconds * NANOSECONDS - nanoseconds).abs() <= WHOLE_WITHIN;
+    if !is_whole {
         return Err(Error::invalid_input(format!(
             "{qubit} {path} is {seconds} s, not a whole number of nanoseconds"
         )));
@@ -51,4 +46,21 @@ pub(super) fn get_duration(record: &Record, qubit: &str, path: &str) -> Result<S
         )));
     }
     Ok(format!("{nanoseconds}ns"))
+}
+
+/// That a wait is not negative, and that a pulse or an integration lasts, and not too long.
+fn check_length(qubit: &str, path: &str, seconds: f64) -> Result<(), Error> {
+    // A pulse or an integration lasts; a wait may be none.
+    let is_wait = [ACQUISITION_DELAY, RESET_DURATION].contains(&path);
+    if seconds < 0.0 || (!is_wait && seconds == 0.0) {
+        return Err(Error::invalid_input(format!(
+            "{qubit} {path} is {seconds} s: give one above 0"
+        )));
+    }
+    if !is_wait && seconds > MAX_PULSE {
+        return Err(Error::invalid_input(format!(
+            "{qubit} {path} is {seconds} s, longer than the {MAX_PULSE} s a pulse or an integration may last"
+        )));
+    }
+    Ok(())
 }

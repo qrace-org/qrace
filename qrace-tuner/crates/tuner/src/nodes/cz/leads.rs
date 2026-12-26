@@ -12,20 +12,20 @@
 
 //! Each qubit's shares of 0, 1 and 2 from its shots, and the pair's leads towards the CZ's other state.
 
-use super::super::common::get_variable;
+use super::super::common::{check_finite, get_variable};
 use super::super::coupler_spectroscopy::get_roles;
 use super::super::randomized_benchmarking::get_sectors;
 use crate::Error;
+use crate::fit::Dataset;
 
 /// A qubit's sweeps, and its shares of 0, 1 and 2 at each of their points.
-// `'a`: the sweeps are slices of the dataset's own values, not copies, so they cannot outlive the dataset.
-pub(super) type Shares<'a> = (Vec<&'a [f64]>, Vec<[f64; 3]>);
+pub(super) type Shares = (Vec<Vec<f64>>, Vec<[f64; 3]>);
 
 /// The pair's leads at each point: how far each qubit has gone from 1 to the state the CZ takes it to, summed,
 /// from -2, both in 1, to 2. The qubit that goes to 2 is the one more often found there, so that the coupler's
 /// path, through |20> or |02>, is read from the data, where tergite-tuner's configuration gives it.
 pub(super) fn get_leads(
-    dataset: &crate::fit::Dataset,
+    dataset: &Dataset,
     coupler: &str,
 ) -> Result<(Vec<Vec<f64>>, Vec<f64>), Error> {
     let [control, target] = get_roles(dataset, coupler)?;
@@ -38,43 +38,33 @@ pub(super) fn get_leads(
     }
     let total =
         |shares: &[[f64; 3]], state: usize| shares.iter().map(|share| share[state]).sum::<f64>();
-    let (control_end, target_end) = match total(&control, 2) >= total(&target, 2) {
-        true => (2, 0),
-        false => (0, 2),
+    let (control_end, target_end) = if total(&control, 2) >= total(&target, 2) {
+        (2, 0)
+    } else {
+        (0, 2)
     };
     let leads = (control.iter().zip(&target))
         .map(|(control, target)| control[control_end] - control[1] + target[target_end] - target[1])
         .collect();
-    Ok((sweeps.iter().map(|axis| axis.to_vec()).collect(), leads))
+    Ok((sweeps, leads))
 }
 
 /// A qubit's shares of 0, 1 and 2 at each point of its sweeps, from its shots, the last axis.
-// `'a`: what is returned borrows from `dataset`, and not from `element`.
-pub(super) fn get_shares<'a>(
-    dataset: &'a crate::fit::Dataset,
-    element: &str,
-) -> Result<Shares<'a>, Error> {
+pub(super) fn get_shares(dataset: &Dataset, element: &str) -> Result<Shares, Error> {
     let (values, axes) = get_variable(dataset, element)?;
     let Some((shots, sweeps)) = axes.split_last() else {
         return Err(Error::invalid_input(format!("y{element} is over no axes")));
     };
-    if values
-        .iter()
-        .any(|value| !value.re.is_finite() || !value.im.is_finite())
-    {
-        return Err(Error::analysis_failed(format!(
-            "y{element} has a shot that is not finite"
-        )));
-    }
+    check_finite(values, element, "shot")?;
     let sectors = get_sectors(dataset, element)?;
-    let shares = (values.chunks(shots.len()))
-        .map(|chunk| {
-            let mut counts = [0.0; 3];
-            for shot in chunk {
-                counts[usize::from(sectors.get_state(*shot))] += 1.0;
-            }
-            counts.map(|count| count / chunk.len() as f64)
-        })
-        .collect();
-    Ok((sweeps.to_vec(), shares))
+    let mut shares = Vec::with_capacity(values.len() / shots.len());
+    for point in values.chunks(shots.len()) {
+        let mut counts = [0.0; 3];
+        for shot in point {
+            counts[usize::from(sectors.get_state(*shot))] += 1.0;
+        }
+        shares.push(counts.map(|count| count / point.len() as f64));
+    }
+    let sweeps = sweeps.iter().map(|axis| axis.to_vec()).collect();
+    Ok((sweeps, shares))
 }

@@ -18,7 +18,7 @@ use crate::Error;
 use crate::state::{Record, get_number, get_value};
 
 use super::Readout;
-use super::duration::get_duration;
+use super::duration::{NANOSECONDS, get_duration};
 
 /// The fields the device file reads of each qubit.
 const READOUT_FREQUENCY: &str = "clock_freqs:readout";
@@ -119,13 +119,11 @@ pub(super) fn get_bit_readout(
     {
         return Ok(None);
     }
-    let [frequency, amplitude, rotation, threshold] =
-        fields.map(|field| get_number(record, qubit, field));
     let bit = BitReadout {
-        frequency: frequency?,
-        amplitude: amplitude?,
-        rotation: rotation?,
-        threshold: threshold?,
+        frequency: get_number(record, qubit, BIT_FREQUENCY)?,
+        amplitude: get_number(record, qubit, BIT_AMPLITUDE)?,
+        rotation: get_number(record, qubit, BIT_ROTATION)?,
+        threshold: get_number(record, qubit, BIT_THRESHOLD)?,
     };
     if !(-1.0..=1.0).contains(&bit.amplitude) {
         return Err(Error::invalid_input(format!(
@@ -136,7 +134,37 @@ pub(super) fn get_bit_readout(
     Ok(Some(bit))
 }
 
+/// Declares the qubit's ports and frames, as the lines of a `cal` block.
 pub(super) fn write_frames(
+    text: &mut String,
+    index: usize,
+    qubit: &str,
+    record: &Record,
+    bit: Option<&BitReadout>,
+) -> Result<(), Error> {
+    write_readout_frames(text, index, qubit, record, bit)?;
+    write_drive_frames(text, index, qubit, record)
+}
+
+/// Writes the qubit's gates: `reset` and `measure`, then those of each transition it is driven on.
+pub(super) fn write_calibrations(
+    text: &mut String,
+    index: usize,
+    qubit: &str,
+    record: &Record,
+    bit: Option<&BitReadout>,
+) -> Result<(), Error> {
+    write_readout_gates(text, index, qubit, record, bit)?;
+    for transition in &TRANSITIONS {
+        if is_driven(record, transition) {
+            write_drive(text, index, qubit, record, transition)?;
+        }
+    }
+    Ok(())
+}
+
+/// Declares the readout's port, the frame it plays in and the one it acquires in.
+fn write_readout_frames(
     text: &mut String,
     index: usize,
     qubit: &str,
@@ -147,22 +175,37 @@ pub(super) fn write_frames(
         Some(bit) => bit.frequency,
         None => get_number(record, qubit, READOUT_FREQUENCY)?,
     };
+    // Writing into a `String` cannot fail, so the result of `write!` is dropped.
     let _ = write!(
         text,
         "    @rfqontrol.port {qubit}:res\n    port q{index}_res;\n    \
          @rfqontrol.clock {qubit}.ro\n    frame q{index}_ro = newframe(q{index}_res, {frequency:?}, 0.0);\n    \
          @rfqontrol.clock {qubit}.ro\n    frame q{index}_acquire = newframe(q{index}_res, {frequency:?}, 0.0);\n"
     );
-    let driven: Vec<&Transition> = (TRANSITIONS.iter())
-        .filter(|transition| get_value(record, transition.frequency).is_some())
-        .collect();
-    if !driven.is_empty() {
-        let _ = write!(
-            text,
-            "    @rfqontrol.port {qubit}:mw\n    port q{index}_mw;\n"
-        );
+    Ok(())
+}
+
+/// Declares the drive's port and a frame for each transition, if the qubit is driven on any.
+fn write_drive_frames(
+    text: &mut String,
+    index: usize,
+    qubit: &str,
+    record: &Record,
+) -> Result<(), Error> {
+    if !TRANSITIONS
+        .iter()
+        .any(|transition| is_driven(record, transition))
+    {
+        return Ok(());
     }
-    for transition in driven {
+    let _ = write!(
+        text,
+        "    @rfqontrol.port {qubit}:mw\n    port q{index}_mw;\n"
+    );
+    for transition in &TRANSITIONS {
+        if !is_driven(record, transition) {
+            continue;
+        }
         let frequency = get_number(record, qubit, transition.frequency)?;
         let frame = transition.frame;
         let _ = write!(
@@ -174,44 +217,26 @@ pub(super) fn write_frames(
     Ok(())
 }
 
-pub(super) fn write_calibrations(
+/// Whether the qubit has a frequency to drive the transition at.
+fn is_driven(record: &Record, transition: &Transition) -> bool {
+    get_value(record, transition.frequency).is_some()
+}
+
+/// Writes `reset`, `set_readout_frequency` and `measure`.
+fn write_readout_gates(
     text: &mut String,
     index: usize,
     qubit: &str,
     record: &Record,
     bit: Option<&BitReadout>,
 ) -> Result<(), Error> {
-    let amplitude = match bit {
-        Some(bit) => bit.amplitude,
-        None => get_number(record, qubit, PULSE_AMPLITUDE)?,
-    };
-    if !(-1.0..=1.0).contains(&amplitude) {
-        return Err(Error::invalid_input(format!(
-            "{qubit} {PULSE_AMPLITUDE} is {amplitude}, beyond full scale"
-        )));
-    }
-    let [pulse, delay, integration, reset] = [
-        PULSE_DURATION,
-        ACQUISITION_DELAY,
-        INTEGRATION_TIME,
-        RESET_DURATION,
-    ]
-    .map(|path| get_duration(record, qubit, path));
-    let (pulse, delay, integration, reset) = (pulse?, delay?, integration?, reset?);
-    let mut frames = format!("q{index}_ro");
-    for transition in &TRANSITIONS {
-        if get_value(record, transition.frequency).is_some() {
-            frames += &format!(", q{index}_{}", transition.frame);
-        }
-    }
-    let capture = match bit {
-        Some(bit) => format!(
-            "capture_v2(q{index}_acquire, {integration}, {:?}, {:?})",
-            bit.rotation.to_radians(),
-            bit.threshold
-        ),
-        None => format!("capture_v1(q{index}_acquire, {integration})"),
-    };
+    let amplitude = get_readout_amplitude(record, qubit, bit)?;
+    let pulse = get_duration(record, qubit, PULSE_DURATION)?;
+    let delay = get_duration(record, qubit, ACQUISITION_DELAY)?;
+    let integration = get_duration(record, qubit, INTEGRATION_TIME)?;
+    let reset = get_duration(record, qubit, RESET_DURATION)?;
+    let frames = get_frames(record, index);
+    let capture = get_capture(index, &integration, bit);
     let _ = write!(
         text,
         "defcal reset ${index} {{ delay[{reset}] {frames}; }}\n\
@@ -221,12 +246,48 @@ pub(super) fn write_calibrations(
          delay[{delay}] q{index}_acquire;\n    \
          return {capture};\n}}\n"
     );
+    Ok(())
+}
+
+/// The amplitude of the readout pulse, within full scale.
+fn get_readout_amplitude(
+    record: &Record,
+    qubit: &str,
+    bit: Option<&BitReadout>,
+) -> Result<f64, Error> {
+    let amplitude = match bit {
+        Some(bit) => bit.amplitude,
+        None => get_number(record, qubit, PULSE_AMPLITUDE)?,
+    };
+    if !(-1.0..=1.0).contains(&amplitude) {
+        return Err(Error::invalid_input(format!(
+            "{qubit} {PULSE_AMPLITUDE} is {amplitude}, beyond full scale"
+        )));
+    }
+    Ok(amplitude)
+}
+
+/// The qubit's frames that `reset` waits in: the readout's and each driven transition's.
+fn get_frames(record: &Record, index: usize) -> String {
+    let mut frames = format!("q{index}_ro");
     for transition in &TRANSITIONS {
-        if get_value(record, transition.frequency).is_some() {
-            write_drive(text, index, qubit, record, transition)?;
+        if is_driven(record, transition) {
+            frames += &format!(", q{index}_{}", transition.frame);
         }
     }
-    Ok(())
+    frames
+}
+
+/// What `measure` captures: a bit where `bit` says how to tell one, and I and Q otherwise.
+fn get_capture(index: usize, integration: &str, bit: Option<&BitReadout>) -> String {
+    match bit {
+        Some(bit) => format!(
+            "capture_v2(q{index}_acquire, {integration}, {:?}, {:?})",
+            bit.rotation.to_radians(),
+            bit.threshold
+        ),
+        None => format!("capture_v1(q{index}_acquire, {integration})"),
+    }
 }
 
 /// The gates on one transition of the qubit: each that its record has the values of.
@@ -237,8 +298,8 @@ fn write_drive(
     record: &Record,
     transition: &Transition,
 ) -> Result<(), Error> {
-    let Transition { frame, suffix, .. } = transition;
-    let frame = format!("q{index}_{frame}");
+    let suffix = transition.suffix;
+    let frame = format!("q{index}_{}", transition.frame);
     let _ = writeln!(
         text,
         "defcal set_drive_frequency{suffix}(float frequency) ${index} {{ set_frequency({frame}, frequency); }}"
@@ -260,13 +321,7 @@ fn write_drive(
         drag.play("amplitude")
     );
     if get_value(record, transition.amplitude).is_some() {
-        let amplitude = get_number(record, qubit, transition.amplitude)?;
-        if !(amplitude > 0.0 && amplitude <= 1.0) {
-            return Err(Error::invalid_input(format!(
-                "{qubit} {} is {amplitude}: give one above 0 and at most full scale, 1",
-                transition.amplitude
-            )));
-        }
+        let amplitude = get_pi_amplitude(record, qubit, transition)?;
         write_turns(text, index, suffix, &drag, amplitude);
     }
     Ok(())
@@ -309,6 +364,7 @@ impl Drag {
     }
 }
 
+/// The DRAG pulse the record gives the transition, with no beta where it has no `motzoi`.
 fn get_drag(
     record: &Record,
     qubit: &str,
@@ -323,7 +379,7 @@ fn get_drag(
     };
     // tergite-tuner's motzoi is unitless; a DRAG pulse's beta is in seconds: motzoi times sigma.
     let beta = motzoi * sigma;
-    let sigma = sigma * 1e9;
+    let sigma = sigma * NANOSECONDS;
     Ok(Drag {
         frame,
         duration,
@@ -332,23 +388,27 @@ fn get_drag(
     })
 }
 
+/// The amplitude of the transition's pi pulse, above 0 and at most full scale.
+fn get_pi_amplitude(record: &Record, qubit: &str, transition: &Transition) -> Result<f64, Error> {
+    let amplitude = get_number(record, qubit, transition.amplitude)?;
+    if !(amplitude > 0.0 && amplitude <= 1.0) {
+        return Err(Error::invalid_input(format!(
+            "{qubit} {} is {amplitude}: give one above 0 and at most full scale, 1",
+            transition.amplitude
+        )));
+    }
+    Ok(amplitude)
+}
+
 /// The gates of a calibrated pi pulse of `amplitude`: pi and pi-half turns about x and y, and about any axis.
 fn write_turns(text: &mut String, index: usize, suffix: &str, drag: &Drag, amplitude: f64) {
-    let _ = writeln!(
-        text,
-        "defcal x{suffix} ${index} {{ {} }}",
-        drag.play(&format!("{amplitude:?}"))
-    );
-    let _ = writeln!(
-        text,
-        "defcal x90{suffix} ${index} {{ {} }}",
-        drag.play(&format!("{:?}", amplitude / 2.0))
-    );
     let (pi, half) = (format!("{amplitude:?}"), format!("{:?}", amplitude / 2.0));
     let scaled = format!("{amplitude:?} * theta / pi");
     let beta = format!("{:?}", drag.beta);
     let motzoi_beta = format!("motzoi * {:?}e-9", drag.sigma);
     let gates = [
+        ("x", "", drag.play(&pi)),
+        ("x90", "", drag.play(&half)),
         ("y", "", drag.play_turned(&pi, "pi / 2", &beta)),
         ("y90", "", drag.play_turned(&half, "pi / 2", &beta)),
         (

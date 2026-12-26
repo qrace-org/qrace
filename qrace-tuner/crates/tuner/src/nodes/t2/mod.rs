@@ -42,6 +42,7 @@ pub const NODE: Node = Node {
     stored: &[("time", "t2_time")],
 };
 
+/// The drive's frequency, five periods over the delays from the qubit's, and the delays.
 fn get_sweeps(
     qubit: &str,
     record: &Record,

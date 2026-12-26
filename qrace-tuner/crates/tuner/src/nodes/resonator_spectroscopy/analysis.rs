@@ -14,15 +14,16 @@
 //
 // Modified from tergite_tuner/lib/nodes/readout/resonator_spectroscopy/analysis.py of tergite-tuner.
 
+//! The fit of a resonator's dip, and whether to trust it.
+
 use num_complex::Complex64;
 
 use crate::fit::least_squares::Fitted;
 use crate::fit::models::resonator;
-use crate::fit::{Dataset, Fit, Values, dataset};
+use crate::fit::{Dataset, dataset};
+use crate::nodes::common::{get_complex_variable, get_fit_without_error};
 use crate::{Error, Fits};
 
-/// A qubit's variable in the dataset is `y` and the qubit's name, as tergite-tuner names it.
-const VARIABLE_PREFIX: &str = "y";
 /// The most the resonance's error may be, as a part of the linewidth.
 const MAX_FREQUENCY_ERROR: f64 = 0.1;
 /// The most the loaded quality factor's error may be, as a part of it.
@@ -32,15 +33,7 @@ const MIN_DEPTH: f64 = 3.0;
 
 /// `qubit`'s resonator in `dataset`: its variable `y<qubit>`, complex S21 over one axis of frequencies.
 pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
-    let name = format!("{VARIABLE_PREFIX}{qubit}");
-    let Some(variable) = dataset.variables.get(&name) else {
-        return Err(Error::invalid_input(format!(
-            "the dataset has no variable {name} for {qubit}"
-        )));
-    };
-    let Values::Complex(s21) = &variable.values else {
-        return Err(Error::invalid_input(format!("{name} is not complex S21")));
-    };
+    let (variable, s21) = get_complex_variable(dataset, qubit)?;
     analyse_s21(dataset::get_axis(dataset, variable)?, s21)
 }
 
@@ -57,21 +50,9 @@ pub fn analyse_s21(frequencies: &[f64], s21: &[Complex64]) -> Result<Fits, Error
     let frequency = get_dip_frequency(&fitted.parameters);
     check_fit(frequencies, s21, &fitted, frequency)?;
     let mut fits = fitted.parameters;
-    fits.insert(
-        "frequency".into(),
-        Fit {
-            value: frequency,
-            error: None,
-        },
-    );
+    fits.insert("frequency".into(), get_fit_without_error(frequency));
     let minimum = frequencies[resonator::get_minimum_index(s21)];
-    fits.insert(
-        "minimum".into(),
-        Fit {
-            value: minimum,
-            error: None,
-        },
-    );
+    fits.insert("minimum".into(), get_fit_without_error(minimum));
     Ok(fits)
 }
 
@@ -158,6 +139,7 @@ fn find_bound_reached(
         .find(|bound| (ql / bound - 1.0).abs() < 0.01))
 }
 
+/// The frequency at the bottom of the fitted dip, which its asymmetry, `theta`, moves from `fr`.
 fn get_dip_frequency(fits: &Fits) -> f64 {
     let [fr, ql, qe, theta] = ["fr", "Ql", "Qe", "theta"].map(|name| fits[name].value);
     if theta == 0.0 {

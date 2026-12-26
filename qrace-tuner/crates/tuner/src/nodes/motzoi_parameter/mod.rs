@@ -14,11 +14,11 @@
 //! opposite axes, x then -x and y then -y, repeated: they undo each other but for the phase errors that the
 //! qubit's second excited state gives a pulse whose coefficient is wrong, which add up.
 
-use super::common::{get_linspace, get_number_or, get_points};
+use super::common::{get_fit_without_error, get_linspace, get_number_or, get_points};
 use super::repetitions;
 use super::{Element, Node};
 use crate::config::DeviceConfig;
-use crate::fit::{Dataset, Fit};
+use crate::fit::Dataset;
 use crate::state::Record;
 use crate::{Error, Fits};
 
@@ -51,6 +51,7 @@ pub const NODE: Node = Node {
     stored: &[("motzoi", "rxy:motzoi")],
 };
 
+/// The repetitions and coefficients of the pi pulse.
 fn get_sweeps(
     qubit: &str,
     record: &Record,
@@ -90,12 +91,5 @@ pub(super) fn get_motzoi_sweeps(
 /// repetitions, is least.
 pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     let motzoi = repetitions::get_nearest_ground(dataset, qubit)?;
-    Ok([(
-        "motzoi".to_string(),
-        Fit {
-            value: motzoi,
-            error: None,
-        },
-    )]
-    .into())
+    Ok([("motzoi".to_string(), get_fit_without_error(motzoi))].into())
 }

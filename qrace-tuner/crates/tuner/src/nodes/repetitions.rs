@@ -15,7 +15,7 @@
 
 use num_complex::Complex64;
 
-use super::common::{get_numbers_or, get_variable, get_vertex};
+use super::common::{get_numbers_or, get_variable, get_vertex, is_rising};
 use crate::Error;
 use crate::fit::Dataset;
 use crate::state::Record;
@@ -33,16 +33,15 @@ const MAX_REPETITIONS: f64 = 50.0;
 pub fn get_repetitions(record: &Record, qubit: &str, default: &[f64]) -> Result<Vec<f64>, Error> {
     let repetitions = get_numbers_or(record, qubit, "x_repetitions", default)?;
     let is_whole = |count: &f64| count.fract() == 0.0 && (1.0..=MAX_REPETITIONS).contains(count);
-    if repetitions.len() < 2
-        || !repetitions.iter().all(is_whole)
-        || !repetitions.windows(2).all(|pair| pair[1] > pair[0])
-    {
+    if repetitions.len() < 2 || !repetitions.iter().all(is_whole) || !is_rising(&repetitions) {
         return Err(Error::invalid_input(format!(
             "{qubit} x_repetitions are {repetitions:?}: give at least 2, each a whole number from 1 to \
              {MAX_REPETITIONS}, rising"
         )));
     }
-    Ok([0.0].into_iter().chain(repetitions).collect())
+    let mut with_ground = vec![0.0];
+    with_ground.extend(repetitions);
+    Ok(with_ground)
 }
 
 /// The swept value at which the readouts after each number of repetitions are nearest the ground state,
@@ -62,24 +61,14 @@ pub fn get_nearest_ground(dataset: &Dataset, qubit: &str) -> Result<f64, Error> 
              others after it, over at least 3 points"
         )));
     }
-    let ground = values[..sweep.len()].iter().sum::<Complex64>() / sweep.len() as f64;
+    let ground_row = &values[..sweep.len()];
+    let ground = ground_row.iter().sum::<Complex64>() / sweep.len() as f64;
     let distances = get_distances(values, ground, sweep.len(), repetitions.len());
     let (index, least) = (distances.iter().copied().enumerate())
         .min_by(|(_, a), (_, b)| a.total_cmp(b))
         .unwrap_or((0, 0.0));
-    let greatest = distances.iter().copied().fold(0.0, f64::max);
-    // The ground state's readouts spread about their mean by the noise; the rows' distances add theirs.
-    let noise = (values[..sweep.len()].iter())
-        .map(|value| (value - ground).norm_sqr())
-        .sum::<f64>()
-        / sweep.len() as f64;
-    let noise = noise.sqrt() * (repetitions.len() - 1) as f64;
-    if greatest - least < MIN_SWING * noise || least > MAX_DISTANCE_RATIO * greatest {
-        return Err(Error::analysis_failed(format!(
-            "the readouts are {least:.3e} from the ground state at the nearest and {greatest:.3e} at \
-             the furthest: the sweep does not bring them back to it"
-        )));
-    }
+    let noise = get_noise(ground_row, ground, repetitions.len());
+    check_returns(&distances, least, noise)?;
     if index == 0 || index == sweep.len() - 1 {
         return Err(Error::analysis_failed(format!(
             "the readouts are nearest the ground state at the sweep's end, {}: the value may be beyond \
@@ -102,4 +91,30 @@ fn get_distances(values: &[Complex64], ground: Complex64, points: usize, rows: u
                 .sum()
         })
         .collect()
+}
+
+/// The noise of a sum of distances: the ground state's readouts spread about their mean by the noise, and
+/// each of the `rows` after theirs adds its own.
+fn get_noise(ground_row: &[Complex64], ground: Complex64, rows: usize) -> f64 {
+    let spread = (ground_row.iter())
+        .map(|value| (value - ground).norm_sqr())
+        .sum::<f64>()
+        / ground_row.len() as f64;
+    spread.sqrt() * (rows - 1) as f64
+}
+
+/// That the sweep brings the readouts back to the ground state: their distances differ by more than the
+/// noise, and the least is well below the greatest.
+fn check_returns(distances: &[f64], least: f64, noise: f64) -> Result<(), Error> {
+    let mut greatest: f64 = 0.0;
+    for distance in distances {
+        greatest = greatest.max(*distance);
+    }
+    if greatest - least < MIN_SWING * noise || least > MAX_DISTANCE_RATIO * greatest {
+        return Err(Error::analysis_failed(format!(
+            "the readouts are {least:.3e} from the ground state at the nearest and {greatest:.3e} at \
+             the furthest: the sweep does not bring them back to it"
+        )));
+    }
+    Ok(())
 }

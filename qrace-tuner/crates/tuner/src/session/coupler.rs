@@ -21,14 +21,29 @@ use crate::nodes::{Node, Search, Strategy};
 use crate::state::{Record, get_value};
 
 use super::datasets::{DatasetElement, get_coupler_dataset};
+use super::node::analyse_elements;
 use super::stop::lock;
-use super::{NodeRun, Session};
+use super::{NodeRun, SIDES, Session};
 
 /// A coupler node's settings of its search's stride and strategy.
 pub(super) const STRIDE: &str = "coarse_stride";
 const STRATEGY: &str = "search";
 
+/// A coupler of a node's run.
+pub(super) struct Plan {
+    pub(super) coupler: String,
+    /// Its control and its target qubit.
+    pub(super) roles: [String; 2],
+    pub(super) currents: Vec<f64>,
+    pub(super) dac: SpiDac,
+    pub(super) record: Record,
+    pub(super) stride: usize,
+    pub(super) strategy: Strategy,
+}
+
 impl Session {
+    /// Runs a coupler node that measures: its couplers in rounds, and the analysis of each. Also gives the
+    /// device file of the first run.
     pub(super) fn run_couplers(
         &mut self,
         node: &'static Node,
@@ -36,27 +51,18 @@ impl Session {
         get_currents: fn(&str, &Record) -> Result<Vec<f64>, Error>,
         search: Option<Search>,
     ) -> Result<(NodeRun, String), Error> {
-        let mut plans = Vec::new();
-        for coupler in couplers {
-            plans.push(self.get_plan(node, coupler, get_currents, search)?);
-        }
+        let plans = self.get_plans(node, couplers, get_currents, search)?;
         let rounds = self.get_rounds(node, &plans)?;
         for round in &rounds {
             check_round(&plans, round)?;
         }
-        let mut parts = Vec::new();
-        let mut device_file = None;
-        for round in &rounds {
-            let plans: Vec<&Plan> = round.iter().map(|index| &plans[*index]).collect();
-            let (round_parts, round_file) = self.measure_and_put_back(node, &plans, search)?;
-            parts.extend(round_parts);
-            device_file.get_or_insert(round_file);
-        }
+        let (parts, device_file) = self.measure_rounds(node, &plans, &rounds, search)?;
         let run = analyse_couplers(node, couplers, parts);
-        let device_file = device_file.expect("a node has a coupler, so a round");
         Ok((run, device_file))
     }
 
+    /// Runs a coupler node that measures nothing: the analysis of what the state has of each coupler. There is
+    /// no device file.
     pub(super) fn fit_couplers(
         &mut self,
         node: &'static Node,
@@ -68,6 +74,21 @@ impl Session {
         }
         let run = analyse_couplers(node, couplers, parts);
         Ok((run, String::new()))
+    }
+
+    /// What each coupler's run takes.
+    fn get_plans(
+        &self,
+        node: &Node,
+        couplers: &[String],
+        get_currents: fn(&str, &Record) -> Result<Vec<f64>, Error>,
+        search: Option<Search>,
+    ) -> Result<Vec<Plan>, Error> {
+        let mut plans = Vec::new();
+        for coupler in couplers {
+            plans.push(self.get_plan(node, coupler, get_currents, search)?);
+        }
+        Ok(plans)
     }
 
     /// What a coupler's run takes, from its record and the node's configuration.
@@ -104,13 +125,13 @@ impl Session {
     /// The couplers, as places in `plans`, in groups to measure together: couplers measured together share no
     /// qubit, and none of their qubits are to be measured apart.
     fn get_rounds(&self, node: &Node, plans: &[Plan]) -> Result<Vec<Vec<usize>>, Error> {
-        let apart = self.get_apart(node)?;
+        let limits = self.get_apart(node)?;
         let mut rounds: Vec<Vec<usize>> = Vec::new();
         for (index, plan) in plans.iter().enumerate() {
             let mut free = None;
             for round in rounds.iter_mut() {
-                let is_shared =
-                    (round.iter()).any(|other| self.are_coupled_apart(plan, &plans[*other], apart));
+                let is_shared = (round.iter())
+                    .any(|other| self.are_coupled_apart(plan, &plans[*other], limits));
                 if !is_shared {
                     free = Some(round);
                     break;
@@ -126,11 +147,32 @@ impl Session {
 
     /// Whether two couplers cannot be measured together: a qubit of one is, or is to be measured apart from,
     /// a qubit of the other.
-    fn are_coupled_apart(&self, plan: &Plan, other: &Plan, apart: (f64, f64)) -> bool {
+    fn are_coupled_apart(&self, plan: &Plan, other: &Plan, limits: (f64, f64)) -> bool {
         other.roles.iter().any(|qubit| {
             plan.roles.contains(qubit)
-                || (plan.roles.iter()).any(|own| self.are_apart(own, qubit, apart))
+                || (plan.roles.iter()).any(|own| self.are_apart(own, qubit, limits))
         })
+    }
+
+    /// Measures each round, and gives the couplers' parts of the dataset and the first run's device file.
+    fn measure_rounds(
+        &mut self,
+        node: &'static Node,
+        plans: &[Plan],
+        rounds: &[Vec<usize>],
+        search: Option<Search>,
+    ) -> Result<(Vec<DatasetElement>, String), Error> {
+        let mut parts = Vec::new();
+        let mut device_file = None;
+        for round in rounds {
+            let round_plans: Vec<&Plan> = round.iter().map(|index| &plans[*index]).collect();
+            let (round_parts, round_file) =
+                self.measure_and_put_back(node, &round_plans, search)?;
+            parts.extend(round_parts);
+            device_file.get_or_insert(round_file);
+        }
+        let device_file = device_file.expect("a node has a coupler, so a round");
+        Ok((parts, device_file))
     }
 
     /// Measures a round, then puts each coupler's current back to what it was, however the round ended.
@@ -140,18 +182,9 @@ impl Session {
         plans: &[&Plan],
         search: Option<Search>,
     ) -> Result<(Vec<DatasetElement>, String), Error> {
-        let mut previous = Vec::new();
-        for plan in plans {
-            let current = self
-                .get_rack()?
-                .get_current(plan.dac.module, plan.dac.dac)?;
-            previous.push(current);
-        }
+        let previous = self.read_currents(plans)?;
         let measured = self.measure_round(node, plans, search);
-        // A stop does not interrupt the currents being put back.
-        lock(&self.tuning).is_putting_back = true;
-        let put_back = self.set_currents(plans, &previous);
-        lock(&self.tuning).is_putting_back = false;
+        let put_back = self.put_currents_back(plans, &previous);
         match (measured, put_back) {
             (Ok(measured), Ok(())) => Ok(measured),
             (Ok(_), Err(error)) => Err(error),
@@ -164,6 +197,26 @@ impl Session {
                 ),
             )),
         }
+    }
+
+    /// The current each plan's DAC is at.
+    fn read_currents(&mut self, plans: &[&Plan]) -> Result<Vec<f64>, Error> {
+        let mut currents = Vec::new();
+        for plan in plans {
+            let current = self
+                .get_rack()?
+                .get_current(plan.dac.module, plan.dac.dac)?;
+            currents.push(current);
+        }
+        Ok(currents)
+    }
+
+    /// Sets the DACs back to `currents`; a stop does not interrupt it.
+    fn put_currents_back(&mut self, plans: &[&Plan], currents: &[f64]) -> Result<(), Error> {
+        lock(&self.tuning).is_putting_back = true;
+        let put_back = self.set_currents(plans, currents);
+        lock(&self.tuning).is_putting_back = false;
+        put_back
     }
 
     /// Sets each plan's DAC to its current of `currents`, stopping at the first that fails.
@@ -182,20 +235,13 @@ impl Session {
         let roles = self.get_roles(coupler)?;
         let records = self.get_node_records(node, &roles)?;
         let mut parts = Vec::new();
-        for ((qubit, qubit_record), role) in records.into_iter().zip(["control", "target"]) {
-            for field in node.needs {
-                if get_value(&qubit_record, field).is_none() {
-                    return Err(Error::invalid_input(format!(
-                        "{qubit} has no {field}, which {} needs",
-                        node.name
-                    )));
-                }
-            }
+        for ((qubit, qubit_record), side) in records.into_iter().zip(SIDES) {
+            check_needs(node, &qubit, &qubit_record)?;
             parts.push(DatasetElement::of_coupler_qubit(
                 coupler,
                 &record,
                 &qubit,
-                role,
+                side,
                 qubit_record,
                 vec![Vec::new()],
                 Vec::new(),
@@ -203,18 +249,6 @@ impl Session {
         }
         Ok(parts)
     }
-}
-
-/// A coupler of a node's run: its qubits, control and target, its currents, its DAC, its record, and its
-/// search's stride.
-pub(super) struct Plan {
-    pub(super) coupler: String,
-    pub(super) roles: [String; 2],
-    pub(super) currents: Vec<f64>,
-    pub(super) dac: SpiDac,
-    pub(super) record: Record,
-    pub(super) stride: usize,
-    pub(super) strategy: Strategy,
 }
 
 /// The coupler's `search`, or the node's.
@@ -231,7 +265,7 @@ pub(super) fn get_strategy(
             return Ok(strategy);
         }
     }
-    let names: Vec<&str> = Strategy::NAMES.iter().map(|(name, _)| *name).collect();
+    let names = Strategy::NAMES.map(|entry| entry.0);
     Err(Error::invalid_input(format!(
         "{coupler} search is {value}: give one of {}",
         names.join(", ")
@@ -254,21 +288,21 @@ fn check_currents(coupler: &str, currents: &[f64], dac: SpiDac) -> Result<(), Er
 /// That the couplers of a round search alike and sweep as many currents, as their programs are run together.
 fn check_round(plans: &[Plan], round: &[usize]) -> Result<(), Error> {
     let first = &plans[round[0]];
-    let others = || round.iter().map(|index| &plans[*index]);
-    if let Some(other) = others().find(|other| other.strategy != first.strategy) {
+    let others: Vec<&Plan> = round.iter().map(|index| &plans[*index]).collect();
+    if let Some(other) = others.iter().find(|other| other.strategy != first.strategy) {
         return Err(Error::invalid_input(format!(
             "{} and {} are measured together and search differently: give each the same search",
             first.coupler, other.coupler
         )));
     }
-    if let Some(other) = others().find(|other| other.stride != first.stride) {
+    if let Some(other) = others.iter().find(|other| other.stride != first.stride) {
         return Err(Error::invalid_input(format!(
             "{} and {} are measured together with a coarse_stride of {} and {}: give each the same",
             first.coupler, other.coupler, first.stride, other.stride
         )));
     }
     let count = first.currents.len();
-    if let Some(other) = others().find(|other| other.currents.len() != count) {
+    if let Some(other) = others.iter().find(|other| other.currents.len() != count) {
         return Err(Error::invalid_input(format!(
             "{} and {} are measured together and sweep {} and {} currents: give each as many",
             first.coupler,
@@ -286,8 +320,18 @@ fn analyse_couplers(node: &Node, couplers: &[String], parts: Vec<DatasetElement>
     dataset
         .attributes
         .insert("couplers".into(), json!(couplers));
-    let fits = (couplers.iter())
-        .map(|coupler| (coupler.clone(), node.analyse_dataset(&dataset, coupler)))
-        .collect();
-    NodeRun { dataset, fits }
+    analyse_elements(node, couplers, dataset)
+}
+
+/// That the qubit's record has every value the node needs.
+fn check_needs(node: &Node, qubit: &str, record: &Record) -> Result<(), Error> {
+    for field in node.needs {
+        if get_value(record, field).is_none() {
+            return Err(Error::invalid_input(format!(
+                "{qubit} has no {field}, which {} needs",
+                node.name
+            )));
+        }
+    }
+    Ok(())
 }

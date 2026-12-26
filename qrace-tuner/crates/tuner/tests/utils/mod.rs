@@ -27,7 +27,9 @@ mod snapshot;
 #[allow(unused_imports)] // not every test checks a snapshot
 pub use snapshot::check_snapshot;
 
+/// The name of the test chips' cluster.
 pub const CLUSTER: &str = "cluster0";
+/// How long a test's session waits for the twin.
 pub const TIMEOUT: Duration = Duration::from_secs(120);
 
 /// A chip of `tests/chips/`, behind its twin.
@@ -36,6 +38,7 @@ pub struct TestChip {
     pub twin: Emulators,
 }
 
+/// A chip of `tests/chips/`, as its files describe it.
 pub fn start_chip(name: &str) -> TestChip {
     start_chip_with(name, |chip| chip)
 }
@@ -67,6 +70,7 @@ pub fn start_chip_with(name: &str, edit: impl FnOnce(String) -> String) -> TestC
 }
 
 impl TestChip {
+    /// The text of a file of the chip's folder.
     pub fn read(&self, file: &str) -> String {
         fs::read_to_string(self.folder.join(file)).unwrap()
     }
@@ -98,18 +102,7 @@ impl TestChip {
     /// twin's dip pulled towards its bare frequency by the amplitude at the chip, after the feedline's gain.
     pub fn get_dip(&self, qubit: &str, level: usize, amplitude: f64) -> f64 {
         let value = |name: &str| self.get_true_value(&format!("resonators.{qubit}.{name}"));
-        let wiring: toml::Value = toml::from_str(&self.read("wiring.toml")).unwrap();
-        let feedline = (wiring["feedlines"].as_array().unwrap().iter())
-            .find(|line| {
-                (line["transmons"].as_array().unwrap().iter())
-                    .any(|name| name.as_str() == Some(qubit))
-            })
-            .unwrap();
-        let gain = match feedline["source"].get("gain") {
-            Some(toml::Value::Integer(gain)) => *gain as f64,
-            Some(gain) => gain.as_float().unwrap(),
-            None => 0.0,
-        };
+        let gain = self.get_feedline_gain(qubit);
         let at_chip = amplitude * 10f64.powf(gain / 20.0);
         let pull = 1.0 / (1.0 + (at_chip / value("critical_amplitude")).powi(2));
         let bare = value("bare_frequency");
@@ -120,9 +113,27 @@ impl TestChip {
     /// A value of the chip's true parameters, such as `resonators.q06.frequency`.
     pub fn get_true_value(&self, path: &str) -> f64 {
         let chip: toml::Value = toml::from_str(&self.read("chip.toml")).unwrap();
-        path.split('.')
-            .fold(&chip, |value, segment| &value[segment])
-            .as_float()
-            .unwrap()
+        let mut value = &chip;
+        for segment in path.split('.') {
+            value = &value[segment];
+        }
+        value.as_float().unwrap()
+    }
+
+    /// The gain, in dB, of the source of the feedline that reads the qubit out: 0 if it says none.
+    fn get_feedline_gain(&self, qubit: &str) -> f64 {
+        let wiring: toml::Value = toml::from_str(&self.read("wiring.toml")).unwrap();
+        for line in wiring["feedlines"].as_array().unwrap() {
+            let transmons = line["transmons"].as_array().unwrap();
+            if !transmons.iter().any(|name| name.as_str() == Some(qubit)) {
+                continue;
+            }
+            return match line["source"].get("gain") {
+                Some(toml::Value::Integer(gain)) => *gain as f64,
+                Some(gain) => gain.as_float().unwrap(),
+                None => 0.0,
+            };
+        }
+        panic!("no feedline reads {qubit}")
     }
 }

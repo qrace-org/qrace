@@ -16,11 +16,18 @@ use serde_json::{Value, json};
 
 use crate::Error;
 use crate::config::SessionConfig;
-use crate::nodes::Node;
+use crate::nodes::{GetInputs, Node};
 use crate::state::{Record, get_value, set_value};
 
 /// A qubit's points of each sweep of a node.
 pub(super) type Sweeps = (String, Vec<Vec<f64>>);
+
+/// A run's inputs as the node gives them, element by element.
+struct ElementInputs {
+    names: Vec<&'static str>,
+    /// For each name, the array of each element.
+    arrays: Vec<Vec<Vec<f64>>>,
+}
 
 /// Each qubit's points of each sweep, all as many.
 pub(super) fn get_sweeps(
@@ -62,11 +69,12 @@ pub(super) fn get_run_records(
     sweeps: &[Sweeps],
     outer: &[usize],
 ) -> Vec<(String, Record)> {
-    (records.iter().zip(sweeps))
-        .map(|((qubit, record), (_, points))| {
-            (qubit.clone(), get_run_record(node, record, points, outer))
-        })
-        .collect()
+    let mut run_records = Vec::new();
+    for (place, (qubit, record)) in records.iter().enumerate() {
+        let points = &sweeps[place].1;
+        run_records.push((qubit.clone(), get_run_record(node, record, points, outer)));
+    }
+    run_records
 }
 
 /// The sweeps of one run: each outer sweep cut to its point at `outer`, the inner ones whole.
@@ -99,45 +107,30 @@ pub(super) fn get_inputs(
     let Some(get) = node.get_inputs else {
         return Ok(Vec::new());
     };
-    let mut names: Vec<&'static str> = Vec::new();
-    let mut arrays: Vec<Vec<Vec<f64>>> = Vec::new();
-    for (element, ((qubit, record), (_, points))) in records.iter().zip(sweeps).enumerate() {
-        let inputs = get(qubit, record, points)?;
-        let these: Vec<&str> = inputs.iter().map(|(name, _)| *name).collect();
-        if element == 0 {
-            names = these.clone();
-            arrays = vec![Vec::new(); names.len()];
+    let inputs = gather_inputs(get, records, sweeps)?;
+    check_input_names(node, &inputs.names)?;
+    Ok(pad_inputs(inputs))
+}
+
+/// Where a run is in the node's outer sweeps, for its errors: each outer sweep's value of each qubit.
+pub(super) fn get_run_name(node: &Node, sweeps: &[Sweeps]) -> String {
+    let mut parts = Vec::new();
+    for (index, name) in node.sweeps[..node.outer_sweeps].iter().enumerate() {
+        let mut values = Vec::new();
+        for (qubit, points) in sweeps {
+            values.push(format!("{qubit} {}", points[index][0]));
         }
-        if these != names {
-            return Err(Error::invalid_input(format!(
-                "{qubit}'s inputs are {these:?}, where the first element's are {names:?}"
-            )));
-        }
-        for (array, (_, values)) in arrays.iter_mut().zip(inputs) {
-            array.push(values);
-        }
+        parts.push(format!("{name} {}", values.join(", ")));
     }
-    check_input_names(node, &names)?;
-    Ok(pad_inputs(names, arrays))
+    parts.join("; ")
 }
 
 /// That each sweep of each qubit has a point, and the qubits sweep as many as each other.
 fn check_points(node: &Node, sweeps: &[Sweeps]) -> Result<(), Error> {
     let mut counts: Vec<Vec<usize>> = Vec::new();
-    for (_, points) in sweeps {
+    for (qubit, points) in sweeps {
+        check_no_empty_sweep(node, qubit, points)?;
         counts.push(points.iter().map(Vec::len).collect());
-    }
-    let empty_of = (sweeps.iter()).find(|(_, points)| points.iter().any(Vec::is_empty));
-    if let Some((qubit, points)) = empty_of {
-        let mut empty = Vec::new();
-        for (name, points) in node.sweeps.iter().zip(points) {
-            if points.is_empty() {
-                empty.push(*name);
-            }
-        }
-        return Err(Error::invalid_input(format!(
-            "it sweeps no points of {empty:?} for {qubit}: each sweep needs at least one"
-        )));
     }
     if counts.windows(2).any(|pair| pair[0] != pair[1]) || counts[0].len() != node.sweeps.len() {
         return Err(Error::invalid_input(format!(
@@ -145,6 +138,22 @@ fn check_points(node: &Node, sweeps: &[Sweeps]) -> Result<(), Error> {
         )));
     }
     Ok(())
+}
+
+/// That each of the qubit's sweeps has a point.
+fn check_no_empty_sweep(node: &Node, qubit: &str, points: &[Vec<f64>]) -> Result<(), Error> {
+    if !points.iter().any(Vec::is_empty) {
+        return Ok(());
+    }
+    let mut empty = Vec::new();
+    for (name, points) in node.sweeps.iter().zip(points) {
+        if points.is_empty() {
+            empty.push(*name);
+        }
+    }
+    Err(Error::invalid_input(format!(
+        "it sweeps no points of {empty:?} for {qubit}: each sweep needs at least one"
+    )))
 }
 
 /// One qubit's record for the run at `outer`: the fields the node reads from others copied, then its outer
@@ -167,6 +176,33 @@ fn get_run_record(node: &Node, record: &Record, points: &[Vec<f64>], outer: &[us
     record
 }
 
+/// The node's inputs of each element, in the elements' order, each element's under the same names.
+fn gather_inputs(
+    get: GetInputs,
+    records: &[(String, Record)],
+    sweeps: &[Sweeps],
+) -> Result<ElementInputs, Error> {
+    let mut names: Vec<&'static str> = Vec::new();
+    let mut arrays: Vec<Vec<Vec<f64>>> = Vec::new();
+    for (element, (qubit, record)) in records.iter().enumerate() {
+        let inputs = get(qubit, record, &sweeps[element].1)?;
+        let element_names: Vec<&str> = inputs.iter().map(|(name, _)| *name).collect();
+        if element == 0 {
+            names = element_names.clone();
+            arrays = vec![Vec::new(); names.len()];
+        }
+        if element_names != names {
+            return Err(Error::invalid_input(format!(
+                "{qubit}'s inputs are {element_names:?}, where the first element's are {names:?}"
+            )));
+        }
+        for (array, (_, values)) in arrays.iter_mut().zip(inputs) {
+            array.push(values);
+        }
+    }
+    Ok(ElementInputs { names, arrays })
+}
+
 /// That each input's name is one a program can take.
 fn check_input_names(node: &Node, names: &[&str]) -> Result<(), Error> {
     for (index, name) in names.iter().enumerate() {
@@ -186,7 +222,8 @@ fn check_input_names(node: &Node, names: &[&str]) -> Result<(), Error> {
 }
 
 /// Each input's array over the elements, and its length as `<name>_points`.
-fn pad_inputs(names: Vec<&str>, arrays: Vec<Vec<Vec<f64>>>) -> Vec<(String, Value)> {
+fn pad_inputs(element_inputs: ElementInputs) -> Vec<(String, Value)> {
+    let ElementInputs { names, arrays } = element_inputs;
     let mut inputs = Vec::new();
     for (name, mut array) in names.into_iter().zip(arrays) {
         // An array of OpenQASM has at least one element in each dimension.
@@ -208,16 +245,4 @@ fn is_identifier(name: &str) -> bool {
     };
     (first.is_ascii_alphabetic() || first == '_')
         && characters.all(|character| character.is_ascii_alphanumeric() || character == '_')
-}
-
-/// Where a run is in the node's outer sweeps, for its errors: each outer sweep's value of each qubit.
-pub(super) fn get_run_name(node: &Node, sweeps: &[Sweeps]) -> String {
-    let mut parts = Vec::new();
-    for (index, name) in node.sweeps[..node.outer_sweeps].iter().enumerate() {
-        let values: Vec<String> = (sweeps.iter())
-            .map(|(qubit, points)| format!("{qubit} {}", points[index][0]))
-            .collect();
-        parts.push(format!("{name} {}", values.join(", ")));
-    }
-    parts.join("; ")
 }

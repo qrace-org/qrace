@@ -16,6 +16,7 @@ use super::super::common::{get_linspace, get_points};
 use super::leads::get_shares;
 use super::{DURATION_STEP, get_amplitudes, get_durations};
 use crate::Error;
+use crate::fit::Dataset;
 use crate::fit::models::oscillation;
 use crate::state::Record;
 
@@ -25,12 +26,9 @@ pub(super) const RAMSEY_SHOTS: u32 = 512;
 /// fringe's 0.5, which readout error and decay shrink.
 const MIN_FRINGE: f64 = 0.1;
 
-/// Ramsey phases from 0 to `last` degrees, `phase_points` of them or `default`.
-pub(super) fn get_phases(
-    qubit: &str,
-    record: &Record,
-    [first, last, default]: [f64; 3],
-) -> Result<Vec<f64>, Error> {
+/// Ramsey phases over `range`: from its first to its second, in degrees, `phase_points` of them or its third.
+pub(super) fn get_phases(qubit: &str, record: &Record, range: [f64; 3]) -> Result<Vec<f64>, Error> {
+    let [first, last, default] = range;
     let points = get_points(record, qubit, "coupler:phase_points", 4.0, default)?;
     Ok(get_linspace(first, last, points))
 }
@@ -79,14 +77,12 @@ pub(super) fn get_fringe_phase(phases: &[f64], ones: &[f64]) -> Result<f64, Erro
     Ok(-phase.to_degrees())
 }
 
-/// The share of 1 of the qubit at each point.
+/// The qubit's sweeps, and its share of 1 at each of their points.
 pub(super) fn get_ones(
-    dataset: &crate::fit::Dataset,
+    dataset: &Dataset,
     element: &str,
 ) -> Result<(Vec<Vec<f64>>, Vec<f64>), Error> {
     let (sweeps, shares) = get_shares(dataset, element)?;
-    Ok((
-        sweeps.iter().map(|axis| axis.to_vec()).collect(),
-        shares.iter().map(|share| share[1]).collect(),
-    ))
+    let ones = shares.iter().map(|share| share[1]).collect();
+    Ok((sweeps, ones))
 }

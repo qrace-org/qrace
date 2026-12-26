@@ -9,15 +9,18 @@
 // Any modifications or derivative works of this code must retain this
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
+
 //! `ramsey_correction`: Ramsey fringes at drive frequencies around the qubit's, whose frequency vanishes at
 //! the qubit's.
 
-use super::common::{get_numbers_or, get_projection, get_variable};
+use num_complex::Complex64;
+
+use super::common::{get_numbers_or, get_projection, get_steps, get_variable, is_rising};
 use super::{Element, Node};
 use crate::config::DeviceConfig;
-use crate::fit::Dataset;
 use crate::fit::least_squares::{self, Fitted, Parameter};
 use crate::fit::models::oscillation;
+use crate::fit::{Dataset, Fit};
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
 
@@ -58,9 +61,7 @@ fn get_sweeps(
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
-    let delays: Vec<f64> = (0..DELAYS)
-        .map(|index| FIRST_DELAY + DELAY_STEP * index as f64)
-        .collect();
+    let delays = get_steps(FIRST_DELAY, DELAY_STEP, DELAYS);
     get_ramsey_sweeps(qubit, record, "clock_freqs:f01", &delays)
 }
 
@@ -75,28 +76,29 @@ pub(super) fn get_ramsey_sweeps(
     let frequency = get_number(record, qubit, frequency)?;
     let detunings = get_numbers_or(record, qubit, "detunings", &DEFAULT_DETUNINGS)?;
     let delays = get_numbers_or(record, qubit, "delays", default_delays)?;
-    if detunings.len() < MIN_FITTED || !detunings.windows(2).all(|pair| pair[1] > pair[0]) {
+    check_ramsey_sweeps(qubit, &detunings, &delays)?;
+    let frequencies = detunings
+        .iter()
+        .map(|detuning| frequency + detuning)
+        .collect();
+    Ok(vec![frequencies, delays])
+}
+
+/// That there are detunings and delays enough to fit, each rising, and no delay is below 0.
+fn check_ramsey_sweeps(qubit: &str, detunings: &[f64], delays: &[f64]) -> Result<(), Error> {
+    if detunings.len() < MIN_FITTED || !is_rising(detunings) {
         return Err(Error::invalid_input(format!(
             "{qubit} detunings are {detunings:?}: give at least {MIN_FITTED}, each above the one before"
         )));
     }
-    if delays.len() < 2 * oscillation::DECAYING_COSINE.len()
-        || !delays.windows(2).all(|pair| pair[1] > pair[0])
-        || delays[0] < 0.0
-    {
+    let fewest_delays = 2 * oscillation::DECAYING_COSINE.len();
+    if delays.len() < fewest_delays || !is_rising(delays) || delays[0] < 0.0 {
         return Err(Error::invalid_input(format!(
-            "{qubit} delays are {} values: give at least {}, from 0, each above the one before",
-            delays.len(),
-            2 * oscillation::DECAYING_COSINE.len()
+            "{qubit} delays are {} values: give at least {fewest_delays}, from 0, each above the one before",
+            delays.len()
         )));
     }
-    Ok(vec![
-        detunings
-            .iter()
-            .map(|detuning| frequency + detuning)
-            .collect(),
-        delays,
-    ])
+    Ok(())
 }
 
 /// `frequency`: where the fringes' frequency, fitted at each drive frequency, goes to 0. It is the distance
@@ -118,8 +120,8 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
 pub(super) fn get_frequency(
     frequencies: &[f64],
     delays: &[f64],
-    values: &[num_complex::Complex64],
-) -> Result<crate::fit::Fit, Error> {
+    values: &[Complex64],
+) -> Result<Fit, Error> {
     let fringes = get_fringes(frequencies, delays, values);
     if fringes.len() < MIN_FITTED {
         return Err(Error::analysis_failed(format!(
@@ -129,13 +131,15 @@ pub(super) fn get_frequency(
     }
     let first = frequencies[0];
     let last = frequencies[frequencies.len() - 1];
-    let start = find_start(&fringes, first, last).ok_or_else(|| {
-        Error::analysis_failed("the fringes put the qubit outside the drive frequencies")
-    })?;
+    let Some(start) = find_start(&fringes, first, last) else {
+        return Err(Error::analysis_failed(
+            "the fringes put the qubit outside the drive frequencies",
+        ));
+    };
     let parameters = [Parameter::bounded("frequency", start, first, last)];
     let fitted = least_squares::fit(&parameters, |values| {
         (fringes.iter())
-            .map(|(drive, fringe, error)| ((drive - values[0]).abs() - fringe) / error)
+            .map(|fringe| ((fringe.drive - values[0]).abs() - fringe.frequency) / fringe.error)
             .collect()
     })?;
     let fit = fitted.parameters["frequency"];
@@ -143,19 +147,24 @@ pub(super) fn get_frequency(
     Ok(fit)
 }
 
-/// A drive frequency, its fringes' frequency and that frequency's error.
-type Fringe = (f64, f64, f64);
+/// The fringes at one drive frequency.
+struct Fringe {
+    drive: f64,
+    /// The fringes' own frequency, and its error.
+    frequency: f64,
+    error: f64,
+}
 
 /// The fringes of each drive frequency that could be fitted.
-fn get_fringes(
-    frequencies: &[f64],
-    delays: &[f64],
-    values: &[num_complex::Complex64],
-) -> Vec<Fringe> {
+fn get_fringes(frequencies: &[f64], delays: &[f64], values: &[Complex64]) -> Vec<Fringe> {
     let mut fringes = Vec::new();
-    for (&frequency, row) in frequencies.iter().zip(values.chunks(delays.len())) {
-        if let Some((value, error)) = get_fringe_frequency(delays, &get_projection(row)) {
-            fringes.push((frequency, value, error));
+    for (&drive, row) in frequencies.iter().zip(values.chunks(delays.len())) {
+        if let Some((frequency, error)) = get_fringe_frequency(delays, &get_projection(row)) {
+            fringes.push(Fringe {
+                drive,
+                frequency,
+                error,
+            });
         }
     }
     fringes
@@ -164,22 +173,27 @@ fn get_fringes(
 /// Each drive frequency, less and more its fringes' frequency, is where the qubit may be: the one of these the
 /// V fits best, of those within the drive frequencies, to start the fit at.
 fn find_start(fringes: &[Fringe], first: f64, last: f64) -> Option<f64> {
-    let get_chi = |qubit: f64| -> f64 {
-        (fringes.iter())
-            .map(|(drive, fringe, error)| (((drive - qubit).abs() - fringe) / error).powi(2))
-            .sum()
-    };
     let mut candidates = Vec::new();
-    for (drive, fringe, _) in fringes {
-        candidates.extend([drive - fringe, drive + fringe]);
+    for fringe in fringes {
+        candidates.extend([
+            fringe.drive - fringe.frequency,
+            fringe.drive + fringe.frequency,
+        ]);
     }
     (candidates.into_iter())
         .filter(|candidate| (first..=last).contains(candidate))
-        .min_by(|a, b| get_chi(*a).total_cmp(&get_chi(*b)))
+        .min_by(|a, b| get_chi_square(fringes, *a).total_cmp(&get_chi_square(fringes, *b)))
+}
+
+/// How badly a V with its point at `qubit` fits the fringes.
+fn get_chi_square(fringes: &[Fringe], qubit: f64) -> f64 {
+    (fringes.iter())
+        .map(|fringe| (((fringe.drive - qubit).abs() - fringe.frequency) / fringe.error).powi(2))
+        .sum()
 }
 
 /// That the fit knows the qubit's frequency to a tenth of the smallest step between drive frequencies.
-fn check_frequency(fit: crate::fit::Fit, frequencies: &[f64]) -> Result<(), Error> {
+fn check_frequency(fit: Fit, frequencies: &[f64]) -> Result<(), Error> {
     let first = frequencies[0];
     let last = frequencies[frequencies.len() - 1];
     let mut step = f64::INFINITY;
@@ -187,10 +201,8 @@ fn check_frequency(fit: crate::fit::Fit, frequencies: &[f64]) -> Result<(), Erro
         step = step.min(pair[1] - pair[0]);
     }
     // A fit pinned at a bound is not where the V fits best, and its error, through the bound, is no error.
-    if [first, last]
-        .iter()
-        .any(|bound| (fit.value - bound).abs() < MAX_ERROR * step)
-    {
+    let margin = MAX_ERROR * step;
+    if (fit.value - first).abs() < margin || (fit.value - last).abs() < margin {
         return Err(Error::analysis_failed(format!(
             "the fringes put the qubit at {:.0} Hz, the end of the drive frequencies: its fit does not know it",
             fit.value

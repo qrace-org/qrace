@@ -12,13 +12,14 @@
 
 //! `cz_local_phases`: the turn of each qubit's phase by the CZ, which the CZ undoes.
 
+use super::super::common::get_fit_without_error;
 use super::super::coupler_spectroscopy::get_roles;
 use super::super::randomized_benchmarking::SECTORS;
 use super::super::{Element, Node};
 use super::ramsey::{RAMSEY_SHOTS, get_fringe_phase, get_ones, get_phases, get_pulse_inputs};
 use super::{NEEDS, READS_FROM, get_coupler_number, get_parking_current};
 use crate::config::DeviceConfig;
-use crate::fit::Fit;
+use crate::fit::Dataset;
 use crate::state::Record;
 use crate::{Error, Fits};
 
@@ -51,31 +52,24 @@ pub const CZ_LOCAL_PHASES: Node = Node {
     ],
 };
 
-pub fn analyse_local_phases(dataset: &crate::fit::Dataset, coupler: &str) -> Result<Fits, Error> {
+/// How far the CZ's pulse turns each qubit's phase.
+pub fn analyse_local_phases(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, target] = get_roles(dataset, coupler)?;
     let mut fits = Fits::new();
-    for (swap, (qubit, field)) in [
-        (&target, "cz_dynamic_target"),
-        (&control, "cz_dynamic_control"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    // The rows of the first swap are the target's Ramsey, of the second the control's.
+    for (swap, qubit, field) in [
+        (0, &target, "cz_dynamic_target"),
+        (1, &control, "cz_dynamic_control"),
+    ] {
         let phase = get_local_phase(dataset, qubit, swap)?;
-        fits.insert(
-            field.to_string(),
-            Fit {
-                value: get_wrapped(phase),
-                error: None,
-            },
-        );
+        fits.insert(field.to_string(), get_fit_without_error(get_wrapped(phase)));
     }
     Ok(fits)
 }
 
 /// How far the pulse turns one qubit's phase: its fringe around the pulse less around the wait, in the rows of
 /// its `swap`.
-fn get_local_phase(dataset: &crate::fit::Dataset, qubit: &str, swap: usize) -> Result<f64, Error> {
+fn get_local_phase(dataset: &Dataset, qubit: &str, swap: usize) -> Result<f64, Error> {
     let (sweeps, ones) = get_ones(dataset, qubit)?;
     let [currents, swaps, modes, phases] = sweeps.as_slice() else {
         return Err(Error::invalid_input(format!(
@@ -94,13 +88,16 @@ fn get_local_phase(dataset: &crate::fit::Dataset, qubit: &str, swap: usize) -> R
     }
     let rows = &ones[swap * 2 * phases.len()..(swap + 1) * 2 * phases.len()];
     let (idle, gate) = rows.split_at(phases.len());
-    let get_phase = |ones: &[f64]| {
-        get_fringe_phase(phases, ones).map_err(|error| Error {
-            message: format!("{qubit}: {}", error.message),
-            ..error
-        })
-    };
-    Ok(get_phase(gate)? - get_phase(idle)?)
+    let turned = get_qubit_fringe_phase(qubit, phases, gate)?;
+    Ok(turned - get_qubit_fringe_phase(qubit, phases, idle)?)
+}
+
+/// The phase of the qubit's fringe, or an error that names it.
+fn get_qubit_fringe_phase(qubit: &str, phases: &[f64], ones: &[f64]) -> Result<f64, Error> {
+    get_fringe_phase(phases, ones).map_err(|error| Error {
+        message: format!("{qubit}: {}", error.message),
+        ..error
+    })
 }
 
 /// The Ramsey of the target and of the control, around the pulse and around a wait, and tergite-tuner's

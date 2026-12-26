@@ -12,6 +12,8 @@
 //
 // Modified from tergite_autocalibration/lib/nodes/coupler/spectroscopy of tergite-autocalibration.
 
+//! The curve's fit over crossings and pulls made from known couplers.
+
 use super::grid::fit_curve;
 use super::pull::{Pull, get_branch};
 use super::refine::Found;
@@ -32,10 +34,11 @@ fn get_frequency(top: f64, centre: f64, period: f64, current: f64) -> f64 {
 /// two currents where the coupler passes the resonator or its qubit, those within two steps one.
 fn get_sweeps(
     chip: &[(f64, f64)],
-    [top, centre, period]: [f64; 3],
+    truth: [f64; 3],
     range: [f64; 2],
     points: usize,
 ) -> (Vec<Crossing>, Vec<Sweep>) {
+    let [top, centre, period] = truth;
     let step = (range[1] - range[0]) / (points - 1) as f64;
     let currents: Vec<f64> = (0..points)
         .map(|index| range[0] + step * index as f64)
@@ -87,11 +90,12 @@ fn get_sweeps(
 /// or drift would.
 fn get_pulls(
     chip: &[(f64, f64)],
-    [top, centre, period]: [f64; 3],
+    truth: [f64; 3],
     range: [f64; 2],
     points: usize,
     jitter: i64,
 ) -> Vec<Pull> {
+    let [top, centre, period] = truth;
     // A draw of whole steps, the same each run.
     let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
     let mut draw = move || {
@@ -128,7 +132,8 @@ fn is_right(found: &Found, truth: [f64; 3]) -> bool {
 }
 
 /// Whether the curve is the coupler's, within `sigmas` of its errors and the sweep's step.
-fn is_within(found: &Found, [top, centre, period]: [f64; 3], sigmas: f64) -> bool {
+fn is_within(found: &Found, truth: [f64; 3], sigmas: f64) -> bool {
+    let [top, centre, period] = truth;
     let (curve, errors) = (found.curve, found.errors);
     let turns = (curve.centre - centre) / period;
     (curve.top - top).abs() < sigmas * errors.top + 0.02

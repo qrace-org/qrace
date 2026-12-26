@@ -17,9 +17,11 @@
 //! and in 1, at each current.
 
 use num_complex::Complex64;
-use serde_json::Value;
 
-use super::common::{get_linspace, get_number_or, get_points, get_variable};
+use super::common::{
+    get_attributes, get_coupler_attribute_number, get_current_window, get_fit_without_error,
+    get_number_or, get_points, get_steps, get_variable,
+};
 use super::coupler_spectroscopy::get_roles;
 use super::ramsey_correction::{get_frequency, get_ramsey_sweeps};
 use super::{Element, Node};
@@ -68,16 +70,7 @@ fn get_currents(coupler: &str, record: &Record) -> Result<Vec<f64>, Error> {
     if points == 1 {
         return Ok(vec![centre]);
     }
-    if span.is_nan() || span <= 0.0 {
-        return Err(Error::invalid_input(format!(
-            "{coupler} current_span is {span}: give one above 0 for {points} currents"
-        )));
-    }
-    Ok(get_linspace(
-        centre - span / 2.0,
-        centre + span / 2.0,
-        points,
-    ))
+    get_current_window(coupler, centre, span, points)
 }
 
 /// The target in 0 and in 1, then the Ramsey's drive frequencies and delays, as `ramsey_correction`'s.
@@ -86,16 +79,30 @@ fn get_sweeps(
     record: &Record,
     _device: &DeviceConfig,
 ) -> Result<Vec<Vec<f64>>, Error> {
-    let delays: Vec<f64> = (0..DELAYS)
-        .map(|index| FIRST_DELAY + DELAY_STEP * index as f64)
-        .collect();
-    let ramsey = get_ramsey_sweeps(qubit, record, "clock_freqs:f01", &delays)?;
-    Ok([vec![vec![0.0, 1.0]], ramsey].concat())
+    let delays = get_steps(FIRST_DELAY, DELAY_STEP, DELAYS);
+    let mut sweeps = vec![vec![0.0, 1.0]];
+    sweeps.extend(get_ramsey_sweeps(
+        qubit,
+        record,
+        "clock_freqs:f01",
+        &delays,
+    )?);
+    Ok(sweeps)
 }
 
+/// `zz_coupling`, the ZZ at the parking current, and `zz_couplings`, that at each current.
 pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let [control, _] = get_roles(dataset, coupler)?;
-    let (values, axes) = get_variable(dataset, &control)?;
+    let (currents, couplings) = get_couplings(dataset, &control)?;
+    let attributes = get_attributes(dataset, &control);
+    let parking = get_coupler_attribute_number(attributes, "parking_current")
+        .unwrap_or(currents[currents.len() / 2]);
+    Ok(get_coupling_fits(&currents, &couplings, parking))
+}
+
+/// The currents of the control's variable, and the ZZ at each.
+fn get_couplings(dataset: &Dataset, control: &str) -> Result<(Vec<f64>, Vec<Fit>), Error> {
+    let (values, axes) = get_variable(dataset, control)?;
     let [currents, states, frequencies, delays] = axes.as_slice() else {
         return Err(Error::invalid_input(format!(
             "y{control} is not over currents, the target's states, frequencies and delays"
@@ -111,24 +118,21 @@ pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     for current in values.chunks(2 * size) {
         couplings.push(get_coupling(frequencies, delays, current)?);
     }
-    let attributes = &dataset.variables[&format!("y{control}")].attributes;
-    let parking = (attributes.get(crate::session::COUPLER_STATE))
-        .and_then(|record| record.get("parking_current"))
-        .and_then(Value::as_f64)
-        .unwrap_or(currents[currents.len() / 2]);
+    Ok((currents.to_vec(), couplings))
+}
+
+/// The fits: the ZZ at the `parking` current, and the list of them over the currents.
+fn get_coupling_fits(currents: &[f64], couplings: &[Fit], parking: f64) -> Fits {
     let mut fits = Fits::new();
-    fits.insert("zz_coupling".into(), get_at(currents, &couplings, parking));
+    fits.insert("zz_coupling".into(), get_at(currents, couplings, parking));
     fits.insert(
         "zz_couplings[]".into(),
-        Fit {
-            value: couplings.len() as f64,
-            error: None,
-        },
+        get_fit_without_error(couplings.len() as f64),
     );
-    for (index, coupling) in couplings.into_iter().enumerate() {
-        fits.insert(format!("zz_couplings[{index}]"), coupling);
+    for (index, coupling) in couplings.iter().enumerate() {
+        fits.insert(format!("zz_couplings[{index}]"), *coupling);
     }
-    Ok(fits)
+    fits
 }
 
 /// The ZZ at one current, from the control's Ramsey with the target in 0, then in 1.
@@ -138,21 +142,26 @@ fn get_coupling(frequencies: &[f64], delays: &[f64], values: &[Complex64]) -> Re
     let one = get_frequency(frequencies, delays, &values[size..]);
     // The target in 1 moves the control by the ZZ: beyond the detunings, its fringes do not show it.
     let span = frequencies[frequencies.len() - 1] - frequencies[0];
-    let explain = |state: u8, error: Error| {
-        Error::analysis_failed(format!(
-            "the control's Ramsey with the target in {state}: {}; a ZZ near half the detunings' span, \
-             {:.2} MHz, or more needs wider detunings",
-            error.message,
-            span / 2e6
-        ))
+    let zero = zero.map_err(|error| get_ramsey_error(0, error, span))?;
+    let one = one.map_err(|error| get_ramsey_error(1, error, span))?;
+    let error = match (zero.error, one.error) {
+        (Some(zero), Some(one)) => Some(zero.hypot(one)),
+        _ => None,
     };
-    let zero = zero.map_err(|error| explain(0, error))?;
-    let one = one.map_err(|error| explain(1, error))?;
-    let error = zero.error.zip(one.error).map(|(a, b)| a.hypot(b));
     Ok(Fit {
         value: one.value - zero.value,
         error,
     })
+}
+
+/// Why the control's Ramsey with the target in `state` failed, over detunings of `span`.
+fn get_ramsey_error(state: u8, error: Error, span: f64) -> Error {
+    Error::analysis_failed(format!(
+        "the control's Ramsey with the target in {state}: {}; a ZZ near half the detunings' span, \
+         {:.2} MHz, or more needs wider detunings",
+        error.message,
+        span / 2e6
+    ))
 }
 
 /// The fit at `current`, between the two currents around it, or at the nearest end.
@@ -167,11 +176,12 @@ fn get_at(currents: &[f64], fits: &[Fit], current: f64) -> Fit {
     let before = after - 1;
     let share =
         ((current - currents[before]) / (currents[after] - currents[before])).clamp(0.0, 1.0);
+    let error = match (fits[before].error, fits[after].error) {
+        (Some(before), Some(after)) => Some(before.max(after)),
+        _ => None,
+    };
     Fit {
         value: fits[before].value + share * (fits[after].value - fits[before].value),
-        error: fits[before]
-            .error
-            .zip(fits[after].error)
-            .map(|(a, b)| a.max(b)),
+        error,
     }
 }

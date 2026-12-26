@@ -29,6 +29,7 @@ struct Stride {
 }
 
 impl Round<'_> {
+    /// Measures every point of the grid.
     pub(super) fn measure_grid(&mut self, session: &mut Session) -> Result<(), Error> {
         let every: Vec<usize> = (0..self.get_point_count()).collect();
         self.measure_at(session, &every)
@@ -49,23 +50,15 @@ impl Round<'_> {
         let mut previous: Option<usize> = None;
         loop {
             self.measure_at(session, &[position])?;
-            let mut step = stride;
-            if let Some(previous) = previous {
-                let behind = self.look_behind(search, previous, position)?;
-                if behind.is_moving {
-                    step = 1;
-                }
-                if behind.is_flagged && position - previous > 1 {
-                    let inside: Vec<usize> = (previous + 1..position).rev().collect();
-                    self.measure_at(session, &inside)?;
-                }
-                // The strides behind this one are settled against both sides, while the sweep is near them.
-                self.settle(session, search, previous)?;
-            }
+            let is_moving = match previous {
+                Some(previous) => self.fill_behind(session, search, previous, position)?,
+                None => false,
+            };
             if position == count - 1 {
                 break;
             }
             previous = Some(position);
+            let step = if is_moving { 1 } else { stride };
             position = (position + step).min(count - 1);
         }
         // What the sweep left flagged, from the top down.
@@ -85,32 +78,47 @@ impl Round<'_> {
             .filter(|index| index % stride == 0 || *index == count - 1)
             .collect();
         self.measure_at(session, &coarse)?;
-        let mut last = count - 1;
         let mut strategy = self.plans[0].strategy;
-        loop {
-            let mut next = match strategy {
-                Strategy::Fit => {
-                    // After the prediction, the search goes on as `coarse` does, so that a crossing the fit
-                    // does not predict is found where the levels move.
-                    strategy = Strategy::Coarse;
-                    match self.get_predicted(search, stride) {
-                        Some(predicted) => predicted,
-                        None => continue,
-                    }
-                }
-                Strategy::Grid => break,
-                _ => self.get_flagged(search, strategy, count - 1)?,
-            };
-            if next.is_empty() {
-                break;
-            }
+        let mut predicted = None;
+        if strategy == Strategy::Fit {
+            // After the prediction, the search goes on as `coarse` does, so that a crossing the fit does not
+            // predict is found where the levels move.
+            strategy = Strategy::Coarse;
+            predicted = self.get_predicted(search, stride);
+        }
+        let mut next = match predicted {
+            Some(predicted) => predicted,
+            None => self.get_flagged(search, strategy, count - 1)?,
+        };
+        let mut last = count - 1;
+        while !next.is_empty() {
             if next[0].abs_diff(last) > next[next.len() - 1].abs_diff(last) {
                 next.reverse();
             }
             self.measure_at(session, &next)?;
             last = next[next.len() - 1];
+            next = self.get_flagged(search, strategy, count - 1)?;
         }
         Ok(())
+    }
+
+    /// Fills in the stride from the point at `previous` to the one at `position` if a level is flagged over it,
+    /// and settles what is behind it: whether a level moves enough over it to go on by single steps.
+    fn fill_behind(
+        &mut self,
+        session: &mut Session,
+        search: Search,
+        previous: usize,
+        position: usize,
+    ) -> Result<bool, Error> {
+        let behind = self.look_behind(search, previous, position)?;
+        if behind.is_flagged && position - previous > 1 {
+            let inside: Vec<usize> = (previous + 1..position).rev().collect();
+            self.measure_at(session, &inside)?;
+        }
+        // The strides behind this one are settled against both sides, while the sweep is near them.
+        self.settle(session, search, previous)?;
+        Ok(behind.is_moving)
     }
 
     /// Measures, from the top down, every point up to `limit` that the search flags, until it flags none.
@@ -159,17 +167,14 @@ impl Round<'_> {
     ) -> Result<Vec<usize>, Error> {
         let dataset = self.get_dataset();
         let measured = self.get_measured();
-        let count = self.get_point_count();
         let mut more = BTreeSet::new();
         for (position, plan) in self.plans.iter().enumerate() {
             let points = self.get_axis(2 * position);
-            let step = (points[count - 1] - points[0]) / (count - 1).max(1) as f64;
-            let find = |value: f64| {
-                (measured.iter().copied())
-                    .find(|index| (points[*index] - value).abs() <= step.abs() / 4.0)
-            };
+            let step = get_grid_step(points);
             for [start, stop] in (search.refine)(&dataset, &plan.coupler, step)? {
-                if let (Some(start), Some(stop)) = (find(start), find(stop))
+                let start = find_measured(points, &measured, start, step);
+                let stop = find_measured(points, &measured, stop, step);
+                if let (Some(start), Some(stop)) = (start, stop)
                     && stop <= limit
                 {
                     match strategy {
@@ -193,7 +198,7 @@ impl Round<'_> {
         let mut more = BTreeSet::new();
         for (position, plan) in self.plans.iter().enumerate() {
             let points = self.get_axis(2 * position);
-            let step = (points[count - 1] - points[0]) / (count - 1).max(1) as f64;
+            let step = get_grid_step(points);
             for value in (search.predict)(&dataset, &plan.coupler).ok()? {
                 let nearest = ((value - points[0]) / step).round() as isize;
                 let reach = stride as isize;
@@ -242,4 +247,15 @@ fn read_stride(
     if change.abs() / width as f64 > limit {
         stride.is_moving = true;
     }
+}
+
+/// The step between the points of a grid, which are evenly spaced.
+fn get_grid_step(points: &[f64]) -> f64 {
+    (points[points.len() - 1] - points[0]) / (points.len() - 1).max(1) as f64
+}
+
+/// The index of the measured point of `points` at `value`, which a flag gives to within a part of `step`.
+fn find_measured(points: &[f64], measured: &[usize], value: f64, step: f64) -> Option<usize> {
+    let is_at = |index: &&usize| (points[**index] - value).abs() <= step.abs() / 4.0;
+    measured.iter().find(is_at).copied()
 }

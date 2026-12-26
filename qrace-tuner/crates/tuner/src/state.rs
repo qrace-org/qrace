@@ -29,6 +29,7 @@ pub type Record = Map<String, Value>;
 /// The suffix of the field that keeps a stored fit's error beside its value: `clock_freqs:readout_error`.
 pub const ERROR_SUFFIX: &str = "_error";
 
+/// What is known of the device: each element's values and, for each node it was run for, its status.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DeviceState {
@@ -43,6 +44,7 @@ pub struct DeviceState {
     pub cs: BTreeMap<String, BTreeMap<String, Status>>,
 }
 
+/// Whether an element's last run of a node calibrated it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
@@ -56,6 +58,7 @@ impl DeviceState {
         Self::parse(text, Format::Json)
     }
 
+    /// A state read from text of `format`.
     pub fn parse(text: &str, format: Format) -> Result<Self, Error> {
         parse(text, format, "the results")
     }
@@ -65,25 +68,20 @@ impl DeviceState {
         read(path, "the results")
     }
 
+    /// The state as a run writes it into `results.json`.
     pub fn to_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_default() + "\n"
     }
 
     /// Lays `other` over this state: its values over these, field by field, and its statuses.
     pub fn load(&mut self, other: &DeviceState) {
-        for (element, record) in &other.transmons {
-            merge(self.transmons.entry(element.clone()).or_default(), record);
-        }
-        for (element, record) in &other.couplers {
-            merge(self.couplers.entry(element.clone()).or_default(), record);
-        }
+        merge_records(&mut self.transmons, &other.transmons);
+        merge_records(&mut self.couplers, &other.couplers);
         for (element, statuses) in &other.cs {
             let target = self.cs.entry(element.clone()).or_default();
-            target.extend(
-                statuses
-                    .iter()
-                    .map(|(node, status)| (node.clone(), *status)),
-            );
+            for (node, status) in statuses {
+                target.insert(node.clone(), *status);
+            }
         }
     }
 }
@@ -141,9 +139,9 @@ pub fn remove_value(record: &mut Record, path: &str) {
     let (last, tables) = segments.split_last().expect("a path has a segment");
     let mut table = record;
     for segment in tables {
-        match table.get_mut(*segment).and_then(Value::as_object_mut) {
-            Some(nested) => table = nested,
-            None => return,
+        match table.get_mut(*segment) {
+            Some(Value::Object(nested)) => table = nested,
+            _ => return,
         }
     }
     table.remove(*last);
@@ -166,12 +164,20 @@ pub fn merge(target: &mut Record, source: &Record) {
     }
 }
 
+/// Lays each element's record of `source` over its record in `target`.
+fn merge_records(target: &mut BTreeMap<String, Record>, source: &BTreeMap<String, Record>) {
+    for (element, record) in source {
+        merge(target.entry(element.clone()).or_default(), record);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
 
+    /// The record a JSON object is.
     fn get_record(value: Value) -> Record {
         value.as_object().unwrap().clone()
     }

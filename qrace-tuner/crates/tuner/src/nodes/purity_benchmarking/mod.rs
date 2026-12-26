@@ -15,7 +15,7 @@
 
 use num_complex::Complex64;
 
-use super::common::get_variable;
+use super::common::{check_finite, get_analysis_error, get_variable};
 use super::randomized_benchmarking::{
     check_lengths, get_known_p, get_lengths, get_seeds, get_sequence_inputs,
 };
@@ -32,6 +32,13 @@ const DEFAULT_LENGTHS: [f64; 8] = [0.0, 2.0, 4.0, 8.0, 16.0, 128.0, 256.0, 512.0
 const REPETITIONS: u32 = 500;
 /// The sequence measured along x, y and z, and the qubit in 0 and in 1.
 const BASES: [f64; 5] = [0.0, 1.0, 2.0, 3.0, 4.0];
+/// The bases of the qubit in 0 and in 1.
+const GROUND_BASIS: usize = 3;
+const EXCITED_BASIS: usize = 4;
+/// Where the fit of the purity's decay starts its `p`, and which of its points, from the last, it takes for
+/// its offset.
+const P_GUESS: f64 = 0.95;
+const OFFSET_GUESS: usize = 4;
 
 pub const NODE: Node = Node {
     name: "purity_benchmarking",
@@ -103,11 +110,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         )));
     }
     check_lengths(lengths, qubit)?;
-    if (values.iter()).any(|value| !value.re.is_finite() || !value.im.is_finite()) {
-        return Err(Error::analysis_failed(format!(
-            "y{qubit} has a value that is not finite"
-        )));
-    }
+    check_finite(values, qubit, "value")?;
     let mut purities = vec![0.0; lengths.len()];
     for seed in values.chunks(lengths.len() * BASES.len()) {
         add_purities(&mut purities, seed, seeds.len())?;
@@ -116,10 +119,10 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         lengths,
         &purities,
         purities[0],
-        0.95,
-        Some(purities[purities.len() - 4]),
+        P_GUESS,
+        Some(purities[purities.len() - OFFSET_GUESS]),
     )
-    .map_err(|error| Error::analysis_failed(error.message))?;
+    .map_err(get_analysis_error)?;
     let p = get_known_p(&fitted, lengths, qubit)?;
     Ok([("purity_fidelity".to_string(), p)].into())
 }
@@ -128,9 +131,9 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
 /// the lengths for each basis.
 fn add_purities(purities: &mut [f64], values: &[Complex64], seeds: usize) -> Result<(), Error> {
     let count = purities.len();
-    let get_basis = |basis: usize| &values[basis * count..(basis + 1) * count];
-    let get_mean = |basis: usize| get_basis(basis).iter().sum::<Complex64>() / count as f64;
-    let (ground, excited) = (get_mean(3), get_mean(4));
+    let rows: Vec<&[Complex64]> = values.chunks(count).collect();
+    let ground = rows[GROUND_BASIS].iter().sum::<Complex64>() / count as f64;
+    let excited = rows[EXCITED_BASIS].iter().sum::<Complex64>() / count as f64;
     let contrast = excited - ground;
     if contrast.norm() == 0.0 {
         return Err(Error::analysis_failed(
@@ -141,7 +144,7 @@ fn add_purities(purities: &mut [f64], values: &[Complex64], seeds: usize) -> Res
         |value: Complex64| ((value - ground) * contrast.conj()).re / contrast.norm_sqr();
     for (index, purity) in purities.iter_mut().enumerate() {
         *purity += (0..3)
-            .map(|basis| (2.0 * get_share(get_basis(basis)[index]) - 1.0).powi(2))
+            .map(|basis| (2.0 * get_share(rows[basis][index]) - 1.0).powi(2))
             .sum::<f64>()
             / seeds as f64;
     }

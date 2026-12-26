@@ -29,6 +29,7 @@ pub struct Stopper {
 }
 
 impl std::fmt::Debug for Stopper {
+    /// Writes the type's name alone: what it shares with the session is not for reading.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.debug_struct("Stopper").finish_non_exhaustive()
     }

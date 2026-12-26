@@ -41,32 +41,15 @@ pub(super) fn compile(
     config: &SessionConfig,
 ) -> Result<Program, Error> {
     let options = get_conversion_options(node, sweeps, extra, device_file)?;
-    // Every gate of a node has a defcal in the device file, so rfqontrol is given no gates of its own.
-    let device = QuantumDevice::from_json(r#"{"elements": {}}"#)?;
-    // As `rfqontrol::compile_with`, keeping the timed schedule for how long the program plays.
-    let tree = rfqontrol::qasm::parse(node.program)?;
-    let mut schedule = rfqontrol::schedule::convert_to_schedule_with(&tree, &options)?;
-    if schedule.operations.is_empty() {
-        return Err(Error::invalid_input(
-            "the program has nothing to run: no gate, reset, delay or measurement",
-        ));
-    }
-    schedule.repetitions = repetitions;
-    let timed = rfqontrol::schedule::compile_to_device(&schedule, &device)?;
-    let instructions = rfqontrol::qblox::compile(&timed, &config.hardware)?;
-    if instructions.clusters.is_empty() {
-        return Err(Error::invalid_input(
-            "the program has nothing to run: it plays no pulse and measures nothing",
-        ));
-    }
+    let timed = get_timed_schedule(node.program, &options, repetitions)?;
+    let instructions = get_instructions(&timed, config)?;
     Ok(Program {
         instructions,
         duration: get_play_time(&timed),
     })
 }
 
-/// What the program includes and takes: the device file, how many elements and points, each sweep's points of
-/// each element, and the `extra` inputs.
+/// What the program includes and takes: the device file, and each of its inputs.
 fn get_conversion_options(
     node: &Node,
     sweeps: &[Sweeps],
@@ -77,6 +60,21 @@ fn get_conversion_options(
     options
         .includes
         .insert(device_file::FILE_NAME.into(), device_file.into());
+    for (name, value) in get_program_inputs(node, sweeps, extra) {
+        let input: Input = serde_json::from_value(value)
+            .map_err(|error| Error::invalid_input(format!("the input {name}: {error}")))?;
+        options.inputs.insert(name, input);
+    }
+    Ok(options)
+}
+
+/// The program's inputs by name: how many elements and points, each sweep's points of each element, and the
+/// `extra` ones.
+fn get_program_inputs(
+    node: &Node,
+    sweeps: &[Sweeps],
+    extra: &[(String, Value)],
+) -> Vec<(String, Value)> {
     let mut inputs = vec![
         ("elements".to_string(), json!(sweeps.len())),
         ("points".to_string(), json!(get_point_count(sweeps))),
@@ -89,12 +87,41 @@ fn get_conversion_options(
         }
     }
     inputs.extend_from_slice(extra);
-    for (name, value) in inputs {
-        let input: Input = serde_json::from_value(value)
-            .map_err(|error| Error::invalid_input(format!("the input {name}: {error}")))?;
-        options.inputs.insert(name, input);
+    inputs
+}
+
+/// The program as a schedule with the time of each operation, repeated `repetitions` times.
+fn get_timed_schedule(
+    program: &str,
+    options: &ConversionOptions,
+    repetitions: u32,
+) -> Result<TimedSchedule, Error> {
+    // Every gate of a node has a defcal in the device file, so rfqontrol is given no gates of its own.
+    let device = QuantumDevice::from_json(r#"{"elements": {}}"#)?;
+    // As `rfqontrol::compile_with`, keeping the timed schedule for how long the program plays.
+    let tree = rfqontrol::qasm::parse(program)?;
+    let mut schedule = rfqontrol::schedule::convert_to_schedule_with(&tree, options)?;
+    if schedule.operations.is_empty() {
+        return Err(Error::invalid_input(
+            "the program has nothing to run: no gate, reset, delay or measurement",
+        ));
     }
-    Ok(options)
+    schedule.repetitions = repetitions;
+    Ok(rfqontrol::schedule::compile_to_device(&schedule, &device)?)
+}
+
+/// The instructions of each cluster that plays the schedule.
+fn get_instructions(
+    timed: &TimedSchedule,
+    config: &SessionConfig,
+) -> Result<CompiledInstructions, Error> {
+    let instructions = rfqontrol::qblox::compile(timed, &config.hardware)?;
+    if instructions.clusters.is_empty() {
+        return Err(Error::invalid_input(
+            "the program has nothing to run: it plays no pulse and measures nothing",
+        ));
+    }
+    Ok(instructions)
 }
 
 /// How long a timed schedule plays: its repetitions, each to the end of its last operation.

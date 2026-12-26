@@ -51,6 +51,7 @@ pub const NODE: Node = Node {
     stored: &[("amp180", "r12:ef_amp180")],
 };
 
+/// The repetitions, and amplitudes around the pi amplitude from 1 to 2.
 fn get_sweeps(
     qubit: &str,
     record: &Record,

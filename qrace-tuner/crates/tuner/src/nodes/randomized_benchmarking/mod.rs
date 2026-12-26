@@ -15,7 +15,10 @@
 use num_complex::Complex64;
 use serde_json::Value;
 
-use super::common::{get_number_or, get_numbers_or, get_variable};
+use super::common::{
+    check_finite, get_analysis_error, get_attribute_number, get_attributes, get_fit_without_error,
+    get_number_or, get_numbers_or, get_variable, is_rising,
+};
 use super::{Element, Node};
 use crate::clifford::{self, Random};
 use crate::config::DeviceConfig;
@@ -36,6 +39,16 @@ const DEFAULT_GATE: &str = "Y90";
 const STANDARD: &str = "Standard";
 /// The most seeds a node runs, each a run.
 const MAX_SEEDS: f64 = 100.0;
+/// The longest sequence, in Cliffords.
+const MAX_LENGTH: f64 = 1e5;
+/// Where the fit of the share in 0 starts its amplitude and its `p`.
+const AMPLITUDE_GUESS: f64 = 0.5;
+const P_GUESS: f64 = 0.95;
+/// Where the fit of the share in 2, a slow rise, starts its amplitude and its `p`.
+const LEAK_AMPLITUDE_GUESS: f64 = -0.5;
+const LEAK_P_GUESS: f64 = 0.998;
+/// How many times its shot noise the share in 2 must rise by for leakage to be fitted.
+const MIN_LEAK: f64 = 3.0;
 /// The values of the three-state readout the analysis reads its shots with.
 pub(super) const SECTORS: [&str; 5] = [
     "centroid_I",
@@ -92,6 +105,12 @@ fn get_sweeps(
 ) -> Result<Vec<Vec<f64>>, Error> {
     let seeds = get_seeds(qubit, record, DEFAULT_SEEDS)?;
     let lengths = get_lengths(qubit, record, &DEFAULT_LENGTHS)?;
+    let interleaved = get_interleaved_sweep(qubit, record)?;
+    Ok(vec![seeds, interleaved, lengths])
+}
+
+/// -1, for no gate, and the Clifford of `interleave_gate`, unless it is `Standard`.
+fn get_interleaved_sweep(qubit: &str, record: &Record) -> Result<Vec<f64>, Error> {
     let gate = match get_value(record, "interleave_gate") {
         None => DEFAULT_GATE,
         Some(Value::String(gate)) => gate.as_str(),
@@ -111,7 +130,7 @@ fn get_sweeps(
         };
         interleaved.push(*clifford as f64);
     }
-    Ok(vec![seeds, interleaved, lengths])
+    Ok(interleaved)
 }
 
 /// `seeds` seeds from 0, a whole number from 1 to 100, or `default`.
@@ -153,9 +172,8 @@ pub(super) fn get_lengths_at(
     default: &[f64],
 ) -> Result<Vec<f64>, Error> {
     let lengths = get_numbers_or(record, qubit, path, default)?;
-    let is_whole = |length: &f64| *length >= 0.0 && length.fract() == 0.0 && *length <= 1e5;
-    let is_rising = lengths.windows(2).all(|pair| pair[0] < pair[1]);
-    if lengths.len() < 4 || !lengths.iter().all(is_whole) || !is_rising {
+    let is_whole = |length: &f64| *length >= 0.0 && length.fract() == 0.0 && *length <= MAX_LENGTH;
+    if lengths.len() < 4 || !lengths.iter().all(is_whole) || !is_rising(&lengths) {
         return Err(Error::invalid_input(format!(
             "{qubit} {path} is {lengths:?}: give at least 4 whole numbers from 0 to 100,000, \
              rising"
@@ -171,7 +189,7 @@ fn get_inputs(
     record: &Record,
     points: &[Vec<f64>],
 ) -> Result<Vec<(&'static str, Vec<f64>)>, Error> {
-    let interleaved = (points[1][0] >= 0.0).then_some(points[1][0] as usize);
+    let interleaved = get_interleaved(points[1][0]);
     let lengths = get_lengths(qubit, record, &DEFAULT_LENGTHS)?;
     Ok(get_sequence_inputs(
         points[0][0],
@@ -180,6 +198,15 @@ fn get_inputs(
         &lengths,
         &points[2],
     ))
+}
+
+/// The Clifford a point of the interleaved sweep names: none for -1.
+pub(super) fn get_interleaved(point: f64) -> Option<usize> {
+    if point >= 0.0 {
+        Some(point as usize)
+    } else {
+        None
+    }
 }
 
 /// The turns of the sequences of the lengths `played`, of those drawn one after another from `seed`, one of
@@ -201,9 +228,11 @@ pub(super) fn get_sequence_inputs(
             continue;
         }
         starts.push(thetas.len() as f64);
-        for (theta, phi) in sequence.into_iter().flat_map(clifford::get_turns) {
-            thetas.push(theta);
-            phis.push(phi);
+        for element in sequence {
+            for (theta, phi) in clifford::get_turns(element) {
+                thetas.push(theta);
+                phis.push(phi);
+            }
         }
         ends.push(thetas.len() as f64);
     }
@@ -215,6 +244,8 @@ pub(super) fn get_sequence_inputs(
     ]
 }
 
+/// `fidelity` of the qubit's Cliffords, or of the gate interleaved with them, and `leakage` where the share
+/// in 2 rises.
 pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     let (values, axes) = get_variable(dataset, qubit)?;
     let [seeds, interleaved, lengths, shots] = axes.as_slice() else {
@@ -224,15 +255,24 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     };
     check_interleaved(interleaved, qubit)?;
     check_lengths(lengths, qubit)?;
-    if (values.iter()).any(|value| !value.re.is_finite() || !value.im.is_finite()) {
-        return Err(Error::analysis_failed(format!(
-            "y{qubit} has a shot that is not finite"
-        )));
-    }
+    check_finite(values, qubit, "shot")?;
     let sectors = get_sectors(dataset, qubit)?;
-    let (count, points) = (shots.len(), lengths.len());
-    let shares = count_shares(values, &sectors, count, interleaved.len() * points);
+    let count = shots.len();
+    let shares = count_shares(values, &sectors, count, interleaved.len() * lengths.len());
     let total = (seeds.len() * count) as f64;
+    fit_shares(qubit, lengths, &shares, total, interleaved.len())
+}
+
+/// The fits of the shots read as 0 and as 2, `shares` of each gate and length, of `total` shots each, for
+/// the `gates`: none, then maybe one interleaved.
+fn fit_shares(
+    qubit: &str,
+    lengths: &[f64],
+    shares: &[[f64; 2]],
+    total: f64,
+    gates: usize,
+) -> Result<Fits, Error> {
+    let points = lengths.len();
     let get_shares = |gate: usize, state: usize| -> Vec<f64> {
         (0..points)
             .map(|point| shares[gate * points + point][state] / total)
@@ -240,9 +280,8 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     };
     let found = fit_p(lengths, &get_shares(0, 0), qubit)?;
     let p = found.value;
-    let fit = |value| Fit { value, error: None };
     let mut fits: Fits = [("p".to_string(), found)].into();
-    let fidelity = if interleaved.len() == 2 {
+    let fidelity = if gates == 2 {
         let found = fit_p(lengths, &get_shares(1, 0), qubit)?;
         let interleaved_p = found.value;
         fits.insert("interleaved_p".to_string(), found);
@@ -250,9 +289,9 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     } else {
         (1.0 + p) / 2.0
     };
-    fits.insert("fidelity".to_string(), fit(fidelity));
+    fits.insert("fidelity".to_string(), get_fit_without_error(fidelity));
     if let Some(leakage) = find_leakage(lengths, &get_shares(0, 1), total) {
-        fits.insert("leakage".to_string(), fit(leakage));
+        fits.insert("leakage".to_string(), get_fit_without_error(leakage));
     }
     Ok(fits)
 }
@@ -260,10 +299,7 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
 /// Whether a dataset's lengths are at least 4 whole numbers from 0, rising: what a fit of the decay needs.
 pub(super) fn check_lengths(lengths: &[f64], qubit: &str) -> Result<(), Error> {
     let is_whole = |length: &f64| *length >= 0.0 && length.fract() == 0.0;
-    if lengths.len() < 4
-        || !lengths.iter().all(is_whole)
-        || !lengths.windows(2).all(|pair| pair[0] < pair[1])
-    {
+    if lengths.len() < 4 || !lengths.iter().all(is_whole) || !is_rising(lengths) {
         return Err(Error::invalid_input(format!(
             "y{qubit} is over lengths {lengths:?}: a decay is fitted over at least 4 whole numbers from 0, rising"
         )));
@@ -278,7 +314,10 @@ pub(super) fn get_known_p(fitted: &Fitted, lengths: &[f64], qubit: &str) -> Resu
     let p = fitted.parameters["p"];
     let is_known = p.error.is_some_and(|error| error < 1.0 - p.value);
     if !is_known {
-        let longest = lengths.iter().copied().fold(0.0, f64::max);
+        let mut longest: f64 = 0.0;
+        for length in lengths {
+            longest = longest.max(*length);
+        }
         let error = match p.error {
             Some(error) => format!("{error:.2e}"),
             None => "an unknown error".to_string(),
@@ -296,10 +335,10 @@ pub(super) fn get_known_p(fitted: &Fitted, lengths: &[f64], qubit: &str) -> Resu
 
 /// The three-state readout's boundaries the dataset keeps for `qubit`.
 pub(super) fn get_sectors(dataset: &Dataset, qubit: &str) -> Result<Sectors, Error> {
-    let attributes = &dataset.variables[&format!("y{qubit}")].attributes;
+    let attributes = get_attributes(dataset, qubit);
     let mut values = Vec::new();
-    for field in SECTORS.iter() {
-        let value = attributes.get(*field).and_then(Value::as_f64);
+    for field in SECTORS {
+        let value = get_attribute_number(attributes, field);
         let Some(value) = value.filter(|value| value.is_finite()) else {
             return Err(Error::invalid_input(format!(
                 "y{qubit} keeps no {field}, which its shots are read with"
@@ -361,13 +400,13 @@ fn count_shares(
 
 /// A decay `A p^m + B` fitted to the shares over the lengths, from a guess of `A` and `p`.
 fn fit_decay(lengths: &[f64], shares: &[f64], amplitude: f64, p: f64) -> Result<Fitted, Error> {
-    decay::fit_power_decay_from(lengths, shares, amplitude, p, None)
-        .map_err(|error| Error::analysis_failed(error.message))
+    decay::fit_power_decay_from(lengths, shares, amplitude, p, None).map_err(get_analysis_error)
 }
 
 /// The `p` of the decay of the share in 0, if it is well enough known.
 fn fit_p(lengths: &[f64], shares: &[f64], qubit: &str) -> Result<Fit, Error> {
-    get_known_p(&fit_decay(lengths, shares, 0.5, 0.95)?, lengths, qubit)
+    let fitted = fit_decay(lengths, shares, AMPLITUDE_GUESS, P_GUESS)?;
+    get_known_p(&fitted, lengths, qubit)
 }
 
 /// `1 - p` of the share in 2, fitted as a rise. Leakage is fitted only where that share rises by more than
@@ -376,10 +415,13 @@ fn fit_p(lengths: &[f64], shares: &[f64], qubit: &str) -> Result<Fit, Error> {
 fn find_leakage(lengths: &[f64], leaked: &[f64], total: f64) -> Option<f64> {
     let (first, last) = (leaked[0], leaked[leaked.len() - 1]);
     let noise = (last * (1.0 - last) / total).sqrt();
-    if last - first <= 3.0 * noise {
+    if last - first <= MIN_LEAK * noise {
         return None;
     }
-    let leaking = fit_decay(lengths, leaked, -0.5, 0.998).ok()?;
-    let is_rising = leaking.parameters["amplitude"].value < 0.0;
-    is_rising.then(|| 1.0 - leaking.parameters["p"].value)
+    let leaking = fit_decay(lengths, leaked, LEAK_AMPLITUDE_GUESS, LEAK_P_GUESS).ok()?;
+    let is_rise = leaking.parameters["amplitude"].value < 0.0;
+    if !is_rise {
+        return None;
+    }
+    Some(1.0 - leaking.parameters["p"].value)
 }

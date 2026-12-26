@@ -54,68 +54,26 @@ const TURNS: [&[(i8, i8)]; COUNT] = [
 /// The elements that are one gate of the device file, by tergite-tuner's names in `INTERLEAVED_CLIFFORDS`.
 pub const GATES: [(&str, usize); 4] = [("X", 3), ("Y", 6), ("X90", 16), ("Y90", 21)];
 
+/// The turn that changes nothing.
+const IDENTITY: Rotation = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+
+/// SplitMix64's constants: the step of its state, and the multipliers that mix it.
+const INCREMENT: u64 = 0x9e37_79b9_7f4a_7c15;
+const FIRST_MULTIPLIER: u64 = 0xbf58_476d_1ce4_e5b9;
+const SECOND_MULTIPLIER: u64 = 0x94d0_49bb_1331_11eb;
+
 /// A turn of the Bloch sphere: a signed permutation of x, y and z.
 type Rotation = [[i8; 3]; 3];
 
-/// The rotation of each element, and its products: `PRODUCTS[then][first]` is the element that is `first`
-/// followed by `then`.
+/// The rotation of each element, and the elements' products.
+struct Tables {
+    rotations: [Rotation; COUNT],
+    /// `products[then][first]` is the element that is `first` followed by `then`.
+    products: [[usize; COUNT]; COUNT],
+}
+
 // `LazyLock`: worked out once, when first used, and then shared by every thread.
-static TABLES: LazyLock<([Rotation; COUNT], [[usize; COUNT]; COUNT])> = LazyLock::new(get_tables);
-
-const IDENTITY: Rotation = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-
-/// A right-handed turn by `theta` quarter turns about the axis at `phi` quarter turns from x.
-fn get_turn(theta: i8, phi: i8) -> Rotation {
-    let (cos, sin) = get_cos_sin(theta);
-    // Rodrigues' formula about (a, b, 0), a and b each 0 or ±1.
-    let (a, b) = get_cos_sin(phi);
-    let axis = [a, b, 0];
-    let cross = [[0, 0, b], [0, 0, -a], [-b, a, 0]];
-    std::array::from_fn(|row| {
-        std::array::from_fn(|column| {
-            let identity = i8::from(row == column);
-            cos * identity + sin * cross[row][column] + (1 - cos) * axis[row] * axis[column]
-        })
-    })
-}
-
-fn get_tables() -> ([Rotation; COUNT], [[usize; COUNT]; COUNT]) {
-    let rotations: [Rotation; COUNT] = std::array::from_fn(get_element_rotation);
-    let products = std::array::from_fn(|then| {
-        std::array::from_fn(|first| {
-            let product = multiply(&rotations[then], &rotations[first]);
-            (rotations.iter())
-                .position(|rotation| *rotation == product)
-                .expect("the Clifford group is closed")
-        })
-    });
-    (rotations, products)
-}
-
-/// The element's turns, one after another.
-fn get_element_rotation(element: usize) -> Rotation {
-    let mut rotation = IDENTITY;
-    for (theta, phi) in TURNS[element] {
-        rotation = multiply(&get_turn(*theta, *phi), &rotation);
-    }
-    rotation
-}
-
-/// The cosine and sine of `quarters` quarter turns.
-fn get_cos_sin(quarters: i8) -> (i8, i8) {
-    match quarters.rem_euclid(4) {
-        0 => (1, 0),
-        1 => (0, 1),
-        2 => (-1, 0),
-        _ => (0, -1),
-    }
-}
-
-fn multiply(left: &Rotation, right: &Rotation) -> Rotation {
-    std::array::from_fn(|row| {
-        std::array::from_fn(|column| (0..3).map(|k| left[row][k] * right[k][column]).sum())
-    })
-}
+static TABLES: LazyLock<Tables> = LazyLock::new(get_tables);
 
 /// The element that is `first` followed by `then`.
 ///
@@ -123,7 +81,7 @@ fn multiply(left: &Rotation, right: &Rotation) -> Rotation {
 ///
 /// If either is not an element, 0 to 23; as each function of an element here.
 pub fn get_product(then: usize, first: usize) -> usize {
-    TABLES.1[then][first]
+    TABLES.products[then][first]
 }
 
 /// The element that undoes `element`.
@@ -141,9 +99,11 @@ pub fn get_turns(element: usize) -> impl Iterator<Item = (f64, f64)> {
 
 /// The element's turn of the Bloch sphere's x, y and z.
 pub fn get_rotation(element: usize) -> [[i8; 3]; 3] {
-    TABLES.0[element]
+    TABLES.rotations[element]
 }
 
+/// A sequence of `length` random elements, each followed by `interleaved` if there is one, and with
+/// `inverted` the element that inverts the rest after them. The elements are drawn from `random`.
 pub fn get_sequence(
     length: usize,
     interleaved: Option<usize>,
@@ -153,6 +113,7 @@ pub fn get_sequence(
     let mut sequence = Vec::with_capacity(2 * length + 1);
     for _ in 0..length {
         sequence.push(random.get_below(COUNT as u64) as usize);
+        // An `Option` extends by its value, if it has one.
         sequence.extend(interleaved);
     }
     if inverted {
@@ -173,15 +134,18 @@ pub struct Random {
 }
 
 impl Random {
+    /// The generator of a `seed`.
     pub fn new(seed: u64) -> Self {
         Self { state: seed }
     }
 
+    /// The next 64 random bits.
     pub fn get_next(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        // `wrapping_`: the arithmetic keeps the low 64 bits, where plain arithmetic would fail on overflow.
+        self.state = self.state.wrapping_add(INCREMENT);
         let mut value = self.state;
-        value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        value = (value ^ (value >> 30)).wrapping_mul(FIRST_MULTIPLIER);
+        value = (value ^ (value >> 27)).wrapping_mul(SECOND_MULTIPLIER);
         value ^ (value >> 31)
     }
 
@@ -200,4 +164,73 @@ impl Random {
             }
         }
     }
+}
+
+/// Every element's rotation, and every product of two.
+fn get_tables() -> Tables {
+    let mut rotations = [IDENTITY; COUNT];
+    for (element, rotation) in rotations.iter_mut().enumerate() {
+        *rotation = get_element_rotation(element);
+    }
+    let mut products = [[0; COUNT]; COUNT];
+    for (then, row) in products.iter_mut().enumerate() {
+        for (first, product) in row.iter_mut().enumerate() {
+            let rotation = multiply(&rotations[then], &rotations[first]);
+            *product = (rotations.iter())
+                .position(|other| *other == rotation)
+                .expect("the Clifford group is closed");
+        }
+    }
+    Tables {
+        rotations,
+        products,
+    }
+}
+
+/// The element's turns, one after another.
+fn get_element_rotation(element: usize) -> Rotation {
+    let mut rotation = IDENTITY;
+    for (theta, phi) in TURNS[element] {
+        rotation = multiply(&get_turn(*theta, *phi), &rotation);
+    }
+    rotation
+}
+
+/// A right-handed turn by `theta` quarter turns about the axis at `phi` quarter turns from x.
+fn get_turn(theta: i8, phi: i8) -> Rotation {
+    let (cos, sin) = get_cos_sin(theta);
+    // Rodrigues' formula about (a, b, 0), a and b each 0 or ±1.
+    let (a, b) = get_cos_sin(phi);
+    let axis = [a, b, 0];
+    let cross = [[0, 0, b], [0, 0, -a], [-b, a, 0]];
+    let mut turn = IDENTITY;
+    for (row, entries) in turn.iter_mut().enumerate() {
+        for (column, entry) in entries.iter_mut().enumerate() {
+            let identity = i8::from(row == column);
+            *entry =
+                cos * identity + sin * cross[row][column] + (1 - cos) * axis[row] * axis[column];
+        }
+    }
+    turn
+}
+
+/// The cosine and sine of `quarters` quarter turns.
+fn get_cos_sin(quarters: i8) -> (i8, i8) {
+    match quarters.rem_euclid(4) {
+        0 => (1, 0),
+        1 => (0, 1),
+        2 => (-1, 0),
+        _ => (0, -1),
+    }
+}
+
+/// The turn that is `right` followed by `left`.
+fn multiply(left: &Rotation, right: &Rotation) -> Rotation {
+    let mut product = [[0; 3]; 3];
+    for (row, entries) in product.iter_mut().enumerate() {
+        for (column, entry) in entries.iter_mut().enumerate() {
+            *entry = (0..3).map(|k| left[row][k] * right[k][column]).sum();
+        }
+    }
+    product
 }

@@ -9,6 +9,7 @@
 // Any modifications or derivative works of this code must retain this
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
+
 //! `rabi_oscillations`: the readout over the amplitude of the qubit's drive, whose first half period is the
 //! amplitude of its pi pulse.
 
@@ -52,6 +53,7 @@ pub const NODE: Node = Node {
     stored: &[("amp180", "rxy:amp180")],
 };
 
+/// The amplitudes of the drive.
 fn get_sweeps(
     qubit: &str,
     record: &Record,
@@ -85,12 +87,22 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         )));
     };
     let signal = get_projection(values);
-    let mut parameters = oscillation::guess_cosine(amplitudes, &signal)?;
+    let fitted = fit_rabi(amplitudes, &signal)?;
+    let error = check_oscillation(&fitted, signal.len())?;
+    get_pi_amplitude(fitted, amplitudes, error)
+}
+
+/// The cosine fitted to the readout over the amplitudes.
+fn fit_rabi(amplitudes: &[f64], signal: &[f64]) -> Result<Fitted, Error> {
+    let mut parameters = oscillation::guess_cosine(amplitudes, signal)?;
     // As tergite-tuner's RabiModel: the readout is at its least with no drive.
     parameters[2].value = PI;
     parameters[2].vary = false;
-    let fitted = oscillation::fit_cosine(amplitudes, &signal, &parameters)?;
-    let error = check_oscillation(&fitted, signal.len())?;
+    Ok(oscillation::fit_cosine(amplitudes, signal, &parameters)?)
+}
+
+/// The cosine's fits with `amp180`, half its period, whose error follows from the frequency's `error`.
+fn get_pi_amplitude(fitted: Fitted, amplitudes: &[f64], error: f64) -> Result<Fits, Error> {
     let frequency = fitted.parameters["frequency"];
     let amp180 = 1.0 / (2.0 * frequency.value);
     if !(amplitudes[0]..=amplitudes[amplitudes.len() - 1]).contains(&amp180) {
@@ -99,14 +111,11 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         )));
     }
     let mut fits = fitted.parameters;
-    let error = amp180 * error / frequency.value;
-    fits.insert(
-        "amp180".into(),
-        Fit {
-            value: amp180,
-            error: Some(error),
-        },
-    );
+    let amplitude = Fit {
+        value: amp180,
+        error: Some(amp180 * error / frequency.value),
+    };
+    fits.insert("amp180".into(), amplitude);
     Ok(fits)
 }
 

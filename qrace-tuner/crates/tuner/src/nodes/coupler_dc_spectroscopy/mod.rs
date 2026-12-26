@@ -31,15 +31,15 @@ mod refine;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
-
 use serde_json::Value;
 
+use super::common::{
+    get_attribute_number, get_attributes, get_coupler_attribute, get_coupler_attribute_number,
+};
 use super::coupler_spectroscopy::get_roles;
 use super::{Element, Node};
 use crate::config::DeviceConfig;
-use crate::fit::{Dataset, Fit};
-use crate::session::COUPLER_STATE;
+use crate::fit::{Attributes, Dataset, Fit};
 use crate::state::Record;
 use crate::{Error, Fits};
 
@@ -102,14 +102,13 @@ pub const NODE: Node = Node {
 
 /// The coupler's curve, from the crossings its dataset's qubits keep in their attributes.
 pub fn analyse(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
-    let roles = get_roles(dataset, coupler)?;
+    let elements = get_roles(dataset, coupler)?;
     let mut evidence = Evidence::default();
-    for (element, role) in roles.iter().zip(["control", "target"]) {
-        let attributes = &dataset.variables[&format!("y{element}")].attributes;
+    for (element, role) in elements.iter().zip(["control", "target"]) {
+        let attributes = get_attributes(dataset, element);
         add_qubit(&mut evidence, attributes, element, role)?;
     }
-    let attributes = &dataset.variables[&format!("y{}", roles[0])].attributes;
-    let max_asymmetry = get_max_asymmetry(attributes, coupler)?;
+    let max_asymmetry = get_max_asymmetry(get_attributes(dataset, &elements[0]), coupler)?;
     let found = fit_curve(
         &evidence.crossings,
         &evidence.sweeps,
@@ -144,6 +143,7 @@ struct Sweep {
     step: f64,
 }
 
+/// No points: the node does not measure.
 fn get_no_points(_: &str, _: &Record, _: &DeviceConfig) -> Result<Vec<Vec<f64>>, Error> {
     Ok(Vec::new())
 }
@@ -152,29 +152,19 @@ fn get_no_points(_: &str, _: &Record, _: &DeviceConfig) -> Result<Vec<Vec<f64>>,
 /// its resonator's sweep.
 fn add_qubit(
     evidence: &mut Evidence,
-    attributes: &BTreeMap<String, Value>,
+    attributes: &Attributes,
     element: &str,
     role: &str,
 ) -> Result<(), Error> {
-    let get = |field: &str| {
-        (attributes.get(field))
-            .and_then(Value::as_f64)
-            .ok_or_else(|| Error::invalid_input(format!("y{element} keeps no {field}")))
-    };
-    let (qubit, resonator) = (
-        get("clock_freqs:f01")? / GHZ,
-        get("clock_freqs:readout")? / GHZ,
-    );
-    for current in get_list(attributes, &format!("{role}_qubit_crossing_points")) {
+    let qubit = get_kept_frequency(attributes, element, "clock_freqs:f01")?;
+    let resonator = get_kept_frequency(attributes, element, "clock_freqs:readout")?;
+    for current in get_currents(attributes, &format!("{role}_qubit_crossing_points")) {
         evidence.crossings.push(Crossing {
-            current: current / MA,
+            current,
             levels: vec![qubit],
         });
     }
-    let found: Vec<f64> = get_list(attributes, &format!("{role}_resonator_crossing_points"))
-        .iter()
-        .map(|current| current / MA)
-        .collect();
+    let found = get_currents(attributes, &format!("{role}_resonator_crossing_points"));
     for current in &found {
         evidence.crossings.push(Crossing {
             current: *current,
@@ -195,48 +185,56 @@ fn add_qubit(
     Ok(())
 }
 
+/// A frequency of the qubit's, in GHz, which its dataset keeps.
+fn get_kept_frequency(attributes: &Attributes, element: &str, field: &str) -> Result<f64, Error> {
+    match get_attribute_number(attributes, field) {
+        Some(frequency) => Ok(frequency / GHZ),
+        None => Err(Error::invalid_input(format!("y{element} keeps no {field}"))),
+    }
+}
+
+/// A list of currents of the coupler's record, in mA.
+fn get_currents(attributes: &Attributes, field: &str) -> Vec<f64> {
+    (get_list(attributes, field).iter())
+        .map(|current| current / MA)
+        .collect()
+}
+
 /// The qubit's frequencies over the currents, if the coupler's record has them.
-fn get_pull(attributes: &BTreeMap<String, Value>, role: &str) -> Option<Pull> {
+fn get_pull(attributes: &Attributes, role: &str) -> Option<Pull> {
     let currents = get_list(attributes, &format!("{role}_qubit_currents"));
     let frequencies = get_list(attributes, &format!("{role}_qubit_frequencies"));
-    let (currents, frequencies): (Vec<f64>, Vec<f64>) = (currents.iter().zip(frequencies))
-        .map(|(current, frequency)| (current / MA, frequency / GHZ))
-        .unzip();
-    if currents.is_empty() {
-        return None;
-    }
     let field = format!("{role}_qubit_frequency_step");
-    let step = match get_coupler_value(attributes, &field).and_then(Value::as_f64) {
+    let step = match get_coupler_attribute_number(attributes, &field) {
         Some(step) if step / GHZ > 0.0 => step / GHZ,
         _ => PULL_STEP,
     };
-    Some(Pull {
-        currents,
-        frequencies,
+    let mut pull = Pull {
+        currents: Vec::new(),
+        frequencies: Vec::new(),
         step,
-    })
-}
-
-/// A field of the coupler's record, which the dataset keeps in each of its qubits' attributes.
-// `'a`: the value returned is the attributes' own, borrowed, not a copy.
-fn get_coupler_value<'a>(
-    attributes: &'a BTreeMap<String, Value>,
-    field: &str,
-) -> Option<&'a Value> {
-    attributes.get(COUPLER_STATE)?.get(field)
+    };
+    for (current, frequency) in currents.iter().zip(&frequencies) {
+        pull.currents.push(current / MA);
+        pull.frequencies.push(frequency / GHZ);
+    }
+    if pull.currents.is_empty() {
+        return None;
+    }
+    Some(pull)
 }
 
 /// A list of numbers of the coupler's record, empty if it has none.
-fn get_list(attributes: &BTreeMap<String, Value>, field: &str) -> Vec<f64> {
-    let Some(values) = get_coupler_value(attributes, field).and_then(Value::as_array) else {
+fn get_list(attributes: &Attributes, field: &str) -> Vec<f64> {
+    let Some(Value::Array(values)) = get_coupler_attribute(attributes, field) else {
         return Vec::new();
     };
     values.iter().filter_map(Value::as_f64).collect()
 }
 
 /// The coupler's `max_asymmetry`, or [`MAX_ASYMMETRY`].
-fn get_max_asymmetry(attributes: &BTreeMap<String, Value>, coupler: &str) -> Result<f64, Error> {
-    let Some(value) = get_coupler_value(attributes, "max_asymmetry") else {
+fn get_max_asymmetry(attributes: &Attributes, coupler: &str) -> Result<f64, Error> {
+    let Some(value) = get_coupler_attribute(attributes, "max_asymmetry") else {
         return Ok(MAX_ASYMMETRY);
     };
     match value.as_f64() {

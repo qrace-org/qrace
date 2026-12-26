@@ -13,11 +13,8 @@
 //! `ro_frequency_three_state_optimization`: the readout frequency at which the resonator's responses to the
 //! qubit in 0, 1 and 2 lie furthest apart.
 
-use num_complex::Complex64;
-
-use super::common::get_linspace;
-use super::common::get_points;
-use super::ro_frequency_two_state_optimization::get_furthest;
+use super::common::{check_span, get_linspace_around, get_points};
+use super::ro_frequency_two_state_optimization::{get_furthest, get_responses};
 use super::{Element, Node};
 use crate::config::DeviceConfig;
 use crate::fit::Dataset;
@@ -68,12 +65,8 @@ fn get_sweeps(
     let centre = (ground + second) / 2.0;
     let span = get_number(record, qubit, "frequency_span")?;
     let points = get_points(record, qubit, "frequency_points", 3.0, DEFAULT_POINTS)?;
-    if span <= 0.0 || span / 2.0 >= centre {
-        return Err(Error::invalid_input(format!(
-            "{qubit} sweeps {span} Hz around {centre} Hz: give a span above 0 that keeps every frequency above 0"
-        )));
-    }
-    let frequencies = get_linspace(centre - span / 2.0, centre + span / 2.0, points);
+    check_span(qubit, span, centre)?;
+    let frequencies = get_linspace_around(centre, span, points);
     Ok(vec![vec![0.0, 1.0, 2.0], frequencies])
 }
 
@@ -81,15 +74,14 @@ fn get_sweeps(
 /// `(|S0 - S1| + 2 |S1 - S2| + |S2 - S0|) / 4`, the pair of 1 and 2, nearest, twice. `distance` is that
 /// there.
 pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
-    get_furthest(
-        dataset,
-        qubit,
-        &[0.0, 1.0, 2.0],
-        |states: &[Complex64]| {
+    let responses = get_responses(dataset, qubit, &[0.0, 1.0, 2.0])?;
+    let distances: Vec<f64> = (responses.states.iter())
+        .map(|states| {
             ((states[0] - states[1]).norm()
                 + 2.0 * (states[1] - states[2]).norm()
                 + (states[2] - states[0]).norm())
                 / 4.0
-        },
-    )
+        })
+        .collect();
+    get_furthest(&responses.frequencies, &distances)
 }

@@ -14,13 +14,17 @@
 
 //! A qubit's frequency over the currents, which the coupler pulls, and how well a curve explains it.
 
-use super::curve::get_shape;
+use std::f64::consts::PI;
+
 use super::{CAP, MIN_PEAKS, PULL_OUTLIER};
+use crate::nodes::common::get_squid_shape;
 
 /// The highest `1 / s₀` [`fit_pull`] tries: the coupler crosses the qubit where its shape is `s₀`, a third
 /// of the way up at the lowest, for a qubit a third of the way up a curve whose top is at most [`MAX_TOP`].
 const MAX_POLE: f64 = 3.0;
 const POLES: usize = 30;
+/// The steps of the golden-section search for the best `t` between two of the [`POLES`].
+const GOLDEN_STEPS: usize = 10;
 
 /// A qubit's frequency at each current where its spectroscopy found its peak, in mA and GHz, and the step of
 /// its spectroscopy's frequencies, which each peak is known to: the coupler pulls it by about their coupling
@@ -67,6 +71,8 @@ pub(super) fn get_pull_misfit(pulls: &[(Pull, f64)], centre: f64, period: f64) -
         .sum()
 }
 
+/// The qubit's frequency and coupling that explain one pull best at a curve's `centre`, `period` and
+/// `asymmetry`, its peaks far from `median` counted in steps.
 pub(super) fn fit_pull(
     pull: &Pull,
     median: f64,
@@ -74,10 +80,13 @@ pub(super) fn fit_pull(
     period: f64,
     asymmetry: f64,
 ) -> PullFit {
-    let shape = |current: f64| get_shape((current - centre) / period, asymmetry);
     // Each peak's shape, and its frequency from the median in steps.
     let points: Vec<(f64, f64)> = (pull.currents.iter().zip(&pull.frequencies))
-        .map(|(current, frequency)| (shape(*current), (frequency - median) / pull.step))
+        .map(|(current, frequency)| {
+            let turns = (current - centre) / period;
+            let shape = get_squid_shape(PI * turns, asymmetry);
+            (shape, (frequency - median) / pull.step)
+        })
         .collect();
     let (t, line) = find_pole(&points);
     let misfit = if line.misfit.is_finite() {
@@ -113,19 +122,25 @@ struct Line {
 /// The `t`, from 0 to [`MAX_POLE`], of the least misfit, and its line: the best of [`POLES`] steps, then a
 /// golden-section search between its neighbours.
 fn find_pole(points: &[(f64, f64)]) -> (f64, Line) {
-    let poles: Vec<(f64, Line)> = (0..=POLES)
-        .map(|index| MAX_POLE * index as f64 / POLES as f64)
-        .map(|t| (t, fit_line(points, t)))
-        .collect();
-    let index = (0..poles.len())
-        .min_by(|a, b| poles[*a].1.misfit.total_cmp(&poles[*b].1.misfit))
+    let mut poles = Vec::with_capacity(POLES + 1);
+    for index in 0..=POLES {
+        let t = MAX_POLE * index as f64 / POLES as f64;
+        poles.push((t, fit_line(points, t)));
+    }
+    let best = (poles.into_iter())
+        .min_by(|a, b| a.1.misfit.total_cmp(&b.1.misfit))
         .expect("poles");
+    search_golden(points, best)
+}
+
+/// The best `t` and line within a step of `start`'s, by golden-section search.
+fn search_golden(points: &[(f64, f64)], start: (f64, Line)) -> (f64, Line) {
     let step = MAX_POLE / POLES as f64;
-    let mut low = (poles[index].0 - step).max(0.0);
-    let mut high = (poles[index].0 + step).min(MAX_POLE);
-    let mut best = poles[index];
+    let mut low = (start.0 - step).max(0.0);
+    let mut high = (start.0 + step).min(MAX_POLE);
+    let mut best = start;
     let ratio = (5f64.sqrt() - 1.0) / 2.0;
-    for _ in 0..10 {
+    for _ in 0..GOLDEN_STEPS {
         let (left, right) = (high - ratio * (high - low), low + ratio * (high - low));
         let (at_left, at_right) = (fit_line(points, left), fit_line(points, right));
         for (t, fitted) in [(left, at_left), (right, at_right)] {
@@ -144,7 +159,6 @@ fn find_pole(points: &[(f64, f64)]) -> (f64, Line) {
 
 /// The line at one `t`, fitted to all the peaks, then again without those it leaves far off.
 fn fit_line(points: &[(f64, f64)], t: f64) -> Line {
-    let lean = |s: f64| s / (t * s - 1.0);
     let mut kept = vec![true; points.len()];
     let mut best = Line {
         misfit: f64::INFINITY,
@@ -152,32 +166,18 @@ fn fit_line(points: &[(f64, f64)], t: f64) -> Line {
         lean: 0.0,
     };
     for _ in 0..2 {
-        let (mut n, mut x, mut y, mut xx, mut xy) = (0.0, 0.0, 0.0, 0.0, 0.0);
-        for ((s, f), kept) in points.iter().zip(&kept) {
-            if *kept {
-                let h = lean(*s);
-                (n, x, y, xx, xy) = (n + 1.0, x + h, y + f, xx + h * h, xy + h * f);
-            }
-        }
-        let determinant = n * xx - x * x;
-        if n < MIN_PEAKS as f64 || determinant <= f64::EPSILON * n * xx {
+        let Some((lean, qubit)) = solve_line(points, &kept, t) else {
             break;
-        }
-        let lean_by = (n * xy - x * y) / determinant;
-        let qubit = (y - lean_by * x) / n;
-        // `L` is `-k t`, with `k` positive.
-        if lean_by > 0.0 || !lean_by.is_finite() {
-            break;
-        }
+        };
         let misses: Vec<f64> = (points.iter())
-            .map(|(s, f)| f - qubit - lean_by * lean(*s))
+            .map(|(s, f)| f - qubit - lean * get_lean(t, *s))
             .collect();
         let misfit = misses.iter().map(|miss| (miss * miss).min(CAP)).sum();
         if misfit < best.misfit {
             best = Line {
                 misfit,
                 qubit,
-                lean: lean_by,
+                lean,
             };
         }
         for (kept, miss) in kept.iter_mut().zip(&misses) {
@@ -185,4 +185,32 @@ fn fit_line(points: &[(f64, f64)], t: f64) -> Line {
         }
     }
     best
+}
+
+/// The `lean` and `qubit` of the least-squares line at one `t` through the peaks kept; none if they are too
+/// few to fix it, or it leans the way no coupling pulls.
+fn solve_line(points: &[(f64, f64)], kept: &[bool], t: f64) -> Option<(f64, f64)> {
+    let (mut n, mut x, mut y, mut xx, mut xy) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for ((s, f), kept) in points.iter().zip(kept) {
+        if *kept {
+            let h = get_lean(t, *s);
+            (n, x, y, xx, xy) = (n + 1.0, x + h, y + f, xx + h * h, xy + h * f);
+        }
+    }
+    let determinant = n * xx - x * x;
+    if n < MIN_PEAKS as f64 || determinant <= f64::EPSILON * n * xx {
+        return None;
+    }
+    let lean = (n * xy - x * y) / determinant;
+    let qubit = (y - lean * x) / n;
+    // `lean` is `-k t`, with `k` positive.
+    if lean > 0.0 || !lean.is_finite() {
+        return None;
+    }
+    Some((lean, qubit))
+}
+
+/// What the line's `lean` multiplies at a peak of shape `s`.
+fn get_lean(t: f64, s: f64) -> f64 {
+    s / (t * s - 1.0)
 }

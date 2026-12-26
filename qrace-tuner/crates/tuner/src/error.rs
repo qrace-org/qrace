@@ -10,7 +10,11 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+//! The tuner's one error type, and the conversions into it.
+
 use std::fmt;
+use std::io;
+use std::path::Path;
 
 use rfqontrol_tuner_fit as fit;
 
@@ -38,6 +42,7 @@ pub enum ErrorKind {
     Stopped,
 }
 
+/// What every fallible function of the tuner returns: what went wrong, and a message that says where.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     pub kind: ErrorKind,
@@ -45,6 +50,7 @@ pub struct Error {
 }
 
 impl Error {
+    /// An error of `kind` with `message`.
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
@@ -52,16 +58,24 @@ impl Error {
         }
     }
 
+    /// An error of kind [`ErrorKind::InvalidInput`].
     pub fn invalid_input(message: impl Into<String>) -> Self {
         Self::new(ErrorKind::InvalidInput, message)
     }
 
+    /// An error of kind [`ErrorKind::AnalysisFailed`].
     pub fn analysis_failed(message: impl Into<String>) -> Self {
         Self::new(ErrorKind::AnalysisFailed, message)
+    }
+
+    /// An error of kind [`ErrorKind::Io`] that names the file or folder at `path`.
+    pub(crate) fn from_io(path: &Path, error: io::Error) -> Self {
+        Self::new(ErrorKind::Io, format!("{}: {error}", path.display()))
     }
 }
 
 impl From<fit::Error> for Error {
+    /// The fitting layer's error as the tuner's, a fit that did not converge being a failed analysis.
     fn from(error: fit::Error) -> Self {
         let kind = match error.kind {
             fit::ErrorKind::Io => ErrorKind::Io,
@@ -73,6 +87,7 @@ impl From<fit::Error> for Error {
 }
 
 impl From<rfqontrol::Error> for Error {
+    /// rfqontrol's error as the tuner's, keeping its kind.
     fn from(error: rfqontrol::Error) -> Self {
         let kind = match error.kind {
             rfqontrol::ErrorKind::Connection => ErrorKind::Connection,
@@ -88,6 +103,7 @@ impl From<rfqontrol::Error> for Error {
 }
 
 impl fmt::Display for Error {
+    /// Writes the message alone.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.message)
     }

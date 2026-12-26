@@ -38,20 +38,15 @@ use utils::start_chip;
 
 const BASELINE: &str = "tests/data/performance/baseline.csv";
 const CHIP: &str = "two_transmons";
+/// How many runs a measure is the median of, unless the environment says.
+const RUNS: &str = "3";
 
 #[test]
 #[ignore = "run by hand with --release: the baseline is a machine's"]
 fn performance_is_no_worse_than_the_baseline() {
-    let runs: usize = std::env::var("RFQONTROL_TUNER_PERF_RUNS")
-        .unwrap_or_else(|_| "3".to_owned())
-        .parse()
-        .expect("a number of runs");
-    let measures: Vec<Measures> = (0..runs).map(|_| tune()).collect();
-    let run = baseline::medians(&measures);
-    let file = std::env::var_os("RFQONTROL_TUNER_PERF_BASELINE").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).join(BASELINE),
-        PathBuf::from,
-    );
+    let measures: Vec<Measures> = (0..get_run_count()).map(|_| tune()).collect();
+    let run = baseline::get_medians(&measures);
+    let file = get_baseline_file();
     if std::env::var_os("RFQONTROL_TUNER_PERF_RECORD").is_some() {
         baseline::write(&file, &run);
         println!("recorded {}", file.display());
@@ -59,12 +54,28 @@ fn performance_is_no_worse_than_the_baseline() {
     }
     let base = baseline::read(&file);
     baseline::print(&base, &run);
-    let worse = baseline::worse(&base, &run);
+    let worse = baseline::get_worse(&base, &run);
     assert!(
         worse.is_empty(),
         "worse than the baseline:\n{}",
         worse.join("\n")
     );
+}
+
+/// How many times to tune, from `RFQONTROL_TUNER_PERF_RUNS`
+fn get_run_count() -> usize {
+    std::env::var("RFQONTROL_TUNER_PERF_RUNS")
+        .unwrap_or_else(|_| RUNS.to_owned())
+        .parse()
+        .expect("a number of runs")
+}
+
+/// The baseline's file: `RFQONTROL_TUNER_PERF_BASELINE`'s, or the one in the repository
+fn get_baseline_file() -> PathBuf {
+    match std::env::var_os("RFQONTROL_TUNER_PERF_BASELINE") {
+        Some(file) => PathBuf::from(file),
+        None => Path::new(env!("CARGO_MANIFEST_DIR")).join(BASELINE),
+    }
 }
 
 /// Tuning a fresh twin's two qubits to a pi pulse, then their coupler to a benchmarked CZ, and the

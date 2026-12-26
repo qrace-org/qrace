@@ -16,6 +16,7 @@ use num_complex::Complex64;
 use serde_json::Value;
 
 use crate::Error;
+use crate::config::ALL;
 use crate::nodes::Node;
 use crate::state::{DeviceState, Record, get_number, get_value};
 
@@ -35,15 +36,19 @@ const DEFAULT_MAX_ZZ: f64 = 10e3;
 const DEFAULT_MIN_DETUNING: f64 = 30e6;
 /// The transitions whose frequencies a qubit's record may have.
 const TRANSITIONS: [&str; 2] = ["clock_freqs:f01", "clock_freqs:f12"];
+/// A coupler's field of the static ZZ between its qubits, in hertz.
+const ZZ_COUPLING: &str = "zz_coupling";
 
 impl Session {
+    /// Measures a qubit node's qubits, in groups that may run together, and gives what was measured in the
+    /// order of `records`, with the first group's device file.
     pub(super) fn measure_apart(
         &mut self,
         node: &Node,
         records: &[(String, Record)],
     ) -> Result<Measured, Error> {
-        let apart = self.get_apart(node)?;
-        let groups = self.get_groups(records, apart);
+        let limits = self.get_apart(node)?;
+        let groups = self.get_groups(records, limits);
         // What was measured of each qubit, at its place in `records`: `None` until its group has run.
         let mut gathered: Vec<Option<(Sweeps, Vec<Complex64>)>> = vec![None; records.len()];
         let mut device_file = None;
@@ -57,95 +62,55 @@ impl Session {
                 gathered[*index] = Some((sweeps, values));
             }
         }
-        let mut sweeps = Vec::new();
-        let mut values = Vec::new();
-        for part in gathered {
-            let (qubit_sweeps, qubit_values) = part.expect("every qubit is in a group");
-            sweeps.push(qubit_sweeps);
-            values.push(qubit_values);
-        }
-        Ok(Measured {
-            sweeps,
-            values,
-            device_file: device_file.expect("a node has a qubit"),
-        })
-    }
-
-    /// The qubits, as places in `records`, in groups none of whose qubits are to be measured apart: each joins
-    /// the first group it can.
-    fn get_groups(&self, records: &[(String, Record)], apart: (f64, f64)) -> Vec<Vec<usize>> {
-        let mut groups: Vec<Vec<usize>> = Vec::new();
-        for (index, (qubit, _)) in records.iter().enumerate() {
-            let is_free = |group: &Vec<usize>| {
-                !(group.iter()).any(|other| self.are_apart(qubit, &records[*other].0, apart))
-            };
-            match groups.iter_mut().find(|group| is_free(group)) {
-                Some(group) => group.push(index),
-                None => groups.push(vec![index]),
-            }
-        }
-        groups
+        let device_file = device_file.expect("a node has a qubit");
+        Ok(join_groups(gathered, device_file))
     }
 
     /// The node's `max_zz` and `min_detuning`, from its all section.
     pub(super) fn get_apart(&self, node: &Node) -> Result<(f64, f64), Error> {
-        let overrides = self.config.nodes.get_overrides(node.name, "all");
+        let overrides = self.config.nodes.get_overrides(node.name, ALL);
         Ok((
             get_frequency_or(&overrides, MAX_ZZ, DEFAULT_MAX_ZZ)?,
             get_frequency_or(&overrides, MIN_DETUNING, DEFAULT_MIN_DETUNING)?,
         ))
     }
 
-    pub(super) fn are_apart(&self, first: &str, second: &str, apart: (f64, f64)) -> bool {
-        are_apart(&self.state, &self.config.couplers, first, second, apart)
+    /// Whether two qubits are measured apart, by the `limits` [`Self::get_apart`] gives.
+    pub(super) fn are_apart(&self, first: &str, second: &str, limits: (f64, f64)) -> bool {
+        are_apart(&self.state, &self.config.couplers, first, second, limits)
     }
-}
 
-/// Whether two qubits are measured apart: one of `couplers` joins them and their static ZZ there is not
-/// known to be within `max_zz`, or two of their transitions are closer than `min_detuning`.
-fn are_apart(
-    state: &DeviceState,
-    couplers: &[String],
-    first: &str,
-    second: &str,
-    (max_zz, min_detuning): (f64, f64),
-) -> bool {
-    if first == second {
-        return false;
-    }
-    let is_coupled =
-        (couplers.iter()).any(|coupler| is_coupled_by(state, coupler, [first, second], max_zz));
-    let own = get_transition_frequencies(state, first);
-    let other = get_transition_frequencies(state, second);
-    let is_close = (own.iter()).any(|a| (other.iter()).any(|b| (a - b).abs() < min_detuning));
-    is_coupled || is_close
-}
-
-/// Whether `coupler` joins the two qubits, and their static ZZ there is not known to be within `max_zz`.
-fn is_coupled_by(state: &DeviceState, coupler: &str, qubits: [&str; 2], max_zz: f64) -> bool {
-    let Some(record) = state.couplers.get(coupler) else {
-        return false;
-    };
-    let roles: Vec<Option<&str>> = (ROLES.iter())
-        .map(|role| get_value(record, role).and_then(Value::as_str))
-        .collect();
-    let joins = qubits.iter().all(|qubit| roles.contains(&Some(*qubit)));
-    let zz = get_value(record, "zz_coupling").and_then(Value::as_f64);
-    joins && zz.is_none_or(|zz| zz.abs() > max_zz)
-}
-
-/// The frequencies of the qubit's transitions that are known.
-fn get_transition_frequencies(state: &DeviceState, qubit: &str) -> Vec<f64> {
-    let mut frequencies = Vec::new();
-    let Some(record) = state.transmons.get(qubit) else {
-        return frequencies;
-    };
-    for path in TRANSITIONS {
-        if let Some(frequency) = get_value(record, path).and_then(Value::as_f64) {
-            frequencies.push(frequency);
+    /// The qubits, as places in `records`, in groups none of whose qubits are to be measured apart: each joins
+    /// the first group it can.
+    fn get_groups(&self, records: &[(String, Record)], limits: (f64, f64)) -> Vec<Vec<usize>> {
+        let mut groups: Vec<Vec<usize>> = Vec::new();
+        for (index, (qubit, _)) in records.iter().enumerate() {
+            let free = groups.iter().position(|group| {
+                !(group.iter()).any(|other| self.are_apart(qubit, &records[*other].0, limits))
+            });
+            match free {
+                Some(place) => groups[place].push(index),
+                None => groups.push(vec![index]),
+            }
         }
+        groups
     }
-    frequencies
+}
+
+/// What the groups measured, as one measurement in the qubits' order.
+fn join_groups(gathered: Vec<Option<(Sweeps, Vec<Complex64>)>>, device_file: String) -> Measured {
+    let mut sweeps = Vec::new();
+    let mut values = Vec::new();
+    for part in gathered {
+        let (qubit_sweeps, qubit_values) = part.expect("every qubit is in a group");
+        sweeps.push(qubit_sweeps);
+        values.push(qubit_values);
+    }
+    Measured {
+        sweeps,
+        values,
+        device_file,
+    }
 }
 
 /// The all section's frequency `name`, 0 or more, or `default`.
@@ -160,6 +125,72 @@ fn get_frequency_or(overrides: &Record, name: &str, default: f64) -> Result<f64,
         )));
     }
     Ok(value)
+}
+
+/// Whether two qubits are measured apart: one of `couplers` joins them and their static ZZ there is not
+/// known to be within `max_zz`, or two of their transitions are closer than `min_detuning`, the `limits`.
+fn are_apart(
+    state: &DeviceState,
+    couplers: &[String],
+    first: &str,
+    second: &str,
+    limits: (f64, f64),
+) -> bool {
+    if first == second {
+        return false;
+    }
+    let (max_zz, min_detuning) = limits;
+    for coupler in couplers {
+        if is_coupled_by(state, coupler, [first, second], max_zz) {
+            return true;
+        }
+    }
+    for own in get_transition_frequencies(state, first) {
+        for other in get_transition_frequencies(state, second) {
+            if (own - other).abs() < min_detuning {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Whether `coupler` joins the two qubits, and their static ZZ there is not known to be within `max_zz`.
+fn is_coupled_by(state: &DeviceState, coupler: &str, qubits: [&str; 2], max_zz: f64) -> bool {
+    let Some(record) = state.couplers.get(coupler) else {
+        return false;
+    };
+    let mut joined = Vec::new();
+    for role in ROLES {
+        if let Some(Value::String(qubit)) = get_value(record, role) {
+            joined.push(qubit.as_str());
+        }
+    }
+    if !qubits.iter().all(|qubit| joined.contains(qubit)) {
+        return false;
+    }
+    if let Some(value) = get_value(record, ZZ_COUPLING)
+        && let Some(zz) = value.as_f64()
+    {
+        return zz.abs() > max_zz;
+    }
+    true
+}
+
+/// The frequencies of the qubit's transitions that are known.
+fn get_transition_frequencies(state: &DeviceState, qubit: &str) -> Vec<f64> {
+    let mut frequencies = Vec::new();
+    let Some(record) = state.transmons.get(qubit) else {
+        return frequencies;
+    };
+    for path in TRANSITIONS {
+        if let Some(value) = get_value(record, path)
+            && let Some(frequency) = value.as_f64()
+        {
+            frequencies.push(frequency);
+        }
+    }
+    frequencies
 }
 
 #[cfg(test)]

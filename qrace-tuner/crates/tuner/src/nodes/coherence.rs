@@ -12,7 +12,7 @@
 
 //! What `t1`, `t2` and `t2_echo` share: their delays, and a decay time fitted to what was measured.
 
-use super::common::{get_linspace, get_numbers_or, get_projection, get_variable};
+use super::common::{get_linspace, get_numbers_or, get_projection, get_variable, is_rising};
 use crate::fit::models::{decay, oscillation};
 use crate::fit::{Dataset, Fit, Fitted};
 use crate::state::{Record, get_number};
@@ -34,6 +34,8 @@ const SPAN_IN_T1: f64 = 3.0;
 const DELAY_GRID: f64 = 4e-9;
 /// The longest delay: 5 ms, beyond any transmon's coherence.
 const MAX_DELAY: f64 = 5e-3;
+/// How far a delay may be from a whole number of the step, as a part of the step.
+const STEP_TOLERANCE: f64 = 1e-3;
 /// A nanosecond, the time rfqontrol schedules to.
 pub const NANOSECOND: f64 = 1e-9;
 
@@ -56,25 +58,7 @@ pub fn get_delays(
     step: f64,
 ) -> Result<Vec<f64>, Error> {
     let delays = get_numbers_or(record, qubit, "delays", default)?;
-    let least = 2 * oscillation::DECAYING_COSINE.len();
-    let is_rising = delays.windows(2).all(|pair| pair[1] > pair[0]);
-    if delays.len() < least || !is_rising || delays[0] < 0.0 || delays[delays.len() - 1] > MAX_DELAY
-    {
-        return Err(Error::invalid_input(format!(
-            "{qubit} delays are {} values: give at least {least}, from 0 to {MAX_DELAY} s, each above the \
-             one before",
-            delays.len()
-        )));
-    }
-    if let Some(delay) = delays
-        .iter()
-        .find(|delay| ((*delay / step).round() * step - *delay).abs() > 1e-3 * step)
-    {
-        return Err(Error::invalid_input(format!(
-            "{qubit} has a delay of {delay} s: give each a whole number of {} ns",
-            step / NANOSECOND
-        )));
-    }
+    check_delays(qubit, &delays, step)?;
     Ok(delays)
 }
 
@@ -102,31 +86,63 @@ pub fn get_delays_from_t1(record: &Record, qubit: &str, step: f64) -> Result<Vec
     get_delays(record, qubit, &default, step)
 }
 
+/// The fits of the `model` to the qubit's readout over its delays, and `time`, the decay's, in microseconds.
 pub fn analyse(dataset: &Dataset, qubit: &str, model: Decay) -> Result<Fits, Error> {
     let (values, axes) = get_variable(dataset, qubit)?;
-    // A node may sweep other things at one point each, such as t2 its drive's frequency.
-    let (Some(delays), true) = (
-        axes.last(),
-        axes.iter().rev().skip(1).all(|axis| axis.len() == 1),
-    ) else {
-        return Err(Error::invalid_input(format!(
-            "y{qubit} is not over one delay"
-        )));
-    };
-    let delays: Vec<f64> = delays.iter().map(|delay| delay / MICROSECOND).collect();
+    let delays = get_delay_axis(qubit, &axes)?;
     let signal = get_projection(values);
-    let fitted = fit(&delays, &signal, model)?;
+    let fitted = fit_model(&delays, &signal, model)?;
     let time = check_decay(&fitted, &delays, &signal)?;
     let mut fits = fitted.parameters;
     fits.insert("time".into(), time);
     Ok(fits)
 }
 
-fn fit(delays: &[f64], signal: &[f64], model: Decay) -> Result<Fitted, Error> {
-    Ok(match model {
+/// That the delays are at least twice the model's parameters, from 0 to 5 ms, rising, each a whole number of
+/// `step`.
+fn check_delays(qubit: &str, delays: &[f64], step: f64) -> Result<(), Error> {
+    let least = 2 * oscillation::DECAYING_COSINE.len();
+    if delays.len() < least
+        || !is_rising(delays)
+        || delays[0] < 0.0
+        || delays[delays.len() - 1] > MAX_DELAY
+    {
+        return Err(Error::invalid_input(format!(
+            "{qubit} delays are {} values: give at least {least}, from 0 to {MAX_DELAY} s, each above the \
+             one before",
+            delays.len()
+        )));
+    }
+    for delay in delays {
+        if ((delay / step).round() * step - delay).abs() > STEP_TOLERANCE * step {
+            return Err(Error::invalid_input(format!(
+                "{qubit} has a delay of {delay} s: give each a whole number of {} ns",
+                step / NANOSECOND
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The delays in microseconds: the last axis. A node may sweep other things at one point each before it,
+/// such as t2 its drive's frequency.
+fn get_delay_axis(qubit: &str, axes: &[&[f64]]) -> Result<Vec<f64>, Error> {
+    if let Some((delays, others)) = axes.split_last()
+        && others.iter().all(|axis| axis.len() == 1)
+    {
+        return Ok(delays.iter().map(|delay| delay / MICROSECOND).collect());
+    }
+    Err(Error::invalid_input(format!(
+        "y{qubit} is not over one delay"
+    )))
+}
+
+/// The least-squares fit of the model to the signal over the delays.
+fn fit_model(delays: &[f64], signal: &[f64], model: Decay) -> Result<Fitted, Error> {
+    match model {
         Decay::Exponential => {
             let guess = decay::guess_exponential_decay(delays, signal)?;
-            decay::fit_exponential_decay(delays, signal, &guess)?
+            Ok(decay::fit_exponential_decay(delays, signal, &guess)?)
         }
         Decay::Oscillating { periods } => {
             // From the spectrum's strongest line, and from the frequency the fringes were set to: noise can
@@ -134,16 +150,15 @@ fn fit(delays: &[f64], signal: &[f64], model: Decay) -> Result<Fitted, Error> {
             let guess = oscillation::guess_decaying_cosine(delays, signal)?;
             let mut expected = guess.clone();
             expected[1].value = periods / (delays[delays.len() - 1] - delays[0]);
-            let fits = [guess, expected]
-                .map(|guess| oscillation::fit_decaying_cosine(delays, signal, &guess));
-            let [first, second] = fits;
-            match (first, second) {
+            let first = oscillation::fit_decaying_cosine(delays, signal, &guess);
+            let second = oscillation::fit_decaying_cosine(delays, signal, &expected);
+            Ok(match (first, second) {
                 (Ok(first), Ok(second)) if second.chi_square < first.chi_square => second,
                 (Ok(first), _) => first,
                 (Err(_), second) => second?,
-            }
+            })
         }
-    })
+    }
 }
 
 /// The decay's time: known to a quarter, within the sweep, and of a signal that decays by more than the noise.

@@ -14,11 +14,11 @@
 //! number of pulses, repeated: at the pi amplitude they turn the qubit whole turns, and an error adds up
 //! with each.
 
-use super::common::{get_linspace, get_number_or, get_points};
+use super::common::{get_fit_without_error, get_linspace, get_number_or, get_points};
 use super::repetitions;
 use super::{Element, Node};
 use crate::config::DeviceConfig;
-use crate::fit::{Dataset, Fit};
+use crate::fit::Dataset;
 use crate::state::{Record, get_number};
 use crate::{Error, Fits};
 
@@ -50,6 +50,7 @@ pub const NODE: Node = Node {
     stored: &[("amp180", "rxy:amp180")],
 };
 
+/// The repetitions, and amplitudes around the pi amplitude.
 fn get_sweeps(
     qubit: &str,
     record: &Record,
@@ -92,12 +93,5 @@ pub(super) fn get_n_rabi_sweeps(
 /// repetitions, is least.
 pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
     let amp180 = repetitions::get_nearest_ground(dataset, qubit)?;
-    Ok([(
-        "amp180".to_string(),
-        Fit {
-            value: amp180,
-            error: None,
-        },
-    )]
-    .into())
+    Ok([("amp180".to_string(), get_fit_without_error(amp180))].into())
 }

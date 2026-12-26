@@ -12,8 +12,8 @@
 
 //! `cz_chevron`: the frequencies and durations that take |11> there and back.
 
-use super::super::common::{get_linspace, get_points};
-use super::super::coupler_spectroscopy::get_list_fits;
+use super::super::common::{get_linspace_around, get_points};
+use super::super::coupler_spectroscopy::add_list_fits;
 use super::super::randomized_benchmarking::SECTORS;
 use super::super::{Element, Node};
 use super::leads::get_leads;
@@ -22,6 +22,7 @@ use super::{
     get_coupler_number_or, get_durations, get_parking_current,
 };
 use crate::config::DeviceConfig;
+use crate::fit::Dataset;
 use crate::fit::models::oscillation;
 use crate::state::Record;
 use crate::{Error, Fits};
@@ -73,7 +74,8 @@ pub const CZ_CHEVRON: Node = Node {
     ],
 };
 
-pub fn analyse_chevron(dataset: &crate::fit::Dataset, coupler: &str) -> Result<Fits, Error> {
+/// Each frequency that takes |11> there and back, and the duration it takes.
+pub fn analyse_chevron(dataset: &Dataset, coupler: &str) -> Result<Fits, Error> {
     let (sweeps, leads) = get_leads(dataset, coupler)?;
     let [currents, frequencies, durations] = sweeps.as_slice() else {
         return Err(Error::invalid_input(format!(
@@ -88,23 +90,24 @@ pub fn analyse_chevron(dataset: &crate::fit::Dataset, coupler: &str) -> Result<F
             durations.len()
         )));
     }
-    let mut working = (Vec::new(), Vec::new());
+    let mut working_frequencies = Vec::new();
+    let mut working_durations = Vec::new();
     for (frequency, column) in frequencies.iter().zip(leads.chunks(durations.len())) {
-        if let Some(duration) = get_working_duration(durations, column) {
-            working.0.push(*frequency);
-            working.1.push(duration);
+        if let Some(duration) = find_working_duration(durations, column) {
+            working_frequencies.push(*frequency);
+            working_durations.push(duration);
         }
     }
-    if working.0.is_empty() {
+    if working_frequencies.is_empty() {
         return Err(Error::analysis_failed(format!(
             "{coupler}: no frequency takes |11> there and back within the durations, by a swing of at least \
              {MIN_SWING} of the qubits' leads"
         )));
     }
-    Ok(get_list_fits([
-        ("cz_working_frequencies", working.0),
-        ("cz_working_durations", working.1),
-    ]))
+    let mut fits = Fits::new();
+    add_list_fits(&mut fits, "cz_working_frequencies", &working_frequencies);
+    add_list_fits(&mut fits, "cz_working_durations", &working_durations);
+    Ok(fits)
 }
 
 /// tergite-tuner's chevron: frequencies around the coupler's `cz_pulse_frequency`, and durations up to 40 ns
@@ -129,23 +132,29 @@ fn get_chevron_sweeps(
              frequency on one side of 0"
         )));
     }
+    let durations = get_chevron_durations(qubit, record)?;
+    let frequencies = get_linspace_around(centre, span, points);
+    Ok(vec![frequencies, durations])
+}
+
+/// The chevron's durations: from the coupler's `duration_start` to its `duration_stop`, `duration_step`
+/// apart, or tergite-tuner's.
+fn get_chevron_durations(qubit: &str, record: &Record) -> Result<Vec<f64>, Error> {
     let half = get_coupler_number(record, qubit, "cz_half_duration")?;
     // tergite-tuner's last duration: twice the half, in whole nanoseconds of 4, and 40 ns.
     let last = ((2.0 * half * 1e9).round() / DURATION_GRID).floor() * DURATION_GRID * 1e-9
         + DURATION_SLACK;
-    let durations = get_durations(
+    get_durations(
         qubit,
         get_coupler_number_or(record, qubit, "duration_start", FIRST_DURATION)?,
         get_coupler_number_or(record, qubit, "duration_stop", last)?,
         get_coupler_number_or(record, qubit, "duration_step", DURATION_STEP)?,
-    )?;
-    let frequencies = get_linspace(centre - span / 2.0, centre + span / 2.0, points);
-    Ok(vec![frequencies, durations])
+    )
 }
 
 /// The CZ's duration at one frequency: the period of the leads over the durations, in whole nanoseconds of 4;
 /// none where they do not oscillate enough, or the period is not known or not within the durations.
-fn get_working_duration(durations: &[f64], column: &[f64]) -> Option<f64> {
+fn find_working_duration(durations: &[f64], column: &[f64]) -> Option<f64> {
     let (first, last) = (durations[0], durations[durations.len() - 1]);
     let parameters = oscillation::guess_cosine(durations, column).ok()?;
     let fitted = oscillation::fit_cosine(durations, column, &parameters).ok()?;
@@ -157,5 +166,8 @@ fn get_working_duration(durations: &[f64], column: &[f64]) -> Option<f64> {
     let period = 1.0 / rate.value;
     let is_working =
         swing >= MIN_SWING && is_known && rate.value > 0.0 && (first..=last).contains(&period);
-    is_working.then(|| (period * 1e9 / DURATION_GRID).round() * DURATION_GRID * 1e-9)
+    if !is_working {
+        return None;
+    }
+    Some((period * 1e9 / DURATION_GRID).round() * DURATION_GRID * 1e-9)
 }

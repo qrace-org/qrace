@@ -51,6 +51,7 @@ pub const NODE: Node = Node {
     stored: &[("all_xy_error", "all_xy_error")],
 };
 
+/// The place of each pair, and of the two states.
 fn get_sweeps(
     _qubit: &str,
     _record: &Record,
@@ -76,9 +77,21 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
             "the ground and the excited state read out the same",
         ));
     }
-    let deviations: Vec<f64> = (values.iter().zip(IDEAL))
-        .map(|(value, ideal)| (get_population(*value, ground, excited) - ideal).abs())
-        .collect();
+    let deviations = get_deviations(values, ground, excited);
+    let error = get_mean_and_spread(&deviations);
+    Ok([("all_xy_error".to_string(), error)].into())
+}
+
+/// How far the population after each pair is from its ideal. The population is the readout's place on the
+/// line from the ground state's to the excited state's: 0 at one, 1 at the other.
+fn get_deviations(values: &[Complex64], ground: Complex64, excited: Complex64) -> Vec<f64> {
+    (values.iter().zip(IDEAL))
+        .map(|(value, ideal)| (((value - ground) / (excited - ground)).re - ideal).abs())
+        .collect()
+}
+
+/// The mean of the deviations, with their spread as its error.
+fn get_mean_and_spread(deviations: &[f64]) -> Fit {
     let count = deviations.len() as f64;
     let mean = deviations.iter().sum::<f64>() / count;
     let spread = (deviations
@@ -87,18 +100,8 @@ pub fn analyse(dataset: &Dataset, qubit: &str) -> Result<Fits, Error> {
         .sum::<f64>()
         / count)
         .sqrt();
-    Ok([(
-        "all_xy_error".to_string(),
-        Fit {
-            value: mean,
-            error: Some(spread),
-        },
-    )]
-    .into())
-}
-
-/// The readout's place on the line from the ground state's to the excited state's: 0 at one, 1 at the
-/// other.
-fn get_population(value: Complex64, ground: Complex64, excited: Complex64) -> f64 {
-    ((value - ground) / (excited - ground)).re
+    Fit {
+        value: mean,
+        error: Some(spread),
+    }
 }

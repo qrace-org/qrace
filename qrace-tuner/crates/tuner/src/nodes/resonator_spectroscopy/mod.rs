@@ -16,6 +16,7 @@ mod analysis;
 
 pub use analysis::{analyse, analyse_s21};
 
+use super::common::{check_span, get_steps};
 use super::{Element, Node};
 use crate::Error;
 use crate::config::DeviceConfig;
@@ -70,26 +71,14 @@ pub(super) fn get_frequencies(
     centre: f64,
 ) -> Result<Vec<Vec<f64>>, Error> {
     let span = get_number(record, qubit, "frequency_span")?;
-    let points = match record.get("frequency_points") {
-        Some(_) => get_number(record, qubit, "frequency_points")?,
-        None => DEFAULT_POINTS,
-    };
-    if !(MIN_POINTS..=super::MAX_POINTS).contains(&points) || points.fract() != 0.0 {
-        return Err(Error::invalid_input(format!(
-            "{qubit} frequency_points is {points}: give a whole number from {MIN_POINTS} to {}",
-            super::MAX_POINTS
-        )));
-    }
-    if span <= 0.0 || span / 2.0 >= centre {
-        return Err(Error::invalid_input(format!(
-            "{qubit} sweeps {span} Hz around {centre} Hz: give a span above 0 that keeps every frequency above 0"
-        )));
-    }
-    let count = points as usize;
+    let count = super::common::get_points(
+        record,
+        qubit,
+        "frequency_points",
+        MIN_POINTS,
+        DEFAULT_POINTS,
+    )?;
+    check_span(qubit, span, centre)?;
     let step = span / (count - 1) as f64;
-    Ok(vec![
-        (0..count)
-            .map(|index| centre - span / 2.0 + step * index as f64)
-            .collect(),
-    ])
+    Ok(vec![get_steps(centre - span / 2.0, step, count)])
 }

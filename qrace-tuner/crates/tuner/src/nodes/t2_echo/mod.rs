@@ -40,6 +40,7 @@ pub const NODE: Node = Node {
     stored: &[("time", "t2_echo_time")],
 };
 
+/// The delays between the two half pi pulses.
 fn get_sweeps(
     qubit: &str,
     record: &Record,

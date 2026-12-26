@@ -50,21 +50,23 @@ impl Graph {
         check_node(node)?;
         self.nodes.push(node);
         self.depends_on.insert(node.name, Vec::new());
-        self.set_depends_on(node.name, node.depends_on)
-            .inspect_err(|_| {
-                self.nodes.pop();
-                self.depends_on.remove(node.name);
-            })
+        let result = self.set_depends_on(node.name, node.depends_on);
+        if result.is_err() {
+            self.nodes.pop();
+            self.depends_on.remove(node.name);
+        }
+        result
     }
 
     /// Makes `node` run after `depends_on` in place of the nodes it ran after: each must be in the graph,
     /// and none may depend on `node`.
     pub fn set_depends_on(&mut self, node: &str, depends_on: &[&str]) -> Result<(), Error> {
         let name = self.get_node(node)?.name;
-        let depends_on = (depends_on.iter())
-            .map(|other| Ok(self.get_node(other)?.name))
-            .collect::<Result<Vec<_>, Error>>()?;
-        let earlier = self.depends_on.insert(name, depends_on);
+        let mut names = Vec::with_capacity(depends_on.len());
+        for other in depends_on {
+            names.push(self.get_node(other)?.name);
+        }
+        let earlier = self.depends_on.insert(name, names);
         if let Err(error) = self.get_ancestors(name) {
             self.depends_on.insert(name, earlier.unwrap_or_default());
             return Err(error);
@@ -78,15 +80,17 @@ impl Graph {
         Ok(&self.depends_on[name])
     }
 
+    /// The node of the graph called `name`.
     pub fn get_node(&self, name: &str) -> Result<&'static Node, Error> {
-        (self.nodes.iter().copied())
-            .find(|node| node.name == name)
-            .ok_or_else(|| {
-                let names: Vec<&str> = self.nodes.iter().map(|node| node.name).collect();
-                Error::invalid_input(format!(
-                    "there is no node {name:?}; the nodes are {names:?}"
-                ))
-            })
+        for &node in &self.nodes {
+            if node.name == name {
+                return Ok(node);
+            }
+        }
+        let names: Vec<&str> = self.nodes.iter().map(|node| node.name).collect();
+        Err(Error::invalid_input(format!(
+            "there is no node {name:?}; the nodes are {names:?}"
+        )))
     }
 
     /// The graph's nodes, this library's first.
@@ -101,6 +105,8 @@ impl Graph {
         Ok(order)
     }
 
+    /// Adds to `order` the nodes `node` depends on and then `node`, unless it has it; `path` is the nodes
+    /// being visited, to find a circle.
     fn visit(
         &self,
         node: &'static Node,
@@ -167,6 +173,7 @@ fn check_names(node: &Node) -> Result<(), Error> {
     Ok(())
 }
 
+/// That each field the node reads from another is one the device file reads, given once, from one it needs.
 fn check_reads_from(node: &Node) -> Result<(), Error> {
     let name = node.name;
     for (index, (field, from)) in node.reads_from.iter().enumerate() {
@@ -190,6 +197,7 @@ fn check_reads_from(node: &Node) -> Result<(), Error> {
     Ok(())
 }
 
+/// That the node needs each field it keeps, and each outer field is set by an outer sweep of its.
 fn check_kept_and_set_fields(node: &Node) -> Result<(), Error> {
     let name = node.name;
     for field in node.keeps_fields {
@@ -213,6 +221,8 @@ fn check_kept_and_set_fields(node: &Node) -> Result<(), Error> {
 
 #[cfg(test)]
 mod tests {
+    //! The nodes of this library against the checks a caller's node passes.
+
     use super::*;
 
     #[test]
