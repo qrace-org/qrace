@@ -56,6 +56,9 @@ impl Evaluator<'_> {
                 values::apply_unary(*op, self.get_value(expression)?)
             }
             ExpressionKind::BitstringLiteral { value, .. } => get_integer_literal(*value),
+            ExpressionKind::DurationLiteral { .. } => {
+                Err("a duration is here where a number is needed".to_owned())
+            }
             ExpressionKind::BinaryExpression { op, lhs, rhs } => {
                 if self.is_duration(lhs) && self.is_duration(rhs) {
                     return refuse(span, "a comparison or a ratio of two durations");

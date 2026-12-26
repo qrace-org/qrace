@@ -441,6 +441,10 @@ fn what_a_program_may_not_say_is_invalid() {
         ("int f = 2; def f() { }", "'f' is declared already"),
         ("gate g a { } qubit g;", "'g' is a gate already"),
         (
+            "duration d = 10ns; d *= 5ns;",
+            "a duration is here where a number is needed",
+        ),
+        (
             "int[8] i = 1; i <<= -1;",
             "a shift is by 0 places or more, and not -1",
         ),
@@ -516,6 +520,10 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
         ),
         (
             "duration a = 2ns; duration b = 1ns; float f = a / b;",
+            "a comparison or a ratio of two durations is not evaluated yet",
+        ),
+        (
+            "qubit q; duration d = 2ns; delay[d / d * 1ns] q;",
             "a comparison or a ratio of two durations is not evaluated yet",
         ),
         (

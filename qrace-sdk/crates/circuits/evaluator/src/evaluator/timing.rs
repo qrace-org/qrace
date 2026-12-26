@@ -174,6 +174,9 @@ impl Evaluator<'_> {
     }
 
     fn divide_duration(&mut self, span: Span, lhs: &Expression, rhs: &Expression) -> Result<f64> {
+        if self.is_duration(rhs) {
+            return refuse(span, "a comparison or a ratio of two durations");
+        }
         let seconds = self.get_duration(lhs)?;
         let divisor = self.get_float(rhs)?;
         divide(span, seconds, divisor)
