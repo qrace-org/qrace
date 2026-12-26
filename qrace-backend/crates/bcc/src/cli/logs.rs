@@ -17,15 +17,19 @@ use std::fmt;
 use chrono::Local;
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Subscriber};
+use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::fmt::format::Writer;
 use tracing_subscriber::fmt::{FmtContext, FormatEvent, FormatFields};
+use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::LookupSpan;
+use tracing_subscriber::util::SubscriberInitExt;
 
 /// `2026-01-01 12:00:00,000 [INFO    ] root: message`; the logger is `uvicorn.error` for
 /// events of that target, else the root's
 #[derive(Debug, Clone, Copy)]
 pub struct PythonFormat;
 
+/// The message of a log event
 struct Message(String);
 
 impl Visit for Message {
@@ -55,17 +59,46 @@ where
         if event.metadata().target() == "uvicorn.access" {
             return writeln!(writer, "INFO:     {}", message.0);
         }
-        let level = match *event.metadata().level() {
-            Level::ERROR => "ERROR",
-            Level::WARN => "WARNING",
-            Level::INFO => "INFO",
-            _ => "DEBUG",
-        };
-        let name = match event.metadata().target() {
-            "uvicorn.error" => "uvicorn.error",
-            _ => "root",
-        };
+        let level = get_level_name(*event.metadata().level());
+        let name = get_logger_name(event.metadata().target());
         let time = Local::now().format("%Y-%m-%d %H:%M:%S,%3f");
         writeln!(writer, "{time} [{level:<8}] {name}: {}", message.0)
+    }
+}
+
+/// The level a LOG_LEVEL names; only errors for one it does not know
+pub(crate) fn parse_level(level: &str) -> LevelFilter {
+    match level {
+        "DEBUG" => LevelFilter::DEBUG,
+        "INFO" => LevelFilter::INFO,
+        "WARNING" | "WARN" => LevelFilter::WARN,
+        _ => LevelFilter::ERROR,
+    }
+}
+
+/// Logs what the filter lets through to stdout, unless the process logs already
+pub(crate) fn set_up_logging(filter: Targets) {
+    // a subscriber set already stays
+    let _ = tracing_subscriber::registry()
+        .with(tracing_subscriber::fmt::layer().event_format(PythonFormat))
+        .with(filter)
+        .try_init();
+}
+
+/// Python's name of the level
+fn get_level_name(level: Level) -> &'static str {
+    match level {
+        Level::ERROR => "ERROR",
+        Level::WARN => "WARNING",
+        Level::INFO => "INFO",
+        _ => "DEBUG",
+    }
+}
+
+/// The Python logger that the events of the target go to
+fn get_logger_name(target: &str) -> &'static str {
+    match target {
+        "uvicorn.error" => "uvicorn.error",
+        _ => "root",
     }
 }

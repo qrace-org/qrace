@@ -30,15 +30,11 @@ use crate::cli::worker::SUPERVISED_ENV;
 /// Runs the backend until it is told to stop, or its API stops, which is an error
 pub fn run(devices: &Devices, args: &StartArgs) -> Result<(), String> {
     let binary = env::current_exe().map_err(|error| error.to_string())?;
-    let env_files = absolute_paths(&args.env.env_files)?;
+    let env_files = resolve_paths(&args.env.env_files)?;
     let timing = Timing::default();
-    let should_stop = stop_flag()?;
-    let mut workers = supervised_workers(devices, args, &binary, &env_files, timing);
-    for worker in &mut workers {
-        worker
-            .start()
-            .map_err(|error| format!("cannot start the {} process: {error}", worker.name))?;
-    }
+    let should_stop = watch_stop_signals()?;
+    let mut workers = get_workers(devices, args, &binary, &env_files, timing);
+    start_workers(&mut workers)?;
     let api = match start_api(devices, args, &binary, &env_files, timing) {
         Ok(api) => api,
         Err(error) => {
@@ -47,24 +43,69 @@ pub fn run(devices: &Devices, args: &StartArgs) -> Result<(), String> {
         }
     };
     systemd::notify("READY=1");
-    let stopped = supervise(
-        &mut workers,
-        Some(api),
-        timing,
-        &should_stop,
-        systemd::notify,
-    );
-    match stopped {
-        None => Ok(()),
-        Some(stopped) => Err(format!(
-            "the {} process stopped with exit code {}",
-            stopped.name, stopped.code
-        )),
-    }
+    supervise_until_stopped(&mut workers, api, timing, &should_stop)
+}
+
+/// The name and arguments of each worker: a heavy worker for each device, in the devices'
+/// order, then the light workers
+pub fn worker_specs(devices: &Devices, light_workers: i64) -> Vec<(String, Vec<String>)> {
+    let heavy = devices.names().into_iter().map(|device| {
+        (
+            format!("heavy worker of {device}"),
+            get_worker_arguments("heavy", Some(device)),
+        )
+    });
+    let light = (1..=light_workers).map(|number| {
+        (
+            format!("light worker {number}"),
+            get_worker_arguments("light", None),
+        )
+    });
+    heavy.chain(light).collect()
+}
+
+/// The files' absolute paths, which the children find from anywhere
+fn resolve_paths(files: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    files
+        .iter()
+        .map(|file| {
+            file.canonicalize()
+                .map_err(|error| format!("{}: {error}", file.display()))
+        })
+        .collect()
+}
+
+/// Set on SIGTERM or SIGINT, after which the children are stopped
+// an `Arc`, as the thread that waits for the signal and the supervisor both hold the flag
+fn watch_stop_signals() -> Result<Arc<AtomicBool>, String> {
+    let flag = Arc::new(AtomicBool::new(false));
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| error.to_string())?;
+    let (terminate_signal, interrupt_signal) = {
+        let _guard = runtime.enter();
+        (
+            signal(SignalKind::terminate()).map_err(|error| error.to_string())?,
+            signal(SignalKind::interrupt()).map_err(|error| error.to_string())?,
+        )
+    };
+    let set = flag.clone();
+    std::thread::spawn(move || {
+        let (mut terminate_signal, mut interrupt_signal) = (terminate_signal, interrupt_signal);
+        runtime.block_on(async {
+            tokio::select! {
+                _ = terminate_signal.recv() => {}
+                _ = interrupt_signal.recv() => {}
+            }
+        });
+        set.store(true, Ordering::SeqCst);
+    });
+    Ok(flag)
 }
 
 /// The workers to supervise, not yet started
-fn supervised_workers(
+fn get_workers(
     devices: &Devices,
     args: &StartArgs,
     binary: &Path,
@@ -79,65 +120,25 @@ fn supervised_workers(
         .unwrap_or_default() as f64;
     let mut workers = Vec::new();
     for (name, worker_args) in worker_specs(devices, args.light_workers) {
-        let command = command_of(binary, env_files, worker_args, true);
+        let command = get_command_factory(binary, env_files, worker_args, true);
         workers.push(SupervisedWorker::new(name, command, start_seconds, timing));
     }
     workers
 }
 
-/// Starts `bcc serve` as a child process, whose health is then asked over HTTP
-fn start_api(
-    devices: &Devices,
-    args: &StartArgs,
-    binary: &Path,
-    env_files: &[PathBuf],
-    timing: Timing,
-) -> std::io::Result<ApiProcess> {
-    let port = args.api.port.unwrap_or(devices.default_device().port);
-    let mut api_args = vec![
-        "serve".to_owned(),
-        "--host".to_owned(),
-        args.api.host.clone(),
-        format!("--port={port}"),
-    ];
-    if let Some(trusted) = &args.api.forwarded_allow_ips {
-        api_args.push(format!("--forwarded-allow-ips={trusted}"));
+/// The arguments of a `bcc worker` of the kind, and of the device if it has one of its own
+fn get_worker_arguments(kind: &str, device: Option<&str>) -> Vec<String> {
+    let mut arguments = vec!["worker".to_owned(), "--kind".to_owned(), kind.to_owned()];
+    if let Some(device) = device {
+        arguments.push(format!("--device={device}"));
     }
-    let child = command_of(binary, env_files, api_args, false)().spawn()?;
-    let health = ApiHealth::new(&args.api.host, port, timing.health_timeout);
-    Ok(ApiProcess { child, health })
-}
-
-/// Stops the workers, as when the API could not be started
-fn stop_workers(workers: &mut [SupervisedWorker], timing: Timing) {
-    supervise(workers, None, timing, &AtomicBool::new(true), |_| {});
-}
-
-/// The name and arguments of each worker: a heavy worker for each device, in the devices'
-/// order, then the light workers
-pub fn worker_specs(devices: &Devices, light_workers: i64) -> Vec<(String, Vec<String>)> {
-    let arguments = |kind: &str, device: Option<&str>| {
-        let mut arguments = vec!["worker".to_owned(), "--kind".to_owned(), kind.to_owned()];
-        if let Some(device) = device {
-            arguments.push(format!("--device={device}"));
-        }
-        arguments
-    };
-    let heavy = devices.names().into_iter().map(|device| {
-        (
-            format!("heavy worker of {device}"),
-            arguments("heavy", Some(device)),
-        )
-    });
-    let light = (1..=light_workers)
-        .map(|number| (format!("light worker {number}"), arguments("light", None)));
-    heavy.chain(light).collect()
+    arguments
 }
 
 /// A function that makes the command of a child process of the arguments and env files
 // a function rather than one `Command`, as the supervisor makes a new one at each restart; it
 // owns copies of its inputs (`'static`) and may move to another thread (`Send`)
-fn command_of(
+fn get_command_factory(
     binary: &Path,
     env_files: &[PathBuf],
     arguments: Vec<String>,
@@ -164,41 +165,57 @@ fn command_of(
     }
 }
 
-fn absolute_paths(files: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
-    files
-        .iter()
-        .map(|file| {
-            file.canonicalize()
-                .map_err(|error| format!("{}: {error}", file.display()))
-        })
-        .collect()
+/// Starts each worker's process
+fn start_workers(workers: &mut [SupervisedWorker]) -> Result<(), String> {
+    for worker in workers {
+        worker
+            .start()
+            .map_err(|error| format!("cannot start the {} process: {error}", worker.name))?;
+    }
+    Ok(())
 }
 
-/// Set on SIGTERM or SIGINT, after which the children are stopped
-// an `Arc`, as the thread that waits for the signal and the supervisor both hold the flag
-fn stop_flag() -> Result<Arc<AtomicBool>, String> {
-    let flag = Arc::new(AtomicBool::new(false));
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(|error| error.to_string())?;
-    let (terminate_signal, interrupt_signal) = {
-        let _guard = runtime.enter();
-        (
-            signal(SignalKind::terminate()).map_err(|error| error.to_string())?,
-            signal(SignalKind::interrupt()).map_err(|error| error.to_string())?,
-        )
-    };
-    let set = flag.clone();
-    std::thread::spawn(move || {
-        let (mut terminate_signal, mut interrupt_signal) = (terminate_signal, interrupt_signal);
-        runtime.block_on(async {
-            tokio::select! {
-                _ = terminate_signal.recv() => {}
-                _ = interrupt_signal.recv() => {}
-            }
-        });
-        set.store(true, Ordering::SeqCst);
-    });
-    Ok(flag)
+/// Starts `bcc serve` as a child process, whose health is then asked over HTTP
+fn start_api(
+    devices: &Devices,
+    args: &StartArgs,
+    binary: &Path,
+    env_files: &[PathBuf],
+    timing: Timing,
+) -> std::io::Result<ApiProcess> {
+    let port = args.api.port.unwrap_or(devices.default_device().port);
+    let mut api_args = vec![
+        "serve".to_owned(),
+        "--host".to_owned(),
+        args.api.host.clone(),
+        format!("--port={port}"),
+    ];
+    if let Some(trusted) = &args.api.forwarded_allow_ips {
+        api_args.push(format!("--forwarded-allow-ips={trusted}"));
+    }
+    let child = get_command_factory(binary, env_files, api_args, false)().spawn()?;
+    let health = ApiHealth::new(&args.api.host, port, timing.health_timeout);
+    Ok(ApiProcess { child, health })
+}
+
+/// Stops the workers, as when the API could not be started
+fn stop_workers(workers: &mut [SupervisedWorker], timing: Timing) {
+    supervise(workers, None, timing, &AtomicBool::new(true), |_| {});
+}
+
+/// Keeps the processes running until told to stop; an error if the API stopped by itself
+fn supervise_until_stopped(
+    workers: &mut [SupervisedWorker],
+    api: ApiProcess,
+    timing: Timing,
+    should_stop: &AtomicBool,
+) -> Result<(), String> {
+    let stopped = supervise(workers, Some(api), timing, should_stop, systemd::notify);
+    match stopped {
+        None => Ok(()),
+        Some(stopped) => Err(format!(
+            "the {} process stopped with exit code {}",
+            stopped.name, stopped.code
+        )),
+    }
 }

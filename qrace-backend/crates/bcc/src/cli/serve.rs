@@ -14,33 +14,19 @@
 
 use bcc_config::Devices;
 use tracing_subscriber::filter::{LevelFilter, Targets};
-use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::util::SubscriberInitExt;
 
 use crate::cli::ServeArgs;
+use crate::cli::logs::{parse_level, set_up_logging};
 use crate::http::{ServeOptions, serve};
 
-/// Logs to stdout at the first device's LOG_LEVEL, and each request served whatever it is
-fn set_up_logging(level: &str) {
-    let level = match level {
-        "DEBUG" => LevelFilter::DEBUG,
-        "INFO" => LevelFilter::INFO,
-        "WARNING" | "WARN" => LevelFilter::WARN,
-        _ => LevelFilter::ERROR,
-    };
-    let filter = Targets::new()
-        .with_default(level)
-        .with_target("uvicorn.access", LevelFilter::INFO);
-    // a subscriber set already stays
-    let _ = tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer().event_format(crate::cli::logs::PythonFormat))
-        .with(filter)
-        .try_init();
-}
-
-/// Serves the REST API until the process is told to stop
+/// Serves the REST API until the process is told to stop, logging at the first device's
+/// LOG_LEVEL
 pub fn run(devices: &Devices, args: &ServeArgs) -> Result<(), String> {
-    set_up_logging(&devices.default_device().log_level);
+    // and each request served, whatever the level
+    let filter = Targets::new()
+        .with_default(parse_level(&devices.default_device().log_level))
+        .with_target("uvicorn.access", LevelFilter::INFO);
+    set_up_logging(filter);
     let options = ServeOptions {
         host: args.api.host.clone(),
         port: args.api.port,

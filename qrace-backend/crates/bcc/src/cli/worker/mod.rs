@@ -21,16 +21,15 @@ use std::os::unix::net::UnixStream;
 
 use bcc_circuits::CircuitPool;
 use bcc_config::{DeviceSettings, Devices};
+use bcc_devices::DeviceResources;
 use bcc_scheduler::{Scheduler, StopHandle, WorkerDeadline};
 use bcc_supervisor::{STUCK_EXIT_CODE, start_own_watchdog, systemd};
 pub use dispatcher::{DispatchError, Dispatcher};
 pub use load::load;
 use tokio::signal::unix::{SignalKind, signal};
-use tracing_subscriber::filter::{LevelFilter, Targets};
-use tracing_subscriber::layer::SubscriberExt;
-use tracing_subscriber::util::SubscriberInitExt;
+use tracing_subscriber::filter::Targets;
 
-use crate::cli::logs::PythonFormat;
+use crate::cli::logs::{parse_level, set_up_logging};
 use crate::cli::{WorkerArgs, WorkerKind};
 
 /// The env variable that tells a worker that `bcc start` runs it, reading its deadlines from
@@ -41,15 +40,11 @@ pub const SUPERVISED_ENV: &str = "BCC_SUPERVISED_WORKER";
 pub fn run(devices: &Devices, args: &WorkerArgs) -> Result<(), String> {
     let is_heavy = args.kind == WorkerKind::Heavy;
     let is_supervised = env::var_os(SUPERVISED_ENV).is_some_and(|value| value == "1");
-    let own = own_device(devices, args);
-    let deadline = if is_supervised {
-        Some(supervisor_deadline()?)
-    } else {
-        // run alone, as a unit's main process, it is watched by systemd rather than bcc start
-        systemd::watchdog_seconds()
-            .map(|seconds| start_own_watchdog(seconds, own.max_worker_start_time as f64))
-    };
-    set_up_logging(&devices.default_device().log_level);
+    let own = find_own_device(devices, args);
+    let deadline = start_deadline(is_supervised, own)?;
+    let level = parse_level(&devices.default_device().log_level);
+    set_up_logging(Targets::new().with_default(level));
+    // a light worker postprocesses the jobs of every device
     let settings: Vec<DeviceSettings> = if is_heavy {
         vec![own.clone()]
     } else {
@@ -60,7 +55,7 @@ pub fn run(devices: &Devices, args: &WorkerArgs) -> Result<(), String> {
         .enable_all()
         .build()
         .map_err(|error| error.to_string())?;
-    let is_stuck = runtime.block_on(work(settings, args.kind, deadline))?;
+    let is_stuck = runtime.block_on(run_worker(settings, args.kind, deadline))?;
     if is_stuck {
         // the stage past its time limit cannot be ended otherwise, nor its instruments freed
         std::process::exit(STUCK_EXIT_CODE.into());
@@ -69,7 +64,7 @@ pub fn run(devices: &Devices, args: &WorkerArgs) -> Result<(), String> {
 }
 
 /// The settings of the device the arguments name, else of the default device
-fn own_device<'d>(devices: &'d Devices, args: &WorkerArgs) -> &'d DeviceSettings {
+fn find_own_device<'d>(devices: &'d Devices, args: &WorkerArgs) -> &'d DeviceSettings {
     // the lifetime `'d` says that the settings returned are borrowed from `devices`
     if let Some(name) = args.device.as_deref()
         && let Some(settings) = devices.get(Some(name))
@@ -79,20 +74,37 @@ fn own_device<'d>(devices: &'d Devices, args: &WorkerArgs) -> &'d DeviceSettings
     devices.default_device()
 }
 
-async fn work(
+/// The deadline that whoever watches the worker keeps it to; none where nobody watches
+fn start_deadline(
+    is_supervised: bool,
+    own: &DeviceSettings,
+) -> Result<Option<WorkerDeadline>, String> {
+    if is_supervised {
+        return Ok(Some(get_supervisor_deadline()?));
+    }
+    // run alone, as a unit's main process, it is watched by systemd rather than bcc start
+    Ok(systemd::watchdog_seconds()
+        .map(|seconds| start_own_watchdog(seconds, own.max_worker_start_time as f64)))
+}
+
+/// The deadline that reports to the supervisor over the standard input, a socket
+fn get_supervisor_deadline() -> Result<WorkerDeadline, String> {
+    let socket = std::io::stdin()
+        .as_fd()
+        .try_clone_to_owned()
+        .map_err(|error| format!("cannot reach the supervisor: {error}"))?;
+    Ok(WorkerDeadline::reporting(UnixStream::from(socket)))
+}
+
+/// Loads the devices and runs their work until told to stop; whether a step got stuck
+async fn run_worker(
     settings: Vec<DeviceSettings>,
     kind: WorkerKind,
     deadline: Option<WorkerDeadline>,
 ) -> Result<bool, String> {
     let is_heavy = kind == WorkerKind::Heavy;
     let pool = CircuitPool::new(1).map_err(|error| error.to_string())?;
-    let mut devices = Vec::new();
-    for settings in &settings {
-        let device = load(settings, is_heavy, &pool)
-            .await
-            .map_err(|error| error.to_string())?;
-        devices.push(device);
-    }
+    let devices = load_worker_devices(&settings, is_heavy, &pool).await?;
     let mut dispatcher = Dispatcher::new(devices, is_heavy, !is_heavy, pool);
     let mut scheduler = Scheduler::new(deadline);
     stop_on_sigterm(scheduler.stop_handle())?;
@@ -107,6 +119,22 @@ async fn work(
     Ok(outcome.is_stuck)
 }
 
+/// Loads each device, a heavy worker's with its executor, or says why one does not load
+async fn load_worker_devices(
+    settings: &[DeviceSettings],
+    is_heavy: bool,
+    pool: &CircuitPool,
+) -> Result<Vec<DeviceResources>, String> {
+    let mut devices = Vec::new();
+    for settings in settings {
+        let device = load(settings, is_heavy, pool)
+            .await
+            .map_err(|error| error.to_string())?;
+        devices.push(device);
+    }
+    Ok(devices)
+}
+
 /// As RQ's warm shutdown did, stops after the stage under way
 fn stop_on_sigterm(stop: StopHandle) -> Result<(), String> {
     let mut terminate = signal(SignalKind::terminate()).map_err(|error| error.to_string())?;
@@ -116,28 +144,4 @@ fn stop_on_sigterm(stop: StopHandle) -> Result<(), String> {
         }
     });
     Ok(())
-}
-
-/// The deadline that reports to the supervisor over the standard input, a socket
-fn supervisor_deadline() -> Result<WorkerDeadline, String> {
-    let socket = std::io::stdin()
-        .as_fd()
-        .try_clone_to_owned()
-        .map_err(|error| format!("cannot reach the supervisor: {error}"))?;
-    Ok(WorkerDeadline::reporting(UnixStream::from(socket)))
-}
-
-fn set_up_logging(level: &str) {
-    let level = match level {
-        "DEBUG" => LevelFilter::DEBUG,
-        "INFO" => LevelFilter::INFO,
-        "WARNING" | "WARN" => LevelFilter::WARN,
-        _ => LevelFilter::ERROR,
-    };
-    let filter = Targets::new().with_default(level);
-    // a subscriber set already stays
-    let _ = tracing_subscriber::registry()
-        .with(tracing_subscriber::fmt::layer().event_format(PythonFormat))
-        .with(filter)
-        .try_init();
 }
