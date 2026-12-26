@@ -35,6 +35,13 @@ const DURATION_UNITS: [(&str, TimeUnit); 6] = [
     ("s", TimeUnit::S),
 ];
 
+/// What goes on from an expression that has been read.
+enum Link {
+    /// `[…]`.
+    Index,
+    Binary(BinaryOperator),
+}
+
 impl Parser {
     /// An expression, as far as it goes.
     pub(super) fn parse_expression(&mut self) -> Result<Expression> {
@@ -211,32 +218,13 @@ impl Parser {
         let start = self.index;
         let mut left = self.parse_operand_expression()?;
         let mut links = 0;
-        loop {
-            let kind = if self.kind() == TokenKind::LBracket {
-                ExpressionKind::IndexExpression {
+        while let Some(link) = self.find_link(minimum) {
+            let kind = match link {
+                Link::Index => ExpressionKind::IndexExpression {
                     collection: Box::new(left),
                     index: self.parse_index_operator()?,
-                }
-            } else {
-                let Some(op) = get_binary_operator(&self.tokens[self.index]) else {
-                    break;
-                };
-                let precedence = get_precedence(op);
-                if precedence < minimum {
-                    break;
-                }
-                self.take();
-                let right_minimum = if is_right_associative(op) {
-                    precedence
-                } else {
-                    precedence + 1
-                };
-                let right = self.parse_expression_above(right_minimum)?;
-                ExpressionKind::BinaryExpression {
-                    op,
-                    lhs: Box::new(left),
-                    rhs: Box::new(right),
-                }
+                },
+                Link::Binary(op) => self.parse_binary(left, op)?,
             };
             left = Expression {
                 span: self.get_span_from(start),
@@ -247,6 +235,33 @@ impl Parser {
         }
         self.leave();
         Ok(left)
+    }
+
+    /// What goes on from an expression at this token: an index, or an operator that binds at
+    /// least as tightly as `minimum`. None where the expression ends.
+    fn find_link(&self, minimum: u8) -> Option<Link> {
+        if self.kind() == TokenKind::LBracket {
+            return Some(Link::Index);
+        }
+        let op = get_binary_operator(&self.tokens[self.index])?;
+        (get_precedence(op) >= minimum).then_some(Link::Binary(op))
+    }
+
+    /// `lhs op rhs`, from the operator on.
+    fn parse_binary(&mut self, lhs: Expression, op: BinaryOperator) -> Result<ExpressionKind> {
+        self.take();
+        let precedence = get_precedence(op);
+        let right_minimum = if is_right_associative(op) {
+            precedence
+        } else {
+            precedence + 1
+        };
+        let rhs = self.parse_expression_above(right_minimum)?;
+        Ok(ExpressionKind::BinaryExpression {
+            op,
+            lhs: Box::new(lhs),
+            rhs: Box::new(rhs),
+        })
     }
 
     /// What an operator acts on: a literal, a name, a call, a cast, an expression in

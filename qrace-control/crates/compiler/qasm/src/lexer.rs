@@ -639,6 +639,7 @@ impl Lexer {
         None
     }
 
+    /// The error for a character that starts no token here.
     fn get_unexpected_character(&self, is_header: bool) -> Error {
         let character = get_shown_character(self.characters[self.index]);
         let place = if is_header {

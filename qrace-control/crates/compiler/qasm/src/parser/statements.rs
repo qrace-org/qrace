@@ -140,7 +140,6 @@ impl Parser {
     /// goes through, keeps a small frame on the stack.
     fn parse_statement_kind(&mut self, is_annotated: bool) -> Result<StatementKind> {
         self.check_is_for_calibration()?;
-        // `parse` holds one of the methods below, not yet called.
         let parse: fn(&mut Self) -> Result<StatementKind> = match self.kind() {
             TokenKind::Let => Self::parse_alias,
             TokenKind::Barrier => Self::parse_barrier,
