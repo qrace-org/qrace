@@ -38,8 +38,8 @@ get_expectation_value_of_counts(counts, observable)
   \item{circuit}{A circuit, as \code{\link{quantum_circuit}} makes, that measures nothing,
     but for \code{estimate_expectation_value}.}
   \item{observable}{An observable, as \code{\link{sparse_pauli_op}} makes.}
-  \item{shots, seed, max_qubits, noise}{What is asked of the shots, as in \code{\link{simulate.alqontrol_quantum_circuit}}.
-    The value is the mean of what the state of each shot is expected to measure.}
+  \item{shots, seed, max_qubits, noise}{What is asked of the shots, as in
+    \code{\link{simulate.alqontrol_quantum_circuit}}. The value is the mean of what the state of each shot is expected to measure.}
   \item{counts}{How often each value was counted, by its name.}
 }
 \value{

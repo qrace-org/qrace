@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 import type { AlqNoiseModel } from '../generated/alqontrol/index.js';
-import { checkNumber, checkOptions } from './arguments.js';
+import { checkCounts, checkList, checkNumber, checkOptions, checkText } from './arguments.js';
 import { native } from './native.js';
 
 /** The names `NoiseModel` has. */
@@ -20,12 +20,16 @@ const NOISE_NAMES = [
   'phaseFlip',
   'depolarizing',
   'depolarizingTwoQubit',
+  'depolarizingPair',
   'readout0As1',
   'readout1As0',
   'relaxation',
+  'local',
 ];
 /** The names `Relaxation` has. */
 const RELAXATION_NAMES = ['t1', 't2', 'gateSeconds'];
+/** The names `LocalNoise` has. */
+const LOCAL_NAMES = ['gate', 'qubits', 'noise'];
 
 /** What goes wrong with the qubits, and how often. A chance is from 0 to 1, and 0 if left out. */
 export interface NoiseModel {
@@ -37,12 +41,16 @@ export interface NoiseModel {
   depolarizing?: number;
   /** The same chance for a gate on two qubits or more, for each of its qubits. */
   depolarizingTwoQubit?: number;
+  /** The chance that a gate on two qubits is followed by an error on the pair, each of the 15 as likely. */
+  depolarizingPair?: number;
   /** The chance that a qubit at 0 is read as 1. */
   readout0As1?: number;
   /** The chance that a qubit at 1 is read as 0. */
   readout1As0?: number;
   /** How a qubit loses its state as time passes. */
   relaxation?: Relaxation;
+  /** The gates and qubits with noise of their own. Of several that fit, the last counts. */
+  local?: readonly LocalNoise[];
 }
 
 /** How a qubit loses its state as time passes, in seconds. */
@@ -53,6 +61,19 @@ export interface Relaxation {
   t2: number;
   /** How long a gate lasts. */
   gateSeconds: number;
+}
+
+/** The noise of some gates or qubits, in place of that of the model it is in. */
+export interface LocalNoise {
+  /**
+   * The name of the gates it is for, such as `cx`: every gate if left out, and qubits that wait or are
+   * read.
+   */
+  gate?: string;
+  /** None for every qubit, one for that qubit, and several for the gates on exactly those. */
+  qubits?: readonly number[];
+  /** What goes wrong with them. It has no `local` of its own. */
+  noise: NoiseModel;
 }
 
 /**
@@ -67,6 +88,7 @@ export function writeNoise(noise: NoiseModel): AlqNoiseModel {
   native.noiseModelSetPhaseFlip(handle, getChance(noise, 'phaseFlip'));
   native.noiseModelSetDepolarizing(handle, getChance(noise, 'depolarizing'));
   native.noiseModelSetDepolarizingTwoQubit(handle, getChance(noise, 'depolarizingTwoQubit'));
+  native.noiseModelSetDepolarizingPair(handle, getChance(noise, 'depolarizingPair'));
   native.noiseModelSetReadout0As1(handle, getChance(noise, 'readout0As1'));
   native.noiseModelSetReadout1As0(handle, getChance(noise, 'readout1As0'));
   if (noise.relaxation !== undefined) {
@@ -79,11 +101,24 @@ export function writeNoise(noise: NoiseModel): AlqNoiseModel {
       checkNumber(relaxation.gateSeconds, 'noise.relaxation.gateSeconds'),
     );
   }
+  for (const local of checkList(noise.local ?? [], 'noise.local')) {
+    addLocal(handle, local as LocalNoise);
+  }
   return handle;
 }
 
+function addLocal(handle: AlqNoiseModel, local: LocalNoise): void {
+  checkOptions(local, 'noise.local', LOCAL_NAMES);
+  const gate = local.gate === undefined ? null : checkText(local.gate, 'noise.local.gate');
+  const qubits = checkCounts(local.qubits ?? [], 'noise.local.qubits', 'a qubit with noise');
+  using noise = writeNoise(local.noise);
+  native.noiseModelAddLocal(handle, gate, qubits, noise);
+}
+
+type ChanceName = Exclude<keyof NoiseModel, 'relaxation' | 'local'>;
+
 /** A chance of the model, or 0 if it is left out. */
-function getChance(noise: NoiseModel, name: Exclude<keyof NoiseModel, 'relaxation'>): number {
+function getChance(noise: NoiseModel, name: ChanceName): number {
   const chance = noise[name];
   return chance === undefined ? 0 : checkNumber(chance, `noise.${name}`);
 }

@@ -524,6 +524,22 @@ def multiplier(num_state_qubits: int) -> QuantumCircuit:
     return QuantumCircuit(circuit_native.value)
 
 
+def noise_model_add_local(noise: NoiseModel | None, gate: str | None, qubits: Sequence[int], local: NoiseModel | None) -> None:
+    """Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+    the one added last counts.
+
+    `gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits
+    that wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and
+    for the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has
+    no local noise of its own.
+    """
+    with runtime.use_handles((noise, NoiseModel), (local, NoiseModel)) as (noise_native, local_native,):
+        gate_native = runtime.encode_text(gate, "gate")
+        qubits_native = runtime.copy_array(ctypes.c_size_t, [runtime.check_integer(value, 0, 0xFFFF_FFFF_FFFF_FFFF, "qubits") for value in runtime.check_array(qubits, "qubits")])
+        qubit_count_native = runtime.get_length("qubit_count", qubits)
+        check(native.alq_noise_model_add_local(noise_native, gate_native, qubits_native, qubit_count_native, local_native))
+
+
 def noise_model_new() -> NoiseModel:
     """Makes a noise model without noise, to set the noise of.
 
@@ -546,6 +562,15 @@ def noise_model_set_depolarizing(noise: NoiseModel | None, chance: float) -> Non
     with runtime.use_handles((noise, NoiseModel)) as (noise_native,):
         chance_native = runtime.check_number(chance, "chance")
         check(native.alq_noise_model_set_depolarizing(noise_native, chance_native))
+
+
+def noise_model_set_depolarizing_pair(noise: NoiseModel | None, chance: float) -> None:
+    """Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+    nothing on each, and not nothing on both. Each of these 15 is as likely.
+    """
+    with runtime.use_handles((noise, NoiseModel)) as (noise_native,):
+        chance_native = runtime.check_number(chance, "chance")
+        check(native.alq_noise_model_set_depolarizing_pair(noise_native, chance_native))
 
 
 def noise_model_set_depolarizing_two_qubit(noise: NoiseModel | None, chance: float) -> None:

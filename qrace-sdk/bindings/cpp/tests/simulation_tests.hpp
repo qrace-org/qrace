@@ -180,6 +180,28 @@ inline std::vector<Test> simulation_tests() {
             require_near(1, get_expectation_value(circuit, observable));
             require_throws<Error>([&] { get_statevector(circuit); });
         }},
+        {"some gates and qubits have noise of their own", [] {
+            QuantumCircuit circuit(2);
+            circuit.x(0);
+            circuit.x(1);
+            circuit.cx(0, 1);
+            circuit.measure_all();
+            NoiseModel flip;
+            flip.bit_flip = 1;
+            NoiseModel pair;
+            pair.depolarizing_pair = 1;
+            SimulationOptions options;
+            options.shots = 100;
+            options.noise = NoiseModel{};
+
+            options.noise->local = {LocalNoise{flip, "x", 0}};
+            const SimulationResult flipped = simulate(circuit, options);
+            options.noise->local.push_back(LocalNoise{pair, std::nullopt, {1, 0}});
+            const SimulationResult mixed = simulate(circuit, options);
+
+            require_equal(100, flipped.get_counts().at("10"));
+            require_equal(std::size_t{4}, mixed.get_counts().size());
+        }},
         {"an observable is estimated on noisy qubits", [] {
             QuantumCircuit circuit(1);
             circuit.h(0);

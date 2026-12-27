@@ -32,6 +32,7 @@ from alqontrol.errors import AlqontrolError, ErrorKind
 from alqontrol.observable import SparsePauliOp
 from alqontrol.qasm import convert_qasm2, format_qasm
 from alqontrol.simulation import (
+    LocalNoise,
     NoiseModel,
     Relaxation,
     SimulationResult,
@@ -48,6 +49,7 @@ __all__ = [
     "AlqontrolError",
     "ErrorKind",
     "FittedCircuit",
+    "LocalNoise",
     "NoiseModel",
     "QuantumCircuit",
     "Register",

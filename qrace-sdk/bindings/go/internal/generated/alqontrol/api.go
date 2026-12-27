@@ -696,6 +696,27 @@ func Multiplier(numStateQubits int) (circuit *QuantumCircuit, err error) {
 	return newQuantumCircuit(circuitNative), nil
 }
 
+// Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+// the one added last counts.
+//
+// `gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits
+// that wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and
+// for the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has
+// no local noise of its own.
+func NoiseModelAddLocal(noise *NoiseModel, gate *string, qubits []int, local *NoiseModel) (err error) {
+	call := newCall((*handle)(noise), (*handle)(local))
+	defer call.end()
+	noiseNative := noise.native()
+	gateNative := call.text("gate", gate)
+	qubitsNative := copyAll(call, qubits, func(item int) C.size_t { return call.size("qubits", item) })
+	qubitCountNative := call.length("qubit_count", len(qubits))
+	localNative := local.native()
+	err = call.run(func() int32 {
+		return int32(C.alq_noise_model_add_local(noiseNative, gateNative, qubitsNative, qubitCountNative, localNative))
+	})
+	return err
+}
+
 // Makes a noise model without noise, to set the noise of.
 //
 // On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
@@ -732,6 +753,19 @@ func NoiseModelSetDepolarizing(noise *NoiseModel, chance float64) (err error) {
 	chanceNative := C.double(chance)
 	err = call.run(func() int32 {
 		return int32(C.alq_noise_model_set_depolarizing(noiseNative, chanceNative))
+	})
+	return err
+}
+
+// Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+// nothing on each, and not nothing on both. Each of these 15 is as likely.
+func NoiseModelSetDepolarizingPair(noise *NoiseModel, chance float64) (err error) {
+	call := newCall((*handle)(noise))
+	defer call.end()
+	noiseNative := noise.native()
+	chanceNative := C.double(chance)
+	err = call.run(func() int32 {
+		return int32(C.alq_noise_model_set_depolarizing_pair(noiseNative, chanceNative))
 	})
 	return err
 }

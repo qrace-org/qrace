@@ -93,8 +93,8 @@ final class Statevector {
     return readCounts(await layer.statevectorSampleCounts(_handle, shots, seed));
   }
 
-  /// Measures some [qubits], or every one if none is named, off the event loop. Gives what they were and the state after
-  /// that, and leaves this one as it is.
+  /// Measures some [qubits], or every one if none is named, off the event loop. Gives what they were and the state
+  /// after that, and leaves this one as it is.
   ///
   /// The value is written as a key of counts is: the first of [qubits] last. The same [seed] gives the same value.
   Future<({String value, Statevector state})> measure({List<int> qubits = const [], int? seed}) async {

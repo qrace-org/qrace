@@ -135,11 +135,19 @@ public final class Simulator {
         AlqApi.noiseModelSetPhaseFlip(handle, noise.phaseFlip());
         AlqApi.noiseModelSetDepolarizing(handle, noise.depolarizing());
         AlqApi.noiseModelSetDepolarizingTwoQubit(handle, noise.depolarizingTwoQubit());
+        AlqApi.noiseModelSetDepolarizingPair(handle, noise.depolarizingPair());
         AlqApi.noiseModelSetReadout0As1(handle, noise.readout0As1());
         AlqApi.noiseModelSetReadout1As0(handle, noise.readout1As0());
         if (noise.relaxation() != null) {
             Relaxation relaxation = noise.relaxation();
             AlqApi.noiseModelSetRelaxation(handle, relaxation.t1(), relaxation.t2(), relaxation.gateSeconds());
+        }
+        for (LocalNoise local : noise.local()) {
+            long[] qubits = Arguments.checkCounts(local.qubits(), "qubits", "a qubit with noise");
+            try (AlqNoiseModel handleOfLocal = AlqApi.noiseModelNew()) {
+                writeNoise(local.noise(), handleOfLocal);
+                AlqApi.noiseModelAddLocal(handle, local.gate(), qubits, handleOfLocal);
+            }
         }
     }
 }

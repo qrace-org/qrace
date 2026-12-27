@@ -625,6 +625,28 @@ public final class AlqApi {
     }
 
     /**
+     * Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+     * the one added last counts.
+     *
+     * `gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits
+     * that wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and
+     * for the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has
+     * no local noise of its own.
+     */
+    public static void noiseModelAddLocal(AlqNoiseModel noise, String gate, long[] qubits, AlqNoiseModel local) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(noise, local)) {
+            MemorySegment noiseNative = uses.getPointer(noise);
+            MemorySegment qubitsNative = Memory.allocate(arena, 8L, 8L, qubits.length);
+            for (int i = 0; i < qubits.length; i++) {
+                qubitsNative.set(JAVA_LONG, i * 8L, qubits[i]);
+            }
+            long qubitCountNative = Memory.length("qubit_count", qubits.length);
+            MemorySegment localNative = uses.getPointer(local);
+            check(Native.alq_noise_model_add_local(noiseNative, Memory.text(arena, gate), qubitsNative, qubitCountNative, localNative));
+        }
+    }
+
+    /**
      * Makes a noise model without noise, to set the noise of.
      *
      * On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
@@ -654,6 +676,17 @@ public final class AlqApi {
         try (Memory.Uses uses = new Memory.Uses(noise)) {
             MemorySegment noiseNative = uses.getPointer(noise);
             check(Native.alq_noise_model_set_depolarizing(noiseNative, chance));
+        }
+    }
+
+    /**
+     * Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+     * nothing on each, and not nothing on both. Each of these 15 is as likely.
+     */
+    public static void noiseModelSetDepolarizingPair(AlqNoiseModel noise, double chance) {
+        try (Memory.Uses uses = new Memory.Uses(noise)) {
+            MemorySegment noiseNative = uses.getPointer(noise);
+            check(Native.alq_noise_model_set_depolarizing_pair(noiseNative, chance));
         }
     }
 

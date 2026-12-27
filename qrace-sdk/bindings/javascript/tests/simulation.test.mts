@@ -65,6 +65,22 @@ test('noise is in what is counted', async () => {
   assert.deepEqual(always.getCounts(), new Map([['1', 100]]));
 });
 
+test('some gates and qubits have noise of their own', async () => {
+  const circuit = new QuantumCircuit(2);
+  circuit.x(0);
+  circuit.x(1);
+  circuit.cx(0, 1);
+  circuit.measureAll();
+  const flip = { gate: 'x', qubits: [0], noise: { bitFlip: 1 } };
+  const pair = { qubits: [1, 0], noise: { depolarizingPair: 1 } };
+
+  const flipped = await simulate(circuit, { shots: 100, noise: { local: [flip] } });
+  const mixed = await simulate(circuit, { shots: 100, noise: { local: [flip, pair] } });
+
+  assert.deepEqual(flipped.getCounts(), new Map([['10', 100]]));
+  assert.equal(mixed.getCounts().size, 4);
+});
+
 test('an observable is estimated on noisy qubits', async () => {
   const circuit = new QuantumCircuit(1);
   circuit.h(0);

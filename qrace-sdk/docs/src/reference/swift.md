@@ -118,7 +118,8 @@ print(result.getCounts()["00"]!)
 | `shots` | How many times the circuit is run: 1024 if left out |
 | `seed` | What the random numbers start from. `result.seed` is the one a run had |
 | `maxQubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out |
-| `noise` | A [noise model](simulator.md#noise): `bitFlip`, `phaseFlip`, `depolarizing`, `depolarizingTwoQubit`, `readout0As1`, `readout1As0`, `relaxation` |
+| `noise` | A [noise model](simulator.md#noise): `bitFlip`, `phaseFlip`, `depolarizing`, `depolarizingTwoQubit`, `depolarizingPair`, `readout0As1`, `readout1As0`, `relaxation`, `local` |
+| `noise.local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): an array of `LocalNoise(noise, gate: "cx", qubits: [0, 1])` |
 
 Counts are a `[String: Int]`, which has no order: `sorted(by: <)` puts them in that of their keys.
 `drawHistogramSVG(counts, scale: 2, theme: .dark)` draws them as an SVG chart: those of a simulation, or any other.

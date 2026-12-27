@@ -41,12 +41,27 @@ type NoiseModel struct {
 	Depolarizing float64
 	// DepolarizingTwoQubit is the same chance for a gate on two qubits or more, for each of its qubits.
 	DepolarizingTwoQubit float64
+	// DepolarizingPair is the chance that a gate on two qubits is followed by an error on the pair, each of the 15 as
+	// likely.
+	DepolarizingPair float64
 	// Readout0As1 is the chance that a qubit at 0 is read as 1.
 	Readout0As1 float64
 	// Readout1As0 is the chance that a qubit at 1 is read as 0.
 	Readout1As0 float64
 	// Relaxation is how a qubit loses its state as time passes: it does not if this is nil.
 	Relaxation *Relaxation
+	// Local has the gates and qubits with noise of their own. Of several that fit, the last counts.
+	Local []LocalNoise
+}
+
+// LocalNoise is the noise of some gates or qubits, in place of that of the model it is in.
+type LocalNoise struct {
+	// Gate is the name of the gates it is for, such as cx: every gate if it is empty, and qubits that wait or are read.
+	Gate string
+	// Qubits has none for every qubit, one for that qubit, and several for the gates on exactly those.
+	Qubits []int
+	// Noise is what goes wrong with them. It has no Local of its own.
+	Noise NoiseModel
 }
 
 // SimulationOptions says how a circuit is simulated. Each option may be left out.
@@ -210,6 +225,7 @@ func newNoiseModel(noise *NoiseModel) (*layer.NoiseModel, error) {
 		layer.NoiseModelSetPhaseFlip(handle, noise.PhaseFlip),
 		layer.NoiseModelSetDepolarizing(handle, noise.Depolarizing),
 		layer.NoiseModelSetDepolarizingTwoQubit(handle, noise.DepolarizingTwoQubit),
+		layer.NoiseModelSetDepolarizingPair(handle, noise.DepolarizingPair),
 		layer.NoiseModelSetReadout0As1(handle, noise.Readout0As1),
 		layer.NoiseModelSetReadout1As0(handle, noise.Readout1As0),
 	)
@@ -217,7 +233,23 @@ func newNoiseModel(noise *NoiseModel) (*layer.NoiseModel, error) {
 		times := noise.Relaxation
 		err = layer.NoiseModelSetRelaxation(handle, times.T1, times.T2, times.GateSeconds)
 	}
+	for _, local := range noise.Local {
+		err = cmp.Or(err, addLocal(handle, local))
+	}
 	return handle, err
+}
+
+func addLocal(noise *layer.NoiseModel, local LocalNoise) error {
+	own, err := newNoiseModel(&local.Noise)
+	if err != nil {
+		return err
+	}
+	defer own.Close()
+	var gate *string
+	if local.Gate != "" {
+		gate = &local.Gate
+	}
+	return layer.NoiseModelAddLocal(noise, gate, local.Qubits, own)
 }
 
 func readResult(handle *layer.SimulationResult) (*SimulationResult, error) {

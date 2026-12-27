@@ -84,7 +84,8 @@ print(result.get_counts()["00"])
 | `shots` | How many times the circuit is run: 1024 if left out |
 | `seed` | What the random numbers start from. `result.seed` is the one a run had |
 | `max_qubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out |
-| `noise` | A [`NoiseModel`](simulator.md#noise): `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `readout_0_as_1`, `readout_1_as_0`, `relaxation` |
+| `noise` | A [`NoiseModel`](simulator.md#noise): `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `depolarizing_pair`, `readout_0_as_1`, `readout_1_as_0`, `relaxation`, `local` |
+| `noise.local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a list of `LocalNoise(noise, gate="cx", qubits=[0, 1])` |
 
 Counts are a dict, in the order of their keys. `draw_histogram_svg(counts, scale=1, theme="light")` draws them as an SVG
 chart: those of a simulation, or any dict of the same shape.

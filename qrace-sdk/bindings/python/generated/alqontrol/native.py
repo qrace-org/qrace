@@ -245,6 +245,10 @@ alq_multiplier = LIBRARY.alq_multiplier
 alq_multiplier.argtypes = [ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 alq_multiplier.restype = ctypes.c_int32
 
+alq_noise_model_add_local = LIBRARY.alq_noise_model_add_local
+alq_noise_model_add_local.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_size_t), ctypes.c_size_t, ctypes.c_void_p]
+alq_noise_model_add_local.restype = ctypes.c_int32
+
 alq_noise_model_free = LIBRARY.alq_noise_model_free
 alq_noise_model_free.argtypes = [ctypes.c_void_p]
 alq_noise_model_free.restype = None
@@ -260,6 +264,10 @@ alq_noise_model_set_bit_flip.restype = ctypes.c_int32
 alq_noise_model_set_depolarizing = LIBRARY.alq_noise_model_set_depolarizing
 alq_noise_model_set_depolarizing.argtypes = [ctypes.c_void_p, ctypes.c_double]
 alq_noise_model_set_depolarizing.restype = ctypes.c_int32
+
+alq_noise_model_set_depolarizing_pair = LIBRARY.alq_noise_model_set_depolarizing_pair
+alq_noise_model_set_depolarizing_pair.argtypes = [ctypes.c_void_p, ctypes.c_double]
+alq_noise_model_set_depolarizing_pair.restype = ctypes.c_int32
 
 alq_noise_model_set_depolarizing_two_qubit = LIBRARY.alq_noise_model_set_depolarizing_two_qubit
 alq_noise_model_set_depolarizing_two_qubit.argtypes = [ctypes.c_void_p, ctypes.c_double]

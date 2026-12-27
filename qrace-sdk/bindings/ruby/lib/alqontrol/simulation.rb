@@ -40,10 +40,16 @@ module Alqontrol
   # * `bit_flip`, that a gate flips a qubit it is on, and `phase_flip`, that it flips the phase of one.
   # * `depolarizing`, that a gate on one qubit is followed by an X, a Y or a Z, each as likely, and
   #   `depolarizing_two_qubit`, the same for each qubit of a gate on more.
+  # * `depolarizing_pair`, that a gate on two qubits is followed by an error on the pair, each of the 15 as likely.
   # * `readout_0_as_1` and `readout_1_as_0`, that a qubit is read as what it is not.
   #
   # With `relaxation: { t1: 50e-6, t2: 70e-6, gate_seconds: 20e-9 }` a qubit also loses its state as time passes: `t1`
   # is how many seconds one at 1 takes to fall to 0, and `t2`, at most twice that, how many its phase takes to fade.
+  #
+  # `local` lists the gates and qubits with noise of their own, in place of the rest: `{ gate: 'cx', qubits: [0, 1],
+  # noise: { depolarizing_pair: 0.05 } }`. Without a `gate` it is for every gate, and for qubits that wait or are read.
+  # `qubits` has none for every qubit, one for that qubit, and several for the gates on exactly those. Of several that
+  # fit, the last counts.
   def self.simulate(circuit, shots: nil, seed: nil, max_qubits: nil, noise: nil)
     options = write_simulation_options(shots, seed, max_qubits, noise)
     use_copy(circuit) { |handle| SimulationResult.new(AlqontrolLayer.simulate(handle, options)) }
@@ -111,18 +117,22 @@ module Alqontrol
     phase_flip: 0,
     depolarizing: 0,
     depolarizing_two_qubit: 0,
+    depolarizing_pair: 0,
     readout_0_as_1: 0,
     readout_1_as_0: 0,
-    relaxation: nil
+    relaxation: nil,
+    local: []
   )
     model = AlqontrolLayer.noise_model_new
     AlqontrolLayer.noise_model_set_bit_flip(model, bit_flip)
     AlqontrolLayer.noise_model_set_phase_flip(model, phase_flip)
     AlqontrolLayer.noise_model_set_depolarizing(model, depolarizing)
     AlqontrolLayer.noise_model_set_depolarizing_two_qubit(model, depolarizing_two_qubit)
+    AlqontrolLayer.noise_model_set_depolarizing_pair(model, depolarizing_pair)
     AlqontrolLayer.noise_model_set_readout_0_as_1(model, readout_0_as_1)
     AlqontrolLayer.noise_model_set_readout_1_as_0(model, readout_1_as_0)
     write_relaxation(model, **relaxation) unless relaxation.nil?
+    local.each { |part| add_local_noise(model, **part) }
     model
   end
 
@@ -131,5 +141,10 @@ module Alqontrol
     AlqontrolLayer.noise_model_set_relaxation(model, t1, t2, gate_seconds)
   end
 
-  private_class_method :write_noise, :write_relaxation
+  # Gives some gates or qubits of a noise model noise of their own.
+  def self.add_local_noise(model, noise:, gate: nil, qubits: [])
+    AlqontrolLayer.noise_model_add_local(model, gate, Array(qubits), write_noise(**noise))
+  end
+
+  private_class_method :write_noise, :write_relaxation, :add_local_noise
 end

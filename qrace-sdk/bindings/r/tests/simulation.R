@@ -149,6 +149,18 @@ test("A circuit of 500 qubits has an expectation value though no state", {
   get_error(get_statevector(circuit))
 })
 
+test("Some gates and qubits have noise of their own", {
+  circuit <- quantum_circuit(2)$x(0)$x(1)$cx(0, 1)$measure_all()
+  flip <- local_noise(noise_model(bit_flip = 1), gate = "x", qubits = 0)
+  pair <- local_noise(noise_model(depolarizing_pair = 1), qubits = c(1, 0))
+
+  flipped <- simulate(circuit, 100, seed = 7, noise = noise_model(local = list(flip)))
+  mixed <- simulate(circuit, 100, seed = 7, noise = noise_model(local = list(flip, pair)))
+
+  stopifnot(identical(flipped$counts, c("10" = 100)), length(mixed$counts) == 4)
+  get_error(noise_model(local = flip), "a list of what `local_noise` gives")
+})
+
 test("An observable is estimated on noisy qubits", {
   noise <- noise_model(phase_flip = 1)
 

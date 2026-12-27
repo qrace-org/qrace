@@ -31,7 +31,7 @@ export {
   type Entanglement,
 } from './algorithms.js';
 export { simulate, SimulationResult, type SimulationOptions } from './simulation.js';
-export type { NoiseModel, Relaxation } from './noise.js';
+export type { LocalNoise, NoiseModel, Relaxation } from './noise.js';
 export type { Counts } from './counts.js';
 export { getStatevector, Statevector, type Complex } from './statevector.js';
 export { getGradient } from './gradient.js';

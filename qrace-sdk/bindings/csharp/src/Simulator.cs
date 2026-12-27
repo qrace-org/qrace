@@ -136,11 +136,18 @@ public static class Simulator
         AlqApi.NoiseModelSetPhaseFlip(handle, noise.PhaseFlip);
         AlqApi.NoiseModelSetDepolarizing(handle, noise.Depolarizing);
         AlqApi.NoiseModelSetDepolarizingTwoQubit(handle, noise.DepolarizingTwoQubit);
+        AlqApi.NoiseModelSetDepolarizingPair(handle, noise.DepolarizingPair);
         AlqApi.NoiseModelSetReadout0As1(handle, noise.Readout0As1);
         AlqApi.NoiseModelSetReadout1As0(handle, noise.Readout1As0);
         if (noise.Relaxation is Relaxation relaxation)
         {
             AlqApi.NoiseModelSetRelaxation(handle, relaxation.T1, relaxation.T2, relaxation.GateSeconds);
+        }
+        foreach (var local in noise.Local)
+        {
+            var qubits = Arguments.CheckCounts(local.Qubits, nameof(local.Qubits), "A qubit with noise");
+            using var handleOfLocal = WriteNoise(local.Noise);
+            AlqApi.NoiseModelAddLocal(handle, local.Gate, qubits, handleOfLocal);
         }
         return handle;
     }

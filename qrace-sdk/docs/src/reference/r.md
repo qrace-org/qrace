@@ -89,7 +89,8 @@ result$counts[["00"]]
 | `shots` | How many times the circuit is run: 1024 if left out. R's own name for it, `nsim`, does too, in its place |
 | `seed` | What the random numbers start from, up to 2^53. `result$seed` is the one a run had |
 | `max_qubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out |
-| `noise` | A [noise model](simulator.md#noise), `noise_model(...)`: `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `readout_0_as_1`, `readout_1_as_0`, `relaxation` |
+| `noise` | A [noise model](simulator.md#noise), `noise_model(...)`: `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `depolarizing_pair`, `readout_0_as_1`, `readout_1_as_0`, `relaxation`, `local` |
+| `local` of a noise model | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a list of `local_noise(noise, gate = "cx", qubits = c(0, 1))` |
 
 A seed that is left out is drawn from R's own random numbers, so `set.seed` settles it.
 

@@ -143,7 +143,8 @@ int main() {
 | `shots` | How many times the circuit is run: 1024 if left out |
 | `seed` | What the random numbers start from. `result.seed()` is the one a run had |
 | `max_qubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out |
-| `noise` | A [noise model](simulator.md#noise): `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `readout_0_as_1`, `readout_1_as_0`, `relaxation` |
+| `noise` | A [noise model](simulator.md#noise): `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `depolarizing_pair`, `readout_0_as_1`, `readout_1_as_0`, `relaxation`, `local` |
+| `noise->local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a vector of `LocalNoise{noise, "cx", {0, 1}}` |
 
 `Counts` is a `std::map<std::string, std::int64_t>`. `draw_histogram_svg(counts, options)` draws one as an SVG chart:
 that of a simulation, or any other. `HistogramOptions` has a `scale` and a `theme`.

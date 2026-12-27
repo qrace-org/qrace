@@ -587,6 +587,17 @@ export declare function measuredStateGetValue(measured: AlqMeasuredState | null)
 export declare function multiplier(numStateQubits: number): AlqQuantumCircuit;
 
 /**
+ * Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+ * the one added last counts.
+ *
+ * `gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits
+ * that wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and
+ * for the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has
+ * no local noise of its own.
+ */
+export declare function noiseModelAddLocal(noise: AlqNoiseModel | null, gate: string | null, qubits: number[], local: AlqNoiseModel | null): void;
+
+/**
  * Makes a noise model without noise, to set the noise of.
  *
  * On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
@@ -602,6 +613,12 @@ export declare function noiseModelSetBitFlip(noise: AlqNoiseModel | null, chance
  * Sets the chance that a gate on one qubit is followed by an X, a Y or a Z, each as likely.
  */
 export declare function noiseModelSetDepolarizing(noise: AlqNoiseModel | null, chance: number): void;
+
+/**
+ * Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+ * nothing on each, and not nothing on both. Each of these 15 is as likely.
+ */
+export declare function noiseModelSetDepolarizingPair(noise: AlqNoiseModel | null, chance: number): void;
 
 /**
  * Sets the same chance as `alq_noise_model_set_depolarizing` for a gate on two qubits or more,

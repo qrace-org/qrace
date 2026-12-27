@@ -741,6 +741,12 @@ AlqStatus alq_noise_model_set_depolarizing(struct AlqNoiseModel *noise, double c
 // noise must be a handle of a noise model that nothing else is using.
 AlqStatus alq_noise_model_set_depolarizing_two_qubit(struct AlqNoiseModel *noise, double chance);
 
+// Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+// nothing on each, and not nothing on both. Each of these 15 is as likely.
+//
+// noise must be a handle of a noise model that nothing else is using.
+AlqStatus alq_noise_model_set_depolarizing_pair(struct AlqNoiseModel *noise, double chance);
+
 // Sets the chance that a qubit at 0 is read as 1.
 //
 // noise must be a handle of a noise model that nothing else is using.
@@ -763,6 +769,23 @@ AlqStatus alq_noise_model_set_relaxation(struct AlqNoiseModel *noise,
                                          double t1,
                                          double t2,
                                          double gate_seconds);
+
+// Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+// the one added last counts.
+//
+// gate is the name of the gates it is for, such as cx, or null for every gate and for qubits
+// that wait or are read. It is for every qubit if qubit_count is 0, for that qubit if it is 1, and
+// for the gates on exactly those qubits if it is more. The model takes a copy of local, which has
+// no local noise of its own.
+//
+// noise must be a handle of a noise model that nothing else is using, and local a handle of
+// another. gate must be null or zero-terminated text, and qubits must point to qubit_count
+// numbers.
+AlqStatus alq_noise_model_add_local(struct AlqNoiseModel *noise,
+                                    const char *gate,
+                                    const size_t *qubits,
+                                    size_t qubit_count,
+                                    const struct AlqNoiseModel *local);
 
 // Frees a noise model. Passing null does nothing.
 //

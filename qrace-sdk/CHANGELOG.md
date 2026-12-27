@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi` and every language: noise of some gates or qubits, and an error on both qubits of a gate. A program had
+  to be in Rust to ask for them.
 - `NoiseModel`: `local` gives some gates or qubits noise of their own, and `depolarizing_pair` is an error on both qubits
   of a gate. Every qubit and every gate had the same noise, and an error was on one qubit.
 - `alqontrol`: qubits are measured into an integer and a `bool`, in a run: `uint[2] n = measure q;`. It was refused.

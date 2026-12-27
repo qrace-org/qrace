@@ -25,7 +25,8 @@ import (
 // maxListedQubits is the most qubits a state may have to be given as a key for each value: about a million.
 const maxListedQubits = 20
 
-// Statevector is the state of some qubits, which GetStatevector gives, and StatevectorFromLabel. Several goroutines may use it at the same time.
+// Statevector is the state of some qubits, which GetStatevector gives, and StatevectorFromLabel. Several goroutines may
+// use it at the same time.
 //
 // It takes 16 bytes for each value the qubits can have, which Go's garbage collector does not see. Close gives them
 // back at once. The zero value cannot be used.

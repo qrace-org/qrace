@@ -95,7 +95,8 @@ Future<void> main() async {
 | `shots` | How many times the circuit is run: 1024 if left out |
 | `seed` | What the random numbers start from. `result.seed` is the one a run had. It may be below 0: Dart has no larger number for the upper half of the seeds |
 | `maxQubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out |
-| `noise` | A [noise model](simulator.md#noise): `bitFlip`, `phaseFlip`, `depolarizing`, `depolarizingTwoQubit`, `readout0As1`, `readout1As0`, `relaxation` |
+| `noise` | A [noise model](simulator.md#noise): `bitFlip`, `phaseFlip`, `depolarizing`, `depolarizingTwoQubit`, `depolarizingPair`, `readout0As1`, `readout1As0`, `relaxation`, `local` |
+| `noise.local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a list of `LocalNoise(noise, gate: 'cx', qubits: [0, 1])` |
 
 Counts are a map, in the order of their keys. `drawHistogramSvg(counts, scale: 1, theme: Theme.light)` draws them as
 an SVG chart: those of a simulation, or any map of the same shape.

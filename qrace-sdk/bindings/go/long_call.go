@@ -40,9 +40,9 @@ func runLong[Value any](
 
 // runInTurn runs a call that may take long, once it is its turn, and then free, whether the call ran or not.
 //
-// The library cannot stop: if ctx is done before the call is, runInTurn returns, and the call goes on for nobody. So the
-// call must use nothing that a user can change meanwhile. Nor may it panic, which nobody could recover from: what it
-// takes out of an argument that may be nil is taken before.
+// The library cannot stop: if ctx is done before the call is, runInTurn returns, and the call goes on for nobody. So
+// the call must use nothing that a user can change meanwhile. Nor may it panic, which nobody could recover from: what
+// it takes out of an argument that may be nil is taken before.
 func runInTurn[Value any](ctx context.Context, free func(), call func() (Value, error)) (Value, error) {
 	var none Value
 	// Go chooses at random between a turn that is free and a ctx that is done.

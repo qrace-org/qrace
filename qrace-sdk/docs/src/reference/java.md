@@ -122,7 +122,8 @@ try (QuantumCircuit circuit = new QuantumCircuit(2)) {
 | `withShots` | How many times the circuit is run: 1024 if left out |
 | `withSeed` | What the random numbers start from. `result.seed()` is the one a run had. It may be below 0, as a `long` has a sign: `Long.toUnsignedString(result.seed())` is the number that other languages show |
 | `withMaxQubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out |
-| `withNoise` | A [noise model](simulator.md#noise), with `withBitFlip`, `withPhaseFlip`, `withDepolarizing`, `withDepolarizingTwoQubit`, `withReadout0As1`, `withReadout1As0` and `withRelaxation` |
+| `withNoise` | A [noise model](simulator.md#noise), with `withBitFlip`, `withPhaseFlip`, `withDepolarizing`, `withDepolarizingTwoQubit`, `withDepolarizingPair`, `withReadout0As1`, `withReadout1As0`, `withRelaxation` and `withLocal` |
+| `withLocal` of a noise model | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a list of `new LocalNoise("cx", List.of(0, 1), noise)` |
 
 Options are records, which cannot be changed: each of these methods gives new options.
 

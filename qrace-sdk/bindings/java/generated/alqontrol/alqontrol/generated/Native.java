@@ -613,6 +613,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_noise_model_add_local_handle = find("alq_noise_model_add_local", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int alq_noise_model_add_local(MemorySegment noise, MemorySegment gate, MemorySegment qubits, long qubitCount, MemorySegment local) {
+        try {
+            return (int) alq_noise_model_add_local_handle.invokeExact(noise, gate, qubits, qubitCount, local);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_noise_model_free_handle = find("alq_noise_model_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void alq_noise_model_free(MemorySegment noise) {
@@ -654,6 +666,18 @@ final class Native {
     static int alq_noise_model_set_depolarizing(MemorySegment noise, double chance) {
         try {
             return (int) alq_noise_model_set_depolarizing_handle.invokeExact(noise, chance);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_noise_model_set_depolarizing_pair_handle = find("alq_noise_model_set_depolarizing_pair", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_DOUBLE));
+
+    static int alq_noise_model_set_depolarizing_pair(MemorySegment noise, double chance) {
+        try {
+            return (int) alq_noise_model_set_depolarizing_pair_handle.invokeExact(noise, chance);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

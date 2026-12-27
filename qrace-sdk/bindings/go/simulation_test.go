@@ -172,3 +172,22 @@ func TestAGradientIsInTheOrderOfTheParametersOfTheCircuit(t *testing.T) {
 	RequireEqual(t, IsNear(gradient[0], -2*math.Cos(0.7)*math.Sin(0.3)), true)
 	RequireEqual(t, IsNear(gradient[1], -2*math.Sin(0.7)*math.Cos(0.3)), true)
 }
+
+func TestSomeGatesAndQubitsHaveNoiseOfTheirOwn(t *testing.T) {
+	circuit := Must(alqontrol.NewQuantumCircuit(2, 0))
+	circuit.X(0)
+	circuit.X(1)
+	circuit.CX(0, 1)
+	circuit.MeasureAll()
+	flip := alqontrol.LocalNoise{Gate: "x", Qubits: []int{0}, Noise: alqontrol.NoiseModel{BitFlip: 1}}
+	pair := alqontrol.LocalNoise{Qubits: []int{1, 0}, Noise: alqontrol.NoiseModel{DepolarizingPair: 1}}
+	options := &alqontrol.SimulationOptions{Shots: 100, Noise: &alqontrol.NoiseModel{}}
+
+	options.Noise.Local = []alqontrol.LocalNoise{flip}
+	flipped := Must(alqontrol.Simulate(t.Context(), circuit, options))
+	options.Noise.Local = []alqontrol.LocalNoise{flip, pair}
+	mixed := Must(alqontrol.Simulate(t.Context(), circuit, options))
+
+	RequireEqual(t, flipped.GetCounts(), map[string]int{"10": 100})
+	RequireEqual(t, len(mixed.GetCounts()), 4)
+}

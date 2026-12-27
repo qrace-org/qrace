@@ -814,6 +814,33 @@ int _multiplier(int numStateQubits) {
   }
 }
 
+/// Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+/// the one added last counts.
+///
+/// `gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits
+/// that wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and
+/// for the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has
+/// no local noise of its own.
+void noiseModelAddLocal(NoiseModel? noise, String? gate, List<int> qubits, NoiseModel? local) {
+  final noiseAddress = getAddress(noise);
+  final localAddress = getAddress(local);
+  return runNow([noise, local], () => _noiseModelAddLocal(noiseAddress, gate, qubits, localAddress));
+}
+
+void _noiseModelAddLocal(int noiseAddress, String? gate, List<int> qubits, int localAddress) {
+  final arena = Arena();
+  try {
+    final noiseNative = Pointer<Void>.fromAddress(noiseAddress);
+    final gateNative = arena.copyText(gate);
+    final qubitsNative = arena.copySizes(qubits, 'qubits');
+    final qubitCountNative = getLength('qubit_count', [qubits.length]);
+    final localNative = Pointer<Void>.fromAddress(localAddress);
+    check(native.noiseModelAddLocal(noiseNative, gateNative, qubitsNative, qubitCountNative, localNative));
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Makes a noise model without noise, to set the noise of.
 ///
 /// On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
@@ -854,6 +881,19 @@ void _noiseModelSetDepolarizing(int noiseAddress, double chance) {
   final noiseNative = Pointer<Void>.fromAddress(noiseAddress);
   final chanceNative = chance;
   check(native.noiseModelSetDepolarizing(noiseNative, chanceNative));
+}
+
+/// Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+/// nothing on each, and not nothing on both. Each of these 15 is as likely.
+void noiseModelSetDepolarizingPair(NoiseModel? noise, double chance) {
+  final noiseAddress = getAddress(noise);
+  return runNow([noise], () => _noiseModelSetDepolarizingPair(noiseAddress, chance));
+}
+
+void _noiseModelSetDepolarizingPair(int noiseAddress, double chance) {
+  final noiseNative = Pointer<Void>.fromAddress(noiseAddress);
+  final chanceNative = chance;
+  check(native.noiseModelSetDepolarizingPair(noiseNative, chanceNative));
 }
 
 /// Sets the same chance as `alq_noise_model_set_depolarizing` for a gate on two qubits or more,

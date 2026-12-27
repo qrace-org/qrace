@@ -36,29 +36,37 @@ public struct NoiseModel: Hashable, Sendable {
     public var depolarizing: Double
     /// The same chance for a gate on two qubits or more, for each of its qubits.
     public var depolarizingTwoQubit: Double
+    /// The chance that a gate on two qubits is followed by an error on the pair, each of the 15 as likely.
+    public var depolarizingPair: Double
     /// The chance that a qubit at 0 is read as 1.
     public var readout0As1: Double
     /// The chance that a qubit at 1 is read as 0.
     public var readout1As0: Double
     /// How a qubit loses its state as time passes: it does not if left out.
     public var relaxation: Relaxation?
+    /// The gates and qubits with noise of their own. Of several that fit, the last counts.
+    public var local: [LocalNoise]
 
     public init(
         bitFlip: Double = 0,
         phaseFlip: Double = 0,
         depolarizing: Double = 0,
         depolarizingTwoQubit: Double = 0,
+        depolarizingPair: Double = 0,
         readout0As1: Double = 0,
         readout1As0: Double = 0,
-        relaxation: Relaxation? = nil
+        relaxation: Relaxation? = nil,
+        local: [LocalNoise] = []
     ) {
         self.bitFlip = bitFlip
         self.phaseFlip = phaseFlip
         self.depolarizing = depolarizing
         self.depolarizingTwoQubit = depolarizingTwoQubit
+        self.depolarizingPair = depolarizingPair
         self.readout0As1 = readout0As1
         self.readout1As0 = readout1As0
         self.relaxation = relaxation
+        self.local = local
     }
 
     /// Copies the model into the library.
@@ -68,13 +76,35 @@ public struct NoiseModel: Hashable, Sendable {
         try AlqontrolLayer.noiseModelSetPhaseFlip(noise: handle, chance: phaseFlip)
         try AlqontrolLayer.noiseModelSetDepolarizing(noise: handle, chance: depolarizing)
         try AlqontrolLayer.noiseModelSetDepolarizingTwoQubit(noise: handle, chance: depolarizingTwoQubit)
+        try AlqontrolLayer.noiseModelSetDepolarizingPair(noise: handle, chance: depolarizingPair)
         try AlqontrolLayer.noiseModelSetReadout0As1(noise: handle, chance: readout0As1)
         try AlqontrolLayer.noiseModelSetReadout1As0(noise: handle, chance: readout1As0)
         if let relaxation {
             try AlqontrolLayer.noiseModelSetRelaxation(
                 noise: handle, t1: relaxation.t1, t2: relaxation.t2, gateSeconds: relaxation.gateSeconds)
         }
+        for part in local {
+            let qubits = try Checks.checkCounts(part.qubits, "a qubit with noise")
+            try AlqontrolLayer.noiseModelAddLocal(
+                noise: handle, gate: part.gate, qubits: qubits, local: try part.noise.makeHandle())
+        }
         return handle
+    }
+}
+
+/// The noise of some gates or qubits, in place of that of the model it is in.
+public struct LocalNoise: Hashable, Sendable {
+    /// What goes wrong with them. It has no `local` of its own.
+    public var noise: NoiseModel
+    /// The name of the gates it is for, such as `cx`: every gate if left out, and qubits that wait or are read.
+    public var gate: String?
+    /// None for every qubit, one for that qubit, and several for the gates on exactly those.
+    public var qubits: [Int]
+
+    public init(_ noise: NoiseModel, gate: String? = nil, qubits: [Int] = []) {
+        self.noise = noise
+        self.gate = gate
+        self.qubits = qubits
     }
 }
 

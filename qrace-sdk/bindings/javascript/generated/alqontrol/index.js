@@ -419,6 +419,14 @@ function multiplier(numStateQubits) {
   }
 }
 
+function noiseModelAddLocal(noise, gate, qubits, local) {
+  try {
+    return addon.alqNoiseModelAddLocal(unwrap(noise, AlqNoiseModel, 'noise'), gate, qubits, unwrap(local, AlqNoiseModel, 'local'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function noiseModelNew() {
   try {
     return new AlqNoiseModel(addon.alqNoiseModelNew());
@@ -438,6 +446,14 @@ function noiseModelSetBitFlip(noise, chance) {
 function noiseModelSetDepolarizing(noise, chance) {
   try {
     return addon.alqNoiseModelSetDepolarizing(unwrap(noise, AlqNoiseModel, 'noise'), chance);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function noiseModelSetDepolarizingPair(noise, chance) {
+  try {
+    return addon.alqNoiseModelSetDepolarizingPair(unwrap(noise, AlqNoiseModel, 'noise'), chance);
   } catch (error) {
     throw convert(error);
   }
@@ -1125,9 +1141,11 @@ module.exports = {
   measuredStateGetStatevector,
   measuredStateGetValue,
   multiplier,
+  noiseModelAddLocal,
   noiseModelNew,
   noiseModelSetBitFlip,
   noiseModelSetDepolarizing,
+  noiseModelSetDepolarizingPair,
   noiseModelSetDepolarizingTwoQubit,
   noiseModelSetPhaseFlip,
   noiseModelSetReadout0As1,

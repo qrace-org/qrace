@@ -218,6 +218,26 @@ public class SimulationTests
     }
 
     [Fact]
+    public void Some_gates_and_qubits_have_noise_of_their_own()
+    {
+        using var circuit = new QuantumCircuit(2);
+        circuit.X(0);
+        circuit.X(1);
+        circuit.Cx(0, 1);
+        circuit.MeasureAll();
+        var flip = new LocalNoise { Gate = "x", Qubits = [0], Noise = new NoiseModel { BitFlip = 1 } };
+        var pair = new LocalNoise { Qubits = [1, 0], Noise = new NoiseModel { DepolarizingPair = 1 } };
+        var options = new SimulationOptions { Shots = 100, Noise = new NoiseModel { Local = [flip] } };
+        var optionsWithPair = options with { Noise = new NoiseModel { Local = [flip, pair] } };
+
+        var flipped = Simulator.Simulate(circuit, options).GetCounts();
+        var mixed = Simulator.Simulate(circuit, optionsWithPair).GetCounts();
+
+        Assert.Equal(100, flipped["10"]);
+        Assert.Equal(4, mixed.Count);
+    }
+
+    [Fact]
     public void An_observable_is_estimated_on_noisy_qubits()
     {
         using var circuit = new QuantumCircuit(1);

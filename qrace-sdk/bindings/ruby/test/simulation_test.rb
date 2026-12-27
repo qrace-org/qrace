@@ -91,6 +91,18 @@ class SimulationTest < Minitest::Test
     assert_in_delta(-1, value)
   end
 
+  def test_some_gates_and_qubits_have_noise_of_their_own
+    circuit = Alqontrol::QuantumCircuit.new(2).x(0).x(1).cx(0, 1).measure_all
+    flip = { gate: 'x', qubits: [0], noise: { bit_flip: 1 } }
+    pair = { qubits: [1, 0], noise: { depolarizing_pair: 1 } }
+
+    flipped = Alqontrol.simulate(circuit, shots: 100, noise: { local: [flip] })
+    mixed = Alqontrol.simulate(circuit, shots: 100, noise: { local: [flip, pair] })
+
+    assert_equal({ '10' => 100 }, flipped.get_counts)
+    assert_equal 4, mixed.get_counts.size
+  end
+
   def test_a_state_gives_its_amplitudes_and_probabilities
     state = Alqontrol.get_statevector(Alqontrol::QuantumCircuit.new(2).x(0))
 

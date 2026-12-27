@@ -112,6 +112,22 @@ Future<void> main() async {
     await Future.wait(closed);
   });
 
+  await test('Some gates and qubits have noise of their own', () async {
+    final circuit = QuantumCircuit(2)
+      ..x(0)
+      ..x(1)
+      ..cx(0, 1)
+      ..measureAll();
+    const flip = LocalNoise(NoiseModel(bitFlip: 1), gate: 'x', qubits: [0]);
+    const pair = LocalNoise(NoiseModel(depolarizingPair: 1), qubits: [1, 0]);
+
+    final flipped = await simulate(circuit, shots: 100, noise: const NoiseModel(local: [flip]));
+    final mixed = await simulate(circuit, shots: 100, noise: const NoiseModel(local: [flip, pair]));
+
+    expectSame(flipped.getCounts()['10'], 100);
+    expectSame(mixed.getCounts().length, 4);
+  });
+
   await test('An observable is estimated on noisy qubits', () async {
     final circuit = QuantumCircuit(1)..h(0);
     final observable = SparsePauliOp.fromList([('X', 1)]);

@@ -166,6 +166,9 @@ internal static unsafe class Native
     internal static extern int alq_multiplier(nuint @num_state_qubits, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_noise_model_add_local(nint @noise, byte* @gate, nuint* @qubits, nuint @qubit_count, nint @local);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_noise_model_free(nint @noise);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -176,6 +179,9 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_noise_model_set_depolarizing(nint @noise, double @chance);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_noise_model_set_depolarizing_pair(nint @noise, double @chance);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_noise_model_set_depolarizing_two_qubit(nint @noise, double @chance);

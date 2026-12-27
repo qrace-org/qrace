@@ -575,10 +575,12 @@ mod library {
         pub fn alq_measured_state_get_statevector(measured: *mut c_void, statevector: *mut *mut c_void) -> i32;
         pub fn alq_measured_state_get_value(measured: *mut c_void, value: *mut *mut c_char) -> i32;
         pub fn alq_multiplier(num_state_qubits: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn alq_noise_model_add_local(noise: *mut c_void, gate: *const c_char, qubits: *const usize, qubit_count: usize, local: *mut c_void) -> i32;
         pub fn alq_noise_model_free(noise: *mut c_void);
         pub fn alq_noise_model_new(noise: *mut *mut c_void) -> i32;
         pub fn alq_noise_model_set_bit_flip(noise: *mut c_void, chance: f64) -> i32;
         pub fn alq_noise_model_set_depolarizing(noise: *mut c_void, chance: f64) -> i32;
+        pub fn alq_noise_model_set_depolarizing_pair(noise: *mut c_void, chance: f64) -> i32;
         pub fn alq_noise_model_set_depolarizing_two_qubit(noise: *mut c_void, chance: f64) -> i32;
         pub fn alq_noise_model_set_phase_flip(noise: *mut c_void, chance: f64) -> i32;
         pub fn alq_noise_model_set_readout_0_as_1(noise: *mut c_void, chance: f64) -> i32;
@@ -1576,6 +1578,31 @@ fn call_alq_multiplier(num_state_qubits: f64) -> Result<NativeHandle> {
     Ok(circuit_read)
 }
 
+#[napi(js_name = "alqNoiseModelAddLocal")]
+pub fn alq_noise_model_add_local(noise: Option<&NativeHandle>, gate: Option<String>, qubits: Vec<f64>, local: Option<&NativeHandle>) -> Result<()> {
+    let noise = share(noise);
+    let local = share(local);
+    call_alq_noise_model_add_local(noise, gate, qubits, local, false)
+}
+
+fn call_alq_noise_model_add_local(noise: Option<Arc<Handle>>, gate: Option<String>, qubits: Vec<f64>, local: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&noise, "AlqNoiseModel"), (&local, "AlqNoiseModel")], is_waiting)?;
+    let noise_native = holds.get_pointer(&noise);
+    let gate_native = arena.text(&gate)?;
+    let mut qubits_native = Vec::new();
+    for item in &qubits {
+        qubits_native.push(to_usize("qubits", *item)?);
+    }
+    let qubits_native = arena.array(qubits_native);
+    let qubit_count_native = get_length("qubit_count", &[qubits.len()])?;
+    let local_native = holds.get_pointer(&local);
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_noise_model_add_local(noise_native, gate_native, qubits_native, qubit_count_native, local_native) };
+    check(status)?;
+    Ok(())
+}
+
 #[napi(js_name = "alqNoiseModelNew")]
 pub fn alq_noise_model_new() -> Result<NativeHandle> {
     call_alq_noise_model_new()
@@ -1618,6 +1645,22 @@ fn call_alq_noise_model_set_depolarizing(noise: Option<Arc<Handle>>, chance: f64
     let chance_native = chance;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_noise_model_set_depolarizing(noise_native, chance_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "alqNoiseModelSetDepolarizingPair")]
+pub fn alq_noise_model_set_depolarizing_pair(noise: Option<&NativeHandle>, chance: f64) -> Result<()> {
+    let noise = share(noise);
+    call_alq_noise_model_set_depolarizing_pair(noise, chance, false)
+}
+
+fn call_alq_noise_model_set_depolarizing_pair(noise: Option<Arc<Handle>>, chance: f64, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&noise, "AlqNoiseModel")], is_waiting)?;
+    let noise_native = holds.get_pointer(&noise);
+    let chance_native = chance;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_noise_model_set_depolarizing_pair(noise_native, chance_native) };
     check(status)?;
     Ok(())
 }

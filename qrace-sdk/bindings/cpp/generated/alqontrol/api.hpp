@@ -509,6 +509,28 @@ inline QuantumCircuit multiplier(std::size_t num_state_qubits) {
     return QuantumCircuit(circuit_native);
 }
 
+/// Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+/// the one added last counts.
+///
+/// `gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits
+/// that wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and
+/// for the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has
+/// no local noise of its own.
+inline void noise_model_add_local(
+    const NoiseModel& noise,
+    const std::optional<std::string>& gate,
+    const std::vector<std::size_t>& qubits,
+    const NoiseModel& local
+) {
+    Arena arena;
+    auto* noise_native = noise.get();
+    const auto gate_native = to_native(gate, arena);
+    const auto* qubits_native = copy_array(qubits, arena);
+    const std::size_t qubit_count_native = get_length("qubit_count", {qubits.size()});
+    auto* local_native = local.get();
+    check(::alq_noise_model_add_local(noise_native, gate_native, qubits_native, qubit_count_native, local_native));
+}
+
 /// Makes a noise model without noise, to set the noise of.
 ///
 /// On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
@@ -532,6 +554,15 @@ inline void noise_model_set_depolarizing(const NoiseModel& noise, double chance)
     auto* noise_native = noise.get();
     const auto chance_native = to_native(chance, arena);
     check(::alq_noise_model_set_depolarizing(noise_native, chance_native));
+}
+
+/// Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+/// nothing on each, and not nothing on both. Each of these 15 is as likely.
+inline void noise_model_set_depolarizing_pair(const NoiseModel& noise, double chance) {
+    Arena arena;
+    auto* noise_native = noise.get();
+    const auto chance_native = to_native(chance, arena);
+    check(::alq_noise_model_set_depolarizing_pair(noise_native, chance_native));
 }
 
 /// Sets the same chance as `alq_noise_model_set_depolarizing` for a gate on two qubits or more,

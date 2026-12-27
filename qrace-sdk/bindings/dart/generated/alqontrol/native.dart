@@ -288,6 +288,11 @@ final multiplier = library.lookupFunction<
   int Function(int, Pointer<Pointer<Void>>)
 >('alq_multiplier');
 
+final noiseModelAddLocal = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Size>, Size, Pointer<Void>),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Size>, int, Pointer<Void>)
+>('alq_noise_model_add_local');
+
 final noiseModelFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)
@@ -307,6 +312,11 @@ final noiseModelSetDepolarizing = library.lookupFunction<
   Int32 Function(Pointer<Void>, Double),
   int Function(Pointer<Void>, double)
 >('alq_noise_model_set_depolarizing');
+
+final noiseModelSetDepolarizingPair = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_noise_model_set_depolarizing_pair');
 
 final noiseModelSetDepolarizingTwoQubit = library.lookupFunction<
   Int32 Function(Pointer<Void>, Double),

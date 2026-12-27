@@ -543,6 +543,25 @@ module AlqontrolLayer
     end
   end
 
+  # Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+  # the one added last counts.
+  #
+  # `gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits
+  # that wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and
+  # for the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has
+  # no local noise of its own.
+  def self.noise_model_add_local(noise, gate, qubits, local)
+    call([check_handle(noise, NoiseModel), check_handle(local, NoiseModel)]) do |arena|
+      noise_native = (noise&.address || 0)
+      gate_native = arena.copy_text(gate)
+      qubits_native = arena.copy_numbers(qubits, 'J') { |value| check_range(value, 0, 0xFFFF_FFFF_FFFF_FFFF, 'qubits') }
+      qubit_count_native = get_length('qubit_count', qubits)
+      local_native = (local&.address || 0)
+      check(Native::NOISE_MODEL_ADD_LOCAL.call(noise_native, gate_native, qubits_native, qubit_count_native, local_native))
+      nil
+    end
+  end
+
   # Makes a noise model without noise, to set the noise of.
   #
   # On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
@@ -570,6 +589,17 @@ module AlqontrolLayer
       noise_native = (noise&.address || 0)
       chance_native = check_number(chance, 'chance')
       check(Native::NOISE_MODEL_SET_DEPOLARIZING.call(noise_native, chance_native))
+      nil
+    end
+  end
+
+  # Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+  # nothing on each, and not nothing on both. Each of these 15 is as likely.
+  def self.noise_model_set_depolarizing_pair(noise, chance)
+    call([check_handle(noise, NoiseModel)]) do
+      noise_native = (noise&.address || 0)
+      chance_native = check_number(chance, 'chance')
+      check(Native::NOISE_MODEL_SET_DEPOLARIZING_PAIR.call(noise_native, chance_native))
       nil
     end
   end

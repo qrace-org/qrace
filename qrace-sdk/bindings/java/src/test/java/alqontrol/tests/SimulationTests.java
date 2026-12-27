@@ -22,6 +22,7 @@ import alqontrol.AlqontrolException;
 import alqontrol.Complex;
 import alqontrol.Counts;
 import alqontrol.ErrorKind;
+import alqontrol.LocalNoise;
 import alqontrol.NoiseModel;
 import alqontrol.PauliTerm;
 import alqontrol.QuantumCircuit;
@@ -231,6 +232,25 @@ class SimulationTests {
             AlqontrolException refusal =
                 assertThrows(AlqontrolException.class, () -> Simulator.getExpectationValue(circuit, parity));
             assertEquals(ErrorKind.UNSUPPORTED, refusal.getKind());
+        }
+    }
+
+    @Test
+    void some_gates_and_qubits_have_noise_of_their_own() {
+        LocalNoise flip = new LocalNoise("x", List.of(0), new NoiseModel().withBitFlip(1));
+        LocalNoise pair = new LocalNoise(List.of(1, 0), new NoiseModel().withDepolarizingPair(1));
+        SimulationOptions options = new SimulationOptions().withShots(100);
+        try (QuantumCircuit circuit = new QuantumCircuit(2)) {
+            circuit.x(0);
+            circuit.x(1);
+            circuit.cx(0, 1);
+            circuit.measureAll();
+
+            NoiseModel flips = new NoiseModel().withLocal(List.of(flip));
+            NoiseModel both = new NoiseModel().withLocal(List.of(flip, pair));
+
+            assertEquals(Map.of("10", 100L), Simulator.simulate(circuit, options.withNoise(flips)).getCounts());
+            assertEquals(4, Simulator.simulate(circuit, options.withNoise(both)).getCounts().size());
         }
     }
 

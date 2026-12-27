@@ -222,8 +222,8 @@ static inline const char *get_AlqTheme_name(AlqTheme variant) {
 static inline const char *const *read_text_array(SEXP array, const char *name);
 static inline const uint64_t *read_uint64_array(SEXP array, const char *name);
 static inline const double *read_double_array(SEXP array, const char *name);
-static inline const AlqComplex *read_AlqComplex_array(SEXP array, const char *name);
 static inline const size_t *read_size_array(SEXP array, const char *name);
+static inline const AlqComplex *read_AlqComplex_array(SEXP array, const char *name);
 static inline const AlqCoupling *read_AlqCoupling_array(SEXP array, const char *name);
 static inline SEXP make_size_array(const size_t *values, size_t count);
 static inline SEXP make_double_array(const double *values, size_t count);
@@ -269,6 +269,17 @@ static inline const double *read_double_array(SEXP array, const char *name) {
     return values;
 }
 
+static inline const size_t *read_size_array(SEXP array, const char *name) {
+    if (Rf_xlength(array) == 0) {
+        return NULL;
+    }
+    size_t *values = (size_t *)R_alloc((size_t)Rf_xlength(array), sizeof(size_t));
+    for (R_xlen_t index = 0; index < Rf_xlength(array); index++) {
+        values[index] = (size_t)read_whole(array, index, name, 0, MAX_WHOLE);
+    }
+    return values;
+}
+
 static inline const AlqComplex *read_AlqComplex_array(SEXP array, const char *name) {
     if (Rf_xlength(array) == 0) {
         return NULL;
@@ -277,17 +288,6 @@ static inline const AlqComplex *read_AlqComplex_array(SEXP array, const char *na
     AlqComplex *values = (AlqComplex *)R_alloc((size_t)Rf_xlength(array), sizeof(AlqComplex));
     for (R_xlen_t index = 0; index < Rf_xlength(array); index++) {
         values[index] = read_AlqComplex(VECTOR_ELT(array, index), name);
-    }
-    return values;
-}
-
-static inline const size_t *read_size_array(SEXP array, const char *name) {
-    if (Rf_xlength(array) == 0) {
-        return NULL;
-    }
-    size_t *values = (size_t *)R_alloc((size_t)Rf_xlength(array), sizeof(size_t));
-    for (R_xlen_t index = 0; index < Rf_xlength(array); index++) {
-        values[index] = (size_t)read_whole(array, index, name, 0, MAX_WHOLE);
     }
     return values;
 }
@@ -1192,6 +1192,20 @@ static SEXP C_alq_multiplier(SEXP num_state_qubits_value) {
     return result;
 }
 
+static SEXP C_alq_noise_model_add_local(SEXP noise_value, SEXP gate_value, SEXP qubits_value, SEXP local_value) {
+    AlqNoiseModel *noise_native = read_handle(noise_value, "noise", "AlqNoiseModel");
+    const char *gate_native = read_text_or_null(gate_value, "gate");
+    const size_t *qubits_native = read_size_array(qubits_value, "qubits");
+    size_t qubit_count_native = 0;
+    qubit_count_native = (size_t)Rf_xlength(qubits_value);
+    AlqNoiseModel *local_native = read_handle(local_value, "local", "AlqNoiseModel");
+    AlqStatus status = alq_noise_model_add_local(noise_native, gate_native, qubits_native, qubit_count_native, local_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
 static SEXP C_alq_noise_model_new(void) {
     AlqNoiseModel *noise_native = NULL;
     SEXP noise_owner = PROTECT(make_owner("AlqNoiseModel", free_AlqNoiseModel));
@@ -1220,6 +1234,16 @@ static SEXP C_alq_noise_model_set_depolarizing(SEXP noise_value, SEXP chance_val
     AlqNoiseModel *noise_native = read_handle(noise_value, "noise", "AlqNoiseModel");
     double chance_native = read_number(get_only(chance_value, "chance"), 0, "chance");
     AlqStatus status = alq_noise_model_set_depolarizing(noise_native, chance_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
+static SEXP C_alq_noise_model_set_depolarizing_pair(SEXP noise_value, SEXP chance_value) {
+    AlqNoiseModel *noise_native = read_handle(noise_value, "noise", "AlqNoiseModel");
+    double chance_native = read_number(get_only(chance_value, "chance"), 0, "chance");
+    AlqStatus status = alq_noise_model_set_depolarizing_pair(noise_native, chance_native);
     if (status != 0) {
         return make_failure(status);
     }
@@ -2337,9 +2361,11 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_measured_state_get_statevector", (DL_FUNC)&C_alq_measured_state_get_statevector, 1},
     {"C_alq_measured_state_get_value", (DL_FUNC)&C_alq_measured_state_get_value, 1},
     {"C_alq_multiplier", (DL_FUNC)&C_alq_multiplier, 1},
+    {"C_alq_noise_model_add_local", (DL_FUNC)&C_alq_noise_model_add_local, 4},
     {"C_alq_noise_model_new", (DL_FUNC)&C_alq_noise_model_new, 0},
     {"C_alq_noise_model_set_bit_flip", (DL_FUNC)&C_alq_noise_model_set_bit_flip, 2},
     {"C_alq_noise_model_set_depolarizing", (DL_FUNC)&C_alq_noise_model_set_depolarizing, 2},
+    {"C_alq_noise_model_set_depolarizing_pair", (DL_FUNC)&C_alq_noise_model_set_depolarizing_pair, 2},
     {"C_alq_noise_model_set_depolarizing_two_qubit", (DL_FUNC)&C_alq_noise_model_set_depolarizing_two_qubit, 2},
     {"C_alq_noise_model_set_phase_flip", (DL_FUNC)&C_alq_noise_model_set_phase_flip, 2},
     {"C_alq_noise_model_set_readout_0_as_1", (DL_FUNC)&C_alq_noise_model_set_readout_0_as_1, 2},

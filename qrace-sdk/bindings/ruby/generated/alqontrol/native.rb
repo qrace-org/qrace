@@ -301,6 +301,12 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    NOISE_MODEL_ADD_LOCAL = Fiddle::Function.new(
+      LIBRARY['alq_noise_model_add_local'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     NOISE_MODEL_FREE = Fiddle::Function.new(
       LIBRARY['alq_noise_model_free'],
       [Fiddle::TYPE_VOIDP],
@@ -321,6 +327,12 @@ module AlqontrolLayer
 
     NOISE_MODEL_SET_DEPOLARIZING = Fiddle::Function.new(
       LIBRARY['alq_noise_model_set_depolarizing'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_DOUBLE],
+      Fiddle::TYPE_INT
+    )
+
+    NOISE_MODEL_SET_DEPOLARIZING_PAIR = Fiddle::Function.new(
+      LIBRARY['alq_noise_model_set_depolarizing_pair'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_DOUBLE],
       Fiddle::TYPE_INT
     )

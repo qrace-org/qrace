@@ -20,7 +20,16 @@ import pytest
 from utils.circuits import make_bell_pair
 
 import alqontrol
-from alqontrol import AlqontrolError, ErrorKind, NoiseModel, QuantumCircuit, SparsePauliOp, Statevector, Target
+from alqontrol import (
+    AlqontrolError,
+    ErrorKind,
+    LocalNoise,
+    NoiseModel,
+    QuantumCircuit,
+    SparsePauliOp,
+    Statevector,
+    Target,
+)
 
 # Its state is expected to measure `cos(a) * cos(b)` of ZZ.
 TWO_ANGLES = "input float a; input float b; qubit[2] q; rx(a) q[0]; ry(b) q[1];"
@@ -101,6 +110,18 @@ def test_an_observable_is_estimated_on_noisy_qubits():
     value = alqontrol.estimate_expectation_value(circuit, observable, shots=10, noise=NoiseModel(phase_flip=1))
 
     assert value == pytest.approx(-1)
+
+
+def test_some_gates_and_qubits_have_noise_of_their_own():
+    circuit = QuantumCircuit(2).x(0).x(1).cx(0, 1).measure_all()
+    flip = LocalNoise(NoiseModel(bit_flip=1), gate="x", qubits=[0])
+    pair = LocalNoise(NoiseModel(depolarizing_pair=1), qubits=(1, 0))
+
+    flipped = alqontrol.simulate(circuit, shots=100, noise=NoiseModel(local=[flip]))
+    mixed = alqontrol.simulate(circuit, shots=100, noise=NoiseModel(local=[flip, pair]))
+
+    assert flipped.get_counts() == {"10": 100}
+    assert len(mixed.get_counts()) == 4
 
 
 def test_a_state_gives_its_amplitudes_and_probabilities():

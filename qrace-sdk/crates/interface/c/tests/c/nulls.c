@@ -244,6 +244,10 @@ static void noise_is_not_set_on_null_or_to_null(void) {
     CHECK(is_refused_as_null(alq_noise_model_set_readout_0_as_1(NULL, 0.0), "noise"));
     CHECK(is_refused_as_null(alq_noise_model_set_readout_1_as_0(NULL, 0.0), "noise"));
     CHECK(is_refused_as_null(alq_noise_model_set_relaxation(NULL, 1.0, 1.0, 0.0), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_set_depolarizing_pair(NULL, 0.0), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_add_local(NULL, NULL, NULL, 0, noise), "noise"));
+    CHECK(is_refused_as_null(alq_noise_model_add_local(noise, NULL, NULL, 1, noise), "qubits"));
+    CHECK(is_refused_as_null(alq_noise_model_add_local(noise, NULL, NULL, 0, NULL), "local"));
     CHECK(is_refused_as_null(alq_simulation_options_set_noise(NULL, noise), "options"));
     CHECK(is_refused_as_null(alq_simulation_options_set_noise(options, NULL), "noise"));
     alq_noise_model_free(NULL);

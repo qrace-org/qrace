@@ -518,6 +518,26 @@ extension AlqontrolLayer {
         return QuantumCircuit(circuitNative)
     }
 
+    /// Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+    /// the one added last counts.
+    ///
+    /// `gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits
+    /// that wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and
+    /// for the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has
+    /// no local noise of its own.
+    static func noiseModelAddLocal(noise: NoiseModel?, gate: String?, qubits: [Int], local: NoiseModel?) throws {
+        let arena = Arena()
+        defer { arena.free() }
+        defer { withExtendedLifetime(noise) {} }
+        defer { withExtendedLifetime(local) {} }
+        let noiseNative = noise?.pointer
+        let gateNative = try arena.copyText(gate)
+        let qubitsNative = arena.copyArray(qubits)
+        let qubitCountNative = try getLength("qubit_count", [qubits.count])
+        let localNative = local?.pointer
+        try check(alq_noise_model_add_local(noiseNative, gateNative, qubitsNative, qubitCountNative, localNative))
+    }
+
     /// Makes a noise model without noise, to set the noise of.
     ///
     /// On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
@@ -541,6 +561,15 @@ extension AlqontrolLayer {
         let noiseNative = noise?.pointer
         let chanceNative = chance
         try check(alq_noise_model_set_depolarizing(noiseNative, chanceNative))
+    }
+
+    /// Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+    /// nothing on each, and not nothing on both. Each of these 15 is as likely.
+    static func noiseModelSetDepolarizingPair(noise: NoiseModel?, chance: Double) throws {
+        defer { withExtendedLifetime(noise) {} }
+        let noiseNative = noise?.pointer
+        let chanceNative = chance
+        try check(alq_noise_model_set_depolarizing_pair(noiseNative, chanceNative))
     }
 
     /// Sets the same chance as `alq_noise_model_set_depolarizing` for a gate on two qubits or more,

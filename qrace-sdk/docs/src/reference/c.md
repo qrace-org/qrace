@@ -177,8 +177,9 @@ reads both libraries.
 | `alq_simulation_options_set_max_qubits(options, max_qubits)` | The most qubits a circuit may use. One with more is `ALQ_UNSUPPORTED`, unless it is a [Clifford circuit](./simulator.md#clifford-circuits-on-many-qubits). |
 | `alq_simulation_options_set_noise(options, noise)` | How noisy the qubits are. The options take a copy of the noise model. |
 | `alq_noise_model_new(&noise)`, `alq_noise_model_free(noise)` | A [noise model](./simulator.md#noise), without noise until some is set. |
-| `alq_noise_model_set_bit_flip`, `_set_phase_flip`, `_set_depolarizing`, `_set_depolarizing_two_qubit`, `_set_readout_0_as_1`, `_set_readout_1_as_0` `(noise, chance)` | The chance of each error, from 0 to 1. It is checked when a circuit is simulated. |
+| `alq_noise_model_set_bit_flip`, `_set_phase_flip`, `_set_depolarizing`, `_set_depolarizing_two_qubit`, `_set_depolarizing_pair`, `_set_readout_0_as_1`, `_set_readout_1_as_0` `(noise, chance)` | The chance of each error, from 0 to 1. It is checked when a circuit is simulated. |
 | `alq_noise_model_set_relaxation(noise, t1, t2, gate_seconds)` | How a qubit loses its state as time passes, in seconds. |
+| `alq_noise_model_add_local(noise, gate, qubits, qubit_count, local)` | Gives some gates or qubits [noise of their own](simulator.md#noise-of-some-gates-or-qubits), a copy of `local`. A null `gate` is every gate, and no qubits are every one |
 | `alq_simulation_result_get_counts(result, &counts)` | How many shots measured each value of the bits, as an `AlqCounts` to free with `alq_counts_free`. |
 | `alq_simulation_result_get_shots(result, &shots)`, `alq_simulation_result_get_seed(result, &seed)` | The shots of the run, and the seed it used: given again, it gives the same counts again. |
 | `alq_simulation_result_free(result)` | Frees a result. Its counts may outlive it. |

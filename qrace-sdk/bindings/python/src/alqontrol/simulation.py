@@ -19,9 +19,9 @@ the circuit meanwhile. Other threads of Python run during a call too.
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
-from alqontrol._arguments import check_type, list_items
+from alqontrol._arguments import check_type, list_items, list_values
 from alqontrol._layer import api
 from alqontrol.circuit import QuantumCircuit, read_counts
 from alqontrol.observable import SparsePauliOp
@@ -52,12 +52,28 @@ class NoiseModel:
     depolarizing: float = 0
     # The same for each qubit of a gate on more.
     depolarizing_two_qubit: float = 0
+    # That a gate on two qubits is followed by an error on the pair, each of the 15 as likely.
+    depolarizing_pair: float = 0
     # That a qubit at 0 is read as 1.
     readout_0_as_1: float = 0
     # That a qubit at 1 is read as 0.
     readout_1_as_0: float = 0
     # How a qubit loses its state as time passes, if it does.
     relaxation: Relaxation | None = None
+    # The gates and qubits with noise of their own. Of several that fit, the last counts.
+    local: Sequence[LocalNoise] = ()
+
+
+@dataclasses.dataclass(frozen=True)
+class LocalNoise:
+    """The noise of some gates or qubits, in place of that of the model it is in."""
+
+    # What goes wrong with them. It has no `local` of its own.
+    noise: NoiseModel
+    # The name of the gates it is for, such as `cx`: every gate if left out, and qubits that wait or are read.
+    gate: str | None = None
+    # None for every qubit, one for that qubit, and several for the gates on exactly those.
+    qubits: Sequence[int] = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -184,10 +200,15 @@ def _write_noise(noise: NoiseModel) -> api.NoiseModel:
     api.noise_model_set_phase_flip(model, noise.phase_flip)
     api.noise_model_set_depolarizing(model, noise.depolarizing)
     api.noise_model_set_depolarizing_two_qubit(model, noise.depolarizing_two_qubit)
+    api.noise_model_set_depolarizing_pair(model, noise.depolarizing_pair)
     api.noise_model_set_readout_0_as_1(model, noise.readout_0_as_1)
     api.noise_model_set_readout_1_as_0(model, noise.readout_1_as_0)
     if noise.relaxation is not None:
         relaxation = noise.relaxation
         check_type(relaxation, Relaxation, "relaxation")
         api.noise_model_set_relaxation(model, relaxation.t1, relaxation.t2, relaxation.gate_seconds)
+    for local in list_values(noise.local, "local"):
+        check_type(local, LocalNoise, "local")
+        qubits = list_values(local.qubits, "qubits")
+        api.noise_model_add_local(model, local.gate, qubits, _write_noise(local.noise))
     return model

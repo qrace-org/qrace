@@ -1357,6 +1357,47 @@
       ]
     },
     {
+      "name": "alq_noise_model_add_local",
+      "docs": "Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,\nthe one added last counts.\n\n`gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits\nthat wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and\nfor the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has\nno local noise of its own.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "gate",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "local",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
       "name": "alq_noise_model_free",
       "docs": "Frees a noise model. Passing null does nothing.",
       "is_long": false,
@@ -1409,6 +1450,26 @@
     {
       "name": "alq_noise_model_set_depolarizing",
       "docs": "Sets the chance that a gate on one qubit is followed by an X, a Y or a Z, each as likely.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "chance",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_set_depolarizing_pair",
+      "docs": "Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or\nnothing on each, and not nothing on both. Each of these 15 is as likely.",
       "is_long": false,
       "returns": "status",
       "parameters": [

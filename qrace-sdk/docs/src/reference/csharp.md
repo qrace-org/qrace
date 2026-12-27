@@ -111,7 +111,8 @@ Console.WriteLine(result.GetCounts()["00"]);
 | `Shots` | How many times the circuit is run: 1024 if left out |
 | `Seed` | What the random numbers start from. `result.Seed` is the one a run had |
 | `MaxQubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out |
-| `Noise` | A [noise model](simulator.md#noise): `BitFlip`, `PhaseFlip`, `Depolarizing`, `DepolarizingTwoQubit`, `Readout0As1`, `Readout1As0`, `Relaxation` |
+| `Noise` | A [noise model](simulator.md#noise): `BitFlip`, `PhaseFlip`, `Depolarizing`, `DepolarizingTwoQubit`, `DepolarizingPair`, `Readout0As1`, `Readout1As0`, `Relaxation`, `Local` |
+| `Noise.Local` | The [noise of some gates or qubits](simulator.md#noise-of-some-gates-or-qubits): a list of `new LocalNoise { Gate = "cx", Qubits = [0, 1], Noise = noise }` |
 
 Counts are an `IReadOnlyDictionary<string, long>`, in the order of their keys. `Counts.DrawHistogramSvg(counts,
 options)` draws them as an SVG chart: those of a simulation, or any dictionary of the same type.

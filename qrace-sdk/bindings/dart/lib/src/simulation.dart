@@ -37,9 +37,11 @@ final class NoiseModel {
     this.phaseFlip = 0,
     this.depolarizing = 0,
     this.depolarizingTwoQubit = 0,
+    this.depolarizingPair = 0,
     this.readout0As1 = 0,
     this.readout1As0 = 0,
     this.relaxation,
+    this.local = const [],
   });
 
   /// That a gate flips a qubit it is on.
@@ -54,6 +56,9 @@ final class NoiseModel {
   /// The same for each qubit of a gate on more.
   final double depolarizingTwoQubit;
 
+  /// That a gate on two qubits is followed by an error on the pair, each of the 15 as likely.
+  final double depolarizingPair;
+
   /// That a qubit at 0 is read as 1.
   final double readout0As1;
 
@@ -62,6 +67,23 @@ final class NoiseModel {
 
   /// How a qubit loses its state as time passes, if it does.
   final Relaxation? relaxation;
+
+  /// The gates and qubits with noise of their own. Of several that fit, the last counts.
+  final List<LocalNoise> local;
+}
+
+/// The noise of some gates or qubits, in place of that of the model it is in.
+final class LocalNoise {
+  const LocalNoise(this.noise, {this.gate, this.qubits = const []});
+
+  /// What goes wrong with them. It has no [NoiseModel.local] of its own.
+  final NoiseModel noise;
+
+  /// The name of the gates it is for, such as `cx`: every gate if left out, and qubits that wait or are read.
+  final String? gate;
+
+  /// None for every qubit, one for that qubit, and several for the gates on exactly those.
+  final List<int> qubits;
 }
 
 /// What a simulation measured.
@@ -165,11 +187,18 @@ layer.NoiseModel _writeNoise(NoiseModel noise) {
   layer.noiseModelSetPhaseFlip(model, noise.phaseFlip);
   layer.noiseModelSetDepolarizing(model, noise.depolarizing);
   layer.noiseModelSetDepolarizingTwoQubit(model, noise.depolarizingTwoQubit);
+  layer.noiseModelSetDepolarizingPair(model, noise.depolarizingPair);
   layer.noiseModelSetReadout0As1(model, noise.readout0As1);
   layer.noiseModelSetReadout1As0(model, noise.readout1As0);
   final relaxation = noise.relaxation;
   if (relaxation != null) {
     layer.noiseModelSetRelaxation(model, relaxation.t1, relaxation.t2, relaxation.gateSeconds);
+  }
+  for (final local in noise.local) {
+    for (final qubit in local.qubits) {
+      RangeError.checkNotNegative(qubit, 'qubits');
+    }
+    layer.noiseModelAddLocal(model, local.gate, local.qubits, _writeNoise(local.noise));
   }
   return model;
 }

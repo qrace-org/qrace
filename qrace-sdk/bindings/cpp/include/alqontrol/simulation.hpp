@@ -38,6 +38,8 @@ struct Relaxation {
     double gate_seconds = 0;
 };
 
+struct LocalNoise;
+
 /// What goes wrong with the qubits, and how often. A chance is from 0 to 1.
 struct NoiseModel {
     /// The chance that a gate flips a qubit it is on: an X after it.
@@ -48,12 +50,26 @@ struct NoiseModel {
     double depolarizing = 0;
     /// The same chance for a gate on two qubits or more, for each of its qubits.
     double depolarizing_two_qubit = 0;
+    /// The chance that a gate on two qubits is followed by an error on the pair, each of the 15 as likely.
+    double depolarizing_pair = 0;
     /// The chance that a qubit at 0 is read as 1.
     double readout_0_as_1 = 0;
     /// The chance that a qubit at 1 is read as 0.
     double readout_1_as_0 = 0;
     /// How a qubit loses its state as time passes: it does not if left out.
     std::optional<Relaxation> relaxation{};
+    /// The gates and qubits with noise of their own. Of several that fit, the last counts.
+    std::vector<LocalNoise> local{};
+};
+
+/// The noise of some gates or qubits, in place of that of the model it is in.
+struct LocalNoise {
+    /// What goes wrong with them. It has no `local` of its own.
+    NoiseModel noise{};
+    /// The name of the gates it is for, such as `cx`: every gate if left out, and qubits that wait or are read.
+    std::optional<std::string> gate{};
+    /// None for every qubit, one for that qubit, and several for the gates on exactly those.
+    WholeNumbers qubits = std::vector<int>{};
 };
 
 /// How a circuit is simulated.
@@ -109,11 +125,16 @@ inline generated::NoiseModel write_noise(const NoiseModel& noise) {
     generated::noise_model_set_phase_flip(handle, noise.phase_flip);
     generated::noise_model_set_depolarizing(handle, noise.depolarizing);
     generated::noise_model_set_depolarizing_two_qubit(handle, noise.depolarizing_two_qubit);
+    generated::noise_model_set_depolarizing_pair(handle, noise.depolarizing_pair);
     generated::noise_model_set_readout_0_as_1(handle, noise.readout_0_as_1);
     generated::noise_model_set_readout_1_as_0(handle, noise.readout_1_as_0);
     if (noise.relaxation) {
         const Relaxation& times = *noise.relaxation;
         generated::noise_model_set_relaxation(handle, times.t1, times.t2, times.gate_seconds);
+    }
+    for (const LocalNoise& local : noise.local) {
+        const auto qubits = local.qubits.get_unsigned("a qubit with noise");
+        generated::noise_model_add_local(handle, local.gate, qubits, write_noise(local.noise));
     }
     return handle;
 }

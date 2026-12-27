@@ -29,6 +29,11 @@ public sealed record NoiseModel
     /// <summary>The same chance for a gate on two qubits or more, for each of its qubits.</summary>
     public double DepolarizingTwoQubit { get; init; }
 
+    /// <summary>
+    /// The chance that a gate on two qubits is followed by an error on the pair, each of the 15 as likely.
+    /// </summary>
+    public double DepolarizingPair { get; init; }
+
     /// <summary>The chance that a qubit at 0 is read as 1.</summary>
     public double Readout0As1 { get; init; }
 
@@ -37,4 +42,7 @@ public sealed record NoiseModel
 
     /// <summary>How a qubit loses its state as time passes: it does not if left out.</summary>
     public Relaxation? Relaxation { get; init; }
+
+    /// <summary>The gates and qubits with noise of their own. Of several that fit, the last counts.</summary>
+    public IReadOnlyList<LocalNoise> Local { get; init; } = [];
 }

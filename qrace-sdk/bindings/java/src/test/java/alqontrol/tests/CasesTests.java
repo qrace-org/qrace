@@ -355,9 +355,11 @@ class CasesTests {
             noise.phaseFlip(),
             noise.depolarizing(),
             noise.depolarizingTwoQubit(),
+            0,
             noise.readout0As1(),
             noise.readout1As0(),
-            getRelaxation(noise.relaxation()));
+            getRelaxation(noise.relaxation()),
+            List.of());
     }
 
     private static Relaxation getRelaxation(Cases.Times times) {

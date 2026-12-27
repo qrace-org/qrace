@@ -15,21 +15,35 @@ noise_model <- function(
   phase_flip = 0,
   depolarizing = 0,
   depolarizing_two_qubit = 0,
+  depolarizing_pair = 0,
   readout_0_as_1 = 0,
   readout_1_as_0 = 0,
-  relaxation = NULL
+  relaxation = NULL,
+  local = list()
 ) {
   handle <- alq_noise_model_new()
   alq_noise_model_set_bit_flip(handle, bit_flip)
   alq_noise_model_set_phase_flip(handle, phase_flip)
   alq_noise_model_set_depolarizing(handle, depolarizing)
   alq_noise_model_set_depolarizing_two_qubit(handle, depolarizing_two_qubit)
+  alq_noise_model_set_depolarizing_pair(handle, depolarizing_pair)
   alq_noise_model_set_readout_0_as_1(handle, readout_0_as_1)
   alq_noise_model_set_readout_1_as_0(handle, readout_1_as_0)
   if (!is.null(relaxation)) {
     set_relaxation(handle, relaxation)
   }
+  for (part in local) {
+    if (!inherits(part, "alqontrol_local_noise")) {
+      stop("`local` must be a list of what `local_noise` gives", call. = FALSE)
+    }
+    alq_noise_model_add_local(handle, part$gate, part$qubits, part$noise)
+  }
   new_object("noise_model", handle, list(), list())
+}
+
+local_noise <- function(noise, gate = NULL, qubits = integer()) {
+  part <- list(noise = get_handle(noise, "noise_model", "noise"), gate = gate, qubits = qubits)
+  structure(part, class = "alqontrol_local_noise")
 }
 
 simulate.alqontrol_quantum_circuit <- function(

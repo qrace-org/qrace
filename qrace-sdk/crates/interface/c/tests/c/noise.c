@@ -102,6 +102,26 @@ static void each_chance_is_that_of_its_own_error(void) {
     CHECK(count_key_with(alq_noise_model_set_depolarizing, two_qubit_gate, "00") == 100);
     CHECK(count_key_with(alq_noise_model_set_depolarizing_two_qubit, two_qubit_gate, "00") < 100);
     CHECK(count_key_with(alq_noise_model_set_depolarizing_two_qubit, one_gate, "0") == 100);
+    CHECK(count_key_with(alq_noise_model_set_depolarizing_pair, two_qubit_gate, "00") < 100);
+    CHECK(count_key_with(alq_noise_model_set_depolarizing_pair, one_gate, "0") == 100);
+}
+
+static void some_gates_and_qubits_have_noise_of_their_own(void) {
+    const char *both_flipped = "qubit[2] q; bit[2] c; x q; c = measure q;";
+    const size_t second[] = {1};
+    AlqNoiseModel *noise = new_noise();
+    AlqNoiseModel *flip = new_noise();
+    AlqNoiseModel *quiet = new_noise();
+    CHECK(alq_noise_model_set_bit_flip(flip, 1.0) == ALQ_OK);
+
+    CHECK(alq_noise_model_add_local(noise, "x", second, 1, flip) == ALQ_OK);
+    CHECK(count_key(both_flipped, noise, "01") == 100);
+
+    CHECK(alq_noise_model_add_local(noise, NULL, NULL, 0, quiet) == ALQ_OK);
+    CHECK(count_key(both_flipped, noise, "11") == 100);
+    alq_noise_model_free(noise);
+    alq_noise_model_free(flip);
+    alq_noise_model_free(quiet);
 }
 
 static void a_qubit_that_waits_relaxes(void) {
@@ -166,6 +186,7 @@ static void noise_that_cannot_be_is_refused_by_the_simulation(void) {
 int main(void) {
     a_new_noise_model_has_no_noise();
     each_chance_is_that_of_its_own_error();
+    some_gates_and_qubits_have_noise_of_their_own();
     a_qubit_that_waits_relaxes();
     options_keep_the_noise_they_were_given();
     noise_that_cannot_be_is_refused_by_the_simulation();

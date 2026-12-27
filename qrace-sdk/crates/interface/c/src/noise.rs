@@ -12,10 +12,14 @@
 
 //! How noisy the qubits of a simulation are.
 
-use alqontrol::{NoiseModel, Relaxation};
+use std::ffi::c_char;
 
+use alqontrol::{LocalNoise, NoiseModel, Relaxation};
+
+use crate::arrays::get_array;
 use crate::error::{AlqStatus, run};
-use crate::handles::{free, get_mut, put};
+use crate::handles::{free, get, get_mut, put};
+use crate::text::get_text;
 
 /// How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
 /// own.
@@ -93,6 +97,21 @@ pub unsafe extern "C" fn alq_noise_model_set_depolarizing_two_qubit(
     unsafe { change(noise, |noise| noise.depolarizing_two_qubit = chance) }
 }
 
+/// Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or
+/// nothing on each, and not nothing on both. Each of these 15 is as likely.
+///
+/// # Safety
+///
+/// `noise` must be a handle of a noise model that nothing else is using.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_noise_model_set_depolarizing_pair(
+    noise: *mut AlqNoiseModel,
+    chance: f64,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe { change(noise, |noise| noise.depolarizing_pair = chance) }
+}
+
 /// Sets the chance that a qubit at 0 is read as 1.
 ///
 /// # Safety
@@ -145,6 +164,49 @@ pub unsafe extern "C" fn alq_noise_model_set_relaxation(
     };
     // SAFETY: as the caller guarantees.
     unsafe { change(noise, |noise| noise.relaxation = Some(relaxation)) }
+}
+
+/// Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,
+/// the one added last counts.
+///
+/// `gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits
+/// that wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and
+/// for the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has
+/// no local noise of its own.
+///
+/// # Safety
+///
+/// `noise` must be a handle of a noise model that nothing else is using, and `local` a handle of
+/// another. `gate` must be null or zero-terminated text, and `qubits` must point to `qubit_count`
+/// numbers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_noise_model_add_local(
+    noise: *mut AlqNoiseModel,
+    gate: *const c_char,
+    qubits: *const usize,
+    qubit_count: usize,
+    local: *const AlqNoiseModel,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees of each pointer.
+        let noise = unsafe { get_mut(noise, "noise") }?;
+        let gate = if gate.is_null() {
+            None
+        } else {
+            // SAFETY: as above.
+            Some(unsafe { get_text(gate, "gate") }?.to_owned())
+        };
+        // SAFETY: as above.
+        let qubits = unsafe { get_array(qubits, qubit_count, "qubits") }?;
+        // SAFETY: as above.
+        let local = unsafe { get(local, "local") }?;
+        noise.0.local.push(LocalNoise {
+            gate,
+            qubits: qubits.to_vec(),
+            noise: local.0.clone(),
+        });
+        Ok(())
+    })
 }
 
 /// Frees a noise model. Passing null does nothing.

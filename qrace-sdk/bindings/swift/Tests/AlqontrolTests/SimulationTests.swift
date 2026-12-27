@@ -143,6 +143,25 @@ struct SimulationTests {
         await #expect(throws: AlqontrolError.self) { try await getStatevector(circuit) }
     }
 
+    @Test("Some gates and qubits have noise of their own")
+    func hasLocalNoise() async throws {
+        var circuit = try QuantumCircuit(2)
+        try circuit.x(0)
+        try circuit.x(1)
+        try circuit.cx(0, 1)
+        try circuit.measureAll()
+        let flip = LocalNoise(NoiseModel(bitFlip: 1), gate: "x", qubits: [0])
+        let pair = LocalNoise(NoiseModel(depolarizingPair: 1), qubits: [1, 0])
+
+        let flipped = try await simulate(
+            circuit, options: SimulationOptions(shots: 100, noise: NoiseModel(local: [flip])))
+        let mixed = try await simulate(
+            circuit, options: SimulationOptions(shots: 100, noise: NoiseModel(local: [flip, pair])))
+
+        #expect(flipped.getCounts() == ["10": 100])
+        #expect(mixed.getCounts().count == 4)
+    }
+
     @Test("An observable is estimated on noisy qubits")
     func estimatesOnNoisyQubits() async throws {
         var circuit = try QuantumCircuit(1)
