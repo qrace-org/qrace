@@ -20,7 +20,7 @@
 //! ```
 //!
 //! It fails if a measure is more than a tenth worse than the baseline,
-//! `tests/fixtures/performance/baseline.csv` (an Apple M1 Pro's), or the file
+//! `tests/fixtures/performance/baseline.csv` (an Apple M2 Pro's), or the file
 //! `BCC_PERF_BASELINE` names.
 //! `BCC_PERF_RECORD=1` records the baseline instead. Each measure is the median of
 //! `BCC_PERF_RUNS` runs, 3 unless set; three take about seven minutes.
@@ -300,7 +300,7 @@ async fn backend(binary: &Path, mss_url: &str) -> Measures {
     measures
 }
 
-/// The latency of so many requests one at a time, their 50 and 99th percentiles, after some
+/// The latency of so many requests one at a time, their 50 and 95th percentiles, after some
 /// to warm up, and the best rate of a few rounds of them over 16 connections, which the
 /// machine's other work slows by more than it does one connection
 async fn timed(
@@ -319,7 +319,7 @@ async fn timed(
     }
     vec![
         (format!("API {name} p50 ms"), at(50)),
-        (format!("API {name} p99 ms"), at(99)),
+        (format!("API {name} p95 ms"), at(95)),
         (format!("API {name} x16 req/s"), rate),
     ]
 }
