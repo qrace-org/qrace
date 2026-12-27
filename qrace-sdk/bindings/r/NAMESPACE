@@ -1,0 +1,36 @@
+# This code is part of alqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+useDynLib(alqontrol, .registration = TRUE)
+
+importFrom(stats, runif, simulate)
+importFrom(utils, .DollarNames)
+
+export(quantum_circuit, quantum_circuit_from_qasm, quantum_circuit_from_qasm_file)
+export(format_qasm, convert_qasm2)
+export(noise_model)
+export(get_statevector, get_expectation_value, get_gradient)
+export(sparse_pauli_op)
+export(get_counts_of_shots, get_expectation_value_of_counts, draw_histogram_svg)
+export(target, target_from_device_config, transpile)
+export(qft, phase_estimation, grover_oracle, grover_operator, optimal_num_iterations)
+export(real_amplitudes, efficient_su2, qaoa_ansatz, adder, multiplier, prepare_state)
+
+S3method("$", alqontrol_object)
+S3method("$<-", alqontrol_object)
+S3method(.DollarNames, alqontrol_object)
+S3method(close, alqontrol_object)
+S3method(names, alqontrol_object)
+S3method(print, alqontrol_object)
+S3method(print, alqontrol_quantum_circuit)
+S3method(print, alqontrol_simulation_result)
+S3method(simulate, alqontrol_quantum_circuit)

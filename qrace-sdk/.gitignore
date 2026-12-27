@@ -7,6 +7,8 @@
 /bindings/javascript/*.tgz
 /bindings/javascript/LICENSE
 /bindings/cpp/packages/
+/bindings/r/native/
+/bindings/r/packages/
 /bindings/ruby/native/
 /bindings/ruby/packages/
 /bindings/dart/.dart_tool/

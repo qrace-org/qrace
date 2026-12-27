@@ -1,0 +1,100 @@
+# This code is part of alqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+noise_model <- function(
+  bit_flip = 0,
+  phase_flip = 0,
+  depolarizing = 0,
+  depolarizing_two_qubit = 0,
+  readout_0_as_1 = 0,
+  readout_1_as_0 = 0,
+  relaxation = NULL
+) {
+  handle <- alq_noise_model_new()
+  alq_noise_model_set_bit_flip(handle, bit_flip)
+  alq_noise_model_set_phase_flip(handle, phase_flip)
+  alq_noise_model_set_depolarizing(handle, depolarizing)
+  alq_noise_model_set_depolarizing_two_qubit(handle, depolarizing_two_qubit)
+  alq_noise_model_set_readout_0_as_1(handle, readout_0_as_1)
+  alq_noise_model_set_readout_1_as_0(handle, readout_1_as_0)
+  if (!is.null(relaxation)) {
+    set_relaxation(handle, relaxation)
+  }
+  new_object("noise_model", handle, list(), list())
+}
+
+simulate.alqontrol_quantum_circuit <- function(
+  object,
+  nsim = 1024,
+  seed = NULL,
+  ...,
+  shots = nsim,
+  max_qubits = NULL,
+  noise = NULL
+) {
+  refuse_more(...)
+  if (!missing(nsim) && !missing(shots)) {
+    stop("`nsim` and `shots` are names of the same number: give one of them", call. = FALSE)
+  }
+  options <- alq_simulation_options_new()
+  alq_simulation_options_set_shots(options, shots)
+  alq_simulation_options_set_seed(options, if (is.null(seed)) draw_seed() else seed)
+  if (!is.null(max_qubits)) {
+    alq_simulation_options_set_max_qubits(options, max_qubits)
+  }
+  if (!is.null(noise)) {
+    alq_simulation_options_set_noise(options, get_handle(noise, "noise_model", "noise"))
+  }
+  result <- alq_simulate(object[["handle"]], options)
+  read <- list(
+    counts = read_counts(alq_simulation_result_get_counts(result)),
+    shots = alq_simulation_result_get_shots(result),
+    seed = alq_simulation_result_get_seed(result)
+  )
+  structure(read, class = "alqontrol_simulation_result")
+}
+
+print.alqontrol_simulation_result <- function(x, ...) {
+  cat("<alqontrol simulation result: ", x$shots, " shots, seed ", format(x$seed, digits = 16), ">\n", sep = "")
+  print(x$counts, ...)
+  invisible(x)
+}
+
+get_expectation_value <- function(circuit, observable) {
+  circuit <- get_handle(circuit, "quantum_circuit", "circuit")
+  alq_get_expectation_value(circuit, get_handle(observable, "sparse_pauli_op", "observable"))
+}
+
+get_gradient <- function(circuit, values, observable) {
+  handle <- get_handle(circuit, "quantum_circuit", "circuit")
+  observable <- get_handle(observable, "sparse_pauli_op", "observable")
+  values <- split_values(values, "values")
+  gradient <- alq_gradient_get_values(alq_get_gradient(handle, values$names, values$values, observable))
+  names(gradient) <- circuit$parameters
+  gradient
+}
+
+# Tells a noise model how a qubit loses its state as time passes.
+set_relaxation <- function(noise, relaxation) {
+  times <- split_values(relaxation, "relaxation")
+  if (!setequal(times$names, c("t1", "t2", "gate_seconds"))) {
+    stop("`relaxation` must have a `t1`, a `t2` and a `gate_seconds`, and nothing else", call. = FALSE)
+  }
+  relaxation <- as.list(relaxation)
+  alq_noise_model_set_relaxation(noise, relaxation$t1, relaxation$t2, relaxation$gate_seconds)
+}
+
+# Draws a seed from R's own random numbers, so that `set.seed` settles it. One of the library's own may be too large
+# for a number of R to be exact.
+draw_seed <- function() {
+  floor(runif(1) * 2^32)
+}

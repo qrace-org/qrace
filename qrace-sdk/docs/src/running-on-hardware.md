@@ -325,12 +325,42 @@ Future<void> main() async {
 }
 ```
 
+And in R:
+
+```r
+library(alqontrol)
+library(rfqontrol)
+
+circuit <- quantum_circuit(2, 2)$h(0)$cx(0, 1)$measure(c(0, 1), c(0, 1))
+
+# 1. Fit the circuit to the device.
+device_config <- paste(readLines("device.json"), collapse = "\n")
+fitted <- transpile(circuit, target_from_device_config(device_config))$circuit
+
+# 2. Compile its program for the cluster.
+device <- read_device_config("device.json")
+hardware <- read_hardware_config("hardware.json")
+compiled <- compile_program(fitted$to_qasm(), device, hardware, repetitions = 500)
+
+# 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
+twin <- twin_start(read_chip("chip.toml"), read_wiring("wiring.toml"))
+cluster <- cluster_connect(twin$cluster_address)
+results <- cluster_run(cluster, compiled$clusters$cluster)
+close(cluster)
+close(twin)
+
+# 4. Count what each bit was measured as, shot by shot.
+measured <- lapply(results, function(result) result$values)
+counts <- get_counts_of_shots(fitted, measured)
+cat(paste0(names(counts), ": ", counts, "\n"), sep = "")
+```
+
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
 `examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware configuration,
 and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `scripts/test-on-twin.sh` of `bindings/javascript`,
-`bindings/csharp`, `bindings/java`, `bindings/cpp`, `bindings/swift`, `bindings/ruby` and `bindings/dart` does from
-its language: a Bell pair of 500 shots gives `00` and `11`, but for a few shots, in about a second.
+`bindings/csharp`, `bindings/java`, `bindings/cpp`, `bindings/swift`, `bindings/ruby`, `bindings/dart` and `bindings/r`
+does from its language: a Bell pair of 500 shots gives `00` and `11`, but for a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit
   with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options). Each needs its

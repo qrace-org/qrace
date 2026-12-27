@@ -516,3 +516,53 @@ dart install linux arm64:
 
 dart install macos arm64:
   extends: [.macos-arm64-dart, .dart-install]
+
+# Builds the library for the system of the job, and tests the package with it.
+.r-library:
+  stage: build
+  needs: []
+  script:
+    - bindings/r/scripts/test.sh
+  artifacts:
+    paths: [bindings/r/native/]
+
+r library linux x86_64:
+  extends: [.linux-x86_64, .r-library]
+
+r library linux arm64:
+  extends: [.linux-arm64, .r-library]
+
+# The same as the JavaScript job of this name.
+r twin linux x86_64:
+  extends: .linux-x86_64
+  stage: package
+  needs: [r library linux x86_64]
+  script:
+    - bindings/r/scripts/test-on-twin.sh
+
+# One package with the library of both systems, whose low layer is compiled where it is installed. Nothing is published.
+r package:
+  extends: .linux-x86_64
+  stage: package
+  needs:
+    - job: r library linux x86_64
+    - job: r library linux arm64
+      optional: true
+  script:
+    - ls bindings/r/native
+    - bindings/r/scripts/build-package.sh
+  artifacts:
+    paths: [bindings/r/packages/]
+
+# Runs the examples, with the package installed as a user does, and R's own check.
+.r-install:
+  stage: install
+  needs: [r package]
+  script:
+    - bindings/r/scripts/test-package.sh "$PWD"/bindings/r/packages/*.tar.gz
+
+r install linux x86_64:
+  extends: [.linux-x86_64, .r-install]
+
+r install linux arm64:
+  extends: [.linux-arm64, .r-install]

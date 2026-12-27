@@ -1,7 +1,7 @@
 # Getting started
 
 The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++, from
-Swift, from Ruby, from Dart and from [C](reference/c.md).
+Swift, from Ruby, from Dart, from R and from [C](reference/c.md).
 
 ## From a terminal
 
@@ -225,6 +225,22 @@ Future<void> main() async {
 ```
 
 [Dart](reference/dart.md) says how to make the package, which is not published yet either, and what else it has.
+
+## From R
+
+```r
+library(alqontrol)
+
+circuit <- quantum_circuit(2, 2)
+circuit$h(0)
+circuit$cx(0, 1)
+circuit$measure(c(0, 1), c(0, 1))
+print(circuit)
+
+simulate(circuit, shots = 1000)$counts
+```
+
+[R](reference/r.md) says how to make the package, which is not published yet either, and what else it has.
 
 ## Next
 

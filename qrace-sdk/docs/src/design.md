@@ -120,6 +120,11 @@ Where alqontrol departs:
 - **Dart has the functions of Rust**, with options as named arguments. What adds to a circuit gives nothing back, as
   Dart's cascades add one thing after another. Dart has one method a name, so `measure` takes lists only. What may take
   long gives a future, the same functions as in JavaScript, and runs in an isolate of its own.
+- **R has functions in place of classes**: `quantum_circuit(2)`, `sparse_pauli_op(c(ZZ = 1))` and `target(...)` make
+  what Qiskit's classes of those names do, and `circuit$h(0)` is a method. A circuit is not copied when it is assigned,
+  as most of R is, but shared, as in Python: `circuit$copy()` makes one that is apart. `simulate` is a method of R's own
+  function of that name, so `shots` may be given as R's `nsim` too. Qubits are numbered from 0, as in Qiskit, though R
+  counts from 1.
 
 [tap]: https://learn.microsoft.com/en-us/dotnet/standard/asynchronous-programming-patterns/implementing-the-task-based-asynchronous-pattern
 
@@ -181,7 +186,7 @@ is for tests and examples only.
   error that names it, and is never made into a number or left out. It is the error the language has for that, if it
   has one: C#'s `ArgumentOutOfRangeException`, Java's
   `IllegalArgumentException`, C++'s `std::invalid_argument` or the
-  `RangeError` of Ruby and Dart for a qubit below 0.
+  `RangeError` of Ruby and Dart for a qubit below 0. R has none, and stops with a plain error.
 - **A state is not listed as objects past 20 qubits** in a language that makes an object for each value: a million
   fit in its memory, and many more do not. The probabilities are an array of numbers for a state of any size, and one
   amplitude is asked for by its index.

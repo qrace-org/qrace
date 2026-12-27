@@ -60,11 +60,12 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 7: more languages
 
-- Python, R and Go.
+- Python and Go.
 - The C++ package for a build with CMake, which has to find it by `find_package`: it is found by pkg-config only.
 - The Ruby and Dart packages on macOS, whose scripts build them there and which no test has run on.
+- The R package on macOS, which it is not built for.
 - The Dart package in a Flutter app, whose build has to bundle the library: none has been tried.
-- The C++, Swift, Ruby and Dart packages built in CI on all three systems: the jobs are there, and need what those of
+- The C++, Swift, Ruby, Dart and R packages built in CI on all their systems: the jobs are there, and need what those of
   prototype 3 do, and Swift 6 on the Mac.
 - The Swift package named by an address and a version: a package so named may not have the unsafe flags that say where
   its library is, so it is only taken from a folder.

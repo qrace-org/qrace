@@ -23,5 +23,6 @@
   - [Swift](reference/swift.md)
   - [Ruby](reference/ruby.md)
   - [Dart](reference/dart.md)
+  - [R](reference/r.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
