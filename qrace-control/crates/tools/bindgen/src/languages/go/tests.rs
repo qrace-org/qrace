@@ -61,7 +61,8 @@ fn a_function_locks_its_handles_checks_its_status_and_returns_its_result() {
         "func DrawingNew(name *string, lines []Line, scale *float64) (drawing *Drawing, err error) {"
     ));
     assert!(functions.contains("lineCountNative := call.length(\"line_count\", len(lines))"));
-    assert!(functions.contains("err = call.run(func() C.AbcStatus {"));
+    assert!(functions.contains("err = call.run(func() int32 {"));
+    assert!(functions.contains("return int32(C.abc_drawing_new("));
     assert!(functions.contains("return newDrawing(drawingNative), nil"));
     assert!(functions.contains("call := newCall((*handle)(drawing), (*handle)(other))"));
 }

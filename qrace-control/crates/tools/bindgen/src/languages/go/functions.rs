@@ -95,7 +95,7 @@ fn write_function(code: &mut Code, abi: &Abi, function: &Function) {
     for parameter in &function.parameters {
         write_argument_setup(code, abi, function, parameter);
     }
-    write_call(code, abi, function);
+    write_call(code, function);
     write_return(code, abi, function, &plan);
     code.close("}");
     code.line("");
@@ -168,7 +168,7 @@ fn write_argument_setup(code: &mut Code, abi: &Abi, function: &Function, paramet
     });
 }
 
-fn write_call(code: &mut Code, abi: &Abi, function: &Function) {
+fn write_call(code: &mut Code, function: &Function) {
     let arguments: Vec<String> = (function.parameters.iter())
         .map(|parameter| {
             let native_local = get_native_local_name(&parameter.name);
@@ -182,9 +182,9 @@ fn write_call(code: &mut Code, abi: &Abi, function: &Function) {
     if let Returns::Value(value) = &function.returns {
         code.line(&format!("var returnedNative {}", get_c_type(value)));
     }
-    code.open(&format!("err = call.run(func() C.{} {{", abi.status));
+    code.open("err = call.run(func() int32 {");
     match &function.returns {
-        Returns::Status => code.line(&format!("return {c_call}")),
+        Returns::Status => code.line(&format!("return int32({c_call})")),
         Returns::Nothing => {
             code.line(&c_call);
             code.line("return 0");

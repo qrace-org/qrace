@@ -215,6 +215,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The Go layer takes a status that the C header declares only as `enum Name`. The layer of an ABI without a `typedef` for
+  it did not compile.
 - The Dart layer's structs import its enums only where one of them has an enum, and its functions no longer import
   `dart:async`. Dart warned of both.
 - The R layer refuses a date, and any other value with a class, where the library takes a number, and `compile_program`

@@ -106,9 +106,7 @@ fn get_file(abi: &Abi, path: &str, text: String) -> GeneratedFile {
 }
 
 fn fill_runtime(abi: &Abi) -> String {
-    get_template_body(RUNTIME)
-        .replace("__LIBRARY__", &abi.name)
-        .replace("__STATUS__", &abi.status)
+    get_template_body(RUNTIME).replace("__LIBRARY__", &abi.name)
 }
 
 /// The error is made by a package of the wrapper, which `package` is the path of.

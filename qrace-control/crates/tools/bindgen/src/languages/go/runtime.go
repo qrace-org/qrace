@@ -156,7 +156,7 @@ func (c *call) refuse(format string, values ...any) {
 }
 
 // run makes the call, and returns the error of its status, unless something it was given is refused.
-func (c *call) run(action func() C.__STATUS__) error {
+func (c *call) run(action func() int32) error {
 	if c.err != nil {
 		return c.err
 	}
