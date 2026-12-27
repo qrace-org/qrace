@@ -637,6 +637,30 @@ fn what_frees_a_handle_is_told_by_its_name_or_stated() {
 }
 
 #[test]
+fn a_handle_is_read_by_one_thread_at_a_time_unless_the_settings_share_it() {
+    let text = r#"
+        pub struct AbcThing(u8);
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_new(thing: *mut *mut AbcThing) -> AbcStatus { todo!() }
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_free(thing: *mut AbcThing) {}
+    "#;
+
+    let own = classify_text(text, "").unwrap();
+    let shared = classify_text(text, r#"shared = ["AbcThing"]"#).unwrap();
+    let message = get_message(classify_text(text, r#"shared = ["AbcGone"]"#));
+
+    assert!(!own.handles[0].is_shared);
+    assert!(shared.handles[0].is_shared);
+    assert_eq!(
+        message,
+        "bindings.toml: `AbcGone` under `shared` names no handle"
+    );
+}
+
+#[test]
 fn a_function_that_returns_a_value_and_writes_a_result_is_refused() {
     let message = get_message(classify_text(
         r#"

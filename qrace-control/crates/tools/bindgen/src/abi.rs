@@ -127,6 +127,9 @@ pub struct Handle {
     pub docs: String,
     /// The function that frees it.
     pub free: String,
+    /// Whether several threads may read one at the same time.
+    #[serde(default)]
+    pub is_shared: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

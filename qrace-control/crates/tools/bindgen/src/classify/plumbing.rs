@@ -13,8 +13,9 @@
 //! Finds the functions a wrapper calls for its users: the ones that free a handle or a
 //! text, and the ones that read the last error.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
+use super::settings::Settings;
 use crate::abi::{ErrorFunctions, Function, Handle, Pass, Returns, ValueType};
 use crate::error::{Error, Result};
 use crate::source::Source;
@@ -29,11 +30,11 @@ const FREE_ENDINGS: [&str; 3] = ["_free", "_close", "_stop"];
 
 /// The handles the functions take or give, each with the function that frees it: the one
 /// that takes only that handle, returns nothing and is named as one that frees, or the one
-/// `bindings.toml` states, in `stated_frees` by the name of its handle.
+/// `bindings.toml` states.
 pub fn find_handles(
     source: &Source,
     functions: &[Function],
-    stated_frees: &BTreeMap<String, String>,
+    settings: &Settings,
 ) -> Result<Vec<Handle>> {
     let mut names = BTreeSet::new();
     for function in functions {
@@ -49,8 +50,9 @@ pub fn find_handles(
             .find(|item| item.name == name)
             .map(|item| item.docs.clone());
         handles.push(Handle {
-            free: find_free_function(&name, functions, stated_frees.get(&name))?,
+            free: find_free_function(&name, functions, settings.free.get(&name))?,
             docs: docs.unwrap_or_default(),
+            is_shared: settings.shared.contains(&name),
             name,
         });
     }

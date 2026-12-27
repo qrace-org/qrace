@@ -43,6 +43,9 @@ pub struct Settings {
     /// By handle: the function that frees it, where its name does not end as one that frees.
     #[serde(default)]
     pub free: BTreeMap<String, String>,
+    /// The handles that several threads may read at the same time.
+    #[serde(default)]
+    pub shared: Vec<String>,
     /// By language: the class of the wrapper that a failure is thrown as.
     #[serde(default)]
     pub errors: ErrorClasses,

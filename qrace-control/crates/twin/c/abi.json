@@ -944,17 +944,20 @@
     {
       "name": "RfqTwin",
       "docs": "A running twin: its cluster and SPI racks, until `rfq_twin_stop`.",
-      "free": "rfq_twin_stop"
+      "free": "rfq_twin_stop",
+      "is_shared": false
     },
     {
       "name": "RfqTwinChip",
       "docs": "A chip, checked: each value in its range, and its names matching.",
-      "free": "rfq_twin_chip_free"
+      "free": "rfq_twin_chip_free",
+      "is_shared": true
     },
     {
       "name": "RfqTwinWiring",
       "docs": "How the instruments are wired to a chip, checked as far as it can be without the chip and the\ncluster, which starting a twin checks.",
-      "free": "rfq_twin_wiring_free"
+      "free": "rfq_twin_wiring_free",
+      "is_shared": true
     }
   ],
   "functions": [

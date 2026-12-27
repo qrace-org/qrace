@@ -50,7 +50,7 @@ pub fn classify(
     let status = functions::find_status(source, &types)?;
     let functions = functions::classify_functions(source, &types, settings)?;
     let structs = structs::classify_structs(source, &functions, &types, settings)?;
-    let handles = plumbing::find_handles(source, &functions, &settings.free)?;
+    let handles = plumbing::find_handles(source, &functions, settings)?;
     let errors = plumbing::find_error_functions(&functions, prefix)?;
     let free_text = plumbing::find_free_text(&functions, prefix)?;
 
@@ -125,12 +125,20 @@ fn check_settings_name_what_exists(source: &Source, settings: &Settings) -> Resu
         check_names_function_or_struct(source, "values", name)?;
     }
     for name in settings.free.keys() {
-        let is_handle = (source.structs.iter()).any(|item| item.name == *name && !item.is_repr_c);
-        if !is_handle {
-            return Err(Error::new(format!(
-                "bindings.toml: `{name}` under [free] names no handle"
-            )));
-        }
+        check_names_handle(source, "[free]", name)?;
+    }
+    for name in &settings.shared {
+        check_names_handle(source, "`shared`", name)?;
+    }
+    Ok(())
+}
+
+fn check_names_handle(source: &Source, table: &str, name: &str) -> Result<()> {
+    let is_handle = (source.structs.iter()).any(|item| item.name == name && !item.is_repr_c);
+    if !is_handle {
+        return Err(Error::new(format!(
+            "bindings.toml: `{name}` under {table} names no handle"
+        )));
     }
     Ok(())
 }
@@ -144,16 +152,18 @@ fn check_errors_name_classes(errors: &ErrorClasses) -> Result<()> {
             )));
         }
     }
-    let Some(class) = &errors.javascript else {
-        return Ok(());
-    };
-    match class.split_once('#') {
-        Some((module, name)) if is_module_path(module) && is_identifier(name) => Ok(()),
-        _ => Err(Error::new(format!(
-            "bindings.toml: `{class}` under [errors] is no module, `#` and class, as in \
-             `../errors.js#AbcError`"
-        ))),
+    for class in errors.javascript.iter() {
+        match class.split_once('#') {
+            Some((module, name)) if is_module_path(module) && is_identifier(name) => {}
+            _ => {
+                return Err(Error::new(format!(
+                    "bindings.toml: `{class}` under [errors] is no module, `#` and class, as in \
+                     `../errors.js#AbcError`"
+                )));
+            }
+        }
     }
+    Ok(())
 }
 
 fn is_identifier(name: &str) -> bool {

@@ -1442,97 +1442,116 @@
     {
       "name": "RfqAcquisitions",
       "docs": "What a sequencer acquired, by name, from `rfq_qblox_get_acquisitions`.",
-      "free": "rfq_acquisitions_free"
+      "free": "rfq_acquisitions_free",
+      "is_shared": false
     },
     {
       "name": "RfqChannels",
       "docs": "A channel map a cluster answered with, from `rfq_qblox_get_channel_map`.",
-      "free": "rfq_channels_free"
+      "free": "rfq_channels_free",
+      "is_shared": false
     },
     {
       "name": "RfqClusterInstructions",
       "docs": "What one cluster runs.",
-      "free": "rfq_cluster_instructions_free"
+      "free": "rfq_cluster_instructions_free",
+      "is_shared": true
     },
     {
       "name": "RfqCompiledInstructions",
       "docs": "The instructions of each cluster, by name, and the settings of the instruments outside them.",
-      "free": "rfq_compiled_instructions_free"
+      "free": "rfq_compiled_instructions_free",
+      "is_shared": false
     },
     {
       "name": "RfqConversionOptions",
       "docs": "What an OpenQASM 3 program is given when it is converted: the values of its inputs, the files\nit includes, how long `1dt` is and the device whose gates are timed.",
-      "free": "rfq_conversion_options_free"
+      "free": "rfq_conversion_options_free",
+      "is_shared": false
     },
     {
       "name": "RfqDeviceConfig",
       "docs": "A qblox-scheduler device configuration, checked.",
-      "free": "rfq_device_config_free"
+      "free": "rfq_device_config_free",
+      "is_shared": true
     },
     {
       "name": "RfqHardwareConfig",
       "docs": "A qblox-scheduler hardware configuration, checked.",
-      "free": "rfq_hardware_config_free"
+      "free": "rfq_hardware_config_free",
+      "is_shared": true
     },
     {
       "name": "RfqNumbers",
       "docs": "The numbers `rfq_qblox_join_bits` made.",
-      "free": "rfq_numbers_free"
+      "free": "rfq_numbers_free",
+      "is_shared": false
     },
     {
       "name": "RfqOperation",
       "docs": "An operation of a schedule, checked.",
-      "free": "rfq_operation_free"
+      "free": "rfq_operation_free",
+      "is_shared": false
     },
     {
       "name": "RfqOutputs",
       "docs": "The outputs of a program, by name, from `rfq_compute_outputs`.",
-      "free": "rfq_outputs_free"
+      "free": "rfq_outputs_free",
+      "is_shared": false
     },
     {
       "name": "RfqQbloxCluster",
       "docs": "An open connection to a Qblox cluster. Use it from one thread at a time.",
-      "free": "rfq_qblox_close"
+      "free": "rfq_qblox_close",
+      "is_shared": false
     },
     {
       "name": "RfqRampControl",
       "docs": "What stops the ramps of an SPI rack, and tells whether one is under way. It may be used\nfrom any thread, also while another uses the rack, and after the rack is closed.",
-      "free": "rfq_ramp_control_free"
+      "free": "rfq_ramp_control_free",
+      "is_shared": false
     },
     {
       "name": "RfqResults",
       "docs": "What a run measured, by acquisition label, from `rfq_qblox_get_results`.",
-      "free": "rfq_results_free"
+      "free": "rfq_results_free",
+      "is_shared": false
     },
     {
       "name": "RfqSchedule",
       "docs": "A schedule of gates and pulse-level operations, checked.",
-      "free": "rfq_schedule_free"
+      "free": "rfq_schedule_free",
+      "is_shared": false
     },
     {
       "name": "RfqScheduleBuilder",
       "docs": "A schedule being built: operations are added to it one by one.",
-      "free": "rfq_schedule_builder_free"
+      "free": "rfq_schedule_builder_free",
+      "is_shared": false
     },
     {
       "name": "RfqSequence",
       "docs": "What one sequencer runs, checked.",
-      "free": "rfq_sequence_free"
+      "free": "rfq_sequence_free",
+      "is_shared": false
     },
     {
       "name": "RfqSequencerReport",
       "docs": "What a sequencer answered, from `rfq_qblox_get_sequencer_status`.",
-      "free": "rfq_sequencer_report_free"
+      "free": "rfq_sequencer_report_free",
+      "is_shared": false
     },
     {
       "name": "RfqSpiRack",
       "docs": "An open connection to an SPI rack. It is used by one thread at a time.",
-      "free": "rfq_spi_rack_close"
+      "free": "rfq_spi_rack_close",
+      "is_shared": false
     },
     {
       "name": "RfqTimedSchedule",
       "docs": "A schedule whose operations each have a time, checked.",
-      "free": "rfq_timed_schedule_free"
+      "free": "rfq_timed_schedule_free",
+      "is_shared": false
     }
   ],
   "functions": [
