@@ -12,6 +12,8 @@
 
 //! The words of an OpenQASM 2 program, and where each is in its text.
 
+use rfqontrol_error::Position;
+
 /// What kind of word a token is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum TokenKind {
@@ -48,12 +50,36 @@ pub(super) fn get_tokens(text: &str) -> Vec<Token<'_>> {
         } else if reader.is_at("//") {
             reader.skip_line();
         } else if reader.is_at("/*") {
-            reader.skip_past("*/");
+            reader.skip_comment();
         } else {
             tokens.push(reader.read_token(character));
         }
     }
     tokens
+}
+
+/// Where a comment starts that the text ends in: a `/*` with no `*/` after it.
+pub(super) fn find_open_comment(text: &str) -> Option<Position> {
+    let mut reader = Reader::new(text);
+    while let Some(character) = reader.peek() {
+        let position = Position {
+            line: reader.line,
+            column: reader.column,
+        };
+        if reader.is_at("//") {
+            reader.skip_line();
+        } else if reader.is_at("/*") {
+            if !text[reader.offset + 2..].contains("*/") {
+                return Some(position);
+            }
+            reader.skip_comment();
+        } else if character.is_whitespace() {
+            reader.advance();
+        } else {
+            reader.read_token(character);
+        }
+    }
+    None
 }
 
 /// A place in a text, moved forward as the text is read.
@@ -101,14 +127,16 @@ impl<'text> Reader<'text> {
         }
     }
 
-    /// Moves to after the next `end`, or to the end of the text if there is none.
-    fn skip_past(&mut self, end: &str) {
-        while self.peek().is_some() && !self.is_at(end) {
+    /// Moves to after the `*/` of the `/*` that is here, or to the end of the text if there is none.
+    fn skip_comment(&mut self) {
+        // Past the `/*` first, as its `*` is not that of a `*/`.
+        self.advance();
+        self.advance();
+        while self.peek().is_some() && !self.is_at("*/") {
             self.advance();
         }
-        for _ in end.chars() {
-            self.advance();
-        }
+        self.advance();
+        self.advance();
     }
 
     /// Reads the token that starts here, with `first` as its first character.

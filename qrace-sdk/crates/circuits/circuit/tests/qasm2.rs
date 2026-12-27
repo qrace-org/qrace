@@ -12,6 +12,9 @@
 
 //! OpenQASM 2 programs are read as the OpenQASM 3 they are converted to.
 
+use std::fs;
+use std::path::Path;
+
 use alqontrol_circuit::{QuantumCircuit, convert_qasm2};
 use alqontrol_evaluator::{Instruction, evaluate};
 use rfqontrol_error::{Error, ErrorKind};
@@ -199,7 +202,7 @@ fn a_mistake_is_told_where_it_is_in_the_openqasm_2_program() {
 }
 
 #[test]
-fn an_openqasm_2_program_that_includes_a_file_of_its_own_is_refused() {
+fn a_text_in_openqasm_2_that_includes_a_file_of_its_own_is_refused() {
     let old = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\ninclude \"mine.inc\";\nqreg q[1];";
 
     let error = QuantumCircuit::from_qasm(old).unwrap_err();
@@ -207,9 +210,115 @@ fn an_openqasm_2_program_that_includes_a_file_of_its_own_is_refused() {
     assert_eq!(error.kind, ErrorKind::Unsupported);
     assert_eq!(
         error.message,
-        "an OpenQASM 2 program includes \"qelib1.inc\" only: \"mine.inc\" is not read"
+        "\"mine.inc\" is included only by a program that is read from a file itself"
     );
     assert_eq!(get_place(&error), (3, 1));
+}
+
+/// Writes files into a folder of a test's own, and reads the circuit of the first.
+fn read_files(folder: &str, files: &[(&str, &str)]) -> Result<QuantumCircuit, Error> {
+    // A folder cargo gives the tests to write in.
+    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(folder);
+    fs::create_dir_all(&folder).unwrap();
+    for (name, text) in files {
+        fs::write(folder.join(name), text).unwrap();
+    }
+    QuantumCircuit::from_qasm_file(&folder.join(files[0].0))
+}
+
+#[test]
+fn the_files_an_openqasm_2_program_includes_are_converted_with_it() {
+    let program = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg input[1];\ninclude \"gates.inc\";\n\
+                   half input[0];\ninclude \"last.inc\";";
+    let gates = "include \"inner.inc\";\ngate half a { turn(1/2) a; }";
+    let inner = "gate turn(t) a { rx(t) a; }";
+
+    let circuit = read_files(
+        "qasm2_included",
+        &[
+            ("main.qasm", program),
+            ("gates.inc", gates),
+            ("inner.inc", inner),
+            ("last.inc", "x input[0];"),
+        ],
+    )
+    .unwrap();
+
+    let expected = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit[1] input_;\n\
+                    gate turn(t) a {\n    rx(t) a;\n}\ngate half a {\n    turn(1.0 / 2.0) a;\n}\n\
+                    half input_[0];\nx input_[0];\n";
+    assert_eq!(circuit.to_qasm(), expected);
+    assert_eq!(circuit.count_ops().unwrap()["rx"], 1);
+}
+
+#[test]
+fn a_comment_ends_at_the_next_star_and_slash() {
+    let old = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\n/*/ opaque g a; */ x q[0];";
+
+    assert_eq!(run(old), [("x".to_owned(), vec![], vec![0])]);
+}
+
+#[test]
+fn a_library_that_two_files_include_is_defined_once() {
+    let program = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\ninclude \"stdgates.inc\";\nqreg q[2];\n\
+                   include \"part.inc\";";
+    let part = "include \"qelib1.inc\";\nrzz(0.5) q[0], q[1];";
+
+    let circuit = read_files(
+        "qasm2_library",
+        &[("main.qasm", program), ("part.inc", part)],
+    )
+    .unwrap();
+
+    assert_eq!(circuit.count_ops().unwrap()["cx"], 2);
+}
+
+#[test]
+fn a_mistake_in_a_file_an_openqasm_2_program_includes_is_placed_there() {
+    let program = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\nqreg q[1];\n  include \"part.inc\";";
+
+    for (folder, part, message) in [
+        (
+            "qasm2_wrong",
+            "x q[0];\nrx(1/2) q[0]; y q[1];",
+            "in \"part.inc\", line 2, column 17: ",
+        ),
+        (
+            "qasm2_opaque",
+            "\nopaque g a;",
+            "in \"part.inc\", line 2, column 1: an opaque gate",
+        ),
+        (
+            "qasm2_comment",
+            "include \"none.inc\";\nx q[0]; /* not closed",
+            "in \"part.inc\", line 2, column 9: a comment is not closed",
+        ),
+        (
+            "qasm2_statement",
+            "include \"none.inc\";\nif (c == 1)",
+            "in \"part.inc\", line 2, column 11: the last statement does not end",
+        ),
+        (
+            "qasm2_missing",
+            "include \"none.inc\";",
+            "in \"none.inc\": the file ",
+        ),
+        (
+            "qasm2_itself",
+            "include \"part.inc\";",
+            "files include files more than 16 deep",
+        ),
+    ] {
+        let files = [("main.qasm", program), ("part.inc", part)];
+
+        let refusal = match read_files(folder, &files) {
+            Ok(circuit) => circuit.evaluate().unwrap_err(),
+            Err(error) => error,
+        };
+
+        assert!(refusal.message.contains(message), "{}", refusal.message);
+        assert_eq!(get_place(&refusal), (4, 3), "{folder}");
+    }
 }
 
 #[test]

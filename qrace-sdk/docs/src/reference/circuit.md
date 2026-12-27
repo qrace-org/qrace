@@ -77,7 +77,8 @@ program.
 - **A gate may differ by a phase of the whole state**, which no measurement sees: the `U` and the `rz` of the
   two languages are not the same matrices.
 - **An `opaque` gate is refused** as `Unsupported`: nothing says what it does.
-- **A file other than `qelib1.inc` is not included**: a program that includes one is refused as `Unsupported`.
+- **A file other than `qelib1.inc` is included** by a program that is read from a file, and converted with it. In the
+  text of a program there is nowhere to look for one, and it is refused as `Unsupported`.
 
 ## Qubits and bits
 

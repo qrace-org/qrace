@@ -16,6 +16,7 @@
 //! `if` on a register. What it does not keep is changed here, each where it is in the text, so
 //! that the rest of the program stays on its lines.
 
+mod including;
 mod tokens;
 
 use std::collections::BTreeSet;
@@ -23,6 +24,7 @@ use std::collections::BTreeSet;
 use alqontrol_evaluator::get_standard_gate;
 use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
+pub(crate) use crate::qasm2::including::parse_with_included;
 use crate::qasm2::tokens::{Token, TokenKind, get_tokens};
 use crate::sources::Rewrite;
 use crate::syntax;
@@ -143,6 +145,9 @@ struct Converter<'text> {
     is_in_angles: Vec<bool>,
     /// The definitions the program needs of gates that `stdgates.inc` lacks.
     library_definitions: String,
+    /// The token that ends the first `include "qelib1.inc"`, where the definitions go. A file that
+    /// the program includes may have another.
+    library_end: Option<usize>,
 }
 
 impl<'text> Converter<'text> {
@@ -152,6 +157,10 @@ impl<'text> Converter<'text> {
             kept_names: get_kept_names(tokens),
             is_in_angles: find_angles(tokens),
             library_definitions: get_library_definitions(tokens),
+            library_end: tokens
+                .windows(2)
+                .position(is_library_included)
+                .map(|place| place + 2),
         }
     }
 
@@ -164,7 +173,7 @@ impl<'text> Converter<'text> {
                 Some(format!("{digits}.0"))
             }
             (TokenKind::Text, _) if self.is_old_library(index) => Some(NEW_LIBRARY.to_owned()),
-            (TokenKind::Symbol, ";") if index > 0 && self.is_old_library(index - 1) => {
+            (TokenKind::Symbol, ";") if self.library_end == Some(index) => {
                 Some(format!(";{}", self.library_definitions))
             }
             (TokenKind::Symbol, "^") => Some("**".to_owned()),
@@ -178,9 +187,7 @@ impl<'text> Converter<'text> {
 
     /// Whether a token is the file of `include "qelib1.inc"`.
     fn is_old_library(&self, index: usize) -> bool {
-        let token = &self.tokens[index];
-        let is_included = index > 0 && self.tokens[index - 1].text == "include";
-        is_included && token.kind == TokenKind::Text && unquote(token.text) == OLD_LIBRARY
+        index > 0 && is_library_included(&self.tokens[index - 1..=index])
     }
 }
 
@@ -213,6 +220,15 @@ fn get_kept_names<'text>(tokens: &[Token<'text>]) -> BTreeSet<&'text str> {
         }
     }
     names
+}
+
+/// Whether two tokens are `include "qelib1.inc"`.
+fn is_library_included(pair: &[Token]) -> bool {
+    let [keyword, file] = pair else {
+        return false;
+    };
+    let is_library = file.kind == TokenKind::Text && unquote(file.text) == OLD_LIBRARY;
+    keyword.text == "include" && is_library
 }
 
 fn includes_old_library(tokens: &[Token]) -> bool {

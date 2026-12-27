@@ -12,16 +12,16 @@
 
 //! Programs read from text and from files, with the files they include.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rfqontrol_error::{Error, ErrorKind, Position, Result};
 use rfqontrol_qasm::ast::{Program, Statement, StatementKind};
 
-use crate::qasm2::{convert, is_of_version_2};
+use crate::qasm2::{convert, is_of_version_2, parse_with_included};
 use crate::sources::Sources;
 
 /// The gates of this file are built in, so it is not looked for.
-const STANDARD_LIBRARY: &str = "stdgates.inc";
+pub(crate) const STANDARD_LIBRARY: &str = "stdgates.inc";
 /// How deep a file may include files that include files. One that includes itself stops here.
 const MAX_INCLUDE_DEPTH: usize = 16;
 
@@ -59,18 +59,21 @@ pub(crate) fn parse_with_sources(text: &str) -> Result<(Program, Sources)> {
 /// `include`. An included file is looked for beside the file that includes it.
 pub(crate) fn read_program(path: &Path) -> Result<(Program, Sources)> {
     let text = read_text(path)?;
+    if is_of_version_2(&text) {
+        return parse_with_included(&text, path);
+    }
     let (mut program, mut sources) = parse_with_sources(&text)?;
     program.statements = include_files(program.statements, path, None, 0, &mut sources)?;
     Ok((program, sources))
 }
 
-/// Refuses an OpenQASM 2 program that includes a file. Its `qelib1.inc` is `stdgates.inc` by
-/// now, and a file of its own would be read as OpenQASM 3, where `1/2` is 0.
+/// Refuses an OpenQASM 2 program that includes a file, if it is a text: there is nowhere to look for
+/// the file. Its `qelib1.inc` is `stdgates.inc` by now.
 fn check_includes_no_file(program: &Program) -> Result<()> {
     for statement in &program.statements {
         if let Some(filename) = get_included_file(statement) {
             let message = format!(
-                "an OpenQASM 2 program includes \"qelib1.inc\" only: \"{filename}\" is not read"
+                "\"{filename}\" is included only by a program that is read from a file itself"
             );
             let position = get_position(statement);
             return Err(Error::at(ErrorKind::Unsupported, position, message));
@@ -80,7 +83,7 @@ fn check_includes_no_file(program: &Program) -> Result<()> {
 }
 
 /// The name of the file a statement includes, if it includes one that is to be read.
-fn get_included_file(statement: &Statement) -> Option<&str> {
+pub(crate) fn get_included_file(statement: &Statement) -> Option<&str> {
     match &statement.kind {
         StatementKind::Include { filename } if filename != STANDARD_LIBRARY => Some(filename),
         _ => None,
@@ -120,6 +123,19 @@ fn read_included(
     depth: usize,
     sources: &mut Sources,
 ) -> Result<Vec<Statement>> {
+    let (path, text) = read_beside(filename, includer, depth)?;
+    let first_line = sources.add_included(filename, &text, include);
+    let program = rfqontrol_qasm::parse(&start_on_line(&text, first_line))?;
+    include_files(program.statements, &path, Some(include), depth + 1, sources)
+}
+
+/// The path and the text of a file beside the one that includes it. `depth` is how many files
+/// include one another down to that one.
+pub(crate) fn read_beside(
+    filename: &str,
+    includer: &Path,
+    depth: usize,
+) -> Result<(PathBuf, String)> {
     if depth == MAX_INCLUDE_DEPTH {
         let message = format!(
             "files include files more than {MAX_INCLUDE_DEPTH} deep: one of them may include itself"
@@ -129,9 +145,7 @@ fn read_included(
     // `with_file_name` is the path of a file of this name in the same folder.
     let path = includer.with_file_name(filename);
     let text = read_text(&path)?;
-    let first_line = sources.add_included(filename, &text, include);
-    let program = rfqontrol_qasm::parse(&start_on_line(&text, first_line))?;
-    include_files(program.statements, &path, Some(include), depth + 1, sources)
+    Ok((path, text))
 }
 
 fn read_text(path: &Path) -> Result<String> {
@@ -153,7 +167,12 @@ fn start_on_line(text: &str, first_line: u32) -> String {
 /// An error of reading an included file, as one at the `include` of the program's own file.
 /// One with a place is in the text of a file; one without is of the file as a whole, and of
 /// no file further in if it has been placed already.
-fn place_in_included(error: Error, filename: &str, include: Position, sources: &Sources) -> Error {
+pub(crate) fn place_in_included(
+    error: Error,
+    filename: &str,
+    include: Position,
+    sources: &Sources,
+) -> Error {
     if error.position.is_some() {
         return sources.place(error);
     }

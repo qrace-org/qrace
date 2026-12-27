@@ -16,7 +16,6 @@ prototypes grow into is in [the design](./design.md).
 - An `input` as the size of a register, and one that is an array or a `complex`.
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.
-- An OpenQASM 2 program that includes files of its own, each converted as the program is.
 
 ## Prototype 3: JavaScript, C# and Java
 

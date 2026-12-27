@@ -60,6 +60,15 @@ impl Sources {
         }
     }
 
+    /// Notes what converting wrote otherwise, in the program and in the files it includes.
+    pub(crate) fn set_rewrites(&mut self, rewrites: Vec<Rewrite>) {
+        self.rewrites = rewrites;
+    }
+
+    pub(crate) fn count_included(&self) -> usize {
+        self.included.len()
+    }
+
     /// Notes a file the program includes, and gives the line its text is read as starting on.
     pub(crate) fn add_included(&mut self, filename: &str, text: &str, include: Position) -> u32 {
         let first_line = match self.included.last() {
@@ -83,10 +92,11 @@ impl Sources {
             return error;
         };
         let column = self.get_column_before_rewrites(position);
-        let Some(file) = self.find_included(position.line) else {
+        let Some(place) = self.find_included(position.line) else {
             let position = Position { column, ..position };
             return Error::at(error.kind, position, error.message);
         };
+        let file = &self.included[place];
         let line = position.line - file.first_line + 1;
         let message = format!(
             "in \"{}\", line {line}, column {column}: {}",
@@ -95,10 +105,12 @@ impl Sources {
         Error::at(error.kind, file.include, message)
     }
 
-    fn find_included(&self, line: u32) -> Option<&IncludedFile> {
+    /// Which of the included files, in the order they were noted, has a line. None for a line of the
+    /// program's own.
+    pub(crate) fn find_included(&self, line: u32) -> Option<usize> {
         self.included
             .iter()
-            .find(|file| file.first_line <= line && line < file.first_line + file.line_count)
+            .position(|file| file.first_line <= line && line < file.first_line + file.line_count)
     }
 
     /// The column a place had before the words of its line were rewritten. A place inside a
