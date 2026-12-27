@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqCompiledInstructions extends RfqHandle {
     RfqCompiledInstructions(MemorySegment pointer) {
-        super(pointer, Native::rfq_compiled_instructions_free);
+        super(pointer, Native::rfq_compiled_instructions_free, false);
     }
 }

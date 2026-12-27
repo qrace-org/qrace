@@ -233,7 +233,10 @@ fn write_handle(context: &Context, handle: &Handle) -> String {
         handle.name, context.prefix
     ));
     code.open(&format!("{}(MemorySegment pointer) {{", handle.name));
-    code.line(&format!("super(pointer, Native::{});", handle.free));
+    code.line(&format!(
+        "super(pointer, Native::{}, {});",
+        handle.free, handle.is_shared
+    ));
     code.close("}");
     code.close("}");
     code.finish()

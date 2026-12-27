@@ -14,7 +14,7 @@ use std::any::Any;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
+use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
 
 use napi::bindgen_prelude::{AsyncTask, BigInt, Float64ArraySlice, ToNapiValue, TypeName};
 use napi::{Env, Error, Result, Status, Task, ValueType, sys};
@@ -39,8 +39,10 @@ type Free = unsafe extern "C" fn(*mut c_void);
 /// Something the library keeps and JavaScript points to. It is freed when it is closed, or
 /// when JavaScript lets go of it.
 pub struct Handle {
-    /// Null once freed. Whoever holds the lock is the one call that uses the handle.
-    pointer: Mutex<*mut c_void>,
+    /// Null once freed. A call locks it to write for as long as it uses the handle, or only to
+    /// read if other calls may use it at the same time.
+    pointer: RwLock<*mut c_void>,
+    is_shared: bool,
     is_closed: AtomicBool,
     /// What a call that takes several handles orders them by to wait for each: see `Holds`.
     /// No two handles have one number, and it never changes.
@@ -49,8 +51,9 @@ pub struct Handle {
     type_name: &'static str,
 }
 
-// SAFETY: the pointer is read and freed only under its mutex, so by one thread at a time,
-// and the library lets a handle be used and freed on another thread than made it.
+// SAFETY: the pointer is used under its lock, by one thread at a time unless the library lets
+// several, and freed when no other uses it. The library lets that be on another thread than
+// made it.
 unsafe impl Send for Handle {}
 // SAFETY: as above.
 unsafe impl Sync for Handle {}
@@ -59,7 +62,16 @@ impl Handle {
     /// Closes the handle: now if no call is using it, else when that call returns.
     fn close(&self) {
         self.is_closed.store(true, Ordering::SeqCst);
-        if let Ok(mut pointer) = self.pointer.try_lock() {
+        self.free_if_closed();
+    }
+
+    /// Frees a closed handle that no call is using. Each call does this as it ends, so the last
+    /// of them frees it.
+    fn free_if_closed(&self) {
+        if !self.is_closed.load(Ordering::SeqCst) {
+            return;
+        }
+        if let Ok(mut pointer) = self.pointer.try_write() {
             self.free_pointer(&mut pointer);
         }
     }
@@ -88,45 +100,66 @@ impl Drop for Handle {
 /// A handle in the hands of one call. A close asked for meanwhile is done when this drops.
 struct Held<'a> {
     handle: &'a Handle,
-    pointer: MutexGuard<'a, *mut c_void>,
+    pointer: *mut c_void,
+    /// None once the call is done with the handle.
+    lock: Option<Lock<'a>>,
 }
 
 impl Drop for Held<'_> {
     fn drop(&mut self) {
-        if self.handle.is_closed.load(Ordering::SeqCst) {
-            self.handle.free_pointer(&mut self.pointer);
-        }
+        drop(self.lock.take());
+        self.handle.free_if_closed();
     }
 }
 
 impl<'a> Held<'a> {
     /// Takes the handle for one call. A call off the event loop waits for a handle in use, and
-    /// one on it is refused.
+    /// one on it is refused, unless calls may share the handle.
     fn new(handle: &'a Handle, is_waiting: bool) -> Result<Self> {
-        let type_name = handle.type_name;
         if handle.is_closed.load(Ordering::SeqCst) {
-            return Err(get_usage_error(format!("the {type_name} is closed")));
+            return Err(get_closed_error(handle));
         }
-        let pointer = if is_waiting {
-            handle.pointer.lock().map_err(|_| get_broken_error(type_name))?
-        } else {
-            match handle.pointer.try_lock() {
-                Ok(pointer) => pointer,
-                Err(TryLockError::WouldBlock) => {
-                    let message =
-                        format!("the {type_name} is in use by a call that has not returned");
-                    return Err(get_usage_error(message));
-                }
-                Err(TryLockError::Poisoned(_)) => return Err(get_broken_error(type_name)),
-            }
+        let lock = Lock::new(handle, is_waiting)?;
+        let held = Held {
+            handle,
+            pointer: lock.get_pointer(),
+            lock: Some(lock),
         };
-        let held = Held { handle, pointer };
         // The handle may have been closed while this call waited for it. The call it waited
         // for has then freed it, or this one does as `held` drops.
         if held.pointer.is_null() || handle.is_closed.load(Ordering::SeqCst) {
-            return Err(get_usage_error(format!("the {type_name} is closed")));
+            return Err(get_closed_error(handle));
         }
         Ok(held)
+    }
+}
+
+/// The lock of a handle's pointer: for one call alone, or beside others that share it.
+enum Lock<'a> {
+    Alone(RwLockWriteGuard<'a, *mut c_void>),
+    Shared(RwLockReadGuard<'a, *mut c_void>),
+}
+
+impl<'a> Lock<'a> {
+    fn new(handle: &'a Handle, is_waiting: bool) -> Result<Self> {
+        let pointer = &handle.pointer;
+        match (handle.is_shared, is_waiting) {
+            (true, true) => (pointer.read().map(Lock::Shared))
+                .map_err(|error| get_lock_error(handle, error.into())),
+            (true, false) => (pointer.try_read().map(Lock::Shared))
+                .map_err(|error| get_lock_error(handle, error)),
+            (false, true) => (pointer.write().map(Lock::Alone))
+                .map_err(|error| get_lock_error(handle, error.into())),
+            (false, false) => (pointer.try_write().map(Lock::Alone))
+                .map_err(|error| get_lock_error(handle, error)),
+        }
+    }
+
+    fn get_pointer(&self) -> *mut c_void {
+        match self {
+            Lock::Alone(pointer) => **pointer,
+            Lock::Shared(pointer) => **pointer,
+        }
     }
 }
 
@@ -169,7 +202,7 @@ impl<'a> Holds<'a> {
         if let Some(handle) = handle {
             for held in &self.held {
                 if held.handle.number == handle.number {
-                    return *held.pointer;
+                    return held.pointer;
                 }
             }
         }
@@ -196,9 +229,15 @@ impl NativeHandle {
     }
 }
 
-fn make_handle(pointer: *mut c_void, free: Free, type_name: &'static str) -> NativeHandle {
+fn make_handle(
+    pointer: *mut c_void,
+    free: Free,
+    type_name: &'static str,
+    is_shared: bool,
+) -> NativeHandle {
     let handle = Handle {
-        pointer: Mutex::new(pointer),
+        pointer: RwLock::new(pointer),
+        is_shared,
         is_closed: AtomicBool::new(false),
         number: LAST_NUMBER.fetch_add(1, Ordering::SeqCst) + 1,
         free,
@@ -297,8 +336,19 @@ fn get_usage_error(message: String) -> Error {
     Error::new(Status::InvalidArg, message)
 }
 
-fn get_broken_error(type_name: &str) -> Error {
-    get_usage_error(format!("a call that used the {type_name} broke off"))
+fn get_closed_error(handle: &Handle) -> Error {
+    get_usage_error(format!("the {} is closed", handle.type_name))
+}
+
+/// The error of a call that could not have a handle's lock. `Guard` is what it would have had.
+fn get_lock_error<Guard>(handle: &Handle, error: TryLockError<Guard>) -> Error {
+    let type_name = handle.type_name;
+    get_usage_error(match error {
+        TryLockError::WouldBlock => {
+            format!("the {type_name} is in use by a call that has not returned")
+        }
+        TryLockError::Poisoned(_) => format!("a call that used the {type_name} broke off"),
+    })
 }
 
 /// The error of a call the library refused or failed, for `index.js` to read.

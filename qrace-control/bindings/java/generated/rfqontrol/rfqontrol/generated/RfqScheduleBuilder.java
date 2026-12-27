@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqScheduleBuilder extends RfqHandle {
     RfqScheduleBuilder(MemorySegment pointer) {
-        super(pointer, Native::rfq_schedule_builder_free);
+        super(pointer, Native::rfq_schedule_builder_free, false);
     }
 }

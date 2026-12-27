@@ -36,6 +36,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqConversionOptions extends RfqHandle {
     RfqConversionOptions(MemorySegment pointer) {
-        super(pointer, Native::rfq_conversion_options_free);
+        super(pointer, Native::rfq_conversion_options_free, false);
     }
 }

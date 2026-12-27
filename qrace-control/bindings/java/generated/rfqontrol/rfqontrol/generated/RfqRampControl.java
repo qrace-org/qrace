@@ -36,6 +36,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqRampControl extends RfqHandle {
     RfqRampControl(MemorySegment pointer) {
-        super(pointer, Native::rfq_ramp_control_free);
+        super(pointer, Native::rfq_ramp_control_free, false);
     }
 }

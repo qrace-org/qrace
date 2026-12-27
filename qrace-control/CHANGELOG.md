@@ -23,8 +23,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   it had no way to the C ABI.
 - A package for R 4.3 or later, in `bindings/r`: it compiles a program, runs it on a cluster, reads the results and
   starts a twin. Before, R had only the generated layer, which is the C ABI as it is.
-- `shared` in the `bindings.toml` of a C ABI says which handles several threads may read at once, so that the layer of
-  Dart does not make the calls on them wait. Before, the generator took each handle for one call at a time.
+- `shared` in the `bindings.toml` of a C ABI says which handles several threads may read at once, so that no layer makes
+  the calls on them wait, or refuses them. Before, the generator took each handle for one call at a time.
 - The generator writes the low layer of Dart, in `bindings/dart/generated`: Dart had to be told each function and struct
   of the C ABI by hand.
 - A package for Dart 3.8 or later, in `bindings/dart`: it compiles a program, runs it on a cluster, reads the results

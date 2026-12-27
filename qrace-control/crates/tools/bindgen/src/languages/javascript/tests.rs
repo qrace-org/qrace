@@ -96,8 +96,18 @@ fn a_short_function_runs_at_once_and_gives_its_handle() {
     assert!(addon.contains("call_abc_drawing_new(name, lines, scale)"));
     assert!(addon.contains("let line_count_native = get_length(\"line_count\", &[lines.len()])?;"));
     assert!(addon.contains(
-        "let drawing_read = make_handle(drawing_native, library::abc_drawing_free, \"AbcDrawing\");"
+        "let drawing_read = make_handle(drawing_native, library::abc_drawing_free, \"AbcDrawing\", false);"
     ));
+}
+
+#[test]
+fn a_handle_says_whether_several_threads_may_read_it() {
+    let mut abi = get_small_abi();
+    assert!(get_text(&abi, "addon/src/generated.rs").contains("\"AbcDrawing\", false);"));
+
+    abi.handles[0].is_shared = true;
+
+    assert!(get_text(&abi, "addon/src/generated.rs").contains("\"AbcDrawing\", true);"));
 }
 
 #[test]

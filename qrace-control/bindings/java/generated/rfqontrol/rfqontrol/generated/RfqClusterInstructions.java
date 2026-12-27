@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqClusterInstructions extends RfqHandle {
     RfqClusterInstructions(MemorySegment pointer) {
-        super(pointer, Native::rfq_cluster_instructions_free);
+        super(pointer, Native::rfq_cluster_instructions_free, true);
     }
 }

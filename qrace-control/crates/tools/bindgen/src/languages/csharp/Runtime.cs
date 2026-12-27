@@ -22,19 +22,20 @@ using System.Threading;
 
 /// <summary>
 /// Something the library keeps for its caller. It is freed when it is disposed of, or when
-/// the garbage collector finds it unused. One call uses it at a time: a call on another
-/// thread waits its turn.
+/// the garbage collector finds it unused. One call uses it at a time, and a call on another
+/// thread waits its turn, unless several may use it at once.
 /// </summary>
 public abstract class __PREFIX__Handle : SafeHandle
 {
     private static long lastNumber;
 
-    /// <summary>Entered by the thread whose call is using the handle, which the library lets one do.</summary>
-    private readonly object turn = new();
+    /// <summary>Entered by the thread whose call is using the handle, or null if several may.</summary>
+    private readonly object? turn;
 
-    private protected __PREFIX__Handle(nint pointer)
+    private protected __PREFIX__Handle(nint pointer, bool isShared)
         : base(0, ownsHandle: true)
     {
+        turn = isShared ? null : new object();
         SetHandle(pointer);
     }
 
@@ -62,7 +63,10 @@ public abstract class __PREFIX__Handle : SafeHandle
     /// </summary>
     internal void Acquire()
     {
-        Monitor.Enter(turn);
+        if (turn is not null)
+        {
+            Monitor.Enter(turn);
+        }
         try
         {
             // Keeps the handle from being freed until it is released, or throws if it is closed.
@@ -71,7 +75,7 @@ public abstract class __PREFIX__Handle : SafeHandle
         }
         catch
         {
-            Monitor.Exit(turn);
+            EndTurn();
             throw;
         }
     }
@@ -79,15 +83,23 @@ public abstract class __PREFIX__Handle : SafeHandle
     internal void Release()
     {
         DangerousRelease();
-        Monitor.Exit(turn);
+        EndTurn();
+    }
+
+    private void EndTurn()
+    {
+        if (turn is not null)
+        {
+            Monitor.Exit(turn);
+        }
     }
 }
 
 /// <summary>
-/// The handles a call holds: no other thread uses one, and none is freed, until this is
-/// disposed of. The call waits for its turn with each in the order of their numbers, whatever
-/// the order it was passed them in: two calls that took the same two handles in opposite orders
-/// would wait for each other without end.
+/// The handles a call holds: none is freed until this is disposed of, and no other thread uses
+/// one that is not shared. The call waits for its turn with each in the order of their numbers,
+/// whatever the order it was passed them in: two calls that took the same two handles in opposite
+/// orders would wait for each other without end.
 /// </summary>
 internal sealed class HandleUses : IDisposable
 {

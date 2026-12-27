@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqTwinChip extends RfqTwinHandle {
     RfqTwinChip(MemorySegment pointer) {
-        super(pointer, Native::rfq_twin_chip_free);
+        super(pointer, Native::rfq_twin_chip_free, true);
     }
 }

@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqResults extends RfqHandle {
     RfqResults(MemorySegment pointer) {
-        super(pointer, Native::rfq_results_free);
+        super(pointer, Native::rfq_results_free, false);
     }
 }

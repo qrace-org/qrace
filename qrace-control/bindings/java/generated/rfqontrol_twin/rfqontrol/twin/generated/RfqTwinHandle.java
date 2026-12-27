@@ -22,7 +22,8 @@ import java.util.concurrent.locks.ReentrantLock;
 /**
  * Something the library keeps and this side points to. It is freed when it is closed, or
  * when nothing holds it any more; closing it twice is safe, and one that is closed cannot be
- * passed to a function. One call uses it at a time: a call on another thread waits its turn.
+ * passed to a function. One call uses it at a time, and a call on another thread waits its
+ * turn, unless several may use it at once.
  */
 public abstract class RfqTwinHandle implements AutoCloseable {
     private static final Cleaner CLEANER = Cleaner.create();
@@ -30,8 +31,8 @@ public abstract class RfqTwinHandle implements AutoCloseable {
 
     private final State state;
     private final Cleaner.Cleanable cleanable;
-    /** Held by the thread whose call is using the handle, which the library lets one do. */
-    private final ReentrantLock turn = new ReentrantLock();
+    /** Held by the thread whose call is using the handle, or null if several may. */
+    private final ReentrantLock turn;
 
     /**
      * What a call that takes several handles orders them by to wait for its turn with each: see
@@ -44,7 +45,8 @@ public abstract class RfqTwinHandle implements AutoCloseable {
         void free(MemorySegment pointer);
     }
 
-    RfqTwinHandle(MemorySegment pointer, Free free) {
+    RfqTwinHandle(MemorySegment pointer, Free free, boolean isShared) {
+        turn = isShared ? null : new ReentrantLock();
         state = new State(pointer, free);
         cleanable = CLEANER.register(this, state);
     }
@@ -69,14 +71,16 @@ public abstract class RfqTwinHandle implements AutoCloseable {
 
     /** Waits for the turn of one call to use the handle. Every `acquire` is followed by a `release`. */
     final void acquire() {
-        turn.lock();
+        if (turn != null) {
+            turn.lock();
+        }
         synchronized (state) {
             if (!state.isClosed) {
                 state.uses++;
                 return;
             }
         }
-        turn.unlock();
+        endTurn();
         throw new IllegalStateException(getClass().getSimpleName() + " is closed");
     }
 
@@ -86,7 +90,7 @@ public abstract class RfqTwinHandle implements AutoCloseable {
     }
 
     final void release() {
-        turn.unlock();
+        endTurn();
         synchronized (state) {
             state.uses--;
             if (!state.isClosed || state.uses > 0) {
@@ -94,6 +98,12 @@ public abstract class RfqTwinHandle implements AutoCloseable {
             }
         }
         cleanable.clean();
+    }
+
+    private void endTurn() {
+        if (turn != null) {
+            turn.unlock();
+        }
     }
 
     /**

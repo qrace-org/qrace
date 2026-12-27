@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqQbloxCluster extends RfqHandle {
     RfqQbloxCluster(MemorySegment pointer) {
-        super(pointer, Native::rfq_qblox_close);
+        super(pointer, Native::rfq_qblox_close, false);
     }
 }

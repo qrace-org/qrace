@@ -160,7 +160,10 @@ fn write_handles(context: &Context) -> String {
         code.line(&format!("public sealed class {} : {base}", handle.name));
         code.open("{");
         code.line(&format!("internal {}(nint pointer)", handle.name));
-        code.line("    : base(pointer)");
+        code.line(&format!(
+            "    : base(pointer, isShared: {})",
+            handle.is_shared
+        ));
         code.line("{");
         code.line("}");
         code.line("");

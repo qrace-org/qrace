@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqAcquisitions extends RfqHandle {
     RfqAcquisitions(MemorySegment pointer) {
-        super(pointer, Native::rfq_acquisitions_free);
+        super(pointer, Native::rfq_acquisitions_free, false);
     }
 }

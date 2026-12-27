@@ -29,6 +29,9 @@ const twin: typeof twinTypes = require(`${NATIVE}/rfqontrol_twin.js`);
 const REPOSITORY = new URL('../../../', import.meta.url);
 const ABI_PATH = new URL('crates/interface/c/abi.json', REPOSITORY);
 const PROGRAM_PATH = new URL('crates/interface/rust/examples/data/program.qasm', REPOSITORY);
+const TWO_QUBITS_PATH = new URL('crates/interface/rust/examples/data/two_qubits.qasm', REPOSITORY);
+const DEVICE_PATH = new URL('crates/interface/rust/examples/data/two_qubits_device_config.json', REPOSITORY);
+const HARDWARE_PATH = new URL('crates/interface/rust/examples/data/two_qubits_hardware_config.json', REPOSITORY);
 const CHIP_PATH = new URL('crates/twin/twin/tests/data/pair_chip.toml', REPOSITORY);
 const WIRING_PATH = new URL('crates/twin/twin/tests/data/pair_wiring.toml', REPOSITORY);
 
@@ -123,6 +126,27 @@ test('a call that waited for a handle closed meanwhile is refused', async () => 
   assert.equal(refused.length, 1);
   assert.match(String(refused[0]?.reason), /the RfqConversionOptions is closed/);
   assert.equal(options.isClosed, true);
+});
+
+test('a handle that several calls may read is not refused while one reads it', async () => {
+  const device = rfq.deviceConfigRead(readFileSync(DEVICE_PATH, 'utf8'), rfq.RfqFormat.JSON);
+  const hardware = rfq.hardwareConfigRead(readFileSync(HARDWARE_PATH, 'utf8'), rfq.RfqFormat.JSON);
+  const program = readFileSync(TWO_QUBITS_PATH, 'utf8') + '// a comment\n'.repeat(4_000_000);
+  let isCompiled = false;
+
+  const compiling = rfq.compile(program, device, hardware, 1, null).then((compiled) => {
+    isCompiled = true;
+    return compiled;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const json = rfq.deviceConfigToJson(device);
+  const wasCompiled = isCompiled;
+  device.close();
+
+  assert.ok(json?.startsWith('{'));
+  assert.equal(wasCompiled, false);
+  assert.ok(await compiling instanceof rfq.RfqCompiledInstructions);
+  assert.throws(() => rfq.deviceConfigToJson(device), /the RfqDeviceConfig is closed/);
 });
 
 test('a handle nobody holds is let go of, for the collector to free', async () => {

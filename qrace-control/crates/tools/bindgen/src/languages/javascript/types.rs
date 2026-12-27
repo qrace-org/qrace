@@ -261,8 +261,9 @@ pub fn from_native(
                 )));
             };
             let free = &handle.free;
+            let is_shared = handle.is_shared;
             (
-                format!("make_handle({copied}, library::{free}, \"{name}\")"),
+                format!("make_handle({copied}, library::{free}, \"{name}\", {is_shared})"),
                 false,
             )
         }

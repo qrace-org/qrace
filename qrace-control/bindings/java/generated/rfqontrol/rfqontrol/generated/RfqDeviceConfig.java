@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqDeviceConfig extends RfqHandle {
     RfqDeviceConfig(MemorySegment pointer) {
-        super(pointer, Native::rfq_device_config_free);
+        super(pointer, Native::rfq_device_config_free, true);
     }
 }

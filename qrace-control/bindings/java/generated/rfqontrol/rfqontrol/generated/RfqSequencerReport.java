@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqSequencerReport extends RfqHandle {
     RfqSequencerReport(MemorySegment pointer) {
-        super(pointer, Native::rfq_sequencer_report_free);
+        super(pointer, Native::rfq_sequencer_report_free, false);
     }
 }

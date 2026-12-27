@@ -26,7 +26,7 @@ using System.Runtime.InteropServices;
 public sealed class RfqTwin : RfqTwinHandle
 {
     internal RfqTwin(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -42,7 +42,7 @@ public sealed class RfqTwin : RfqTwinHandle
 public sealed class RfqTwinChip : RfqTwinHandle
 {
     internal RfqTwinChip(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -59,7 +59,7 @@ public sealed class RfqTwinChip : RfqTwinHandle
 public sealed class RfqTwinWiring : RfqTwinHandle
 {
     internal RfqTwinWiring(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 

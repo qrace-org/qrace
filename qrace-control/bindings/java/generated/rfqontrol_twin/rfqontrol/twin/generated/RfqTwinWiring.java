@@ -36,6 +36,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqTwinWiring extends RfqTwinHandle {
     RfqTwinWiring(MemorySegment pointer) {
-        super(pointer, Native::rfq_twin_wiring_free);
+        super(pointer, Native::rfq_twin_wiring_free, true);
     }
 }

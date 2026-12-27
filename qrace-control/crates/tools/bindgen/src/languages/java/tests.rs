@@ -76,7 +76,17 @@ fn a_handle_closes_itself_with_its_own_function() {
     let handle = get_text(&get_small_abi(), "AbcDrawing");
 
     assert!(handle.contains("public final class AbcDrawing extends AbcHandle {"));
-    assert!(handle.contains("super(pointer, Native::abc_drawing_free);"));
+    assert!(handle.contains("super(pointer, Native::abc_drawing_free, false);"));
+}
+
+#[test]
+fn a_handle_says_whether_several_threads_may_read_it() {
+    let mut abi = get_small_abi();
+    assert!(get_text(&abi, "AbcDrawing").contains("abc_drawing_free, false);"));
+
+    abi.handles[0].is_shared = true;
+
+    assert!(get_text(&abi, "AbcDrawing").contains("abc_drawing_free, true);"));
 }
 
 #[test]

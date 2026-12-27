@@ -26,7 +26,7 @@ using System.Runtime.InteropServices;
 public sealed class RfqAcquisitions : RfqHandle
 {
     internal RfqAcquisitions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -42,7 +42,7 @@ public sealed class RfqAcquisitions : RfqHandle
 public sealed class RfqChannels : RfqHandle
 {
     internal RfqChannels(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -58,7 +58,7 @@ public sealed class RfqChannels : RfqHandle
 public sealed class RfqClusterInstructions : RfqHandle
 {
     internal RfqClusterInstructions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -74,7 +74,7 @@ public sealed class RfqClusterInstructions : RfqHandle
 public sealed class RfqCompiledInstructions : RfqHandle
 {
     internal RfqCompiledInstructions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -91,7 +91,7 @@ public sealed class RfqCompiledInstructions : RfqHandle
 public sealed class RfqConversionOptions : RfqHandle
 {
     internal RfqConversionOptions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -107,7 +107,7 @@ public sealed class RfqConversionOptions : RfqHandle
 public sealed class RfqDeviceConfig : RfqHandle
 {
     internal RfqDeviceConfig(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -123,7 +123,7 @@ public sealed class RfqDeviceConfig : RfqHandle
 public sealed class RfqHardwareConfig : RfqHandle
 {
     internal RfqHardwareConfig(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -139,7 +139,7 @@ public sealed class RfqHardwareConfig : RfqHandle
 public sealed class RfqNumbers : RfqHandle
 {
     internal RfqNumbers(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -155,7 +155,7 @@ public sealed class RfqNumbers : RfqHandle
 public sealed class RfqOperation : RfqHandle
 {
     internal RfqOperation(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -171,7 +171,7 @@ public sealed class RfqOperation : RfqHandle
 public sealed class RfqOutputs : RfqHandle
 {
     internal RfqOutputs(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -187,7 +187,7 @@ public sealed class RfqOutputs : RfqHandle
 public sealed class RfqQbloxCluster : RfqHandle
 {
     internal RfqQbloxCluster(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -204,7 +204,7 @@ public sealed class RfqQbloxCluster : RfqHandle
 public sealed class RfqRampControl : RfqHandle
 {
     internal RfqRampControl(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -220,7 +220,7 @@ public sealed class RfqRampControl : RfqHandle
 public sealed class RfqResults : RfqHandle
 {
     internal RfqResults(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -236,7 +236,7 @@ public sealed class RfqResults : RfqHandle
 public sealed class RfqSchedule : RfqHandle
 {
     internal RfqSchedule(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -252,7 +252,7 @@ public sealed class RfqSchedule : RfqHandle
 public sealed class RfqScheduleBuilder : RfqHandle
 {
     internal RfqScheduleBuilder(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -268,7 +268,7 @@ public sealed class RfqScheduleBuilder : RfqHandle
 public sealed class RfqSequence : RfqHandle
 {
     internal RfqSequence(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -284,7 +284,7 @@ public sealed class RfqSequence : RfqHandle
 public sealed class RfqSequencerReport : RfqHandle
 {
     internal RfqSequencerReport(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -300,7 +300,7 @@ public sealed class RfqSequencerReport : RfqHandle
 public sealed class RfqSpiRack : RfqHandle
 {
     internal RfqSpiRack(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -316,7 +316,7 @@ public sealed class RfqSpiRack : RfqHandle
 public sealed class RfqTimedSchedule : RfqHandle
 {
     internal RfqTimedSchedule(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 

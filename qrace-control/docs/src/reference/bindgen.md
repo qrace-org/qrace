@@ -109,7 +109,7 @@ swift = "AbcFailure"
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 | `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. `index` above is one number that may be left out, beside `num_bins`. |
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
-| `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait: so far Dart, Python and Ruby. |
+| `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait. |
 | `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. See [the error of a wrapper](#the-error-of-a-wrapper). |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
@@ -250,8 +250,8 @@ Every language keeps the same rules:
   library is: the program sees to that. In Swift the compiler sees to it, as a handle is not `Sendable`; a wrapper may
   share those that the C ABI says several threads may read. R makes one call at a time. In Dart, where the one thread
   must not wait either, a call that may take long takes its turn on all its handles at once, and any other is refused
-  while one is not done. In Dart, Python and Ruby, the calls on a handle that the C ABI says several threads may read do
-  not wait for each other.
+  while one is not done. In no language do the calls on a handle that the C ABI says several threads may read wait for
+  each other, or are they refused.
 - **A failure** is the language's exception, with the message, the status as its kind, and the
   line, column and detail if the ABI has them. They are read on the thread that made the call,
   right after it, since the library keeps them by thread.
@@ -374,7 +374,7 @@ layer is three things:
 
 A function that may take long is `async`: it runs on a thread of Node's pool, where its failure
 is read too, and the event loop goes on. A handle is closed with `close`, or by `using`; it is
-used by one call at a time, so a call on the event loop is refused a handle that a long call is
+used by one call at a time unless several may read it, so a call on the event loop is refused a handle that a long call is
 still using, and a long call waits for it, and is refused it if it was closed meanwhile. A
 `uint64_t` or `int64_t` is a `bigint`, every other number a `number`, refused where C takes a
 whole number and it is not one in the range of the type. An array of `double`s that a function

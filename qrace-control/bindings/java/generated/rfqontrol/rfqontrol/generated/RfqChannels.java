@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqChannels extends RfqHandle {
     RfqChannels(MemorySegment pointer) {
-        super(pointer, Native::rfq_channels_free);
+        super(pointer, Native::rfq_channels_free, false);
     }
 }

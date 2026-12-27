@@ -59,6 +59,16 @@ fn a_handle_is_a_safe_handle_that_its_own_function_frees() {
 }
 
 #[test]
+fn a_handle_says_whether_several_threads_may_read_it() {
+    let mut abi = get_small_abi();
+    assert!(get_text(&abi, "Handles.cs").contains("base(pointer, isShared: false)"));
+
+    abi.handles[0].is_shared = true;
+
+    assert!(get_text(&abi, "Handles.cs").contains("base(pointer, isShared: true)"));
+}
+
+#[test]
 fn a_function_checks_its_status_and_returns_its_result() {
     let functions = get_text(&get_small_abi(), "AbcApi.cs");
 

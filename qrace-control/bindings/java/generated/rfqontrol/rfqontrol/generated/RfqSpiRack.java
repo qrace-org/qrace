@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqSpiRack extends RfqHandle {
     RfqSpiRack(MemorySegment pointer) {
-        super(pointer, Native::rfq_spi_rack_close);
+        super(pointer, Native::rfq_spi_rack_close, false);
     }
 }

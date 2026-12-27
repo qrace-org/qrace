@@ -142,6 +142,17 @@ public class LayerTests
     }
 
     [Fact]
+    public void A_call_does_not_wait_for_a_handle_that_several_may_read()
+    {
+        using var device = ReadDevice();
+        using var uses = new Rfqontrol.Generated.HandleUses(device);
+
+        var haveEnded = RunTogether(() => RfqApi.DeviceConfigToJson(device));
+
+        Assert.True(haveEnded, "the call waits for the device");
+    }
+
+    [Fact]
     public void Calls_that_take_two_handles_in_opposite_orders_do_not_wait_for_each_other()
     {
         const int rounds = 100_000;

@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class RfqTwin extends RfqTwinHandle {
     RfqTwin(MemorySegment pointer) {
-        super(pointer, Native::rfq_twin_stop);
+        super(pointer, Native::rfq_twin_stop, false);
     }
 }

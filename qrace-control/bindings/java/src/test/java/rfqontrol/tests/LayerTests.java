@@ -13,6 +13,7 @@
 package rfqontrol.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -38,6 +39,7 @@ import rfqontrol.generated.RfqBinMode;
 import rfqontrol.generated.RfqComplex;
 import rfqontrol.generated.RfqConversionOptions;
 import rfqontrol.generated.RfqDeviceConfig;
+import rfqontrol.generated.RfqHardwareConfig;
 import rfqontrol.generated.RfqNumbers;
 import rfqontrol.generated.RfqOperation;
 import rfqontrol.generated.RfqOutput;
@@ -70,6 +72,8 @@ class LayerTests {
     private static final Path DEVICE_PATH = Repository.getPath("tests/reference/devices/one_qubit.json");
     private static final Path CHIP_PATH = Repository.getPath("crates/twin/twin/tests/data/pair_chip.toml");
     private static final Path WIRING_PATH = Repository.getPath("crates/twin/twin/tests/data/pair_wiring.toml");
+
+    private static final rfqontrol.generated.RfqFormat JSON = rfqontrol.generated.RfqFormat.JSON;
 
     /** How long, in ms, threads that should end are waited for, before the test says they never will. */
     private static final long PATIENCE = 60_000;
@@ -181,6 +185,32 @@ class LayerTests {
     }
 
     @Test
+    void a_call_does_not_wait_for_a_handle_that_several_may_read() throws Exception {
+        String program = readExample("two_qubits.qasm") + "// a comment\n".repeat(4_000_000);
+        AtomicBoolean isCompiled = new AtomicBoolean(false);
+        try (RfqDeviceConfig device = RfqApi.deviceConfigRead(readExample("two_qubits_device_config.json"), JSON);
+            RfqHardwareConfig hardware = RfqApi.hardwareConfigRead(readExample("two_qubits_hardware_config.json"), JSON)) {
+            Thread compiling = new Thread(() -> {
+                RfqApi.compile(program, device, hardware, 1, null).close();
+                isCompiled.set(true);
+            });
+
+            compiling.start();
+            Thread.sleep(50);
+            RfqApi.deviceConfigToJson(device);
+            boolean wasCompiled = isCompiled.get();
+            compiling.join();
+
+            assertFalse(wasCompiled, "the call waited for the device");
+            assertTrue(isCompiled.get(), "the program was not compiled");
+        }
+    }
+
+    private static String readExample(String name) throws IOException {
+        return Files.readString(PROGRAM_PATH.resolveSibling(name));
+    }
+
+    @Test
     void calls_that_take_two_handles_in_opposite_orders_do_not_wait_for_each_other() throws Exception {
         int rounds = 100_000;
         AtomicInteger settings = new AtomicInteger();
@@ -234,7 +264,7 @@ class LayerTests {
     }
 
     private static RfqDeviceConfig readDevice() throws Exception {
-        return RfqApi.deviceConfigRead(Files.readString(DEVICE_PATH), rfqontrol.generated.RfqFormat.JSON);
+        return RfqApi.deviceConfigRead(Files.readString(DEVICE_PATH), JSON);
     }
 
     /**

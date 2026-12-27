@@ -22,7 +22,7 @@ use std::any::Any;
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
+use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
 
 use napi::bindgen_prelude::{AsyncTask, BigInt, Float64ArraySlice, ToNapiValue, TypeName};
 use napi::{Env, Error, Result, Status, Task, ValueType, sys};
@@ -47,8 +47,10 @@ type Free = unsafe extern "C" fn(*mut c_void);
 /// Something the library keeps and JavaScript points to. It is freed when it is closed, or
 /// when JavaScript lets go of it.
 pub struct Handle {
-    /// Null once freed. Whoever holds the lock is the one call that uses the handle.
-    pointer: Mutex<*mut c_void>,
+    /// Null once freed. A call locks it to write for as long as it uses the handle, or only to
+    /// read if other calls may use it at the same time.
+    pointer: RwLock<*mut c_void>,
+    is_shared: bool,
     is_closed: AtomicBool,
     /// What a call that takes several handles orders them by to wait for each: see `Holds`.
     /// No two handles have one number, and it never changes.
@@ -57,8 +59,9 @@ pub struct Handle {
     type_name: &'static str,
 }
 
-// SAFETY: the pointer is read and freed only under its mutex, so by one thread at a time,
-// and the library lets a handle be used and freed on another thread than made it.
+// SAFETY: the pointer is used under its lock, by one thread at a time unless the library lets
+// several, and freed when no other uses it. The library lets that be on another thread than
+// made it.
 unsafe impl Send for Handle {}
 // SAFETY: as above.
 unsafe impl Sync for Handle {}
@@ -67,7 +70,16 @@ impl Handle {
     /// Closes the handle: now if no call is using it, else when that call returns.
     fn close(&self) {
         self.is_closed.store(true, Ordering::SeqCst);
-        if let Ok(mut pointer) = self.pointer.try_lock() {
+        self.free_if_closed();
+    }
+
+    /// Frees a closed handle that no call is using. Each call does this as it ends, so the last
+    /// of them frees it.
+    fn free_if_closed(&self) {
+        if !self.is_closed.load(Ordering::SeqCst) {
+            return;
+        }
+        if let Ok(mut pointer) = self.pointer.try_write() {
             self.free_pointer(&mut pointer);
         }
     }
@@ -96,45 +108,66 @@ impl Drop for Handle {
 /// A handle in the hands of one call. A close asked for meanwhile is done when this drops.
 struct Held<'a> {
     handle: &'a Handle,
-    pointer: MutexGuard<'a, *mut c_void>,
+    pointer: *mut c_void,
+    /// None once the call is done with the handle.
+    lock: Option<Lock<'a>>,
 }
 
 impl Drop for Held<'_> {
     fn drop(&mut self) {
-        if self.handle.is_closed.load(Ordering::SeqCst) {
-            self.handle.free_pointer(&mut self.pointer);
-        }
+        drop(self.lock.take());
+        self.handle.free_if_closed();
     }
 }
 
 impl<'a> Held<'a> {
     /// Takes the handle for one call. A call off the event loop waits for a handle in use, and
-    /// one on it is refused.
+    /// one on it is refused, unless calls may share the handle.
     fn new(handle: &'a Handle, is_waiting: bool) -> Result<Self> {
-        let type_name = handle.type_name;
         if handle.is_closed.load(Ordering::SeqCst) {
-            return Err(get_usage_error(format!("the {type_name} is closed")));
+            return Err(get_closed_error(handle));
         }
-        let pointer = if is_waiting {
-            handle.pointer.lock().map_err(|_| get_broken_error(type_name))?
-        } else {
-            match handle.pointer.try_lock() {
-                Ok(pointer) => pointer,
-                Err(TryLockError::WouldBlock) => {
-                    let message =
-                        format!("the {type_name} is in use by a call that has not returned");
-                    return Err(get_usage_error(message));
-                }
-                Err(TryLockError::Poisoned(_)) => return Err(get_broken_error(type_name)),
-            }
+        let lock = Lock::new(handle, is_waiting)?;
+        let held = Held {
+            handle,
+            pointer: lock.get_pointer(),
+            lock: Some(lock),
         };
-        let held = Held { handle, pointer };
         // The handle may have been closed while this call waited for it. The call it waited
         // for has then freed it, or this one does as `held` drops.
         if held.pointer.is_null() || handle.is_closed.load(Ordering::SeqCst) {
-            return Err(get_usage_error(format!("the {type_name} is closed")));
+            return Err(get_closed_error(handle));
         }
         Ok(held)
+    }
+}
+
+/// The lock of a handle's pointer: for one call alone, or beside others that share it.
+enum Lock<'a> {
+    Alone(RwLockWriteGuard<'a, *mut c_void>),
+    Shared(RwLockReadGuard<'a, *mut c_void>),
+}
+
+impl<'a> Lock<'a> {
+    fn new(handle: &'a Handle, is_waiting: bool) -> Result<Self> {
+        let pointer = &handle.pointer;
+        match (handle.is_shared, is_waiting) {
+            (true, true) => (pointer.read().map(Lock::Shared))
+                .map_err(|error| get_lock_error(handle, error.into())),
+            (true, false) => (pointer.try_read().map(Lock::Shared))
+                .map_err(|error| get_lock_error(handle, error)),
+            (false, true) => (pointer.write().map(Lock::Alone))
+                .map_err(|error| get_lock_error(handle, error.into())),
+            (false, false) => (pointer.try_write().map(Lock::Alone))
+                .map_err(|error| get_lock_error(handle, error)),
+        }
+    }
+
+    fn get_pointer(&self) -> *mut c_void {
+        match self {
+            Lock::Alone(pointer) => **pointer,
+            Lock::Shared(pointer) => **pointer,
+        }
     }
 }
 
@@ -177,7 +210,7 @@ impl<'a> Holds<'a> {
         if let Some(handle) = handle {
             for held in &self.held {
                 if held.handle.number == handle.number {
-                    return *held.pointer;
+                    return held.pointer;
                 }
             }
         }
@@ -204,9 +237,15 @@ impl NativeHandle {
     }
 }
 
-fn make_handle(pointer: *mut c_void, free: Free, type_name: &'static str) -> NativeHandle {
+fn make_handle(
+    pointer: *mut c_void,
+    free: Free,
+    type_name: &'static str,
+    is_shared: bool,
+) -> NativeHandle {
     let handle = Handle {
-        pointer: Mutex::new(pointer),
+        pointer: RwLock::new(pointer),
+        is_shared,
         is_closed: AtomicBool::new(false),
         number: LAST_NUMBER.fetch_add(1, Ordering::SeqCst) + 1,
         free,
@@ -305,8 +344,19 @@ fn get_usage_error(message: String) -> Error {
     Error::new(Status::InvalidArg, message)
 }
 
-fn get_broken_error(type_name: &str) -> Error {
-    get_usage_error(format!("a call that used the {type_name} broke off"))
+fn get_closed_error(handle: &Handle) -> Error {
+    get_usage_error(format!("the {} is closed", handle.type_name))
+}
+
+/// The error of a call that could not have a handle's lock. `Guard` is what it would have had.
+fn get_lock_error<Guard>(handle: &Handle, error: TryLockError<Guard>) -> Error {
+    let type_name = handle.type_name;
+    get_usage_error(match error {
+        TryLockError::WouldBlock => {
+            format!("the {type_name} is in use by a call that has not returned")
+        }
+        TryLockError::Poisoned(_) => format!("a call that used the {type_name} broke off"),
+    })
 }
 
 /// The error of a call the library refused or failed, for `index.js` to read.
@@ -1803,7 +1853,7 @@ fn call_rfq_cluster_instructions_read(text: Option<String>, format: f64) -> Resu
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_cluster_instructions_read(text_native, format_native, &mut instructions_native) };
     check(status)?;
-    let instructions_read = make_handle(instructions_native, library::rfq_cluster_instructions_free, "RfqClusterInstructions");
+    let instructions_read = make_handle(instructions_native, library::rfq_cluster_instructions_free, "RfqClusterInstructions", true);
     Ok(instructions_read)
 }
 
@@ -1845,7 +1895,7 @@ fn call_rfq_compile(qasm: Option<String>, device: Option<Arc<Handle>>, hardware:
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compile(qasm_native, device_native, hardware_native, repetitions_native, options_native, &mut compiled_native) };
     check(status)?;
-    let compiled_read = make_handle(compiled_native, library::rfq_compiled_instructions_free, "RfqCompiledInstructions");
+    let compiled_read = make_handle(compiled_native, library::rfq_compiled_instructions_free, "RfqCompiledInstructions", false);
     Ok(compiled_read)
 }
 
@@ -1864,7 +1914,7 @@ fn call_rfq_compile_to_device(schedule: Option<Arc<Handle>>, device: Option<Arc<
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compile_to_device(schedule_native, device_native, &mut timed_native) };
     check(status)?;
-    let timed_read = make_handle(timed_native, library::rfq_timed_schedule_free, "RfqTimedSchedule");
+    let timed_read = make_handle(timed_native, library::rfq_timed_schedule_free, "RfqTimedSchedule", false);
     Ok(timed_read)
 }
 
@@ -1883,7 +1933,7 @@ fn call_rfq_compiled_instructions_get_cluster(compiled: Option<Arc<Handle>>, nam
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compiled_instructions_get_cluster(compiled_native, name_native, &mut instructions_native) };
     check(status)?;
-    let instructions_read = make_handle(instructions_native, library::rfq_cluster_instructions_free, "RfqClusterInstructions");
+    let instructions_read = make_handle(instructions_native, library::rfq_cluster_instructions_free, "RfqClusterInstructions", true);
     Ok(instructions_read)
 }
 
@@ -2012,7 +2062,7 @@ fn call_rfq_compute_outputs(qasm: Option<String>, options: Option<Arc<Handle>>, 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_compute_outputs(qasm_native, options_native, results_native, count_native, repetitions_native, &mut outputs_native) };
     check(status)?;
-    let outputs_read = make_handle(outputs_native, library::rfq_outputs_free, "RfqOutputs");
+    let outputs_read = make_handle(outputs_native, library::rfq_outputs_free, "RfqOutputs", false);
     Ok(outputs_read)
 }
 
@@ -2131,7 +2181,7 @@ fn call_rfq_conversion_options_new() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_conversion_options_new(&mut options_native) };
     check(status)?;
-    let options_read = make_handle(options_native, library::rfq_conversion_options_free, "RfqConversionOptions");
+    let options_read = make_handle(options_native, library::rfq_conversion_options_free, "RfqConversionOptions", false);
     Ok(options_read)
 }
 
@@ -2215,7 +2265,7 @@ fn call_rfq_convert_to_schedule(qasm: Option<String>, options: Option<Arc<Handle
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_convert_to_schedule(qasm_native, options_native, &mut schedule_native) };
     check(status)?;
-    let schedule_read = make_handle(schedule_native, library::rfq_schedule_free, "RfqSchedule");
+    let schedule_read = make_handle(schedule_native, library::rfq_schedule_free, "RfqSchedule", false);
     Ok(schedule_read)
 }
 
@@ -2232,7 +2282,7 @@ fn call_rfq_device_config_read(text: Option<String>, format: f64) -> Result<Nati
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_device_config_read(text_native, format_native, &mut config_native) };
     check(status)?;
-    let config_read = make_handle(config_native, library::rfq_device_config_free, "RfqDeviceConfig");
+    let config_read = make_handle(config_native, library::rfq_device_config_free, "RfqDeviceConfig", true);
     Ok(config_read)
 }
 
@@ -2267,7 +2317,7 @@ fn call_rfq_hardware_config_read(text: Option<String>, format: f64) -> Result<Na
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_hardware_config_read(text_native, format_native, &mut config_native) };
     check(status)?;
-    let config_read = make_handle(config_native, library::rfq_hardware_config_free, "RfqHardwareConfig");
+    let config_read = make_handle(config_native, library::rfq_hardware_config_free, "RfqHardwareConfig", true);
     Ok(config_read)
 }
 
@@ -2334,7 +2384,7 @@ fn call_rfq_operation_conditional(body: Option<Arc<Handle>>, labels: Vec<Option<
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_conditional(body_native, labels_native, label_count_native, operator_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2358,7 +2408,7 @@ fn call_rfq_operation_conditional_reset(qubit: Option<String>, acq_label: Option
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_conditional_reset(qubit_native, acq_label_native, average_segment_repetitions_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2386,7 +2436,7 @@ fn call_rfq_operation_drag_pulse(amplitude: f64, beta: f64, duration: f64, port:
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_drag_pulse(amplitude_native, beta_native, duration_native, port_native, clock_native, sigma_native, phase_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2414,7 +2464,7 @@ fn call_rfq_operation_gate(gate: f64, qubits: Vec<Option<String>>, overrides: Ve
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_gate(gate_native, qubits_native, qubit_count_native, overrides_native, override_count_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2441,7 +2491,7 @@ fn call_rfq_operation_gauss_pulse(amplitude: f64, duration: f64, port: Option<St
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_gauss_pulse(amplitude_native, duration_native, port_native, clock_native, sigma_native, phase_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2456,7 +2506,7 @@ fn call_rfq_operation_idle_pulse(duration: f64) -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_idle_pulse(duration_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2499,7 +2549,7 @@ fn call_rfq_operation_iq_integration(port: Option<String>, clock: Option<String>
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_iq_integration(port_native, clock_native, duration_native, acq_label_native, weights_a_native, weights_b_native, weights_count_native, average_segment_repetitions_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2518,7 +2568,7 @@ fn call_rfq_operation_loop(body: Option<Arc<Handle>>, repetitions: f64, strategy
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_loop(body_native, repetitions_native, strategy_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2538,7 +2588,7 @@ fn call_rfq_operation_marker_pulse(duration: f64, port: Option<String>, clock: O
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_marker_pulse(duration_native, port_native, clock_native, fine_start_delay_native, fine_end_delay_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2575,7 +2625,7 @@ fn call_rfq_operation_measure(qubits: Vec<Option<String>>, acq_label: Option<Str
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_measure(qubits_native, qubit_count_native, acq_label_native, acq_protocol_native, average_segment_repetitions_native, feedback_trigger_label_native, overrides_native, override_count_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2612,7 +2662,7 @@ fn call_rfq_operation_numerical_pulse(samples: Vec<RfqComplex>, t_samples: Vec<f
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_numerical_pulse(samples_native, t_samples_native, count_native, port_native, clock_native, amplitude_native, interpolation_native, phase_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2632,7 +2682,7 @@ fn call_rfq_operation_ramp_pulse(amplitude: f64, duration: f64, port: Option<Str
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_ramp_pulse(amplitude_native, duration_native, port_native, clock_native, phase_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2649,7 +2699,7 @@ fn call_rfq_operation_read_clock_phase(clock: Option<String>, reading: Option<St
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_read_clock_phase(clock_native, reading_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2665,7 +2715,7 @@ fn call_rfq_operation_reset_clock_phase(clock: Option<String>) -> Result<NativeH
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_reset_clock_phase(clock_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2689,7 +2739,7 @@ fn call_rfq_operation_rxy(theta: f64, phi: f64, qubit: Option<String>, overrides
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_rxy(theta_native, phi_native, qubit_native, overrides_native, override_count_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2712,7 +2762,7 @@ fn call_rfq_operation_rz(theta: f64, qubit: Option<String>, overrides: Vec<RfqDe
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_rz(theta_native, qubit_native, overrides_native, override_count_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2729,7 +2779,7 @@ fn call_rfq_operation_schedule(schedule: Option<Arc<Handle>>, is_waiting: bool) 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_schedule(schedule_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2752,7 +2802,7 @@ fn call_rfq_operation_set_clock_frequency(clock: Option<String>, frequency: Opti
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_set_clock_frequency(clock_native, frequency_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2769,7 +2819,7 @@ fn call_rfq_operation_set_clock_phase(phase: f64, clock: Option<String>) -> Resu
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_set_clock_phase(phase_native, clock_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2797,7 +2847,7 @@ fn call_rfq_operation_set_clock_phase_by_readings(phase: f64, clock: Option<Stri
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_set_clock_phase_by_readings(phase_native, clock_native, names_native, factors_native, count_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2814,7 +2864,7 @@ fn call_rfq_operation_shift_clock_phase(phase_shift: f64, clock: Option<String>)
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_shift_clock_phase(phase_shift_native, clock_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2842,7 +2892,7 @@ fn call_rfq_operation_shift_clock_phase_by_readings(phase_shift: f64, clock: Opt
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_shift_clock_phase_by_readings(phase_shift_native, clock_native, names_native, factors_native, count_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2862,7 +2912,7 @@ fn call_rfq_operation_soft_square_pulse(amplitude: f64, duration: f64, port: Opt
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_soft_square_pulse(amplitude_native, duration_native, port_native, clock_native, phase_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2882,7 +2932,7 @@ fn call_rfq_operation_square_pulse(amplitude: RfqComplex, duration: f64, port: O
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_square_pulse(amplitude_native, duration_native, port_native, clock_native, phase_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2900,7 +2950,7 @@ fn call_rfq_operation_stepped(operation: Option<Arc<Handle>>, step: f64, is_wait
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_stepped(operation_native, step_native, &mut stepped_native) };
     check(status)?;
-    let stepped_read = make_handle(stepped_native, library::rfq_operation_free, "RfqOperation");
+    let stepped_read = make_handle(stepped_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(stepped_read)
 }
 
@@ -2927,7 +2977,7 @@ fn call_rfq_operation_stretch_delay(duration: f64, names: Vec<Option<String>>, f
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_stretch_delay(duration_native, names_native, factors_native, count_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2941,7 +2991,7 @@ fn call_rfq_operation_synchronize() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_synchronize(&mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2970,7 +3020,7 @@ fn call_rfq_operation_thresholded_iq_integration(port: Option<String>, clock: Op
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_thresholded_iq_integration(port_native, clock_native, duration_native, acq_label_native, acq_rotation_native, acq_threshold_native, average_segment_repetitions_native, feedback_trigger_label_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -2999,7 +3049,7 @@ fn call_rfq_operation_thresholded_trigger_count(port: Option<String>, clock: Opt
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_thresholded_trigger_count(port_native, clock_native, duration_native, threshold_native, feedback_trigger_condition_native, acq_label_native, average_segment_repetitions_native, feedback_trigger_label_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -3016,7 +3066,7 @@ fn call_rfq_operation_timestamp(port: Option<String>, clock: Option<String>) -> 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_timestamp(port_native, clock_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -3047,7 +3097,7 @@ fn call_rfq_operation_timetag(duration: f64, port: Option<String>, clock: Option
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_timetag(duration_native, port_native, clock_native, acq_label_native, average_segment_repetitions_native, time_source_native, time_ref_native, time_ref_port_native, fine_start_delay_native, fine_end_delay_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -3070,7 +3120,7 @@ fn call_rfq_operation_timetag_trace(duration: f64, port: Option<String>, clock: 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_timetag_trace(duration_native, port_native, clock_native, acq_label_native, time_ref_native, time_ref_port_native, fine_start_delay_native, fine_end_delay_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -3089,7 +3139,7 @@ fn call_rfq_operation_trace(duration: f64, port: Option<String>, clock: Option<S
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_trace(duration_native, port_native, clock_native, acq_label_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -3117,7 +3167,7 @@ fn call_rfq_operation_trigger_count(port: Option<String>, clock: Option<String>,
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_trigger_count(port_native, clock_native, duration_native, acq_label_native, average_segment_repetitions_native, fine_start_delay_native, fine_end_delay_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -3138,7 +3188,7 @@ fn call_rfq_operation_trigger_count_distribution(port: Option<String>, clock: Op
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_trigger_count_distribution(port_native, clock_native, duration_native, acq_label_native, fine_start_delay_native, fine_end_delay_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -3157,7 +3207,7 @@ fn call_rfq_operation_voltage_offset(offset_path_i: f64, offset_path_q: f64, por
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_operation_voltage_offset(offset_path_i_native, offset_path_q_native, port_native, clock_native, &mut operation_native) };
     check(status)?;
-    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation");
+    let operation_read = make_handle(operation_native, library::rfq_operation_free, "RfqOperation", false);
     Ok(operation_read)
 }
 
@@ -3298,7 +3348,7 @@ fn call_rfq_qblox_compile(schedule: Option<Arc<Handle>>, hardware: Option<Arc<Ha
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_compile(schedule_native, hardware_native, &mut compiled_native) };
     check(status)?;
-    let compiled_read = make_handle(compiled_native, library::rfq_compiled_instructions_free, "RfqCompiledInstructions");
+    let compiled_read = make_handle(compiled_native, library::rfq_compiled_instructions_free, "RfqCompiledInstructions", false);
     Ok(compiled_read)
 }
 
@@ -3315,7 +3365,7 @@ fn call_rfq_qblox_connect(address: Option<String>, timeout_ms: f64) -> Result<Na
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_connect(address_native, timeout_ms_native, &mut cluster_native) };
     check(status)?;
-    let cluster_read = make_handle(cluster_native, library::rfq_qblox_close, "RfqQbloxCluster");
+    let cluster_read = make_handle(cluster_native, library::rfq_qblox_close, "RfqQbloxCluster", false);
     Ok(cluster_read)
 }
 
@@ -3351,7 +3401,7 @@ fn call_rfq_qblox_get_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_acquisition_channel_map(cluster_native, slot_native, sequencer_native, &mut channels_native) };
     check(status)?;
-    let channels_read = make_handle(channels_native, library::rfq_channels_free, "RfqChannels");
+    let channels_read = make_handle(channels_native, library::rfq_channels_free, "RfqChannels", false);
     Ok(channels_read)
 }
 
@@ -3370,7 +3420,7 @@ fn call_rfq_qblox_get_acquisitions(cluster: Option<Arc<Handle>>, slot: f64, sequ
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_acquisitions(cluster_native, slot_native, sequencer_native, &mut acquisitions_native) };
     check(status)?;
-    let acquisitions_read = make_handle(acquisitions_native, library::rfq_acquisitions_free, "RfqAcquisitions");
+    let acquisitions_read = make_handle(acquisitions_native, library::rfq_acquisitions_free, "RfqAcquisitions", false);
     Ok(acquisitions_read)
 }
 
@@ -3389,7 +3439,7 @@ fn call_rfq_qblox_get_channel_map(cluster: Option<Arc<Handle>>, slot: f64, seque
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_channel_map(cluster_native, slot_native, sequencer_native, &mut channels_native) };
     check(status)?;
-    let channels_read = make_handle(channels_native, library::rfq_channels_free, "RfqChannels");
+    let channels_read = make_handle(channels_native, library::rfq_channels_free, "RfqChannels", false);
     Ok(channels_read)
 }
 
@@ -3522,7 +3572,7 @@ fn call_rfq_qblox_get_results(cluster: Option<Arc<Handle>>, instructions: Option
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_results(cluster_native, instructions_native, &mut results_native) };
     check(status)?;
-    let results_read = make_handle(results_native, library::rfq_results_free, "RfqResults");
+    let results_read = make_handle(results_native, library::rfq_results_free, "RfqResults", false);
     Ok(results_read)
 }
 
@@ -3580,7 +3630,7 @@ fn call_rfq_qblox_get_sequencer_status(cluster: Option<Arc<Handle>>, slot: f64, 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_get_sequencer_status(cluster_native, slot_native, sequencer_native, &mut report_native) };
     check(status)?;
-    let report_read = make_handle(report_native, library::rfq_sequencer_report_free, "RfqSequencerReport");
+    let report_read = make_handle(report_native, library::rfq_sequencer_report_free, "RfqSequencerReport", false);
     Ok(report_read)
 }
 
@@ -3602,7 +3652,7 @@ fn call_rfq_qblox_join_bits(results: Vec<RfqAcquisitionResult>, register: Option
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_join_bits(results_native, count_native, register_native, &mut numbers_native) };
     check(status)?;
-    let numbers_read = make_handle(numbers_native, library::rfq_numbers_free, "RfqNumbers");
+    let numbers_read = make_handle(numbers_native, library::rfq_numbers_free, "RfqNumbers", false);
     Ok(numbers_read)
 }
 
@@ -3917,7 +3967,7 @@ fn call_rfq_qblox_wait_for_sequencer(cluster: Option<Arc<Handle>>, slot: f64, se
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_wait_for_sequencer(cluster_native, slot_native, sequencer_native, timeout_ms_native, &mut report_native) };
     check(status)?;
-    let report_read = make_handle(report_native, library::rfq_sequencer_report_free, "RfqSequencerReport");
+    let report_read = make_handle(report_native, library::rfq_sequencer_report_free, "RfqSequencerReport", false);
     Ok(report_read)
 }
 
@@ -4033,7 +4083,7 @@ fn call_rfq_schedule_builder_build(builder: Option<Arc<Handle>>, is_waiting: boo
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_schedule_builder_build(builder_native, &mut schedule_native) };
     check(status)?;
-    let schedule_read = make_handle(schedule_native, library::rfq_schedule_free, "RfqSchedule");
+    let schedule_read = make_handle(schedule_native, library::rfq_schedule_free, "RfqSchedule", false);
     Ok(schedule_read)
 }
 
@@ -4050,7 +4100,7 @@ fn call_rfq_schedule_builder_new(name: Option<String>, repetitions: f64) -> Resu
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_schedule_builder_new(name_native, repetitions_native, &mut builder_native) };
     check(status)?;
-    let builder_read = make_handle(builder_native, library::rfq_schedule_builder_free, "RfqScheduleBuilder");
+    let builder_read = make_handle(builder_native, library::rfq_schedule_builder_free, "RfqScheduleBuilder", false);
     Ok(builder_read)
 }
 
@@ -4101,7 +4151,7 @@ fn call_rfq_schedule_read(text: Option<String>, format: f64) -> Result<NativeHan
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_schedule_read(text_native, format_native, &mut schedule_native) };
     check(status)?;
-    let schedule_read = make_handle(schedule_native, library::rfq_schedule_free, "RfqSchedule");
+    let schedule_read = make_handle(schedule_native, library::rfq_schedule_free, "RfqSchedule", false);
     Ok(schedule_read)
 }
 
@@ -4153,7 +4203,7 @@ fn call_rfq_sequence_new(program: Option<String>, waveforms: Vec<RfqWaveform>, w
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_sequence_new(program_native, waveforms_native, waveform_count_native, weights_native, weight_count_native, acquisitions_native, acquisition_count_native, &mut sequence_native) };
     check(status)?;
-    let sequence_read = make_handle(sequence_native, library::rfq_sequence_free, "RfqSequence");
+    let sequence_read = make_handle(sequence_native, library::rfq_sequence_free, "RfqSequence", false);
     Ok(sequence_read)
 }
 
@@ -4222,7 +4272,7 @@ fn call_rfq_spi_rack_connect(port: Option<String>, timeout_ms: f64) -> Result<Na
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_spi_rack_connect(port_native, timeout_ms_native, &mut rack_native) };
     check(status)?;
-    let rack_read = make_handle(rack_native, library::rfq_spi_rack_close, "RfqSpiRack");
+    let rack_read = make_handle(rack_native, library::rfq_spi_rack_close, "RfqSpiRack", false);
     Ok(rack_read)
 }
 
@@ -4356,7 +4406,7 @@ fn call_rfq_spi_rack_get_ramp_control(rack: Option<Arc<Handle>>, is_waiting: boo
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_spi_rack_get_ramp_control(rack_native, &mut control_native) };
     check(status)?;
-    let control_read = make_handle(control_native, library::rfq_ramp_control_free, "RfqRampControl");
+    let control_read = make_handle(control_native, library::rfq_ramp_control_free, "RfqRampControl", false);
     Ok(control_read)
 }
 
@@ -4535,7 +4585,7 @@ fn call_rfq_timed_schedule_read(text: Option<String>, format: f64) -> Result<Nat
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_timed_schedule_read(text_native, format_native, &mut schedule_native) };
     check(status)?;
-    let schedule_read = make_handle(schedule_native, library::rfq_timed_schedule_free, "RfqTimedSchedule");
+    let schedule_read = make_handle(schedule_native, library::rfq_timed_schedule_free, "RfqTimedSchedule", false);
     Ok(schedule_read)
 }
 
