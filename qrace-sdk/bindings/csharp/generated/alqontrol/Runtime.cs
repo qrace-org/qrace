@@ -28,7 +28,7 @@ using System.Threading;
 /// the garbage collector finds it unused. One call uses it at a time, and a call on another
 /// thread waits its turn, unless several may use it at once.
 /// </summary>
-public abstract class AlqHandle : SafeHandle
+internal abstract class AlqHandle : SafeHandle
 {
     private static long lastNumber;
 

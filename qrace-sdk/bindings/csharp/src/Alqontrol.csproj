@@ -24,6 +24,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Alqontrol.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="../generated/**/*.cs" LinkBase="Generated" />
   </ItemGroup>
 

@@ -15,6 +15,9 @@ copyright notice, and modified files need to carry a notice indicating
 that they have been altered from the originals.
 """
 
+# The languages whose generated layer no program can use, so that nobody builds on it.
+internal = ["csharp"]
+
 # The functions that may take long, as they work on the state of every qubit or look for the
 # shortest of many circuits: a wrapper for a language with an event loop runs them off it.
 long = [

@@ -23,7 +23,7 @@ using System.Runtime.InteropServices;
 /// <summary>
 /// A complex number: a real and an imaginary part.
 /// </summary>
-public sealed record AlqComplex
+internal sealed record AlqComplex
 {
     public double Re { get; init; }
 
@@ -53,7 +53,7 @@ public sealed record AlqComplex
 /// One key and its count: a value of the bits and how many shots measured it, or the name of
 /// an operation and how many of it a circuit has.
 /// </summary>
-public sealed record AlqCount
+internal sealed record AlqCount
 {
     /// <summary>
     /// A value of the bits is written as Qiskit writes it: a character a bit, the first bit of
@@ -79,7 +79,7 @@ public sealed record AlqCount
 /// <summary>
 /// Two qubits of a device that a gate can be on, whichever is the first.
 /// </summary>
-public sealed record AlqCoupling
+internal sealed record AlqCoupling
 {
     public nuint Qubit1 { get; init; }
 
@@ -108,7 +108,7 @@ public sealed record AlqCoupling
 /// <summary>
 /// One Pauli string of an observable, and the number it is multiplied by.
 /// </summary>
-public sealed record AlqPauliTerm
+internal sealed record AlqPauliTerm
 {
     /// <summary>
     /// Zero-terminated text the observable owns, valid until the observable is freed.
@@ -132,7 +132,7 @@ public sealed record AlqPauliTerm
 /// <summary>
 /// Qubits or bits declared under one name.
 /// </summary>
-public sealed record AlqRegister
+internal sealed record AlqRegister
 {
     /// <summary>
     /// Zero-terminated text the circuit owns, valid until the circuit is freed.

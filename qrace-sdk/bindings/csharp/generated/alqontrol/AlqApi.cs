@@ -21,7 +21,7 @@ using System;
 using System.Runtime.InteropServices;
 
 /// <summary>The functions of alqontrol_ffi, version 2026.12.0.</summary>
-public static unsafe class AlqApi
+internal static unsafe class AlqApi
 {
     /// <summary>The version of the library this was generated from.</summary>
     public const string Version = "2026.12.0";

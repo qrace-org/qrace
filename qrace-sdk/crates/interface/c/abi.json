@@ -24,6 +24,9 @@
     "ruby": "Alqontrol::Error",
     "swift": "LibraryFailure"
   },
+  "internal": [
+    "csharp"
+  ],
   "free_text": "alq_free_string",
   "constants": [],
   "enums": [

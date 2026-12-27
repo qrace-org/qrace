@@ -23,7 +23,7 @@ using System.Runtime.InteropServices;
 /// <summary>
 /// Which qubits a layer of an ansatz ties together, each pair with a `cx`.
 /// </summary>
-public enum AlqEntanglement
+internal enum AlqEntanglement
 {
     /// <summary>
     /// Each qubit with the next, the last pair first. It gives the same as
@@ -50,7 +50,7 @@ public enum AlqEntanglement
 /// The numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no
 /// instrument to fail.
 /// </summary>
-public enum AlqStatus
+internal enum AlqStatus
 {
     Ok = 0,
     /// <summary>
@@ -71,7 +71,7 @@ public enum AlqStatus
 /// <summary>
 /// The page a drawing is made for.
 /// </summary>
-public enum AlqTheme
+internal enum AlqTheme
 {
     /// <summary>
     /// Dark lines on white.

@@ -211,6 +211,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- C#: the generated layer, `Alqontrol.Generated`, is internal. A program could build on it, and break when it changed.
 - `alqontrol`: `NoiseModel` is cloned and no longer copied, since it has a list.
 - `alqontrol`: an `angle` is kept from 0 up to a turn, and one with a size at a step of it, as OpenQASM says. It was a
   float of any size, so that `a < pi` was true of an angle below 0.

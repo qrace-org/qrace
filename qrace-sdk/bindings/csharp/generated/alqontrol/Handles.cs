@@ -24,7 +24,7 @@ using System.Runtime.InteropServices;
 /// A count for each key, in the order of the keys as text: how many shots measured each value
 /// of the bits, or how many of each operation a circuit has.
 /// </summary>
-public sealed class AlqCounts : AlqHandle
+internal sealed class AlqCounts : AlqHandle
 {
     internal AlqCounts(nint pointer)
         : base(pointer, isShared: true)
@@ -43,7 +43,7 @@ public sealed class AlqCounts : AlqHandle
 /// Each option is set by a function of its own, so that an option added later is one more
 /// function, and a caller of the ones there are is not changed.
 /// </summary>
-public sealed class AlqDrawOptions : AlqHandle
+internal sealed class AlqDrawOptions : AlqHandle
 {
     internal AlqDrawOptions(nint pointer)
         : base(pointer, isShared: false)
@@ -59,7 +59,7 @@ public sealed class AlqDrawOptions : AlqHandle
 /// <summary>
 /// A circuit fitted to a device, and where its qubits are.
 /// </summary>
-public sealed class AlqFittedCircuit : AlqHandle
+internal sealed class AlqFittedCircuit : AlqHandle
 {
     internal AlqFittedCircuit(nint pointer)
         : base(pointer, isShared: true)
@@ -76,7 +76,7 @@ public sealed class AlqFittedCircuit : AlqHandle
 /// How fast the value of an observable grows with each parameter of a circuit: a number a
 /// parameter.
 /// </summary>
-public sealed class AlqGradient : AlqHandle
+internal sealed class AlqGradient : AlqHandle
 {
     internal AlqGradient(nint pointer)
         : base(pointer, isShared: true)
@@ -92,7 +92,7 @@ public sealed class AlqGradient : AlqHandle
 /// <summary>
 /// How counts are drawn as SVG. Each option is set by a function of its own.
 /// </summary>
-public sealed class AlqHistogramOptions : AlqHandle
+internal sealed class AlqHistogramOptions : AlqHandle
 {
     internal AlqHistogramOptions(nint pointer)
         : base(pointer, isShared: false)
@@ -108,7 +108,7 @@ public sealed class AlqHistogramOptions : AlqHandle
 /// <summary>
 /// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
 /// </summary>
-public sealed class AlqLatexOptions : AlqHandle
+internal sealed class AlqLatexOptions : AlqHandle
 {
     internal AlqLatexOptions(nint pointer)
         : base(pointer, isShared: false)
@@ -124,7 +124,7 @@ public sealed class AlqLatexOptions : AlqHandle
 /// <summary>
 /// What each bit of a circuit was measured as in every shot, by the name of the bit.
 /// </summary>
-public sealed class AlqMeasuredBits : AlqHandle
+internal sealed class AlqMeasuredBits : AlqHandle
 {
     internal AlqMeasuredBits(nint pointer)
         : base(pointer, isShared: false)
@@ -140,7 +140,7 @@ public sealed class AlqMeasuredBits : AlqHandle
 /// <summary>
 /// What some qubits of a state were measured as, and the state after that.
 /// </summary>
-public sealed class AlqMeasuredState : AlqHandle
+internal sealed class AlqMeasuredState : AlqHandle
 {
     internal AlqMeasuredState(nint pointer)
         : base(pointer, isShared: true)
@@ -159,7 +159,7 @@ public sealed class AlqMeasuredState : AlqHandle
 ///
 /// A chance is from 0 to 1. What is set is checked when a circuit is simulated with it.
 /// </summary>
-public sealed class AlqNoiseModel : AlqHandle
+internal sealed class AlqNoiseModel : AlqHandle
 {
     internal AlqNoiseModel(nint pointer)
         : base(pointer, isShared: false)
@@ -178,7 +178,7 @@ public sealed class AlqNoiseModel : AlqHandle
 /// A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
 /// of its place among the bits.
 /// </summary>
-public sealed class AlqQuantumCircuit : AlqHandle
+internal sealed class AlqQuantumCircuit : AlqHandle
 {
     internal AlqQuantumCircuit(nint pointer)
         : base(pointer, isShared: false)
@@ -197,7 +197,7 @@ public sealed class AlqQuantumCircuit : AlqHandle
 /// Each option is set by a function of its own, so that an option added later is one more
 /// function, and a caller of the ones there are is not changed.
 /// </summary>
-public sealed class AlqSimulationOptions : AlqHandle
+internal sealed class AlqSimulationOptions : AlqHandle
 {
     internal AlqSimulationOptions(nint pointer)
         : base(pointer, isShared: false)
@@ -213,7 +213,7 @@ public sealed class AlqSimulationOptions : AlqHandle
 /// <summary>
 /// What a simulation gives: its counts, and the shots and the seed it ran with.
 /// </summary>
-public sealed class AlqSimulationResult : AlqHandle
+internal sealed class AlqSimulationResult : AlqHandle
 {
     internal AlqSimulationResult(nint pointer)
         : base(pointer, isShared: true)
@@ -232,7 +232,7 @@ public sealed class AlqSimulationResult : AlqHandle
 /// A string has a letter a qubit, `I`, `X`, `Y` or `Z`, with qubit 0 last, as the bits of a
 /// count's key are and as Qiskit writes one.
 /// </summary>
-public sealed class AlqSparsePauliOp : AlqHandle
+internal sealed class AlqSparsePauliOp : AlqHandle
 {
     internal AlqSparsePauliOp(nint pointer)
         : base(pointer, isShared: true)
@@ -248,7 +248,7 @@ public sealed class AlqSparsePauliOp : AlqHandle
 /// <summary>
 /// The state of the qubits of a circuit: an amplitude for each value they can have.
 /// </summary>
-public sealed class AlqStatevector : AlqHandle
+internal sealed class AlqStatevector : AlqHandle
 {
     internal AlqStatevector(nint pointer)
         : base(pointer, isShared: true)
@@ -264,7 +264,7 @@ public sealed class AlqStatevector : AlqHandle
 /// <summary>
 /// How a circuit is drawn as SVG. Each option is set by a function of its own.
 /// </summary>
-public sealed class AlqSvgOptions : AlqHandle
+internal sealed class AlqSvgOptions : AlqHandle
 {
     internal AlqSvgOptions(nint pointer)
         : base(pointer, isShared: false)
@@ -280,7 +280,7 @@ public sealed class AlqSvgOptions : AlqHandle
 /// <summary>
 /// A device, as the transpiler sees it.
 /// </summary>
-public sealed class AlqTarget : AlqHandle
+internal sealed class AlqTarget : AlqHandle
 {
     internal AlqTarget(nint pointer)
         : base(pointer, isShared: true)
@@ -296,7 +296,7 @@ public sealed class AlqTarget : AlqHandle
 /// <summary>
 /// How a circuit is fitted to a device. Each option is set by a function of its own.
 /// </summary>
-public sealed class AlqTranspileOptions : AlqHandle
+internal sealed class AlqTranspileOptions : AlqHandle
 {
     internal AlqTranspileOptions(nint pointer)
         : base(pointer, isShared: false)
