@@ -201,8 +201,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- The generator declares an array of structs, enums or texts that a C ABI gives as Swift has the type of C. Before, the
-  Swift layer of such an ABI, as that of alqontrol is, did not compile.
+- The Swift layer declares an array of structs or enums that a function gives with the type of C. Before, the layer of an
+  ABI with such a function, as that of alqontrol is, did not compile.
 - A wait for a cluster or an SPI rack times out in a process that is sent signals over and over, as one that is profiled
   is. Before, each signal started the timeout again, so that the wait never ended.
 - The packages for Python, C#, Java and JavaScript hold the `NOTICE` file, with the licence of the code of
