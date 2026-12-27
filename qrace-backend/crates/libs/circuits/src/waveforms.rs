@@ -32,7 +32,7 @@ pub fn get_drag_samples(qubit: &Qubit) -> Result<Vec<Complex64>, DeviceError> {
     let (Some(duration), Some(amp180)) = (qubit.duration, qubit.amp180) else {
         return Ok(Vec::new());
     };
-    let count = count_of(duration)?;
+    let count = count_samples(duration)?;
     let sigma = duration / (2.0 * DRAG_NR_SIGMA);
     let middle = duration / 2.0;
     let variance = sigma * sigma;
@@ -58,42 +58,16 @@ pub fn get_drag_samples(qubit: &Qubit) -> Result<Vec<Complex64>, DeviceError> {
     Ok(samples)
 }
 
-/// Lowers the samples by the average of the first and the last
-fn lower_by_ends(samples: &mut [f64]) {
-    let offset = (samples[0] + samples[samples.len() - 1]) / 2.0;
-    for sample in samples {
-        *sample -= offset;
-    }
-}
-
 /// The samples of the coupler's CZ pulse: a square convolved with a symmetric Hann window of
 /// half its samples
 pub fn get_soft_square_samples(coupler: &Coupler) -> Result<Vec<f64>, DeviceError> {
-    let count = count_of(coupler.duration)?;
+    let count = count_samples(coupler.duration)?;
     let samples = vec![coupler.amplitude; count];
     if count <= 1 {
         return Ok(samples);
     }
-    let width = count / 2;
-    let window: Vec<f64> = if width > 1 {
-        (0..width)
-            .map(|k| 0.5 - 0.5 * (2.0 * PI * k as f64 / (width - 1) as f64).cos())
-            .collect()
-    } else {
-        vec![1.0]
-    };
-    let total = python_sum(window.iter().copied());
-    let mut full = vec![0.0; count + width - 1];
-    for (i, sample) in samples.iter().enumerate() {
-        for (k, weight) in window.iter().enumerate() {
-            full[i + k] += sample * weight;
-        }
-    }
-    let start = (width - 1) / 2;
-    Ok(full[start..start + count]
-        .iter()
-        .map(|value| value / total)
-        .collect())
+    let window = get_hann_window(count / 2);
+    Ok(smooth(&samples, &window))
 }
 
 /// Samples as an OpenQASM array literal, each exactly as it is
@@ -144,7 +118,8 @@ pub(crate) fn python_sum(values: impl IntoIterator<Item = f64>) -> f64 {
     total
 }
 
-fn count_of(duration: f64) -> Result<usize, DeviceError> {
+/// The samples of a pulse of the duration
+fn count_samples(duration: f64) -> Result<usize, DeviceError> {
     let count = to_whole(duration / SAMPLE_TIME)?;
     if count > MAX_SAMPLES {
         return Err(DeviceError::Value(format!(
@@ -152,4 +127,40 @@ fn count_of(duration: f64) -> Result<usize, DeviceError> {
         )));
     }
     Ok(count.max(0.0) as usize)
+}
+
+/// Lowers the samples by the average of the first and the last
+fn lower_by_ends(samples: &mut [f64]) {
+    let offset = (samples[0] + samples[samples.len() - 1]) / 2.0;
+    for sample in samples {
+        *sample -= offset;
+    }
+}
+
+/// A symmetric Hann window of so many samples, one sample of 1 for a single one
+fn get_hann_window(width: usize) -> Vec<f64> {
+    if width <= 1 {
+        return vec![1.0];
+    }
+    (0..width)
+        .map(|k| 0.5 - 0.5 * (2.0 * PI * k as f64 / (width - 1) as f64).cos())
+        .collect()
+}
+
+/// The samples convolved with the window, cut to the samples' number about its middle and
+/// divided by the window's sum
+fn smooth(samples: &[f64], window: &[f64]) -> Vec<f64> {
+    let (count, width) = (samples.len(), window.len());
+    let total = python_sum(window.iter().copied());
+    let mut full = vec![0.0; count + width - 1];
+    for (i, sample) in samples.iter().enumerate() {
+        for (k, weight) in window.iter().enumerate() {
+            full[i + k] += sample * weight;
+        }
+    }
+    let start = (width - 1) / 2;
+    full[start..start + count]
+        .iter()
+        .map(|value| value / total)
+        .collect()
 }

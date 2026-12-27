@@ -10,11 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+//! The nonces of signed requests in the database
+
 use std::time::Duration;
 
 use bcc_access::nonces;
 use bcc_db::{Db, migrate};
 
+/// A migrated database in the folder
 async fn database(folder: &tempfile::TempDir) -> Db {
     let db = Db::connect(&format!("sqlite:///{}/bcc.db", folder.path().display()))
         .await

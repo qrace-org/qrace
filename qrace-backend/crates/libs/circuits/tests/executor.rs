@@ -30,6 +30,7 @@ use serde_json::{Value, json};
 
 const SHOTS: u64 = 200;
 
+/// A test chip's backend config, both qubits' phases turning the way given
 fn chip_config(seed: &str, phase_direction: Option<PhaseDirection>) -> BackendConfig {
     let mut config = config_of("backend_config.simq2.toml", &load_toml(&fixture(seed)));
     if let Some(direction) = phase_direction {
@@ -47,6 +48,7 @@ fn chip_config(seed: &str, phase_direction: Option<PhaseDirection>) -> BackendCo
 static EXECUTOR: LazyLock<Compiler> =
     LazyLock::new(|| compiler(chip_config("sim_2q.seed.toml", None)));
 
+/// The compiled experiment of a circuit of the statements, or why there is none
 fn experiment(
     compiler: &Compiler,
     body: &str,

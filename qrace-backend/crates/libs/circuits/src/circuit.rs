@@ -33,6 +33,7 @@ pub struct QasmCircuit {
 }
 
 impl QasmCircuit {
+    /// A circuit with no metadata
     pub fn new(name: impl Into<String>, qasm: impl Into<String>, num_clbits: Option<u64>) -> Self {
         Self {
             name: name.into(),
@@ -48,18 +49,10 @@ impl QasmCircuit {
 pub struct CircuitJobParams {
     pub circuits: Vec<QasmCircuit>,
     pub shots: u64,
-    #[serde(default = "default_meas_level")]
+    #[serde(default = "get_default_meas_level")]
     pub meas_level: i64,
-    #[serde(default = "default_meas_return")]
+    #[serde(default = "get_default_meas_return")]
     pub meas_return: String,
-}
-
-fn default_meas_level() -> i64 {
-    2
-}
-
-fn default_meas_return() -> String {
-    "single".to_owned()
 }
 
 /// A qubit measured into a classical bit
@@ -80,6 +73,7 @@ impl Serialize for Measurement {
 
 // `'de` is serde's: the lifetime of the input being read, which nothing here borrows
 impl<'de> Deserialize<'de> for Measurement {
+    /// From `[qubit_id, clbit]`
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let (qubit_id, clbit) = Deserialize::deserialize(deserializer)?;
         Ok(Self { qubit_id, clbit })
@@ -112,4 +106,14 @@ pub fn get_experiment_name(circuit_name: &str, index: usize) -> String {
     static KEPT: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"[^\p{L}\p{N} \-_,.()]").expect("a valid pattern"));
     format!("{}~{index}", KEPT.replace_all(circuit_name, ""))
+}
+
+/// The meas_level of a job that gives none: discriminated
+fn get_default_meas_level() -> i64 {
+    2
+}
+
+/// The meas_return of a job that gives none: every shot
+fn get_default_meas_return() -> String {
+    "single".to_owned()
 }

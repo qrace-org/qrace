@@ -31,6 +31,7 @@ pub struct Limits {
 }
 
 impl Limits {
+    /// Limits whose deadline, if any, is set as steps are allowed
     pub fn new(deadline: Option<WorkerDeadline>) -> Self {
         Self {
             deadline,
@@ -45,6 +46,7 @@ impl Limits {
         }
     }
 
+    /// Whether a step ran past its limit and would not end
     pub fn is_stuck(&self) -> bool {
         self.is_stuck
     }
@@ -70,11 +72,17 @@ impl Limits {
         match tokio::time::timeout(seconds, task).await {
             Ok(value) => Some(value),
             Err(_) => {
-                if tokio::time::timeout(STUCK_GRACE, free()).await.is_err() {
-                    self.is_stuck = true;
-                }
+                self.wait_to_be_freed(free()).await;
                 None
             }
+        }
+    }
+
+    /// Waits a while for the thread of a task past its time to be free, and marks the worker
+    /// stuck if it is not
+    async fn wait_to_be_freed(&mut self, freed: impl Future<Output = ()>) {
+        if tokio::time::timeout(STUCK_GRACE, freed).await.is_err() {
+            self.is_stuck = true;
         }
     }
 }

@@ -44,25 +44,27 @@ impl JobLog {
         let time = Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ");
         let line = format!("[{time}] ERROR: {message}\n");
         let _lock = FileLock::acquire(&self.file.with_extension("lock"))?;
-        let mut file = self.open()?;
+        let mut file = self.open_log()?;
         let size = file.metadata()?.len();
         let is_full =
             self.max_bytes > 0 && size > 0 && size + line.chars().count() as u64 >= self.max_bytes;
         if is_full && self.backup_count > 0 {
             drop(file);
             self.rotate()?;
-            file = self.open()?;
+            file = self.open_log()?;
         }
         file.write_all(line.as_bytes())
     }
 
-    fn open(&self) -> io::Result<File> {
+    /// The log file, open to be added to
+    fn open_log(&self) -> io::Result<File> {
         OpenOptions::new()
             .create(true)
             .append(true)
             .open(&self.file)
     }
 
+    /// Moves the log to its first backup, and each backup to the next
     fn rotate(&self) -> io::Result<()> {
         let backup = |number: u32| {
             let mut name = self.file.clone().into_os_string();
@@ -76,6 +78,7 @@ impl JobLog {
     }
 }
 
+/// Renames the file, if there is one
 fn rename_if_there(from: &Path, to: &Path) -> io::Result<()> {
     match fs::rename(from, to) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),

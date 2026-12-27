@@ -18,6 +18,9 @@ use num_complex::Complex64;
 
 use crate::{MeasLevel, MeasReturn};
 
+/// how many doubles numpy sums in one block, before it halves the array
+const BLOCK_DOUBLES: usize = 128;
+
 /// The IQ points an acquisition channel kept: of every shot, `(shots, 1)`, or their mean,
 /// `(1,)`
 #[derive(Debug, Clone, PartialEq)]
@@ -25,34 +28,6 @@ pub struct Acquisitions {
     pub shape: Vec<usize>,
     /// row by row
     pub values: Vec<Complex64>,
-}
-
-impl Acquisitions {
-    /// A point per shot
-    pub fn per_shot(values: Vec<Complex64>) -> Self {
-        Self {
-            shape: vec![values.len(), 1],
-            values,
-        }
-    }
-
-    /// The mean of the shots' points, summed as numpy sums them
-    pub fn averaged(values: &[Complex64]) -> Self {
-        let sum = pairwise_sum(values);
-        // numpy divides by the count as by a complex number with no imaginary part, which
-        // multiplies by its rounded reciprocal
-        let count = values.len() as f64;
-        let ratio = 0.0 / count;
-        let scale = 1.0 / (count + 0.0 * ratio);
-        let mean = Complex64::new(
-            (sum.re + sum.im * ratio) * scale,
-            (sum.im - sum.re * ratio) * scale,
-        );
-        Self {
-            shape: vec![1],
-            values: vec![mean],
-        }
-    }
 }
 
 /// Each channel's acquisitions of one experiment, by the channel's number
@@ -76,18 +51,50 @@ pub struct QuantumJob {
     pub shots: Option<i64>,
 }
 
+impl Acquisitions {
+    /// A point per shot
+    pub fn per_shot(values: Vec<Complex64>) -> Self {
+        Self {
+            shape: vec![values.len(), 1],
+            values,
+        }
+    }
+
+    /// The mean of the shots' points, summed as numpy sums them
+    pub fn averaged(values: &[Complex64]) -> Self {
+        let sum = pairwise_sum(values);
+        let mean = divide_as_numpy(sum, values.len() as f64);
+        Self {
+            shape: vec![1],
+            values: vec![mean],
+        }
+    }
+}
+
+/// The sum over the count, to the last bit as numpy divides them
+fn divide_as_numpy(sum: Complex64, count: f64) -> Complex64 {
+    // numpy divides by the count as by a complex number with no imaginary part, which
+    // multiplies by its rounded reciprocal
+    let ratio = 0.0 / count;
+    let scale = 1.0 / (count + 0.0 * ratio);
+    Complex64::new(
+        (sum.re + sum.im * ratio) * scale,
+        (sum.im - sum.re * ratio) * scale,
+    )
+}
+
 /// numpy's sum of a contiguous array of complex numbers: pairwise, eight doubles at a time,
 /// so that the same points have the same mean to the last bit
 fn pairwise_sum(values: &[Complex64]) -> Complex64 {
     // the shape of these sums decides the last bits of the result: keep it
-    const BLOCK: usize = 128;
     let doubles = 2 * values.len();
     if doubles < 8 {
+        // from minus zero, which keeps the sum of minus zeros one
         return values
             .iter()
             .fold(Complex64::new(-0.0, -0.0), |sum, value| sum + value);
     }
-    if doubles <= BLOCK {
+    if doubles <= BLOCK_DOUBLES {
         // four partial sums of the real and of the imaginary parts
         let mut partial = [Complex64::default(); 4];
         partial.copy_from_slice(&values[..4]);

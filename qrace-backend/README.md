@@ -108,7 +108,6 @@ To run a real device on Qblox clusters, see [docs/configuration.md](./docs/confi
 | [docs/design.md](./docs/design.md) | understand how the backend is built, before changing it |
 | [docs/roadmap.md](./docs/roadmap.md) | see what is planned |
 | [CONTRIBUTING.md](./CONTRIBUTING.md) | run the tests and follow the code conventions |
-| [docs/rust_for_python_readers.md](./docs/rust_for_python_readers.md) | read the Rust here if you know Python |
 | [docs/configuration.md](./docs/configuration.md) | configure a device, real or simulated |
 | [docs/deployment.md](./docs/deployment.md) | install and run the backend as a service |
 | [docs/how_circuits_run.md](./docs/how_circuits_run.md) | know what the backend does to a circuit that can change its results |

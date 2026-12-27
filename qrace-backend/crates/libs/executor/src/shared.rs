@@ -27,6 +27,7 @@ use crate::{
 /// A device's quantum executor. Its calls block, and those that compile circuits need the
 /// stack of a [`CircuitPool`](bcc_circuits::CircuitPool) thread.
 pub trait Executor: Send {
+    /// The device's backend config, with its calibration
     fn backend_config(&self) -> Arc<BackendConfig>;
 
     /// The TUID and folder of a new job's experiments
@@ -57,6 +58,7 @@ pub trait Executor: Send {
     /// Keeps a new calibration, as one that the recalibration found
     fn keep_calibration(&mut self, calibration: &DeviceCalibration) -> Result<(), ExecutorError>;
 
+    /// Adds to the calibration what pulse-level jobs need of the device
     fn add_pulse_calibration(
         &self,
         calibration: DeviceCalibration,
@@ -119,6 +121,7 @@ impl Executor for RfqontrolExecutor {
 // that it may be any executor, such as a test's stand-in
 pub type SharedExecutor = Arc<Mutex<Box<dyn Executor>>>;
 
+/// Makes the executor one that threads share
 // `'static`: the executor borrows nothing, as the threads may outlive whoever made it
 pub fn share(executor: impl Executor + 'static) -> SharedExecutor {
     Arc::new(Mutex::new(Box::new(executor)))

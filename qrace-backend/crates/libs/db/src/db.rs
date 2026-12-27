@@ -26,6 +26,8 @@ use crate::DbError;
 /// the key of the PostgreSQL advisory lock that immediate transactions take, "bcc_imme" in
 /// ASCII, the one the Python backend takes
 const IMMEDIATE_LOCK_KEY: i64 = 0x6263_635F_696D_6D65;
+/// how long a SQLite statement waits for another to finish writing
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// A device's database, with a pool of connections to it
 #[derive(Debug, Clone)]
@@ -50,25 +52,13 @@ impl Db {
     /// checkpoints rather than at every commit, and its foreign keys are not enforced, as the
     /// Python backend leaves them.
     pub async fn connect(url: &str) -> Result<Self, DbError> {
-        let unsupported = || DbError::UnsupportedUrl(url.to_owned());
-        let (scheme, rest) = url.split_once("://").ok_or_else(unsupported)?;
-        // SQLAlchemy may name a driver after the dialect, as in `sqlite+aiosqlite`
-        let dialect = match scheme.split_once('+') {
-            Some((dialect, _driver)) => dialect,
-            None => scheme,
+        let Some((scheme, rest)) = url.split_once("://") else {
+            return Err(DbError::UnsupportedUrl(url.to_owned()));
         };
-        match dialect {
-            "sqlite" => {
-                let path = rest.split('?').next().unwrap_or_default();
-                let path = path.strip_prefix('/').unwrap_or(path);
-                connect_sqlite(path).await
-            }
-            "postgresql" => {
-                let options = PgConnectOptions::from_str(&format!("postgresql://{rest}"))?;
-                let pool = PgPoolOptions::new().connect_with(options).await?;
-                Ok(Self::Postgres(pool))
-            }
-            _ => Err(unsupported()),
+        match get_dialect(scheme) {
+            "sqlite" => connect_sqlite(get_sqlite_path(rest)).await,
+            "postgresql" => connect_postgres(rest).await,
+            _ => Err(DbError::UnsupportedUrl(url.to_owned())),
         }
     }
 
@@ -77,20 +67,12 @@ impl Db {
     /// own; on PostgreSQL, one that only these transactions take, held to their end
     pub async fn begin_immediate(&self) -> Result<ImmediateTransaction, DbError> {
         match self {
-            Self::Sqlite(pool) => Ok(ImmediateTransaction::Sqlite(
-                pool.begin_with("BEGIN IMMEDIATE").await?,
-            )),
-            Self::Postgres(pool) => {
-                let mut transaction = pool.begin().await?;
-                sqlx::query("SELECT pg_advisory_xact_lock($1)")
-                    .bind(IMMEDIATE_LOCK_KEY)
-                    .execute(&mut *transaction)
-                    .await?;
-                Ok(ImmediateTransaction::Postgres(transaction))
-            }
+            Self::Sqlite(pool) => begin_sqlite(pool).await,
+            Self::Postgres(pool) => begin_postgres(pool).await,
         }
     }
 
+    /// Closes every connection of the pool
     pub async fn close(&self) {
         match self {
             Self::Sqlite(pool) => pool.close().await,
@@ -99,31 +81,8 @@ impl Db {
     }
 }
 
-async fn connect_sqlite(path: &str) -> Result<Db, DbError> {
-    let is_memory = matches!(path, "" | ":memory:");
-    let options = SqliteConnectOptions::new()
-        .foreign_keys(false)
-        .busy_timeout(Duration::from_secs(5))
-        .synchronous(SqliteSynchronous::Normal);
-    let pool = if is_memory {
-        // each connection of a database in memory would else be of its own
-        SqlitePoolOptions::new()
-            .max_connections(1)
-            .idle_timeout(None)
-            .max_lifetime(None)
-            .connect_with(options.in_memory(true))
-            .await?
-    } else {
-        let options = options
-            .filename(path)
-            .create_if_missing(true)
-            .journal_mode(SqliteJournalMode::Wal);
-        SqlitePoolOptions::new().connect_with(options).await?
-    };
-    Ok(Db::Sqlite(pool))
-}
-
 impl ImmediateTransaction {
+    /// Writes what the transaction did, and releases the lock
     pub async fn commit(self) -> Result<(), DbError> {
         match self {
             Self::Sqlite(transaction) => transaction.commit().await?,
@@ -132,6 +91,7 @@ impl ImmediateTransaction {
         Ok(())
     }
 
+    /// Undoes what the transaction did, and releases the lock
     pub async fn rollback(self) -> Result<(), DbError> {
         match self {
             Self::Sqlite(transaction) => transaction.rollback().await?,
@@ -139,4 +99,84 @@ impl ImmediateTransaction {
         }
         Ok(())
     }
+}
+
+/// The dialect of a URL's scheme, which SQLAlchemy may follow with a driver, as in
+/// `sqlite+aiosqlite`
+fn get_dialect(scheme: &str) -> &str {
+    match scheme.split_once('+') {
+        Some((dialect, _driver)) => dialect,
+        None => scheme,
+    }
+}
+
+/// The file of a SQLite URL, from what follows `://`, without its parameters
+fn get_sqlite_path(rest: &str) -> &str {
+    let path = match rest.split_once('?') {
+        Some((path, _parameters)) => path,
+        None => rest,
+    };
+    match path.strip_prefix('/') {
+        Some(path) => path,
+        None => path,
+    }
+}
+
+/// Connects to a SQLite file, or to a database in memory for an empty path or `:memory:`
+async fn connect_sqlite(path: &str) -> Result<Db, DbError> {
+    let options = SqliteConnectOptions::new()
+        .foreign_keys(false)
+        .busy_timeout(BUSY_TIMEOUT)
+        .synchronous(SqliteSynchronous::Normal);
+    let pool = if matches!(path, "" | ":memory:") {
+        connect_memory(options).await?
+    } else {
+        connect_file(options, path).await?
+    };
+    Ok(Db::Sqlite(pool))
+}
+
+/// A pool of one connection to a database in memory, which is kept open
+async fn connect_memory(options: SqliteConnectOptions) -> Result<SqlitePool, DbError> {
+    // each connection of a database in memory would else be of its own
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .idle_timeout(None)
+        .max_lifetime(None)
+        .connect_with(options.in_memory(true))
+        .await?;
+    Ok(pool)
+}
+
+/// A pool of connections to a database file, written ahead to a log
+async fn connect_file(options: SqliteConnectOptions, path: &str) -> Result<SqlitePool, DbError> {
+    let options = options
+        .filename(path)
+        .create_if_missing(true)
+        .journal_mode(SqliteJournalMode::Wal);
+    let pool = SqlitePoolOptions::new().connect_with(options).await?;
+    Ok(pool)
+}
+
+/// Connects to a PostgreSQL database, from what follows `://` of its URL
+async fn connect_postgres(rest: &str) -> Result<Db, DbError> {
+    let options = PgConnectOptions::from_str(&format!("postgresql://{rest}"))?;
+    let pool = PgPoolOptions::new().connect_with(options).await?;
+    Ok(Db::Postgres(pool))
+}
+
+/// Begins SQLite's own immediate transaction
+async fn begin_sqlite(pool: &SqlitePool) -> Result<ImmediateTransaction, DbError> {
+    let transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
+    Ok(ImmediateTransaction::Sqlite(transaction))
+}
+
+/// Begins a PostgreSQL transaction and takes the advisory lock of immediate transactions
+async fn begin_postgres(pool: &PgPool) -> Result<ImmediateTransaction, DbError> {
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(IMMEDIATE_LOCK_KEY)
+        .execute(&mut *transaction)
+        .await?;
+    Ok(ImmediateTransaction::Postgres(transaction))
 }

@@ -38,6 +38,7 @@ pub async fn claim(
     }
 }
 
+/// Deletes the nonces whose requests are now too old to be replayed
 pub async fn delete_expired(db: &Db) -> Result<(), DbError> {
     db.execute(
         "DELETE FROM mss_nonce WHERE expires_at < $1",

@@ -128,19 +128,14 @@ pub struct RfqontrolExecutor {
 impl RfqontrolExecutor {
     /// Reads the device's files and, for a simulated chip, starts its twin
     pub fn new(options: ExecutorOptions) -> Result<Self, ExecutorError> {
-        let calibrator = match options.calibrator {
-            Calibrator::RfqontrolTuner => {
-                Some(RfqontrolTunerCalibrator::new(options.calibration.clone())?)
-            }
-            Calibrator::None => None,
-        };
+        let calibrator = create_calibrator(&options)?;
         let hardware_config = load_hardware_config(&options.hardware_config_file)?;
         // `Arc`: the compiler, its threads and the callers share the one config
         let config = Arc::new(options.backend_config);
         let compiler = Compiler::new(config.clone(), hardware_config)?;
         let instruments = Instruments::from_yaml(&options.instruments_file)?;
-        let clusters = clusters_of(&instruments);
-        let rack = rack_of(&instruments);
+        let clusters = list_clusters(&instruments);
+        let rack = find_rack(&instruments);
 
         let (twin, biases) =
             start_twin(&compiler, &clusters, rack, &options.calibration.spi_config)?;
@@ -150,7 +145,7 @@ impl RfqontrolExecutor {
             calibrator,
             unsaved_results: None,
             timeouts: options.timeouts,
-            experiment_delay: experiment_delay_of(&instruments)?,
+            experiment_delay: get_experiment_delay(&instruments)?,
             addresses: BTreeMap::new(),
             spi_port: None,
             biases,
@@ -162,36 +157,7 @@ impl RfqontrolExecutor {
         Ok(executor)
     }
 
-    /// Keeps where the clusters and the SPI rack are reached: at the twin, or as the
-    /// instruments file gives them
-    fn set_addresses(
-        &mut self,
-        clusters: &[(&str, &InstrumentConfig)],
-        rack: Option<(&str, &InstrumentConfig)>,
-    ) {
-        match &self.twin {
-            Some(twin) => {
-                let (address, racks) = twin.get_addresses();
-                for (name, _) in clusters {
-                    self.addresses.insert((*name).to_owned(), address.clone());
-                }
-                if let Some((name, _)) = rack {
-                    self.spi_port = racks.get(name).cloned();
-                }
-            }
-            None => {
-                for (name, conf) in clusters {
-                    self.addresses.insert((*name).to_owned(), get_address(conf));
-                }
-                if let Some((_, conf)) = rack
-                    && !is_dummy(conf)
-                {
-                    self.spi_port = conf.port.clone();
-                }
-            }
-        }
-    }
-
+    /// The device's backend config, with its calibration
     pub fn backend_config(&self) -> &Arc<BackendConfig> {
         self.compiler.backend_config()
     }
@@ -201,6 +167,7 @@ impl RfqontrolExecutor {
         &self.compiler
     }
 
+    /// Where each experiment's folder and log go
     pub fn data_dir(&self) -> &Path {
         &self.data_dir
     }
@@ -259,42 +226,13 @@ impl RfqontrolExecutor {
         } else {
             self.timeouts.twin
         };
-        let timeout = run_timeout(experiment.duration, answer_timeout)?;
+        let timeout = get_run_timeout(experiment.duration, answer_timeout)?;
         let results = self.run_on_clusters(compiled, answer_timeout, timeout)?;
         get_dataset(
             results,
             &compiled.labels,
             native_config.meas_return == MeasReturn::Averaged,
         )
-    }
-
-    /// Runs the program on its clusters, and gets what each of its acquisitions measured
-    fn run_on_clusters(
-        &self,
-        compiled: &CompiledProgram,
-        answer_timeout: Duration,
-        timeout: Duration,
-    ) -> Result<BTreeMap<String, AcquisitionResult>, ExecutorError> {
-        let mut clusters = Vec::with_capacity(compiled.instructions.len());
-        for (name, instructions) in &compiled.instructions {
-            let address = self.addresses.get(name).ok_or_else(|| {
-                ExecutorError::Refused(format!("the instruments file lists no cluster {name}"))
-            })?;
-            clusters.push((Cluster::connect(address, answer_timeout)?, instructions));
-        }
-        // every cluster is ready before the first is started
-        for (cluster, instructions) in &mut clusters {
-            cluster.prepare(instructions)?;
-        }
-        for (cluster, instructions) in &mut clusters {
-            cluster.start(instructions)?;
-        }
-        let mut results = BTreeMap::new();
-        for (cluster, instructions) in &mut clusters {
-            cluster.wait_done(instructions, timeout)?;
-            results.extend(cluster.get_results(instructions)?);
-        }
-        Ok(results)
     }
 
     /// Adds to the calibration the frames the device's pulse-level jobs may play on and its
@@ -373,7 +311,7 @@ impl RfqontrolExecutor {
         if self.biases.is_empty() || config.calibration_config.is_none() {
             return Ok(());
         }
-        let currents = parking_currents(DeviceCalibration::from_config(config)?);
+        let currents = collect_parking_currents(DeviceCalibration::from_config(config)?);
         let mut biases = Vec::new();
         for (name, bias) in &self.biases {
             if let Some(&current) = currents.get(name)
@@ -393,34 +331,81 @@ impl RfqontrolExecutor {
         tracing::info!("parked the twin's couplers at {currents:?}");
         Ok(())
     }
-}
 
-/// Each coupler's parking current in the calibration, by its name
-fn parking_currents(calibration: DeviceCalibration) -> BTreeMap<String, f64> {
-    let mut currents = BTreeMap::new();
-    for coupler in calibration.couplers.into_iter().flatten() {
-        if let (Some(name), Some(bias)) = (coupler.full_name, coupler.cz_pulse_dc_bias) {
-            currents.insert(name, bias.value);
+    /// Keeps where the clusters and the SPI rack are reached: at the twin, or as the
+    /// instruments file gives them
+    fn set_addresses(
+        &mut self,
+        clusters: &[(&str, &InstrumentConfig)],
+        rack: Option<(&str, &InstrumentConfig)>,
+    ) {
+        match &self.twin {
+            Some(twin) => {
+                let (address, racks) = twin.get_addresses();
+                for (name, _) in clusters {
+                    self.addresses.insert((*name).to_owned(), address.clone());
+                }
+                if let Some((name, _)) = rack {
+                    self.spi_port = racks.get(name).cloned();
+                }
+            }
+            None => {
+                for (name, conf) in clusters {
+                    self.addresses.insert((*name).to_owned(), get_address(conf));
+                }
+                if let Some((_, conf)) = rack
+                    && !is_dummy(conf)
+                {
+                    self.spi_port = conf.port.clone();
+                }
+            }
         }
     }
-    currents
+
+    /// Runs the program on its clusters, and gets what each of its acquisitions measured
+    fn run_on_clusters(
+        &self,
+        compiled: &CompiledProgram,
+        answer_timeout: Duration,
+        timeout: Duration,
+    ) -> Result<BTreeMap<String, AcquisitionResult>, ExecutorError> {
+        let mut clusters = Vec::with_capacity(compiled.instructions.len());
+        for (name, instructions) in &compiled.instructions {
+            let address = self.addresses.get(name).ok_or_else(|| {
+                ExecutorError::Refused(format!("the instruments file lists no cluster {name}"))
+            })?;
+            clusters.push((Cluster::connect(address, answer_timeout)?, instructions));
+        }
+        // every cluster is ready before the first is started
+        for (cluster, instructions) in &mut clusters {
+            cluster.prepare(instructions)?;
+        }
+        for (cluster, instructions) in &mut clusters {
+            cluster.start(instructions)?;
+        }
+        let mut results = BTreeMap::new();
+        for (cluster, instructions) in &mut clusters {
+            cluster.wait_done(instructions, timeout)?;
+            results.extend(cluster.get_results(instructions)?);
+        }
+        Ok(results)
+    }
 }
 
-/// Sets the currents of the SPI rack's DACs
-fn set_currents(address: &str, biases: &[(&BiasLine, f64)]) -> Result<(), ExecutorError> {
-    let mut rack = SpiRack::connect(address, RACK_TIMEOUT)?;
-    let modules: BTreeSet<u8> = biases.iter().map(|(bias, _)| bias.module).collect();
-    for module in modules {
-        rack.add_spi_module(module, SpiModuleType::S4g)?;
-    }
-    for &(bias, current) in biases {
-        rack.set_current(bias.module, bias.dac, current)?;
-    }
-    Ok(())
+/// The calibrator the device is recalibrated with, if any
+fn create_calibrator(
+    options: &ExecutorOptions,
+) -> Result<Option<RfqontrolTunerCalibrator>, ExecutorError> {
+    Ok(match options.calibrator {
+        Calibrator::RfqontrolTuner => {
+            Some(RfqontrolTunerCalibrator::new(options.calibration.clone())?)
+        }
+        Calibrator::None => None,
+    })
 }
 
 /// The instruments file's clusters, with their names
-fn clusters_of(instruments: &Instruments) -> Vec<(&str, &InstrumentConfig)> {
+fn list_clusters(instruments: &Instruments) -> Vec<(&str, &InstrumentConfig)> {
     let mut clusters = Vec::new();
     for (name, conf) in &instruments.0 {
         if conf.instrument_type == CLUSTER_INSTRUMENT_TYPE {
@@ -431,44 +416,13 @@ fn clusters_of(instruments: &Instruments) -> Vec<(&str, &InstrumentConfig)> {
 }
 
 /// The instruments file's SPI rack, if it lists one
-fn rack_of(instruments: &Instruments) -> Option<(&str, &InstrumentConfig)> {
+fn find_rack(instruments: &Instruments) -> Option<(&str, &InstrumentConfig)> {
     for (name, conf) in &instruments.0 {
         if conf.instrument_type == SPI_RACK_INSTRUMENT_TYPE {
             return Some((name.as_str(), conf));
         }
     }
     None
-}
-
-/// How long to wait before each experiment
-fn experiment_delay_of(instruments: &Instruments) -> Result<Duration, ExecutorError> {
-    Duration::try_from_secs_f64(instruments.experiment_delay().max(0.0))
-        .map_err(|error| ExecutorError::Refused(format!("experiment_delay: {error}")))
-}
-
-/// How long a program that plays for the duration may take, the answer included
-fn run_timeout(seconds: f64, answer_timeout: Duration) -> Result<Duration, ExecutorError> {
-    if let Ok(duration) = Duration::try_from_secs_f64(seconds.max(0.0))
-        && let Some(timeout) = duration.checked_add(answer_timeout)
-    {
-        return Ok(timeout);
-    }
-    let message = format!("{seconds} s is no time to wait");
-    Err(Error::new(ErrorKind::InvalidInput, message).into())
-}
-
-fn is_dummy(conf: &InstrumentConfig) -> bool {
-    conf.is_dummy.unwrap_or(false)
-}
-
-/// A real cluster's address
-fn get_address(conf: &InstrumentConfig) -> String {
-    let address = conf.ip_address.as_deref().unwrap_or("None");
-    if address.contains(':') {
-        address.to_owned()
-    } else {
-        format!("{address}:{SCPI_PORT}")
-    }
 }
 
 /// Starts the twin of the simulated chip of the backend config's simulator section, behind
@@ -552,6 +506,62 @@ fn refuse_real_instruments(
         "a simulated chip plays behind dummy instruments, but {} is not one",
         real.join(", ")
     )))
+}
+
+/// Whether the instruments file calls the instrument a dummy
+fn is_dummy(conf: &InstrumentConfig) -> bool {
+    conf.is_dummy.unwrap_or(false)
+}
+
+/// How long to wait before each experiment
+fn get_experiment_delay(instruments: &Instruments) -> Result<Duration, ExecutorError> {
+    Duration::try_from_secs_f64(instruments.experiment_delay().max(0.0))
+        .map_err(|error| ExecutorError::Refused(format!("experiment_delay: {error}")))
+}
+
+/// Each coupler's parking current in the calibration, by its name
+fn collect_parking_currents(calibration: DeviceCalibration) -> BTreeMap<String, f64> {
+    let mut currents = BTreeMap::new();
+    for coupler in calibration.couplers.into_iter().flatten() {
+        if let (Some(name), Some(bias)) = (coupler.full_name, coupler.cz_pulse_dc_bias) {
+            currents.insert(name, bias.value);
+        }
+    }
+    currents
+}
+
+/// Sets the currents of the SPI rack's DACs
+fn set_currents(address: &str, biases: &[(&BiasLine, f64)]) -> Result<(), ExecutorError> {
+    let mut rack = SpiRack::connect(address, RACK_TIMEOUT)?;
+    let modules: BTreeSet<u8> = biases.iter().map(|(bias, _)| bias.module).collect();
+    for module in modules {
+        rack.add_spi_module(module, SpiModuleType::S4g)?;
+    }
+    for &(bias, current) in biases {
+        rack.set_current(bias.module, bias.dac, current)?;
+    }
+    Ok(())
+}
+
+/// A real cluster's address
+fn get_address(conf: &InstrumentConfig) -> String {
+    let address = conf.ip_address.as_deref().unwrap_or("None");
+    if address.contains(':') {
+        address.to_owned()
+    } else {
+        format!("{address}:{SCPI_PORT}")
+    }
+}
+
+/// How long a program that plays for the duration may take, the answer included
+fn get_run_timeout(seconds: f64, answer_timeout: Duration) -> Result<Duration, ExecutorError> {
+    if let Ok(duration) = Duration::try_from_secs_f64(seconds.max(0.0))
+        && let Some(timeout) = duration.checked_add(answer_timeout)
+    {
+        return Ok(timeout);
+    }
+    let message = format!("{seconds} s is no time to wait");
+    Err(Error::new(ErrorKind::InvalidInput, message).into())
 }
 
 /// The dataset of a run's results, per acquisition channel its IQ point of each shot, or

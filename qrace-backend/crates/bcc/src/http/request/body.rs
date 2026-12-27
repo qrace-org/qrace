@@ -19,15 +19,8 @@ use indexmap::IndexMap;
 use crate::http::reply::{ApiError, bad_request};
 use crate::http::request::Request;
 
+/// Where pydantic says an error of the body is
 const BODY: &str = "body";
-
-fn is_json(content_type: &str) -> bool {
-    let media = content_type.split(';').next().unwrap_or_default().trim();
-    let media = media.to_ascii_lowercase();
-    media.split_once('/').is_some_and(|(kind, subtype)| {
-        kind == "application" && (subtype == "json" || subtype.ends_with("+json"))
-    })
-}
 
 /// The value of the body: none if there is none, its text if it does not call itself JSON
 ///
@@ -38,7 +31,7 @@ pub(crate) fn read(request: &Request) -> Result<Option<Json>, ApiError> {
         return Ok(None);
     }
     let content_type = request.header("content-type").unwrap_or_default();
-    if !is_json(&content_type) {
+    if !is_json_type(&content_type) {
         return Ok(Some(Json::Str(String::from_utf8_lossy(body).into_owned())));
     }
     let unreadable = || bad_request("There was an error parsing the body");
@@ -47,22 +40,7 @@ pub(crate) fn read(request: &Request) -> Result<Option<Json>, ApiError> {
     match json::parse(body, Dialect::Python) {
         Ok(value) => Ok(Some(value)),
         Err(error) if error.is_too_deep() => Err(unreadable()),
-        Err(error) => {
-            // Python counts characters
-            let position = text
-                .char_indices()
-                .take_while(|(at, _)| *at < error.position)
-                .count();
-            let detail = Detail {
-                kind: "json_invalid",
-                loc: vec![Json::Str(BODY.to_owned()), Json::Int(position.to_string())],
-                message: "JSON decode error".to_owned(),
-                input: Json::Object(IndexMap::new()),
-                context: None,
-            }
-            .with_context("error", Json::Str(error.message.to_owned()));
-            Err(ApiError::Validation(vec![detail]))
-        }
+        Err(error) => Err(get_decode_error(text, &error)),
     }
 }
 
@@ -73,6 +51,7 @@ pub(crate) struct Fields {
 }
 
 impl Fields {
+    /// The fields of the body, refused if it is no object
     pub fn of(value: Option<Json>) -> Result<Self, ApiError> {
         let detail = match value {
             Some(Json::Object(object)) => {
@@ -92,6 +71,7 @@ impl Fields {
         Err(ApiError::Validation(vec![detail]))
     }
 
+    /// The field, read; the body must have it
     pub fn required<T>(&mut self, name: &str, read: impl FnOnce(&Json) -> Coerced<T>) -> Option<T> {
         if !self.object.contains_key(name) {
             let input = Json::Object(self.object.clone());
@@ -113,21 +93,19 @@ impl Fields {
         }
     }
 
+    /// The field as sent, or null
     pub fn value(&self, name: &str) -> Json {
         self.object.get(name).cloned().unwrap_or(Json::Null)
     }
 
+    /// A required field that is a string
     pub fn text(&mut self, name: &str) -> Option<String> {
         self.required(name, to_str)
     }
 
-    /// The values read, unless a field was refused
+    /// Refuses the body if a field of it was refused
     pub fn finish(self) -> Result<(), ApiError> {
-        if self.errors.is_empty() {
-            Ok(())
-        } else {
-            Err(ApiError::Validation(self.errors))
-        }
+        refuse_errors(self.errors)
     }
 }
 
@@ -138,6 +116,7 @@ pub(crate) struct Query<'r> {
 }
 
 impl<'r> Query<'r> {
+    /// The query of the request, none of it read yet
     pub fn of(request: &'r Request) -> Self {
         Self {
             request,
@@ -145,6 +124,7 @@ impl<'r> Query<'r> {
         }
     }
 
+    /// The parameter, read, if the query has it
     pub fn read<T>(&mut self, name: &str, read: impl FnOnce(&Json) -> Coerced<T>) -> Option<T> {
         let value = Json::Str(self.request.query_value(name)?);
         match read(&value) {
@@ -156,11 +136,44 @@ impl<'r> Query<'r> {
         }
     }
 
+    /// Refuses the query if a parameter of it was refused
     pub fn finish(self) -> Result<(), ApiError> {
-        if self.errors.is_empty() {
-            Ok(())
-        } else {
-            Err(ApiError::Validation(self.errors))
-        }
+        refuse_errors(self.errors)
+    }
+}
+
+/// Whether a content type calls the body JSON
+fn is_json_type(content_type: &str) -> bool {
+    let media = content_type.split(';').next().unwrap_or_default().trim();
+    let media = media.to_ascii_lowercase();
+    media.split_once('/').is_some_and(|(kind, subtype)| {
+        kind == "application" && (subtype == "json" || subtype.ends_with("+json"))
+    })
+}
+
+/// FastAPI's error of a body that is not the JSON it calls itself
+fn get_decode_error(text: &str, error: &json::JsonError) -> ApiError {
+    // Python counts characters
+    let position = text
+        .char_indices()
+        .take_while(|(at, _)| *at < error.position)
+        .count();
+    let detail = Detail {
+        kind: "json_invalid",
+        loc: vec![Json::Str(BODY.to_owned()), Json::Int(position.to_string())],
+        message: "JSON decode error".to_owned(),
+        input: Json::Object(IndexMap::new()),
+        context: None,
+    }
+    .with_context("error", Json::Str(error.message.to_owned()));
+    ApiError::Validation(vec![detail])
+}
+
+/// Refuses a request of which anything was refused
+fn refuse_errors(errors: Vec<Detail>) -> Result<(), ApiError> {
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(ApiError::Validation(errors))
     }
 }

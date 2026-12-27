@@ -27,10 +27,12 @@ pub fn reference(name: &str) -> String {
     std::fs::read_to_string(&file).expect("the recorded reference")
 }
 
+/// The URL of the SQLite database `name` in `folder`
 pub fn url(folder: &Path, name: &str) -> String {
     format!("sqlite:///{}", folder.join(name).display())
 }
 
+/// Connects to a SQLite database, and gives its pool too, to query it directly
 pub async fn connect(url: &str) -> (Db, SqlitePool) {
     let db = Db::connect(url).await.expect("a database");
     let Db::Sqlite(pool) = db.clone() else {

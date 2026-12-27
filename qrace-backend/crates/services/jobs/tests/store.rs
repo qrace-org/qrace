@@ -34,6 +34,7 @@ async fn store(folder: &std::path::Path) -> (JobsStore, sqlx::SqlitePool) {
     (JobsStore::new(db, DEVICE), pool)
 }
 
+/// A job of the device, waiting to be registered
 fn job() -> Job {
     Job {
         job_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7".to_owned(),

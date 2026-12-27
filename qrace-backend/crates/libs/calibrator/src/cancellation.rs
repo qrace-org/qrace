@@ -24,6 +24,7 @@ pub struct Cancellation {
     state: Arc<Mutex<CancellationState>>,
 }
 
+/// What the clones of a [`Cancellation`] share
 #[derive(Debug, Default)]
 struct CancellationState {
     is_requested: bool,
@@ -45,6 +46,7 @@ impl Cancellation {
         }
     }
 
+    /// Whether a stop has been asked for
     pub fn is_requested(&self) -> bool {
         self.lock().is_requested
     }
@@ -54,6 +56,7 @@ impl Cancellation {
         self.lock().stopper = Some(stopper);
     }
 
+    /// The shared state, for one to look at
     // a lock that a panicking thread held is taken all the same
     fn lock(&self) -> MutexGuard<'_, CancellationState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)

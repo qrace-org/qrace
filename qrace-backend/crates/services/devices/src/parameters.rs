@@ -27,6 +27,7 @@ pub struct DeviceParameters {
     pub calibration_info: String,
 }
 
+/// What the device of the name has published, if it has published
 pub async fn get(db: &Db, backend_name: &str) -> Result<Option<DeviceParameters>, DbError> {
     let rows = db
         .fetch(
@@ -44,6 +45,7 @@ pub async fn get(db: &Db, backend_name: &str) -> Result<Option<DeviceParameters>
     }))
 }
 
+/// Keeps what the device publishes, over what it published before
 pub async fn save(
     db: &Db,
     backend_name: &str,
@@ -65,9 +67,7 @@ pub async fn save(
 
 /// The calibration the device was last published with
 pub async fn calibration(db: &Db, backend_name: &str) -> Result<DeviceCalibration, DevicesError> {
-    let parameters = get(db, backend_name)
-        .await?
-        .ok_or_else(|| DevicesError::NotFound(backend_name.to_owned()))?;
+    let parameters = get_published(db, backend_name).await?;
     Ok(serde_json::from_str(&parameters.calibration_info)?)
 }
 
@@ -101,12 +101,17 @@ pub async fn publish_calibration(
     backend_name: &str,
     calibration: DeviceCalibration,
 ) -> Result<(), DevicesError> {
-    let mut parameters = get(db, backend_name)
-        .await?
-        .ok_or_else(|| DevicesError::NotFound(backend_name.to_owned()))?;
+    let mut parameters = get_published(db, backend_name).await?;
     parameters.calibration_info = to_model_json(&calibration)?;
     save(db, backend_name, &parameters).await?;
     let event = DeviceEvent::new(EventData::Recalibrated(Box::new(calibration)));
     send_mss_event(db, mss, &event).await?;
     Ok(())
+}
+
+/// What the device has published, which it must have
+async fn get_published(db: &Db, backend_name: &str) -> Result<DeviceParameters, DevicesError> {
+    get(db, backend_name)
+        .await?
+        .ok_or_else(|| DevicesError::NotFound(backend_name.to_owned()))
 }

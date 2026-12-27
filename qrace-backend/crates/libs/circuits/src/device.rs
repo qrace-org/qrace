@@ -124,57 +124,9 @@ pub fn get_device(config: &BackendConfig) -> Result<Device, DeviceError> {
         return Ok(Device::default());
     }
     let calibration = DeviceCalibration::from_config(config)?;
-    let mut resonators = IndexMap::new();
-    for resonator in calibration.resonators.iter().flatten() {
-        resonators.insert(resonator.id, resonator);
-    }
-    let mut qubits = IndexMap::new();
-    for qubit in &calibration.qubits {
-        let Some(id) = qubit.id else {
-            continue;
-        };
-        let resonator = resonators.get(&qubit.id).copied();
-        qubits.insert(id, get_qubit(id, qubit, resonator)?);
-    }
-    let mut couplers = IndexMap::new();
-    for coupler in calibration.couplers.iter().flatten() {
-        if let Some(settings) = get_coupler(coupler)?
-            && qubits.contains_key(&settings.parent)
-            && qubits.contains_key(&settings.child)
-        {
-            couplers.insert((settings.parent, settings.child), settings);
-        }
-    }
+    let qubits = read_qubits(&calibration)?;
+    let couplers = read_couplers(&calibration, &qubits)?;
     Ok(Device { qubits, couplers })
-}
-
-/// The pulses of a qubit's calibration and its resonator's
-fn get_qubit(
-    id: i64,
-    calibration: &QubitCalibration,
-    resonator: Option<&ResonatorCalibration>,
-) -> Result<Qubit, DeviceError> {
-    let duration = on_grid(calibration.pi_pulse_duration.as_ref())?;
-    let beta = match (number(calibration.pi_pulse_motzoi.as_ref()), duration) {
-        (Some(motzoi), Some(duration)) => motzoi * duration / (2.0 * DRAG_NR_SIGMA),
-        _ => 0.0,
-    };
-    let mut qubit = Qubit {
-        name: get_element_name(id),
-        frequency: number(calibration.frequency.as_ref()),
-        amp180: number(calibration.pi_pulse_amplitude.as_ref()),
-        duration,
-        beta,
-        ..Qubit::default()
-    };
-    if let Some(resonator) = resonator {
-        qubit.readout_frequency = number(resonator.frequency.as_ref());
-        qubit.readout_amplitude = number(resonator.pulse_amplitude.as_ref());
-        qubit.readout_duration = on_grid(resonator.pulse_duration.as_ref())?;
-        qubit.acq_delay = on_grid(resonator.acq_delay.as_ref())?.unwrap_or(0.0);
-        qubit.integration_time = on_grid(resonator.acq_integration_time.as_ref())?;
-    }
-    Ok(qubit)
 }
 
 /// The calibrated frequency of each frame a job may play on; a frame of no calibrated
@@ -197,33 +149,6 @@ pub fn get_default_phase_direction(
         PhaseDirection::Ahead
     } else {
         PhaseDirection::Behind
-    }
-}
-
-/// Whether the LO of the transmon's drive is below its frequency; none if not known
-fn is_lo_below(
-    name: &str,
-    frequency: Option<f64>,
-    hardware_config: Option<&Value>,
-) -> Option<bool> {
-    let frequency = frequency?;
-    if frequency.is_nan() {
-        return None;
-    }
-    let modulation = hardware_config?
-        .get("hardware_options")?
-        .get("modulation_frequencies")?
-        .get(format!("{name}:mw-{name}.01"))?;
-    if modulation.is_null() {
-        return None;
-    }
-    match modulation.get("lo_freq") {
-        Some(lo) if !lo.is_null() => Some(lo.as_f64()? < frequency),
-        // without an LO, the intermediate frequency says which side it is on
-        _ => {
-            let intermediate = modulation.get("interm_freq").and_then(Value::as_f64);
-            Some(intermediate.unwrap_or(0.0) > 0.0)
-        }
     }
 }
 
@@ -253,14 +178,14 @@ pub fn get_ahead_qubits(
     ahead
 }
 
-/// The number of a qubit's name, as q06
-pub(crate) fn parse_qubit_name(name: &str) -> Option<i64> {
-    name.trim_start_matches('q').trim().parse().ok()
-}
-
 /// The duration on the sequencers' grid
 pub fn to_timegrid(duration: f64) -> Result<f64, DeviceError> {
     Ok(to_whole(duration / TIMEGRID)? * TIMEGRID)
+}
+
+/// The number of a qubit's name, as q06
+pub(crate) fn parse_qubit_name(name: &str) -> Option<i64> {
+    name.trim_start_matches('q').trim().parse().ok()
 }
 
 /// The nearest whole number, halves to the even one, as Python's `round`
@@ -278,73 +203,175 @@ pub(crate) fn to_whole(value: f64) -> Result<f64, DeviceError> {
     Ok(value.round_ties_even())
 }
 
+/// The calibrated value, as a number
+pub(crate) fn get_value(value: Option<&CalibrationValue<f64>>) -> Option<f64> {
+    value.map(|value| value.value)
+}
+
+/// The pulses of each qubit of the calibration that has an id
+fn read_qubits(calibration: &DeviceCalibration) -> Result<IndexMap<i64, Qubit>, DeviceError> {
+    let mut resonators = IndexMap::new();
+    for resonator in calibration.resonators.iter().flatten() {
+        resonators.insert(resonator.id, resonator);
+    }
+    let mut qubits = IndexMap::new();
+    for qubit in &calibration.qubits {
+        let Some(id) = qubit.id else {
+            continue;
+        };
+        let resonator = resonators.get(&qubit.id).copied();
+        qubits.insert(id, read_qubit(id, qubit, resonator)?);
+    }
+    Ok(qubits)
+}
+
+/// The pulses of a qubit's calibration and its resonator's
+fn read_qubit(
+    id: i64,
+    calibration: &QubitCalibration,
+    resonator: Option<&ResonatorCalibration>,
+) -> Result<Qubit, DeviceError> {
+    let duration = read_grid_duration(calibration.pi_pulse_duration.as_ref())?;
+    let beta = match (get_value(calibration.pi_pulse_motzoi.as_ref()), duration) {
+        (Some(motzoi), Some(duration)) => motzoi * duration / (2.0 * DRAG_NR_SIGMA),
+        _ => 0.0,
+    };
+    let mut qubit = Qubit {
+        name: get_element_name(id),
+        frequency: get_value(calibration.frequency.as_ref()),
+        amp180: get_value(calibration.pi_pulse_amplitude.as_ref()),
+        duration,
+        beta,
+        ..Qubit::default()
+    };
+    if let Some(resonator) = resonator {
+        qubit.readout_frequency = get_value(resonator.frequency.as_ref());
+        qubit.readout_amplitude = get_value(resonator.pulse_amplitude.as_ref());
+        qubit.readout_duration = read_grid_duration(resonator.pulse_duration.as_ref())?;
+        qubit.acq_delay = read_grid_duration(resonator.acq_delay.as_ref())?.unwrap_or(0.0);
+        qubit.integration_time = read_grid_duration(resonator.acq_integration_time.as_ref())?;
+    }
+    Ok(qubit)
+}
+
+/// A calibrated duration on the sequencers' grid
+fn read_grid_duration(value: Option<&CalibrationValue<f64>>) -> Result<Option<f64>, DeviceError> {
+    match get_value(value) {
+        Some(duration) => Ok(Some(to_timegrid(duration)?)),
+        None => Ok(None),
+    }
+}
+
+/// The calibrated couplers between two of the qubits
+fn read_couplers(
+    calibration: &DeviceCalibration,
+    qubits: &IndexMap<i64, Qubit>,
+) -> Result<IndexMap<(i64, i64), Coupler>, DeviceError> {
+    let mut couplers = IndexMap::new();
+    for coupler in calibration.couplers.iter().flatten() {
+        if let Some(settings) = read_coupler(coupler)?
+            && qubits.contains_key(&settings.parent)
+            && qubits.contains_key(&settings.child)
+        {
+            couplers.insert((settings.parent, settings.child), settings);
+        }
+    }
+    Ok(couplers)
+}
+
 /// A coupler's CZ; none if it is not calibrated
-fn get_coupler(coupler: &CouplerCalibration) -> Result<Option<Coupler>, DeviceError> {
+fn read_coupler(coupler: &CouplerCalibration) -> Result<Option<Coupler>, DeviceError> {
     let (Some(full_name), Some(frequency)) = (
         coupler.full_name.as_deref().filter(|name| !name.is_empty()),
         coupler.frequency.as_ref(),
     ) else {
         return Ok(None);
     };
-    let invalid = |name: &str| {
-        DeviceError::Value(format!("invalid literal for int() with base 10: '{name}'"))
-    };
+    let (parent, child) = parse_coupler_name(full_name)?;
+    let (parent_phase, child_phase) = read_phases(coupler, parent)?;
+    let duration = get_value(coupler.cz_pulse_duration_rise.as_ref()).unwrap_or(0.0)
+        + get_value(coupler.cz_pulse_duration_constant.as_ref()).unwrap_or(0.0);
+    let wait = get_value(coupler.cz_pulse_duration_before.as_ref()).unwrap_or(0.0);
+    Ok(Some(Coupler {
+        name: format!("{}_{}", get_element_name(parent), get_element_name(child)),
+        parent,
+        child,
+        frequency: frequency.value,
+        amplitude: get_value(coupler.cz_pulse_amplitude.as_ref()).unwrap_or(0.0),
+        duration: to_timegrid(duration)?,
+        wait: to_timegrid(wait)?,
+        parent_phase,
+        child_phase,
+    }))
+}
+
+/// The numbers of a coupler's parent and child, from its name, as q06_q07
+fn parse_coupler_name(full_name: &str) -> Result<(i64, i64), DeviceError> {
     let names: Vec<&str> = full_name.split('_').collect();
     let [parent, child] = names[..] else {
         return Err(DeviceError::Value(format!(
             "{full_name} does not name two qubits"
         )));
     };
-    let parent = parse_qubit_name(parent).ok_or_else(|| invalid(parent))?;
-    let child = parse_qubit_name(child).ok_or_else(|| invalid(child))?;
-    let control_phase = phase(coupler.control_rz_lambda.as_ref())?;
-    let target_phase = phase(coupler.target_rz_lambda.as_ref())?;
+    Ok((require_qubit_number(parent)?, require_qubit_number(child)?))
+}
+
+/// The number of a qubit's name, which must have one
+fn require_qubit_number(name: &str) -> Result<i64, DeviceError> {
+    parse_qubit_name(name).ok_or_else(|| {
+        DeviceError::Value(format!("invalid literal for int() with base 10: '{name}'"))
+    })
+}
+
+/// The phase corrections of the parent and the child, the calibration's being by control and
+/// target
+fn read_phases(coupler: &CouplerCalibration, parent: i64) -> Result<(f64, f64), DeviceError> {
+    let control_phase = read_phase(coupler.control_rz_lambda.as_ref())?;
+    let target_phase = read_phase(coupler.target_rz_lambda.as_ref())?;
     let control = coupler.control_qubit.as_deref().unwrap_or("None");
-    let control = parse_qubit_name(control).ok_or_else(|| invalid(control))?;
-    let (parent_phase, child_phase) = if control == parent {
-        (control_phase, target_phase)
+    if require_qubit_number(control)? == parent {
+        Ok((control_phase, target_phase))
     } else {
-        (target_phase, control_phase)
-    };
-    let duration = number(coupler.cz_pulse_duration_rise.as_ref()).unwrap_or(0.0)
-        + number(coupler.cz_pulse_duration_constant.as_ref()).unwrap_or(0.0);
-    Ok(Some(Coupler {
-        name: format!("{}_{}", get_element_name(parent), get_element_name(child)),
-        parent,
-        child,
-        frequency: frequency.value,
-        amplitude: number(coupler.cz_pulse_amplitude.as_ref()).unwrap_or(0.0),
-        duration: to_timegrid(duration)?,
-        wait: to_timegrid(number(coupler.cz_pulse_duration_before.as_ref()).unwrap_or(0.0))?,
-        parent_phase: finite(parent_phase),
-        child_phase: finite(child_phase),
-    }))
+        Ok((target_phase, control_phase))
+    }
 }
 
 /// A rotation correction, none or NaN being no correction
-fn phase(value: Option<&CalibrationValue<Scalar>>) -> Result<f64, DeviceError> {
-    Ok(match value.map(|value| &value.value) {
+fn read_phase(value: Option<&CalibrationValue<Scalar>>) -> Result<f64, DeviceError> {
+    let phase = match value.map(|value| &value.value) {
         None => 0.0,
         Some(Scalar::Int(number)) => *number as f64,
         Some(Scalar::Float(number)) => *number,
         Some(Scalar::Str(text)) => text.trim().parse().map_err(|_| {
             DeviceError::Value(format!("could not convert string to float: '{text}'"))
         })?,
-    })
+    };
+    Ok(if phase.is_nan() { 0.0 } else { phase })
 }
 
-fn finite(phase: f64) -> f64 {
-    if phase.is_nan() { 0.0 } else { phase }
-}
-
-/// The calibrated value, as a number
-pub(crate) fn number(value: Option<&CalibrationValue<f64>>) -> Option<f64> {
-    value.map(|value| value.value)
-}
-
-fn on_grid(value: Option<&CalibrationValue<f64>>) -> Result<Option<f64>, DeviceError> {
-    match number(value) {
-        Some(duration) => Ok(Some(to_timegrid(duration)?)),
-        None => Ok(None),
+/// Whether the LO of the transmon's drive is below its frequency; none if not known
+fn is_lo_below(
+    name: &str,
+    frequency: Option<f64>,
+    hardware_config: Option<&Value>,
+) -> Option<bool> {
+    let frequency = frequency?;
+    if frequency.is_nan() {
+        return None;
+    }
+    let modulation = hardware_config?
+        .get("hardware_options")?
+        .get("modulation_frequencies")?
+        .get(format!("{name}:mw-{name}.01"))?;
+    if modulation.is_null() {
+        return None;
+    }
+    match modulation.get("lo_freq") {
+        Some(lo) if !lo.is_null() => Some(lo.as_f64()? < frequency),
+        // without an LO, the intermediate frequency says which side it is on
+        _ => {
+            let intermediate = modulation.get("interm_freq").and_then(Value::as_f64);
+            Some(intermediate.unwrap_or(0.0) > 0.0)
+        }
     }
 }

@@ -15,9 +15,7 @@
 
 use std::collections::BTreeSet;
 
-use bcc_config::device_parameters::{
-    BackendConfig, DeviceCalibration, FrameKind, GateDefcal, PulseFrame,
-};
+use bcc_config::device_parameters::{BackendConfig, DeviceCalibration, GateDefcal, PulseFrame};
 use indexmap::IndexMap;
 use rfqontrol::schedule::Complex64;
 use serde_json::Value;
@@ -26,7 +24,7 @@ use crate::device::{
     Coupler, Device, DeviceError, Qubit, get_ahead_qubits, get_device, get_element_name,
     get_frame_frequencies, to_whole,
 };
-use crate::frame::Frame;
+use crate::frame::{Frame, get_kind_name};
 use crate::waveforms::{
     SAMPLE_TIME, format_number, format_samples, get_drag_samples, get_soft_square_samples,
 };
@@ -63,13 +61,13 @@ pub fn get_pulse_calibration(
     let qubit_numbers = config.device_config.qubit_numbers();
     let device = get_device(config)?;
     let ahead = get_ahead_qubits(&device, config, hardware_config);
-    let frames = frames(&frequencies, &qubit_numbers)?;
-    let defcals = defcals(&device, &frequencies, &qubit_numbers, &ahead)?;
+    let frames = get_pulse_frames(&frequencies, &qubit_numbers)?;
+    let defcals = get_gate_defcals(&device, &frequencies, &qubit_numbers, &ahead)?;
     Ok((frames, defcals))
 }
 
 /// The frames of the calibrated frequencies, whose qubits are the device's
-fn frames(
+fn get_pulse_frames(
     frequencies: &IndexMap<String, f64>,
     qubit_numbers: &[i64],
 ) -> Result<Vec<PulseFrame>, DeviceError> {
@@ -82,13 +80,13 @@ fn frames(
         let Some(qubits) = frame
             .qubit_ids
             .iter()
-            .map(|id| index_of(qubit_numbers, *id))
+            .map(|id| find_index(qubit_numbers, *id))
             .collect()
         else {
             continue;
         };
         frames.push(PulseFrame {
-            name: frame_name(&frame),
+            name: format_frame_name(&frame),
             kind: frame.kind,
             qubits,
             frequency,
@@ -97,35 +95,32 @@ fn frames(
     Ok(frames)
 }
 
-fn frame_name(frame: &Frame) -> String {
-    let kind = match frame.kind {
-        FrameKind::Drive => "drive",
-        FrameKind::Readout => "readout",
-        FrameKind::Coupler => "coupler",
-    };
-    let qubits: Vec<String> = frame
-        .qubit_ids
-        .iter()
-        .map(|&id| get_element_name(id))
-        .collect();
-    format!("{}_{kind}", qubits.join("_"))
-}
-
-fn index_of(qubit_numbers: &[i64], id: i64) -> Option<i64> {
+/// The place of the qubit among the device's
+fn find_index(qubit_numbers: &[i64], id: i64) -> Option<i64> {
     qubit_numbers
         .iter()
         .position(|&number| number == id)
         .map(|index| index as i64)
 }
 
+/// The frame's name with its qubits' ids padded, as q06_drive
+fn format_frame_name(frame: &Frame) -> String {
+    let qubits: Vec<String> = frame
+        .qubit_ids
+        .iter()
+        .map(|&id| get_element_name(id))
+        .collect();
+    format!("{}_{}", qubits.join("_"), get_kind_name(frame.kind))
+}
+
 /// The defcals of each driven qubit's x, sx and rz, and each coupler's cz
-fn defcals(
+fn get_gate_defcals(
     device: &Device,
     frequencies: &IndexMap<String, f64>,
     qubit_numbers: &[i64],
     ahead: &BTreeSet<i64>,
 ) -> Result<Vec<GateDefcal>, DeviceError> {
-    let mut result = Vec::new();
+    let mut defcals = Vec::new();
     for (index, &qubit_id) in qubit_numbers.iter().enumerate() {
         let frame = format!("{}_drive", get_element_name(qubit_id));
         let Some(qubit) = device.qubits.get(&qubit_id) else {
@@ -134,29 +129,33 @@ fn defcals(
         if !qubit.is_driven() || !frequencies.contains_key(&frame) {
             continue;
         }
-        result.extend(drive_defcals(qubit, index as i64, &frame)?);
+        defcals.extend(get_drive_defcals(qubit, index as i64, &frame)?);
     }
     for coupler in device.couplers.values() {
         let (Some(parent), Some(child)) = (
-            index_of(qubit_numbers, coupler.parent),
-            index_of(qubit_numbers, coupler.child),
+            find_index(qubit_numbers, coupler.parent),
+            find_index(qubit_numbers, coupler.child),
         ) else {
             continue;
         };
         let flux = format!("{}_coupler", coupler.name);
         // it has no frame to play on, so its cz is its phase corrections alone
         let flux = frequencies.contains_key(&flux).then_some(flux);
-        let body = cz_body(coupler, flux.as_deref(), ahead)?;
-        result.push(defcal("cz", vec![parent, child], &body, ""));
-        result.push(defcal("cz", vec![child, parent], &body, ""));
+        let body = write_cz_body(coupler, flux.as_deref(), ahead)?;
+        defcals.push(get_defcal("cz", vec![parent, child], &body, ""));
+        defcals.push(get_defcal("cz", vec![child, parent], &body, ""));
     }
-    Ok(result)
+    Ok(defcals)
 }
 
 /// The defcals of a driven qubit's x, sx and rz, on its drive frame
-fn drive_defcals(qubit: &Qubit, index: i64, frame: &str) -> Result<Vec<GateDefcal>, DeviceError> {
+fn get_drive_defcals(
+    qubit: &Qubit,
+    index: i64,
+    frame: &str,
+) -> Result<Vec<GateDefcal>, DeviceError> {
     let pi_pulse = get_drag_samples(qubit)?;
-    let mut result = Vec::new();
+    let mut defcals = Vec::new();
     for (gate, scale) in [("x", 1.0), ("sx", 0.5)] {
         let scaled: Vec<Complex64> = pi_pulse
             .iter()
@@ -166,39 +165,41 @@ fn drive_defcals(qubit: &Qubit, index: i64, frame: &str) -> Result<Vec<GateDefca
             .collect();
         let samples = format_samples(&scaled);
         let body = format!("waveform {gate}_pulse = {samples};\nplay({frame}, {gate}_pulse);");
-        result.push(defcal(gate, vec![index], &body, ""));
+        defcals.push(get_defcal(gate, vec![index], &body, ""));
     }
-    result.push(defcal(
+    defcals.push(get_defcal(
         "rz",
         vec![index],
         &format!("shift_phase({frame}, theta);"),
         "angle theta",
     ));
-    Ok(result)
+    Ok(defcals)
 }
 
-/// The statements that play a coupler's flux pulse, its wait before and after
-fn flux_lines(coupler: &Coupler, flux: &str) -> Result<Vec<String>, DeviceError> {
-    let samples = to_whole(coupler.wait / SAMPLE_TIME)?;
-    let wait = (samples > 0.0).then(|| format!("delay[{}dt] {flux};", samples as i64));
-    let soft_square: Vec<Complex64> = get_soft_square_samples(coupler)?
-        .into_iter()
-        .map(|sample| Complex64::new(sample, 0.0))
-        .collect();
-    let mut lines = vec![format!(
-        "waveform square = {};",
-        format_samples(&soft_square)
-    )];
-    lines.extend(wait.clone());
-    lines.push(format!("play({flux}, square);"));
-    lines.extend(wait);
-    Ok(lines)
+/// The defcal of the gate on the physical qubits, with the body's statements
+fn get_defcal(gate: &str, qubits: Vec<i64>, body: &str, parameter: &str) -> GateDefcal {
+    let signature = if parameter.is_empty() {
+        gate.to_owned()
+    } else {
+        format!("{gate}({parameter})")
+    };
+    let operands: Vec<String> = qubits.iter().map(|qubit| format!("${qubit}")).collect();
+    let statements: String = body.lines().map(|line| format!("    {line}\n")).collect();
+    let program = format!(
+        "defcal {signature} {} {{\n{statements}}}",
+        operands.join(", ")
+    );
+    GateDefcal {
+        gate: gate.to_owned(),
+        qubits,
+        program,
+    }
 }
 
 /// The statements of a coupler's cz: its flux pulse between its waits, and then its qubits'
 /// phase corrections, negated on a carrier they move ahead; the corrections alone where its flux
 /// has no frame
-fn cz_body(
+fn write_cz_body(
     coupler: &Coupler,
     flux: Option<&str>,
     ahead: &BTreeSet<i64>,
@@ -207,7 +208,7 @@ fn cz_body(
     if let Some(flux) = flux
         && coupler.duration > 0.0
     {
-        lines = flux_lines(coupler, flux)?;
+        lines = write_flux_lines(coupler, flux)?;
     }
     let drives = [coupler.parent, coupler.child]
         .map(|qubit_id| format!("{}_drive", get_element_name(qubit_id)));
@@ -227,22 +228,20 @@ fn cz_body(
     Ok(lines.join("\n"))
 }
 
-/// The defcal of the gate on the physical qubits, with the body's statements
-fn defcal(gate: &str, qubits: Vec<i64>, body: &str, parameter: &str) -> GateDefcal {
-    let signature = if parameter.is_empty() {
-        gate.to_owned()
-    } else {
-        format!("{gate}({parameter})")
-    };
-    let operands: Vec<String> = qubits.iter().map(|qubit| format!("${qubit}")).collect();
-    let statements: String = body.lines().map(|line| format!("    {line}\n")).collect();
-    let program = format!(
-        "defcal {signature} {} {{\n{statements}}}",
-        operands.join(", ")
-    );
-    GateDefcal {
-        gate: gate.to_owned(),
-        qubits,
-        program,
-    }
+/// The statements that play a coupler's flux pulse, its wait before and after
+fn write_flux_lines(coupler: &Coupler, flux: &str) -> Result<Vec<String>, DeviceError> {
+    let samples = to_whole(coupler.wait / SAMPLE_TIME)?;
+    let wait = (samples > 0.0).then(|| format!("delay[{}dt] {flux};", samples as i64));
+    let soft_square: Vec<Complex64> = get_soft_square_samples(coupler)?
+        .into_iter()
+        .map(|sample| Complex64::new(sample, 0.0))
+        .collect();
+    let mut lines = vec![format!(
+        "waveform square = {};",
+        format_samples(&soft_square)
+    )];
+    lines.extend(wait.clone());
+    lines.push(format!("play({flux}, square);"));
+    lines.extend(wait);
+    Ok(lines)
 }

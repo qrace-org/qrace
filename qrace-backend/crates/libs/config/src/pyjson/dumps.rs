@@ -19,18 +19,21 @@ use serde_json::Error;
 
 use super::{Style, float_repr};
 
+/// Writes one value onto the text
 // `'a`: it writes into a string borrowed from its caller, as each value within does in turn
 pub(super) struct Dumps<'a> {
     pub(super) text: &'a mut String,
 }
 
 impl Dumps<'_> {
-    fn leaf<T: Serialize + ?Sized>(self, value: &T) -> Result<(), Error> {
-        self.text.push_str(&super::write(value, Style::Dumps)?);
+    /// Writes a value that holds no other
+    fn write_leaf<T: Serialize + ?Sized>(self, value: &T) -> Result<(), Error> {
+        self.text.push_str(&super::write_json(value, Style::Dumps)?);
         Ok(())
     }
 
-    fn float(self, value: f64) {
+    /// Writes a float, one that is not finite by its JavaScript name
+    fn write_float(self, value: f64) {
         if value.is_nan() {
             self.text.push_str("NaN");
         } else if value.is_infinite() {
@@ -50,6 +53,7 @@ pub(super) struct Compound<'a> {
 }
 
 impl<'a> Compound<'a> {
+    /// Starts an array or an object
     fn open(text: &'a mut String, open: &str, close: &'static str) -> Self {
         text.push_str(open);
         Self {
@@ -59,6 +63,7 @@ impl<'a> Compound<'a> {
         }
     }
 
+    /// Writes the comma before every entry but the first
     fn separate(&mut self) {
         if !self.is_first {
             self.text.push_str(", ");
@@ -66,15 +71,16 @@ impl<'a> Compound<'a> {
         self.is_first = false;
     }
 
-    fn element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
+    /// Writes an entry of an array
+    fn write_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
         self.separate();
         value.serialize(Dumps { text: self.text })
     }
 
     /// A key is written as a string, as `json.dumps` writes a number that is a key
-    fn key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), Error> {
+    fn write_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), Error> {
         self.separate();
-        let written = super::write(key, Style::Dumps)?;
+        let written = super::write_json(key, Style::Dumps)?;
         if written.starts_with('"') {
             self.text.push_str(&written);
         } else {
@@ -83,26 +89,30 @@ impl<'a> Compound<'a> {
         Ok(())
     }
 
-    fn value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
+    /// Writes the value of an object's entry, after its key
+    fn write_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
         self.text.push_str(": ");
         value.serialize(Dumps { text: self.text })
     }
 
-    fn field<T: Serialize + ?Sized>(&mut self, name: &str, value: &T) -> Result<(), Error> {
-        self.key(name)?;
-        self.value(value)
+    /// Writes an entry of an object
+    fn write_field<T: Serialize + ?Sized>(&mut self, name: &str, value: &T) -> Result<(), Error> {
+        self.write_key(name)?;
+        self.write_value(value)
     }
 
-    fn finish(self) -> Result<(), Error> {
+    /// Ends the array or the object
+    fn close_text(self) -> Result<(), Error> {
         self.text.push_str(self.close);
         Ok(())
     }
 }
 
+/// The serializer's methods for the values that hold no other
 macro_rules! leaves {
     ($($method:ident: $type:ty),*) => {$(
         fn $method(self, value: $type) -> Result<(), Error> {
-            self.leaf(&value)
+            self.write_leaf(&value)
         }
     )*};
 }
@@ -125,25 +135,25 @@ impl<'a> ser::Serializer for Dumps<'a> {
     );
 
     fn serialize_f32(self, value: f32) -> Result<(), Error> {
-        self.float(f64::from(value));
+        self.write_float(f64::from(value));
         Ok(())
     }
 
     fn serialize_f64(self, value: f64) -> Result<(), Error> {
-        self.float(value);
+        self.write_float(value);
         Ok(())
     }
 
     fn serialize_str(self, value: &str) -> Result<(), Error> {
-        self.leaf(value)
+        self.write_leaf(value)
     }
 
     fn serialize_bytes(self, value: &[u8]) -> Result<(), Error> {
-        self.leaf(value)
+        self.write_leaf(value)
     }
 
     fn serialize_none(self) -> Result<(), Error> {
-        self.leaf(&())
+        self.write_leaf(&())
     }
 
     fn serialize_some<T: Serialize + ?Sized>(self, value: &T) -> Result<(), Error> {
@@ -151,11 +161,11 @@ impl<'a> ser::Serializer for Dumps<'a> {
     }
 
     fn serialize_unit(self) -> Result<(), Error> {
-        self.leaf(&())
+        self.write_leaf(&())
     }
 
     fn serialize_unit_struct(self, _name: &'static str) -> Result<(), Error> {
-        self.leaf(&())
+        self.write_leaf(&())
     }
 
     fn serialize_unit_variant(
@@ -164,7 +174,7 @@ impl<'a> ser::Serializer for Dumps<'a> {
         _index: u32,
         variant: &'static str,
     ) -> Result<(), Error> {
-        self.leaf(variant)
+        self.write_leaf(variant)
     }
 
     fn serialize_newtype_struct<T: Serialize + ?Sized>(
@@ -183,8 +193,8 @@ impl<'a> ser::Serializer for Dumps<'a> {
         value: &T,
     ) -> Result<(), Error> {
         let mut object = Compound::open(self.text, "{", "}");
-        object.field(variant, value)?;
-        object.finish()
+        object.write_field(variant, value)?;
+        object.close_text()
     }
 
     fn serialize_seq(self, _length: Option<usize>) -> Result<Compound<'a>, Error> {
@@ -214,7 +224,7 @@ impl<'a> ser::Serializer for Dumps<'a> {
         Dumps {
             text: &mut *self.text,
         }
-        .leaf(variant)?;
+        .write_leaf(variant)?;
         self.text.push_str(": ");
         Ok(Compound::open(self.text, "[", "]}"))
     }
@@ -238,7 +248,7 @@ impl<'a> ser::Serializer for Dumps<'a> {
         Dumps {
             text: &mut *self.text,
         }
-        .leaf(variant)?;
+        .write_leaf(variant)?;
         self.text.push_str(": ");
         Ok(Compound::open(self.text, "{", "}}"))
     }
@@ -249,11 +259,11 @@ impl ser::SerializeSeq for Compound<'_> {
     type Error = Error;
 
     fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        self.element(value)
+        self.write_element(value)
     }
 
     fn end(self) -> Result<(), Error> {
-        self.finish()
+        self.close_text()
     }
 }
 
@@ -262,11 +272,11 @@ impl ser::SerializeTuple for Compound<'_> {
     type Error = Error;
 
     fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        self.element(value)
+        self.write_element(value)
     }
 
     fn end(self) -> Result<(), Error> {
-        self.finish()
+        self.close_text()
     }
 }
 
@@ -275,11 +285,11 @@ impl ser::SerializeTupleStruct for Compound<'_> {
     type Error = Error;
 
     fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        self.element(value)
+        self.write_element(value)
     }
 
     fn end(self) -> Result<(), Error> {
-        self.finish()
+        self.close_text()
     }
 }
 
@@ -288,11 +298,11 @@ impl ser::SerializeTupleVariant for Compound<'_> {
     type Error = Error;
 
     fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        self.element(value)
+        self.write_element(value)
     }
 
     fn end(self) -> Result<(), Error> {
-        self.finish()
+        self.close_text()
     }
 }
 
@@ -301,15 +311,15 @@ impl ser::SerializeMap for Compound<'_> {
     type Error = Error;
 
     fn serialize_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), Error> {
-        self.key(key)
+        self.write_key(key)
     }
 
     fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Error> {
-        self.value(value)
+        self.write_value(value)
     }
 
     fn end(self) -> Result<(), Error> {
-        self.finish()
+        self.close_text()
     }
 }
 
@@ -322,11 +332,11 @@ impl ser::SerializeStruct for Compound<'_> {
         name: &'static str,
         value: &T,
     ) -> Result<(), Error> {
-        self.field(name, value)
+        self.write_field(name, value)
     }
 
     fn end(self) -> Result<(), Error> {
-        self.finish()
+        self.close_text()
     }
 }
 
@@ -339,10 +349,10 @@ impl ser::SerializeStructVariant for Compound<'_> {
         name: &'static str,
         value: &T,
     ) -> Result<(), Error> {
-        self.field(name, value)
+        self.write_field(name, value)
     }
 
     fn end(self) -> Result<(), Error> {
-        self.finish()
+        self.close_text()
     }
 }

@@ -32,12 +32,14 @@ fn wake(folder: &Path, kind: &str) {
     }
 }
 
+/// How long the listener waited, given this long at most
 async fn waited(listener: &WakeUpListener, timeout: Duration) -> Duration {
     let started = Instant::now();
     listener.wait(timeout, &Notify::new()).await;
     started.elapsed()
 }
 
+/// The names of the folder's files, sorted
 fn names(folder: &Path) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(folder)
         .unwrap()

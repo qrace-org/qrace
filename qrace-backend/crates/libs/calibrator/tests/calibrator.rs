@@ -29,10 +29,12 @@ use bcc_config::device_parameters::{BackendConfig, Recipe, Scalar};
 use common::{env, fixture, gate_level_config};
 use serde_json::json;
 
+/// The tuner's device state of the JSON
 fn state(document: &serde_json::Value) -> DeviceState {
     DeviceState::parse(&document.to_string(), Format::Json).unwrap()
 }
 
+/// Whether the two are within a millionth of each other
 fn close(first: f64, second: f64) -> bool {
     (first - second).abs() <= 1e-6 * second.abs()
 }

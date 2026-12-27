@@ -17,6 +17,19 @@ use serde::de::Error as _;
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+const STAGES: [(Stage, &str); 10] = [
+    (Stage::RegQ, "REG_Q"),
+    (Stage::RegW, "REG_W"),
+    (Stage::PreProcQ, "PRE_PROC_Q"),
+    (Stage::PreProcW, "PRE_PROC_W"),
+    (Stage::ExecQ, "EXEC_Q"),
+    (Stage::ExecW, "EXEC_W"),
+    (Stage::PstProcQ, "PST_PROC_Q"),
+    (Stage::PstProcW, "PST_PROC_W"),
+    (Stage::FinalQ, "FINAL_Q"),
+    (Stage::FinalW, "FINAL_W"),
+];
+
 /// Where a job is in the chain that runs it
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Stage {
@@ -32,19 +45,6 @@ pub enum Stage {
     FinalQ,
     FinalW,
 }
-
-const STAGES: [(Stage, &str); 10] = [
-    (Stage::RegQ, "REG_Q"),
-    (Stage::RegW, "REG_W"),
-    (Stage::PreProcQ, "PRE_PROC_Q"),
-    (Stage::PreProcW, "PRE_PROC_W"),
-    (Stage::ExecQ, "EXEC_Q"),
-    (Stage::ExecW, "EXEC_W"),
-    (Stage::PstProcQ, "PST_PROC_Q"),
-    (Stage::PstProcW, "PST_PROC_W"),
-    (Stage::FinalQ, "FINAL_Q"),
-    (Stage::FinalW, "FINAL_W"),
-];
 
 impl Stage {
     /// The stage's name, as the job's row keeps it
@@ -92,6 +92,7 @@ impl JobStatus {
         Self::Cancelled,
     ];
 
+    /// The status as the job's row and the API write it
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Pending => "pending",
@@ -117,65 +118,10 @@ pub struct TimestampPair {
     pub finished: Option<String>,
 }
 
-/// An ISO time, as pydantic writes the datetime Python reads from it
-struct IsoTime {
-    local: NaiveDateTime,
-    offset: Option<FixedOffset>,
-}
-
-impl IsoTime {
-    fn parse(text: &str) -> Option<Self> {
-        let text = text.replacen(' ', "T", 1);
-        if let Ok(time) = DateTime::parse_from_rfc3339(&text) {
-            return Some(Self {
-                local: time.naive_local(),
-                offset: Some(*time.offset()),
-            });
-        }
-        let local = NaiveDateTime::parse_from_str(&text, "%Y-%m-%dT%H:%M:%S%.f").ok()?;
-        Some(Self {
-            local,
-            offset: None,
-        })
-    }
-
-    fn format(&self) -> String {
-        let mut text = self.local.format("%Y-%m-%dT%H:%M:%S").to_string();
-        let micros = self.local.nanosecond() / 1_000;
-        if micros != 0 {
-            text += &format!(".{micros:06}");
-        }
-        match self.offset {
-            None => text,
-            Some(offset) if offset.local_minus_utc() == 0 => text + "Z",
-            Some(offset) => text + &offset.to_string(),
-        }
-    }
-
-    fn micros_since_epoch(&self) -> i64 {
-        let offset = match self.offset {
-            Some(offset) => offset.local_minus_utc(),
-            None => 0,
-        };
-        self.local.and_utc().timestamp_micros() - i64::from(offset) * 1_000_000
-    }
-}
-
-// generic over the error, as it must be the serializer's own
-fn read_time<E: serde::ser::Error>(text: Option<&String>) -> Result<Option<IsoTime>, E> {
-    let Some(text) = text else {
-        return Ok(None);
-    };
-    match IsoTime::parse(text) {
-        Some(time) => Ok(Some(time)),
-        None => Err(E::custom(format!("Invalid isoformat string: '{text}'"))),
-    }
-}
-
 impl Serialize for TimestampPair {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let start = read_time::<S::Error>(self.started.as_ref())?;
-        let finish = read_time::<S::Error>(self.finished.as_ref())?;
+        let start = parse_iso_time::<S::Error>(self.started.as_ref())?;
+        let finish = parse_iso_time::<S::Error>(self.finished.as_ref())?;
         let mut pair = serializer.serialize_struct("TimestampPair", 4)?;
         pair.serialize_field("started", &self.started)?;
         pair.serialize_field("finished", &self.finished)?;
@@ -288,5 +234,64 @@ impl Serialize for Job {
         job.serialize_field("updated_at", &self.updated_at)?;
         job.serialize_field("actual_duration", &self.actual_duration())?;
         job.end()
+    }
+}
+
+/// An ISO time, as pydantic writes the datetime Python reads from it
+struct IsoTime {
+    local: NaiveDateTime,
+    offset: Option<FixedOffset>,
+}
+
+impl IsoTime {
+    /// The time of an ISO text, with or without an offset
+    fn parse(text: &str) -> Option<Self> {
+        let text = text.replacen(' ', "T", 1);
+        if let Ok(time) = DateTime::parse_from_rfc3339(&text) {
+            return Some(Self {
+                local: time.naive_local(),
+                offset: Some(*time.offset()),
+            });
+        }
+        let local = NaiveDateTime::parse_from_str(&text, "%Y-%m-%dT%H:%M:%S%.f").ok()?;
+        Some(Self {
+            local,
+            offset: None,
+        })
+    }
+
+    /// The time as pydantic writes it
+    fn format(&self) -> String {
+        let mut text = self.local.format("%Y-%m-%dT%H:%M:%S").to_string();
+        let micros = self.local.nanosecond() / 1_000;
+        if micros != 0 {
+            text += &format!(".{micros:06}");
+        }
+        match self.offset {
+            None => text,
+            Some(offset) if offset.local_minus_utc() == 0 => text + "Z",
+            Some(offset) => text + &offset.to_string(),
+        }
+    }
+
+    /// Microseconds since 1970, a time without an offset being UTC's
+    fn micros_since_epoch(&self) -> i64 {
+        let offset = match self.offset {
+            Some(offset) => offset.local_minus_utc(),
+            None => 0,
+        };
+        self.local.and_utc().timestamp_micros() - i64::from(offset) * 1_000_000
+    }
+}
+
+/// The time of the text, if there is one, which must be an ISO time
+// generic over the error, as it must be the serializer's own
+fn parse_iso_time<E: serde::ser::Error>(text: Option<&String>) -> Result<Option<IsoTime>, E> {
+    let Some(text) = text else {
+        return Ok(None);
+    };
+    match IsoTime::parse(text) {
+        Some(time) => Ok(Some(time)),
+        None => Err(E::custom(format!("Invalid isoformat string: '{text}'"))),
     }
 }

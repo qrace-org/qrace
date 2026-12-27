@@ -14,9 +14,9 @@
 
 use std::time::Duration;
 
-use bcc_db::sql::Value;
-use bcc_db::{Db, DbError};
-use chrono::Utc;
+use bcc_db::sql::{Row, Value};
+use bcc_db::{Db, DbError, ImmediateTransaction};
+use chrono::{DateTime, Utc};
 
 /// An event kept for MSS
 #[derive(Debug, Clone, PartialEq)]
@@ -28,6 +28,7 @@ pub struct KeptEvent {
     pub data: String,
 }
 
+/// Whether events of the device wait to be sent
 pub async fn is_any_kept(db: &Db, device_name: &str) -> Result<bool, DbError> {
     let rows = db
         .fetch(
@@ -38,6 +39,7 @@ pub async fn is_any_kept(db: &Db, device_name: &str) -> Result<bool, DbError> {
     Ok(!rows.is_empty())
 }
 
+/// Keeps an event to be sent after those kept before it
 pub async fn keep(
     db: &Db,
     device_name: &str,
@@ -61,15 +63,9 @@ pub async fn claim_oldest(
     claim_ttl: Duration,
 ) -> Result<Option<KeptEvent>, DbError> {
     let now = Utc::now();
+    // returning before `commit` rolls the transaction back
     let mut transaction = db.begin_immediate().await?;
-    let rows = transaction
-        .fetch(
-            "SELECT sequence, id, name, data, claimed_at FROM mss_event \
-             WHERE device_name = $1 ORDER BY sequence LIMIT 1",
-            &[device_name.into()],
-        )
-        .await?;
-    let Some(row) = rows.first() else {
+    let Some(row) = fetch_oldest(&mut transaction, device_name).await? else {
         return Ok(None);
     };
     if let Some(claimed_at) = row.opt_time(4)?
@@ -77,22 +73,13 @@ pub async fn claim_oldest(
     {
         return Ok(None);
     }
-    let event = KeptEvent {
-        sequence: row.int(0)?,
-        id: row.text(1)?,
-        name: row.text(2)?,
-        data: row.text(3)?,
-    };
-    transaction
-        .execute(
-            "UPDATE mss_event SET claimed_at = $1 WHERE sequence = $2",
-            &[now.into(), event.sequence.into()],
-        )
-        .await?;
+    let event = read_event(&row)?;
+    mark_claimed(&mut transaction, event.sequence, now).await?;
     transaction.commit().await?;
     Ok(Some(event))
 }
 
+/// Gives up the claim on an event, so that it can be claimed at once
 pub async fn release(db: &Db, sequence: i64) -> Result<(), DbError> {
     db.execute(
         "UPDATE mss_event SET claimed_at = $1 WHERE sequence = $2",
@@ -102,11 +89,52 @@ pub async fn release(db: &Db, sequence: i64) -> Result<(), DbError> {
     Ok(())
 }
 
+/// Forgets an event MSS has answered
 pub async fn delete(db: &Db, sequence: i64) -> Result<(), DbError> {
     db.execute(
         "DELETE FROM mss_event WHERE sequence = $1",
         &[sequence.into()],
     )
     .await?;
+    Ok(())
+}
+
+/// The row of the device's oldest kept event, if it has one
+async fn fetch_oldest(
+    transaction: &mut ImmediateTransaction,
+    device_name: &str,
+) -> Result<Option<Row>, DbError> {
+    let rows = transaction
+        .fetch(
+            "SELECT sequence, id, name, data, claimed_at FROM mss_event \
+             WHERE device_name = $1 ORDER BY sequence LIMIT 1",
+            &[device_name.into()],
+        )
+        .await?;
+    Ok(rows.into_iter().next())
+}
+
+/// The event of a row that [`fetch_oldest`] selects
+fn read_event(row: &Row) -> Result<KeptEvent, DbError> {
+    Ok(KeptEvent {
+        sequence: row.int(0)?,
+        id: row.text(1)?,
+        name: row.text(2)?,
+        data: row.text(3)?,
+    })
+}
+
+/// Records that the event is being sent
+async fn mark_claimed(
+    transaction: &mut ImmediateTransaction,
+    sequence: i64,
+    now: DateTime<Utc>,
+) -> Result<(), DbError> {
+    transaction
+        .execute(
+            "UPDATE mss_event SET claimed_at = $1 WHERE sequence = $2",
+            &[now.into(), sequence.into()],
+        )
+        .await?;
     Ok(())
 }

@@ -21,10 +21,14 @@ use crate::http::device::Device;
 use crate::http::reply::{ApiError, conflict, forbidden, not_found, unauthorized};
 use crate::http::request::Request;
 
+/// What a request that nobody is shown to have sent is answered
 const UNAUTHENTICATED: &str = "user not authenticated";
 
 /// The MSS user that signed the request, whose nonce this claims
-pub(crate) async fn mss_user(device: &Device, request: &Request) -> Result<String, ApiError> {
+pub(crate) async fn verify_mss_user(
+    device: &Device,
+    request: &Request,
+) -> Result<String, ApiError> {
     let refused = || unauthorized(UNAUTHENTICATED);
     let header = |name: &str| request.header(name).ok_or_else(refused);
     let user_id = header("x-mss-user-id")?;
@@ -54,14 +58,18 @@ pub(crate) fn is_mss_admin(request: &Request) -> bool {
 }
 
 /// The MSS user that signed the request as an admin of MSS
-pub(crate) async fn mss_admin(device: &Device, request: &Request) -> Result<String, ApiError> {
-    let user_id = mss_user(device, request).await?;
+pub(crate) async fn verify_mss_admin(
+    device: &Device,
+    request: &Request,
+) -> Result<String, ApiError> {
+    let user_id = verify_mss_user(device, request).await?;
     if !is_mss_admin(request) {
         return Err(forbidden("Forbidden"));
     }
     Ok(user_id)
 }
 
+/// Refuses a request to a device that is switched off
 pub(crate) async fn check_online(device: &Device) -> Result<(), ApiError> {
     if switch::is_off(&device.db, device.name()).await? {
         return Err(ApiError::Status(
@@ -72,7 +80,8 @@ pub(crate) async fn check_online(device: &Device) -> Result<(), ApiError> {
     Ok(())
 }
 
-pub(crate) fn bearer_token(request: &Request) -> Result<String, ApiError> {
+/// The job's token that the request's `authorization` header carries
+pub(crate) fn read_bearer_token(request: &Request) -> Result<String, ApiError> {
     request
         .header("authorization")
         .and_then(|header| {
@@ -84,13 +93,14 @@ pub(crate) fn bearer_token(request: &Request) -> Result<String, ApiError> {
         .ok_or_else(|| unauthorized(UNAUTHENTICATED))
 }
 
-pub(crate) fn token_claims(device: &Device, token: &str) -> Result<Claims, ApiError> {
+/// What the job's token says, refused if it does not hold
+pub(crate) fn decode_token_claims(device: &Device, token: &str) -> Result<Claims, ApiError> {
     tokens::decode(token, device.settings.jwt_secret.expose())
         .map_err(|error| unauthorized(error.to_string()))
 }
 
 /// The job of the id, if the user owns it or is an admin
-pub(crate) async fn get_job(
+pub(crate) async fn get_accessible_job(
     device: &Device,
     job_id: &str,
     user_id: &str,
@@ -111,17 +121,17 @@ pub(crate) async fn get_job(
 
 /// The claims of the request's token, which must be of the job, which must exist or not
 /// as said
-pub(crate) async fn job_claims(
+pub(crate) async fn verify_job_claims(
     device: &Device,
     request: &Request,
     job_id: &str,
     should_job_exist: bool,
 ) -> Result<Claims, ApiError> {
-    let claims = token_claims(device, &bearer_token(request)?)?;
+    let claims = decode_token_claims(device, &read_bearer_token(request)?)?;
     if job_id != claims.job_id {
         return Err(forbidden(format!("unexpected job id {job_id}")));
     }
-    match get_job(device, job_id, &claims.user_id, false).await {
+    match get_accessible_job(device, job_id, &claims.user_id, false).await {
         Ok(_) if !should_job_exist => Err(conflict(format!("job {job_id} already exists"))),
         Ok(_) => Ok(claims),
         Err(ApiError::Status(status, _)) if status == axum::http::StatusCode::UNAUTHORIZED => Err(

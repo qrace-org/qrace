@@ -47,14 +47,22 @@ impl Frame {
             return false;
         }
         for part in name.split('_') {
-            if let Some(digits) = part.strip_prefix('q') {
-                let is_padded = digits.len() == 2 || (digits.len() > 2 && !digits.starts_with('0'));
-                if !is_padded {
-                    return false;
-                }
+            if let Some(digits) = part.strip_prefix('q')
+                && !is_padded(digits)
+            {
+                return false;
             }
         }
         true
+    }
+}
+
+/// The word that ends the names of the frames of the kind
+pub(crate) fn get_kind_name(kind: FrameKind) -> &'static str {
+    match kind {
+        FrameKind::Drive => "drive",
+        FrameKind::Readout => "readout",
+        FrameKind::Coupler => "coupler",
     }
 }
 
@@ -65,4 +73,9 @@ fn parse_id(qubit: &str) -> Option<i64> {
         return None;
     }
     Some(digits.parse().unwrap_or(i64::MAX))
+}
+
+/// Whether an id's digits are two, or more without a leading zero
+fn is_padded(digits: &str) -> bool {
+    digits.len() == 2 || (digits.len() > 2 && !digits.starts_with('0'))
 }

@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::circuit::CircuitJobParams;
 use crate::limits::{check_pulse_limits, get_calibrated_frame_frequencies};
 use crate::reading::{ReadCircuit, ReadingContext};
-use crate::refusal::CircuitError;
+use crate::refusal::{CircuitError, Refusal};
 
 /// Why an uploaded job is not taken
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -91,19 +91,8 @@ pub fn check_upload(
     if !is_pulse_allowed {
         return Err(UploadError::PulseNotAllowed);
     }
-    check_limits(config, params.shots, &circuits)?;
-    // what the limits let through and cannot run all the same
-    for (index, circuit) in circuits.into_iter().enumerate() {
-        if let Some(message) = circuit.refusal {
-            return Err(UploadError::InvalidCircuit {
-                message,
-                circuit_index: index,
-                line: None,
-                column: None,
-            });
-        }
-    }
-    Ok(())
+    check_uploaded_limits(config, params.shots, &circuits)?;
+    refuse_unrunnable(circuits)
 }
 
 /// Reads each circuit for the device, refusing the first it does not take
@@ -115,12 +104,7 @@ fn read_circuits(
     let mut circuits = Vec::with_capacity(params.circuits.len());
     for (index, circuit) in params.circuits.iter().enumerate() {
         let read = reading.read(circuit).map_err(|error| match error {
-            CircuitError::Unsupported(refusal) => UploadError::InvalidCircuit {
-                message: refusal.message,
-                circuit_index: index,
-                line: refusal.line,
-                column: refusal.column,
-            },
+            CircuitError::Unsupported(refusal) => refuse_circuit(index, refusal),
             CircuitError::Internal(message) => UploadError::Internal(message),
         })?;
         circuits.push(read);
@@ -128,7 +112,18 @@ fn read_circuits(
     Ok(circuits)
 }
 
-fn check_limits(
+/// The error of the job's circuit at the index
+fn refuse_circuit(circuit_index: usize, refusal: Refusal) -> UploadError {
+    UploadError::InvalidCircuit {
+        message: refusal.message,
+        circuit_index,
+        line: refusal.line,
+        column: refusal.column,
+    }
+}
+
+/// Refuses a pulse-level job beyond the device's limits
+fn check_uploaded_limits(
     config: &BackendConfig,
     shots: u64,
     circuits: &[ReadCircuit],
@@ -145,4 +140,14 @@ fn check_limits(
         CircuitError::Unsupported(refusal) => UploadError::PulseLimit(refusal.message),
         CircuitError::Internal(message) => UploadError::Internal(message),
     })
+}
+
+/// Refuses the first circuit that the limits let through and cannot run all the same
+fn refuse_unrunnable(circuits: Vec<ReadCircuit>) -> Result<(), UploadError> {
+    for (index, circuit) in circuits.into_iter().enumerate() {
+        if let Some(message) = circuit.refusal {
+            return Err(refuse_circuit(index, Refusal::new(message)));
+        }
+    }
+    Ok(())
 }

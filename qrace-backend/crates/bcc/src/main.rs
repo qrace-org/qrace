@@ -18,6 +18,7 @@ use std::process::ExitCode;
 use bcc::cli::{self, Command, check_gate_level, serve, start, worker};
 use bcc_config::{Devices, SettingsContext};
 
+/// Runs the command that the arguments name, and reports why it failed
 fn main() -> ExitCode {
     let cli = match cli::parse(std::env::args_os().skip(1).collect()) {
         Ok(cli) => cli,
@@ -28,7 +29,7 @@ fn main() -> ExitCode {
     }
     let outcome = match &cli.command {
         Command::CheckGateLevel(args) => check_gate_level::run(&args.env_files),
-        command => run(command).map(|()| ExitCode::SUCCESS),
+        command => run_command(command).map(|()| ExitCode::SUCCESS),
     };
     match outcome {
         Ok(status) => status,
@@ -39,7 +40,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(command: &Command) -> Result<(), String> {
+/// Loads the devices and runs the command on them, until it ends
+fn run_command(command: &Command) -> Result<(), String> {
     let context = SettingsContext::from_process().map_err(|error| error.to_string())?;
     let devices = load_devices(command.env_files(), &context)?;
     check_worker_device(command, &devices)?;

@@ -16,6 +16,7 @@
 //! the hosts and domains reached directly. `all_proxy` is not read, as websockets does not.
 
 use std::collections::BTreeMap;
+use std::fmt::Display;
 use std::sync::Arc;
 
 use base64::Engine;
@@ -50,36 +51,34 @@ struct Proxy {
     credentials: Option<String>,
 }
 
+/// A `*_proxy` variable
+struct ProxyVariable {
+    /// what its name has before `_proxy`, in lowercase
+    scheme: String,
+    is_lowercase: bool,
+    value: String,
+}
+
 impl Proxies {
     /// The settings of these variables, as Python's urllib reads them
     pub fn from_vars(vars: impl IntoIterator<Item = (String, String)>) -> Self {
-        // each *_proxy variable, as the scheme it names, whether its suffix is lowercase,
-        // and its value
-        let mut named = Vec::new();
+        let mut variables = Vec::new();
         for (name, value) in vars {
-            if let Some((scheme, is_lowercase)) = proxy_variable(&name) {
-                named.push((scheme, is_lowercase, value));
+            if let Some(variable) = parse_variable(&name, value) {
+                variables.push(variable);
             }
         }
         let mut proxies = BTreeMap::new();
-        for (scheme, _, value) in &named {
-            if !value.is_empty() {
-                proxies.insert(scheme.clone(), value.clone());
+        for variable in &variables {
+            if !variable.value.is_empty() {
+                proxies.insert(variable.scheme.clone(), variable.value.clone());
             }
         }
-        // the variables named *_proxy win over the others, and clear what they set to nothing
-        for (scheme, is_lowercase, value) in &named {
-            if *is_lowercase {
-                if value.is_empty() {
-                    proxies.remove(scheme);
-                } else {
-                    proxies.insert(scheme.clone(), value.clone());
-                }
-            }
-        }
+        apply_lowercase_variables(&mut proxies, &variables);
         Self(proxies)
     }
 
+    /// The settings of this process's environment
     pub fn from_environment() -> Self {
         Self::from_vars(std::env::vars_os().filter_map(|(name, value)| {
             Some((name.into_string().ok()?, value.into_string().ok()?))
@@ -104,6 +103,7 @@ impl Proxies {
         None
     }
 
+    /// Whether `no_proxy` has the host reached directly
     fn is_bypassed(&self, host: &str, port: u16) -> bool {
         let Some(no_proxy) = self.0.get("no") else {
             return false;
@@ -119,14 +119,50 @@ impl Proxies {
     }
 }
 
-/// Of a `*_proxy` variable's name, the scheme it names and whether its suffix is lowercase
-fn proxy_variable(name: &str) -> Option<(String, bool)> {
+/// Opens a connection to the websocket server, through the environment's proxy if it
+/// gives one
+pub(crate) async fn open_stream(
+    proxies: &Proxies,
+    host: &str,
+    port: u16,
+    is_secure: bool,
+) -> Result<Box<dyn Stream>, String> {
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let Some(address) = proxies.get(host, port, is_secure) else {
+        return Ok(Box::new(open_tcp(host, port).await?));
+    };
+    let proxy = parse(address)?;
+    let mut stream = open_proxy_stream(&proxy).await?;
+    request_tunnel(&mut stream, &proxy, host, port, is_secure).await?;
+    Ok(stream)
+}
+
+/// The variable of this name and value, if it is a `*_proxy` one
+fn parse_variable(name: &str, value: String) -> Option<ProxyVariable> {
     let start = name.len().checked_sub("_proxy".len())?;
     let suffix = name.get(start..)?;
     if start == 0 || !suffix.eq_ignore_ascii_case("_proxy") {
         return None;
     }
-    Some((name[..start].to_lowercase(), suffix == "_proxy"))
+    Some(ProxyVariable {
+        scheme: name[..start].to_lowercase(),
+        is_lowercase: suffix == "_proxy",
+        value,
+    })
+}
+
+/// Lets the variables named `*_proxy` win over the others, and clear what they set to nothing
+fn apply_lowercase_variables(proxies: &mut BTreeMap<String, String>, variables: &[ProxyVariable]) {
+    for variable in variables {
+        if !variable.is_lowercase {
+            continue;
+        }
+        if variable.value.is_empty() {
+            proxies.remove(&variable.scheme);
+        } else {
+            proxies.insert(variable.scheme.clone(), variable.value.clone());
+        }
+    }
 }
 
 /// Whether an entry of `no_proxy` names the host, or a domain it is in
@@ -141,14 +177,49 @@ fn is_named_by(entry: &str, host: &str, host_with_port: &str) -> bool {
         .any(|host| host == name || host.ends_with(&domain))
 }
 
+/// A TCP connection to `host:port`
+async fn open_tcp(host: &str, port: u16) -> Result<TcpStream, String> {
+    TcpStream::connect((host, port)).await.map_err(describe)
+}
+
+/// The error as the words that say it, for a failure to carry
+fn describe(error: impl Display) -> String {
+    error.to_string()
+}
+
+/// The proxy written as an `http` or `https` address
 fn parse(address: &str) -> Result<Proxy, String> {
-    let refuse = |reason: String| format!("{address} isn't a valid proxy: {reason}");
+    let (scheme, rest) = split_scheme(address)?;
+    let authority = strip_path(address, rest)?;
+    let (user_info, host_port) = match authority.rsplit_once('@') {
+        Some((user_info, host_port)) => (Some(user_info), host_port),
+        None => (None, authority),
+    };
+    let (host, port) = match split_port(host_port) {
+        Some((host, port)) if !host.is_empty() => (host, port),
+        _ => return Err(refuse_proxy(address, "hostname isn't provided")),
+    };
+    let is_tls = scheme == "https";
+    let port = read_port(address, port, is_tls)?;
+    if user_info.is_some_and(|user_info| !user_info.contains(':')) {
+        return Err(refuse_proxy(address, "username provided without password"));
+    }
+    Ok(Proxy {
+        is_tls,
+        host: host.to_lowercase(),
+        port,
+        credentials: user_info.map(str::to_owned),
+    })
+}
+
+/// The scheme of a proxy's address, `http` or `https`, and what follows its `://`
+fn split_scheme(address: &str) -> Result<(String, &str), String> {
     let Some((scheme, rest)) = address.split_once("://") else {
         let scheme = match address.split_once(':') {
             Some((scheme, _)) => scheme,
             None => "",
         };
-        return Err(refuse(format!("scheme {scheme} isn't supported")));
+        return Err(refuse_scheme(address, scheme));
     };
     let scheme = scheme.to_lowercase();
     if scheme.starts_with("socks") {
@@ -157,40 +228,32 @@ fn parse(address: &str) -> Result<Proxy, String> {
         ));
     }
     if scheme != "http" && scheme != "https" {
-        return Err(refuse(format!("scheme {scheme} isn't supported")));
+        return Err(refuse_scheme(address, &scheme));
     }
+    Ok((scheme, rest))
+}
+
+/// The error of an address of a scheme no proxy has
+fn refuse_scheme(address: &str, scheme: &str) -> String {
+    refuse_proxy(address, &format!("scheme {scheme} isn't supported"))
+}
+
+/// The error of an address that names no proxy
+fn refuse_proxy(address: &str, reason: &str) -> String {
+    format!("{address} isn't a valid proxy: {reason}")
+}
+
+/// The user and host of an address, which may have no more than a `/` after them
+fn strip_path<'a>(address: &str, rest: &'a str) -> Result<&'a str, String> {
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let (authority, tail) = rest.split_at(end);
     if !matches!(tail, "" | "/") {
-        return Err(refuse("path, query or fragment is meaningless".to_owned()));
+        return Err(refuse_proxy(
+            address,
+            "path, query or fragment is meaningless",
+        ));
     }
-    let (user_info, host_port) = match authority.rsplit_once('@') {
-        Some((user_info, host_port)) => (Some(user_info), host_port),
-        None => (None, authority),
-    };
-    let Some((host, port)) = split_port(host_port) else {
-        return Err(refuse("hostname isn't provided".to_owned()));
-    };
-    if host.is_empty() {
-        return Err(refuse("hostname isn't provided".to_owned()));
-    }
-    let is_tls = scheme == "https";
-    let default_port = if is_tls { 443 } else { 80 };
-    let port = match port {
-        None | Some("") => default_port,
-        Some(port) => port
-            .parse()
-            .map_err(|_| refuse(format!("port {port} is not a port")))?,
-    };
-    if user_info.is_some_and(|user_info| !user_info.contains(':')) {
-        return Err(refuse("username provided without password".to_owned()));
-    }
-    Ok(Proxy {
-        is_tls,
-        host: host.to_lowercase(),
-        port,
-        credentials: user_info.map(str::to_owned),
-    })
+    Ok(authority)
 }
 
 /// The host and the port of `host:port`, an IPv6 host being in brackets; none for a
@@ -206,50 +269,69 @@ fn split_port(host_port: &str) -> Option<(&str, Option<&str>)> {
     }
 }
 
-fn authority(host: &str, port: u16) -> String {
-    if host.contains(':') {
-        format!("[{host}]:{port}")
-    } else {
-        format!("{host}:{port}")
+/// The port an address writes, or the one of its scheme
+fn read_port(address: &str, port: Option<&str>, is_tls: bool) -> Result<u16, String> {
+    match port {
+        None | Some("") => Ok(get_default_port(is_tls)),
+        Some(port) => port
+            .parse()
+            .map_err(|_| refuse_proxy(address, &format!("port {port} is not a port"))),
     }
 }
 
-/// Opens a connection to the websocket server, through the environment's proxy if it
-/// gives one
-pub(crate) async fn connect(
-    proxies: &Proxies,
+/// The port of an address that writes none
+fn get_default_port(is_secure: bool) -> u16 {
+    if is_secure { 443 } else { 80 }
+}
+
+/// A connection to the proxy itself, in TLS if its address is `https`
+async fn open_proxy_stream(proxy: &Proxy) -> Result<Box<dyn Stream>, String> {
+    let stream = open_tcp(&proxy.host, proxy.port).await?;
+    if proxy.is_tls {
+        Ok(Box::new(wrap_in_tls(stream, &proxy.host).await?))
+    } else {
+        Ok(Box::new(stream))
+    }
+}
+
+// the builder is deprecated for one that names a provider, whose ring provider is
+// deprecated too: ring is the one provider this build has
+/// The connection in TLS, the server checked against the system's certificates
+#[allow(deprecated)]
+async fn wrap_in_tls(stream: TcpStream, host: &str) -> Result<impl Stream + use<>, String> {
+    let mut roots = RootCertStore::empty();
+    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+    let config = ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    let name = ServerName::try_from(host.to_owned()).map_err(describe)?;
+    TlsConnector::from(Arc::new(config))
+        .connect(name, stream)
+        .await
+        .map_err(describe)
+}
+
+/// Asks the proxy to connect the stream to `host:port`
+async fn request_tunnel(
+    stream: &mut Box<dyn Stream>,
+    proxy: &Proxy,
     host: &str,
     port: u16,
     is_secure: bool,
-) -> Result<Box<dyn Stream>, String> {
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    let failed = |error: std::io::Error| error.to_string();
-    let Some(address) = proxies.get(host, port, is_secure) else {
-        let stream = TcpStream::connect((host, port)).await.map_err(failed)?;
-        return Ok(Box::new(stream));
-    };
-    let proxy = parse(address)?;
-    let stream = TcpStream::connect((proxy.host.as_str(), proxy.port))
+) -> Result<(), String> {
+    let request = get_connect_request(proxy, host, port, is_secure);
+    stream
+        .write_all(request.as_bytes())
         .await
-        .map_err(failed)?;
-    let mut stream: Box<dyn Stream> = if proxy.is_tls {
-        Box::new(wrap_in_tls(stream, &proxy.host).await?)
-    } else {
-        Box::new(stream)
-    };
-
-    let request = connect_request(&proxy, host, port, is_secure);
-    stream.write_all(request.as_bytes()).await.map_err(failed)?;
-    stream.flush().await.map_err(failed)?;
-    read_response(&mut stream).await?;
-    Ok(stream)
+        .map_err(describe)?;
+    stream.flush().await.map_err(describe)?;
+    read_proxy_response(stream).await
 }
 
 /// The request that asks the proxy to connect to `host:port`
-fn connect_request(proxy: &Proxy, host: &str, port: u16, is_secure: bool) -> String {
-    let default_port = if is_secure { 443 } else { 80 };
-    let target = authority(host, port);
-    let host_header = if port == default_port {
+fn get_connect_request(proxy: &Proxy, host: &str, port: u16, is_secure: bool) -> String {
+    let target = format_authority(host, port);
+    let host_header = if port == get_default_port(is_secure) {
         target[..target.rfind(':').unwrap_or(target.len())].to_owned()
     } else {
         target.clone()
@@ -268,8 +350,17 @@ fn connect_request(proxy: &Proxy, host: &str, port: u16, is_secure: bool) -> Str
     request
 }
 
+/// `host:port`, an IPv6 host in brackets
+fn format_authority(host: &str, port: u16) -> String {
+    if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
+}
+
 /// Reads the proxy's answer, a byte at a time so as to take none of what follows it
-async fn read_response(stream: &mut (impl AsyncRead + Unpin)) -> Result<(), String> {
+async fn read_proxy_response(stream: &mut (impl AsyncRead + Unpin)) -> Result<(), String> {
     let invalid = || "did not receive a valid HTTP response from proxy".to_owned();
     let mut response = Vec::new();
     while !response.ends_with(b"\r\n\r\n") {
@@ -278,7 +369,7 @@ async fn read_response(stream: &mut (impl AsyncRead + Unpin)) -> Result<(), Stri
         }
         response.push(stream.read_u8().await.map_err(|_| invalid())?);
     }
-    let status = status_code(&response).ok_or_else(invalid)?;
+    let status = parse_status_code(&response).ok_or_else(invalid)?;
     if !(200..300).contains(&status) {
         return Err(format!("proxy rejected connection: HTTP {status}"));
     }
@@ -286,7 +377,7 @@ async fn read_response(stream: &mut (impl AsyncRead + Unpin)) -> Result<(), Stri
 }
 
 /// The status code of an answer of HTTP/1.0 or 1.1
-fn status_code(response: &[u8]) -> Option<u16> {
+fn parse_status_code(response: &[u8]) -> Option<u16> {
     let rest = match response.strip_prefix(b"HTTP/1.1 ") {
         Some(rest) => rest,
         None => response.strip_prefix(b"HTTP/1.0 ")?,
@@ -294,26 +385,11 @@ fn status_code(response: &[u8]) -> Option<u16> {
     std::str::from_utf8(rest.get(..3)?).ok()?.parse().ok()
 }
 
-// the builder is deprecated for one that names a provider, whose ring provider is
-// deprecated too: ring is the one provider this build has
-#[allow(deprecated)]
-async fn wrap_in_tls(stream: TcpStream, host: &str) -> Result<impl Stream + use<>, String> {
-    let mut roots = RootCertStore::empty();
-    roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
-    let config = ClientConfig::builder()
-        .with_root_certificates(roots)
-        .with_no_client_auth();
-    let name = ServerName::try_from(host.to_owned()).map_err(|error| error.to_string())?;
-    TlsConnector::from(Arc::new(config))
-        .connect(name, stream)
-        .await
-        .map_err(|error| error.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// The settings of these variables
     fn proxies(vars: &[(&str, &str)]) -> Proxies {
         Proxies::from_vars(
             vars.iter()

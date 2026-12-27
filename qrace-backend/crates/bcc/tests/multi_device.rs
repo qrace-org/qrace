@@ -77,6 +77,7 @@ async fn two_devices(
     }
 }
 
+/// The API of two devices, with their settings as they are
 async fn plain() -> TestApi {
     two_devices(false, |_| Vec::new()).await
 }

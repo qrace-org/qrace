@@ -30,6 +30,7 @@ pub struct Case {
 }
 
 impl Case {
+    /// The case's job, as the backend makes it of its points
     pub fn job(&self) -> QuantumJob {
         let results: IndexMap<String, Dataset> = self
             .results
@@ -99,6 +100,7 @@ impl Case {
     }
 }
 
+/// The LDA discriminators of three qubits, of made-up coefficients
 pub fn discriminators() -> Value {
     json!({
         "q06": {"coef_0": 1.0, "coef_1": -0.5, "intercept": 0.001},
@@ -124,6 +126,7 @@ pub fn points(seed: u64, count: usize) -> Vec<Complex64> {
         .collect()
 }
 
+/// A circuit's readout, its measurements each a qubit and a classical bit
 fn readout(name: &str, num_clbits: u64, measurements: &[(i64, u64)]) -> CircuitReadout {
     CircuitReadout {
         name: name.to_owned(),
@@ -135,6 +138,7 @@ fn readout(name: &str, num_clbits: u64, measurements: &[(i64, u64)]) -> CircuitR
     }
 }
 
+/// Jobs of every meas_level, meas_return and shape the Python script is asked about
 pub fn cases() -> Vec<Case> {
     let mut cases = Vec::new();
     for meas_level in [MeasLevel::Integrated, MeasLevel::Discriminated] {

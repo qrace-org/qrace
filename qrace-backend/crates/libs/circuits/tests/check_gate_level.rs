@@ -18,14 +18,15 @@ mod common;
 use bcc_circuits::gate_level::{Finding, check_configs};
 use bcc_config::device_parameters::BackendConfig;
 use bcc_config::hardware::load_hardware_config;
-use common::{config_of, fixture, gate_level_seed, hardware_config, load_toml};
-use serde_json::Value;
+use common::{config_of, fixture, gate_level_seed, hardware_config, load_toml, save_toml};
+use serde_json::{Value, json};
 
 /// Checks the test backend config with the seed, and the hardware config
 fn check(seed: &Value, hardware: &Value) -> Vec<Finding> {
     check_configs(&config_of("backend_config.toml", seed), hardware).unwrap()
 }
 
+/// What was found of the subject
 fn messages<'a>(findings: &'a [Finding], subject: &str) -> Vec<&'a str> {
     findings
         .iter()
@@ -34,6 +35,7 @@ fn messages<'a>(findings: &'a [Finding], subject: &str) -> Vec<&'a str> {
         .collect()
 }
 
+/// The backend config of the fixtures, with its seed calibration
 fn seed_config() -> BackendConfig {
     BackendConfig::from_toml(
         &fixture("backend_config.toml"),
@@ -91,6 +93,37 @@ fn coupler_calibrated_with_no_cz_pulse_is_an_error() {
             "is calibrated with no CZ pulse, so the cz the SDK offers on its qubits only \
           shifts their phases"
         ]
+    );
+}
+
+/// A value of `nan` counts as none, like one left out
+#[test]
+fn frequency_of_nan_is_an_error_like_a_missing_one() {
+    let mut seed = gate_level_seed();
+    let stand_in = -1.25;
+    for section in ["qubit", "readout_resonator", "coupler"] {
+        seed["calibration_config"][section][0]["frequency"] = json!(stand_in);
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let seed_file = folder.path().join("seed.toml");
+    save_toml(&seed_file, &seed);
+    // JSON, which the seed is built as, has no `nan`, so it is written into the TOML
+    let text = std::fs::read_to_string(&seed_file).unwrap();
+    std::fs::write(&seed_file, text.replace(&stand_in.to_string(), "nan")).unwrap();
+    let config = BackendConfig::from_toml(&fixture("backend_config.toml"), &seed_file).unwrap();
+
+    let findings = check_configs(&config, &hardware_config()).unwrap();
+
+    assert_eq!(
+        messages(&findings, "q12"),
+        [
+            "has no frequency, which its X gates need",
+            "has no resonator frequency, which its readout needs"
+        ]
+    );
+    assert_eq!(
+        messages(&findings, "q12_q13"),
+        ["has no frequency, which its CZ is played at"]
     );
 }
 

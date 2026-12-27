@@ -50,6 +50,7 @@ pub struct Dispatcher {
 }
 
 impl Dispatcher {
+    /// A dispatcher of the devices' heavy work, light work or both
     pub fn new(
         devices: Vec<DeviceResources>,
         should_run_heavy: bool,
@@ -74,17 +75,7 @@ impl Dispatcher {
             .iter()
             .map(|device| device.settings.max_worker_wait_time)
             .fold(f64::INFINITY, f64::min);
-        let mut next: Option<DateTime<Utc>> = None;
-        if self.should_run_heavy {
-            for device in &self.devices {
-                if let Some(time) = upkeep::next_change_at(device).await? {
-                    next = match next {
-                        Some(other) => Some(other.min(time)),
-                        None => Some(time),
-                    };
-                }
-            }
-        }
+        let next = self.find_next_change().await?;
         Ok(match next {
             None => max_wait,
             Some(time) => {
@@ -136,14 +127,35 @@ impl Dispatcher {
             is_reached = device.mss.ensure_connected().await;
         }
         if !is_reached {
-            let delay =
-                Duration::try_from_secs_f64(device.settings.mss_max_reconnection_delay.max(0.0))
-                    .unwrap_or_default();
-            if let Some(retry) = Instant::now().checked_add(delay) {
-                self.mss_retry_times.insert(name.to_owned(), retry);
-            }
+            self.postpone_mss(device);
         }
         Ok(())
+    }
+
+    /// When the bookings next change which waiting job of any device may execute
+    async fn find_next_change(&self) -> Result<Option<DateTime<Utc>>, DispatchError> {
+        let mut next: Option<DateTime<Utc>> = None;
+        if self.should_run_heavy {
+            for device in &self.devices {
+                if let Some(time) = upkeep::next_change_at(device).await? {
+                    next = match next {
+                        Some(other) => Some(other.min(time)),
+                        None => Some(time),
+                    };
+                }
+            }
+        }
+        Ok(next)
+    }
+
+    /// Leaves MSS untried for the device until its longest reconnection delay has passed
+    fn postpone_mss(&mut self, device: &DeviceResources) {
+        let delay =
+            Duration::try_from_secs_f64(device.settings.mss_max_reconnection_delay.max(0.0))
+                .unwrap_or_default();
+        if let Some(retry) = Instant::now().checked_add(delay) {
+            self.mss_retry_times.insert(device.name().to_owned(), retry);
+        }
     }
 }
 

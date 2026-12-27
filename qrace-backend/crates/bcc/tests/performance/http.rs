@@ -42,6 +42,7 @@ pub struct Connection {
 }
 
 impl Connection {
+    /// A connection to the API on the port
     pub async fn open(port: u16) -> std::io::Result<Self> {
         let stream = TcpStream::connect(("127.0.0.1", port)).await?;
         stream.set_nodelay(true)?;

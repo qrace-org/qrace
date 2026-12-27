@@ -97,6 +97,7 @@ fn the_acquisitions_are_one_per_channel() {
     });
 }
 
+/// The simulated chip of the two qubit fixtures
 fn chip_config() -> bcc_config::device_parameters::ChipConfig {
     let folder = tempfile::tempdir().unwrap();
     let seed_file = fixture("sim_2q.seed.toml");

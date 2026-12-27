@@ -36,25 +36,11 @@ pub fn notify_socket(address: &str, message: &str) {
     if sender.set_nonblocking(true).is_err() {
         return;
     }
-    if let Err(error) = send(&sender, address, message.as_bytes()) {
-        use std::io::ErrorKind::{OutOfMemory, WouldBlock};
-        // macOS refuses a datagram it has no room for with ENOBUFS
-        let is_full = matches!(error.kind(), WouldBlock | OutOfMemory)
-            || error.raw_os_error() == Some(rustix::io::Errno::NOBUFS.raw_os_error());
-        if !is_full {
-            tracing::warn!("cannot notify systemd: {error}");
-        }
+    if let Err(error) = send_datagram(&sender, address, message.as_bytes())
+        && !is_no_room(&error)
+    {
+        tracing::warn!("cannot notify systemd: {error}");
     }
-}
-
-fn send(sender: &UnixDatagram, address: &str, message: &[u8]) -> std::io::Result<usize> {
-    #[cfg(target_os = "linux")]
-    if let Some(name) = address.strip_prefix('@') {
-        use std::os::linux::net::SocketAddrExt;
-        let address = std::os::unix::net::SocketAddr::from_abstract_name(name)?;
-        return sender.send_to_addr(message, &address);
-    }
-    sender.send_to(message, address)
 }
 
 /// The WatchdogSec systemd set for this process, or none if it set none for it
@@ -89,4 +75,23 @@ pub fn keep_watchdog_fed_while_on_time(
         tell("WATCHDOG=1");
         thread::sleep(interval);
     }
+}
+
+/// Sends the datagram to the socket of the address
+fn send_datagram(sender: &UnixDatagram, address: &str, message: &[u8]) -> std::io::Result<usize> {
+    #[cfg(target_os = "linux")]
+    if let Some(name) = address.strip_prefix('@') {
+        use std::os::linux::net::SocketAddrExt;
+        let address = std::os::unix::net::SocketAddr::from_abstract_name(name)?;
+        return sender.send_to_addr(message, &address);
+    }
+    sender.send_to(message, address)
+}
+
+/// Whether the datagram was refused only because the socket has no room for it
+fn is_no_room(error: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{OutOfMemory, WouldBlock};
+    // macOS refuses a datagram it has no room for with ENOBUFS
+    matches!(error.kind(), WouldBlock | OutOfMemory)
+        || error.raw_os_error() == Some(rustix::io::Errno::NOBUFS.raw_os_error())
 }

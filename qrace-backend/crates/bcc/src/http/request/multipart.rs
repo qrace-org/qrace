@@ -13,12 +13,14 @@
 //! The form a request's body carries, read as Starlette reads it
 
 use crate::http::reply::{ApiError, bad_request};
-use crate::http::request::{Request, percent_decode};
+use crate::http::request::{Request, decode_form_text};
 
 /// The most bytes of a field that is no file
 const MAX_FIELD: usize = 1024 * 1024;
+/// The most files, and the most other fields, of a form
 const MAX_PARTS: usize = 1000;
 
+/// What a field of a form holds
 #[derive(Debug, PartialEq)]
 pub(crate) enum FormValue {
     Text(String),
@@ -29,6 +31,13 @@ pub(crate) enum FormValue {
 #[derive(Debug, Default)]
 pub(crate) struct Form(Vec<(String, FormValue)>);
 
+/// How many parts of each sort a multipart body has had so far
+#[derive(Default)]
+struct PartCounts {
+    files: usize,
+    fields: usize,
+}
+
 impl Form {
     /// The last field of the name
     pub fn take(mut self, name: &str) -> Option<FormValue> {
@@ -37,8 +46,23 @@ impl Form {
     }
 }
 
+/// The form of the request: empty if its body is no form
+pub(crate) fn read_form(request: &Request) -> Result<Form, ApiError> {
+    let content_type = request.header("content-type").unwrap_or_default();
+    let (kind, parameters) = split_header_options(&content_type);
+    match kind.as_str() {
+        "multipart/form-data" => {
+            let boundary = find_parameter(&parameters, "boundary")
+                .ok_or_else(|| bad_request("Missing boundary in multipart."))?;
+            read_multipart(&request.body, boundary)
+        }
+        "application/x-www-form-urlencoded" => Ok(read_urlencoded(&request.body)),
+        _ => Ok(Form::default()),
+    }
+}
+
 /// A header's value and its parameters, their quotes removed
-fn options(header: &str) -> (String, Vec<(String, String)>) {
+fn split_header_options(header: &str) -> (String, Vec<(String, String)>) {
     let mut parts = Vec::new();
     let (mut part, mut is_quoted, mut is_escaped) = (String::new(), false, false);
     for c in header.chars() {
@@ -65,14 +89,78 @@ fn options(header: &str) -> (String, Vec<(String, String)>) {
     (value, parameters)
 }
 
-fn parameter<'a>(parameters: &'a [(String, String)], name: &str) -> Option<&'a str> {
+/// The value of the header's parameter of the name
+// what is returned is borrowed from the parameters, not from the name: the lifetime says so
+fn find_parameter<'a>(parameters: &'a [(String, String)], name: &str) -> Option<&'a str> {
     parameters
         .iter()
         .find(|(key, _)| key == name)
         .map(|(_, value)| value.as_str())
 }
 
-fn find(bytes: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+/// The parts of a multipart body; a part that the body ends within is left out
+fn read_multipart(body: &[u8], boundary: &str) -> Result<Form, ApiError> {
+    let dashed = format!("--{boundary}");
+    let between = format!("\r\n{dashed}");
+    let mut form = Form::default();
+    let mut counts = PartCounts::default();
+    let mut at = body
+        .iter()
+        .take_while(|byte| matches!(byte, b'\r' | b'\n'))
+        .count();
+    if at == body.len() {
+        return Ok(form);
+    }
+    if !body[at..].starts_with(dashed.as_bytes()) {
+        return Err(get_invalid_error());
+    }
+    at += dashed.len();
+    while !body[at..].starts_with(b"--") {
+        if !body[at..].starts_with(b"\r\n") {
+            if body.len() - at < 2 {
+                break;
+            }
+            return Err(get_invalid_error());
+        }
+        at += 2;
+        let Some(end) = find_bytes(body, b"\r\n\r\n", at) else {
+            break;
+        };
+        let disposition = read_disposition(&body[at..end])?;
+        let start = end + 4;
+        let Some(end) = find_bytes(body, between.as_bytes(), start) else {
+            break;
+        };
+        form.0
+            .push(counts.read_part(&disposition, &body[start..end])?);
+        at = end + between.len();
+    }
+    Ok(form)
+}
+
+/// The fields of a URL-encoded body, its bytes read as Latin-1, as Starlette reads them
+fn read_urlencoded(body: &[u8]) -> Form {
+    // each byte is a character of latin-1
+    let text: String = body.iter().map(|byte| *byte as char).collect();
+    let fields = text
+        .split('&')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+            let value = FormValue::Text(decode_form_text(value));
+            (decode_form_text(key), value)
+        })
+        .collect();
+    Form(fields)
+}
+
+/// The error of a body that is not the multipart it calls itself
+fn get_invalid_error() -> ApiError {
+    bad_request("Invalid multipart data.")
+}
+
+/// Where the needle next is in the bytes, from the position on
+fn find_bytes(bytes: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     let first = *needle.first()?;
     let mut at = from;
     loop {
@@ -84,68 +172,43 @@ fn find(bytes: &[u8], needle: &[u8], from: usize) -> Option<usize> {
     }
 }
 
-fn invalid() -> ApiError {
-    bad_request("Invalid multipart data.")
+/// The `content-disposition` of a part's headers, empty if it has none
+fn read_disposition(headers: &[u8]) -> Result<String, ApiError> {
+    let mut disposition = String::new();
+    for line in String::from_utf8_lossy(headers).split("\r\n") {
+        let (name, value) = line.split_once(':').ok_or_else(get_invalid_error)?;
+        if name.is_empty() || name.contains(|c: char| c.is_ascii_whitespace()) {
+            return Err(get_invalid_error());
+        }
+        if name.eq_ignore_ascii_case("content-disposition") {
+            disposition = value.trim().to_owned();
+        }
+    }
+    Ok(disposition)
 }
 
-/// The parts of a multipart body; a part that the body ends within is left out
-fn parts(body: &[u8], boundary: &str) -> Result<Form, ApiError> {
-    let dashed = format!("--{boundary}");
-    let between = format!("\r\n{dashed}");
-    let mut form = Form::default();
-    let (mut files, mut fields) = (0, 0);
-    let mut at = body
-        .iter()
-        .take_while(|byte| matches!(byte, b'\r' | b'\n'))
-        .count();
-    if at == body.len() {
-        return Ok(form);
-    }
-    if !body[at..].starts_with(dashed.as_bytes()) {
-        return Err(invalid());
-    }
-    at += dashed.len();
-    while !body[at..].starts_with(b"--") {
-        if !body[at..].starts_with(b"\r\n") {
-            if body.len() - at < 2 {
-                break;
-            }
-            return Err(invalid());
-        }
-        at += 2;
-        let Some(end) = find(body, b"\r\n\r\n", at) else {
-            break;
-        };
-        let mut disposition = String::new();
-        for line in String::from_utf8_lossy(&body[at..end]).split("\r\n") {
-            let (name, value) = line.split_once(':').ok_or_else(invalid)?;
-            if name.is_empty() || name.contains(|c: char| c.is_ascii_whitespace()) {
-                return Err(invalid());
-            }
-            if name.eq_ignore_ascii_case("content-disposition") {
-                disposition = value.trim().to_owned();
-            }
-        }
-        let start = end + 4;
-        let Some(end) = find(body, between.as_bytes(), start) else {
-            break;
-        };
-        let (_, parameters) = options(&disposition);
-        let name = parameter(&parameters, "name").ok_or_else(|| {
+impl PartCounts {
+    /// A part's name and value, counted against the form's limits
+    fn read_part(
+        &mut self,
+        disposition: &str,
+        data: &[u8],
+    ) -> Result<(String, FormValue), ApiError> {
+        let (_, parameters) = split_header_options(disposition);
+        let name = find_parameter(&parameters, "name").ok_or_else(|| {
             bad_request("The Content-Disposition header field \"name\" must be provided.")
         })?;
-        let data = &body[start..end];
-        let value = if parameter(&parameters, "filename").is_some() {
-            files += 1;
-            if files > MAX_PARTS {
+        let value = if find_parameter(&parameters, "filename").is_some() {
+            self.files += 1;
+            if self.files > MAX_PARTS {
                 return Err(bad_request(
                     "Too many files. Maximum number of files is 1000.",
                 ));
             }
             FormValue::File(data.to_vec())
         } else {
-            fields += 1;
-            if fields > MAX_PARTS {
+            self.fields += 1;
+            if self.fields > MAX_PARTS {
                 return Err(bad_request(
                     "Too many fields. Maximum number of fields is 1000.",
                 ));
@@ -155,35 +218,6 @@ fn parts(body: &[u8], boundary: &str) -> Result<Form, ApiError> {
             }
             FormValue::Text(String::from_utf8_lossy(data).into_owned())
         };
-        form.0.push((name.to_owned(), value));
-        at = end + between.len();
-    }
-    Ok(form)
-}
-
-/// The form of the request: empty if its body is no form
-pub(crate) fn read_form(request: &Request) -> Result<Form, ApiError> {
-    let content_type = request.header("content-type").unwrap_or_default();
-    let (kind, parameters) = options(&content_type);
-    match kind.as_str() {
-        "multipart/form-data" => {
-            let boundary = parameter(&parameters, "boundary")
-                .ok_or_else(|| bad_request("Missing boundary in multipart."))?;
-            parts(&request.body, boundary)
-        }
-        "application/x-www-form-urlencoded" => {
-            let text: String = request.body.iter().map(|byte| *byte as char).collect();
-            let decode = |text: &str| percent_decode(&text.replace('+', " "));
-            Ok(Form(
-                text.split('&')
-                    .filter(|pair| !pair.is_empty())
-                    .map(|pair| {
-                        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-                        (decode(key), FormValue::Text(decode(value)))
-                    })
-                    .collect(),
-            ))
-        }
-        _ => Ok(Form::default()),
+        Ok((name.to_owned(), value))
     }
 }

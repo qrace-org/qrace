@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use bcc_config::DeviceSettings;
 use bcc_config::device_parameters::Recipe;
 use bcc_config::folders::wake_workers;
-use bcc_db::sql::Value;
+use bcc_db::sql::{Row, Value};
 use bcc_db::{Db, DbError, ImmediateTransaction};
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -74,7 +74,7 @@ async fn delete_unconfigured(
     let rows = transaction.fetch(sql, &[device_name.into()]).await?;
     for row in &rows {
         if !recipes.contains_key(&row.text(1)?) {
-            delete(transaction, &row.text(0)?).await?;
+            delete_row(transaction, &row.text(0)?).await?;
         }
     }
     Ok(())
@@ -103,7 +103,7 @@ async fn stop_repeating_unscheduled(
             let sql = "UPDATE recalibration SET interval = NULL WHERE id = $1";
             transaction.execute(sql, &[(&id).into()]).await?;
         } else {
-            delete(transaction, &id).await?;
+            delete_row(transaction, &id).await?;
         }
     }
     Ok(())
@@ -123,9 +123,7 @@ async fn keep_one_schedule(
     let values: [Value; 2] = [device_name.into(), recipe.into()];
     let rows = transaction.fetch(sql, &values).await?;
     let interval_seconds = interval as f64;
-    let next_due_at = TimeDelta::try_seconds(interval)
-        .and_then(|delta| now.checked_add_signed(delta))
-        .unwrap_or(now);
+    let next_due_at = get_next_due_at(now, interval);
     let Some((kept, others)) = rows.split_first() else {
         let id = uuid::Uuid::new_v4().to_string();
         return insert_scheduled(
@@ -139,19 +137,38 @@ async fn keep_one_schedule(
         .await;
     };
     for other in others {
-        delete(transaction, &other.text(0)?).await?;
+        delete_row(transaction, &other.text(0)?).await?;
     }
     if kept.opt_float(2)? != Some(interval_seconds) {
-        let due_at = kept.time(1)?.min(next_due_at);
-        let sql = "UPDATE recalibration SET interval = $1, due_at = $2 WHERE id = $3";
-        let id = kept.text(0)?;
-        let values = [interval_seconds.into(), due_at.into(), (&id).into()];
-        transaction.execute(sql, &values).await?;
+        change_interval(transaction, kept, interval_seconds, next_due_at).await?;
     }
     Ok(())
 }
 
-async fn delete(transaction: &mut ImmediateTransaction, id: &str) -> Result<(), DbError> {
+/// The time the interval from now, or now where that is no time
+fn get_next_due_at(now: DateTime<Utc>, interval: i64) -> DateTime<Utc> {
+    TimeDelta::try_seconds(interval)
+        .and_then(|delta| now.checked_add_signed(delta))
+        .unwrap_or(now)
+}
+
+/// Gives the schedule its recipe's new interval, bringing it forward if that is sooner
+async fn change_interval(
+    transaction: &mut ImmediateTransaction,
+    schedule: &Row,
+    interval_seconds: f64,
+    next_due_at: DateTime<Utc>,
+) -> Result<(), DbError> {
+    let due_at = schedule.time(1)?.min(next_due_at);
+    let sql = "UPDATE recalibration SET interval = $1, due_at = $2 WHERE id = $3";
+    let id = schedule.text(0)?;
+    let values = [interval_seconds.into(), due_at.into(), (&id).into()];
+    transaction.execute(sql, &values).await?;
+    Ok(())
+}
+
+/// Deletes the recalibration's row
+async fn delete_row(transaction: &mut ImmediateTransaction, id: &str) -> Result<(), DbError> {
     let sql = "DELETE FROM recalibration WHERE id = $1";
     transaction.execute(sql, &[id.into()]).await?;
     Ok(())

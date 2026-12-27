@@ -29,10 +29,12 @@ use bcc_supervisor::{
     ApiHealth, ApiProcess, RestartBackOff, SupervisedWorker, Timing, supervise, terminate,
 };
 
+/// The arguments as the process gets them
 fn arguments(arguments: &[&str]) -> Vec<OsString> {
     arguments.iter().map(OsString::from).collect()
 }
 
+/// The command of the line, which must be valid
 fn parse(line: &[&str]) -> Command {
     cli::parse(arguments(line))
         .expect("valid arguments")

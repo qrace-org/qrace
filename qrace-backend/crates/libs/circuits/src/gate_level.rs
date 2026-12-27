@@ -22,11 +22,11 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use bcc_config::DeviceSettings;
 use bcc_config::device_parameters::{
     BackendConfig, CalibrationValue, CouplerCalibration, DeviceCalibration, QubitCalibration,
 };
 use bcc_config::hardware::load_hardware_config;
+use bcc_config::{ConfigError, DeviceSettings};
 use indexmap::IndexMap;
 use rfqontrol::qasm;
 use rfqontrol::qblox::{self, HardwareConfig};
@@ -35,7 +35,7 @@ use serde_json::Value;
 
 use crate::compile::SetupError;
 use crate::configuration::get_device_config;
-use crate::device::{Device, get_device, get_element_name, parse_qubit_name};
+use crate::device::{Device, get_device, get_element_name, get_value, parse_qubit_name};
 
 /// the frequencies a Qblox sequencer's NCO may be set to, either way
 const NCO_LIMIT_HZ: f64 = 500e6;
@@ -60,30 +60,21 @@ pub struct Finding {
     pub message: String,
 }
 
-impl Finding {
-    fn error(subject: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            is_error: true,
-            subject: subject.into(),
-            message: message.into(),
-        }
-    }
-
-    fn warning(subject: impl Into<String>, message: impl Into<String>) -> Self {
-        Self {
-            is_error: false,
-            ..Self::error(subject, message)
-        }
-    }
+/// Compiles gates for the device as the executor does
+struct GateCompiler {
+    dt: f64,
+    device: Device,
+    // `Arc`: as `get_device_config`'s callers share it
+    device_config: Arc<QuantumDevice>,
+    hardware: HardwareConfig,
 }
 
 /// Checks the configs a device's settings name for gate-level jobs
 pub fn check_device(settings: &DeviceSettings) -> Result<Vec<Finding>, SetupError> {
-    let config = |error: bcc_config::ConfigError| SetupError::Config(error.to_string());
     let backend_config =
         BackendConfig::from_toml(&settings.backend_settings, &settings.calibration_seed)
-            .map_err(config)?;
-    let hardware = load_hardware_config(&settings.hardware_config_file).map_err(config)?;
+            .map_err(to_setup_error)?;
+    let hardware = load_hardware_config(&settings.hardware_config_file).map_err(to_setup_error)?;
     check_configs(&backend_config, &hardware)
 }
 
@@ -97,15 +88,7 @@ pub fn report(env_file: &Path, findings: &[Finding]) -> (String, bool) {
         findings.len() - errors
     );
     for finding in findings {
-        let level = if finding.is_error {
-            "error  "
-        } else {
-            "warning"
-        };
-        text.push_str(&format!(
-            "  {level} {}: {}\n",
-            finding.subject, finding.message
-        ));
+        text.push_str(&format_finding(finding));
     }
     (text, errors > 0)
 }
@@ -131,8 +114,7 @@ pub fn check_configs(
             "has no calibration, which gate-level jobs compile from",
         )]);
     }
-    let calibration = DeviceCalibration::from_config(config)
-        .map_err(|error| SetupError::Config(error.to_string()))?;
+    let calibration = DeviceCalibration::from_config(config).map_err(to_setup_error)?;
     let mut findings = check_qubits(config, &calibration);
     findings.extend(check_couplers(config, &calibration)?);
     if config.pulse_limits.is_none() {
@@ -141,14 +123,25 @@ pub fn check_configs(
             "sets no pulse_limits in its backend config, so it refuses pulse-level jobs",
         ));
     }
-    let with_errors: BTreeSet<String> = findings
-        .iter()
-        .filter(|finding| finding.is_error)
-        .map(|finding| finding.subject.clone())
-        .collect();
-    let compilation = check_compilation(config, hardware_config, &calibration, &with_errors)?;
+    let failed = list_failed_subjects(&findings);
+    let compilation = check_compilation(config, hardware_config, &calibration, &failed)?;
     findings.extend(compilation);
     Ok(findings)
+}
+
+/// The error of a config that cannot be used
+fn to_setup_error(error: ConfigError) -> SetupError {
+    SetupError::Config(error.to_string())
+}
+
+/// The finding's line of the report
+fn format_finding(finding: &Finding) -> String {
+    let level = if finding.is_error {
+        "error  "
+    } else {
+        "warning"
+    };
+    format!("  {level} {}: {}\n", finding.subject, finding.message)
 }
 
 /// The calibration each qubit's gates, readout and counts need, that it lacks
@@ -172,22 +165,35 @@ fn check_qubits(config: &BackendConfig, calibration: &DeviceCalibration) -> Vec<
     findings
 }
 
+/// The qubit's calibration that its X gates are compiled from
 fn check_gate_fields(name: &str, qubit: &QubitCalibration, findings: &mut Vec<Finding>) {
     let values = [
         &qubit.frequency,
         &qubit.pi_pulse_amplitude,
         &qubit.pi_pulse_duration,
     ];
-    for (field, value) in REQUIRED_QUBIT_FIELDS.iter().zip(values) {
-        if get_value(value.as_ref()).is_none() {
-            findings.push(Finding::error(
-                name,
-                format!("has no {field}, which its X gates need"),
-            ));
-        }
+    for field in list_missing(&REQUIRED_QUBIT_FIELDS, &values) {
+        findings.push(Finding::error(
+            name,
+            format!("has no {field}, which its X gates need"),
+        ));
     }
 }
 
+/// The names of the fields that have no value, the values being in the names' order
+fn list_missing(
+    fields: &[&'static str],
+    values: &[&Option<CalibrationValue<f64>>],
+) -> Vec<&'static str> {
+    fields
+        .iter()
+        .zip(values)
+        .filter(|(_, value)| get_value_unless_nan(value.as_ref()).is_none())
+        .map(|(field, _)| *field)
+        .collect()
+}
+
+/// The resonator's calibration that the qubit's readout is compiled from
 fn check_resonator_fields(
     name: &str,
     qubit_id: i64,
@@ -209,13 +215,11 @@ fn check_resonator_fields(
         &resonator.pulse_duration,
         &resonator.acq_integration_time,
     ];
-    for (field, value) in REQUIRED_RESONATOR_FIELDS.iter().zip(values) {
-        if get_value(value.as_ref()).is_none() {
-            findings.push(Finding::error(
-                name,
-                format!("has no resonator {field}, which its readout needs"),
-            ));
-        }
+    for field in list_missing(&REQUIRED_RESONATOR_FIELDS, &values) {
+        findings.push(Finding::error(
+            name,
+            format!("has no resonator {field}, which its readout needs"),
+        ));
     }
 }
 
@@ -258,41 +262,71 @@ fn check_couplers(
 ) -> Result<Vec<Finding>, SetupError> {
     let mut couplers: IndexMap<BTreeSet<i64>, &CouplerCalibration> = IndexMap::new();
     for coupler in calibration.couplers.iter().flatten() {
-        couplers.insert(qubit_pair(coupler.full_name.as_deref())?, coupler);
+        couplers.insert(parse_qubit_pair(coupler.full_name.as_deref())?, coupler);
     }
     let mut findings = Vec::new();
     for (first, second) in config.device_config.coupling_dict.values() {
-        let pair = qubit_pair(Some(&format!("{first}_{second}")))?;
+        let pair = parse_qubit_pair(Some(&format!("{first}_{second}")))?;
         let name: Vec<String> = pair.iter().map(|&id| get_element_name(id)).collect();
         let name = name.join("_");
-        let Some(coupler) = couplers.get(&pair) else {
-            findings.push(Finding::warning(
+        match couplers.get(&pair) {
+            Some(coupler) => findings.extend(check_coupler_pulse(name, coupler)),
+            None => findings.push(Finding::warning(
                 name,
                 "has no calibration, so its qubits get no cz",
-            ));
-            continue;
-        };
-        let duration = get_value(coupler.cz_pulse_duration_rise.as_ref()).unwrap_or(0.0)
-            + get_value(coupler.cz_pulse_duration_constant.as_ref()).unwrap_or(0.0);
-        if get_value(coupler.frequency.as_ref()).is_none() {
-            findings.push(Finding::error(
-                name,
-                "has no frequency, which its CZ is played at",
-            ));
-        } else if duration <= 0.0
-            || matches!(
-                get_value(coupler.cz_pulse_amplitude.as_ref()),
-                None | Some(0.0)
-            )
-        {
-            findings.push(Finding::error(
-                name,
-                "is calibrated with no CZ pulse, so the cz the SDK offers on its qubits only \
-                 shifts their phases",
-            ));
+            )),
         }
     }
     Ok(findings)
+}
+
+/// The numbers of the two qubits a coupler's name joins, e.g. {6, 7} for q06_q07
+fn parse_qubit_pair(name: Option<&str>) -> Result<BTreeSet<i64>, SetupError> {
+    let mut pair = BTreeSet::new();
+    let name = name.unwrap_or_default();
+    if name.is_empty() {
+        return Ok(pair);
+    }
+    for qubit in name.split('_') {
+        let Some(id) = parse_qubit_name(qubit) else {
+            return Err(SetupError::Config(format!(
+                "invalid literal for int() with base 10: '{}'",
+                qubit.trim_start_matches('q')
+            )));
+        };
+        pair.insert(id);
+    }
+    Ok(pair)
+}
+
+/// What is wrong with the CZ pulse of a calibrated coupler, if anything is
+fn check_coupler_pulse(name: String, coupler: &CouplerCalibration) -> Option<Finding> {
+    let duration = get_value_unless_nan(coupler.cz_pulse_duration_rise.as_ref()).unwrap_or(0.0)
+        + get_value_unless_nan(coupler.cz_pulse_duration_constant.as_ref()).unwrap_or(0.0);
+    if get_value_unless_nan(coupler.frequency.as_ref()).is_none() {
+        return Some(Finding::error(
+            name,
+            "has no frequency, which its CZ is played at",
+        ));
+    }
+    let amplitude = get_value_unless_nan(coupler.cz_pulse_amplitude.as_ref());
+    if duration <= 0.0 || matches!(amplitude, None | Some(0.0)) {
+        return Some(Finding::error(
+            name,
+            "is calibrated with no CZ pulse, so the cz the SDK offers on its qubits only \
+             shifts their phases",
+        ));
+    }
+    None
+}
+
+/// The transmons and couplers that have an error already
+fn list_failed_subjects(findings: &[Finding]) -> BTreeSet<String> {
+    findings
+        .iter()
+        .filter(|finding| finding.is_error)
+        .map(|finding| finding.subject.clone())
+        .collect()
 }
 
 /// What the compiler refuses of each port and clock gate-level jobs play, and the NCO
@@ -305,34 +339,23 @@ fn check_compilation(
 ) -> Result<Vec<Finding>, SetupError> {
     let qubit_ids = config.device_config.qubit_numbers();
     let names: Vec<String> = qubit_ids.iter().map(|&id| get_element_name(id)).collect();
-    let lo_frequencies = lo_frequencies(hardware_config);
+    let lo_frequencies = read_lo_frequencies(hardware_config);
     let compiler = GateCompiler::new(config, hardware_config)?;
     let mut findings = Vec::new();
     for (index, (&qubit_id, name)) in qubit_ids.iter().zip(&names).enumerate() {
         if with_errors.contains(name) {
             continue;
         }
-        let drive = calibration
-            .qubits
-            .iter()
-            .find(|qubit| qubit.id == Some(qubit_id));
-        findings.extend(check_port_clock(
+        findings.extend(check_drive_port(
             &compiler,
-            &format!("x ${index};"),
-            &format!("{name}:mw-{name}.01"),
-            drive.and_then(|qubit| get_value(qubit.frequency.as_ref())),
+            calibration,
+            (index, qubit_id, name),
             &lo_frequencies,
         ));
-        let readout = calibration
-            .resonators
-            .iter()
-            .flatten()
-            .find(|resonator| resonator.id == Some(qubit_id));
-        findings.extend(check_port_clock(
+        findings.extend(check_readout_port(
             &compiler,
-            &format!("c[0] = measure ${index};"),
-            &format!("{name}:res-{name}.ro"),
-            readout.and_then(|resonator| get_value(resonator.frequency.as_ref())),
+            calibration,
+            (index, qubit_id, name),
             &lo_frequencies,
         ));
     }
@@ -344,7 +367,7 @@ fn check_compilation(
         {
             continue;
         }
-        let statement = cz_statement(&names, parent, child)?;
+        let statement = write_cz_statement(&names, parent, child)?;
         findings.extend(check_port_clock(
             &compiler,
             &statement,
@@ -356,27 +379,22 @@ fn check_compilation(
     Ok(findings)
 }
 
-/// A cz of the two elements, by their places among the device's
-fn cz_statement(names: &[String], parent: &str, child: &str) -> Result<String, SetupError> {
-    let index = |element: &str| {
-        names
-            .iter()
-            .position(|name| name == element)
-            .ok_or_else(|| SetupError::Config(format!("'{element}' is not in list")))
-    };
-    Ok(format!("cz ${}, ${};", index(parent)?, index(child)?))
-}
-
-/// Compiles gates for the device as the executor does
-struct GateCompiler {
-    dt: f64,
-    device: Device,
-    // `Arc`: as `get_device_config`'s callers share it
-    device_config: Arc<QuantumDevice>,
-    hardware: HardwareConfig,
+/// The LO frequency the hardware config sets for each port and clock that has one
+fn read_lo_frequencies(hardware_config: &Value) -> IndexMap<String, f64> {
+    let mut frequencies = IndexMap::new();
+    let entries = hardware_config
+        .pointer("/hardware_options/modulation_frequencies")
+        .and_then(Value::as_object);
+    for (port_clock, entry) in entries.into_iter().flatten() {
+        if let Some(lo) = entry.get("lo_freq").and_then(Value::as_f64) {
+            frequencies.insert(port_clock.clone(), lo);
+        }
+    }
+    frequencies
 }
 
 impl GateCompiler {
+    /// A compiler of the device's configs
     fn new(config: &BackendConfig, hardware_config: &Value) -> Result<Self, SetupError> {
         let text = bcc_config::pyjson::to_dumps(hardware_config)
             .map_err(|error| SetupError::Config(error.to_string()))?;
@@ -401,6 +419,58 @@ impl GateCompiler {
     }
 }
 
+/// What is refused of the drive of the qubit, given as its place, id and name
+fn check_drive_port(
+    compiler: &GateCompiler,
+    calibration: &DeviceCalibration,
+    (index, qubit_id, name): (usize, i64, &str),
+    lo_frequencies: &IndexMap<String, f64>,
+) -> Option<Finding> {
+    let drive = calibration
+        .qubits
+        .iter()
+        .find(|qubit| qubit.id == Some(qubit_id));
+    check_port_clock(
+        compiler,
+        &format!("x ${index};"),
+        &format!("{name}:mw-{name}.01"),
+        drive.and_then(|qubit| get_value_unless_nan(qubit.frequency.as_ref())),
+        lo_frequencies,
+    )
+}
+
+/// What is refused of the readout of the qubit, given as its place, id and name
+fn check_readout_port(
+    compiler: &GateCompiler,
+    calibration: &DeviceCalibration,
+    (index, qubit_id, name): (usize, i64, &str),
+    lo_frequencies: &IndexMap<String, f64>,
+) -> Option<Finding> {
+    let readout = calibration
+        .resonators
+        .iter()
+        .flatten()
+        .find(|resonator| resonator.id == Some(qubit_id));
+    check_port_clock(
+        compiler,
+        &format!("c[0] = measure ${index};"),
+        &format!("{name}:res-{name}.ro"),
+        readout.and_then(|resonator| get_value_unless_nan(resonator.frequency.as_ref())),
+        lo_frequencies,
+    )
+}
+
+/// A cz of the two elements, by their places among the device's
+fn write_cz_statement(names: &[String], parent: &str, child: &str) -> Result<String, SetupError> {
+    let index = |element: &str| {
+        names
+            .iter()
+            .position(|name| name == element)
+            .ok_or_else(|| SetupError::Config(format!("'{element}' is not in list")))
+    };
+    Ok(format!("cz ${}, ${};", index(parent)?, index(child)?))
+}
+
 /// What is refused of a circuit of the statement, which plays the port and clock at the
 /// frequency: an NCO frequency beyond a sequencer's, naming the LO where the hardware config sets
 /// the port and clock one, or else what the compiler refuses
@@ -412,22 +482,11 @@ fn check_port_clock(
     lo_frequencies: &IndexMap<String, f64>,
 ) -> Option<Finding> {
     let subject = port_clock.split(':').next().unwrap_or(port_clock);
-    if let (Some(&lo), Some(frequency)) = (lo_frequencies.get(port_clock), frequency) {
-        let nco = frequency - lo;
-        if nco.abs() > NCO_LIMIT_HZ {
-            return Some(Finding::error(
-                subject,
-                format!(
-                    "the LO of {port_clock} is {:.1} MHz, so its NCO would be {:.1} MHz, \
-                     beyond ±{:.0} MHz; set the LO within {:.0} MHz of its {:.1} MHz",
-                    lo / 1e6,
-                    nco / 1e6,
-                    NCO_LIMIT_HZ / 1e6,
-                    NCO_LIMIT_HZ / 1e6,
-                    frequency / 1e6,
-                ),
-            ));
-        }
+    if let (Some(&lo), Some(frequency)) = (lo_frequencies.get(port_clock), frequency)
+        && (frequency - lo).abs() > NCO_LIMIT_HZ
+    {
+        let message = describe_nco_excess(port_clock, lo, frequency);
+        return Some(Finding::error(subject, message));
     }
     match compiler.compile(statement) {
         Ok(()) => None,
@@ -438,43 +497,40 @@ fn check_port_clock(
     }
 }
 
-/// The LO frequency the hardware config sets for each port and clock that has one
-fn lo_frequencies(hardware_config: &Value) -> IndexMap<String, f64> {
-    let mut frequencies = IndexMap::new();
-    let entries = hardware_config
-        .pointer("/hardware_options/modulation_frequencies")
-        .and_then(Value::as_object);
-    for (port_clock, entry) in entries.into_iter().flatten() {
-        if let Some(lo) = entry.get("lo_freq").and_then(Value::as_f64) {
-            frequencies.insert(port_clock.clone(), lo);
+/// Why an LO leaves a sequencer's NCO beyond its limit
+fn describe_nco_excess(port_clock: &str, lo: f64, frequency: f64) -> String {
+    let nco = frequency - lo;
+    format!(
+        "the LO of {port_clock} is {:.1} MHz, so its NCO would be {:.1} MHz, \
+         beyond ±{:.0} MHz; set the LO within {:.0} MHz of its {:.1} MHz",
+        lo / 1e6,
+        nco / 1e6,
+        NCO_LIMIT_HZ / 1e6,
+        NCO_LIMIT_HZ / 1e6,
+        frequency / 1e6,
+    )
+}
+
+/// The calibrated value as a number, leaving out NaN, which is no calibration either
+fn get_value_unless_nan(value: Option<&CalibrationValue<f64>>) -> Option<f64> {
+    get_value(value).filter(|number| !number.is_nan())
+}
+
+impl Finding {
+    /// What fails gate-level jobs or their counts
+    fn error(subject: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            is_error: true,
+            subject: subject.into(),
+            message: message.into(),
         }
     }
-    frequencies
-}
 
-/// The numbers of the two qubits a coupler's name joins, e.g. {6, 7} for q06_q07
-fn qubit_pair(name: Option<&str>) -> Result<BTreeSet<i64>, SetupError> {
-    let mut pair = BTreeSet::new();
-    let name = name.unwrap_or_default();
-    if name.is_empty() {
-        return Ok(pair);
-    }
-    for qubit in name.split('_') {
-        let Some(id) = parse_qubit_name(qubit) else {
-            return Err(SetupError::Config(format!(
-                "invalid literal for int() with base 10: '{}'",
-                qubit.trim_start_matches('q')
-            )));
-        };
-        pair.insert(id);
-    }
-    Ok(pair)
-}
-
-/// The calibration value's number, or none if it has none
-fn get_value(value: Option<&CalibrationValue<f64>>) -> Option<f64> {
-    match value {
-        Some(value) if !value.value.is_nan() => Some(value.value),
-        _ => None,
+    /// What leaves the jobs a gate fewer
+    fn warning(subject: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            is_error: false,
+            ..Self::error(subject, message)
+        }
     }
 }

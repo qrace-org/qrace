@@ -22,6 +22,7 @@ use bcc::http::Api;
 use common::*;
 use serde_json::json;
 
+/// Whether the text is a UUID of version 4
 fn is_uuid4(text: &str) -> bool {
     uuid::Uuid::try_parse(text).is_ok_and(|id| id.get_version_num() == 4)
 }

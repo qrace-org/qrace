@@ -51,37 +51,30 @@ pub async fn book(
 ) -> Result<Booking, BookingError> {
     let device_name = settings.default_prefix.as_str();
     let duration = check_times(settings, start, end)?;
-    let (day_start, day_end) = day_of(start)?;
+    let (day_start, day_end) = get_day_of(start)?;
 
     let mut transaction = db.begin_immediate().await?;
     check_free(&mut transaction, device_name, start, end).await?;
-    let of_the_day = overlapping(
-        &mut transaction,
-        device_name,
-        day_start,
-        day_end,
-        Some(&user_id),
-    )
-    .await?;
-    if i64::try_from(of_the_day.len()).unwrap_or(i64::MAX) >= settings.max_slots_per_day {
-        return Err(BookingError::Limit(format!(
-            "you have exceeded the maximum {} bookings per day for {}-{}",
-            settings.max_slots_per_day,
-            python_time(day_start),
-            python_time(day_end)
-        )));
-    }
-    let booking = Booking {
-        id: uuid::Uuid::new_v4().to_string(),
-        device_name: device_name.to_owned(),
-        user_id: Some(user_id),
-        start_utc: start,
-        end_utc: end,
-        total_duration: duration,
-    };
+    check_daily_limit(&mut transaction, settings, &user_id, (day_start, day_end)).await?;
+    let booking = get_new_booking(device_name, user_id, (start, end), duration);
     insert(&mut transaction, &booking).await?;
     transaction.commit().await?;
     Ok(booking)
+}
+
+/// Cancels the user's booking, or anyone's for an admin, unless it has started
+pub async fn cancel(
+    db: &Db,
+    settings: &DeviceSettings,
+    booking_id: &str,
+    user_id: &str,
+    is_admin: bool,
+) -> Result<(), BookingError> {
+    let device_name = &settings.default_prefix;
+    let booking = find_own_booking(db, device_name, booking_id, user_id, is_admin).await?;
+    check_not_started(&booking, settings.utc_now())?;
+    delete(db, device_name, booking_id).await?;
+    Ok(())
 }
 
 /// The seconds from `start` to `end`, refused if the device's limits do not allow them
@@ -100,7 +93,7 @@ fn check_times(
             python_time(start)
         )));
     }
-    let duration = seconds(start, end);
+    let duration = get_duration_seconds(start, end);
     if duration > settings.max_time_slot_length {
         return Err(BookingError::Refused(format!(
             "duration is beyond the limit of {} seconds",
@@ -116,8 +109,17 @@ fn check_times(
     Ok(duration)
 }
 
+/// The seconds from the one time to the other
+fn get_duration_seconds(from: DateTime<Utc>, to: DateTime<Utc>) -> f64 {
+    let span = to - from;
+    match span.num_microseconds() {
+        Some(micros) => micros as f64 / 1e6,
+        None => span.num_seconds() as f64,
+    }
+}
+
 /// The start and the end of the day, in UTC, that the time is in
-fn day_of(time: DateTime<Utc>) -> Result<(DateTime<Utc>, DateTime<Utc>), BookingError> {
+fn get_day_of(time: DateTime<Utc>) -> Result<(DateTime<Utc>, DateTime<Utc>), BookingError> {
     let day_start = time.date_naive().and_time(NaiveTime::MIN).and_utc();
     let day_end = day_start
         .checked_add_days(Days::new(1))
@@ -143,27 +145,64 @@ async fn check_free(
     Ok(())
 }
 
-/// Cancels the user's booking, or anyone's for an admin, unless it has started
-pub async fn cancel(
-    db: &Db,
+/// Refuses a booking past the user's bookings of its day
+async fn check_daily_limit(
+    transaction: &mut ImmediateTransaction,
     settings: &DeviceSettings,
+    user_id: &str,
+    (day_start, day_end): (DateTime<Utc>, DateTime<Utc>),
+) -> Result<(), BookingError> {
+    let of_the_day = overlapping(
+        transaction,
+        &settings.default_prefix,
+        day_start,
+        day_end,
+        Some(user_id),
+    )
+    .await?;
+    if i64::try_from(of_the_day.len()).unwrap_or(i64::MAX) >= settings.max_slots_per_day {
+        return Err(BookingError::Limit(format!(
+            "you have exceeded the maximum {} bookings per day for {}-{}",
+            settings.max_slots_per_day,
+            python_time(day_start),
+            python_time(day_end)
+        )));
+    }
+    Ok(())
+}
+
+/// A new booking of the device for the user
+fn get_new_booking(
+    device_name: &str,
+    user_id: String,
+    (start, end): (DateTime<Utc>, DateTime<Utc>),
+    duration: f64,
+) -> Booking {
+    Booking {
+        id: uuid::Uuid::new_v4().to_string(),
+        device_name: device_name.to_owned(),
+        user_id: Some(user_id),
+        start_utc: start,
+        end_utc: end,
+        total_duration: duration,
+    }
+}
+
+/// The booking of the id that the user may cancel
+async fn find_own_booking(
+    db: &Db,
+    device_name: &str,
     booking_id: &str,
     user_id: &str,
     is_admin: bool,
-) -> Result<(), BookingError> {
-    let found = get(db, &settings.default_prefix, booking_id).await?;
-    let booking = match found {
+) -> Result<Booking, BookingError> {
+    match get(db, device_name, booking_id).await? {
         // to anyone else, another's booking is as if it were not there
-        Some(booking) if is_admin || booking.user_id.as_deref() == Some(user_id) => booking,
-        _ => {
-            return Err(BookingError::NotFound(format!(
-                "the booking of id {booking_id} was not found"
-            )));
-        }
-    };
-    check_not_started(&booking, settings.utc_now())?;
-    delete(db, &settings.default_prefix, booking_id).await?;
-    Ok(())
+        Some(booking) if is_admin || booking.user_id.as_deref() == Some(user_id) => Ok(booking),
+        _ => Err(BookingError::NotFound(format!(
+            "the booking of id {booking_id} was not found"
+        ))),
+    }
 }
 
 /// Refuses to cancel a booking that is under way or over
@@ -180,12 +219,4 @@ fn check_not_started(booking: &Booking, now: DateTime<Utc>) -> Result<(), Bookin
         )));
     }
     Ok(())
-}
-
-fn seconds(from: DateTime<Utc>, to: DateTime<Utc>) -> f64 {
-    let span = to - from;
-    match span.num_microseconds() {
-        Some(micros) => micros as f64 / 1e6,
-        None => span.num_seconds() as f64,
-    }
 }

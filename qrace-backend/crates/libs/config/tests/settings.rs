@@ -64,6 +64,7 @@ fn load_hardware_config_of_quantify_schedulers_config_type() {
     assert!(!loaded.as_object().unwrap().is_empty());
 }
 
+/// Reads a simulated device's settings with the seed, as starting it does
 fn start_simulator_with_seed(seed: &str) -> String {
     let folder = tempfile::tempdir().unwrap();
     let devices = read(

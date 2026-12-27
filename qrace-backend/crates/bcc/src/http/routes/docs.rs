@@ -25,12 +25,13 @@ pub(super) const ROUTES: &[Route] = routes![
     GET | HEAD "/redoc" => redoc(prefix),
 ];
 
-/// The schema the Python backend generates, which a test of its keeps this file equal to
+/// The pages that show the schema
 const SWAGGER: &str = include_str!("../../../openapi/docs.html");
 const REDOC: &str = include_str!("../../../openapi/redoc.html");
 const OAUTH2_REDIRECT: &str = include_str!("../../../openapi/oauth2-redirect.html");
 const HTML: &str = "text/html; charset=utf-8";
 
+/// The schema, naming the device's prefix as its server
 async fn openapi(api: &Api, prefix: &str) -> Result<Reply, ApiError> {
     let schema = if prefix.is_empty() {
         api.openapi.schema.clone()
@@ -40,18 +41,22 @@ async fn openapi(api: &Api, prefix: &str) -> Result<Reply, ApiError> {
     Ok(Reply::json(StatusCode::OK, schema))
 }
 
-fn page(html: &str, prefix: &str) -> Reply {
-    Reply::new(StatusCode::OK, HTML, html.replace("{root_path}", prefix))
-}
-
+/// Swagger UI's page
 async fn swagger(prefix: &str) -> Result<Reply, ApiError> {
-    Ok(page(SWAGGER, prefix))
+    Ok(render_page(SWAGGER, prefix))
 }
 
+/// ReDoc's page
 async fn redoc(prefix: &str) -> Result<Reply, ApiError> {
-    Ok(page(REDOC, prefix))
+    Ok(render_page(REDOC, prefix))
 }
 
+/// The page Swagger UI's sign-in returns to
 async fn oauth2_redirect() -> Result<Reply, ApiError> {
     Ok(Reply::new(StatusCode::OK, HTML, OAUTH2_REDIRECT))
+}
+
+/// The page, its links under the prefix
+fn render_page(html: &str, prefix: &str) -> Reply {
+    Reply::new(StatusCode::OK, HTML, html.replace("{root_path}", prefix))
 }

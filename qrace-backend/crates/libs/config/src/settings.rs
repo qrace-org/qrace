@@ -49,63 +49,9 @@ pub struct SettingsContext {
     pub app_root: PathBuf,
 }
 
-impl SettingsContext {
-    /// The context of this process: its env variables and folder, and the root of the
-    /// default files
-    pub fn from_process() -> std::io::Result<Self> {
-        let current_dir = std::env::current_dir()?;
-        let app_root = get_app_root(&std::env::current_exe()?.canonicalize()?)
-            .unwrap_or_else(|| current_dir.clone());
-        // a variable that is not Unicode is left out
-        let mut environment = Environment::new();
-        for (key, value) in std::env::vars_os() {
-            if let (Ok(key), Ok(value)) = (key.into_string(), value.into_string()) {
-                environment.insert(key, value);
-            }
-        }
-        Ok(Self {
-            environment,
-            current_dir,
-            app_root,
-        })
-    }
-}
-
-/// The folder of the default files of an executable: its own, or, of one in a `target`
-/// folder of cargo's, the folder holding `target`, where a checkout's files are
-fn get_app_root(executable: &Path) -> Option<PathBuf> {
-    let folder = executable.parent()?;
-    for ancestor in folder.ancestors() {
-        if is_target_folder(ancestor)
-            && let Some(checkout) = ancestor.parent()
-        {
-            return Some(checkout.to_path_buf());
-        }
-    }
-    Some(folder.to_path_buf())
-}
-
-/// Whether the folder is one that cargo builds into
-fn is_target_folder(folder: &Path) -> bool {
-    let is_named_target = matches!(folder.file_name(), Some(name) if name == "target");
-    is_named_target && folder.join("CACHEDIR.TAG").is_file()
-}
-
 /// A value kept out of debug output
 #[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct Secret(String);
-
-impl Secret {
-    pub fn expose(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Debug for Secret {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Secret(..)")
-    }
-}
 
 /// What recalibrates a device
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -175,6 +121,54 @@ pub struct DeviceSettings {
     pub current_date: Option<DateTime<FixedOffset>>,
 }
 
+/// The devices a process serves, the first being the default one
+#[derive(Debug, Clone)]
+pub struct Devices(Vec<DeviceSettings>);
+
+/// A setting's value, or the kind and message of the error that refuses it
+type Parsed<T> = Result<T, (&'static str, String)>;
+
+/// The values a device's settings are read from, by precedence
+// `'a`: it borrows the process's environment rather than copying it for each device
+struct Source<'a> {
+    device_env_prefix: Option<String>,
+    environment: &'a Environment,
+    /// the env variables, by their lower-cased names
+    shared: BTreeMap<String, String>,
+    /// the env file's values, by their lower-cased keys
+    file: BTreeMap<String, String>,
+    errors: Vec<ErrorDetail>,
+}
+
+impl SettingsContext {
+    /// The context of this process: its env variables and folder, and the root of the
+    /// default files
+    pub fn from_process() -> std::io::Result<Self> {
+        let current_dir = std::env::current_dir()?;
+        let app_root = get_app_root(&std::env::current_exe()?.canonicalize()?)
+            .unwrap_or_else(|| current_dir.clone());
+        Ok(Self {
+            environment: read_process_environment(),
+            current_dir,
+            app_root,
+        })
+    }
+}
+
+impl Secret {
+    /// The value itself, for where it is used
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Secret {
+    /// Writes that there is a value, not what it is
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Secret(..)")
+    }
+}
+
 impl DeviceSettings {
     /// The time now in UTC, or `BCC_CURRENT_DATE` where set
     pub fn utc_now(&self) -> DateTime<Utc> {
@@ -229,14 +223,11 @@ impl DeviceSettings {
         self.storage_root.join(prefix)
     }
 
+    /// The folder of this device's own files
     fn device_root(&self) -> PathBuf {
         self.storage_root.join(&self.default_prefix)
     }
 }
-
-/// The devices a process serves, the first being the default one
-#[derive(Debug, Clone)]
-pub struct Devices(Vec<DeviceSettings>);
 
 impl Devices {
     /// Reads the devices of the env files, or of `.env` where none is given; a later file of
@@ -252,13 +243,7 @@ impl Devices {
         for env_file in env_files {
             let env_file = resolve(&context.current_dir.join(env_file));
             let device = read_device_settings(&env_file, context)?;
-            match devices
-                .iter_mut()
-                .find(|other| other.default_prefix == device.default_prefix)
-            {
-                Some(other) => *other = device,
-                None => devices.push(device),
-            }
+            add_or_replace_device(&mut devices, device);
         }
         Ok(Self(devices))
     }
@@ -298,6 +283,7 @@ impl Devices {
     }
 
     // `impl Iterator`: some iterator over the devices, whose own type callers need not know
+    /// The devices, the default one first
     pub fn iter(&self) -> impl Iterator<Item = &DeviceSettings> {
         self.0.iter()
     }
@@ -322,546 +308,50 @@ pub fn read_device_settings(
         &context.environment,
         device_env_prefix.as_deref(),
     )?;
-    let source = Source {
-        device_env_prefix,
-        environment: &context.environment,
-        shared: by_lowercase_name(
-            context
-                .environment
-                .iter()
-                .map(|(key, value)| (key, Some(value))),
-        ),
-        file: by_lowercase_name(file_values.iter().map(|(key, value)| (key, value.as_ref()))),
-        errors: Vec::new(),
-    };
-    source.read(context)
+    let source = Source::new(device_env_prefix, &context.environment, &file_values);
+    source.read_settings(context)
 }
 
-/// The device's `default_prefix`, which names it: the environment's, or else the env file's
-fn find_default_prefix<'v>(
-    file_values: &'v [(String, Option<String>)],
-    environment: &'v Environment,
-) -> Option<&'v str> {
-    // `'v`: the name found is borrowed from one of the two, not copied
-    if let Some(prefix) = non_empty(environment.get("BCC_DEFAULT_PREFIX")) {
-        return Some(prefix);
-    }
-    let (_, value) = file_values
-        .iter()
-        .find(|(key, _)| key == "BCC_DEFAULT_PREFIX")?;
-    non_empty(value.as_ref())
-}
-
-/// The values that are not empty, by their keys in lower case
-// generic over the iterator, as the environment and the env file keep their values differently
-fn by_lowercase_name<'v>(
-    values: impl Iterator<Item = (&'v String, Option<&'v String>)>,
-) -> BTreeMap<String, String> {
-    let mut by_name = BTreeMap::new();
-    for (key, value) in values {
-        if let Some(value) = non_empty(value) {
-            by_name.insert(key.to_lowercase(), value.to_owned());
+/// The env variables of this process; one that is not Unicode is left out
+fn read_process_environment() -> Environment {
+    let mut environment = Environment::new();
+    for (key, value) in std::env::vars_os() {
+        if let (Ok(key), Ok(value)) = (key.into_string(), value.into_string()) {
+            environment.insert(key, value);
         }
     }
-    by_name
+    environment
 }
 
-fn read_env_file(
-    env_file: &Path,
-    environment: &Environment,
-) -> Result<Vec<(String, Option<String>)>, ConfigError> {
-    if !env_file.is_file() {
-        return Ok(Vec::new());
-    }
-    let text =
-        std::fs::read_to_string(env_file).map_err(|error| ConfigError::io(env_file, error))?;
-    Ok(dotenv::parse(&text, environment))
-}
-
-fn non_empty(value: Option<&String>) -> Option<&str> {
-    value.map(String::as_str).filter(|value| !value.is_empty())
-}
-
-fn check_keys_are_prefixed(
-    env_file: &Path,
-    file_values: &[(String, Option<String>)],
-) -> Result<(), ConfigError> {
-    let mut bare: Vec<&str> = file_values
-        .iter()
-        .map(|(key, _)| key.as_str())
-        .filter(|key| !key.starts_with("BCC_"))
-        .collect();
-    if bare.is_empty() {
-        return Ok(());
-    }
-    bare.sort_unstable();
-    Err(ConfigError::Refused(format!(
-        "{}: {} must be written BCC_<NAME>, as only BCC_ prefixed keys are read",
-        env_file.display(),
-        bare.join(", ")
-    )))
-}
-
-fn check_no_removed_keys(
-    env_file: &Path,
-    file_values: &[(String, Option<String>)],
-    environment: &Environment,
-    device_env_prefix: Option<&str>,
-) -> Result<(), ConfigError> {
-    let values = set_keys(file_values, environment, device_env_prefix);
-    let mut problems = Vec::new();
-    for (key, replacement) in RENAMED_KEYS {
-        if values.contains_key(key) {
-            problems.push(format!("{key} is now {replacement}"));
+/// The folder of the default files of an executable: its own, or, of one in a `target`
+/// folder of cargo's, the folder holding `target`, where a checkout's files are
+fn get_app_root(executable: &Path) -> Option<PathBuf> {
+    let folder = executable.parent()?;
+    for ancestor in folder.ancestors() {
+        if is_target_folder(ancestor)
+            && let Some(checkout) = ancestor.parent()
+        {
+            return Some(checkout.to_path_buf());
         }
     }
-    if let Some(executor) = values.get("BCC_EXECUTOR_TYPE")
-        && *executor != "rfqontrol"
+    Some(folder.to_path_buf())
+}
+
+/// Whether the folder is one that cargo builds into
+fn is_target_folder(folder: &Path) -> bool {
+    let is_named_target = matches!(folder.file_name(), Some(name) if name == "target");
+    is_named_target && folder.join("CACHEDIR.TAG").is_file()
+}
+
+/// Puts the device in the place of the one of its name, or after the others
+fn add_or_replace_device(devices: &mut Vec<DeviceSettings>, device: DeviceSettings) {
+    match devices
+        .iter_mut()
+        .find(|other| other.default_prefix == device.default_prefix)
     {
-        problems.push(format!(
-            "BCC_EXECUTOR_TYPE={executor} is gone: rfqontrol is the one executor"
-        ));
+        Some(other) => *other = device,
+        None => devices.push(device),
     }
-    if problems.is_empty() {
-        return Ok(());
-    }
-    Err(ConfigError::Refused(format!(
-        "{} or the environment: {}",
-        env_file.display(),
-        problems.join("; ")
-    )))
-}
-
-/// Every setting that is set, by its `BCC_<NAME>` key, from the env file and the environment
-fn set_keys<'v>(
-    file_values: &'v [(String, Option<String>)],
-    environment: &'v Environment,
-    device_env_prefix: Option<&str>,
-) -> BTreeMap<String, &'v str> {
-    // `'v`: the values are borrowed from the file's and the environment's, not copied
-    let mut values = BTreeMap::new();
-    for (key, value) in file_values {
-        if let Some(value) = non_empty(value.as_ref()) {
-            values.insert(key.clone(), value);
-        }
-    }
-    for (key, value) in environment {
-        if !value.is_empty() {
-            values.insert(key.clone(), value.as_str());
-        }
-    }
-    // the device's own variables last, as they override the others
-    if let Some(prefix) = device_env_prefix {
-        for (key, value) in environment {
-            if let Some(name) = key.strip_prefix(prefix)
-                && !value.is_empty()
-            {
-                values.insert(format!("BCC_{name}"), value.as_str());
-            }
-        }
-    }
-    values
-}
-
-/// `BCC_<PREFIX>_`, `<PREFIX>` being the default prefix in upper case with `_` for any
-/// character but letters and digits
-fn get_device_env_prefix(default_prefix: &str) -> String {
-    let prefix: String = default_prefix
-        .to_uppercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-        .collect();
-    format!("BCC_{prefix}_")
-}
-
-type Parsed<T> = Result<T, (&'static str, String)>;
-
-/// The values a device's settings are read from, by precedence
-// `'a`: it borrows the process's environment rather than copying it for each device
-struct Source<'a> {
-    device_env_prefix: Option<String>,
-    environment: &'a Environment,
-    /// the env variables, by their lower-cased names
-    shared: BTreeMap<String, String>,
-    /// the env file's values, by their lower-cased keys
-    file: BTreeMap<String, String>,
-    errors: Vec<ErrorDetail>,
-}
-
-impl Source<'_> {
-    fn raw(&self, name: &str) -> Option<String> {
-        let key = format!("bcc_{}", name.to_lowercase());
-        if let Some(value) = self.device_value(name) {
-            return Some(value);
-        }
-        self.shared
-            .get(&key)
-            .or_else(|| self.file.get(&key))
-            .cloned()
-    }
-
-    /// The device's own env variable of the name
-    fn device_value(&self, name: &str) -> Option<String> {
-        let prefix = self.device_env_prefix.as_ref()?;
-        let value = self.environment.get(&format!("{prefix}{name}"));
-        non_empty(value).map(str::to_owned)
-    }
-
-    fn fail(&mut self, field: &str, kind: &'static str, msg: String, input: Option<&str>) {
-        self.errors.push(ErrorDetail {
-            kind,
-            loc: vec![Loc::from(field)],
-            msg,
-            input: input.map(|input| input.into()),
-        });
-    }
-
-    /// The setting read with `parse`, noting what it refuses; none if unset or refused
-    // `T` is whatever the setting is read as, and `FnOnce` a parser that is called once
-    fn parsed<T>(
-        &mut self,
-        field: &str,
-        name: &str,
-        parse: impl FnOnce(&str) -> Parsed<T>,
-    ) -> Option<T> {
-        let raw = self.raw(name)?;
-        match parse(&raw) {
-            Ok(value) => Some(value),
-            Err((kind, msg)) => {
-                self.fail(field, kind, msg, Some(&raw));
-                None
-            }
-        }
-    }
-
-    fn string(&mut self, field: &str, default: &str) -> String {
-        self.raw(&field.to_uppercase())
-            .unwrap_or_else(|| default.to_owned())
-    }
-
-    fn required(&mut self, field: &str) -> String {
-        self.raw(&field.to_uppercase()).unwrap_or_else(|| {
-            self.fail(field, "missing", "Field required".to_owned(), None);
-            String::new()
-        })
-    }
-
-    fn float(&mut self, field: &str, default: f64) -> f64 {
-        self.parsed(field, &field.to_uppercase(), |raw| {
-            lax::parse_float(raw).ok_or_else(|| {
-                (
-                    "float_parsing",
-                    "Input should be a valid number, unable to parse string as a number".to_owned(),
-                )
-            })
-        })
-        .unwrap_or(default)
-    }
-
-    /// A limit, a negative one of which is none at all
-    fn limit(&mut self, field: &str, default: f64) -> f64 {
-        let value = self.float(field, default);
-        if value > 0.0 { value } else { 0.0 }
-    }
-
-    fn int(&mut self, field: &str, default: i64) -> i64 {
-        self.parsed(field, &field.to_uppercase(), |raw| {
-            lax::parse_int(raw).ok_or_else(|| {
-                (
-                    "int_parsing",
-                    "Input should be a valid integer, unable to parse string as an integer"
-                        .to_owned(),
-                )
-            })
-        })
-        .unwrap_or(default)
-    }
-
-    fn int_limit(&mut self, field: &str, default: i64) -> i64 {
-        self.int(field, default).max(0)
-    }
-
-    /// An int that may not be negative
-    fn count(&mut self, field: &str, default: i64) -> i64 {
-        let value = self.int(field, default);
-        if value < 0 {
-            let raw = self.raw(&field.to_uppercase());
-            self.fail(
-                field,
-                "greater_than_equal",
-                "Input should be greater than or equal to 0".to_owned(),
-                raw.as_deref(),
-            );
-        }
-        value
-    }
-
-    fn bool(&mut self, field: &str, default: bool) -> bool {
-        self.parsed(field, &field.to_uppercase(), |raw| {
-            lax::parse_bool(raw).ok_or_else(|| {
-                (
-                    "bool_parsing",
-                    "Input should be a valid boolean, unable to interpret input".to_owned(),
-                )
-            })
-        })
-        .unwrap_or(default)
-    }
-
-    fn path(&mut self, field: &str, default: PathBuf, context: &SettingsContext) -> PathBuf {
-        let path = match self.raw(&field.to_uppercase()) {
-            Some(given) => PathBuf::from(given),
-            None => default,
-        };
-        absolute(&context.current_dir, &path)
-    }
-
-    /// The path of a file that must exist
-    fn key_file(
-        &mut self,
-        field: &str,
-        default: PathBuf,
-        context: &SettingsContext,
-        message: impl FnOnce(&Path) -> String,
-    ) -> PathBuf {
-        let given = self.raw(&field.to_uppercase());
-        let path = match &given {
-            Some(given) => PathBuf::from(given),
-            None => default,
-        };
-        let path = resolve(&context.current_dir.join(path));
-        if !path.exists() {
-            let msg = format!("Value error, {}", message(&path));
-            self.fail(field, "value_error", msg, given.as_deref());
-        }
-        path
-    }
-
-    fn calibrator(&mut self) -> Calibrator {
-        self.parsed("calibrator", "CALIBRATOR", |raw| match raw {
-            "rfqontrol-tuner" => Ok(Calibrator::RfqontrolTuner),
-            "none" => Ok(Calibrator::None),
-            _ => Err((
-                "literal_error",
-                "Input should be 'rfqontrol-tuner' or 'none'".to_owned(),
-            )),
-        })
-        .unwrap_or(Calibrator::RfqontrolTuner)
-    }
-
-    fn worker_wait_time(&mut self) -> f64 {
-        let seconds = self.float("max_worker_wait_time", 5.0);
-        if seconds.is_nan() || seconds <= 0.0 {
-            let raw = self.raw("MAX_WORKER_WAIT_TIME");
-            self.fail(
-                "max_worker_wait_time",
-                "greater_than",
-                "Input should be greater than 0".to_owned(),
-                raw.as_deref(),
-            );
-        }
-        seconds
-    }
-
-    /// The origins listed, separated by commas
-    fn cors_origins(&mut self) -> Vec<String> {
-        let mut cors_origins = Vec::new();
-        for origin in self.raw("CORS_ORIGINS").unwrap_or_default().split(',') {
-            let origin = origin.trim();
-            if !origin.is_empty() {
-                cors_origins.push(origin.to_owned());
-            }
-        }
-        cors_origins
-    }
-
-    fn current_date(&mut self) -> Option<DateTime<FixedOffset>> {
-        self.parsed("current_date", "CURRENT_DATE", |raw| {
-            lax::parse_datetime(raw).map_err(|reason| {
-                (
-                    "datetime_from_date_parsing",
-                    format!("Input should be a valid datetime or date, {reason}"),
-                )
-            })
-        })
-    }
-
-    /// Reads every setting, then gives all that are refused together
-    // one line a setting, in the order that their errors are listed in
-    fn read(mut self, context: &SettingsContext) -> Result<DeviceSettings, ConfigError> {
-        let root = context.app_root.clone();
-        let default_prefix = self.required("default_prefix");
-        let app_settings = self.string("app_settings", "production");
-        let storage_root = self.path("storage_root", "/tmp".into(), context);
-        let storage_prefix_dirname = self.raw("STORAGE_PREFIX_DIRNAME");
-        let logfile_download_pool_dirname =
-            self.string("logfile_download_pool_dirname", "logfile_download_pool");
-        let job_upload_pool_dirname = self.string("job_upload_pool_dirname", "job_upload_pool");
-        let job_pre_proc_pool_dirname =
-            self.string("job_pre_proc_pool_dirname", "job_preproc_pool");
-        let job_supervisor_log_name = self
-            .raw("JOB_SUPERVISOR_LOG")
-            .unwrap_or_else(|| "job_supervisor.log".to_owned());
-        let job_supervisor_log_max_bytes =
-            self.count("job_supervisor_log_max_bytes", 10 * 1024 * 1024);
-        let job_supervisor_log_backup_count = self.count("job_supervisor_log_backup_count", 5);
-        let executor_data_dirname = self.string("executor_data_dirname", "executor_data");
-        let backend_settings = self.path(
-            "backend_settings",
-            root.join("backend_config.toml"),
-            context,
-        );
-        let calibration_seed = self.path(
-            "calibration_seed",
-            root.join("calibration.seed.toml"),
-            context,
-        );
-        let calibrator = self.calibrator();
-        let calibration_node_config_file = self.path(
-            "calibration_node_config_file",
-            root.join("node_config.calib.toml"),
-            context,
-        );
-        let calibration_device_config_file = self.path(
-            "calibration_device_config_file",
-            root.join("device_config.calib.toml"),
-            context,
-        );
-        let calibration_spi_config_file = self.path(
-            "calibration_spi_config_file",
-            root.join("spi_config.calib.toml"),
-            context,
-        );
-        let mss_machine_root_url = self.string("mss_machine_root_url", "http://localhost:8002");
-        let mss_device_events_endpoint = self.raw("MSS_DEVICE_EVENTS_ENDPOINT");
-        let mss_connection_timeout = self.float("mss_connection_timeout", 5.0);
-        let mss_connection_max_attempts = self.int("mss_connection_max_attempts", 5);
-        let mss_response_timeout = self.float("mss_response_timeout", 120.0);
-        let mss_max_reconnection_delay = self.float("mss_max_reconnection_delay", 60.0);
-        let machine_root_url = self.string("machine_root_url", "http://localhost:8000");
-        let port = self.int("port", 8000);
-        let mss_public_key_path = self.key_file(
-            "mss_public_key_path",
-            root.join("public-mss-key.pem"),
-            context,
-            |path| format!("{} does not exist", path.display()),
-        );
-        let mss_nonce_ttl = self.float("mss_nonce_ttl", 300.0);
-        let jobs_store_ttl = self.float("jobs_store_ttl", 1_209_600.0);
-        let private_key_file = self.key_file(
-            "private_key_file",
-            root.join("private-bcc-key.pem"),
-            context,
-            |path| format!("private key file '{}' does not exist", path.display()),
-        );
-        let private_key_password = self.raw("PRIVATE_KEY_PASSWORD").map(Secret);
-        let hardware_config_file = self.path(
-            "hardware_config_file",
-            root.join("hardware-config.json"),
-            context,
-        );
-        let instruments_file = self.path("instruments_file", root.join("instruments.yml"), context);
-        let max_time_slot_length = self.limit("max_time_slot_length", 21_600.0);
-        let min_time_slot_length = self.limit("min_time_slot_length", 120.0);
-        let max_slots_per_day = self.int_limit("max_slots_per_day", 1);
-        let max_idle_time = self.int_limit("max_idle_time", 900);
-        let max_execution_time = self.int_limit("max_execution_time", 600);
-        let max_preprocessing_time = self.int_limit("max_preprocessing_time", 300);
-        let max_postprocessing_time = self.int_limit("max_postprocessing_time", 180);
-        let max_recalibration_queue_time = self.int_limit("max_recalibration_queue_time", 5400);
-        let max_execution_queue_time = self.int_limit("max_execution_queue_time", 86_400);
-        let max_worker_start_time = self.int_limit("max_worker_start_time", 600);
-        let max_worker_wait_time = self.worker_wait_time();
-        let default_recalibration_interval = self.float("default_recalibration_interval", 86_400.0);
-        let recalibrations_ttl = self.float("recalibrations_ttl", 1_209_600.0);
-        let should_recalibrate_at_start = self.bool("should_recalibrate_at_start", false);
-        let booking_db_url = make_sqlite_path_absolute(
-            self.string("booking_db_url", "sqlite:///booking_db.db"),
-            &context.current_dir,
-        );
-        let jwt_secret = Secret(self.required("jwt_secret"));
-        let jwt_ttl = self.limit("jwt_ttl", 900.0);
-        let cors_origins = self.cors_origins();
-        let log_level = self.string("log_level", "ERROR").trim().to_uppercase();
-        let current_date = self.current_date();
-
-        if !self.errors.is_empty() {
-            return Err(ValidationError {
-                title: TITLE.to_owned(),
-                errors: self.errors,
-            }
-            .into());
-        }
-        let mss_device_events_endpoint = match mss_device_events_endpoint {
-            Some(endpoint) => endpoint,
-            None => get_mss_device_events_endpoint(&mss_machine_root_url, &default_prefix)
-                .map_err(|message| ValidationError::value(TITLE, message))?,
-        };
-        Ok(DeviceSettings {
-            current_date: current_date.filter(|_| app_settings != "production"),
-            default_prefix,
-            app_settings,
-            storage_root,
-            storage_prefix_dirname,
-            logfile_download_pool_dirname,
-            job_upload_pool_dirname,
-            job_pre_proc_pool_dirname,
-            job_supervisor_log_name,
-            job_supervisor_log_max_bytes,
-            job_supervisor_log_backup_count,
-            executor_data_dirname,
-            backend_settings,
-            calibration_seed,
-            calibrator,
-            calibration_node_config_file,
-            calibration_device_config_file,
-            calibration_spi_config_file,
-            mss_machine_root_url,
-            mss_device_events_endpoint,
-            mss_connection_timeout,
-            mss_connection_max_attempts,
-            mss_response_timeout,
-            mss_max_reconnection_delay,
-            machine_root_url,
-            port,
-            mss_public_key_path,
-            mss_nonce_ttl,
-            jobs_store_ttl,
-            private_key_file,
-            private_key_password,
-            hardware_config_file,
-            instruments_file,
-            max_time_slot_length,
-            min_time_slot_length,
-            max_slots_per_day,
-            max_idle_time,
-            max_execution_time,
-            max_preprocessing_time,
-            max_postprocessing_time,
-            max_recalibration_queue_time,
-            max_execution_queue_time,
-            max_worker_start_time,
-            max_worker_wait_time,
-            default_recalibration_interval,
-            recalibrations_ttl,
-            should_recalibrate_at_start,
-            booking_db_url,
-            jwt_secret,
-            jwt_ttl,
-            cors_origins,
-            log_level,
-        })
-    }
-}
-
-/// The path from the folder, as Python's `Path.absolute` writes it: without `.` steps and
-/// repeated separators
-fn absolute(folder: &Path, path: &Path) -> PathBuf {
-    folder
-        .join(path)
-        .components()
-        .filter(|component| *component != Component::CurDir)
-        .collect()
 }
 
 /// The absolute path with its links followed, as Python's `Path.resolve`, as far as it exists
@@ -887,12 +377,525 @@ pub(crate) fn resolve(path: &Path) -> PathBuf {
     result
 }
 
-fn make_sqlite_path_absolute(url: String, folder: &Path) -> String {
+/// The env file's keys and values; none where there is no file
+fn read_env_file(
+    env_file: &Path,
+    environment: &Environment,
+) -> Result<Vec<(String, Option<String>)>, ConfigError> {
+    if !env_file.is_file() {
+        return Ok(Vec::new());
+    }
+    let text =
+        std::fs::read_to_string(env_file).map_err(|error| ConfigError::io(env_file, error))?;
+    Ok(dotenv::parse(&text, environment))
+}
+
+/// Refuses an env file with a key without the `BCC_` prefix
+fn check_keys_are_prefixed(
+    env_file: &Path,
+    file_values: &[(String, Option<String>)],
+) -> Result<(), ConfigError> {
+    let mut bare: Vec<&str> = file_values
+        .iter()
+        .map(|(key, _)| key.as_str())
+        .filter(|key| !key.starts_with("BCC_"))
+        .collect();
+    if bare.is_empty() {
+        return Ok(());
+    }
+    bare.sort_unstable();
+    Err(ConfigError::Refused(format!(
+        "{}: {} must be written BCC_<NAME>, as only BCC_ prefixed keys are read",
+        env_file.display(),
+        bare.join(", ")
+    )))
+}
+
+/// The device's `default_prefix`, which names it: the environment's, or else the env file's
+fn find_default_prefix<'v>(
+    file_values: &'v [(String, Option<String>)],
+    environment: &'v Environment,
+) -> Option<&'v str> {
+    // `'v`: the name found is borrowed from one of the two, not copied
+    if let Some(prefix) = get_non_empty(environment.get("BCC_DEFAULT_PREFIX")) {
+        return Some(prefix);
+    }
+    let (_, value) = file_values
+        .iter()
+        .find(|(key, _)| key == "BCC_DEFAULT_PREFIX")?;
+    get_non_empty(value.as_ref())
+}
+
+/// The value, if there is one and it is not empty
+fn get_non_empty(value: Option<&String>) -> Option<&str> {
+    value.map(String::as_str).filter(|value| !value.is_empty())
+}
+
+/// `BCC_<PREFIX>_`, `<PREFIX>` being the default prefix in upper case with `_` for any
+/// character but letters and digits
+fn get_device_env_prefix(default_prefix: &str) -> String {
+    let prefix: String = default_prefix
+        .to_uppercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    format!("BCC_{prefix}_")
+}
+
+/// Refuses the keys of settings that were renamed or removed
+fn check_no_removed_keys(
+    env_file: &Path,
+    file_values: &[(String, Option<String>)],
+    environment: &Environment,
+    device_env_prefix: Option<&str>,
+) -> Result<(), ConfigError> {
+    let values = collect_set_values(file_values, environment, device_env_prefix);
+    let mut problems = Vec::new();
+    for (key, replacement) in RENAMED_KEYS {
+        if values.contains_key(key) {
+            problems.push(format!("{key} is now {replacement}"));
+        }
+    }
+    if let Some(executor) = values.get("BCC_EXECUTOR_TYPE")
+        && *executor != "rfqontrol"
+    {
+        problems.push(format!(
+            "BCC_EXECUTOR_TYPE={executor} is gone: rfqontrol is the one executor"
+        ));
+    }
+    if problems.is_empty() {
+        return Ok(());
+    }
+    Err(ConfigError::Refused(format!(
+        "{} or the environment: {}",
+        env_file.display(),
+        problems.join("; ")
+    )))
+}
+
+/// Every setting that is set, by its `BCC_<NAME>` key, from the env file and the environment
+fn collect_set_values<'v>(
+    file_values: &'v [(String, Option<String>)],
+    environment: &'v Environment,
+    device_env_prefix: Option<&str>,
+) -> BTreeMap<String, &'v str> {
+    // `'v`: the values are borrowed from the file's and the environment's, not copied
+    let mut values = BTreeMap::new();
+    for (key, value) in file_values {
+        if let Some(value) = get_non_empty(value.as_ref()) {
+            values.insert(key.clone(), value);
+        }
+    }
+    for (key, value) in environment {
+        if !value.is_empty() {
+            values.insert(key.clone(), value.as_str());
+        }
+    }
+    // the device's own variables last, as they override the others
+    if let Some(prefix) = device_env_prefix {
+        for (key, value) in environment {
+            if let Some(name) = key.strip_prefix(prefix)
+                && !value.is_empty()
+            {
+                values.insert(format!("BCC_{name}"), value.as_str());
+            }
+        }
+    }
+    values
+}
+
+impl<'a> Source<'a> {
+    /// The values the device of the env prefix is read from
+    fn new(
+        device_env_prefix: Option<String>,
+        environment: &'a Environment,
+        file_values: &[(String, Option<String>)],
+    ) -> Self {
+        let shared = environment.iter().map(|(key, value)| (key, Some(value)));
+        let file = file_values.iter().map(|(key, value)| (key, value.as_ref()));
+        Self {
+            device_env_prefix,
+            environment,
+            shared: index_by_lowercase_name(shared),
+            file: index_by_lowercase_name(file),
+            errors: Vec::new(),
+        }
+    }
+
+    /// Reads every setting, then gives all that are refused together
+    fn read_settings(mut self, context: &SettingsContext) -> Result<DeviceSettings, ConfigError> {
+        let mut settings = self.read_every_setting(context);
+        if !self.errors.is_empty() {
+            return Err(ValidationError {
+                title: TITLE.to_owned(),
+                errors: self.errors,
+            }
+            .into());
+        }
+        if settings.mss_device_events_endpoint.is_empty() {
+            settings.mss_device_events_endpoint = get_mss_device_events_endpoint(
+                &settings.mss_machine_root_url,
+                &settings.default_prefix,
+            )
+            .map_err(|message| ValidationError::value(TITLE, message))?;
+        }
+        if settings.app_settings == "production" {
+            settings.current_date = None;
+        }
+        Ok(settings)
+    }
+
+    /// Each setting as it is set, or its default, noting those that are refused
+    // one entry a setting: they are read, and their errors listed, in the order written here
+    fn read_every_setting(&mut self, context: &SettingsContext) -> DeviceSettings {
+        let root = &context.app_root;
+        DeviceSettings {
+            default_prefix: self.read_required("default_prefix"),
+            app_settings: self.read_string("app_settings", "production"),
+            storage_root: self.read_path("storage_root", "/tmp".into(), context),
+            storage_prefix_dirname: self.get_raw("STORAGE_PREFIX_DIRNAME"),
+            logfile_download_pool_dirname: self
+                .read_string("logfile_download_pool_dirname", "logfile_download_pool"),
+            job_upload_pool_dirname: self.read_string("job_upload_pool_dirname", "job_upload_pool"),
+            job_pre_proc_pool_dirname: self
+                .read_string("job_pre_proc_pool_dirname", "job_preproc_pool"),
+            job_supervisor_log_name: self
+                .get_raw("JOB_SUPERVISOR_LOG")
+                .unwrap_or_else(|| "job_supervisor.log".to_owned()),
+            job_supervisor_log_max_bytes: self
+                .read_count("job_supervisor_log_max_bytes", 10 * 1024 * 1024),
+            job_supervisor_log_backup_count: self.read_count("job_supervisor_log_backup_count", 5),
+            executor_data_dirname: self.read_string("executor_data_dirname", "executor_data"),
+            backend_settings: self.read_path(
+                "backend_settings",
+                root.join("backend_config.toml"),
+                context,
+            ),
+            calibration_seed: self.read_path(
+                "calibration_seed",
+                root.join("calibration.seed.toml"),
+                context,
+            ),
+            calibrator: self.read_calibrator(),
+            calibration_node_config_file: self.read_path(
+                "calibration_node_config_file",
+                root.join("node_config.calib.toml"),
+                context,
+            ),
+            calibration_device_config_file: self.read_path(
+                "calibration_device_config_file",
+                root.join("device_config.calib.toml"),
+                context,
+            ),
+            calibration_spi_config_file: self.read_path(
+                "calibration_spi_config_file",
+                root.join("spi_config.calib.toml"),
+                context,
+            ),
+            mss_machine_root_url: self.read_string("mss_machine_root_url", "http://localhost:8002"),
+            // made from MSS's URL once every setting is read, where not given
+            mss_device_events_endpoint: self
+                .get_raw("MSS_DEVICE_EVENTS_ENDPOINT")
+                .unwrap_or_default(),
+            mss_connection_timeout: self.read_float("mss_connection_timeout", 5.0),
+            mss_connection_max_attempts: self.read_int("mss_connection_max_attempts", 5),
+            mss_response_timeout: self.read_float("mss_response_timeout", 120.0),
+            mss_max_reconnection_delay: self.read_float("mss_max_reconnection_delay", 60.0),
+            machine_root_url: self.read_string("machine_root_url", "http://localhost:8000"),
+            port: self.read_int("port", 8000),
+            mss_public_key_path: self.read_key_file(
+                "mss_public_key_path",
+                root.join("public-mss-key.pem"),
+                context,
+                |path| format!("{} does not exist", path.display()),
+            ),
+            mss_nonce_ttl: self.read_float("mss_nonce_ttl", 300.0),
+            jobs_store_ttl: self.read_float("jobs_store_ttl", 14.0 * 86_400.0),
+            private_key_file: self.read_key_file(
+                "private_key_file",
+                root.join("private-bcc-key.pem"),
+                context,
+                |path| format!("private key file '{}' does not exist", path.display()),
+            ),
+            private_key_password: self.get_raw("PRIVATE_KEY_PASSWORD").map(Secret),
+            hardware_config_file: self.read_path(
+                "hardware_config_file",
+                root.join("hardware-config.json"),
+                context,
+            ),
+            instruments_file: self.read_path(
+                "instruments_file",
+                root.join("instruments.yml"),
+                context,
+            ),
+            max_time_slot_length: self.read_limit("max_time_slot_length", 6.0 * 3600.0),
+            min_time_slot_length: self.read_limit("min_time_slot_length", 120.0),
+            max_slots_per_day: self.read_int_limit("max_slots_per_day", 1),
+            max_idle_time: self.read_int_limit("max_idle_time", 900),
+            max_execution_time: self.read_int_limit("max_execution_time", 600),
+            max_preprocessing_time: self.read_int_limit("max_preprocessing_time", 300),
+            max_postprocessing_time: self.read_int_limit("max_postprocessing_time", 180),
+            max_recalibration_queue_time: self.read_int_limit("max_recalibration_queue_time", 5400),
+            max_execution_queue_time: self.read_int_limit("max_execution_queue_time", 86_400),
+            max_worker_start_time: self.read_int_limit("max_worker_start_time", 600),
+            max_worker_wait_time: self.read_worker_wait_time(),
+            default_recalibration_interval: self
+                .read_float("default_recalibration_interval", 86_400.0),
+            recalibrations_ttl: self.read_float("recalibrations_ttl", 14.0 * 86_400.0),
+            should_recalibrate_at_start: self.read_bool("should_recalibrate_at_start", false),
+            booking_db_url: resolve_sqlite_path(
+                self.read_string("booking_db_url", "sqlite:///booking_db.db"),
+                &context.current_dir,
+            ),
+            jwt_secret: Secret(self.read_required("jwt_secret")),
+            jwt_ttl: self.read_limit("jwt_ttl", 900.0),
+            cors_origins: self.read_cors_origins(),
+            log_level: self.read_string("log_level", "ERROR").trim().to_uppercase(),
+            current_date: self.read_current_date(),
+        }
+    }
+
+    /// The setting's value as written, from where it takes precedence; none if unset
+    fn get_raw(&self, name: &str) -> Option<String> {
+        let key = format!("bcc_{}", name.to_lowercase());
+        if let Some(value) = self.get_device_value(name) {
+            return Some(value);
+        }
+        self.shared
+            .get(&key)
+            .or_else(|| self.file.get(&key))
+            .cloned()
+    }
+
+    /// The device's own env variable of the name
+    fn get_device_value(&self, name: &str) -> Option<String> {
+        let prefix = self.device_env_prefix.as_ref()?;
+        let value = self.environment.get(&format!("{prefix}{name}"));
+        get_non_empty(value).map(str::to_owned)
+    }
+
+    /// A text setting, or its default
+    fn read_string(&mut self, field: &str, default: &str) -> String {
+        self.get_raw(&field.to_uppercase())
+            .unwrap_or_else(|| default.to_owned())
+    }
+
+    /// A text setting that has no default
+    fn read_required(&mut self, field: &str) -> String {
+        self.get_raw(&field.to_uppercase()).unwrap_or_else(|| {
+            self.note_error(field, "missing", "Field required".to_owned(), None);
+            String::new()
+        })
+    }
+
+    /// A number setting, or its default
+    fn read_float(&mut self, field: &str, default: f64) -> f64 {
+        self.parse_setting(field, &field.to_uppercase(), |raw| {
+            lax::parse_float(raw).ok_or_else(|| {
+                (
+                    "float_parsing",
+                    "Input should be a valid number, unable to parse string as a number".to_owned(),
+                )
+            })
+        })
+        .unwrap_or(default)
+    }
+
+    /// A limit, a negative one of which is none at all
+    fn read_limit(&mut self, field: &str, default: f64) -> f64 {
+        let value = self.read_float(field, default);
+        if value > 0.0 { value } else { 0.0 }
+    }
+
+    /// A whole number setting, or its default
+    fn read_int(&mut self, field: &str, default: i64) -> i64 {
+        self.parse_setting(field, &field.to_uppercase(), |raw| {
+            lax::parse_int(raw).ok_or_else(|| {
+                (
+                    "int_parsing",
+                    "Input should be a valid integer, unable to parse string as an integer"
+                        .to_owned(),
+                )
+            })
+        })
+        .unwrap_or(default)
+    }
+
+    /// A whole number limit, a negative one of which is none at all
+    fn read_int_limit(&mut self, field: &str, default: i64) -> i64 {
+        self.read_int(field, default).max(0)
+    }
+
+    /// An int that may not be negative
+    fn read_count(&mut self, field: &str, default: i64) -> i64 {
+        let value = self.read_int(field, default);
+        if value < 0 {
+            let raw = self.get_raw(&field.to_uppercase());
+            self.note_error(
+                field,
+                "greater_than_equal",
+                "Input should be greater than or equal to 0".to_owned(),
+                raw.as_deref(),
+            );
+        }
+        value
+    }
+
+    /// A yes or no setting, or its default
+    fn read_bool(&mut self, field: &str, default: bool) -> bool {
+        self.parse_setting(field, &field.to_uppercase(), |raw| {
+            lax::parse_bool(raw).ok_or_else(|| {
+                (
+                    "bool_parsing",
+                    "Input should be a valid boolean, unable to interpret input".to_owned(),
+                )
+            })
+        })
+        .unwrap_or(default)
+    }
+
+    /// A path setting, or its default, from the current folder
+    fn read_path(&mut self, field: &str, default: PathBuf, context: &SettingsContext) -> PathBuf {
+        let path = match self.get_raw(&field.to_uppercase()) {
+            Some(given) => PathBuf::from(given),
+            None => default,
+        };
+        resolve_path(&context.current_dir, &path)
+    }
+
+    /// The path of a file that must exist
+    fn read_key_file(
+        &mut self,
+        field: &str,
+        default: PathBuf,
+        context: &SettingsContext,
+        message: impl FnOnce(&Path) -> String,
+    ) -> PathBuf {
+        let given = self.get_raw(&field.to_uppercase());
+        let path = match &given {
+            Some(given) => PathBuf::from(given),
+            None => default,
+        };
+        let path = resolve(&context.current_dir.join(path));
+        if !path.exists() {
+            let msg = format!("Value error, {}", message(&path));
+            self.note_error(field, "value_error", msg, given.as_deref());
+        }
+        path
+    }
+
+    /// What recalibrates the device
+    fn read_calibrator(&mut self) -> Calibrator {
+        self.parse_setting("calibrator", "CALIBRATOR", |raw| match raw {
+            "rfqontrol-tuner" => Ok(Calibrator::RfqontrolTuner),
+            "none" => Ok(Calibrator::None),
+            _ => Err((
+                "literal_error",
+                "Input should be 'rfqontrol-tuner' or 'none'".to_owned(),
+            )),
+        })
+        .unwrap_or(Calibrator::RfqontrolTuner)
+    }
+
+    /// The seconds a worker waits at most, which must be above 0
+    fn read_worker_wait_time(&mut self) -> f64 {
+        let seconds = self.read_float("max_worker_wait_time", 5.0);
+        if seconds.is_nan() || seconds <= 0.0 {
+            let raw = self.get_raw("MAX_WORKER_WAIT_TIME");
+            self.note_error(
+                "max_worker_wait_time",
+                "greater_than",
+                "Input should be greater than 0".to_owned(),
+                raw.as_deref(),
+            );
+        }
+        seconds
+    }
+
+    /// The origins listed, separated by commas
+    fn read_cors_origins(&mut self) -> Vec<String> {
+        let mut cors_origins = Vec::new();
+        for origin in self.get_raw("CORS_ORIGINS").unwrap_or_default().split(',') {
+            let origin = origin.trim();
+            if !origin.is_empty() {
+                cors_origins.push(origin.to_owned());
+            }
+        }
+        cors_origins
+    }
+
+    /// The date that stands in for now, if one is set
+    fn read_current_date(&mut self) -> Option<DateTime<FixedOffset>> {
+        self.parse_setting("current_date", "CURRENT_DATE", |raw| {
+            lax::parse_datetime(raw).map_err(|reason| {
+                (
+                    "datetime_from_date_parsing",
+                    format!("Input should be a valid datetime or date, {reason}"),
+                )
+            })
+        })
+    }
+
+    /// The setting read with `parse`, noting what it refuses; none if unset or refused
+    // `T` is whatever the setting is read as, and `FnOnce` a parser that is called once
+    fn parse_setting<T>(
+        &mut self,
+        field: &str,
+        name: &str,
+        parse: impl FnOnce(&str) -> Parsed<T>,
+    ) -> Option<T> {
+        let raw = self.get_raw(name)?;
+        match parse(&raw) {
+            Ok(value) => Some(value),
+            Err((kind, msg)) => {
+                self.note_error(field, kind, msg, Some(&raw));
+                None
+            }
+        }
+    }
+
+    /// Notes that a setting is refused
+    fn note_error(&mut self, field: &str, kind: &'static str, msg: String, input: Option<&str>) {
+        self.errors.push(ErrorDetail {
+            kind,
+            loc: vec![Loc::from(field)],
+            msg,
+            input: input.map(|input| input.into()),
+        });
+    }
+}
+
+/// The values that are not empty, by their keys in lower case
+// generic over the iterator, as the environment and the env file keep their values differently
+fn index_by_lowercase_name<'v>(
+    values: impl Iterator<Item = (&'v String, Option<&'v String>)>,
+) -> BTreeMap<String, String> {
+    let mut by_name = BTreeMap::new();
+    for (key, value) in values {
+        if let Some(value) = get_non_empty(value) {
+            by_name.insert(key.to_lowercase(), value.to_owned());
+        }
+    }
+    by_name
+}
+
+/// The path from the folder, as Python's `Path.absolute` writes it: without `.` steps and
+/// repeated separators
+fn resolve_path(folder: &Path, path: &Path) -> PathBuf {
+    folder
+        .join(path)
+        .components()
+        .filter(|component| *component != Component::CurDir)
+        .collect()
+}
+
+/// The URL with a relative path of an SQLite database made absolute
+fn resolve_sqlite_path(url: String, folder: &Path) -> String {
     match url.strip_prefix(SQLITE_URL_PREFIX) {
         Some(path) if !matches!(path, "" | ":memory:") && !Path::new(path).is_absolute() => {
             format!(
                 "{SQLITE_URL_PREFIX}{}",
-                absolute(folder, Path::new(path)).display()
+                resolve_path(folder, Path::new(path)).display()
             )
         }
         _ => url,

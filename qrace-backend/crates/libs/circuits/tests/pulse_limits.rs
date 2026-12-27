@@ -29,6 +29,7 @@ const FREQUENCIES: [(&str, f64); 3] = [
     ("q12_q13_coupler", 4.0e9),
 ];
 
+/// Pulse limits that the tests' blocks are within or beyond
 fn limits() -> PulseLimits {
     let by_kind = |drive: f64, readout: f64| {
         IndexMap::from([(FrameKind::Drive, drive), (FrameKind::Readout, readout)])
@@ -44,6 +45,7 @@ fn limits() -> PulseLimits {
     }
 }
 
+/// The calibrated frequency of each frame
 fn frequencies() -> IndexMap<String, f64> {
     FREQUENCIES
         .iter()
@@ -184,6 +186,7 @@ fn a_device_without_limits_takes_no_pulse_level_jobs() {
     );
 }
 
+/// The backend config of the fixtures, with its seed calibration
 fn seeded_config() -> BackendConfig {
     BackendConfig::from_toml(
         &fixture("backend_config.toml"),

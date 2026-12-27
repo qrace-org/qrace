@@ -45,7 +45,7 @@ pub fn wake_workers(settings: &DeviceSettings, kind: &str) {
             continue;
         }
         // a file half written, or deleted meanwhile, costs that worker its wait's timeout
-        let port = port_in(&entry.path());
+        let port = read_port(&entry.path());
         if let Some(port) = port
             && let Ok(sender) = UdpSocket::bind("127.0.0.1:0")
         {
@@ -62,7 +62,7 @@ pub fn delete_job_files(
     job_id: &str,
     experiment_folder: Option<&Path>,
 ) -> std::io::Result<()> {
-    for file in job_files(settings, job_id) {
+    for file in list_job_files(settings, job_id) {
         match fs::remove_file(file) {
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
             _ => {}
@@ -75,13 +75,13 @@ pub fn delete_job_files(
 }
 
 /// The port a waiting worker's file gives
-fn port_in(file: &Path) -> Option<u16> {
+fn read_port(file: &Path) -> Option<u16> {
     let text = fs::read_to_string(file).ok()?;
     text.trim().parse().ok()
 }
 
 /// The files the device may keep of the job
-fn job_files(settings: &DeviceSettings, job_id: &str) -> [PathBuf; 4] {
+fn list_job_files(settings: &DeviceSettings, job_id: &str) -> [PathBuf; 4] {
     let preprocessed = settings.preprocessed_job_pool();
     [
         settings.job_upload_pool().join(job_id),

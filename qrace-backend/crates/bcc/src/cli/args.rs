@@ -19,6 +19,7 @@ use std::path::PathBuf;
 use clap::error::ErrorKind;
 use clap::{ArgAction, Args, CommandFactory, Parser, Subcommand, ValueEnum};
 
+/// The names of the commands
 const COMMANDS: [&str; 4] = ["start", "serve", "worker", "check-gate-level"];
 
 /// Manage the Backend Control Computer (BCC); start is the default command.
@@ -34,6 +35,7 @@ pub struct Cli {
     pub command: Command,
 }
 
+/// What `bcc` is to do
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Serve the API, and run a heavy worker for each device and the light workers
@@ -49,6 +51,7 @@ pub enum Command {
     CheckGateLevel(CheckArgs),
 }
 
+/// The arguments of `check-gate-level`
 #[derive(Debug, Args)]
 pub struct CheckArgs {
     /// The env file of each device to check.
@@ -56,6 +59,7 @@ pub struct CheckArgs {
     pub env_files: Vec<PathBuf>,
 }
 
+/// The env files of the devices
 #[derive(Debug, Args)]
 pub struct EnvFiles {
     /// The env file of a device to serve, given once for each device; default: the files
@@ -64,23 +68,25 @@ pub struct EnvFiles {
     pub env_files: Vec<PathBuf>,
 }
 
+/// Where the API listens
 #[derive(Debug, Args)]
 pub struct ApiArgs {
     /// Bind socket to this host.
     #[arg(long, default_value = "0.0.0.0")]
     pub host: String,
     /// Bind socket to this port; default: the first device's PORT.
-    #[arg(long, value_parser = parse_int, allow_negative_numbers = true)]
+    #[arg(long, value_parser = parse_python_int, allow_negative_numbers = true)]
     pub port: Option<i64>,
     /// Allow forwarding of IPS only if done by the given IP.
     #[arg(long)]
     pub forwarded_allow_ips: Option<String>,
     /// Accepted for compatibility; has no effect, the API is one process serving requests
     /// on every processor.
-    #[arg(long, value_parser = parse_int, allow_negative_numbers = true)]
+    #[arg(long, value_parser = parse_python_int, allow_negative_numbers = true)]
     pub workers: Option<i64>,
 }
 
+/// The arguments of `start`
 #[derive(Debug, Args)]
 pub struct StartArgs {
     #[command(flatten)]
@@ -88,10 +94,11 @@ pub struct StartArgs {
     #[command(flatten)]
     pub api: ApiArgs,
     /// The number of workers for every device's postprocessing.
-    #[arg(long, default_value = "1", value_parser = parse_int, allow_negative_numbers = true)]
+    #[arg(long, default_value = "1", value_parser = parse_python_int, allow_negative_numbers = true)]
     pub light_workers: i64,
 }
 
+/// The arguments of `serve`
 #[derive(Debug, Args)]
 pub struct ServeArgs {
     #[command(flatten)]
@@ -103,12 +110,14 @@ pub struct ServeArgs {
     pub should_reload: bool,
 }
 
+/// Which work a worker does
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum WorkerKind {
     Heavy,
     Light,
 }
 
+/// The arguments of `worker`
 #[derive(Debug, Args)]
 pub struct WorkerArgs {
     #[command(flatten)]
@@ -144,6 +153,7 @@ impl Command {
         notices
     }
 
+    /// The env files the command was given
     pub fn env_files(&self) -> &[PathBuf] {
         match self {
             Self::Start(args) => &args.env.env_files,
@@ -153,6 +163,7 @@ impl Command {
         }
     }
 
+    /// The command as it is typed
     pub fn name(&self) -> &'static str {
         match self {
             Self::Start(_) => "start",
@@ -163,22 +174,19 @@ impl Command {
     }
 }
 
-/// An integer as Python's `int` reads one: in surrounding space, with a sign, and with
-/// underscores between digits
-fn parse_int(text: &str) -> Result<i64, String> {
-    let trimmed = text.trim();
-    let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
-    let is_grouped = digits
-        .split('_')
-        .all(|group| !group.is_empty() && group.bytes().all(|byte| byte.is_ascii_digit()));
-    let invalid = || format!("invalid int value: '{text}'");
-    if !is_grouped {
-        return Err(invalid());
+/// Parses the arguments after the program's name; an error, printed, exits with 2
+pub fn parse(arguments: Vec<OsString>) -> Result<Cli, clap::Error> {
+    let arguments = std::iter::once(OsString::from("bcc")).chain(with_default_command(arguments));
+    let cli = Cli::try_parse_from(arguments)?;
+    if let Command::Start(args) = &cli.command
+        && args.light_workers < 1
+    {
+        return Err(Cli::command().error(
+            ErrorKind::ValueValidation,
+            "--light-workers must be at least 1",
+        ));
     }
-    trimmed
-        .replace('_', "")
-        .parse()
-        .map_err(|_: ParseIntError| invalid())
+    Ok(cli)
 }
 
 /// The arguments with start before them when they name no command
@@ -196,17 +204,20 @@ pub fn with_default_command(arguments: Vec<OsString>) -> Vec<OsString> {
     with_start
 }
 
-/// Parses the arguments after the program's name; an error, printed, exits with 2
-pub fn parse(arguments: Vec<OsString>) -> Result<Cli, clap::Error> {
-    let arguments = std::iter::once(OsString::from("bcc")).chain(with_default_command(arguments));
-    let cli = Cli::try_parse_from(arguments)?;
-    if let Command::Start(args) = &cli.command
-        && args.light_workers < 1
-    {
-        return Err(Cli::command().error(
-            ErrorKind::ValueValidation,
-            "--light-workers must be at least 1",
-        ));
+/// An integer as Python's `int` reads one: in surrounding space, with a sign, and with
+/// underscores between digits
+fn parse_python_int(text: &str) -> Result<i64, String> {
+    let trimmed = text.trim();
+    let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
+    let is_grouped = digits
+        .split('_')
+        .all(|group| !group.is_empty() && group.bytes().all(|byte| byte.is_ascii_digit()));
+    let invalid = || format!("invalid int value: '{text}'");
+    if !is_grouped {
+        return Err(invalid());
     }
-    Ok(cli)
+    trimmed
+        .replace('_', "")
+        .parse()
+        .map_err(|_: ParseIntError| invalid())
 }

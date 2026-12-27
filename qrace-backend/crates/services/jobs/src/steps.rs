@@ -34,28 +34,7 @@ pub async fn preprocess_next(
     let Some(job) = claimed.map(|claimed| claimed.job) else {
         return Ok(false);
     };
-    let job_file = device.settings.job_upload_pool().join(&job.job_id);
-    let limit = device.settings.max_preprocessing_time;
-    let outcome = limited(
-        device,
-        pool,
-        limits,
-        limit,
-        tasks::preprocess(device, pool, &job, &job_file),
-    )
-    .await;
-    let outcome = match outcome {
-        Some(Ok(preprocessed)) => mark_preprocessed(device, &preprocessed)
-            .await
-            .map_err(TaskError::from),
-        Some(Err(error)) => {
-            log_failure("preprocess", &error);
-            Ok(())
-        }
-        None => fail_job(device, &job.job_id, "timed out")
-            .await
-            .map_err(TaskError::from),
-    };
+    let outcome = preprocess_claimed(device, pool, limits, &job).await;
     ignore_deletion(&job.job_id, outcome)?;
     Ok(true)
 }
@@ -68,31 +47,13 @@ pub async fn execute_next(
 ) -> Result<bool, JobError> {
     let claim = ExecutionClaim {
         now: Utc::now(),
-        max_idle: upkeep::max_idle_time(device),
+        max_idle: upkeep::get_max_idle_time(device),
     };
     let claimed = queue::claim_next_execution(&device.db, device.name(), claim).await?;
     let Some(job) = claimed.map(|claimed| claimed.job) else {
         return Ok(false);
     };
-    let limit = device.settings.max_execution_time;
-    let outcome = limited(
-        device,
-        pool,
-        limits,
-        limit,
-        tasks::execute(device, pool, &job),
-    )
-    .await;
-    let outcome = match outcome {
-        Some(Ok(results_file)) => mark_executed(device, &job.job_id, &results_file).await,
-        Some(Err(error)) => {
-            log_failure("execute", &error);
-            Ok(())
-        }
-        None => fail_job(device, &job.job_id, "timed out")
-            .await
-            .map_err(TaskError::from),
-    };
+    let outcome = execute_claimed(device, pool, limits, &job).await;
     ignore_deletion(&job.job_id, outcome)?;
     Ok(true)
 }
@@ -110,56 +71,9 @@ pub async fn postprocess_next(
     };
     let job = claimed.job;
     let results_file = claimed.results_file.unwrap_or_default();
-    let limit = device.settings.max_postprocessing_time;
-    let outcome = limited(
-        device,
-        pool,
-        limits,
-        limit,
-        tasks::postprocess(device, pool, &job, results_file.as_ref()),
-    )
-    .await
-    .unwrap_or_else(|| Err(TaskError::Other(took_longer(limit))));
-    let outcome = match outcome {
-        Ok(()) => mark_postprocessed(device, &job.job_id).await,
-        // the job was deleted
-        Err(error @ TaskError::Deleted(_)) => Err(error),
-        Err(error) => {
-            tracing::error!("{error}");
-            fail_job(device, &job.job_id, "error during post processing")
-                .await
-                .map_err(TaskError::from)
-        }
-    };
+    let outcome = postprocess_claimed(device, pool, limits, &job, &results_file).await;
     ignore_deletion(&job.job_id, outcome)?;
     Ok(true)
-}
-
-/// Runs the task within the limit, allowing past it MSS's response timeout, for telling MSS
-/// of the step; none if it ran out of time
-// generic over the task's result: `impl Future` is any `async` call not yet awaited
-async fn limited<T>(
-    device: &DeviceResources,
-    pool: &CircuitPool,
-    limits: &mut Limits,
-    seconds: i64,
-    task: impl Future<Output = T>,
-) -> Option<T> {
-    let extra = device.settings.mss_response_timeout;
-    limits.run(seconds, extra, task, || pool.until_free()).await
-}
-
-fn took_longer(seconds: i64) -> String {
-    format!("took longer than {seconds} seconds")
-}
-
-fn log_failure(task: &str, error: &TaskError) {
-    match error {
-        TaskError::Deleted(job_id) => {
-            tracing::info!("job {job_id} was deleted while a worker had it");
-        }
-        error => tracing::error!("{task} failed: {}", error.repr()),
-    }
 }
 
 /// Leaves quietly a job found deleted, as a user may delete one at any stage
@@ -194,6 +108,44 @@ pub(crate) async fn fail_job(
     Ok(())
 }
 
+/// Preprocesses the claimed job, and moves it on or fails it
+async fn preprocess_claimed(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    limits: &mut Limits,
+    job: &Job,
+) -> Result<(), TaskError> {
+    let job_file = device.settings.job_upload_pool().join(&job.job_id);
+    let limit = device.settings.max_preprocessing_time;
+    let task = tasks::preprocess(device, pool, job, &job_file);
+    match run_within_limit(device, pool, limits, limit, task).await {
+        Some(Ok(preprocessed)) => mark_preprocessed(device, &preprocessed)
+            .await
+            .map_err(TaskError::from),
+        Some(Err(error)) => {
+            log_failure("preprocess", &error);
+            Ok(())
+        }
+        None => fail_job(device, &job.job_id, "timed out")
+            .await
+            .map_err(TaskError::from),
+    }
+}
+
+/// Runs the task within the limit, allowing past it MSS's response timeout, for telling MSS
+/// of the step; none if it ran out of time
+// generic over the task's result: `impl Future` is any `async` call not yet awaited
+async fn run_within_limit<T>(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    limits: &mut Limits,
+    seconds: i64,
+    task: impl Future<Output = T>,
+) -> Option<T> {
+    let extra = device.settings.mss_response_timeout;
+    limits.run(seconds, extra, task, || pool.until_free()).await
+}
+
 /// Leaves the preprocessed job for the bookings to let execute, or fails a booker's that is
 /// too long for what is left of their booking
 async fn mark_preprocessed(device: &DeviceResources, job: &Job) -> Result<(), JobError> {
@@ -211,6 +163,37 @@ async fn mark_preprocessed(device: &DeviceResources, job: &Job) -> Result<(), Jo
     }
     update_job_stage(&store_of(device), &job.job_id, Stage::ExecQ).await?;
     Ok(())
+}
+
+/// Logs why a stage's task did not finish
+fn log_failure(task: &str, error: &TaskError) {
+    match error {
+        TaskError::Deleted(job_id) => {
+            tracing::info!("job {job_id} was deleted while a worker had it");
+        }
+        error => tracing::error!("{task} failed: {}", error.repr()),
+    }
+}
+
+/// Executes the claimed job, and moves it on or fails it
+async fn execute_claimed(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    limits: &mut Limits,
+    job: &Job,
+) -> Result<(), TaskError> {
+    let limit = device.settings.max_execution_time;
+    let task = tasks::execute(device, pool, job);
+    match run_within_limit(device, pool, limits, limit, task).await {
+        Some(Ok(results_file)) => mark_executed(device, &job.job_id, &results_file).await,
+        Some(Err(error)) => {
+            log_failure("execute", &error);
+            Ok(())
+        }
+        None => fail_job(device, &job.job_id, "timed out")
+            .await
+            .map_err(TaskError::from),
+    }
 }
 
 /// Leaves the executed job for a light worker to postprocess its results file
@@ -234,6 +217,37 @@ async fn mark_executed(
     update_job_stage(&store_of(device), job_id, Stage::PstProcQ).await?;
     wake_workers(&device.settings, "light");
     Ok(())
+}
+
+/// Postprocesses the claimed job, and moves it on or fails it
+async fn postprocess_claimed(
+    device: &DeviceResources,
+    pool: &CircuitPool,
+    limits: &mut Limits,
+    job: &Job,
+    results_file: &str,
+) -> Result<(), TaskError> {
+    let limit = device.settings.max_postprocessing_time;
+    let task = tasks::postprocess(device, pool, job, results_file.as_ref());
+    let outcome = run_within_limit(device, pool, limits, limit, task)
+        .await
+        .unwrap_or_else(|| Err(TaskError::Other(describe_overrun(limit))));
+    match outcome {
+        Ok(()) => mark_postprocessed(device, &job.job_id).await,
+        // the job was deleted
+        Err(error @ TaskError::Deleted(_)) => Err(error),
+        Err(error) => {
+            tracing::error!("{error}");
+            fail_job(device, &job.job_id, "error during post processing")
+                .await
+                .map_err(TaskError::from)
+        }
+    }
+}
+
+/// Why a step that ran out of time failed
+fn describe_overrun(seconds: i64) -> String {
+    format!("took longer than {seconds} seconds")
 }
 
 /// Moves the postprocessed job to its final stage, and tells MSS

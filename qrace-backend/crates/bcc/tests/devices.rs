@@ -28,10 +28,12 @@ async fn start_heavy_worker(api: &TestApi) -> TestWorker {
     TestWorker::start(api).await
 }
 
+/// A GET of one of the device's properties
 async fn property(api: &TestApi, path: &str) -> Response {
     api.get(path, "").await
 }
 
+/// The names of the events
 fn names(events: &[Value]) -> Vec<&str> {
     events
         .iter()

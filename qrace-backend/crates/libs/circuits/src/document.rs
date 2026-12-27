@@ -28,12 +28,14 @@ pub(crate) enum Doc {
 }
 
 impl Doc {
-    pub(crate) fn text(&self) -> String {
+    /// The document as the text rfqontrol reads
+    pub(crate) fn to_json_text(&self) -> String {
         pyjson::to_dumps(self).expect("a document is written")
     }
 }
 
 impl Serialize for Doc {
+    /// Writes the value, an object in the order of its keys
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             Doc::Bool(value) => serializer.serialize_bool(*value),
@@ -83,6 +85,7 @@ impl From<Vec<Doc>> for Doc {
 }
 
 /// An object of a document, of keys and values
+// a macro, so that each value of an object may be of a type of its own
 macro_rules! object {
     ($($key:expr => $value:expr),* $(,)?) => {
         $crate::document::Doc::Map(vec![$(($key.to_string(), $crate::document::Doc::from($value))),*])

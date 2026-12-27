@@ -26,10 +26,12 @@ pub fn root() -> PathBuf {
         .expect("the repository's root")
 }
 
+/// The path of a fixture file
 pub fn fixture(name: &str) -> PathBuf {
     root().join("tests/fixtures").join(name)
 }
 
+/// The text of a fixture file
 pub fn fixture_str(name: &str) -> String {
     fixture(name).display().to_string()
 }
@@ -97,6 +99,7 @@ pub fn test_environment(folder: &Path) -> Environment {
     .collect()
 }
 
+/// Where settings are read from in the folder, with the env variables given
 pub fn context(folder: &Path, environment: Environment) -> SettingsContext {
     SettingsContext {
         environment,

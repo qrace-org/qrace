@@ -35,6 +35,7 @@ use crate::common::*;
 /// Called with a job's ID as a stage of it begins or ends; an error fails the stage
 pub type Hook = Arc<dyn Fn(&str) -> Result<(), ExecutorError> + Send + Sync>;
 
+/// What a test makes the executor do around its steps
 #[derive(Default, Clone)]
 pub struct Hooks {
     pub before_preprocess: Option<Hook>,
@@ -45,6 +46,7 @@ pub struct Hooks {
     pub calibrator: Option<Calibrate>,
 }
 
+/// Runs the hook, if there is one
 fn call(hook: &Option<Hook>, job_id: &str) -> Result<(), ExecutorError> {
     hook.as_ref().map_or(Ok(()), |hook| hook(job_id))
 }
@@ -85,6 +87,7 @@ struct Watched {
 }
 
 impl Watched {
+    /// The hooks as they are now
     fn hooks(&self) -> Hooks {
         self.hooks.lock().unwrap().clone()
     }
@@ -185,6 +188,7 @@ pub async fn resources(api: &TestApi, pool: &CircuitPool) -> (DeviceResources, A
     (device, hooks)
 }
 
+/// A dispatcher of all the work of the device, which runs it though switched off
 pub fn dispatcher_of(device: DeviceResources, pool: CircuitPool) -> Dispatcher {
     let mut dispatcher = Dispatcher::new(vec![device], true, true, pool);
     dispatcher.should_wait_while_offline = false;
@@ -192,6 +196,7 @@ pub fn dispatcher_of(device: DeviceResources, pool: CircuitPool) -> Dispatcher {
 }
 
 impl TestWorker {
+    /// A worker of the API's device, on the dummy executor
     pub async fn start(api: &TestApi) -> Self {
         let pool = CircuitPool::new(1).expect("a circuit thread");
         let (device, hooks) = resources(api, &pool).await;
@@ -202,6 +207,7 @@ impl TestWorker {
         }
     }
 
+    /// The worker's device
     pub fn device(&self) -> DeviceResources {
         self.dispatcher.devices[0].clone()
     }
@@ -211,6 +217,7 @@ impl TestWorker {
         change(&mut self.dispatcher.devices[0].settings);
     }
 
+    /// Changes what the executor does around its steps
     pub fn hook(&self, change: impl FnOnce(&mut Hooks)) {
         change(&mut self.hooks.lock().unwrap());
     }
@@ -257,6 +264,7 @@ impl TestWorker {
     }
 }
 
+/// Whether a job is still pending
 async fn has_waiting(jobs: &bcc_jobs::JobsStore) -> bool {
     stored_jobs(jobs)
         .await
@@ -264,6 +272,7 @@ async fn has_waiting(jobs: &bcc_jobs::JobsStore) -> bool {
         .any(|job| job.status == bcc_jobs::JobStatus::Pending)
 }
 
+/// Every job of the device
 pub async fn stored_jobs(jobs: &bcc_jobs::JobsStore) -> Vec<Job> {
     jobs.find(None, None, 0, None).await.expect("the jobs")
 }
@@ -308,6 +317,7 @@ pub async fn set_updated_long_ago(api: &TestApi, job_id: &str, seconds: i64) {
     set_time_back(api, "updated_at", job_id, ago).await;
 }
 
+/// Writes the time that long ago into the job's column
 async fn set_time_back(api: &TestApi, column: &str, job_id: &str, ago: chrono::TimeDelta) {
     let file = api.folder.path().join("booking.db");
     let pool = sqlx::SqlitePool::connect(&format!("sqlite://{}", file.display()))

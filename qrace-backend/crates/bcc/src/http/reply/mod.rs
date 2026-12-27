@@ -29,6 +29,7 @@ use bcc_validation::json::Json;
 use bcc_validation::values::Detail;
 use serde::Serialize;
 
+/// A response before it is one of the server's
 pub(crate) struct Reply {
     pub status: StatusCode,
     pub headers: Vec<(HeaderName, String)>,
@@ -36,6 +37,7 @@ pub(crate) struct Reply {
 }
 
 impl Reply {
+    /// A response whose one header is `content-type`, to chain the others to
     pub fn new(status: StatusCode, content_type: &str, body: impl Into<Body>) -> Self {
         Self {
             status,
@@ -47,6 +49,7 @@ impl Reply {
         }
     }
 
+    /// A response with no body and no header
     pub fn empty(status: StatusCode) -> Self {
         Self {
             status,
@@ -55,20 +58,24 @@ impl Reply {
         }
     }
 
+    /// A `text/plain` response in UTF-8, as Starlette's `PlainTextResponse` is
     pub fn text(status: StatusCode, text: impl Into<String>) -> Self {
         Self::new(status, "text/plain; charset=utf-8", text.into())
     }
 
+    /// A response of JSON already written
     pub fn json(status: StatusCode, json: String) -> Self {
         Self::new(status, "application/json", json)
     }
 
+    /// The reply with one more header, sent beside any it has of the same name
     pub fn header(mut self, name: &'static str, value: impl Into<String>) -> Self {
         self.headers
             .push((HeaderName::from_static(name), value.into()));
         self
     }
 
+    /// What the server sends: each header's characters as the Latin-1 bytes Starlette writes
     pub fn into_response(self) -> Response {
         let mut response = Response::new(self.body);
         *response.status_mut() = self.status;
@@ -94,6 +101,22 @@ pub(crate) fn plain<T: Serialize + ?Sized>(value: &T) -> Result<Reply, ApiError>
     Ok(Reply::json(StatusCode::OK, to_response(value)?))
 }
 
+/// The answer of a route that only says it did what was asked
+#[derive(serde::Serialize)]
+pub(crate) struct Success {
+    status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+}
+
+/// A 200 that only says the request was done
+pub(crate) fn success(detail: impl Into<Option<String>>) -> Result<Reply, ApiError> {
+    model(&Success {
+        status: "success",
+        detail: detail.into(),
+    })
+}
+
 /// What a route answers instead of its value
 #[derive(Debug)]
 pub(crate) enum ApiError {
@@ -112,6 +135,7 @@ pub(crate) enum ApiError {
     Internal(String),
 }
 
+/// Declares a function for each status, which gives its error of a message
 macro_rules! status_error {
     ($($name:ident => $status:ident),*) => {
         $(pub(crate) fn $name(message: impl Into<String>) -> ApiError {
@@ -129,11 +153,13 @@ status_error!(
     unprocessable => UNPROCESSABLE_ENTITY
 );
 
+/// The body of an error
 #[derive(Serialize)]
 struct Failure<T> {
     detail: T,
 }
 
+/// What is wrong with a circuit of an upload, and where
 #[derive(Serialize)]
 struct CircuitDetail<'a> {
     message: &'a str,
@@ -142,19 +168,13 @@ struct CircuitDetail<'a> {
     column: Option<u32>,
 }
 
-fn failure<T: Serialize>(status: StatusCode, detail: T) -> Reply {
-    match to_response(&Failure { detail }) {
-        Ok(json) => Reply::json(status, json),
-        Err(error) => ApiError::Internal(error.to_string()).into_reply(),
-    }
-}
-
 impl ApiError {
+    /// The response that answers the request, having logged the error
     pub fn into_reply(self) -> Reply {
         match self {
             Self::Status(status, message) => {
                 tracing::error!("{message}");
-                failure(status, message)
+                get_failure_reply(status, message)
             }
             Self::Validation(details) => {
                 let details: Vec<Json> = details.iter().map(Detail::to_json).collect();
@@ -162,14 +182,14 @@ impl ApiError {
                 if details.iter().any(Json::has_non_finite) {
                     return Self::Unexpected("Out of range float values".to_owned()).into_reply();
                 }
-                failure(StatusCode::UNPROCESSABLE_ENTITY, details)
+                get_failure_reply(StatusCode::UNPROCESSABLE_ENTITY, details)
             }
             Self::Circuit {
                 message,
                 circuit_index,
                 line,
                 column,
-            } => failure(
+            } => get_failure_reply(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 CircuitDetail {
                     message: &message,
@@ -180,7 +200,7 @@ impl ApiError {
             ),
             Self::Unexpected(message) => {
                 tracing::error!("{message}");
-                failure(StatusCode::INTERNAL_SERVER_ERROR, "Unexpected server error")
+                get_failure_reply(StatusCode::INTERNAL_SERVER_ERROR, "Unexpected server error")
             }
             Self::Internal(message) => {
                 tracing::error!("{message}");
@@ -278,19 +298,12 @@ impl From<UploadError> for ApiError {
     }
 }
 
-/// The answer of a route that only says it did what was asked
-#[derive(serde::Serialize)]
-pub(crate) struct Success {
-    status: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    detail: Option<String>,
-}
-
-pub(crate) fn success(detail: impl Into<Option<String>>) -> Result<Reply, ApiError> {
-    model(&Success {
-        status: "success",
-        detail: detail.into(),
-    })
+/// The response of the status whose body carries the detail
+fn get_failure_reply<T: Serialize>(status: StatusCode, detail: T) -> Reply {
+    match to_response(&Failure { detail }) {
+        Ok(json) => Reply::json(status, json),
+        Err(error) => ApiError::Internal(error.to_string()).into_reply(),
+    }
 }
 
 #[cfg(test)]

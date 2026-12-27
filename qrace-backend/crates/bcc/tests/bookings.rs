@@ -26,6 +26,7 @@ use workers::*;
 
 const VALID: [(f64, f64); 3] = [(0.0, 3.0), (3.0, 5.0), (8.0, 120.0)];
 
+/// Cancels the booking, as the user or as an admin
 async fn cancel(api: &TestApi, user: &str, id: &str, is_admin: bool) -> Response {
     let from = Mss {
         is_admin: is_admin.then(|| "True".to_owned()),
@@ -35,6 +36,7 @@ async fn cancel(api: &TestApi, user: &str, id: &str, is_admin: bool) -> Response
         .await
 }
 
+/// The start of the day that many days from now
 fn midnight(days: u64) -> DateTime<Utc> {
     (Utc::now() + Days::new(days))
         .date_naive()

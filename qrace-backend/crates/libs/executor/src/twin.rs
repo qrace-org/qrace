@@ -32,7 +32,8 @@ use crate::ExecutorError;
 /// The frequency of the mixer that takes a coupler's flux line down to its modulation
 pub const CZ_MIXER_FREQUENCY: f64 = 4.4e9;
 
-fn refused(message: impl Into<String>) -> ExecutorError {
+/// The error of instruments and a config that do not go together
+fn get_refusal(message: impl Into<String>) -> ExecutorError {
     ExecutorError::Refused(message.into())
 }
 
@@ -49,9 +50,9 @@ pub fn get_chip(chip: &ChipConfig, hardware_config: &Value) -> Result<Chip, Exec
         .noise_seed
         .map(u64::try_from)
         .transpose()
-        .map_err(|_| refused("the chip's noise_seed is below 0"))?;
+        .map_err(|_| get_refusal("the chip's noise_seed is below 0"))?;
     let flux_phase_bins = u32::try_from(chip.flux_phase_bins)
-        .map_err(|_| refused("the chip's flux_phase_bins is not from 0 up"))?;
+        .map_err(|_| get_refusal("the chip's flux_phase_bins is not from 0 up"))?;
     Ok(Chip {
         transmons,
         resonators,
@@ -62,6 +63,7 @@ pub fn get_chip(chip: &ChipConfig, hardware_config: &Value) -> Result<Chip, Exec
     })
 }
 
+/// The chip's transmons as the twin takes them
 fn get_transmons(chip: &ChipConfig, hardware_config: &Value) -> BTreeMap<String, Transmon> {
     let mut transmons = BTreeMap::new();
     for (name, qubit) in &chip.qubits {
@@ -87,6 +89,7 @@ fn get_transmons(chip: &ChipConfig, hardware_config: &Value) -> BTreeMap<String,
     transmons
 }
 
+/// The chip's resonators as the twin takes them
 fn get_resonators(chip: &ChipConfig) -> BTreeMap<String, Resonator> {
     let mut resonators = BTreeMap::new();
     for (name, resonator) in &chip.resonators {
@@ -107,13 +110,13 @@ fn get_resonators(chip: &ChipConfig) -> BTreeMap<String, Resonator> {
 fn get_coupler(name: &str, coupler: &ChipCoupler) -> Result<Coupler, ExecutorError> {
     let qubits: Vec<&str> = name.split('_').collect();
     let [first, second] = qubits[..] else {
-        return Err(refused(format!(
+        return Err(get_refusal(format!(
             "the chip's coupler {name} is not named after two qubits, as q12_q13"
         )));
     };
     let coupling = |qubit: &str| {
         coupler.couplings.get(qubit).copied().ok_or_else(|| {
-            refused(format!(
+            get_refusal(format!(
                 "the chip's coupler {name} has no coupling to {qubit}"
             ))
         })
@@ -147,48 +150,8 @@ pub fn get_wiring(
     cluster: &str,
     biases: &BTreeMap<String, BiasLine>,
 ) -> Result<Wiring, ExecutorError> {
-    let connector = |slot, index| Connector {
-        component: cluster.to_owned(),
-        slot,
-        index,
-        gain: Default::default(),
-    };
-    let mut drives = BTreeMap::new();
-    let mut fluxes = BTreeMap::new();
-    let mut readouts: BTreeMap<(u32, u32), Vec<String>> = BTreeMap::new();
-    for connection in output_connections(hardware_config, cluster)? {
-        let Connection {
-            slot,
-            index,
-            element,
-            line,
-        } = connection;
-        if line == "mw" && chip.qubits.contains_key(element) {
-            drives.insert(element.to_owned(), connector(slot, index));
-        } else if line == "fl" && chip.couplers.contains_key(element) {
-            let flux = FluxLine {
-                port: connector(slot, index),
-                mixer_frequency: Some(CZ_MIXER_FREQUENCY),
-            };
-            fluxes.insert(element.to_owned(), flux);
-        } else if line == "res" && chip.qubits.contains_key(element) {
-            readouts
-                .entry((slot, index))
-                .or_default()
-                .push(element.to_owned());
-        }
-    }
-
-    let mut feedlines = Vec::new();
-    for ((slot, index), transmons) in readouts {
-        feedlines.push(Feedline {
-            transmons,
-            source: connector(slot, index),
-            sink: connector(slot, 0),
-            delay: 0,
-            noise: chip.readout_noise,
-        });
-    }
+    let lines = connect_lines(chip, hardware_config, cluster)?;
+    let feedlines = get_feedlines(lines.readouts, cluster, chip.readout_noise);
     let mut chip_biases = BTreeMap::new();
     for (name, bias) in biases {
         if chip.couplers.contains_key(name.as_str()) {
@@ -196,13 +159,22 @@ pub fn get_wiring(
         }
     }
     Ok(Wiring {
-        drives,
-        fluxes,
+        drives: lines.drives,
+        fluxes: lines.fluxes,
         feedlines,
         biases: chip_biases,
         crosstalk: Default::default(),
         synq: Default::default(),
     })
+}
+
+/// What the cluster's outputs reach on the chip
+#[derive(Default)]
+struct Lines {
+    drives: BTreeMap<String, Connector>,
+    fluxes: BTreeMap<String, FluxLine>,
+    /// the qubits whose resonators each output reads, by its slot and index
+    readouts: BTreeMap<(u32, u32), Vec<String>>,
 }
 
 /// An output of the cluster that the hardware config connects to a port of the chip
@@ -216,15 +188,78 @@ struct Connection<'c> {
     line: &'c str,
 }
 
+/// The outputs that reach the chip's drive lines, flux lines and feedlines
+fn connect_lines(
+    chip: &ChipConfig,
+    hardware_config: &Value,
+    cluster: &str,
+) -> Result<Lines, ExecutorError> {
+    let mut lines = Lines::default();
+    for connection in list_output_connections(hardware_config, cluster)? {
+        let Connection {
+            slot,
+            index,
+            element,
+            line,
+        } = connection;
+        if line == "mw" && chip.qubits.contains_key(element) {
+            let port = get_connector(cluster, slot, index);
+            lines.drives.insert(element.to_owned(), port);
+        } else if line == "fl" && chip.couplers.contains_key(element) {
+            let flux = FluxLine {
+                port: get_connector(cluster, slot, index),
+                mixer_frequency: Some(CZ_MIXER_FREQUENCY),
+            };
+            lines.fluxes.insert(element.to_owned(), flux);
+        } else if line == "res" && chip.qubits.contains_key(element) {
+            lines
+                .readouts
+                .entry((slot, index))
+                .or_default()
+                .push(element.to_owned());
+        }
+    }
+    Ok(lines)
+}
+
+/// The output, or input, of a cluster's module
+fn get_connector(cluster: &str, slot: u32, index: u32) -> Connector {
+    Connector {
+        component: cluster.to_owned(),
+        slot,
+        index,
+        gain: Default::default(),
+    }
+}
+
+/// A feedline for each output that reads resonators, read on its module's input
+fn get_feedlines(
+    readouts: BTreeMap<(u32, u32), Vec<String>>,
+    cluster: &str,
+    noise: f64,
+) -> Vec<Feedline> {
+    let mut feedlines = Vec::new();
+    for ((slot, index), transmons) in readouts {
+        feedlines.push(Feedline {
+            transmons,
+            source: get_connector(cluster, slot, index),
+            sink: get_connector(cluster, slot, 0),
+            delay: 0,
+            noise,
+        });
+    }
+    feedlines
+}
+
 /// The cluster's outputs in the hardware config's connectivity graph, whose edges join an
 /// output, `{cluster}.module{slot}.complex_output_{index}`, and a port, `{element}:{line}`
-fn output_connections<'c>(
+fn list_output_connections<'c>(
     hardware_config: &'c Value,
     cluster: &str,
 ) -> Result<Vec<Connection<'c>>, ExecutorError> {
     let output =
         Regex::new(r"^(?P<cluster>.+)\.module(?P<slot>[0-9]+)\.complex_output_(?P<index>[0-9]+)$")
-            .map_err(|error| refused(error.to_string()))?;
+            .map_err(|error| get_refusal(error.to_string()))?;
     let graph = hardware_config
         .pointer("/connectivity/graph")
         .and_then(Value::as_array);
@@ -250,7 +285,7 @@ fn output_connections<'c>(
             let number = |name: &str| {
                 matched[name]
                     .parse::<u32>()
-                    .map_err(|error| refused(format!("{end}: {error}")))
+                    .map_err(|error| get_refusal(format!("{end}: {error}")))
             };
             connections.push(Connection {
                 slot: number("slot")?,
@@ -271,16 +306,20 @@ pub fn get_biases(
 ) -> Result<BTreeMap<String, BiasLine>, ExecutorError> {
     let mut biases = BTreeMap::new();
     for (coupler, section) in spi_config {
-        biases.insert(coupler.clone(), bias_line(coupler, section, rack)?);
+        biases.insert(coupler.clone(), read_bias_line(coupler, section, rack)?);
     }
     Ok(biases)
 }
 
 /// The DAC that the coupler's section of the SPI config gives
-fn bias_line(coupler: &str, section: &toml::Value, rack: &str) -> Result<BiasLine, ExecutorError> {
+fn read_bias_line(
+    coupler: &str,
+    section: &toml::Value,
+    rack: &str,
+) -> Result<BiasLine, ExecutorError> {
     let name = section
         .get("dac_name")
-        .ok_or_else(|| refused(format!("{coupler} has no dac_name")))?;
+        .ok_or_else(|| get_refusal(format!("{coupler} has no dac_name")))?;
     // a value that is not a string is quoted as TOML writes it
     let name = match name.as_str() {
         Some(name) => name.to_owned(),
@@ -292,7 +331,7 @@ fn bias_line(coupler: &str, section: &toml::Value, rack: &str) -> Result<BiasLin
         "dac2" => 2,
         "dac3" => 3,
         _ => {
-            return Err(refused(format!(
+            return Err(get_refusal(format!(
                 "{coupler}'s dac_name {name} is not dac0 to dac3"
             )));
         }
@@ -301,7 +340,7 @@ fn bias_line(coupler: &str, section: &toml::Value, rack: &str) -> Result<BiasLin
         .get("spi_module_number")
         .and_then(toml::Value::as_integer);
     let Some(Ok(module)) = module.map(u8::try_from) else {
-        return Err(refused(format!(
+        return Err(get_refusal(format!(
             "{coupler}'s spi_module_number is not a module's"
         )));
     };
@@ -321,7 +360,7 @@ pub(crate) fn read_biases(
     let text = std::fs::read_to_string(spi_config)
         .map_err(|error| ExecutorError::io(spi_config, error))?;
     let table = toml::from_str(&text)
-        .map_err(|error| refused(format!("{}: {error}", spi_config.display())))?;
+        .map_err(|error| get_refusal(format!("{}: {error}", spi_config.display())))?;
     get_biases(&table, rack)
 }
 
@@ -334,7 +373,7 @@ pub fn get_modules(
         let number = slot
             .trim()
             .parse()
-            .map_err(|_| refused(format!("module {slot} is not a slot's number")))?;
+            .map_err(|_| get_refusal(format!("module {slot} is not a slot's number")))?;
         let module_type = module
             .instrument_type
             .to_ascii_lowercase()

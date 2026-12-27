@@ -23,6 +23,7 @@ pub(crate) struct Openapi {
 }
 
 impl Openapi {
+    /// The committed schema, written as the API answers with it
     pub fn read() -> Self {
         let schema = json::parse(SCHEMA.as_bytes(), Dialect::Python)
             .ok()

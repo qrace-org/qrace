@@ -39,6 +39,7 @@ pub enum ResultsError {
     Invalid(String),
 }
 
+/// The error of results that are not what they should be, saying `message`
 pub(crate) fn invalid(message: impl Into<String>) -> ResultsError {
     ResultsError::Invalid(message.into())
 }

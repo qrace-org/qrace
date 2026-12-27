@@ -29,6 +29,7 @@ use common::{BELL_STATE, chip_options, fixture, on_large_stack, run};
 /// The runs whose median is reported, after the first
 const RUNS: usize = 7;
 
+/// Times the executor on the twin of a two qubit chip
 fn main() {
     on_large_stack(|| {
         let folder = tempfile::tempdir().expect("a folder");

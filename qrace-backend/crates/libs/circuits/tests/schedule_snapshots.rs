@@ -48,6 +48,7 @@ static SNAPSHOTS: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(&text).expect("the snapshots' JSON")
 });
 
+/// The circuits of the snapshots
 fn circuits() -> &'static [Value] {
     SNAPSHOTS["circuits"].as_array().expect("circuits")
 }
@@ -86,6 +87,7 @@ static TIMELINES: LazyLock<BTreeMap<String, Timeline>> = LazyLock::new(|| {
         .collect()
 });
 
+/// The timeline the snapshot holds of the circuit
 fn expected(circuit: &Value) -> Timeline {
     to_timeline(&circuit["timeline"], &SNAPSHOTS["waveforms"])
 }

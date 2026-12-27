@@ -20,6 +20,7 @@ use std::time::Duration;
 use bcc_scheduler::WorkerDeadline;
 use bcc_supervisor::systemd::{keep_watchdog_fed_while_on_time, notify_socket, watchdog_of};
 
+/// A socket such as systemd's, its folder and its address
 fn socket() -> (tempfile::TempDir, String, UnixDatagram) {
     let folder = tempfile::tempdir().unwrap();
     let address = folder.path().join("notify").display().to_string();
@@ -30,6 +31,7 @@ fn socket() -> (tempfile::TempDir, String, UnixDatagram) {
     (folder, address, receiver)
 }
 
+/// The next datagram, if one arrives in time
 fn received(receiver: &UnixDatagram) -> Option<Vec<u8>> {
     let mut buffer = [0; 64];
     let length = receiver.recv(&mut buffer).ok()?;
