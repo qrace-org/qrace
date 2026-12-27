@@ -34,13 +34,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.spi.ToolProvider;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.junit.jupiter.api.io.TempDir;
 
 /** The library in the package: that it is opened, and what is in it. */
 class NativeLibraryTests {
+    @TempDir
+    private Path folder;
+
     @TestFactory
     Stream<DynamicTest> the_library_is_opened_whichever_class_is_used_first() {
         return FirstUse.CLASSES.stream().map(name -> DynamicTest.dynamicTest(name, () -> {
@@ -61,18 +66,18 @@ class NativeLibraryTests {
     /** Two web applications in one Java each have the package, and a class loader of their own. */
     @Test
     void two_class_loaders_can_open_the_library_at_once() throws Exception {
-        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
-            for (int round = 0; round < 50; round++) {
-                CyclicBarrier start = new CyclicBarrier(2);
-                // Without the lock on opening it, this fails on Linux only, and rarely if both begin together.
-                Duration delay = Duration.ofNanos(ThreadLocalRandom.current().nextLong(2_000_000));
-                Future<Object> first = threads.submit(() -> formatInNewClassLoader(start, Duration.ZERO));
-                Future<Object> second = threads.submit(() -> formatInNewClassLoader(start, delay));
+        assertOpenedByTwoClassLoadersAtOnce(getClassPath());
+    }
 
-                assertEquals(Qasm.format("qubit q;"), first.get());
-                assertEquals(Qasm.format("qubit q;"), second.get());
-            }
+    /** Java shares an open jar among class loaders, and a user has the package as one. */
+    @Test
+    void two_class_loaders_can_open_the_library_of_a_jar_at_once() throws Exception {
+        List<Path> places = new ArrayList<>();
+        for (Path place : getClassPath()) {
+            places.add(Files.isDirectory(place) ? writeJar(place, places.size() + ".jar") : place);
         }
+
+        assertOpenedByTwoClassLoadersAtOnce(places);
     }
 
     @Test
@@ -90,18 +95,50 @@ class NativeLibraryTests {
         }
     }
 
+    private static void assertOpenedByTwoClassLoadersAtOnce(List<Path> places) throws Exception {
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            for (int round = 0; round < 50; round++) {
+                CyclicBarrier start = new CyclicBarrier(2);
+                // Without the lock on opening it, this fails on Linux only, and rarely if both begin together.
+                Duration delay = Duration.ofNanos(ThreadLocalRandom.current().nextLong(2_000_000));
+                Future<Object> first = threads.submit(() -> formatInNewClassLoader(places, start, Duration.ZERO));
+                Future<Object> second = threads.submit(() -> formatInNewClassLoader(places, start, delay));
+
+                assertEquals(Qasm.format("qubit q;"), first.get());
+                assertEquals(Qasm.format("qubit q;"), second.get());
+            }
+        }
+    }
+
+    private static List<Path> getClassPath() {
+        String[] places = System.getProperty("java.class.path").split(File.pathSeparator);
+        return Stream.of(places).map(Path::of).toList();
+    }
+
+    /** Puts what is in a folder of the class path into a jar. */
+    private Path writeJar(Path content, String name) {
+        Path jar = folder.resolve(name);
+        int status = ToolProvider.findFirst("jar").orElseThrow().run(
+            System.out, System.err, "--create", "--file", jar.toString(), "-C", content.toString(), ".");
+        assertEquals(0, status);
+        return jar;
+    }
+
     /**
-     * Formats a program with a package that a class loader of its own loads, a delay after both threads are
-     * here.
+     * Formats a program with a package that a class loader of its own loads from these places, a delay after
+     * both threads are here.
      */
-    private static Object formatInNewClassLoader(CyclicBarrier start, Duration delay) throws Exception {
-        List<URL> places = new ArrayList<>();
-        for (String place : System.getProperty("java.class.path").split(File.pathSeparator)) {
-            places.add(Path.of(place).toUri().toURL());
+    private static Object formatInNewClassLoader(List<Path> places, CyclicBarrier start, Duration delay)
+        throws Exception {
+        List<URL> urls = new ArrayList<>();
+        for (Path place : places) {
+            urls.add(place.toUri().toURL());
         }
         ClassLoader platform = ClassLoader.getPlatformClassLoader();
-        try (URLClassLoader loader = new URLClassLoader(places.toArray(new URL[0]), platform)) {
+        try (URLClassLoader loader = new URLClassLoader(urls.toArray(new URL[0]), platform)) {
             Method format = loader.loadClass("alqontrol.Qasm").getMethod("format", String.class);
+            // What a class loader has read so is closed with it: a jar, for every class loader that shares it.
+            loader.getResourceAsStream("alqontrol/Qasm.class").close();
             start.await();
             Thread.sleep(delay);
             return format.invoke(null, "qubit q;");

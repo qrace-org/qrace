@@ -15,6 +15,8 @@ package alqontrol;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URL;
+import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -71,10 +73,14 @@ final class NativeLibrary {
     private static void copyLibrary(Path file) throws IOException {
         String system = getSystem();
         String name = "native/" + system + "/" + System.mapLibraryName("alqontrol_ffi");
-        try (InputStream library = NativeLibrary.class.getResourceAsStream(name)) {
-            if (library == null) {
-                throw refuse("The package of alqontrol has no library for " + system + ".", null);
-            }
+        URL place = NativeLibrary.class.getResource(name);
+        if (place == null) {
+            throw refuse("The package of alqontrol has no library for " + system + ".", null);
+        }
+        URLConnection connection = place.openConnection();
+        // Java shares a jar it has cached among class loaders, and the first that is closed closes it for all.
+        connection.setUseCaches(false);
+        try (InputStream library = connection.getInputStream()) {
             Files.copy(library, file, StandardCopyOption.REPLACE_EXISTING);
         }
     }

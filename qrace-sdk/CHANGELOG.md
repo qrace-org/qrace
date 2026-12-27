@@ -169,6 +169,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `bindings/java`: two class loaders can open the library of one jar at once, as two web applications do. If one was
+  closed meanwhile, the other failed with `IOException: Stream closed`.
 - `alqontrol`: a circuit refuses more than 65536 qubits or bits, `alqontrol_evaluator::MAX_REGISTER_MEMBERS`,
   and `QuantumCircuit::new` gives a result to say so. A register of any size was taken before, and the count
   of qubits could wrap round.
