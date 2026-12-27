@@ -14,9 +14,12 @@
 
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
+#[cfg(unix)]
+use std::os::fd::{AsFd, BorrowedFd};
 use std::time::Duration;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_timeouts::TimedStream;
 use serial2::SerialPort;
 
 /// The controller is a USB device, which has no baud rate; this is what the reference asks for.
@@ -72,6 +75,14 @@ impl Write for Port {
     /// end if nothing takes it, and the timeout is for that.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
+    }
+}
+
+// What waits for a port asks the system about it by its descriptor.
+#[cfg(unix)]
+impl AsFd for Port {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.0.as_fd()
     }
 }
 
@@ -143,7 +154,10 @@ impl Controller {
         serial_port.set_write_timeout(timeout).map_err(to_error)?;
         // What an earlier program left unread is not an answer to this one.
         serial_port.discard_buffers().map_err(to_error)?;
-        Ok(Self::new(Box::new(Port(serial_port))))
+        Ok(Self::new(Box::new(TimedStream::new(
+            Port(serial_port),
+            timeout,
+        ))))
     }
 
     /// Connects to a rack that is on a TCP socket, as an emulated one may be.
@@ -165,7 +179,7 @@ impl Controller {
                     stream.set_write_timeout(Some(timeout)).map_err(to_error)?;
                     // A command is sent as it is written, not held back for the next.
                     stream.set_nodelay(true).map_err(to_error)?;
-                    return Ok(Self::new(Box::new(stream)));
+                    return Ok(Self::new(Box::new(TimedStream::new(stream, timeout))));
                 }
                 Err(error) => last_error = error,
             }

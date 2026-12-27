@@ -126,6 +126,7 @@ listed above it:
 |---|---|---|---|
 | `libs/error` | `rfqontrol-error` | The error type every crate returns | Everything else |
 | `libs/gates` | `rfqontrol-gates` | The matrices of gates on one and two qubits, and the gates a matrix is taken apart into | Everything else |
+| `libs/timeouts` | `rfqontrol-timeouts` | The timeouts of a connection, which hold though signals interrupt a wait | Everything else |
 | `compiler/qasm` | `rfqontrol-qasm` | Lexer, hand-written parser, syntax tree | Schedules, instruments |
 | `compiler/schedule` | `rfqontrol-schedule` | Schedule, timed schedule, conversion from a syntax tree, compilation to device | Instruments |
 | `instruments/qblox` | `rfqontrol-qblox` | Compilation to Qblox instructions; the SCPI transport | Other instruments |

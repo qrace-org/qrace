@@ -17,6 +17,7 @@ use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use rfqontrol_error::{Error, ErrorKind, Result};
+use rfqontrol_timeouts::TimedStream;
 
 pub(crate) const DEFAULT_PORT: u16 = 5025;
 const COMMAND_END: &[u8] = b"\n";
@@ -28,8 +29,8 @@ const BLOCK_SEPARATOR: u8 = b',';
 
 /// An open connection to a cluster's SCPI port.
 pub(crate) struct ScpiConnection {
-    reader: BufReader<TcpStream>,
-    writer: TcpStream,
+    reader: BufReader<TimedStream<TcpStream>>,
+    writer: TimedStream<TcpStream>,
 }
 
 impl ScpiConnection {
@@ -40,8 +41,8 @@ impl ScpiConnection {
             .map_err(|error| to_connection_error(address, &error))?;
 
         Ok(Self {
-            reader: BufReader::new(stream),
-            writer,
+            reader: BufReader::new(TimedStream::new(stream, timeout)),
+            writer: TimedStream::new(writer, timeout),
         })
     }
 

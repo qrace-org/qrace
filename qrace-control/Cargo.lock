@@ -928,6 +928,7 @@ version = "2026.12.0"
 dependencies = [
  "rfqontrol-error",
  "rfqontrol-schedule",
+ "rfqontrol-timeouts",
  "serde",
  "serde_json",
  "yaml_serde",
@@ -952,9 +953,17 @@ version = "2026.12.0"
 dependencies = [
  "rfqontrol-emulator",
  "rfqontrol-error",
+ "rfqontrol-timeouts",
  "rustix",
  "serde_json",
  "serial2",
+]
+
+[[package]]
+name = "rfqontrol-timeouts"
+version = "2026.12.0"
+dependencies = [
+ "rustix",
 ]
 
 [[package]]

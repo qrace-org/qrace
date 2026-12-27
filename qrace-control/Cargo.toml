@@ -10,6 +10,7 @@ license = "Apache-2.0"
 [workspace.dependencies]
 rfqontrol-error = { path = "crates/libs/error", version = "2026.12.0" }
 rfqontrol-gates = { path = "crates/libs/gates", version = "2026.12.0" }
+rfqontrol-timeouts = { path = "crates/libs/timeouts", version = "2026.12.0" }
 rfqontrol-qasm = { path = "crates/compiler/qasm", version = "2026.12.0" }
 rfqontrol-schedule = { path = "crates/compiler/schedule", version = "2026.12.0" }
 rfqontrol-qblox = { path = "crates/instruments/qblox", version = "2026.12.0" }
@@ -32,7 +33,7 @@ napi-build = "2"
 napi-derive = "3"
 num-complex = "0.4"
 rand = { version = "0.9", features = ["small_rng"] }
-rustix = { version = "1", features = ["fs", "pty", "termios"] }
+rustix = { version = "1", features = ["event", "fs", "pty", "termios"] }
 serial2 = "0.2"
 serde = { version = "1", features = ["derive"] }
 # Numbers are read back exactly as written: waveforms cross the C ABI as JSON.

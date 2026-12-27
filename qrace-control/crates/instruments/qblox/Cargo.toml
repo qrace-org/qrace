@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 rfqontrol-error.workspace = true
 rfqontrol-schedule.workspace = true
+rfqontrol-timeouts.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 yaml_serde.workspace = true
