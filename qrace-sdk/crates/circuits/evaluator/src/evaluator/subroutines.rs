@@ -26,7 +26,7 @@ use crate::evaluator::declarations::get_library_gate_message;
 use crate::evaluator::quantum::get_operand;
 use crate::evaluator::{Evaluator, Flow, MAX_DEPTH, Subroutine, refuse};
 use crate::scopes::{Binding, Bindings, Members};
-use crate::values::Value;
+use crate::values::{ANY_INTEGER, Value};
 
 impl Evaluator<'_> {
     /// `def name(arguments) -> return_type { body }`
@@ -132,7 +132,7 @@ impl Evaluator<'_> {
             None => None,
             Some(ast::Value::Expression(value)) => Some(self.get_value(value)?),
             Some(ast::Value::Measurement(measurement)) => {
-                Some(self.measure_to_value(span, measurement, None)?)
+                Some(self.measure_to_value(span, measurement, ANY_INTEGER)?)
             }
         };
         Ok(Flow::Return)

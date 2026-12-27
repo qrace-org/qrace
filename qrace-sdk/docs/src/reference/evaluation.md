@@ -136,8 +136,9 @@ An `if` or a `switch` on bits that were measured, as `if (c) { x q; }`, comes to
 
 What else depends on a measurement is known only as the program runs, and `evaluate` refuses it as
 `Unsupported`: a `while` on a measured bit; an angle, a variable or an index worked out from one; a variable
-given a value in a branch; a `break`, `continue`, `return` or `end` in one; and a measurement into a bit a block
-declares, or returned from a subroutine: `return measure q;`.
+given a value in a branch; a `break`, `continue`, `return` or `end` in one; and a measurement into a variable, as
+`uint[2] n = measure q;` is, or returned from a subroutine: `return measure q;`. In a run, qubits are measured into an
+integer of at least as many bits, the first qubit its lowest, and one qubit into a `bool`.
 
 `evaluate_static` gives `None` for a program with any of this, a branch included. Such a program is run with a
 `Runner`, on a `Device`: the runner does each gate, measurement and reset on the device as the program reaches
@@ -164,7 +165,6 @@ Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 
 - An alias (`let`) of the bits a block declares.
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
-- A measurement given to what is no bit: `int n = measure q;`.
 - An `input` that is an array or a `complex`.
 
 An `extern` is refused as `Unsupported`: a program says how it is called, and not what it does.

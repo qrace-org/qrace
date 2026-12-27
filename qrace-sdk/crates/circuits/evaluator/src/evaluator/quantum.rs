@@ -116,8 +116,14 @@ impl Evaluator<'_> {
         target: Option<&Operand>,
     ) -> Result<()> {
         if let Some(bits) = self.find_variable_bits(target)? {
-            let value = self.measure_to_value(span, measurement, Some(bits.count() as u32))?;
+            let count = bits.count() as u32;
+            let value = self.measure_to_value(span, measurement, ValueType::Bits { count })?;
             return self.set_variable_bits(span, &bits, value);
+        }
+        if let Some((name, value_type)) = self.find_variable(target) {
+            let value = self.measure_to_value(span, measurement, value_type)?;
+            self.set_variable(name, value);
+            return Ok(());
         }
         let qubits = self.select_measured(span, measurement)?;
         let clbits = self.select_targets(span, target, qubits.len())?;
@@ -127,30 +133,30 @@ impl Evaluator<'_> {
         Ok(())
     }
 
-    /// Measures qubits, and gives what they were as one number, the first its lowest bit.
-    /// `bit_count` is how many bits of a block they go into, and is none for a `return`.
+    /// Measures qubits, and gives what they were as a value of a type: a number has the first of
+    /// them as its lowest bit, and a `bool` is one of them.
     ///
-    /// Such bits are in no register, so there is nowhere to write down that they were
+    /// Such a value is in no register, so there is nowhere to write down that they were
     /// measured into: this is done only where there is a device.
     pub(super) fn measure_to_value(
         &mut self,
         span: Span,
         measurement: &Measurement,
-        bit_count: Option<u32>,
+        value_type: ValueType,
     ) -> Result<Value> {
         let qubits = self.select_measured(span, measurement)?;
-        check_measured_count(span, qubits.len(), bit_count)?;
+        check_measured_count(span, qubits.len(), value_type)?;
         let Some(device) = self.device.as_mut() else {
             self.is_run_needed = true;
-            let message = "this measures into a bit that is in no register of the program, \
-                           which is known only in a run";
+            let message = "this measures into what is no register of the program, which is known \
+                           only in a run";
             return Err(get_unsupported(span, message));
         };
         let mut number = 0;
         for (place, qubit) in qubits.iter().enumerate() {
             number |= i64::from(device.measure(*qubit)) << place;
         }
-        Ok(Value::Integer(number))
+        values::cast(Value::Integer(number), value_type).map_err(|fault| get_invalid(span, fault))
     }
 
     /// The qubits an operand names: `q`, `q[0]` or `q[0:1]`.
@@ -681,18 +687,23 @@ pub(super) fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Res
     Ok(number)
 }
 
-/// Checks that measured qubits are as many as the bits they go into, or, where none are
-/// named, few enough to be one number.
-fn check_measured_count(span: Span, qubit_count: usize, bit_count: Option<u32>) -> Result<()> {
-    let message = match bit_count {
-        Some(bit_count) if qubit_count != bit_count as usize => {
-            format!("{qubit_count} qubits are measured into {bit_count} bits")
+/// Checks that measured qubits are as many as the bits they go into, or no more than a number has.
+fn check_measured_count(span: Span, qubit_count: usize, value_type: ValueType) -> Result<()> {
+    let (bit_count, is_exact) = match value_type {
+        ValueType::Bits { count } => (count as usize, true),
+        ValueType::Boolean => (1, true),
+        ValueType::Integer { bits } | ValueType::UnsignedInteger { bits } => {
+            let bit_count = bits.map_or(MAX_BITS_IN_NUMBER, |bits| bits as usize);
+            (bit_count.min(MAX_BITS_IN_NUMBER), false)
         }
-        None if qubit_count > MAX_BITS_IN_NUMBER => {
-            format!("more than {MAX_BITS_IN_NUMBER} qubits are not measured into one number")
+        ValueType::Float | ValueType::Angle { .. } | ValueType::Duration | ValueType::Complex => {
+            return refuse(span, "a measurement given to what is no bit and no integer");
         }
-        _ => return Ok(()),
     };
+    if qubit_count == bit_count || (!is_exact && qubit_count < bit_count) {
+        return Ok(());
+    }
+    let message = format!("{qubit_count} qubits are measured into {bit_count} bits");
     Err(get_invalid(span, message))
 }
 

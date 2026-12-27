@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: qubits are measured into an integer and a `bool`, in a run: `uint[2] n = measure q;`. It was refused.
 - `alqontrol`: `complex` values, `real`, `imag` and an `int[64]` are evaluated. They were refused.
 - `alqontrol`: an `input duration` is given its value, in seconds. It was refused.
 - `alqontrol`: an `end` in a subroutine ends the program. It was refused.

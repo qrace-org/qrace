@@ -135,6 +135,27 @@ fn a_qubit_is_measured_into_one_bit_of_a_variable() {
 }
 
 #[test]
+fn a_measurement_goes_into_an_integer_and_a_bool() {
+    let program = "
+        qubit[3] q; bit[8] c; bit d;
+        uint[8] n = measure q;
+        int m;
+        m = measure q[0:1];
+        bool b = measure q[0];
+        c = n + m;
+        d = bit(b);
+    ";
+
+    // 6, 2 and true.
+    let measured = [false, true, true, false, true, true];
+    let (_, bits) = run_on_device(program, &measured);
+
+    let eight = [false, false, false, true, false, false, false, false];
+    assert_eq!(bits[..8], eight);
+    assert!(bits[8]);
+}
+
+#[test]
 fn an_end_in_a_subroutine_ends_the_program() {
     let program = "
         qubit q; bit c;
@@ -258,7 +279,7 @@ fn measuring_into_a_bit_of_a_block_needs_a_run() {
     assert_eq!(refusal.kind, ErrorKind::Unsupported);
     assert_eq!(
         refusal.message,
-        "this measures into a bit that is in no register of the program, which is known only in a run"
+        "this measures into what is no register of the program, which is known only in a run"
     );
     assert_eq!(evaluate_static(&parsed), Ok(None));
 }

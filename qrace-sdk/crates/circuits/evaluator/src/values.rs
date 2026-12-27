@@ -74,6 +74,9 @@ impl ValueType {
     }
 }
 
+/// An `int` with no size.
+pub(crate) const ANY_INTEGER: ValueType = ValueType::Integer { bits: None };
+
 /// Why a value could not be computed. The caller knows where in the program it is, and makes
 /// the error.
 pub(crate) type Fault = String;

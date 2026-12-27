@@ -303,10 +303,7 @@ impl Evaluator<'_> {
             }
             ast::Value::Measurement(measurement) => {
                 let span = get_measurement_span(measurement);
-                let ValueType::Bits { count } = value_type else {
-                    return refuse(span, "a measurement given to what is no bit");
-                };
-                self.measure_to_value(span, measurement, Some(count))
+                self.measure_to_value(span, measurement, value_type)
             }
         }
     }

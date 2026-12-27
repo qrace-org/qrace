@@ -98,6 +98,21 @@ impl Evaluator<'_> {
         }
     }
 
+    /// The variable that a whole measurement goes into, and its type. None if its target is no
+    /// variable, or some of the bits of one.
+    pub(super) fn find_variable<'program>(
+        &self,
+        target: Option<&'program Operand>,
+    ) -> Option<(&'program Identifier, ValueType)> {
+        let Some(Operand::Identifier(name)) = target else {
+            return None;
+        };
+        match self.scopes.get(&name.name) {
+            Some(Binding::Variable { value_type, .. }) => Some((name, *value_type)),
+            _ => None,
+        }
+    }
+
     /// Gives some bits of a variable the bits of a number, and leaves its others as they are.
     pub(super) fn set_variable_bits(
         &mut self,
