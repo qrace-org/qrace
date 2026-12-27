@@ -1,7 +1,7 @@
 # alqontrol
 
-A native library for quantum circuits: it builds them, draws them and simulates them, and what it builds is an
-[OpenQASM 3](https://openqasm.com) program.
+A native library for quantum circuits: it builds them, draws them, simulates them and fits them to a device, and what
+it builds is an [OpenQASM 3](https://openqasm.com) program.
 
 It is written in Rust and exposes a C ABI, so that it can be used from JavaScript, Java, C#, C++, Python, or any
 language that can call C. No Python is needed at runtime. Its names are [Qiskit](https://www.ibm.com/quantum/qiskit)'s

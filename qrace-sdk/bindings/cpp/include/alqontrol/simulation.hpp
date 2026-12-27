@@ -72,6 +72,7 @@ struct SimulationOptions {
 /// What a simulation measured.
 class SimulationResult {
 public:
+    /// Copies a result of the generated layer. A program has no use for it.
     explicit SimulationResult(const generated::SimulationResult& handle)
         : counts_(detail::read_counts(generated::simulation_result_get_counts(handle))),
           shots_(static_cast<std::int64_t>(generated::simulation_result_get_shots(handle))),

@@ -1,6 +1,7 @@
 # alqontrol for C++
 
-Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, and simulated in C++, with no Python.
+Quantum circuits as OpenQASM 3 programs: built with Qiskit's names, drawn, simulated and fitted to a device in C++,
+with no Python.
 
 > The package has no name in any registry yet. Nothing is published.
 

@@ -328,6 +328,24 @@ cpp package linux arm64:
 cpp package macos arm64:
   extends: [.macos-arm64-pkg-config, .cpp-package]
 
+# Tests the package on the oldest Linux it is for, with the compiler of that, and none of what it was built with.
+.cpp-install:
+  stage: install
+  image: ubuntu:22.04
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends g++ pkg-config
+  script:
+    - bindings/cpp/scripts/test.sh bindings/cpp/packages/*.tar.gz
+
+cpp install linux x86_64:
+  extends: [.linux-x86_64, .cpp-install]
+  needs: [cpp package linux x86_64]
+
+cpp install linux arm64:
+  extends: [.linux-arm64, .cpp-install]
+  needs: [cpp package linux arm64]
+
 # The same as the JavaScript job of this name.
 cpp twin linux x86_64:
   extends: .linux-x86_64

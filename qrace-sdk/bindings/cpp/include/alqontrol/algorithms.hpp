@@ -14,11 +14,11 @@
 #pragma once
 
 #include <complex>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include <alqontrol/circuit.hpp>
+#include <alqontrol/error.hpp>
 #include <alqontrol/generated/alqontrol/api.hpp>
 #include <alqontrol/observable.hpp>
 #include <alqontrol/whole_number.hpp>
@@ -64,7 +64,8 @@ inline QuantumCircuit grover_operator(const QuantumCircuit& oracle) {
 /// Makes one step of Grover's search, which starts from what `state_preparation` makes of qubits at 0.
 inline QuantumCircuit grover_operator(const QuantumCircuit& oracle, const QuantumCircuit& state_preparation) {
     if (!state_preparation.handle()) {
-        throw std::invalid_argument("state_preparation was moved from");
+        // The library would take none for a search that starts from every value alike.
+        throw Error("invalid input: state_preparation was moved from", ErrorKind::invalid_input);
     }
     return QuantumCircuit(generated::grover_operator(oracle.handle(), state_preparation.handle()));
 }

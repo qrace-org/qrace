@@ -25,17 +25,22 @@ namespace alqontrol {
 
 namespace detail {
 
-/// Whether a type is one of whole numbers, which `bool` is not meant as.
+/// Whether a type is one of `Others`.
+template <typename T, typename... Others>
+inline constexpr bool is_any_of = (std::is_same_v<T, Others> || ...);
+
+/// Whether a type is one of whole numbers. C++ counts `bool` and the characters as such, and `'1'` is 49.
 template <typename T>
-inline constexpr bool is_whole = std::is_integral_v<T> && !std::is_same_v<T, bool>;
+inline constexpr bool is_whole = std::is_integral_v<T> && !is_any_of<T, bool, char, wchar_t, char16_t, char32_t>;
 
 }  // namespace detail
 
 /// A whole number: a qubit, a bit, or how many there are. It is made of an `int`, a `std::size_t` or
-/// another type of whole numbers, and not of a `double`: `rz(0, 0.5)`, whose arguments are the wrong way
-/// round, does not compile.
+/// another type of whole numbers, and not of a `double` or a `char`: `rz(0, 0.5)`, whose arguments are the
+/// wrong way round, does not compile.
 class WholeNumber {
 public:
+    /// Takes a number of any such type.
     template <typename T, typename = std::enable_if_t<detail::is_whole<T>>>
     WholeNumber(T number) : bits_(static_cast<std::uint64_t>(number)) {
         if constexpr (std::is_signed_v<T>) {
@@ -74,11 +79,14 @@ private:
 /// `std::vector<int>`.
 class WholeNumbers {
 public:
+    /// Takes a list of numbers.
     WholeNumbers(std::initializer_list<WholeNumber> numbers) : numbers_(numbers) {}
 
+    /// Takes one number.
     template <typename T, typename = std::enable_if_t<detail::is_whole<T>>>
     WholeNumbers(T number) : numbers_{WholeNumber(number)} {}
 
+    /// Takes the numbers of a container.
     template <
         typename Container,
         typename Number = typename Container::value_type,

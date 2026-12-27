@@ -81,8 +81,10 @@ public:
     }
 
 private:
+    /// Takes a target of the generated layer.
     explicit Target(generated::Target handle) : handle_(std::move(handle)) {}
 
+    /// Copies pairs of qubits for the library, and refuses a qubit below 0.
     static std::vector<generated::Coupling> write_coupling_map(const std::vector<std::pair<int, int>>& pairs) {
         const std::string name = "a qubit of coupling_map";
         std::vector<generated::Coupling> couplings;
@@ -118,6 +120,7 @@ struct FittedCircuit {
 
 namespace detail {
 
+/// The most that can be done to make a circuit short.
 inline constexpr std::uint64_t max_optimization_level = 3;
 
 /// Copies options into the library.

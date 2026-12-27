@@ -177,6 +177,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `bindings/cpp`: a character is not taken for a number: `h('1')` does not compile. It was a gate on qubit 49.
+- `bindings/cpp`: `grover_operator` refuses a state preparation that was moved from with an `Error`, as every other call
+  does. It threw a `std::invalid_argument`.
 - `bindings/java`: two class loaders can open the library of one jar at once, as two web applications do. If one was
   closed meanwhile, the other failed with `IOException: Stream closed`.
 - `alqontrol`: a circuit refuses more than 65536 qubits or bits, `alqontrol_evaluator::MAX_REGISTER_MEMBERS`,

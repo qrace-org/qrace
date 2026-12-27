@@ -48,7 +48,8 @@ echo "What is to be refused by the compiler:"
 printf '#include <alqontrol.hpp>\nint main() { alqontrol::QuantumCircuit circuit(1); circuit.%s; }\n' \
     'rz(0.5, 0)' > "$work_dir/right.cpp"
 compile right "$work_dir/right.cpp"
-for call in 'rz(0, 0.5)' 'h(true)' 'power(0.5)' 'measure(0.5, 0)' 'append("rz", {0}, {0.5})'; do
+for call in 'rz(0, 0.5)' 'h(true)' "h('1')" "h(L'1')" 'barrier(std::string("01"))' 'power(0.5)' \
+    'measure(0.5, 0)' 'append("rz", {0}, {0.5})'; do
     printf '#include <alqontrol.hpp>\nint main() { alqontrol::QuantumCircuit circuit(1); circuit.%s; }\n' \
         "$call" > "$work_dir/wrong.cpp"
     if compile wrong "$work_dir/wrong.cpp" 2> /dev/null; then

@@ -34,6 +34,7 @@ enum class ErrorKind {
 /// The library refused what it was asked. `what()` says why.
 class Error : public std::runtime_error {
 public:
+    /// Makes an error of its message, its kind and where in a program the mistake is.
     Error(const std::string& message, ErrorKind kind, std::uint32_t line = 0, std::uint32_t column = 0)
         : std::runtime_error(message), kind_(kind), line_(line), column_(column) {}
 
@@ -64,6 +65,7 @@ namespace detail {
 /// detail.
 class LibraryError : public Error {
 public:
+    /// Takes what the generated layer knows of a failure.
     LibraryError(
         std::int32_t status,
         const std::string& message,
@@ -73,6 +75,7 @@ public:
         : Error(message, get_kind(status), line, column) {}
 
 private:
+    /// Gives the kind of error a status of the C ABI is.
     static ErrorKind get_kind(std::int32_t status) {
         switch (status) {
         case ALQ_INVALID_INPUT: return ErrorKind::invalid_input;

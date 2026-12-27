@@ -53,6 +53,7 @@ struct HistogramOptions {
 
 namespace detail {
 
+/// Copies the options of a text into the library.
 inline generated::DrawOptions write_options(const DrawOptions& options) {
     generated::DrawOptions handle = generated::draw_options_new();
     if (options.fold) {
@@ -61,6 +62,7 @@ inline generated::DrawOptions write_options(const DrawOptions& options) {
     return handle;
 }
 
+/// Copies the options of an SVG into the library.
 inline generated::SvgOptions write_options(const SvgOptions& options) {
     generated::SvgOptions handle = generated::svg_options_new();
     if (options.fold) {
@@ -71,6 +73,7 @@ inline generated::SvgOptions write_options(const SvgOptions& options) {
     return handle;
 }
 
+/// Copies the options of a LaTeX file into the library.
 inline generated::LatexOptions write_options(const LatexOptions& options) {
     generated::LatexOptions handle = generated::latex_options_new();
     if (options.fold) {
@@ -79,6 +82,7 @@ inline generated::LatexOptions write_options(const LatexOptions& options) {
     return handle;
 }
 
+/// Copies the options of a chart into the library.
 inline generated::HistogramOptions write_options(const HistogramOptions& options) {
     generated::HistogramOptions handle = generated::histogram_options_new();
     generated::histogram_options_set_scale(handle, options.scale);

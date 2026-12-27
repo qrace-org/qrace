@@ -31,6 +31,7 @@ namespace alqontrol {
 /// which are given back when it is destroyed. It can be moved, and not copied.
 class Statevector {
 public:
+    /// Takes a state of the generated layer. A program has no use for it.
     explicit Statevector(generated::Statevector handle) : handle_(std::move(handle)) {}
 
     /// Gives how many qubits the state is of.
@@ -93,6 +94,7 @@ private:
     /// The most qubits a state may have to be given as a key for each value: about a million.
     static constexpr int max_listed_qubits = 20;
 
+    /// Writes a value of the qubits as a key of counts, qubit 0 last.
     static std::string get_key(std::size_t index, int qubit_count) {
         std::string key;
         for (int qubit = qubit_count - 1; qubit >= 0; qubit--) {

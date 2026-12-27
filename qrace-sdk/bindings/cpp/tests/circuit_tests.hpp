@@ -112,7 +112,7 @@ inline std::vector<Test> circuit_tests(const std::filesystem::path& repository) 
             require_equal(2, moved.num_qubits());
             require_throws<Error>([&] { circuit.h(0); });
             require_throws<Error>([&] { simulate(circuit); });
-            require_throws<std::invalid_argument>([&] { grover_operator(oracle, circuit); });
+            require_throws<Error>([&] { grover_operator(oracle, circuit); });
             const QuantumCircuit copy = circuit;
             require_throws<Error>([&] { copy.size(); });
             circuit = moved;

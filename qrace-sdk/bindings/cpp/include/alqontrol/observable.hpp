@@ -72,6 +72,7 @@ public:
     }
 
 private:
+    /// Takes an observable of the generated layer.
     explicit SparsePauliOp(generated::SparsePauliOp handle) : handle_(std::move(handle)) {}
 
     generated::SparsePauliOp handle_;
