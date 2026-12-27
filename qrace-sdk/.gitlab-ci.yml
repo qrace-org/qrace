@@ -418,11 +418,16 @@ swift package:
   script:
     - bindings/swift/scripts/test-package.sh "$PWD"/bindings/swift/packages/*.tar.gz
 
+# On the oldest Linux and with the oldest Swift the package is for.
+.swift-install-linux:
+  extends: .swift-install
+  image: swift:6.0-jammy
+
 swift install linux x86_64:
-  extends: [.linux-x86_64, .swift-install]
+  extends: [.linux-x86_64, .swift-install-linux]
 
 swift install linux arm64:
-  extends: [.linux-arm64, .swift-install]
+  extends: [.linux-arm64, .swift-install-linux]
 
 swift install macos arm64:
   extends: [.macos-arm64, .swift-install]
