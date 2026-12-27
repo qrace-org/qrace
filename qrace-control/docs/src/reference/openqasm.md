@@ -1218,6 +1218,11 @@ precedence of operators needs them. A tree that `parse` gave is written as a pro
 the same tree, spans aside. A tree keeps no comments, so none are written, and a number is written in
 base 10 however the program had it.
 
+`qasm::format` writes the text of a program anew in the same way, and keeps its comments. A comment
+on a line of its own stays on one, above the statement it was above. One beside a statement stays
+beside it, and one within a statement goes to the end of its line. Of the blank lines between two
+statements, one is kept.
+
 ```rust
 let tree = rfqontrol::qasm::parse("qubit q;h q;")?;
 assert_eq!(tree.to_string(), "qubit q;\nh q;\n");

@@ -14,7 +14,7 @@
 
 mod utils;
 
-use rfqontrol_qasm::parse;
+use rfqontrol_qasm::{format, parse};
 use serde_json::Value;
 
 use utils::get_cases;
@@ -79,6 +79,213 @@ fn every_program_of_the_fixtures_is_written_as_one_that_parses_to_the_same_tree(
         );
     }
     assert!(count >= 75, "only {count} programs were written");
+}
+
+#[test]
+fn a_program_is_formatted_as_its_tree_is_written_with_every_comment() {
+    let mut comment_count = 0;
+    for case in get_cases(|_| true) {
+        let Ok(tree) = parse(&case.program) else {
+            continue;
+        };
+
+        let formatted = format(&case.program).unwrap();
+
+        assert_eq!(
+            get_tree(&formatted),
+            get_tree(&case.program),
+            "{}",
+            case.place
+        );
+        assert_eq!(format(&formatted).unwrap(), formatted, "{}", case.place);
+        assert_eq!(parse(&formatted).unwrap().to_string(), tree.to_string());
+        comment_count += case.program.matches("/*").count();
+    }
+    assert!(
+        comment_count >= 5,
+        "only {comment_count} comments were formatted"
+    );
+}
+
+/// A comment in place of each blank between two words, and a program with all of them.
+#[test]
+fn a_comment_anywhere_is_kept_once() {
+    let program = "OPENQASM 3.0 ; include 'stdgates.inc' ; qubit [ 2 ] q ; bit c ; \
+        gate g ( a ) b { } @note this\n g ( 1 ) q [ 0 ] ; { } \
+        if ( c ) { x q [ 0 ] ; } else { } if ( c ) x q [ 0 ] ; else { x q [ 1 ] ; } \
+        switch ( 1 ) { case 1 { } case 2 , 3 { x q [ 0 ] ; } default { } } \
+        for int i in { 1 , 2 } { } def f ( qubit p ) -> int { return 1 ; } \
+        while ( c ) { break ; } box { } cal { port p ; } defcal x $0 { } end ;";
+    let tree = get_tree(program);
+    let blanks: Vec<usize> = program.match_indices(' ').map(|(index, _)| index).collect();
+    let mut count = 0;
+    for comment in ["/* here */", "// here\n", "\n\n// here\n\n\n"] {
+        for blank in &blanks {
+            let (before, after) = program.split_at(*blank);
+            let commented = format!("{before} {comment}{after}");
+            // `OPENQASM` and an annotation take no comment after them.
+            let Ok(formatted) = format(&commented) else {
+                continue;
+            };
+            if before.ends_with("@note") {
+                continue;
+            }
+            count += 1;
+
+            assert_eq!(
+                formatted.matches("here").count(),
+                1,
+                "{commented}\n{formatted}"
+            );
+            assert_eq!(get_tree(&formatted), tree, "{commented}\n{formatted}");
+            assert_eq!(format(&formatted).unwrap(), formatted, "{commented}");
+        }
+    }
+    assert!(
+        count >= 3 * (blanks.len() - 5),
+        "only {count} programs were formatted"
+    );
+}
+
+#[test]
+fn comments_stay_where_they_are_and_blank_lines_become_one() {
+    let program = "\
+// A Bell pair.
+OPENQASM 3.0;   // the version
+
+
+qubit[2] q; /* two */ // of them
+gate bell a, b { h a; cx a, b; } // both
+if (true) { // always
+
+  // The first.
+    h q[0];
+
+    /* The
+       second. */
+    rx(pi // half a turn
+      / 2) q[1];
+    // The end.
+}
+  else x q[0]; // never
+// Nothing follows.
+";
+
+    let formatted = format(program).unwrap();
+
+    let expected = "\
+// A Bell pair.
+OPENQASM 3.0; // the version
+
+qubit[2] q; /* two */ // of them
+gate bell a, b {
+    h a;
+    cx a, b;
+} // both
+if (true) {
+    // always
+
+    // The first.
+    h q[0];
+
+    /* The
+       second. */
+    rx(pi / 2) q[1]; // half a turn
+    // The end.
+} else {
+    x q[0]; // never
+}
+// Nothing follows.
+";
+    assert_eq!(formatted, expected);
+}
+
+/// Each program is as it is formatted: what is beside or between blocks stays there.
+#[test]
+fn a_comment_stays_with_the_block_it_is_of() {
+    let programs = [
+        "\
+if (a) {
+    if (b) {
+        x q;
+    } // inner
+    // after the inner if
+}
+",
+        "\
+switch (i) {
+    // before one
+    case 1 {
+        x q;
+    } // one
+
+    // before two
+    case 2 {
+        // in two
+    } // two
+    default {
+        y q;
+    } // other
+    // at the end
+} // the switch
+",
+        "\
+if (a) {
+    x q;
+} else {
+    // otherwise
+    y q;
+}
+",
+        "\
+x = q + 1; // one
+/* two */
+// three
+",
+    ];
+    for program in programs {
+        assert_eq!(format(program).unwrap(), program);
+    }
+}
+
+#[test]
+fn a_comment_between_the_parts_of_a_statement_finds_a_place_that_it_keeps() {
+    let cases = [
+        (
+            "if (a) {\n  if (b) x q; // inner\n  // after\n}",
+            "if (a) {\n    if (b) {\n        x q; // inner\n    }\n    // after\n}\n",
+        ),
+        (
+            "for int i in {0, 1} x q; // each\n// after",
+            "for int i in {0, 1} {\n    x q; // each\n}\n// after\n",
+        ),
+        (
+            "if (a) { x q; }\n// otherwise\nelse { y q; }",
+            "if (a) {\n    x q;\n} else {\n    // otherwise\n    y q;\n}\n",
+        ),
+        (
+            "switch (i) // of what\n{\n case 1 { }\n}",
+            "switch (i) {\n    // of what\n    case 1 {\n    }\n}\n",
+        ),
+        (
+            "x =\n//a\n q /*b*/ + 1; //c",
+            "x = q + 1; //a\n/*b*/\n//c\n",
+        ),
+        (
+            "x = /* two\nlines */ q; // c",
+            "x = q; /* two\nlines */\n// c\n",
+        ),
+        (
+            "switch (i) { /* no case */ }",
+            "switch (i) {\n    /* no case */\n}\n",
+        ),
+    ];
+    for (program, expected) in cases {
+        let formatted = format(program).unwrap();
+
+        assert_eq!(formatted, expected, "{program}");
+        assert_eq!(format(&formatted).unwrap(), formatted, "{program}");
+    }
 }
 
 #[test]

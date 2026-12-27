@@ -130,8 +130,8 @@ pub(crate) enum TokenKind {
     Eof,
 }
 
-/// A line, from 1, and a column, from 0, in characters.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A line, from 1, and a column, from 0, in characters. One is less than another if it is before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Position {
     pub line: u32,
     pub column: u32,
@@ -144,6 +144,16 @@ pub(crate) struct Token {
     pub text: String,
     pub start: Position,
     /// Its last character. For the end of the program, where the text ends.
+    pub end: Position,
+}
+
+/// A comment of a program, and where it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Comment {
+    /// As written, with its `//` or its `/*` and `*/`.
+    pub text: String,
+    pub start: Position,
+    /// Its last character.
     pub end: Position,
 }
 
@@ -297,9 +307,28 @@ const PULSE_KEYWORDS: &[(&str, TokenKind)] = &[
 
 /// Cuts a program into tokens. The last is the end of the program.
 pub(crate) fn get_tokens(text: &str) -> Result<Vec<Token>> {
-    // A byte order mark, which some editors start a file with, is not part of the program.
-    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
-    read_tokens(text, Position { line: 1, column: 0 }, false)
+    Ok(read_program(text)?.tokens)
+}
+
+/// The tokens and the comments of a program, with those of its calibrations in place of their
+/// bodies.
+pub(crate) fn get_tokens_and_comments(text: &str) -> Result<(Vec<Token>, Vec<Comment>)> {
+    let program = read_program(text)?;
+    let mut tokens = Vec::new();
+    let mut comments = program.comments;
+    for token in program.tokens {
+        if token.kind != TokenKind::CalibrationBlock {
+            tokens.push(token);
+            continue;
+        }
+        let mut body = read_whole(&token.text, token.start, true)?;
+        // The last is the end of the body, and not of the program.
+        body.tokens.pop();
+        tokens.append(&mut body.tokens);
+        comments.append(&mut body.comments);
+    }
+    comments.sort_by_key(|comment| comment.start);
+    Ok((tokens, comments))
 }
 
 /// The highest `i` of a hardware qubit `$i` that a program names, in its calibrations too.
@@ -320,7 +349,7 @@ pub fn get_highest_hardware_qubit(text: &str) -> Result<Option<u64>> {
 
 /// The tokens of the body of a calibration, which starts at `start` in its program.
 pub(crate) fn get_calibration_tokens(text: &str, start: Position) -> Result<Vec<Token>> {
-    read_tokens(text, start, true)
+    Ok(read_whole(text, start, true)?.tokens)
 }
 
 /// The highest number of a hardware qubit in the body of a calibration.
@@ -341,8 +370,14 @@ fn get_qubit_number(token: &Token) -> u64 {
         .unwrap_or(u64::MAX)
 }
 
-/// The tokens of a whole program or of the body of a calibration, and an end.
-fn read_tokens(text: &str, start: Position, is_pulse: bool) -> Result<Vec<Token>> {
+fn read_program(text: &str) -> Result<Lexer> {
+    // A byte order mark, which some editors start a file with, is not part of the program.
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    read_whole(text, Position { line: 1, column: 0 }, false)
+}
+
+/// Reads a whole program or the body of a calibration into tokens, and an end.
+fn read_whole(text: &str, start: Position, is_pulse: bool) -> Result<Lexer> {
     let mut lexer = Lexer {
         characters: text.chars().collect(),
         index: 0,
@@ -350,6 +385,7 @@ fn read_tokens(text: &str, start: Position, is_pulse: bool) -> Result<Vec<Token>
         mode: Mode::Default,
         is_pulse,
         tokens: Vec::new(),
+        comments: Vec::new(),
     };
     while lexer.index < lexer.characters.len() {
         lexer.read_next()?;
@@ -361,10 +397,10 @@ fn read_tokens(text: &str, start: Position, is_pulse: bool) -> Result<Vec<Token>
         start: end,
         end,
     });
-    Ok(lexer.tokens)
+    Ok(lexer)
 }
 
-/// Where the lexer is in a text, and the tokens read so far.
+/// Where the lexer is in a text, and the tokens and comments read so far.
 struct Lexer {
     characters: Vec<char>,
     index: usize,
@@ -374,6 +410,7 @@ struct Lexer {
     /// Whether this is the body of a calibration, which has the types of OpenPulse.
     is_pulse: bool,
     tokens: Vec<Token>,
+    comments: Vec<Comment>,
 }
 
 impl Lexer {
@@ -441,14 +478,14 @@ impl Lexer {
     fn skip_comment(&mut self) -> Result<bool> {
         if self.starts_with("//") {
             let length = self.count_while(0, |character| !matches!(character, '\r' | '\n'));
-            self.advance(length);
+            self.push_comment(length);
             return Ok(true);
         }
         if self.starts_with("/*") {
             let Some(length) = self.find("*/", 2) else {
                 return Err(self.get_error("this comment has no '*/' to end it"));
             };
-            self.advance(length + 2);
+            self.push_comment(length + 2);
             return Ok(true);
         }
         Ok(false)
@@ -751,19 +788,30 @@ impl Lexer {
 
     /// Adds the token of `length` characters that starts here, and moves past it.
     fn push(&mut self, kind: TokenKind, length: usize) {
-        let start = self.position;
-        let text: String = self.characters[self.index..self.index + length]
-            .iter()
-            .collect();
-        self.advance(length - 1);
-        let end = self.position;
-        self.advance(1);
+        let (text, start, end) = self.take(length);
         self.tokens.push(Token {
             kind,
             text,
             start,
             end,
         });
+    }
+
+    fn push_comment(&mut self, length: usize) {
+        let (text, start, end) = self.take(length);
+        self.comments.push(Comment { text, start, end });
+    }
+
+    /// The next characters, at least one, and where the first and the last of them are.
+    fn take(&mut self, length: usize) -> (String, Position, Position) {
+        let start = self.position;
+        let text = self.characters[self.index..self.index + length]
+            .iter()
+            .collect();
+        self.advance(length - 1);
+        let end = self.position;
+        self.advance(1);
+        (text, start, end)
     }
 
     fn advance(&mut self, length: usize) {

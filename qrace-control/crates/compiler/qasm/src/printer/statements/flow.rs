@@ -71,25 +71,40 @@ impl Printer {
         default: Option<&CompoundStatement>,
     ) {
         self.write_condition("switch", target);
+        if cases.is_empty() && default.is_none() {
+            return self.write_block(&[]);
+        }
         self.write("{\n");
         self.depth += 1;
+        let first_case = self.layout.find_next_case();
+        self.open_brace(first_case.map(|index| index - 1));
         for (values, body) in cases {
-            self.write_indent();
+            self.start_case();
             self.write("case ");
             self.write_expressions(values);
             self.write(" ");
-            self.write_block(&body.statements);
-            self.write("\n");
+            self.write_case_block(body);
         }
         if let Some(body) = default {
-            self.write_indent();
+            self.start_case();
             self.write("default ");
-            self.write_block(&body.statements);
-            self.write("\n");
+            self.write_case_block(body);
         }
+        self.close_brace(self.layout.find_next_token());
         self.depth -= 1;
         self.write_indent();
         self.write("}");
+    }
+
+    fn start_case(&mut self) {
+        let case = self.layout.find_next_case();
+        self.start_line(case.and_then(|index| self.layout.get_token_place(index)));
+        self.write_indent();
+    }
+
+    fn write_case_block(&mut self, body: &CompoundStatement) {
+        self.write_block(&body.statements);
+        self.end_line(self.layout.get_block_end());
     }
 
     /// `return;` or `return value;`

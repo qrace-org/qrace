@@ -24,6 +24,8 @@ use crate::operators::get_assignment_text;
 impl Printer {
     /// A statement and its annotations, each on a line of its own.
     pub(super) fn write_statement(&mut self, statement: &Statement) {
+        let place = self.layout.begin_statement(statement);
+        self.start_line(place);
         for annotation in &statement.annotations {
             self.write_indent();
             self.write_annotation(annotation);
@@ -31,7 +33,7 @@ impl Printer {
         }
         self.write_indent();
         self.write_statement_kind(&statement.kind);
-        self.write("\n");
+        self.end_line(place);
     }
 
     /// `@keyword command`

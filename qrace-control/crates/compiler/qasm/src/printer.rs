@@ -13,17 +13,42 @@
 //! Writes a syntax tree as the text of an OpenQASM 3 program.
 //!
 //! A tree that [`parse`](crate::parse) gave is written as a program that parses to the same
-//! tree, positions aside. A tree has no comments, so none are written.
+//! tree, positions aside. A tree has no comments: [`format`] takes them from the text the tree
+//! was parsed from.
 
 mod expressions;
+mod layout;
 mod statements;
 mod types;
 
 use std::fmt;
 
+use layout::Layout;
+use rfqontrol_error::Result;
+
 use crate::ast::{Expression, Program, Statement};
+use crate::parser::parse;
 
 const INDENT: &str = "    ";
+
+/// Writes a program as `to_string` writes its tree, and keeps its comments, and a blank line
+/// where it has any between two statements.
+///
+/// A comment within a statement goes to the end of its line. Errors are those of [`parse`].
+///
+/// ```
+/// let program = "h   q; // a coin\n\n\ncx q,r;";
+///
+/// assert_eq!(rfqontrol_qasm::format(program)?, "h q; // a coin\n\ncx q, r;\n");
+/// # Ok::<(), rfqontrol_error::Error>(())
+/// ```
+pub fn format(text: &str) -> Result<String> {
+    let program = parse(text)?;
+    let mut printer = Printer::new();
+    printer.layout = Layout::read(text)?;
+    printer.write_program(&program);
+    Ok(printer.text)
+}
 
 /// The program as text: a statement a line, the statements of a block one level deeper.
 // `Display` is Rust's `__str__`: implementing it gives a type its `to_string`.
@@ -56,6 +81,8 @@ impl fmt::Display for Expression {
 struct Printer {
     text: String,
     depth: usize,
+    /// What the text of the program has and its tree does not. Empty if there is only a tree.
+    layout: Layout,
 }
 
 impl Printer {
@@ -64,15 +91,20 @@ impl Printer {
         Self {
             text: String::new(),
             depth: 0,
+            layout: Layout::default(),
         }
     }
 
     /// The version, if the program says one, and its statements.
     fn write_program(&mut self, program: &Program) {
         if let Some(version) = &program.version {
-            self.write(&format!("OPENQASM {version};\n"));
+            let place = self.layout.get_version_place();
+            self.start_line(place);
+            self.write(&format!("OPENQASM {version};"));
+            self.end_line(place);
         }
         self.write_statements(&program.statements);
+        self.write_last_comments();
     }
 
     /// The statements, each on a line of its own.
@@ -86,7 +118,10 @@ impl Printer {
     fn write_block(&mut self, statements: &[Statement]) {
         self.write("{\n");
         self.depth += 1;
+        let braces = self.layout.find_braces(statements);
+        self.open_brace(braces.map(|braces| braces.start));
         self.write_statements(statements);
+        self.close_brace(braces.map(|braces| braces.end));
         self.depth -= 1;
         self.write_indent();
         self.write("}");
