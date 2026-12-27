@@ -14,7 +14,7 @@
   },
   "error_classes": {
     "cpp": "rfqontrol_tuner/error.hpp#rfqontrol_tuner::detail::LibraryError",
-    "csharp": null,
+    "csharp": "RfqontrolTuner.RfqontrolTunerException",
     "dart": "../../errors.dart#makeLibraryError",
     "java": null,
     "javascript": "../../dist/errors.js#LibraryError",

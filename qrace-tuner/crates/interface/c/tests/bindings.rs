@@ -28,8 +28,9 @@ const UPDATE_COMMAND: &str =
 /// What the name of every function of the C ABI starts with.
 const PREFIX: &str = "rfq_tuner_";
 /// The languages with a wrapper, each with its folder below `bindings/`.
-const WRAPPERS: [(Language, &str); 6] = [
+const WRAPPERS: [(Language, &str); 7] = [
     (Language::Cpp, "cpp"),
+    (Language::CSharp, "csharp"),
     (Language::Dart, "dart"),
     (Language::JavaScript, "javascript"),
     (Language::R, "r"),

@@ -69,6 +69,7 @@ language's own tools:
 
 ```shell
 bindings/cpp/scripts/test.sh
+bindings/csharp/scripts/test.sh
 bindings/dart/scripts/test.sh
 bindings/javascript/scripts/test.sh
 bindings/r/scripts/test.sh

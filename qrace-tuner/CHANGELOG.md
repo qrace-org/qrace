@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A package for Swift 6, whose calls hold up no other task.
 - A package for R 4.3 or later, on Linux.
 - A package for JavaScript and TypeScript, in Node 22 or later.
+- A package for C#, in .NET 8 or later.
 - `AGENTS.md` for coding agents, and the layout rules in `CONTRIBUTING.md`: where each kind of code goes.
 - Readable-code rules in `CONTRIBUTING.md`.
 - Snapshots of what the nodes calibrate on each test chip, which the tune and CZ tests check, and a performance

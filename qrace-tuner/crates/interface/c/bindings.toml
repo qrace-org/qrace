@@ -57,6 +57,7 @@ RfqTunerSession = "rfq_tuner_close"
 # The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
 [errors]
 cpp = "rfqontrol_tuner/error.hpp#rfqontrol_tuner::detail::LibraryError"
+csharp = "RfqontrolTuner.RfqontrolTunerException"
 javascript = "../../dist/errors.js#LibraryError"
 ruby = "RfqontrolTuner::Error"
 dart = "../../errors.dart#makeLibraryError"

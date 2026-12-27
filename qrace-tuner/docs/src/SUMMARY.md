@@ -9,6 +9,7 @@
   - [C ABI](reference/c-abi.md)
   - [Python and Go](reference/wrappers.md)
   - [C++](reference/cpp.md)
+  - [C#](reference/csharp.md)
   - [Dart](reference/dart.md)
   - [JavaScript and TypeScript](reference/javascript.md)
   - [R](reference/r.md)

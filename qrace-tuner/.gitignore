@@ -2,6 +2,10 @@
 /docs/book/
 /.claude/
 /bindings/cpp/packages/
+/bindings/csharp/*/bin/
+/bindings/csharp/*/obj/
+/bindings/csharp/packages/
+/bindings/csharp/runtimes/
 /bindings/dart/.dart_tool/
 /bindings/dart/lib/src/native/
 /bindings/dart/packages/
