@@ -1271,7 +1271,7 @@ fn the_target_of_a_switch_is_worked_out_once() {
 
         assert_eq!(instructions.join("|"), expected, "{cases}");
     }
-    let error = get_error_of("switch (nothing) { default { } }");
+    let error = get_refusal("switch (nothing) { default { } }");
     assert_eq!(error.kind, ErrorKind::InvalidInput);
 }
 
@@ -1310,20 +1310,52 @@ fn a_switch_of_many_cases_does_not_fill_the_stack() {
     let known = run(&format!(
         "qubit q0; qubit[1] q; switch (19999) {{ {cases} }}"
     ));
-    let measured = get_error_of(&format!(
+    let measured = evaluate_text(&format!(
         "qubit[10] q; bit[10] c; c = measure q; switch (c) {{ {cases} }}"
     ));
 
     assert_eq!(known, ["x 1"]);
-    assert_eq!(measured.kind, ErrorKind::Unsupported);
-    assert!(
-        measured.message.contains("more than 20"),
-        "{}",
-        measured.message
-    );
+    let last = measured.instructions.last().expect("a branch");
+    // 1024 cases are halved 7 times, down to 8 that are each in the `else` of the one before.
+    assert_eq!(get_depth(last), 7 + 8);
 }
 
-fn get_error_of(text: &str) -> rfqontrol_error::Error {
-    let program = rfqontrol_qasm::parse(text).expect("a program that parses");
-    evaluate(&program).expect_err("a program that is refused")
+#[test]
+fn a_switch_of_many_cases_does_the_one_a_measured_value_leads_to() {
+    let mut cases = String::new();
+    for number in 0..30 {
+        cases.push_str(&format!("case {number} {{ rx({number}) q[0]; }} "));
+    }
+    let evaluation = evaluate_text(&format!(
+        "qubit[5] q; bit[5] c; c = measure q; switch (c) {{ {cases} default {{ x q[0]; }} }}"
+    ));
+    let last = evaluation.instructions.last().expect("a branch");
+
+    for number in 0..30 {
+        assert_eq!(get_reached(last, number), format!("rx({number}) 0"));
+    }
+    assert_eq!(get_reached(last, 30), "x 0");
+    assert_eq!(get_reached(last, 31), "x 0");
+}
+
+/// How many branches are one inside the other.
+fn get_depth(instruction: &Instruction) -> usize {
+    let Instruction::Branch(branch) = instruction else {
+        return 0;
+    };
+    let inside = branch.if_block.iter().chain(&branch.else_block);
+    1 + inside.map(get_depth).max().unwrap_or(0)
+}
+
+/// The one instruction that a branch comes to where its bits make a number.
+fn get_reached(instruction: &Instruction, number: usize) -> String {
+    let Instruction::Branch(branch) = instruction else {
+        return utils::describe(instruction);
+    };
+    let block = if branch.condition.holds[number] {
+        &branch.if_block
+    } else {
+        &branch.else_block
+    };
+    get_reached(&block[0], number)
 }

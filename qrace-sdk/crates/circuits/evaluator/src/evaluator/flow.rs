@@ -54,6 +54,9 @@ impl LoopValues {
     }
 }
 
+/// The most cases of a `switch` that are written as an `if` in the `else` of the one before.
+const MAX_CASES_IN_A_ROW: usize = 8;
+
 impl Evaluator<'_> {
     /// Runs statements in a scope of their own, so that what they declare ends with them.
     pub(super) fn run_block(&mut self, statements: &[Statement]) -> Result<Flow> {
@@ -134,7 +137,8 @@ impl Evaluator<'_> {
         Ok((reached, default))
     }
 
-    /// Runs the first case as one side of a fork, and the cases after it as the other.
+    /// Runs the first case as one side of a fork, and the cases after it as the other. Of many
+    /// cases, one side is their first half, so that the forks are not as deep as the cases are many.
     fn run_measured_cases(
         &mut self,
         span: Span,
@@ -144,12 +148,34 @@ impl Evaluator<'_> {
         let Some((case, other_cases)) = cases.split_first() else {
             return self.run_block(otherwise);
         };
+        if cases.len() > MAX_CASES_IN_A_ROW {
+            return self.run_halves(span, cases, otherwise);
+        }
         let fork = self.start_fork(span)?;
         let flow = self.run_block(case.block)?;
         let if_side = self.end_side(&fork, flow)?;
         let flow = self.run_measured_cases(span, other_cases, otherwise)?;
         let else_side = self.end_side(&fork, flow)?;
         self.join(fork, case.condition.clone(), if_side, else_side)
+    }
+
+    fn run_halves(
+        &mut self,
+        span: Span,
+        cases: &[ReachedCase],
+        otherwise: &[Statement],
+    ) -> Result<Flow> {
+        let (first_half, second_half) = cases.split_at(cases.len() / 2);
+        let Some((last, cases_before)) = first_half.split_last() else {
+            return self.run_measured_cases(span, second_half, otherwise);
+        };
+        let fork = self.start_fork(span)?;
+        // One of the first half is so: if it is none of those before the last, it is the last.
+        let flow = self.run_measured_cases(span, cases_before, last.block)?;
+        let if_side = self.end_side(&fork, flow)?;
+        let flow = self.run_measured_cases(span, second_half, otherwise)?;
+        let else_side = self.end_side(&fork, flow)?;
+        self.join(fork, get_any(first_half), if_side, else_side)
     }
 
     fn get_integers(&mut self, expressions: &[Expression]) -> Result<Vec<i64>> {
@@ -275,4 +301,15 @@ fn get_flow_after_loop(flow: Flow) -> Flow {
         Flow::Return => Flow::Return,
         Flow::Break | Flow::Continue | Flow::Next => Flow::Next,
     }
+}
+
+/// The condition that one of some cases is so. They read the same bits.
+fn get_any(cases: &[ReachedCase]) -> Condition {
+    let mut any = cases[0].condition.clone();
+    for case in cases {
+        for (holds, holds_here) in any.holds.iter_mut().zip(&case.condition.holds) {
+            *holds |= holds_here;
+        }
+    }
+    any
 }

@@ -12,8 +12,6 @@ prototypes grow into is in [the design](./design.md).
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
   and the steps of a device are, which a circuit does not say.
 - `complex` values, the functions `real` and `imag`, and a measurement given to an integer.
-- A `switch` on what is measured with more than 20 cases that are reached: it is written as an `if` in the
-  `else` of the one before, and a program is read 64 levels deep.
 - Externs, an `end` in a subroutine, and a parameter added to a circuit that is built: `rx(theta, 0)`.
 - An `angle` kept within a turn, integers of 64 bits and more that wrap, and the size of an integer carried
   through an expression, which is now worked out in 64 bits and wraps when it is stored.

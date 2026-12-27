@@ -47,7 +47,7 @@ pub fn list(evaluation: &Evaluation) -> Vec<String> {
     evaluation.instructions.iter().map(describe).collect()
 }
 
-fn describe(instruction: &Instruction) -> String {
+pub fn describe(instruction: &Instruction) -> String {
     match instruction {
         Instruction::Gate(gate) => describe_gate(gate),
         Instruction::GlobalPhase { angle } => format!("gphase({angle})"),

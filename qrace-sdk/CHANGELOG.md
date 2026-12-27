@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: a `switch` on what is measured has as many cases as its bits have values. More than 20 were refused.
 - Every package and the C ABI: a `Statevector` is made from a label, evolved by a circuit, sampled and measured. Only the
   Rust API had that.
 - `alqontrol`: a `Statevector` is made from a label, and has `evolve`, `sample_counts` and `measure`. A state came from a

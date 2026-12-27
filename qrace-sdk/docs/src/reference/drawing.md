@@ -64,8 +64,8 @@ c: 2/═╩══╩═══════■════════════
 ```
 
 What is done where the condition holds is after its box, and what is done where it does not is after `Else`.
-Each box is over all the qubits of the `if`, and those between them. A `switch` is an `if` in the `Else` of the
-one before.
+Each box is over all the qubits of the `if`, and those between them. A `switch` is an `if` for each
+case, in the `Else` of the one before, or for half of the cases where they are many.
 
 | Condition | |
 |---|---|
