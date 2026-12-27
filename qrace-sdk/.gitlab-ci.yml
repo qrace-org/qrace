@@ -346,10 +346,10 @@ cpp package macos arm64:
 .cpp-install:
   stage: install
   image: ubuntu:22.04
-  before_script:
+  # Not a `before_script`, which would replace that of the system, and its check of the processor.
+  script:
     - apt-get update
     - apt-get install -y --no-install-recommends g++ pkg-config
-  script:
     - bindings/cpp/scripts/test.sh bindings/cpp/packages/*.tar.gz
 
 cpp install linux x86_64:
