@@ -20,7 +20,7 @@ use rfqontrol_qasm::ast::{
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluation::Condition;
 use crate::evaluator::branches::{Answer, MeasuredAnswer, Question};
-use crate::evaluator::expressions::Range;
+use crate::evaluator::ranges::Range;
 use crate::evaluator::{Evaluator, Flow, refuse};
 use crate::scopes::Binding;
 use crate::values::{self, Value, ValueType};
@@ -252,9 +252,7 @@ impl Evaluator<'_> {
 
     fn get_loop_values(&mut self, values: &SetDeclaration) -> Result<LoopValues> {
         match values {
-            SetDeclaration::RangeDefinition(range) => {
-                Ok(LoopValues::Range(self.get_range(range, None, None)?))
-            }
+            SetDeclaration::RangeDefinition(range) => Ok(LoopValues::Range(self.get_range(range)?)),
             SetDeclaration::DiscreteSet(set) => {
                 let mut members = Vec::with_capacity(set.values.len());
                 for member in &set.values {

@@ -90,6 +90,16 @@ fn an_index_picks_one_member_or_several() {
 }
 
 #[test]
+fn a_range_counts_from_the_end_below_zero() {
+    let program = "qubit[4] q; x q[0:-2]; y q[-2:-1]; z q[-1:-2:0]; h q[2:1];";
+
+    assert_eq!(
+        run(program),
+        ["x 0", "x 1", "x 2", "y 2", "y 3", "z 3", "z 1"]
+    );
+}
+
+#[test]
 fn a_for_loop_is_run_over_its_range_or_its_set() {
     let program = "
         qubit[4] q;
@@ -391,7 +401,11 @@ fn what_a_program_may_not_say_is_invalid() {
         ),
         (
             "qubit[2] q; x q[0:99999999999];",
-            "'q' has 2 members, and the index names 100000000000",
+            "'q' has 2 members, and none at 99999999999",
+        ),
+        (
+            "qubit[2] q; x q[-3:1];",
+            "'q' has 2 members, and none at -3",
         ),
         (
             "qubit q; gate g a { end; } g q;",

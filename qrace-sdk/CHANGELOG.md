@@ -205,6 +205,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `alqontrol`: an index's range counts from the end where it is below zero: `q[0:-1]` is every member of `q`, and was
+  none.
 - `bindings/r`: a date, or another number with a class, is refused where a number is expected:
   `circuit$measure(as.Date("1970-01-02"), 0)` measured qubit 1.
 - `bindings/swift`, `bindings/cpp`: a state of no qubits has the probability of its one value under the key `0`, as in

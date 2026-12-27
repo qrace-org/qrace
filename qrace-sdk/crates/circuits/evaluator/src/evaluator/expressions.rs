@@ -14,8 +14,7 @@
 
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
-    ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, IndexElement,
-    RangeDefinition, Span,
+    ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, IndexElement, Span,
 };
 
 use crate::errors::{get_invalid, get_unsupported};
@@ -26,24 +25,6 @@ use crate::values::{self, MAX_BITS, Value, ValueType};
 
 /// The functions of the language that are not worked out yet.
 const FUNCTIONS_NOT_EVALUATED: [&str; 5] = ["popcount", "rotl", "rotr", "real", "imag"];
-
-/// The whole numbers of `start:step:end`, its end among them: `[0:2]` is 0, 1 and 2. They are
-/// counted and not listed, so that a range of a billion numbers takes no memory.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct Range {
-    start: i64,
-    step: i64,
-    pub(super) count: u64,
-}
-
-impl Range {
-    /// The number at a place of the range, the first at place 0.
-    pub(super) fn get(&self, place: u64) -> i64 {
-        // A place within the range is a number between its start and its end, so this fits.
-        let offset = i128::from(place) * i128::from(self.step);
-        (i128::from(self.start) + offset) as i64
-    }
-}
 
 impl Evaluator<'_> {
     pub(super) fn get_value(&mut self, expression: &Expression) -> Result<Value> {
@@ -105,27 +86,6 @@ impl Evaluator<'_> {
     pub(super) fn is_true(&mut self, condition: &Expression) -> Result<bool> {
         let value = self.get_value(condition)?;
         values::is_true(value).map_err(|fault| get_invalid(condition.span, fault))
-    }
-
-    /// The whole numbers `start:step:end` runs over. A part left out is `first` or `last`;
-    /// with neither given, it has to be written.
-    pub(super) fn get_range(
-        &mut self,
-        range: &RangeDefinition,
-        first: Option<i64>,
-        last: Option<i64>,
-    ) -> Result<Range> {
-        let start = self.get_range_part(range.span, range.start.as_ref(), first)?;
-        let end = self.get_range_part(range.span, range.end.as_ref(), last)?;
-        let step = self.get_range_part(range.span, range.step.as_ref(), Some(1))?;
-        if step == 0 {
-            return Err(get_invalid(range.span, "a range has a step that is not 0"));
-        }
-        Ok(Range {
-            start,
-            step,
-            count: count_steps(start, end, step),
-        })
     }
 
     /// `name(arguments)`: a subroutine of the program, or a function of the language.
@@ -251,74 +211,11 @@ impl Evaluator<'_> {
         let clbits = self.select_clbit_members(&register, index)?;
         self.read_clbits(collection.span, &clbits)
     }
-
-    fn get_range_part(
-        &mut self,
-        span: Span,
-        part: Option<&Expression>,
-        if_left_out: Option<i64>,
-    ) -> Result<i64> {
-        match (part, if_left_out) {
-            (Some(part), _) => self.get_integer(part),
-            (None, Some(number)) => Ok(number),
-            (None, None) => Err(get_invalid(
-                span,
-                "a range here needs its start and its end",
-            )),
-        }
-    }
 }
 
 fn get_integer_literal(value: u64) -> std::result::Result<Value, values::Fault> {
     match i64::try_from(value) {
         Ok(number) => Ok(Value::Integer(number)),
         Err(_) => Err(format!("{value} is too large for an integer")),
-    }
-}
-
-/// How many numbers there are from `start` to `end` in steps of `step`, the end among them.
-/// The step may go down. There are none if the step leads away from the end.
-fn count_steps(start: i64, end: i64, step: i64) -> u64 {
-    // In 128 bits, the distance between any two 64-bit numbers fits.
-    let distance = i128::from(end) - i128::from(start);
-    let leads_away = (distance > 0 && step < 0) || (distance < 0 && step > 0);
-    if leads_away {
-        return 0;
-    }
-    let steps = distance / i128::from(step);
-    u64::try_from(steps + 1).unwrap_or(u64::MAX)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_range_is_counted_with_its_end_whichever_way_it_goes() {
-        let cases = [
-            ((0, 2, 1), 3),
-            ((2, 0, -1), 3),
-            ((0, 5, 2), 3),
-            ((0, 0, 7), 1),
-            ((0, -1, 1), 0),
-            ((0, -1, 2), 0),
-            ((0, 1, -3), 0),
-            ((i64::MIN, i64::MAX, 1), u64::MAX),
-        ];
-
-        for ((start, end, step), count) in cases {
-            assert_eq!(count_steps(start, end, step), count, "{start}:{step}:{end}");
-        }
-    }
-
-    #[test]
-    fn a_range_gives_the_number_at_each_place() {
-        let range = Range {
-            start: 5,
-            step: -2,
-            count: 3,
-        };
-
-        assert_eq!([range.get(0), range.get(1), range.get(2)], [5, 3, 1]);
     }
 }

@@ -18,6 +18,7 @@ mod declarations;
 mod expressions;
 mod flow;
 mod quantum;
+mod ranges;
 mod subroutines;
 mod timing;
 

@@ -20,6 +20,7 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
   A register is read as a number whose lowest bit is its first: `c == 2` is true when `c[1]` alone is 1.
 - Bits a block declares are a value of that block, as an `int` is, and no part of what the program measures
   out. A qubit is measured into them only in a run: see [below](#what-depends-on-a-measurement).
+- An index below zero counts from the end, also in a range: `q[-1]` is the last qubit and `q[0:-2]` all but it.
 - An alias is another name for qubits or bits the program has: `let ends = q[{0, 2}];`, or several joined,
   `let all = q ++ a;`. It has each of them once.
 - `get_registers` reads the declarations alone, and so works on a program that `evaluate` refuses.

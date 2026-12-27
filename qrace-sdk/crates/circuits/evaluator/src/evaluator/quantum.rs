@@ -23,7 +23,7 @@ use rfqontrol_qasm::ast::{
 
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluation::{Gate, Instruction, get_names, get_size};
-use crate::evaluator::expressions::Range;
+use crate::evaluator::ranges::get_place;
 use crate::evaluator::{Definition, Evaluator, Flow, MAX_DEPTH, refuse};
 use crate::modifiers::{Modifier, count_controls, modify};
 use crate::scopes::{Binding, Members};
@@ -658,9 +658,9 @@ impl Evaluator<'_> {
             IndexElement::Items(items) => match items.as_slice() {
                 [IndexItem::Expression(position)] => Ok((vec![self.get_integer(position)?], true)),
                 [IndexItem::RangeDefinition(range)] => {
-                    let last = size as i64 - 1;
-                    let range = self.get_range(range, Some(0), Some(last))?;
-                    Ok((list_positions(name, &range, size)?, false))
+                    let places = self.get_index_range(name, range, size)?;
+                    let places = (0..places.count).map(|place| places.get(place));
+                    Ok((places.collect(), false))
                 }
                 _ => refuse(name.span, "an index of several parts"),
             },
@@ -673,19 +673,6 @@ impl Evaluator<'_> {
             }
         }
     }
-}
-
-/// The positions a range names in a register of `size`. A range of more positions than the
-/// register has members is refused before it is listed.
-fn list_positions(name: &Identifier, range: &Range, size: usize) -> Result<Vec<i64>> {
-    if range.count > size as u64 {
-        let message = format!(
-            "'{}' has {size} members, and the index names {}",
-            name.name, range.count
-        );
-        return Err(get_invalid(name.span, message));
-    }
-    Ok((0..range.count).map(|place| range.get(place)).collect())
 }
 
 /// A value as the number whose bits are given to `bit_count` bits. A number below zero is
@@ -821,22 +808,6 @@ fn get_times_applied(span: Span, selections: &[Selection]) -> Result<usize> {
         times = Some(size);
     }
     Ok(times.unwrap_or(1))
-}
-
-/// A position in a register as a place in it: one below zero counts from the end.
-fn get_place(name: &Identifier, position: i64, size: usize) -> Result<usize> {
-    let from_start = if position < 0 {
-        position + size as i64
-    } else {
-        position
-    };
-    match usize::try_from(from_start) {
-        Ok(place) if place < size => Ok(place),
-        _ => {
-            let message = format!("'{}' has {size} members, and none at {position}", name.name);
-            Err(get_invalid(name.span, message))
-        }
-    }
 }
 
 /// Whether a qubit or a bit is among others more than once.
