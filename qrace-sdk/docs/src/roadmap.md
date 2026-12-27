@@ -17,7 +17,6 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 3: JavaScript, C# and Java
 
-- The generator of wrappers, in rfqontrol's repository, and one image with every language's tools.
 - The packages built in CI on all three systems: the jobs are there, and need runners for Linux on arm64 and for
   macOS.
 - The packages on Linux with musl, as Alpine has, and with a glibc older than 2.35, as RHEL 9 has: only the function
@@ -40,7 +39,6 @@ prototypes grow into is in [the design](./design.md).
 - The Go package fetched by its address: the module has to have the library in it, which a repository does not.
 - The Swift package named by an address and a version: a package so named may not have the unsafe flags that say where
   its library is, so it is only taken from a folder.
-- The same languages for rfqontrol, its twin and rfqontrol-tuner.
 
 ## Open questions
 
