@@ -74,7 +74,7 @@ fn evaluate_with_limits(program: &Program, limits: Limits) -> Result<Evaluation>
     evaluator.limits = limits;
     evaluator.is_branching = true;
     evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
-    evaluator.run_statements(&program.statements)?;
+    evaluator.run_program(&program.statements)?;
     Ok(evaluator.into_evaluation())
 }
 
@@ -85,7 +85,7 @@ pub fn evaluate_after_another(program: &Program) -> Result<Evaluation> {
     evaluator.is_branching = true;
     evaluator.first_clbit_value = None;
     evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
-    evaluator.run_statements(&program.statements)?;
+    evaluator.run_program(&program.statements)?;
     Ok(evaluator.into_evaluation())
 }
 
@@ -94,7 +94,7 @@ pub fn evaluate_after_another(program: &Program) -> Result<Evaluation> {
 pub fn evaluate_static(program: &Program) -> Result<Option<Evaluation>> {
     let mut evaluator = Evaluator::new(None);
     evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
-    match evaluator.run_statements(&program.statements) {
+    match evaluator.run_program(&program.statements) {
         Ok(_) => Ok(Some(evaluator.into_evaluation())),
         Err(_) if evaluator.is_run_needed => Ok(None),
         Err(error) => Err(error),
@@ -154,7 +154,7 @@ impl Runner {
     pub fn run(&self, device: &mut dyn Device) -> Result<Vec<bool>> {
         let mut evaluator = Evaluator::new(Some(device));
         evaluator.declare_hardware_qubits(self.hardware_qubit_count)?;
-        evaluator.run_statements(&self.program.statements)?;
+        evaluator.run_program(&self.program.statements)?;
         Ok(evaluator.get_clbit_values())
     }
 }
@@ -217,6 +217,10 @@ struct Evaluator<'device> {
     calls: u64,
     /// What the `return` that was just run gave, until the call takes it.
     returned: Option<Value>,
+    /// Whether an `end` in a subroutine has ended the program.
+    has_ended: bool,
+    /// Whether a condition is being asked for each value of the bits it reads.
+    is_asking: bool,
 }
 
 /// A subroutine a program defines: `def name(arguments) -> return_type { body }`.
@@ -293,6 +297,8 @@ impl<'device> Evaluator<'device> {
             call_depth: 0,
             calls: 0,
             returned: None,
+            has_ended: false,
+            is_asking: false,
         }
     }
 
@@ -310,6 +316,15 @@ impl<'device> Evaluator<'device> {
             .iter()
             .map(|value| value.unwrap_or(false))
             .collect()
+    }
+
+    /// Runs all of a program, or as much of it as there is before an `end`.
+    fn run_program(&mut self, statements: &[Statement]) -> Result<()> {
+        match self.run_statements(statements) {
+            Err(_) if self.has_ended => Ok(()),
+            Err(error) => Err(error),
+            Ok(_) => Ok(()),
+        }
     }
 
     /// Runs statements in order, until one sends the program elsewhere.

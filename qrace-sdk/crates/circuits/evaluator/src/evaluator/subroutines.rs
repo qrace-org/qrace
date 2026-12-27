@@ -117,7 +117,7 @@ impl Evaluator<'_> {
         let (flow, left) = self.run_body(subroutine, bindings)?;
         self.copy_back(&arrays, &left);
         if flow == Flow::End {
-            return refuse(span, "an end in a subroutine");
+            return self.end_program(span);
         }
         let returned = self.returned.take();
         self.fit_returned(name, subroutine.return_type.as_ref(), returned)
@@ -136,6 +136,17 @@ impl Evaluator<'_> {
             }
         };
         Ok(Flow::Return)
+    }
+
+    /// Ends the program from within a call, which may be in the middle of an expression: as an error
+    /// that every caller passes on, and that [`Evaluator::run_program`] takes for the end it is.
+    fn end_program<T>(&mut self, span: Span) -> Result<T> {
+        if self.fork_depth > 0 || self.is_asking {
+            let message = "an 'end' depends on a bit whose value is known only in a run";
+            return Err(get_unsupported(span, message));
+        }
+        self.has_ended = true;
+        Err(get_invalid(span, "the program has ended"))
     }
 
     fn count_call(&mut self, span: Span) -> Result<()> {

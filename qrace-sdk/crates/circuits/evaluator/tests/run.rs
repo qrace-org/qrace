@@ -135,6 +135,26 @@ fn a_qubit_is_measured_into_one_bit_of_a_variable() {
 }
 
 #[test]
+fn an_end_in_a_subroutine_ends_the_program() {
+    let program = "
+        qubit q; bit c;
+        def stop_at_one() -> int { bit b = measure q; if (b) { end; } return 1; }
+        int n = 0;
+        while (true) { n += stop_at_one(); x q; }
+        h q;
+    ";
+    let program = program
+        .replace("measure q;", "measure $0;")
+        .replace("x q;", "x $0;");
+    let program = program.replace("h q;", "h $0;").replace("qubit q; ", "");
+
+    let (done, _) = run_on_device(&program, &[false, false, true]);
+
+    let expected = ["measure 0", "x [0]", "measure 0", "x [0]", "measure 0"];
+    assert_eq!(done, expected);
+}
+
+#[test]
 fn bits_are_given_values_the_program_works_out() {
     let program = "
         qubit q; bit[3] c = \"110\"; bit d;

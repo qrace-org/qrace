@@ -645,8 +645,13 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "a power comes to more than 1000000 instructions",
         ),
         (
-            "def f() { end; } f();",
-            "an end in a subroutine is not evaluated yet",
+            "qubit q; bit c; def f() { end; } c = measure q; if (c) { f(); }",
+            "an 'end' depends on a bit whose value is known only in a run",
+        ),
+        (
+            "qubit q; bit c; def f(bit b) -> bool { if (b) { end; } return true; } \
+             c = measure q; if (f(c)) { x q; }",
+            "an 'end' depends on a bit whose value is known only in a run",
         ),
         (
             "qubit q; delay[10dt] q;",

@@ -162,7 +162,8 @@ Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 - `complex` values, the functions `real` and `imag`, and a measurement given to what is no bit:
   `int n = measure q;`.
 - An `input` that is a duration, an array or a `complex`.
-- Externs, and an `end` in a subroutine.
+
+An `extern` is refused as `Unsupported`: a program says how it is called, and not what it does.
 
 An `include` of a file other than `stdgates.inc` is refused here, since a syntax tree does not say where its
 file is: [a circuit read from its file](circuit.md) has the included files in it.

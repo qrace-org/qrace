@@ -12,7 +12,7 @@ prototypes grow into is in [the design](./design.md).
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
   and the steps of a device are, which a circuit does not say.
 - `complex` values, the functions `real` and `imag`, and a measurement given to an integer.
-- Externs, an `end` in a subroutine, and a parameter added to a circuit that is built: `rx(theta, 0)`.
+- A parameter added to a circuit that is built: `rx(theta, 0)`.
 - An `angle` kept within a turn, integers of 64 bits and more that wrap, and the size of an integer carried
   through an expression, which is now worked out in 64 bits and wraps when it is stored.
 - An `input` as the size of a register, and one that is a duration, an array or a `complex`.

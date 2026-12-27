@@ -88,7 +88,10 @@ impl Evaluator<'_> {
         if !self.is_branching {
             return Err(error);
         }
-        let measured = self.work_out_answer(question, clbit)?;
+        let was_asking = std::mem::replace(&mut self.is_asking, true);
+        let measured = self.work_out_answer(question, clbit);
+        self.is_asking = was_asking;
+        let measured = measured?;
         if self.instruction_count != count_before {
             let message = "a condition on a bit does something to the circuit";
             return Err(get_unsupported(question.get_span(), message));
