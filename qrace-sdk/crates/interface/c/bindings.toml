@@ -32,12 +32,13 @@ shared = [
 
 # The class a wrapper throws what the library refuses as, by the language. For JavaScript it is in
 # a module, seen from where the package keeps index.js: native/<system>. For C++ it is in a header, and
-# for Swift it makes the error.
+# for R and Swift it makes the error.
 [errors]
 cpp = "alqontrol/error.hpp#alqontrol::detail::LibraryError"
 csharp = "Alqontrol.AlqontrolException"
 dart = "../../errors.dart#makeLibraryError"
 java = "alqontrol.AlqontrolException"
 javascript = "../../dist/errors.js#LibraryError"
+r = "library_failure"
 ruby = "Alqontrol::Error"
 swift = "LibraryFailure"

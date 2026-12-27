@@ -1,0 +1,966 @@
+# This code is part of alqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+#
+# Generated from the abi.json of alqontrol by rfqontrol-bindgen. Do not edit.
+
+# The version of the library this was generated from.
+ALQ_VERSION <- "2026.12.0"
+
+# Gives back what a call gave, or stops if it failed.
+alq_check <- function(result) {
+  if (inherits(result, "alqontrol_failure")) {
+    stop(library_failure(result$status, result$message, result$line, result$column, result$detail))
+  }
+  result
+}
+
+# A complex number: a real and an imaginary part.
+AlqComplex <- function(re = NULL, im = NULL) {
+  list(re = re, im = im)
+}
+
+# Two qubits of a device that a gate can be on, whichever is the first.
+AlqCoupling <- function(qubit1 = NULL, qubit2 = NULL) {
+  list(qubit1 = qubit1, qubit2 = qubit2)
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_counts_free <- function(handle) {
+  invisible(.Call(C_alq_counts_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_draw_options_free <- function(handle) {
+  invisible(.Call(C_alq_draw_options_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_fitted_circuit_free <- function(handle) {
+  invisible(.Call(C_alq_fitted_circuit_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_gradient_free <- function(handle) {
+  invisible(.Call(C_alq_gradient_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_histogram_options_free <- function(handle) {
+  invisible(.Call(C_alq_histogram_options_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_latex_options_free <- function(handle) {
+  invisible(.Call(C_alq_latex_options_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_measured_bits_free <- function(handle) {
+  invisible(.Call(C_alq_measured_bits_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_noise_model_free <- function(handle) {
+  invisible(.Call(C_alq_noise_model_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_quantum_circuit_free <- function(handle) {
+  invisible(.Call(C_alq_quantum_circuit_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_simulation_options_free <- function(handle) {
+  invisible(.Call(C_alq_simulation_options_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_simulation_result_free <- function(handle) {
+  invisible(.Call(C_alq_simulation_result_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_sparse_pauli_op_free <- function(handle) {
+  invisible(.Call(C_alq_sparse_pauli_op_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_statevector_free <- function(handle) {
+  invisible(.Call(C_alq_statevector_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_svg_options_free <- function(handle) {
+  invisible(.Call(C_alq_svg_options_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_target_free <- function(handle) {
+  invisible(.Call(C_alq_target_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_transpile_options_free <- function(handle) {
+  invisible(.Call(C_alq_transpile_options_free, handle))
+}
+
+# Makes the circuit that adds a number to another: `b` becomes `a + b`, and `a` stays. Its
+# inverse subtracts.
+#
+# The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+# `carry`, one qubit that is flipped where the sum is too large for `b`, and `helper`, one
+# qubit that has to be 0 and is 0 again after. More than 10,000 qubits a number are
+# `ALQ_UNSUPPORTED`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_adder <- function(num_state_qubits) {
+  alq_check(.Call(C_alq_adder, num_state_qubits))
+}
+
+# Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version
+# becomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file
+# lacks and the program uses.
+#
+# On success `*converted` is text to free with `alq_free_string`; on failure it is null. A
+# program that does not say it is OpenQASM 2 is `ALQ_INVALID_INPUT`, and one with an `opaque`
+# gate `ALQ_UNSUPPORTED`.
+alq_convert_qasm2 <- function(qasm) {
+  alq_check(.Call(C_alq_convert_qasm2, qasm))
+}
+
+# Makes counts of keys from elsewhere, as those a device measured: `values[i]` is the count of
+# `keys[i]`. They are drawn and asked of an observable as those of a simulation are.
+#
+# On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. Keys
+# and values that are not as many are `ALQ_INVALID_INPUT`, and so is a key given twice.
+alq_counts_from_list <- function(keys, values) {
+  alq_check(.Call(C_alq_counts_from_list, keys, values))
+}
+
+# Writes to `*entry` the key at `index`, from 0, and its count. The keys are in their order
+# as text: `00` before `01`.
+alq_counts_get <- function(counts, index) {
+  alq_check(.Call(C_alq_counts_get, counts, index))
+}
+
+# Writes to `*count` how many keys the counts have: how many values of the bits were
+# measured, or how many operations of different names a circuit has.
+alq_counts_get_count <- function(counts) {
+  alq_check(.Call(C_alq_counts_get_count, counts))
+}
+
+# Draws a circuit as text for a terminal, as Qiskit draws one: a line a qubit, a double line
+# a register of bits. Each line ends with a line break.
+#
+# `options` is null, or how to draw it. On success `*drawing` is text to free with
+# `alq_free_string`; on failure it is null. An `if` on what is measured is drawn
+# with both its sides.
+alq_draw <- function(circuit, options) {
+  alq_check(.Call(C_alq_draw, circuit, options))
+}
+
+# Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
+# high as its count. It is one `<svg>` element that needs no other file.
+#
+# `options` is null, or how to draw it. On success `*svg` is text to free with
+# `alq_free_string`; on failure it is null.
+alq_draw_histogram_svg <- function(counts, options) {
+  alq_check(.Call(C_alq_draw_histogram_svg, counts, options))
+}
+
+# Draws a circuit as the text of a LaTeX file, for a paper, with in each column what `alq_draw`
+# has in it. It uses the package quantikz, of version 1 or later.
+#
+# `options` is null, or how to draw it. On success `*latex` is text to free with
+# `alq_free_string`; on failure it is null. An `if` on what is measured is drawn with both its
+# sides.
+alq_draw_latex <- function(circuit, options) {
+  alq_check(.Call(C_alq_draw_latex, circuit, options))
+}
+
+# Makes the options a drawing has unless told otherwise: lines of at most 80 characters.
+#
+# On success `*options` is a handle to free with `alq_draw_options_free`; on failure it is
+# null.
+alq_draw_options_new <- function() {
+  alq_check(.Call(C_alq_draw_options_new))
+}
+
+# Sets the most characters a line has: a longer drawing goes on below, marked with `»` and
+# `«`. A `fold` of -1 is for lines as long as the circuit.
+alq_draw_options_set_fold <- function(options, fold) {
+  alq_check(.Call(C_alq_draw_options_set_fold, options, fold))
+}
+
+# Draws a circuit as the text of an SVG file, for a page: one `<svg>` element that needs no
+# other file, with in each column what `alq_draw` has in it.
+#
+# `options` is null, or how to draw it. On success `*svg` is text to free with
+# `alq_free_string`; on failure it is null. An `if` on what is measured is drawn
+# with both its sides.
+alq_draw_svg <- function(circuit, options) {
+  alq_check(.Call(C_alq_draw_svg, circuit, options))
+}
+
+# Makes an ansatz as `alq_real_amplitudes` does, with an `rz` on each qubit after each layer
+# of `ry`: `2 * (reps + 1)` parameters for each qubit.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_efficient_su2 <- function(num_qubits, entanglement, reps) {
+  alq_check(.Call(C_alq_efficient_su2, num_qubits, entanglement, reps))
+}
+
+# Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it
+# is null. It may outlive the fitted circuit.
+alq_fitted_circuit_get_circuit <- function(fitted) {
+  alq_check(.Call(C_alq_fitted_circuit_get_circuit, fitted))
+}
+
+# Writes to `*qubits` the qubit of the device that each qubit of the circuit is on at the end,
+# and to `*qubit_count` how many there are. The array is the fitted circuit's, and valid until it
+# is freed. On a failure neither is written.
+alq_fitted_circuit_get_final_layout <- function(fitted) {
+  alq_check(.Call(C_alq_fitted_circuit_get_final_layout, fitted))
+}
+
+# Writes to `*qubits` the qubit of the device that each qubit of the circuit starts on, and to
+# `*qubit_count` how many there are. The array is the fitted circuit's, and valid until it is
+# freed. On a failure neither is written.
+alq_fitted_circuit_get_initial_layout <- function(fitted) {
+  alq_check(.Call(C_alq_fitted_circuit_get_initial_layout, fitted))
+}
+
+# Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks
+# indented by four spaces. Comments are not kept. An OpenQASM 2 program is written as
+# OpenQASM 3.
+#
+# On success `*formatted` is text to free with `alq_free_string`; on failure it is null.
+alq_format_qasm <- function(qasm) {
+  alq_check(.Call(C_alq_format_qasm, qasm))
+}
+
+# Counts what the bits of a circuit were at the end of each shot, under the keys a simulation
+# counts them under. The circuit is the one that ran: that of a fitted circuit.
+#
+# On success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. A bit
+# that is measured into and has no values, or not as many as the others, is
+# `ALQ_INVALID_INPUT`. A circuit that measures into a bit, or sets one, in an `if` on what it
+# measures is `ALQ_UNSUPPORTED`.
+alq_get_counts_of_shots <- function(circuit, measured) {
+  alq_check(.Call(C_alq_get_counts_of_shots, circuit, measured))
+}
+
+# Writes to `*value` what an observable is expected to measure of the state a circuit leaves: its
+# mean over many shots, exactly.
+#
+# The circuit is one that `alq_get_statevector` takes, or one of Clifford gates alone, as `h`, `s`
+# and `cx` are, on up to 10,000 qubits. The observable is on every qubit of the circuit.
+alq_get_expectation_value <- function(circuit, observable) {
+  alq_check(.Call(C_alq_get_expectation_value, circuit, observable))
+}
+
+# Writes to `*value` the mean of an observable over the shots that were counted.
+#
+# The observable is of `I` and `Z` only, since a count says what each qubit was and nothing of
+# its phase: one with an `X` or a `Y` is `ALQ_INVALID_INPUT`. The last character of a key is
+# the bit of qubit 0, so qubit `i` is to be measured into bit `i`.
+alq_get_expectation_value_of_counts <- function(counts, observable) {
+  alq_check(.Call(C_alq_get_expectation_value_of_counts, counts, observable))
+}
+
+# Works out how fast the value of an observable that a circuit is expected to measure grows with
+# each of its parameters, where the parameter `names[i]` has the value `values[i]`. Every
+# parameter is given one.
+#
+# The circuit is one that `alq_get_statevector` takes, whose gates change smoothly with its
+# parameters: any other is `ALQ_INVALID_INPUT`. It is run once forward and once back, whatever
+# the number of its parameters. On success `*gradient` is a handle to free with
+# `alq_gradient_free`; on failure it is null.
+alq_get_gradient <- function(circuit, names, values, observable) {
+  alq_check(.Call(C_alq_get_gradient, circuit, names, values, observable))
+}
+
+# Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
+#
+# On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+# null. Any other circuit is `ALQ_INVALID_INPUT`, since it leaves a different
+# state from shot to shot, and one of more than 28 qubits is `ALQ_UNSUPPORTED`.
+alq_get_statevector <- function(circuit) {
+  alq_check(.Call(C_alq_get_statevector, circuit))
+}
+
+# Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
+# `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
+# freed. On a failure neither is written.
+alq_gradient_get_values <- function(gradient) {
+  alq_check(.Call(C_alq_gradient_get_values, gradient))
+}
+
+# Makes one step of a search: `oracle`, and then what turns the state about the one the search
+# starts from. That is what `state_preparation` makes of qubits at 0, or every value alike if
+# it is null.
+#
+# The search is the start, and then this step as many times as `alq_optimal_num_iterations`
+# says. A circuit that is not of gates only is `ALQ_INVALID_INPUT`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_grover_operator <- function(oracle, state_preparation) {
+  alq_check(.Call(C_alq_grover_operator, oracle, state_preparation))
+}
+
+# Makes the circuit that turns the sign of the amplitude of each marked value, and of no
+# other: what `alq_grover_operator` looks for. A value is written as a key of counts is, qubit
+# 0 last: `011`. More than 400,000 digits together are `ALQ_UNSUPPORTED`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_grover_oracle <- function(marked_states) {
+  alq_check(.Call(C_alq_grover_oracle, marked_states))
+}
+
+# Makes the options a histogram has unless told otherwise: its own size, for a light page.
+#
+# On success `*options` is a handle to free with `alq_histogram_options_free`; on failure it
+# is null.
+alq_histogram_options_new <- function() {
+  alq_check(.Call(C_alq_histogram_options_new))
+}
+
+# Sets how many times its own size the chart is shown at: 2 for twice as large. A scale that
+# is not above 0, or is above 1000, is refused.
+alq_histogram_options_set_scale <- function(options, scale) {
+  alq_check(.Call(C_alq_histogram_options_set_scale, options, scale))
+}
+
+# Sets whether the chart is for a light page or a dark one.
+alq_histogram_options_set_theme <- function(options, theme) {
+  alq_check(.Call(C_alq_histogram_options_set_theme, options, theme))
+}
+
+# Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
+#
+# On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
+# null.
+alq_latex_options_new <- function() {
+  alq_check(.Call(C_alq_latex_options_new))
+}
+
+# Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,
+# marked with `…`. A `fold` of -1 is for one row as long as the circuit.
+alq_latex_options_set_fold <- function(options, fold) {
+  alq_check(.Call(C_alq_latex_options_set_fold, options, fold))
+}
+
+# Makes measured bits with no bit in them.
+#
+# On success `*measured` is a handle to free with `alq_measured_bits_free`; on failure it
+# is null.
+alq_measured_bits_new <- function() {
+  alq_check(.Call(C_alq_measured_bits_new))
+}
+
+# Sets what a bit was measured as: under its name, `c[0]`, a 0 or a 1 for every measurement into
+# it, shot by shot, as rfqontrol gives it. The bits take a copy.
+alq_measured_bits_set <- function(measured, name, values) {
+  alq_check(.Call(C_alq_measured_bits_set, measured, name, values))
+}
+
+# Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
+# stay.
+#
+# The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+# `product`, twice as long, and `helper`, one qubit. The last two have to be 0, and `helper`
+# is 0 again after. More than 128 qubits a number are `ALQ_UNSUPPORTED`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_multiplier <- function(num_state_qubits) {
+  alq_check(.Call(C_alq_multiplier, num_state_qubits))
+}
+
+# Makes a noise model without noise, to set the noise of.
+#
+# On success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.
+alq_noise_model_new <- function() {
+  alq_check(.Call(C_alq_noise_model_new))
+}
+
+# Sets the chance that a gate flips a qubit it is on: an X after it.
+alq_noise_model_set_bit_flip <- function(noise, chance) {
+  alq_check(.Call(C_alq_noise_model_set_bit_flip, noise, chance))
+}
+
+# Sets the chance that a gate on one qubit is followed by an X, a Y or a Z, each as likely.
+alq_noise_model_set_depolarizing <- function(noise, chance) {
+  alq_check(.Call(C_alq_noise_model_set_depolarizing, noise, chance))
+}
+
+# Sets the same chance as `alq_noise_model_set_depolarizing` for a gate on two qubits or more,
+# for each of its qubits.
+alq_noise_model_set_depolarizing_two_qubit <- function(noise, chance) {
+  alq_check(.Call(C_alq_noise_model_set_depolarizing_two_qubit, noise, chance))
+}
+
+# Sets the chance that a gate flips the phase of a qubit it is on: a Z after it.
+alq_noise_model_set_phase_flip <- function(noise, chance) {
+  alq_check(.Call(C_alq_noise_model_set_phase_flip, noise, chance))
+}
+
+# Sets the chance that a qubit at 0 is read as 1.
+alq_noise_model_set_readout_0_as_1 <- function(noise, chance) {
+  alq_check(.Call(C_alq_noise_model_set_readout_0_as_1, noise, chance))
+}
+
+# Sets the chance that a qubit at 1 is read as 0.
+alq_noise_model_set_readout_1_as_0 <- function(noise, chance) {
+  alq_check(.Call(C_alq_noise_model_set_readout_1_as_0, noise, chance))
+}
+
+# Sets how a qubit loses its state as time passes, during a `delay` and during each gate. All
+# three times are in seconds.
+#
+# `t1` is how long a qubit at 1 takes to have fallen to 0 with a chance of 63%, `t2` how long
+# the phase between 0 and 1 takes to fade to 37%, at most twice `t1`, and `gate_seconds` how
+# long a gate lasts, 0 for gates that take no time. A qubit keeps its state unless this is set.
+alq_noise_model_set_relaxation <- function(noise, t1, t2, gate_seconds) {
+  alq_check(.Call(C_alq_noise_model_set_relaxation, noise, t1, t2, gate_seconds))
+}
+
+# Writes to `*num_iterations` how many steps of a search make a marked value most likely to be
+# measured, where `num_solutions` of the values of `num_qubits` qubits are marked and the
+# search starts from every value alike. More steps than this make it less likely again.
+#
+# More than 52 qubits are `ALQ_UNSUPPORTED`.
+alq_optimal_num_iterations <- function(num_solutions, num_qubits) {
+  alq_check(.Call(C_alq_optimal_num_iterations, num_solutions, num_qubits))
+}
+
+# Makes the circuit that estimates the phase of `unitary`, on qubits in a state that it turns
+# by a part `φ` of a whole turn and changes in no other way.
+#
+# The first `num_evaluation_qubits` qubits are measured afterwards: the number they make,
+# divided by `2^num_evaluation_qubits`, is `φ`, or most likely one of the two nearest to it.
+# The qubits of `unitary` follow them. More than 30 evaluation qubits are `ALQ_INVALID_INPUT`,
+# and so is a `unitary` that is not of gates only. More than 900,000 gates of it are
+# `ALQ_UNSUPPORTED`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_phase_estimation <- function(num_evaluation_qubits, unitary) {
+  alq_check(.Call(C_alq_phase_estimation, num_evaluation_qubits, unitary))
+}
+
+# Makes the circuit that gives qubits at 0 a state. `amplitudes` has an amplitude for each
+# value of the qubits, as `alq_statevector_get_amplitudes` gives them.
+#
+# The squares of their sizes add up to 1, or they are `ALQ_INVALID_INPUT`. A state of more
+# than 16 qubits is `ALQ_UNSUPPORTED`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_prepare_state <- function(amplitudes) {
+  alq_check(.Call(C_alq_prepare_state, amplitudes))
+}
+
+# Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
+# times the evolution under the cost, `e^(-i·gamma·C)`, and an `rx(2·beta)` on each qubit.
+#
+# Its parameters are `beta_0`, `beta_1` and on, and then `gamma_0` and on. The strings of a
+# cost that do not commute are done one after the other. An ansatz of more than 100,000 gates
+# is `ALQ_UNSUPPORTED`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_qaoa_ansatz <- function(cost_operator, reps) {
+  alq_check(.Call(C_alq_qaoa_ansatz, cost_operator, reps))
+}
+
+# Makes the Fourier transform of a state of `num_qubits` qubits: the amplitude of each number
+# `y` becomes the sum of `e^(2πi·x·y/N)/√N` times the amplitude of `x`, over all `N` numbers
+# `x`. Its inverse undoes it. More than 1024 qubits are `ALQ_UNSUPPORTED`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_qft <- function(num_qubits) {
+  alq_check(.Call(C_alq_qft, num_qubits))
+}
+
+# Adds `size` bits under a name. They are numbered after the bits there are.
+alq_quantum_circuit_add_classical_register <- function(circuit, size, name) {
+  alq_check(.Call(C_alq_quantum_circuit_add_classical_register, circuit, size, name))
+}
+
+# Adds `size` qubits under a name. They are numbered after the qubits there are.
+alq_quantum_circuit_add_quantum_register <- function(circuit, size, name) {
+  alq_check(.Call(C_alq_quantum_circuit_add_quantum_register, circuit, size, name))
+}
+
+# Applies a gate by its name: `U`, a gate of `stdgates.inc`, or one the program defines. It is
+# what the `h`, `cx` and `rz` of a wrapper call.
+#
+# `params` are the angles of the gate, in radians, and `qubits` what it is on, in Qiskit's
+# order: controls before targets. `rz` is `("rz", &phi, 1, &qubit, 1)`.
+alq_quantum_circuit_append <- function(circuit, name, params, qubits) {
+  alq_check(.Call(C_alq_quantum_circuit_append, circuit, name, params, qubits))
+}
+
+# Makes the circuit with parameters given values: `values[i]` is for the parameter
+# `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
+#
+# An integer is given as a whole number, and a `bool` or a `bit` as 0 or 1. On success
+# `*assigned` is a handle to free with `alq_quantum_circuit_free`; on failure it is null. A
+# name that is no parameter of the circuit is `ALQ_INVALID_INPUT`, and so are names and values
+# that are not as many.
+alq_quantum_circuit_assign_parameters <- function(circuit, names, values) {
+  alq_check(.Call(C_alq_quantum_circuit_assign_parameters, circuit, names, values))
+}
+
+# Keeps what is before it on these qubits apart from what is after it, in a drawing and when
+# gates are merged. With no qubits, `qubit_count` 0, it is on all of them.
+alq_quantum_circuit_barrier <- function(circuit, qubits) {
+  alq_check(.Call(C_alq_quantum_circuit_barrier, circuit, qubits))
+}
+
+# Makes a circuit with another after it: qubit `n` of `other` is `qubits[n]` of `circuit`, and
+# bit `n` is `clbits[n]`. With no qubits given they are the first of `circuit`, and so with the
+# bits.
+#
+# `circuit` keeps its program and its parameters. `other` is written as the instructions it
+# comes to, so its parameters need values. On success `*composed` is a handle to free with
+# `alq_quantum_circuit_free`; on failure it is null. A `circuit` that defines a gate of
+# `stdgates.inc` itself is `ALQ_UNSUPPORTED`, and one with an `end` is `ALQ_INVALID_INPUT`.
+alq_quantum_circuit_compose <- function(circuit, other, qubits, clbits) {
+  alq_check(.Call(C_alq_quantum_circuit_compose, circuit, other, qubits, clbits))
+}
+
+# Makes the circuit that does what another does where `num_ctrl_qubits` more qubits are all 1.
+# They are its first qubits, in a register `control`. A circuit that measures, resets, sets a
+# bit or has an `if` or a `switch` on a bit is `ALQ_INVALID_INPUT`.
+#
+# On success `*controlled` is a handle to free with `alq_quantum_circuit_free`; on failure it
+# is null.
+alq_quantum_circuit_control <- function(circuit, num_ctrl_qubits) {
+  alq_check(.Call(C_alq_quantum_circuit_control, circuit, num_ctrl_qubits))
+}
+
+# Makes a circuit that is the same as another, and apart from it: a change to one is no change
+# to the other. One may then be simulated on a thread while the other is added to.
+#
+# On success `*copy` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_quantum_circuit_copy <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_copy, circuit))
+}
+
+# Gives how many of each operation the circuit has, by name: 1 for the key `cx`, 2 for
+# `measure`. A barrier is counted too. The circuit is evaluated for it.
+#
+# On success `*counts` is a handle to read as the counts of a simulation are and to free with
+# `alq_counts_free`; on failure it is null.
+alq_quantum_circuit_count_ops <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_count_ops, circuit))
+}
+
+# Makes these qubits wait for a duration in a unit: `ns`, `us`, `ms` or `s`. With no qubits,
+# `qubit_count` 0, all of them wait. A duration below 0, or one that is no number, is refused.
+alq_quantum_circuit_delay <- function(circuit, duration, qubits, unit) {
+  alq_check(.Call(C_alq_quantum_circuit_delay, circuit, duration, qubits, unit))
+}
+
+# Writes to `*depth` how many steps the circuit takes if operations on different qubits are
+# done at once: the longest row of operations that each wait for the one before. A barrier is
+# no step.
+#
+# The circuit is evaluated for it, so a circuit that cannot be is refused as it is when it is
+# drawn.
+alq_quantum_circuit_depth <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_depth, circuit))
+}
+
+# Reads the circuit an OpenQASM 3 program is. All of the program is kept. An OpenQASM 2 program
+# is read too, converted first as `alq_convert_qasm2` converts one.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_quantum_circuit_from_qasm <- function(qasm) {
+  alq_check(.Call(C_alq_quantum_circuit_from_qasm, qasm))
+}
+
+# Reads the circuit of an OpenQASM 3 program in a file. A file the program includes is read
+# from beside it, and its statements are part of the circuit.
+#
+# `path` is where the file is, as UTF-8 text. On success `*circuit` is a handle to free with
+# `alq_quantum_circuit_free`; on failure it is null. A mistake in an included file is at the
+# line and column of the `include`, and its message names the file and the place in it. A
+# program that holds a zero byte, where a text of C ends, is refused.
+alq_quantum_circuit_from_qasm_file <- function(path) {
+  alq_check(.Call(C_alq_quantum_circuit_from_qasm_file, path))
+}
+
+# Writes to `*creg` the classical register at `index`, from 0. The registers are in the order
+# of their bits.
+alq_quantum_circuit_get_creg <- function(circuit, index) {
+  alq_check(.Call(C_alq_quantum_circuit_get_creg, circuit, index))
+}
+
+# Writes to `*count` how many classical registers the circuit has.
+alq_quantum_circuit_get_creg_count <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_get_creg_count, circuit))
+}
+
+# Writes to `*name` the name of the parameter at `index`, from 0. The parameters are in the
+# order the program declares them.
+#
+# The name is zero-terminated text the circuit owns: do not free it. It is valid until the
+# circuit is freed.
+alq_quantum_circuit_get_parameter <- function(circuit, index) {
+  alq_check(.Call(C_alq_quantum_circuit_get_parameter, circuit, index))
+}
+
+# Writes to `*count` how many parameters the circuit has: the inputs of its program that are
+# yet to be given a value, as `input float theta;`.
+alq_quantum_circuit_get_parameter_count <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_get_parameter_count, circuit))
+}
+
+# Writes to `*qreg` the quantum register at `index`, from 0. The registers are in the order
+# of their qubits: those of a program that names hardware qubits come first, `$0` and up.
+alq_quantum_circuit_get_qreg <- function(circuit, index) {
+  alq_check(.Call(C_alq_quantum_circuit_get_qreg, circuit, index))
+}
+
+# Writes to `*count` how many quantum registers the circuit has.
+alq_quantum_circuit_get_qreg_count <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_get_qreg_count, circuit))
+}
+
+# Makes the circuit that undoes another: the inverse of each gate, the last first. A circuit that
+# measures, resets, sets a bit or has an `if` or a `switch` on a bit is `ALQ_INVALID_INPUT`.
+#
+# On success `*inverse` is a handle to free with `alq_quantum_circuit_free`; on failure it
+# is null.
+alq_quantum_circuit_inverse <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_inverse, circuit))
+}
+
+# Measures a qubit into a bit.
+alq_quantum_circuit_measure <- function(circuit, qubit, clbit) {
+  alq_check(.Call(C_alq_quantum_circuit_measure, circuit, qubit, clbit))
+}
+
+# Measures every qubit into a new register of bits, `meas`, after a barrier.
+alq_quantum_circuit_measure_all <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_measure_all, circuit))
+}
+
+# Makes a circuit of `num_qubits` qubits in a register `q` and `num_clbits` bits in a register
+# `c`, with the gates of `stdgates.inc`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null. More than 65536 qubits, or as many bits, is `ALQ_INVALID_INPUT`.
+alq_quantum_circuit_new <- function(num_qubits, num_clbits) {
+  alq_check(.Call(C_alq_quantum_circuit_new, num_qubits, num_clbits))
+}
+
+# Writes to `*num_clbits` how many bits the circuit has.
+alq_quantum_circuit_num_clbits <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_num_clbits, circuit))
+}
+
+# Writes to `*num_qubits` how many qubits the circuit has.
+alq_quantum_circuit_num_qubits <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_num_qubits, circuit))
+}
+
+# Makes the circuit that does another `exponent` times, or its inverse if that is below 0. One of
+# more than 1,000,000 instructions is `ALQ_UNSUPPORTED`.
+#
+# On success `*power` is a handle to free with `alq_quantum_circuit_free`; on failure it
+# is null.
+alq_quantum_circuit_power <- function(circuit, exponent) {
+  alq_check(.Call(C_alq_quantum_circuit_power, circuit, exponent))
+}
+
+# Puts a qubit back to 0.
+alq_quantum_circuit_reset <- function(circuit, qubit) {
+  alq_check(.Call(C_alq_quantum_circuit_reset, circuit, qubit))
+}
+
+# Writes to `*size` how many operations the circuit has: its gates, measurements, resets and
+# delays. The circuit is evaluated for it.
+alq_quantum_circuit_size <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_size, circuit))
+}
+
+# Writes the circuit as the text of an OpenQASM 3 program.
+#
+# On success `*qasm` is text to free with `alq_free_string`; on failure it is null.
+alq_quantum_circuit_to_qasm <- function(circuit) {
+  alq_check(.Call(C_alq_quantum_circuit_to_qasm, circuit))
+}
+
+# Makes an ansatz of `ry` on each qubit, `reps` times followed by a layer of `cx` and `ry`
+# again. It has real amplitudes only.
+#
+# Its parameters are `theta_0`, `theta_1` and on, in the order of the gates: `reps + 1` for
+# each qubit. An ansatz of more than 100,000 gates is `ALQ_UNSUPPORTED`.
+#
+# On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+# null.
+alq_real_amplitudes <- function(num_qubits, entanglement, reps) {
+  alq_check(.Call(C_alq_real_amplitudes, num_qubits, entanglement, reps))
+}
+
+# Runs a circuit shot by shot, with the noise of the options if they have any, and counts what
+# its bits measured.
+#
+# `options` is null, or what is asked of the run. On success `*result` is a handle to free
+# with `alq_simulation_result_free`; on failure it is null. A circuit of more qubits than the
+# options allow is `ALQ_UNSUPPORTED`, and noise whose chances are not from 0 to 1, or whose
+# times are not possible, is `ALQ_INVALID_INPUT`.
+alq_simulate <- function(circuit, options) {
+  alq_check(.Call(C_alq_simulate, circuit, options))
+}
+
+# Makes the options a simulation has unless told otherwise: 1024 shots, a seed of its own for
+# each run, at most 28 qubits, and no noise.
+#
+# On success `*options` is a handle to free with `alq_simulation_options_free`; on failure it
+# is null.
+alq_simulation_options_new <- function() {
+  alq_check(.Call(C_alq_simulation_options_new))
+}
+
+# Sets the most qubits a circuit may use, unless its gates are Clifford gates alone. A state
+# takes 16 bytes times 2 to the power of its qubits, so each qubit more doubles it: the 28 it
+# is unless set are 4 GiB.
+alq_simulation_options_set_max_qubits <- function(options, max_qubits) {
+  alq_check(.Call(C_alq_simulation_options_set_max_qubits, options, max_qubits))
+}
+
+# Sets how noisy the qubits are. The options take a copy, so the noise model may be changed or
+# freed after. Gates are exact unless this is set.
+alq_simulation_options_set_noise <- function(options, noise) {
+  alq_check(.Call(C_alq_simulation_options_set_noise, options, noise))
+}
+
+# Sets what the random numbers start from: the same seed gives the same counts. Options whose
+# seed is not set give each run a seed of its own, which its result names.
+alq_simulation_options_set_seed <- function(options, seed) {
+  alq_check(.Call(C_alq_simulation_options_set_seed, options, seed))
+}
+
+# Sets how many times the circuit is run. A simulation with no shots is refused.
+alq_simulation_options_set_shots <- function(options, shots) {
+  alq_check(.Call(C_alq_simulation_options_set_shots, options, shots))
+}
+
+# Gives how many shots measured each value of the bits, as counts of their own.
+#
+# On success `*counts` is a handle to free with `alq_counts_free`, which may outlive the
+# result; on failure it is null.
+alq_simulation_result_get_counts <- function(result) {
+  alq_check(.Call(C_alq_simulation_result_get_counts, result))
+}
+
+# Writes to `*seed` the seed the run used: given again, it gives the same counts again.
+alq_simulation_result_get_seed <- function(result) {
+  alq_check(.Call(C_alq_simulation_result_get_seed, result))
+}
+
+# Writes to `*shots` how many times the circuit was run.
+alq_simulation_result_get_shots <- function(result) {
+  alq_check(.Call(C_alq_simulation_result_get_shots, result))
+}
+
+# Makes an observable that is the same as another, and apart from it: a gradient or an
+# expectation value may be worked out with one on a thread while the other is used, or freed.
+#
+# On success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
+alq_sparse_pauli_op_copy <- function(observable) {
+  alq_check(.Call(C_alq_sparse_pauli_op_copy, observable))
+}
+
+# Makes the sum of some Pauli strings: `labels[i]` is multiplied by `coefficients[i]`.
+#
+# The strings are as long as one another, of 1 to 10,000 letters. On success `*observable` is a
+# handle to free with `alq_sparse_pauli_op_free`; on failure it is null.
+alq_sparse_pauli_op_from_list <- function(labels, coefficients) {
+  alq_check(.Call(C_alq_sparse_pauli_op_from_list, labels, coefficients))
+}
+
+# Writes to `*term` the Pauli string at `index`, from 0, and its number. They are in the order
+# they were given in.
+alq_sparse_pauli_op_get_term <- function(observable, index) {
+  alq_check(.Call(C_alq_sparse_pauli_op_get_term, observable, index))
+}
+
+# Writes to `*count` how many Pauli strings the observable is the sum of.
+alq_sparse_pauli_op_get_term_count <- function(observable) {
+  alq_check(.Call(C_alq_sparse_pauli_op_get_term_count, observable))
+}
+
+# Writes to `*num_qubits` how many qubits the observable is on: how many letters each of its
+# strings has.
+alq_sparse_pauli_op_num_qubits <- function(observable) {
+  alq_check(.Call(C_alq_sparse_pauli_op_num_qubits, observable))
+}
+
+# Writes to `*value` what a state is expected to measure of an observable: its mean over many
+# shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
+alq_statevector_expectation_value <- function(statevector, observable) {
+  alq_check(.Call(C_alq_statevector_expectation_value, statevector, observable))
+}
+
+# Writes to `*amplitude` one amplitude of the state: the one at `index` of the array
+# `alq_statevector_get_amplitudes` gives.
+#
+# An index past the last amplitude is `ALQ_INVALID_INPUT`.
+alq_statevector_get_amplitude <- function(statevector, index) {
+  alq_check(.Call(C_alq_statevector_get_amplitude, statevector, index))
+}
+
+# Writes to `*amplitudes` the amplitudes of the state, and to `*amplitude_count` how many
+# there are: 2 to the power of the qubits.
+#
+# The amplitude at an index is that of the value of the qubits whose number the index is,
+# where bit `q` of the number is qubit `q`. The array is the state's, and valid until the
+# state is freed. On a failure neither is written.
+alq_statevector_get_amplitudes <- function(statevector) {
+  alq_check(.Call(C_alq_statevector_get_amplitudes, statevector))
+}
+
+# Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
+# `*probabilities_count` how many there are: 2 to the power of the qubits.
+#
+# The probability at an index is that of the value whose number the index is, as with
+# `alq_statevector_get_amplitudes`. The array is the state's, and valid until the state is
+# freed. The first call works it out, and takes half as much memory again as the state does.
+# On a failure neither is written.
+alq_statevector_get_probabilities <- function(statevector) {
+  alq_check(.Call(C_alq_statevector_get_probabilities, statevector))
+}
+
+# Writes to `*num_qubits` how many qubits the state is of.
+alq_statevector_num_qubits <- function(statevector) {
+  alq_check(.Call(C_alq_statevector_num_qubits, statevector))
+}
+
+# Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in
+# its own size, for a light page.
+#
+# On success `*options` is a handle to free with `alq_svg_options_free`; on failure it is
+# null.
+alq_svg_options_new <- function() {
+  alq_check(.Call(C_alq_svg_options_new))
+}
+
+# Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,
+# marked with `»` and `«`. A `fold` of -1 is for one row as long as the circuit.
+alq_svg_options_set_fold <- function(options, fold) {
+  alq_check(.Call(C_alq_svg_options_set_fold, options, fold))
+}
+
+# Sets how many times its own size the drawing is shown at: 2 for twice as large. A scale
+# that is not above 0, or is above 1000, is refused.
+alq_svg_options_set_scale <- function(options, scale) {
+  alq_check(.Call(C_alq_svg_options_set_scale, options, scale))
+}
+
+# Sets whether the drawing is for a light page or a dark one.
+alq_svg_options_set_theme <- function(options, theme) {
+  alq_check(.Call(C_alq_svg_options_set_theme, options, theme))
+}
+
+# Makes a device that is the same as another, and apart from it: a circuit may be fitted to one
+# on a thread while the other is used, or freed.
+#
+# On success `*copy` is a handle to free with `alq_target_free`; on failure it is null.
+alq_target_copy <- function(target) {
+  alq_check(.Call(C_alq_target_copy, target))
+}
+
+# Makes the device a device configuration of rfqontrol describes, from the text of its JSON or
+# YAML file. Qubits and couplings that are not calibrated are left out.
+#
+# On success `*target` is a handle to free with `alq_target_free`; on failure it
+# is null.
+alq_target_from_device_config <- function(text) {
+  alq_check(.Call(C_alq_target_from_device_config, text))
+}
+
+# Writes to `*coupling` the coupling at an index.
+alq_target_get_coupling <- function(target, index) {
+  alq_check(.Call(C_alq_target_get_coupling, target, index))
+}
+
+# Writes to `*count` how many couplings the device has.
+alq_target_get_coupling_count <- function(target) {
+  alq_check(.Call(C_alq_target_get_coupling_count, target))
+}
+
+# Writes to `*qubits` the numbers of the device's qubits, and to `*qubit_count` how many there
+# are. The array is the target's, and valid until the target is freed. On a failure neither is
+# written.
+alq_target_get_qubits <- function(target) {
+  alq_check(.Call(C_alq_target_get_qubits, target))
+}
+
+# Makes a device of `num_qubits` qubits, counted from 0, with these couplings and gates. A gate
+# has its name in `stdgates.inc`, or is `U`. More than 2048 qubits are `ALQ_UNSUPPORTED`.
+#
+# On success `*target` is a handle to free with `alq_target_free`; on failure it is null.
+alq_target_new <- function(num_qubits, couplings, basis_gates) {
+  alq_check(.Call(C_alq_target_new, num_qubits, couplings, basis_gates))
+}
+
+# Fits a circuit to a device: gives one that does the same, but for a phase of the whole state,
+# with the gates of the device only, on qubits it couples.
+#
+# `options` is null, or how it is fitted. On success `*fitted` is a handle to free with
+# `alq_fitted_circuit_free`; on failure it is null. A circuit the device has no room for is
+# `ALQ_INVALID_INPUT`.
+alq_transpile <- function(circuit, target, options) {
+  alq_check(.Call(C_alq_transpile, circuit, target, options))
+}
+
+# Makes the options a circuit is fitted with unless told otherwise: optimization level 2, a
+# layout that is chosen, and a reset of the qubits it uses at its start.
+#
+# On success `*options` is a handle to free with `alq_transpile_options_free`; on failure it
+# is null.
+alq_transpile_options_new <- function() {
+  alq_check(.Call(C_alq_transpile_options_new))
+}
+
+# Sets the qubit of the device that each qubit of the circuit starts on. The options take a copy.
+alq_transpile_options_set_initial_layout <- function(options, qubits) {
+  alq_check(.Call(C_alq_transpile_options_set_initial_layout, options, qubits))
+}
+
+# Sets how much is done to make the circuit short, from 0 to 3. `alq_transpile` refuses another
+# level.
+alq_transpile_options_set_optimization_level <- function(options, level) {
+  alq_check(.Call(C_alq_transpile_options_set_optimization_level, options, level))
+}
+
+# Sets whether the circuit starts by resetting the qubits it uses. A device starts a shot with
+# them as its last one left them.
+alq_transpile_options_set_should_reset_qubits <- function(options, should_reset_qubits) {
+  alq_check(.Call(C_alq_transpile_options_set_should_reset_qubits, options, should_reset_qubits))
+}
+
