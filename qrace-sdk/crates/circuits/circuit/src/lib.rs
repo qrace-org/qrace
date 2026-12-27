@@ -41,4 +41,4 @@ mod writing;
 pub use alqontrol_evaluator::Register;
 pub use circuit::QuantumCircuit;
 pub use qasm2::convert_qasm2;
-pub use reading::parse_qasm;
+pub use reading::{format_qasm, parse_qasm};

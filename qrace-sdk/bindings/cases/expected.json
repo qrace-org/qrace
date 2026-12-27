@@ -1012,7 +1012,7 @@
     "cregs": [],
     "depth": 2,
     "drawings": [],
-    "formatted": "qubit q;\nh q;\nif (true) {\n    x q;\n}\n",
+    "formatted": "qubit q;\nh q; // a comment\nif (true) {\n    x q;\n}\n",
     "latex": "\\documentclass[border=4pt, varwidth=\\maxdimen]{standalone}\n\\usepackage{tikz}\n\\usetikzlibrary{quantikz2}\n\\tikzset{\n  barrier/.style={draw=none, inner xsep=2pt, path picture={\n    \\draw[dashed] (path picture bounding box.north) -- (path picture bounding box.south);\n  }},\n  bit number/.style={pos=1, above right, font=\\scriptsize},\n}\n\\begin{document}\n\\begin{quantikz}\n\\lstick{$q$} &  & \\gate{H} & \\gate{X} &\n\\end{quantikz}\n\\end{document}\n",
     "num_clbits": 0,
     "num_qubits": 1,

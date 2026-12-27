@@ -12,6 +12,8 @@
 
 //! What each command does: it reads a program, and gives the text to print.
 
+mod format;
+
 use std::io::Read;
 use std::path::Path;
 
@@ -36,7 +38,7 @@ pub(crate) fn run(command: &Command) -> Result<String, String> {
         Command::Draw(arguments) => draw(arguments),
         Command::Run(arguments) => simulate(arguments),
         Command::Transpile(arguments) => transpile(arguments),
-        Command::Fmt { file } => format(file),
+        Command::Fmt(arguments) => format::format(arguments),
     }
 }
 
@@ -84,11 +86,6 @@ fn transpile(arguments: &TranspileArguments) -> Result<String, String> {
     let fitted = alqontrol::transpile(&circuit, &target, &options)
         .map_err(|error| describe(&arguments.file, &error))?;
     Ok(fitted.circuit.to_qasm())
-}
-
-fn format(file: &str) -> Result<String, String> {
-    let text = read_text(file)?;
-    alqontrol::format_qasm(&text).map_err(|error| describe(file, &error))
 }
 
 /// The circuit of a file, with the inputs of its program given the values of `--input`.

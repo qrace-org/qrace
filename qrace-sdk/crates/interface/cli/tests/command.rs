@@ -123,6 +123,56 @@ fn fmt_writes_a_statement_a_line_and_leaves_what_it_wrote_as_it_is() {
 }
 
 #[test]
+fn fmt_keeps_comments_also_of_openqasm_2() {
+    let program = "OPENQASM 2.0; // old\ninclude \"qelib1.inc\";\nqreg q[1]; h   q[0]; // a coin\n";
+
+    let output = pipe_into_alq(&["fmt", "-"], program);
+
+    let expected =
+        "OPENQASM 3.0; // old\ninclude \"stdgates.inc\";\nqubit[1] q;\nh q[0]; // a coin\n";
+    assert_eq!(get_stdout(&output), expected);
+}
+
+#[test]
+fn fmt_writes_files_back_and_checks_them() {
+    let folder = std::env::temp_dir().join(format!("alq-fmt-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let paths = [folder.join("tidy.qasm"), folder.join("untidy.qasm")];
+    std::fs::write(&paths[0], "qubit q;\n").unwrap();
+    std::fs::write(&paths[1], "qubit   q; // one\n").unwrap();
+    let files = paths.each_ref().map(|path| path.to_str().unwrap());
+
+    let before = run_alq(&["fmt", "--check", files[0], files[1]]);
+    let written = run_alq(&["fmt", "--write", files[0], files[1]]);
+    let after = run_alq(&["fmt", "--check", files[0], files[1]]);
+
+    let text = std::fs::read_to_string(&paths[1]).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(before.status.code(), Some(1));
+    assert_eq!(
+        get_stderr(&before),
+        format!("error: not formatted: {}\n", files[1])
+    );
+    assert_eq!(
+        (written.status.code(), get_stdout(&written)),
+        (Some(0), String::new())
+    );
+    assert_eq!(text, "qubit q; // one\n");
+    assert_eq!(after.status.code(), Some(0));
+}
+
+#[test]
+fn fmt_cannot_write_what_is_piped_in() {
+    let output = pipe_into_alq(&["fmt", "--write", "-"], "qubit   q;");
+
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(
+        get_stderr(&output),
+        "error: what is piped in has no file to write to\n"
+    );
+}
+
+#[test]
 fn a_mistake_in_a_program_is_said_with_its_file_line_and_column() {
     let output = pipe_into_alq(&["run", "-"], "qubit q;\nbit c;\nh q\nc = measure q;");
 

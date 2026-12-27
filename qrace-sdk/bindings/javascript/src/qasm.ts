@@ -15,7 +15,7 @@ import { native } from './native.js';
 
 /**
  * A program written the one way the library writes OpenQASM 3: a statement a line, blocks
- * indented by four spaces. Comments are not kept.
+ * indented by four spaces. Comments are kept.
  */
 export function formatQasm(qasm: string): string {
   return native.formatQasm(checkText(qasm, 'qasm'))!;

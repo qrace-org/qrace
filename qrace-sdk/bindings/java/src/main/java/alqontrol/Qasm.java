@@ -25,7 +25,7 @@ public final class Qasm {
 
     /**
      * Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks indented by
-     * four spaces. Comments are not kept.
+     * four spaces. Comments are kept.
      */
     public static String format(String qasm) {
         return AlqApi.formatQasm(Arguments.checkText(qasm, "qasm"));

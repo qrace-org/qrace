@@ -733,7 +733,7 @@
     },
     {
       "name": "alq_format_qasm",
-      "docs": "Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks\nindented by four spaces. Comments are not kept. An OpenQASM 2 program is written as\nOpenQASM 3.\n\nOn success `*formatted` is text to free with `alq_free_string`; on failure it is null.",
+      "docs": "Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks\nindented by four spaces. Comments are kept. An OpenQASM 2 program is written as\nOpenQASM 3.\n\nOn success `*formatted` is text to free with `alq_free_string`; on failure it is null.",
       "is_long": false,
       "returns": "status",
       "parameters": [

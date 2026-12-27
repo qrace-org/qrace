@@ -27,7 +27,6 @@ prototypes grow into is in [the design](./design.md).
 - The rest of Qiskit's methods of a `Statevector`: a state from a label, `evolve`, `sample_counts` and
   `measure`.
 - An OpenQASM 2 program that includes files of its own, each converted as the program is.
-- Comments kept by the parser and the printer, and `alq fmt --write` and `--check` with them.
 
 ## Prototype 3: JavaScript, C# and Java
 

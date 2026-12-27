@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 /// Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks indented by four spaces.
-/// Comments are not kept.
+/// Comments are kept.
 public func formatQASM(_ qasm: String) throws -> String {
     try AlqontrolLayer.formatQasm(qasm: qasm)!
 }

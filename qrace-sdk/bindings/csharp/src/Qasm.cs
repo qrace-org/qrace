@@ -19,7 +19,7 @@ public static class Qasm
 {
     /// <summary>
     /// Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks indented by
-    /// four spaces. Comments are not kept.
+    /// four spaces. Comments are kept.
     /// </summary>
     public static string Format(string qasm)
     {

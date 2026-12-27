@@ -67,11 +67,8 @@ pub(crate) enum Command {
     Run(RunArguments),
     /// Fits a program to the gates and the couplings of a device
     Transpile(TranspileArguments),
-    /// Writes a program a statement a line. Comments are not kept
-    Fmt {
-        /// The program's file, or - to read what is piped in
-        file: String,
-    },
+    /// Writes a program a statement a line, with its comments
+    Fmt(FmtArguments),
 }
 
 #[derive(Args)]
@@ -94,6 +91,19 @@ pub(crate) struct DrawArguments {
     /// A value for an input of the program. Given once for each input
     #[arg(long = "input", value_name = "NAME=VALUE", value_parser = parse_input)]
     pub(crate) inputs: Vec<Input>,
+}
+
+#[derive(Args)]
+pub(crate) struct FmtArguments {
+    /// The files of the programs, or - to read what is piped in
+    #[arg(required = true)]
+    pub(crate) files: Vec<String>,
+    /// Writes each program back to its file, in place of printing it
+    #[arg(long, conflicts_with = "check")]
+    pub(crate) write: bool,
+    /// Prints the files that would change, and ends with status 1 if there are any
+    #[arg(long)]
+    pub(crate) check: bool,
 }
 
 #[derive(Args)]

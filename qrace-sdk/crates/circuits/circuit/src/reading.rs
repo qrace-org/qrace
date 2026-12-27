@@ -31,6 +31,18 @@ pub fn parse_qasm(text: &str) -> Result<Program> {
     Ok(program)
 }
 
+/// A program written the one way the library writes OpenQASM 3, with its comments. One in
+/// OpenQASM 2 is written as OpenQASM 3.
+pub fn format_qasm(text: &str) -> Result<String> {
+    if !is_of_version_2(text) {
+        return rfqontrol_qasm::format(text);
+    }
+    // A mistake is found, and placed where the text has it, before the text is converted.
+    parse_with_sources(text)?;
+    let (converted, _rewrites) = convert(text)?;
+    rfqontrol_qasm::format(&converted)
+}
+
 /// The syntax tree of a program, and what is needed to place a mistake found in it later.
 pub(crate) fn parse_with_sources(text: &str) -> Result<(Program, Sources)> {
     if !is_of_version_2(text) {

@@ -35,7 +35,7 @@ c[1] = measure q[1];
 | `add_quantum_register(size, name)`, `add_classical_register(size, name)` | More qubits or bits, numbered after those there are |
 
 A program that is read is kept whole: its loops, its gate definitions, its `cal` and `defcal` blocks. What is
-added goes at its end, and `to_qasm` writes all of it. Comments are not kept, as the syntax tree has none.
+added goes at its end, and `to_qasm` writes all of it. Comments are not kept, as the syntax tree has none: [`alq fmt`](cli.md#alq-fmt) keeps them.
 
 A program in a file is read with `QuantumCircuit::from_qasm_file(path)`. A file it includes, other than
 `stdgates.inc`, is read from beside it, and its statements take the place of the `include`: the circuit then

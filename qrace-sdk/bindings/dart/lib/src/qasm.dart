@@ -13,7 +13,7 @@
 import 'generated/alqontrol/api.dart' as layer;
 
 /// Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks indented by four
-/// spaces. Comments are not kept.
+/// spaces. Comments are kept.
 String formatQasm(String qasm) => layer.formatQasm(qasm)!;
 
 /// Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on.

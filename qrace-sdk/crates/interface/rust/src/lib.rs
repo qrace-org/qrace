@@ -37,7 +37,7 @@ pub use alqontrol_algorithms::{
     Entanglement, adder, efficient_su2, grover_operator, grover_oracle, multiplier,
     optimal_num_iterations, phase_estimation, prepare_state, qft, real_amplitudes,
 };
-pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2};
+pub use alqontrol_circuit::{QuantumCircuit, Register, convert_qasm2, format_qasm};
 pub use alqontrol_diagram::{
     DrawOptions, HistogramOptions, LatexOptions, SvgOptions, Theme, draw_histogram_svg,
 };
@@ -164,12 +164,4 @@ pub fn transpile(
     options: &TranspileOptions,
 ) -> Result<FittedCircuit> {
     alqontrol_transpiler::transpile(circuit, target, options)
-}
-
-/// A program written the one way the library writes OpenQASM 3: a statement a line, blocks
-/// indented by four spaces. Comments are not kept. An OpenQASM 2 program is written as
-/// OpenQASM 3.
-pub fn format_qasm(text: &str) -> Result<String> {
-    let program = alqontrol_circuit::parse_qasm(text)?;
-    Ok(program.to_string())
 }

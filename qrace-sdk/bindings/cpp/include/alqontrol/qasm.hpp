@@ -19,7 +19,7 @@
 namespace alqontrol {
 
 /// Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks indented by four
-/// spaces. Comments are not kept.
+/// spaces. Comments are kept.
 inline std::string format_qasm(const std::string& qasm) {
     return generated::format_qasm(qasm).value();
 }

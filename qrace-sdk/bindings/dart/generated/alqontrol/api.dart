@@ -379,7 +379,7 @@ List<int> _fittedCircuitGetInitialLayout(int fittedAddress) {
 }
 
 /// Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks
-/// indented by four spaces. Comments are not kept. An OpenQASM 2 program is written as
+/// indented by four spaces. Comments are kept. An OpenQASM 2 program is written as
 /// OpenQASM 3.
 ///
 /// On success `*formatted` is text to free with `alq_free_string`; on failure it is null.

@@ -120,13 +120,20 @@ c[1] = measure $1;
 
 ## alq fmt
 
-Prints a program a statement a line, with blocks indented by four spaces.
+Prints a program a statement a line, with blocks indented by four spaces. Its comments are kept, and one blank line
+where it has any between two statements.
 
 ```bash
 alq fmt examples/bell.qasm
 ```
 
-Comments are not kept, so the command prints the program and leaves the file as it is.
+| Option | |
+|---|---|
+| `--write` | Writes the program back to its file, in place of printing it |
+| `--check` | Prints nothing if the program is formatted, and else names its file and ends with status 1, as a check in CI needs |
+
+Several files may be given. If one has a mistake, none is written. An OpenQASM 2 program is written back as OpenQASM 3.
+Lines end as on Linux and macOS, also where they ended as on Windows.
 
 ## Errors
 

@@ -18,7 +18,7 @@ from alqontrol._layer import api
 def format_qasm(qasm: str) -> str:
     """Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks indented by four spaces.
 
-    Comments are not kept.
+    Comments are kept.
     """
     return api.format_qasm(qasm)
 

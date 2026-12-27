@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-cli`: `alq fmt --write` writes programs back to their files, and `--check` names those that are not
+  formatted. A program could only be printed.
 - Documentation: a [tutorial](./docs/src/tutorial.md) that needs no physics, with each program in the language a reader
   picks. There was nothing for one who does not know what a qubit is.
 - `bindings/cpp`: CMake finds the package, with `find_package(alqontrol)` and the target `alqontrol::alqontrol`. Only
@@ -192,6 +194,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `format_qasm` in every language, and `alq fmt`, keep the comments of a program, and a blank line where it has any. They
+  were lost.
 - `bindings/csharp`, `bindings/java`: several threads may read one state, observable or target at the same time, as the
   generated layer of `bindings/javascript` allows too. A call on one waited until the one before was done.
 - `bindings/swift`: as many long calls run at once as there are cores, and the rest wait for their turn, or until

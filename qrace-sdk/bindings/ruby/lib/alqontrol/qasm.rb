@@ -12,7 +12,7 @@
 
 module Alqontrol
   # Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks indented by four spaces.
-  # Comments are not kept.
+  # Comments are kept.
   def self.format_qasm(qasm) = AlqontrolLayer.format_qasm(qasm)
 
   # Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on.

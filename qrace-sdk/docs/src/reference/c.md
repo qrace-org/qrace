@@ -216,7 +216,7 @@ reads both libraries.
 | `alq_measured_bits_new(&measured)`, `alq_measured_bits_free(measured)` | What a device measured, with no bit in it yet. |
 | `alq_measured_bits_set(measured, name, values, value_count)` | What a bit was measured as, by its name, `c[0]`: a 0 or a 1 for every shot. |
 | `alq_get_counts_of_shots(circuit, measured, &counts)` | The [counts](../running-on-hardware.md) of what a device measured, as an `AlqCounts`. `circuit` is the one that ran. |
-| `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3. Comments are not kept. |
+| `alq_format_qasm(qasm, &formatted)` | A program written the one way the library writes OpenQASM 3, with its comments. |
 | `alq_convert_qasm2(qasm, &converted)` | An OpenQASM 2 program [as OpenQASM 3](./circuit.md#openqasm-2), each statement on the line it was on. |
 | `alq_last_error_message()` | The message of the calling thread's last failure, or an empty text. Never null. |
 | `alq_last_error_line()`, `alq_last_error_column()` | Where in a program that failure is, or 0. |

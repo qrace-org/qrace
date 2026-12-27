@@ -18,7 +18,7 @@ import (
 )
 
 // FormatQASM writes a program the one way the library writes OpenQASM 3: a statement a line, blocks indented by four
-// spaces. Comments are not kept.
+// spaces. Comments are kept.
 func FormatQASM(qasm string) (string, error) {
 	return layer.FormatQasm(&qasm)
 }
