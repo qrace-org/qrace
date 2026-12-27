@@ -18,7 +18,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::abi::ErrorClasses;
+use crate::abi::{ErrorClasses, InternalLayer};
 use crate::error::{Error, Result};
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -52,6 +52,9 @@ pub struct Settings {
     /// By language: the class of the wrapper that a failure is thrown as.
     #[serde(default)]
     pub errors: ErrorClasses,
+    /// The languages whose layer only the wrapper it is part of can use.
+    #[serde(default)]
+    pub internal: Vec<InternalLayer>,
 }
 
 impl Settings {

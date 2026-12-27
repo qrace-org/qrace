@@ -13,7 +13,7 @@
 use super::generate;
 use super::types::{get_constant_name, get_function_name, get_local_name};
 use super::types::{get_native_field_name, get_property_name};
-use crate::abi::Abi;
+use crate::abi::{Abi, InternalLayer};
 use crate::languages::tests::get_small_abi;
 
 /// The text of one generated file.
@@ -48,6 +48,19 @@ fn a_failure_is_thrown_as_the_class_of_the_wrapper_if_it_has_one() {
     assert!(get_text(&abi, "AbcApi.cs").contains(
         "throw new global::Abc.AbcException((AbcStatus)status, message, line, column, detail);"
     ));
+}
+
+#[test]
+fn an_internal_layer_has_no_public_type() {
+    let mut abi = get_small_abi();
+    abi.internal = vec![InternalLayer::Csharp];
+
+    for file in generate(&abi).unwrap() {
+        assert!(!file.text.contains("\npublic "), "{}", file.path);
+    }
+    assert!(
+        get_text(&abi, "Handles.cs").contains("\ninternal sealed class AbcDrawing : AbcHandle")
+    );
 }
 
 #[test]

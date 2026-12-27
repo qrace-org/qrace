@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `internal` in the `bindings.toml` of a C ABI keeps the generated layer of C# from the users of the package it is in.
+  Its types were public, beside those of the package.
 - `rfqontrol`: `qasm::format` writes a program anew with its comments and a blank line where it has any. Writing a
   tree as text loses them.
 - The generator writes the low layer of Go, for a library other than rfqontrol: before, a wrapper for Go had to call

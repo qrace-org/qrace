@@ -22,7 +22,7 @@ mod types;
 
 pub use settings::{Settings, matches_pattern, read_settings};
 
-use crate::abi::{Abi, Enum, ErrorClasses};
+use crate::abi::{Abi, Enum, ErrorClasses, InternalLayer};
 use crate::error::{Error, Result};
 use crate::source::{Manifest, Source};
 
@@ -47,6 +47,7 @@ pub fn classify(
     check_no_function_is_named_as_the_version(source, prefix)?;
     check_settings_name_what_exists(source, settings)?;
     check_errors_name_classes(&settings.errors)?;
+    check_internal_layer_throws_a_public_class(settings)?;
     let types = types::get_types(source);
 
     let status = functions::find_status(source, &types)?;
@@ -70,6 +71,7 @@ pub fn classify(
         status,
         errors,
         error_classes: settings.errors.clone(),
+        internal: settings.internal.clone(),
         free_text,
         constants,
         enums: get_enums(source),
@@ -104,6 +106,20 @@ fn leave_out_skipped(source: &Source, settings: &Settings) -> Source {
         .retain(|item| !settings.should_skip(&item.name));
     kept.enums.retain(|item| !settings.should_skip(&item.name));
     kept
+}
+
+/// Checks that a program can catch by type what an internal layer throws: its own exception is as
+/// internal as the rest of it.
+fn check_internal_layer_throws_a_public_class(settings: &Settings) -> Result<()> {
+    let is_internal = settings.internal.contains(&InternalLayer::Csharp);
+    if is_internal && settings.errors.csharp.is_none() {
+        return Err(Error::new(
+            "bindings.toml: `internal` has csharp, so `csharp` under [errors] must name a class that \
+             a program can catch"
+                .to_owned(),
+        ));
+    }
+    Ok(())
 }
 
 fn check_functions_start_with_prefix(source: &Source, prefix: &str) -> Result<()> {

@@ -35,6 +35,9 @@ pub struct Abi {
     pub status: String,
     pub errors: ErrorFunctions,
     pub error_classes: ErrorClasses,
+    /// The languages whose layer only the wrapper it is part of can use.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub internal: Vec<InternalLayer>,
     /// The function that frees a text the library gave away, if it gives any.
     pub free_text: Option<String>,
     pub constants: Vec<Constant>,
@@ -53,6 +56,13 @@ pub struct ErrorFunctions {
     /// The line and the column of a program's text the failure is at, from 1, or 0.
     pub line: Option<String>,
     pub column: Option<String>,
+}
+
+/// A language whose layer can be kept from the users of a wrapper.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InternalLayer {
+    Csharp,
 }
 
 /// By language: the class of the wrapper over the layer that a failure is thrown as, or none if

@@ -112,6 +112,7 @@ swift = "AbcFailure"
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
 | `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait. |
 | `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. See [the error of a wrapper](#the-error-of-a-wrapper). |
+| `internal` | The languages whose layer only the wrapper it is part of can use, so that nobody else builds on it: `["csharp"]`, whose types are then `internal`. `errors` must name a class of the wrapper, as a program cannot catch an internal one. Other languages keep it in a folder or a package that says so. |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
 

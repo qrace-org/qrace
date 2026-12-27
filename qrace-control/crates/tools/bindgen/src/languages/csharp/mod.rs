@@ -22,7 +22,7 @@ mod types;
 use super::code::{Code, get_file_header, get_template_body};
 use super::names::{check_own_names, get_prefix_words, get_variant_words};
 use super::names::{split_words, to_pascal_case};
-use crate::abi::Abi;
+use crate::abi::{Abi, InternalLayer};
 use crate::error::Result;
 use crate::files::GeneratedFile;
 
@@ -121,10 +121,20 @@ pub fn write_docs(code: &mut Code, docs: &str) {
 
 fn get_file(context: &Context, name: &str, text: String) -> GeneratedFile {
     let header = get_file_header(&context.abi.header, &context.abi.name, "//");
+    let text = if context.abi.internal.contains(&InternalLayer::Csharp) {
+        make_types_internal(&text)
+    } else {
+        text
+    };
     GeneratedFile {
         path: name.to_owned(),
         text: format!("{header}{GENERATED_MARK}\n\n{text}"),
     }
+}
+
+/// The text of a file with its public types internal. They are what is not indented.
+fn make_types_internal(text: &str) -> String {
+    text.replace("\npublic ", "\ninternal ")
 }
 
 fn fill_template(context: &Context, template: &str) -> String {

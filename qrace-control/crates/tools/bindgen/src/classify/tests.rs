@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 use super::*;
-use crate::abi::{Function, Pass, Returns, Struct, ValueType};
+use crate::abi::{Function, InternalLayer, Pass, Returns, Struct, ValueType};
 use crate::source::add_source_text;
 
 /// What every ABI has: a status, a function that returns it, and the message of the last
@@ -837,6 +837,21 @@ fn an_error_class_that_no_language_could_name_is_refused() {
             format!("bindings.toml: `{path}` under [errors] is no path of a package of Go")
         );
     }
+}
+
+#[test]
+fn the_settings_name_the_languages_whose_layer_is_internal() {
+    let settings: Settings = toml::from_str(r#"internal = ["csharp"]"#).unwrap();
+    assert_eq!(settings.internal, [InternalLayer::Csharp]);
+
+    let error = toml::from_str::<Settings>(r#"internal = ["java"]"#).unwrap_err();
+    assert!(error.message().contains("java"), "{error}");
+}
+
+#[test]
+fn an_internal_layer_with_no_error_class_of_the_wrapper_is_refused() {
+    let message = get_message(classify_text("", r#"internal = ["csharp"]"#));
+    assert!(message.contains("`csharp` under [errors]"), "{message}");
 }
 
 #[test]
