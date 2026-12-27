@@ -26,7 +26,10 @@ target <- function(num_qubits, coupling_map, basis_gates) {
   if (!is.list(coupling_map) || any(lengths(coupling_map) != 2)) {
     stop("`coupling_map` must be a list of pairs of qubits, as list(c(0, 1), c(1, 2))", call. = FALSE)
   }
-  couplings <- lapply(coupling_map, function(pair) AlqCoupling(pair[[1]], pair[[2]]))
+  couplings <- lapply(coupling_map, function(pair) {
+    refuse_class(pair, "coupling_map")
+    AlqCoupling(pair[[1]], pair[[2]])
+  })
   new_target(alq_target_new(num_qubits, couplings, basis_gates))
 }
 

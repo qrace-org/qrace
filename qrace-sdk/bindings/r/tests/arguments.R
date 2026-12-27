@@ -93,6 +93,39 @@ test("What R keeps as a number and is none is not taken for one", {
   get_error(prepare_state(as.Date(c(0, 1))), "`amplitudes` must be numbers")
 })
 
+test("A number with a class is refused, alone and in a vector", {
+  circuit <- quantum_circuit(2, 2)
+  basis_gates <- c("rx", "rz", "cz")
+
+  for (values in list(as.Date(c(0, 1)), as.difftime(c(0, 1), units = "secs"), structure(c(0, 1), class = "other"))) {
+    value <- values[2]
+    class(value) <- class(values)
+    get_error(circuit$measure(value, 0), "`qubit` must be a number with no class")
+    get_error(circuit$measure(0, value), "`clbit` must be a number with no class")
+    get_error(circuit$reset(value), "`qubit`")
+    get_error(circuit$delay(1, value, "ns"), "`qubits`")
+    get_error(circuit$delay(value, 0, "ns"), "`duration`")
+    get_error(circuit$append("rx", value, 0), "`params`")
+    get_error(circuit$draw(fold = value), "`fold`")
+    get_error(simulate(circuit, shots = value), "`shots`")
+    get_error(simulate(circuit, seed = value), "`seed`")
+    get_error(noise_model(bit_flip = value), "with no class")
+    get_error(qft(value), "`num_qubits`")
+
+    get_error(circuit$measure(values, 0:1), "`qubits` must be numbers with no class")
+    get_error(circuit$measure(0:1, values), "`clbits` must be numbers with no class")
+    get_error(circuit$barrier(values), "`qubits`")
+    get_error(target(3, list(values, c(1, 2)), basis_gates), "`coupling_map` must be numbers with no class")
+    get_error(transpile(circuit, make_row(), initial_layout = values), "with no class")
+    get_error(prepare_state(values), "`amplitudes`")
+    get_error(get_counts_of_shots(circuit, list("c[0]" = values, "c[1]" = 0:1)), "with no class")
+    get_error(get_counts_of_shots(circuit, setNames(values, c("c[0]", "c[1]"))), "`measured`")
+  }
+  get_error(circuit$measure(as.Date("1970-01-02"), 0), "`qubit` must be a number with no class")
+  get_error(prepare_state(structure(c(1i, 0i), class = "other")), "`amplitudes` must be numbers with no class")
+  stopifnot(circuit$size() == 0)
+})
+
 test("A text is no angle", {
   circuit <- quantum_circuit(1)
 

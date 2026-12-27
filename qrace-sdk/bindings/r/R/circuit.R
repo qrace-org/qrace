@@ -158,6 +158,8 @@ measure_each <- function(circuit, qubits, clbits) {
     alq_quantum_circuit_measure(replaced, qubits, clbits)
     return()
   }
+  refuse_class(qubits, "qubits")
+  refuse_class(clbits, "clbits")
   measured <- alq_quantum_circuit_copy(replaced)
   for (place in seq_along(qubits)) {
     alq_quantum_circuit_measure(measured, qubits[[place]], clbits[[place]])

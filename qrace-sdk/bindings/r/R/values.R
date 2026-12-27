@@ -15,6 +15,13 @@ is_plain <- function(value) {
   is.numeric(value) && !is.object(value)
 }
 
+# Stops if a vector has a class, as dates have. R may drop it where a value is taken out, and the layer not see it.
+refuse_class <- function(values, argument) {
+  if (is.object(values)) {
+    stop("`", argument, "` must be numbers with no class", call. = FALSE)
+  }
+}
+
 # Joins arguments that are one number each into a vector. `c` would take a vector for two of them, and `TRUE` for 1.
 join <- function(...) {
   values <- list(...)

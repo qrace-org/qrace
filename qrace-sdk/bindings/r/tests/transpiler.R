@@ -60,6 +60,12 @@ test("Shots are counted under the keys of a simulation", {
   stopifnot(identical(counts, c("00" = 1, "01" = 1, "11" = 1)))
 })
 
+test("The columns of a data frame are the shots of its bits", {
+  shots <- data.frame("c[0]" = c(0, 1, 1), "c[1]" = c(0, 1, 0), check.names = FALSE)
+
+  stopifnot(identical(get_counts_of_shots(make_bell_pair(), shots), c("00" = 1, "01" = 1, "11" = 1)))
+})
+
 test("A value that is no bit is refused by the name of the bit", {
   get_error(get_counts_of_shots(make_bell_pair(), list("c[0]" = NaN, "c[1]" = 0)), "the bit 'c[0]' has the value NaN")
 })

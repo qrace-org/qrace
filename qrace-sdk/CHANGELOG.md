@@ -199,6 +199,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `bindings/r`: a date, or another number with a class, is refused where a number is expected:
+  `circuit$measure(as.Date("1970-01-02"), 0)` measured qubit 1.
 - `bindings/swift`, `bindings/cpp`: a state of no qubits has the probability of its one value under the key `0`, as in
   every other language. The key was empty.
 - `alqontrol`: `get_expectation_value_of_counts` takes counts whose sum is above the largest `u64`. The sum wrapped

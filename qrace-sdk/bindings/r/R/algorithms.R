@@ -56,8 +56,9 @@ multiplier <- function(num_state_qubits) {
 }
 
 prepare_state <- function(amplitudes) {
-  if (!is_plain(amplitudes) && !is.complex(amplitudes)) {
+  if (!is.numeric(amplitudes) && !is.complex(amplitudes)) {
     stop("`amplitudes` must be numbers", call. = FALSE)
   }
+  refuse_class(amplitudes, "amplitudes")
   new_circuit(alq_prepare_state(Map(AlqComplex, Re(amplitudes), Im(amplitudes), USE.NAMES = FALSE)))
 }
