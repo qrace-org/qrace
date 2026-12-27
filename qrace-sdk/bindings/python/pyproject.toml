@@ -1,0 +1,47 @@
+# This code is part of alqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alqontrol"
+description = "Quantum circuits on OpenQASM 3: built, drawn, simulated and fitted to a device"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Chalmers Next Labs" }]
+dynamic = ["version"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Typing :: Typed",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+alqontrol = ["py.typed", "_native/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "alqontrol._layer.api.VERSION" }
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["generated", "src/alqontrol/_layer"]
+
+[tool.ruff.lint]
+extend-select = ["I", "B", "UP"]

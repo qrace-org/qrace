@@ -1,7 +1,7 @@
 # Getting started
 
 The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++, from
-Swift, from Ruby, from Dart, from R and from [C](reference/c.md).
+Swift, from Python, from Ruby, from Dart, from R and from [C](reference/c.md).
 
 ## From a terminal
 
@@ -190,6 +190,23 @@ for (bits, count) in result.getCounts().sorted(by: <) {
 ```
 
 [Swift](reference/swift.md) says how to make the package, which is not published yet either, and what else it has.
+
+## From Python
+
+```python
+from alqontrol import QuantumCircuit, simulate
+
+circuit = QuantumCircuit(2, 2)
+circuit.h(0)
+circuit.cx(0, 1)
+circuit.measure([0, 1], [0, 1])
+print(circuit.draw())
+
+for bits, count in simulate(circuit, shots=1000).get_counts().items():
+    print(f"{bits}: {count}")
+```
+
+[Python](reference/python.md) says how to make the wheel, which is not published yet either, and what else it has.
 
 ## From Ruby
 

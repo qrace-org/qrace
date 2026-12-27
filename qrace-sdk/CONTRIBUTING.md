@@ -93,6 +93,15 @@ scripts/test-package.sh   # the examples, run from the package unpacked beside a
 scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
 ```
 
+A change to the C ABI or to `bindings/python` passes those of the Python package, with [uv](https://docs.astral.sh/uv/):
+
+```shell
+cd bindings/python
+scripts/test.sh           # builds the library, checks the code and its types, and runs the tests
+scripts/test-package.sh   # the examples, with the wheel installed in a new environment
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the wheel of rfqontrol at the commit in Cargo.toml
+```
+
 A change to the C ABI or to `bindings/ruby` passes those of the Ruby package, with Ruby 3.2 or later and minitest:
 
 ```shell

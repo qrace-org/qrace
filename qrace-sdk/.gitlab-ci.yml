@@ -29,7 +29,7 @@ checks:
     - rustup component add rustfmt clippy
     - !reference [.rfqontrol-over-https, before_script]
   script:
-    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' '*.gemspec' '*.dart' '*.R' '*.Rd' '*.c' | xargs grep -L "$LICENSE_HEADER" || true)
+    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' '*.py' '*.gemspec' '*.dart' '*.R' '*.Rd' '*.c' | xargs grep -L "$LICENSE_HEADER" || true)
     - test -z "$missing" || { echo "No licence header in $missing"; exit 1; }
     - cargo fmt --check
     - cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -108,6 +108,12 @@ checks:
   before_script:
     - !reference [.macos-arm64, before_script]
     - command -v pkg-config || brew install pkgconf
+
+.macos-arm64-uv:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - command -v uv || brew install uv
 
 # The Ruby of macOS itself is too old.
 .macos-arm64-ruby:
@@ -431,6 +437,33 @@ swift install linux arm64:
 
 swift install macos arm64:
   extends: [.macos-arm64, .swift-install]
+
+# Builds the wheel for the system of the job, and tests it installed.
+.python-package:
+  stage: build
+  needs: []
+  script:
+    - bindings/python/scripts/test.sh
+    - bindings/python/scripts/test-package.sh
+  artifacts:
+    paths: [bindings/python/packages/]
+
+python package linux x86_64:
+  extends: [.linux-x86_64, .python-package]
+
+python package linux arm64:
+  extends: [.linux-arm64, .python-package]
+
+python package macos arm64:
+  extends: [.macos-arm64-uv, .python-package]
+
+# The same as the JavaScript job of this name.
+python twin linux x86_64:
+  extends: .linux-x86_64
+  stage: package
+  needs: [python package linux x86_64]
+  script:
+    - bindings/python/scripts/test-on-twin.sh bindings/python/packages/*.whl
 
 # Builds the gem for the system of the job, which has one of its own, and tests it installed.
 .ruby-package:

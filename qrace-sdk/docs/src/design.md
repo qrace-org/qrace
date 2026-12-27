@@ -97,8 +97,8 @@ Where alqontrol departs:
 - **LaTeX is drawn by the package quantikz**, where Qiskit writes qcircuit: its source is short enough to edit by hand
   in a paper.
 - **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes
-  and methods. How an ansatz ties its qubits is an `Entanglement`, not a text, except in JavaScript, where it is
-  Qiskit's: `'reverse_linear'`.
+  and methods. How an ansatz ties its qubits is an `Entanglement`, not a text, except in JavaScript and Python, where
+  it is Qiskit's: `'reverse_linear'`.
 - **The parameters of an ansatz are `theta_0`, `beta_0` and `gamma_0`**, as an input of a program is named, where
   Qiskit's are `θ[0]`.
 - **What may take long gives a promise in JavaScript**: `simulate`, `getStatevector`, `getExpectationValue`,
@@ -114,6 +114,9 @@ Where alqontrol departs:
   circuit` is one. What may take long is `async`, the same functions as in JavaScript, and runs on a thread of its own.
 - **C++ has the functions of Rust**, in the namespace `alqontrol`, with options that are plain structs. A circuit is
   copied when it is assigned or given by value, as a `std::vector` is, where Python's names share one.
+- **Python has the functions of Rust**, with options as keywords, and names such as `"svg"` and `"linear"` as texts, as
+  Qiskit has them. What adds to a circuit gives the circuit back, where Qiskit gives what was added, and a noise model
+  is a dataclass, `NoiseModel(bit_flip=0.01)`.
 - **Ruby has the functions of Rust as methods of the module `Alqontrol`**, with options as keywords, and names such as
   `:svg` and `:linear` as symbols. What adds to a circuit gives the circuit back, so that calls can follow one another,
   where Qiskit gives what was added.
@@ -186,7 +189,8 @@ is for tests and examples only.
   error that names it, and is never made into a number or left out. It is the error the language has for that, if it
   has one: C#'s `ArgumentOutOfRangeException`, Java's
   `IllegalArgumentException`, C++'s `std::invalid_argument` or the
-  `RangeError` of Ruby and Dart for a qubit below 0. R has none, and stops with a plain error.
+  `RangeError` of Ruby and Dart, or Python's `OverflowError`, for a qubit below 0. R has none, and stops with a plain
+  error.
 - **A state is not listed as objects past 20 qubits** in a language that makes an object for each value: a million
   fit in its memory, and many more do not. The probabilities are an array of numbers for a state of any size, and one
   amplitude is asked for by its index.

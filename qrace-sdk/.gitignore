@@ -29,3 +29,6 @@
 /bindings/swift/Sources/*/*.h
 /bindings/swift/lib/
 /bindings/swift/packages/
+/bindings/python/packages/
+/bindings/python/src/alqontrol/_native/
+__pycache__/

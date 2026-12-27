@@ -21,6 +21,7 @@
   - [Java](reference/java.md)
   - [C++](reference/cpp.md)
   - [Swift](reference/swift.md)
+  - [Python](reference/python.md)
   - [Ruby](reference/ruby.md)
   - [Dart](reference/dart.md)
   - [R](reference/r.md)
