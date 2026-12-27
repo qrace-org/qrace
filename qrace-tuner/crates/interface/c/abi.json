@@ -17,7 +17,7 @@
     "csharp": null,
     "dart": "../../errors.dart#makeLibraryError",
     "java": null,
-    "javascript": null,
+    "javascript": "../../dist/errors.js#LibraryError",
     "python": null,
     "r": "library_failure",
     "ruby": "RfqontrolTuner::Error",

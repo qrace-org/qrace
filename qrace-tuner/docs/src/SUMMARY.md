@@ -10,6 +10,7 @@
   - [Python and Go](reference/wrappers.md)
   - [C++](reference/cpp.md)
   - [Dart](reference/dart.md)
+  - [JavaScript and TypeScript](reference/javascript.md)
   - [R](reference/r.md)
   - [Ruby](reference/ruby.md)
   - [Swift](reference/swift.md)

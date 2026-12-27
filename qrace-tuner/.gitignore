@@ -6,6 +6,11 @@
 /bindings/dart/lib/src/native/
 /bindings/dart/packages/
 /bindings/dart/pubspec.lock
+/bindings/javascript/LICENSE
+/bindings/javascript/dist/
+/bindings/javascript/native/
+/bindings/javascript/node_modules/
+/bindings/javascript/packages/
 /bindings/r/native/
 /bindings/r/packages/
 /bindings/ruby/native/

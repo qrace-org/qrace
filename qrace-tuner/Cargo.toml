@@ -1,6 +1,12 @@
 [workspace]
 resolver = "2"
-members = ["crates/interface/*", "crates/tuner", "crates/libs/*", "bindings/python"]
+members = [
+    "crates/interface/*",
+    "crates/tuner",
+    "crates/libs/*",
+    "bindings/python",
+    "bindings/javascript/generated/*/addon",
+]
 
 [workspace.package]
 version = "2026.12.0"
@@ -10,6 +16,8 @@ license = "Apache-2.0"
 [workspace.dependencies]
 rfqontrol-tuner = { path = "crates/tuner" }
 rfqontrol-tuner-fit = { path = "crates/libs/fit" }
+# The C ABI, which the generated addon for JavaScript links.
+rfqontrol-tuner-ffi = { path = "crates/interface/c" }
 # One commit of rfqontrol, until it is published.
 rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "e720042c247d22d9beaaa78acddd004e00bdfd8c" }
 rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "e720042c247d22d9beaaa78acddd004e00bdfd8c" }
@@ -19,6 +27,10 @@ cbindgen = { version = "0.29", default-features = false }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"
 pythonize = "0.30"
+# Node-API, with the BigInt of its version 6: the generated addon for JavaScript.
+napi = { version = "3", features = ["napi6"] }
+napi-build = "2"
+napi-derive = "3"
 levenberg-marquardt = "0.15"
 nalgebra = "0.34"
 npyz = { version = "0.9", features = ["complex"] }
