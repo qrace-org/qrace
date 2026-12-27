@@ -15,7 +15,7 @@
   "error_classes": {
     "cpp": "rfqontrol_tuner/error.hpp#rfqontrol_tuner::detail::LibraryError",
     "csharp": null,
-    "dart": null,
+    "dart": "../../errors.dart#makeLibraryError",
     "java": null,
     "javascript": null,
     "python": null,

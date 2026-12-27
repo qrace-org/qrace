@@ -58,3 +58,4 @@ RfqTunerSession = "rfq_tuner_close"
 [errors]
 cpp = "rfqontrol_tuner/error.hpp#rfqontrol_tuner::detail::LibraryError"
 ruby = "RfqontrolTuner::Error"
+dart = "../../errors.dart#makeLibraryError"

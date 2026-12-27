@@ -24,7 +24,8 @@ measure a part of their grid, and find what the whole grid finds in 21% to 54% f
 
 [`bindings/python`](./bindings/python/README.md) is the Python package, `rfqontrol_tuner`, and
 [`bindings/go`](./bindings/go) the Go module: see [the reference](./docs/src/reference/wrappers.md).
-There is a package too for [C++](./docs/src/reference/cpp.md) and [Ruby](./docs/src/reference/ruby.md).
+There is a package too for [C++](./docs/src/reference/cpp.md), [Dart](./docs/src/reference/dart.md)
+and [Ruby](./docs/src/reference/ruby.md).
 
 ## Documentation
 
