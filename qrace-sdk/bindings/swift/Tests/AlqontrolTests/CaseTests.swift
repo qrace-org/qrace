@@ -15,6 +15,7 @@ import Foundation
 import Testing
 
 /// The cases every wrapper passes: what each gives is what Rust gives.
+@Suite(.longCallLimit)
 struct CaseTests {
     @Test("A case gives what Rust gives", arguments: try Case.readAll())
     func givesWhatRustGives(_ testCase: Case) async throws {

@@ -172,8 +172,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- `bindings/swift`: as many long calls run at once as there are cores, and the rest wait for their turn. Each ran at
-  once: 400 states of 17 qubits took 265 threads and 618 MB.
+- `bindings/swift`: as many long calls run at once as there are cores, and the rest wait for their turn, or until
+  their task is cancelled. Each ran at once: 400 states of 17 qubits took 265 threads and 618 MB.
 - `alqontrol`: it is built with a later rfqontrol, whose generator of wrappers writes an array of structs so that Swift
   takes it, and is told which handles threads may share. The Swift of the one before did not compile.
 - `alqontrol-ffi`: `AlqTheme` and `AlqEntanglement` are plain enums in `alqontrol.h`. Swift found two types under

@@ -16,15 +16,15 @@ import Testing
 @testable import Alqontrol
 
 /// How long calls share the cores.
+@Suite(.longCallLimit)
 struct BackgroundTests {
-    private static let coreCount = ProcessInfo.processInfo.activeProcessorCount
-
     @Test("No more long calls run at once than there are cores")
     func limitsCalls() async throws {
+        let coreCount = ProcessInfo.processInfo.activeProcessorCount
         let running = Counter()
 
         try await withThrowingTaskGroup(of: Void.self) { group in
-            for _ in 0..<(10 * Self.coreCount) {
+            for _ in 0..<(10 * coreCount) {
                 group.addTask {
                     try await Background.run {
                         running.add(1)
@@ -36,49 +36,33 @@ struct BackgroundTests {
             try await group.waitForAll()
         }
 
-        #expect(running.highest <= Self.coreCount)
+        #expect(running.highest <= coreCount)
         #expect(running.current == 0)
     }
 
     @Test("A call that fails gives its turn back")
     func givesTurnBack() async throws {
-        for _ in 0...Self.coreCount {
-            await #expect(throws: AlqontrolError.self) {
-                try await Background.run { _ = try QuantumCircuit(qasm: "¤") }
-            }
+        let turns = Turns(count: 1)
+
+        await #expect(throws: AlqontrolError.self) {
+            try await Background.run(taking: turns) { _ = try QuantumCircuit(qasm: "¤") }
         }
 
-        #expect(try await Background.run { 1 } == 1)
+        #expect(await turns.freeCount == 1)
     }
 
-    @Test("A task that is cancelled while it waits for its turn starts nothing")
+    @Test("A task that is cancelled while it waits for its turn ends before it has one, and starts nothing")
     func startsNothingOnceCancelled() async throws {
-        let gate = DispatchSemaphore(value: 0)
-        let running = Counter()
+        let turns = Turns(count: 1)
         let started = Counter()
+        try await turns.take()
 
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            for _ in 0..<Self.coreCount {
-                group.addTask {
-                    try await Background.run {
-                        running.add(1)
-                        gate.wait()
-                    }
-                }
-            }
-            while running.current < Self.coreCount {
-                try await Task.sleep(for: .milliseconds(1))
-            }
-            let waiting = Task { try await Background.run { started.add(1) } }
-            try await Task.sleep(for: .milliseconds(20))
-            waiting.cancel()
-            for _ in 0..<Self.coreCount {
-                gate.signal()
-            }
-            try await group.waitForAll()
-            await #expect(throws: CancellationError.self) { try await waiting.value }
-        }
+        let task = Task { try await Background.run(taking: turns) { started.add(1) } }
+        try await turns.waitUntilWaiting(1)
+        task.cancel()
 
+        try await turns.waitUntilWaiting(0)
+        await #expect(throws: CancellationError.self) { try await task.value }
         #expect(started.highest == 0)
     }
 }

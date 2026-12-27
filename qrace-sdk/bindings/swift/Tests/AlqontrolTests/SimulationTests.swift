@@ -14,6 +14,7 @@ import Alqontrol
 import Foundation
 import Testing
 
+@Suite(.longCallLimit)
 struct SimulationTests {
     @Test("A Bell pair is measured alike, and a seed gives the same counts again")
     func countsBellPair() async throws {

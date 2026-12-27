@@ -13,6 +13,7 @@
 import Alqontrol
 import Testing
 
+@Suite(.longCallLimit)
 struct TranspileTests {
     @Test("A fitted circuit has the gates of the target only, on qubits it couples")
     func fits() async throws {

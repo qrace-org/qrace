@@ -15,6 +15,7 @@ import Foundation
 import Testing
 
 /// What several tasks do at the same time.
+@Suite(.longCallLimit)
 struct TaskTests {
     @Test("Simulations hold up no other task, though there is one for each core")
     func holdsUpNoTask() async throws {

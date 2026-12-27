@@ -13,6 +13,7 @@
 import Alqontrol
 import Testing
 
+@Suite(.longCallLimit)
 struct AlgorithmTests {
     @Test("The Fourier transform of 0 has every value alike")
     func transforms() async throws {

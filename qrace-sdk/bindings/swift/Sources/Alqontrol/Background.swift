@@ -17,13 +17,16 @@ import Foundation
 /// would hold up every other task.
 enum Background {
     /// As many may run at once as there are cores: more would be no faster, and each takes threads and memory.
-    private static let turns = Turns(count: ProcessInfo.processInfo.activeProcessorCount)
+    static let sharedTurns = Turns(count: ProcessInfo.processInfo.activeProcessorCount)
 
     /// Runs `work` on a thread of its own once it has a turn, and waits for it without holding a thread. A task that
     /// is cancelled before that does not start it.
-    static func run<Value: Sendable>(_ work: @escaping @Sendable () throws -> Value) async throws -> Value {
+    static func run<Value: Sendable>(
+        taking turns: Turns = sharedTurns, _ work: @escaping @Sendable () throws -> Value
+    ) async throws -> Value {
         try Task.checkCancellation()
-        await turns.take()
+        try await turns.take()
+        // It may have been cancelled as it was given its turn, which it has to give back all the same.
         let result = Task.isCancelled ? .failure(CancellationError()) : await runOnThread(work)
         await turns.giveBack()
         return try result.get()
@@ -37,34 +40,6 @@ enum Background {
             DispatchQueue(label: "alqontrol").async {
                 continuation.resume(returning: Result(catching: work))
             }
-        }
-    }
-}
-
-/// Turns that a number of tasks may have at once. The others wait, and have theirs in the order they came.
-private actor Turns {
-    private var freeCount: Int
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    init(count: Int) {
-        freeCount = count
-    }
-
-    /// Takes a turn, or waits for one.
-    func take() async {
-        if freeCount > 0 {
-            freeCount -= 1
-        } else {
-            await withCheckedContinuation { waiting.append($0) }
-        }
-    }
-
-    /// Gives a turn to the task that has waited longest, if there is one.
-    func giveBack() {
-        if waiting.isEmpty {
-            freeCount += 1
-        } else {
-            waiting.removeFirst().resume()
         }
     }
 }
