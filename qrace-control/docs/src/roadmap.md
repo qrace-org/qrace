@@ -75,7 +75,7 @@ compiles a program, runs it on a cluster and starts a twin.
   has either, and the generator refuses them for those languages.
 - The Swift package by its address and version, with the libraries inside it: an XCFramework for macOS, and an
   artifact bundle for Linux. Swift takes a package that states where its libraries are by its folder only.
-- Generate the low layer of R, Dart and Ruby, whose toolchains the image has.
+- Generate the low layer of Dart and Ruby, whose toolchains the image has.
 - Feed the generator the C ABI of alqontrol and of `rfqontrol-tuner`, each from its own repository.
 
 ## Open questions

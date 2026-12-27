@@ -22,7 +22,7 @@ cargo run -p rfqontrol-bindgen -- generate crates/interface/c/abi.json \
     --language csharp --output bindings/csharp/generated/rfqontrol
 ```
 
-The languages are `cpp`, `csharp`, `java`, `javascript` and `swift`.
+The languages are `cpp`, `csharp`, `java`, `javascript`, `r` and `swift`.
 
 ## What it reads
 
@@ -92,6 +92,7 @@ cpp = "abc/error.hpp#abc::Error"
 csharp = "Abc.AbcException"
 java = "abc.AbcException"
 javascript = "../errors.js#AbcError"
+r = "abc_failure"
 swift = "AbcFailure"
 ```
 
@@ -109,9 +110,10 @@ An entry that names nothing is an error, so the file cannot keep saying what no 
 
 ### The error of a wrapper
 
-A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript, `Error` in C++ or `Failure` in Swift,
-unless `errors` names a class of the wrapper: one that says what kind of failure it is in the wrapper's own words. The
-layer then has none of its own. The class is made of five values, in this order:
+A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript, `Error` in C++, `Failure` in Swift or a
+condition of the class `<name>_failure` in R, unless `errors` names a class of the wrapper: one that says what kind of
+failure it is in the wrapper's own words. The layer then has none of its own. The class is made of five values, in
+this order:
 
 | Language | Constructor |
 | --- | --- |
@@ -124,7 +126,8 @@ In C++, `errors` names the header, as `#include <…>` finds it, a `#` and the c
 module, a `#` and the class. `index.js` loads the module with `require`, from where `index.js` is, and does not export
 the class. In Swift, it names a type of the wrapper's module that makes what is thrown, which may be any `Error`, with
 two static functions: `make(status: Status, message: String, line: UInt32, column: UInt32, detail: String?)`, and
-`makeInvalidArgument(_ message: String)` for a value the library is not given.
+`makeInvalidArgument(_ message: String)` for a value the library is not given. In R, it names a function of the wrapper
+that makes the condition a call stops with, of `(status, message, line, column, detail)`.
 
 ## What it refuses
 
@@ -235,7 +238,7 @@ Every language keeps the same rules:
   they were made in, not the order it is given them in, so two calls never each hold what the other waits for. In C++
   a handle is not to be used by two threads at once, as nothing of its standard library is: the program sees to that.
   In Swift the compiler sees to it, as a handle is not `Sendable`; a wrapper may share those that the C ABI says
-  several threads may read.
+  several threads may read. R makes one call at a time.
 - **A failure** is the language's exception, with the message, the status as its kind, and the
   line, column and detail if the ABI has them. They are read on the thread that made the call,
   right after it, since the library keeps them by thread.
@@ -252,8 +255,8 @@ Every language keeps the same rules:
   has one thread for everything: in JavaScript it returns a promise and runs on another thread.
 
 Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in Java, `qasmParse` in
-JavaScript and Swift and `qasm_parse` in C++; `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C#,
-`Status::invalid_input` in C++, `Status.invalidInput` in Swift and `RfqStatus.INVALID_INPUT` in the others. The
+JavaScript and Swift, `qasm_parse` in C++ and `rfq_qasm_parse` in R; `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C#,
+`Status::invalid_input` in C++, `Status.invalidInput` in Swift, `"invalid_input"` in R and `RfqStatus.INVALID_INPUT` in the others. The
 variants of an enum lose the words they all start with. A name that the language keeps for itself, or that the layer
 has for something of its own, has a `_` after it: `abc_new` is `new_` in Java, JavaScript and C++. A parameter in C#
 has C#'s own mark instead, `@operator`.
@@ -404,6 +407,22 @@ do {
 } catch let error as RfqontrolError {
     print("\(error.line):\(error.column): \(error.message)")
 }
+```
+
+### R
+
+For R 4, two files: `<name>_layer.R`, a function for each of the C ABI, under its C name; and `<name>_layer.c`, which
+R's functions call and which links the library. The wrapper's package builds both, and gives R the table of functions
+that the C file ends with, `<name>_functions`. A handle is an external pointer that R frees once nothing holds it, and
+its `_free` function frees early. A struct is a named list, for which there is a function named as the struct; an enum
+is a text, as `"json"`; several results are a named list. A number is a double, and one past 2<sup>53</sup>, which a
+double may not hold, is refused. `NULL` leaves out what may be left out.
+
+```r
+schedule <- rfq_convert_to_schedule(program, NULL)
+tryCatch(rfq_qasm_parse("qubit q;\n\n  \u00a4"), rfqontrol_error = function(error) {
+  cat(error$line, error$column, conditionMessage(error))
+})
 ```
 
 ### What a layer does not do yet

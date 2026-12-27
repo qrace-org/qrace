@@ -26,6 +26,7 @@ mod javascript;
 mod layout;
 mod names;
 mod plan;
+mod r;
 mod swift;
 
 use crate::abi::Abi;
@@ -38,15 +39,17 @@ pub enum Language {
     CSharp,
     Java,
     JavaScript,
+    R,
     Swift,
 }
 
 /// Every language, with the name its folder under `bindings/` has.
-pub const LANGUAGES: [(Language, &str); 5] = [
+pub const LANGUAGES: [(Language, &str); 6] = [
     (Language::Cpp, "cpp"),
     (Language::CSharp, "csharp"),
     (Language::Java, "java"),
     (Language::JavaScript, "javascript"),
+    (Language::R, "r"),
     (Language::Swift, "swift"),
 ];
 
@@ -64,6 +67,7 @@ pub fn generate(abi: &Abi, language: Language) -> Result<Vec<GeneratedFile>> {
         Language::CSharp => csharp::generate(abi),
         Language::Java => java::generate(abi),
         Language::JavaScript => javascript::generate(abi),
+        Language::R => r::generate(abi),
         Language::Swift => swift::generate(abi),
     }
 }

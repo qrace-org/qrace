@@ -17,6 +17,7 @@
     "csharp": "Rfqontrol.RfqontrolException",
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#TwinLibraryError",
+    "r": null,
     "swift": "TwinLibraryFailure"
   },
   "free_text": "rfq_twin_free_string",
