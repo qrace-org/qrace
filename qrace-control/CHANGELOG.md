@@ -205,7 +205,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- The Dart layer imports only what it uses. Dart warned of the rest where no struct has an enum or no function is long.
+- The Dart layer's structs import its enums only where one of them has an enum, and its functions no longer import
+  `dart:async`. Dart warned of both.
 - The Ruby layer refuses a text where the library takes a number that need not be whole. Before, it read `'0.5'` as 0.5.
 - The Swift layer declares an array of structs or enums that a function gives with the type of C. Before, the layer of an
   ABI with such a function, as that of alqontrol is, did not compile.
