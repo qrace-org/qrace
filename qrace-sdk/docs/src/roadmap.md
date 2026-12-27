@@ -40,8 +40,8 @@ prototypes grow into is in [the design](./design.md).
 - A way to ask the loaded library its version, added to the generator and to both C ABIs together: a wrapper
   has the version as a constant, and the C ABI has no function for it.
 - The generator of wrappers, in rfqontrol's repository, and one image with every language's tools.
-- The packages built in CI on all three systems: the jobs are there, and need the toolchain image in a registry,
-  and runners for Linux on arm64 and for macOS.
+- The packages built in CI on all three systems: the jobs are there, and need runners for Linux on arm64 and for
+  macOS.
 - The packages on Linux with musl, as Alpine has, and with a glibc older than 2.35, as RHEL 9 has: only the function
   `hypot` needs 2.35, and nothing else more than 2.34.
 - The memory of a state told to JavaScript's garbage collector, which frees one that nobody closed later than it
