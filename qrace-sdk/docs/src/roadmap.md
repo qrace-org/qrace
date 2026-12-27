@@ -13,8 +13,7 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 2: the whole language
 
-- Arrays of more than one dimension, a slice of an array, an array given to a subroutine, and a member of
-  bits a block declares: `b[0]`.
+- An array given to a subroutine, and a member of the bits a block declares: `b[0]`.
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
   and the steps of a device are, which a circuit does not say.
 - `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, and a

@@ -10,16 +10,18 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Arrays of one dimension: `array[int, 4] name = {1, 2, 3, 4};`
+//! Arrays: `array[int, 2, 2] name = {{1, 2}, {3, 4}};`
 
-use rfqontrol_error::Result;
+use rfqontrol_error::{Error, Result};
 use rfqontrol_qasm::ast::{
     self, AssignmentOperator, ClassicalType, Expression, ExpressionKind, Identifier, IndexElement,
-    IndexItem, IndexedIdentifier,
+    IndexItem,
 };
 
+use crate::arrays::{Array, Part};
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluator::declarations::combine;
+use crate::evaluator::ranges::get_place;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
 use crate::values::{self, Value, ValueType};
@@ -28,7 +30,7 @@ use crate::values::{self, Value, ValueType};
 const MAX_ARRAY_SIZE: usize = 1 << 16;
 
 impl Evaluator<'_> {
-    /// `array[base_type, size] name = {values};`. Without values, each is 0 or false.
+    /// `array[base_type, sizes] name = {values};`. Without values, each is 0 or false.
     pub(super) fn declare_array(
         &mut self,
         name: &Identifier,
@@ -37,21 +39,24 @@ impl Evaluator<'_> {
         initial: Option<&ast::Value>,
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "an array is declared")?;
-        let [size] = dimensions else {
-            return refuse(name.span, "an array of more than one dimension");
-        };
-        let size = self.get_array_size(size)?;
+        let sizes = self.get_array_sizes(dimensions)?;
         let Some(value_type) = self.get_value_type(base_type)? else {
             return refuse(base_type.span, "an array of this type");
         };
         let values = match initial {
-            None => vec![get_empty_value(value_type); size],
-            Some(ast::Value::Expression(listed)) => self.get_listed(listed, value_type, size)?,
+            None => vec![get_empty_value(value_type); sizes.iter().product()],
+            Some(ast::Value::Expression(listed)) => {
+                self.get_values_of_sizes(listed, value_type, &sizes)?
+            }
             Some(ast::Value::Measurement(_)) => {
                 return refuse(name.span, "a measurement given to what is no bit");
             }
         };
-        self.declare(name, Binding::Array { value_type, values })
+        let binding = Binding::Array {
+            value_type,
+            array: Array { sizes, values },
+        };
+        self.declare(name, binding)
     }
 
     /// Whether a name is that of an array.
@@ -59,28 +64,133 @@ impl Evaluator<'_> {
         matches!(self.scopes.get(name), Some(Binding::Array { .. }))
     }
 
-    /// The values of an array, by its name: what a `for` loop over it runs through.
-    pub(super) fn get_array_values(&self, array: &Expression) -> Result<Vec<Value>> {
-        if let ExpressionKind::Identifier { name } = &array.kind
-            && let Some(Binding::Array { values, .. }) = self.scopes.get(name)
-        {
-            return Ok(values.clone());
+    /// The values that a `for` loop over an array, or over a part of one, runs through.
+    pub(super) fn get_loop_array(&mut self, array: &Expression) -> Result<Vec<Value>> {
+        let Some(array_values) = self.find_array(array)? else {
+            let message = "a loop is over a range, a set or an array";
+            return Err(get_invalid(array.span, message));
+        };
+        if array_values.sizes.len() != 1 {
+            let message = "a loop is over an array of one dimension";
+            return Err(get_invalid(array.span, message));
         }
-        Err(get_invalid(
-            array.span,
-            "a loop is over a range, a set or an array",
-        ))
+        Ok(array_values.values)
     }
 
-    /// `name[index]`
+    /// `name[index]`: the one value that indices name.
     pub(super) fn get_array_member(
         &mut self,
         name: &Identifier,
-        index: &IndexElement,
+        indices: &[&IndexElement],
     ) -> Result<Value> {
-        let place = self.get_array_place(name, index)?;
+        let part = self.select_part(name, indices)?;
+        if !part.sizes.is_empty() {
+            let message = format!("this is a part of the array '{}', and no value", name.name);
+            return Err(get_invalid(name.span, message));
+        }
+        let (_, array) = self.get_array(name)?;
+        Ok(array.values[part.list_places()[0]])
+    }
+
+    /// `name[index] = value;`, or `name[index] += value;` and the like. An array, or a part of
+    /// one, is given an array of its sizes.
+    pub(super) fn assign_to_array(
+        &mut self,
+        name: &Identifier,
+        indices: &[&IndexElement],
+        op: AssignmentOperator,
+        value: &Expression,
+    ) -> Result<()> {
+        let part = self.select_part(name, indices)?;
+        let places = part.list_places();
+        let new = if part.sizes.is_empty() {
+            vec![self.get_new_member(name, places[0], op, value)?]
+        } else if op == AssignmentOperator::Assign {
+            let (value_type, _) = self.get_array(name)?;
+            self.get_values_of_sizes(value, value_type, &part.sizes)?
+        } else {
+            let message = "an array is changed one value at a time";
+            return Err(get_invalid(value.span, message));
+        };
+        self.set_array_values(name, &places, &new);
+        Ok(())
+    }
+
+    /// `sizeof(name, dimension)`: how many values an array has along one of its dimensions, the
+    /// first if none is named.
+    pub(super) fn get_size_of(
+        &mut self,
+        target: &Expression,
+        dimension: Option<&Expression>,
+    ) -> Result<Value> {
+        let Some(array) = self.find_array(target)? else {
+            return Err(get_invalid(target.span, "sizeof is of an array"));
+        };
+        let number = match dimension {
+            Some(dimension) => self.get_integer(dimension)?,
+            None => 0,
+        };
+        let size = usize::try_from(number)
+            .ok()
+            .and_then(|n| array.sizes.get(n));
+        match size {
+            Some(size) => Ok(Value::Integer(*size as i64)),
+            None => {
+                let count = array.sizes.len();
+                let message = format!("this has {count} dimensions, and none at {number}");
+                Err(get_invalid(target.span, message))
+            }
+        }
+    }
+
+    /// The part of an array that indices pick. Each index in brackets of its own, or after a
+    /// comma, is of the next dimension: `a[0][1]` is `a[0, 1]`.
+    pub(super) fn select_part(
+        &mut self,
+        name: &Identifier,
+        indices: &[&IndexElement],
+    ) -> Result<Part> {
+        let (_, array) = self.get_array(name)?;
+        let mut part = Part::new(&array.sizes);
+        for index in indices {
+            let IndexElement::Items(items) = index else {
+                return refuse(name.span, "a set of the members of an array");
+            };
+            // The dimension of the next item: one that is picked from is gone, and one that is
+            // kept is passed over.
+            let mut dimension = 0;
+            for item in items {
+                let Some(size) = part.sizes.get(dimension).copied() else {
+                    let message = format!("'{}' has fewer dimensions than indices", name.name);
+                    return Err(get_invalid(name.span, message));
+                };
+                match item {
+                    IndexItem::Expression(position) => {
+                        let position = self.get_integer(position)?;
+                        part.pick(dimension, get_place(name, position, size)?);
+                    }
+                    IndexItem::RangeDefinition(range) => {
+                        let range = self.get_index_range(name, range, size)?;
+                        if range.count == 0 {
+                            let message = format!("a range names no member of '{}'", name.name);
+                            return Err(get_invalid(name.span, message));
+                        }
+                        let (first, count) = (range.get(0) as usize, range.count as usize);
+                        part.keep(dimension, first, range.step, count);
+                        dimension += 1;
+                    }
+                }
+            }
+        }
+        Ok(part)
+    }
+
+    /// The type of the values of an array, and the array.
+    pub(super) fn get_array(&self, name: &Identifier) -> Result<(ValueType, &Array)> {
         match self.scopes.get(&name.name) {
-            Some(Binding::Array { values, .. }) => Ok(values[place]),
+            Some(Binding::Array {
+                value_type, array, ..
+            }) => Ok((*value_type, array)),
             _ => Err(get_invalid(
                 name.span,
                 format!("'{}' is no array", name.name),
@@ -88,103 +198,151 @@ impl Evaluator<'_> {
         }
     }
 
-    /// `name[index] = value;`, or `name[index] += value;` and the like.
-    pub(super) fn assign_array_member(
-        &mut self,
-        target: &IndexedIdentifier,
-        op: AssignmentOperator,
-        value: &Expression,
-    ) -> Result<()> {
-        let name = &target.name;
-        let [index] = target.indices.as_slice() else {
-            return refuse(name.span, "an index after an index");
-        };
-        let place = self.get_array_place(name, index)?;
-        let given = self.get_value(value)?;
+    /// Gives values of an array new ones, each at its place.
+    pub(super) fn set_array_values(&mut self, name: &Identifier, places: &[usize], new: &[Value]) {
         // `get_mut` gives the array itself, to change, where `get` gives it to read.
-        let Some(Binding::Array { value_type, values }) = self.scopes.get_mut(&name.name) else {
-            return Ok(());
-        };
-        let new = combine(name, Some(values[place]), op, given, *value_type)?;
-        values[place] =
-            values::fit(new, *value_type).map_err(|fault| get_invalid(value.span, fault))?;
-        Ok(())
-    }
-
-    /// `sizeof(name)`: how many values an array has.
-    pub(super) fn get_size_of(&self, target: &Expression) -> Result<Value> {
-        if let ExpressionKind::Identifier { name } = &target.kind
-            && let Some(Binding::Array { values, .. }) = self.scopes.get(name)
-        {
-            return Ok(Value::Integer(values.len() as i64));
-        }
-        Err(get_invalid(
-            target.span,
-            "sizeof is of an array, by its name",
-        ))
-    }
-
-    fn get_array_size(&mut self, size: &Expression) -> Result<usize> {
-        let number = self.get_integer(size)?;
-        match usize::try_from(number) {
-            Ok(count) if (1..=MAX_ARRAY_SIZE).contains(&count) => Ok(count),
-            _ => {
-                let message =
-                    format!("an array has 1 to {MAX_ARRAY_SIZE} values, and not {number}");
-                Err(get_unsupported(size.span, message))
+        if let Some(Binding::Array { array, .. }) = self.scopes.get_mut(&name.name) {
+            for (place, value) in places.iter().zip(new) {
+                array.values[*place] = *value;
             }
         }
     }
 
-    /// The values of `{1, 2, 3}`, as values of the type of the array they start.
-    fn get_listed(
-        &mut self,
-        listed: &Expression,
-        value_type: ValueType,
-        size: usize,
-    ) -> Result<Vec<Value>> {
-        let ExpressionKind::ArrayLiteral { values: listed } = &listed.kind else {
-            let message = "an array starts with its values in braces: {1, 2, 3}";
-            return Err(get_invalid(listed.span, message));
+    /// A copy of the array, or of the part of one, that an expression names. None if it names
+    /// none.
+    fn find_array(&mut self, expression: &Expression) -> Result<Option<Array>> {
+        let Some((name, indices)) = get_name_and_indices(expression) else {
+            return Ok(None);
         };
-        if listed.len() != size {
-            let message = format!("an array of {size} values is given {}", listed.len());
-            return Err(get_invalid(listed[0].span, message));
+        if !self.is_array_name(&name.name) {
+            return Ok(None);
         }
-        let mut values = Vec::with_capacity(size);
-        for member in listed {
-            let value = self.get_value(member)?;
-            let fitted =
-                values::fit(value, value_type).map_err(|fault| get_invalid(member.span, fault))?;
-            values.push(fitted);
+        let part = self.select_part(&name, &indices)?;
+        let (_, array) = self.get_array(&name)?;
+        Ok(Some(array.get_part(&part)))
+    }
+
+    /// The value at a place of an array after an assignment to it.
+    fn get_new_member(
+        &mut self,
+        name: &Identifier,
+        place: usize,
+        op: AssignmentOperator,
+        value: &Expression,
+    ) -> Result<Value> {
+        let given = self.get_value(value)?;
+        let (value_type, array) = self.get_array(name)?;
+        let new = combine(name, Some(array.values[place]), op, given, value_type)?;
+        values::fit(new, value_type).map_err(|fault| get_invalid(value.span, fault))
+    }
+
+    /// The sizes of an array as they are declared. All of its values are no more than an array
+    /// may have.
+    fn get_array_sizes(&mut self, dimensions: &[Expression]) -> Result<Vec<usize>> {
+        let mut sizes = Vec::with_capacity(dimensions.len());
+        let mut value_count: usize = 1;
+        for dimension in dimensions {
+            let number = self.get_integer(dimension)?;
+            let size = usize::try_from(number).unwrap_or(0);
+            value_count = value_count.saturating_mul(size);
+            if !(1..=MAX_ARRAY_SIZE).contains(&value_count) {
+                let message =
+                    format!("an array has 1 to {MAX_ARRAY_SIZE} values, and one of this size not");
+                return Err(get_unsupported(dimension.span, message));
+            }
+            sizes.push(size);
+        }
+        Ok(sizes)
+    }
+
+    /// The values an expression gives an array of some sizes and a type of value: `{1, 2, 3}`,
+    /// `{{1, 2}, {3, 4}}`, or another array.
+    fn get_values_of_sizes(
+        &mut self,
+        expression: &Expression,
+        value_type: ValueType,
+        sizes: &[usize],
+    ) -> Result<Vec<Value>> {
+        if let ExpressionKind::ArrayLiteral { values: listed } = &expression.kind {
+            return self.get_listed(expression, listed, value_type, sizes);
+        }
+        let Some(array) = self.find_array(expression)? else {
+            let message = "an array is given values in braces, as {1, 2, 3}, or another array";
+            return Err(get_invalid(expression.span, message));
+        };
+        if array.sizes != sizes {
+            return Err(get_size_error(expression, sizes, &array.sizes));
+        }
+        let mut values = Vec::with_capacity(array.values.len());
+        for value in array.values {
+            let fitted = values::fit(value, value_type);
+            values.push(fitted.map_err(|fault| get_invalid(expression.span, fault))?);
         }
         Ok(values)
     }
 
-    /// The place in an array that an index names. One below zero counts from the end.
-    fn get_array_place(&mut self, name: &Identifier, index: &IndexElement) -> Result<usize> {
-        let IndexElement::Items(items) = index else {
-            return refuse(name.span, "several members of an array at once");
-        };
-        let [IndexItem::Expression(position)] = items.as_slice() else {
-            return refuse(name.span, "several members of an array at once");
-        };
-        let position = self.get_integer(position)?;
-        let size = match self.scopes.get(&name.name) {
-            Some(Binding::Array { values, .. }) => values.len() as i64,
-            _ => 0,
-        };
-        let from_start = if position < 0 {
-            position + size
-        } else {
-            position
-        };
-        if !(0..size).contains(&from_start) {
-            let message = format!("'{}' has {size} values, and none at {position}", name.name);
-            return Err(get_invalid(name.span, message));
+    /// The values of `{1, 2, 3}`, or of a list of arrays, one for each place of the first
+    /// dimension.
+    fn get_listed(
+        &mut self,
+        list: &Expression,
+        listed: &[Expression],
+        value_type: ValueType,
+        sizes: &[usize],
+    ) -> Result<Vec<Value>> {
+        let (size, sizes_of_member) = (sizes[0], &sizes[1..]);
+        if listed.len() != size {
+            return Err(get_size_error(list, &[size], &[listed.len()]));
         }
-        Ok(from_start as usize)
+        let mut values = Vec::new();
+        for member in listed {
+            if sizes_of_member.is_empty() {
+                let value = self.get_value(member)?;
+                let fitted = values::fit(value, value_type);
+                values.push(fitted.map_err(|fault| get_invalid(member.span, fault))?);
+            } else {
+                values.extend(self.get_values_of_sizes(member, value_type, sizes_of_member)?);
+            }
+        }
+        Ok(values)
     }
+}
+
+/// The name an expression starts with, and every index after it: `a[0][1:2]`. None for an
+/// expression of another kind.
+pub(super) fn get_name_and_indices(
+    expression: &Expression,
+) -> Option<(Identifier, Vec<&IndexElement>)> {
+    match &expression.kind {
+        ExpressionKind::Identifier { name } => {
+            let name = Identifier {
+                span: expression.span,
+                name: name.clone(),
+            };
+            Some((name, Vec::new()))
+        }
+        ExpressionKind::IndexExpression { collection, index } => {
+            let (name, mut indices) = get_name_and_indices(collection)?;
+            indices.push(index);
+            Some((name, indices))
+        }
+        _ => None,
+    }
+}
+
+fn get_size_error(given: &Expression, wanted: &[usize], sizes: &[usize]) -> Error {
+    let message = format!(
+        "an array of {} values is given {}",
+        describe_sizes(wanted),
+        describe_sizes(sizes)
+    );
+    get_invalid(given.span, message)
+}
+
+/// The sizes of an array as `2 x 3`.
+pub(super) fn describe_sizes(sizes: &[usize]) -> String {
+    let sizes: Vec<String> = sizes.iter().map(usize::to_string).collect();
+    sizes.join(" x ")
 }
 
 /// What a value of an array is before the program gives it one.

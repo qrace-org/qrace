@@ -30,6 +30,7 @@
 //! # Ok::<(), rfqontrol_error::Error>(())
 //! ```
 
+mod arrays;
 mod device;
 mod errors;
 mod evaluation;

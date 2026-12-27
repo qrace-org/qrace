@@ -23,7 +23,7 @@ use crate::evaluator::Evaluator;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Range {
     start: i64,
-    step: i64,
+    pub(super) step: i64,
     pub(super) count: u64,
 }
 

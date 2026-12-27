@@ -17,11 +17,12 @@ use std::rc::Rc;
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     self, AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
-    IOKeyword, Identifier, Measurement, Operand, Span, Statement,
+    IOKeyword, Identifier, IndexElement, Measurement, Operand, Span, Statement,
 };
 
 use crate::errors::{NOWHERE, get_invalid, get_unsupported};
 use crate::evaluation::{Register, get_size};
+use crate::evaluator::quantum::split_operand;
 use crate::evaluator::{Definition, Evaluator, MAX_REGISTER_MEMBERS, STANDARD_LIBRARY, refuse};
 use crate::scopes::{Binding, Members};
 use crate::standard_gates::get_standard_gate;
@@ -130,13 +131,6 @@ impl Evaluator<'_> {
         initial: &ast::Value,
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a constant is declared")?;
-        if let ClassicalTypeKind::ArrayType {
-            base_type,
-            dimensions,
-        } = &classical_type.kind
-        {
-            return self.declare_array(name, base_type, dimensions, Some(initial));
-        }
         let value_type = self.get_declared_type(classical_type)?;
         let value = self.get_initial_value(initial, value_type)?;
         self.declare(name, Binding::Constant(value))
@@ -152,15 +146,14 @@ impl Evaluator<'_> {
         if self.is_clbits_target(target) {
             return self.assign_clbits(target, op, value);
         }
-        let name = match target {
-            Operand::Identifier(name) => name,
-            Operand::IndexedIdentifier(indexed) if self.is_array_name(&indexed.name.name) => {
-                return self.assign_array_member(indexed, op, value);
-            }
-            Operand::IndexedIdentifier(_) => {
-                return refuse(value.span, "an assignment to a member of a variable");
-            }
-        };
+        let (name, indices) = split_operand(target);
+        if self.is_array_name(&name.name) {
+            let indices: Vec<&IndexElement> = indices.iter().collect();
+            return self.assign_to_array(name, &indices, op, value);
+        }
+        if !indices.is_empty() {
+            return refuse(value.span, "an assignment to a member of a variable");
+        }
         let given = self.get_value(value)?;
         let (value_type, old) = self.get_variable(name)?;
         let new = combine(name, old, op, given, value_type)?;
@@ -320,12 +313,7 @@ impl Evaluator<'_> {
                 format!("'{}' is a constant, and keeps its value", name.name)
             }
             Some(Binding::Qubits(_)) => format!("'{}' is a qubit, and has no value", name.name),
-            Some(Binding::Array { .. }) => {
-                format!(
-                    "'{}' is an array, and is given a value by its members",
-                    name.name
-                )
-            }
+            Some(Binding::Array { .. }) => format!("'{}' is an array", name.name),
             None => format!("there is no variable named '{}'", name.name),
         };
         Err(get_invalid(name.span, message))

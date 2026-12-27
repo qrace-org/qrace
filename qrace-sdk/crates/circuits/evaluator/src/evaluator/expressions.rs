@@ -14,10 +14,11 @@
 
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
-    ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, IndexElement, Span,
+    ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, Span,
 };
 
 use crate::errors::{get_invalid, get_unsupported};
+use crate::evaluator::arrays::get_name_and_indices;
 use crate::evaluator::timing::get_duration_literal;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
@@ -56,13 +57,10 @@ impl Evaluator<'_> {
                 classical_type,
                 argument,
             } => return self.cast(classical_type, argument),
-            ExpressionKind::IndexExpression { collection, index } => {
-                return self.get_member_value(collection, index);
+            ExpressionKind::IndexExpression { .. } => return self.get_member_value(expression),
+            ExpressionKind::SizeOf { target, index } => {
+                return self.get_size_of(target, index.as_deref());
             }
-            ExpressionKind::SizeOf {
-                target,
-                index: None,
-            } => return self.get_size_of(target),
             _ => return refuse(span, "an expression of this kind"),
         };
         computed.map_err(|fault| get_invalid(span, fault))
@@ -193,23 +191,22 @@ impl Evaluator<'_> {
         values::cast(value, value_type).map_err(|fault| get_invalid(argument.span, fault))
     }
 
-    /// `c[0]` or `c[0:1]`: some of the bits of a register, as a number.
-    fn get_member_value(&mut self, collection: &Expression, index: &IndexElement) -> Result<Value> {
-        let ExpressionKind::Identifier { name } = &collection.kind else {
-            return refuse(collection.span, "a member of a variable");
+    /// `a[0][1]`: a value of an array. `c[0]` or `c[0:1]`: some of the bits of a register, as a
+    /// number.
+    fn get_member_value(&mut self, expression: &Expression) -> Result<Value> {
+        let Some((name, indices)) = get_name_and_indices(expression) else {
+            return refuse(expression.span, "a member of a value without a name");
         };
-        let register = Identifier {
-            span: collection.span,
-            name: name.clone(),
-        };
-        if self.is_array_name(name) {
-            return self.get_array_member(&register, index);
+        if self.is_array_name(&name.name) {
+            return self.get_array_member(&name, &indices);
         }
-        if !matches!(self.scopes.get(name), Some(Binding::Clbits(_))) {
-            return refuse(collection.span, "a member of a variable");
+        match (self.scopes.get(&name.name), indices.as_slice()) {
+            (Some(Binding::Clbits(_)), [index]) => {
+                let clbits = self.select_clbit_members(&name, index)?;
+                self.read_clbits(name.span, &clbits)
+            }
+            _ => refuse(name.span, "a member of a variable"),
         }
-        let clbits = self.select_clbit_members(&register, index)?;
-        self.read_clbits(collection.span, &clbits)
     }
 }
 

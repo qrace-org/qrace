@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: arrays of several dimensions are evaluated, and so is a part of an array, such as a row or `a[0:2]`,
+  read, looped over or given values. Both were refused.
 - `alqontrol`: durations are compared, divided by one another, kept in arrays, looped over, and given to and returned
   from subroutines. A program that did was refused.
 - `bindings/python`: a package for Python 3.10 or later, which builds, draws, simulates and fits circuits with Qiskit's

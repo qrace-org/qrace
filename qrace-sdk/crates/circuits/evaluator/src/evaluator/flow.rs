@@ -261,7 +261,7 @@ impl Evaluator<'_> {
                 Ok(LoopValues::Listed(members))
             }
             SetDeclaration::Expression(array) => {
-                Ok(LoopValues::Listed(self.get_array_values(array)?))
+                Ok(LoopValues::Listed(self.get_loop_array(array)?))
             }
         }
     }

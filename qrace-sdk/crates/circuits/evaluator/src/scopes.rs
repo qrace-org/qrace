@@ -14,6 +14,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::arrays::Array;
 use crate::values::{Value, ValueType};
 
 /// What the name of a hardware qubit starts with: `$0`.
@@ -31,10 +32,10 @@ pub(crate) enum Binding {
     },
     Qubits(Members),
     Clbits(Members),
-    /// An array of one dimension, and the type of each of its values.
+    /// An array, and the type of each of its values.
     Array {
         value_type: ValueType,
-        values: Vec<Value>,
+        array: Array,
     },
 }
 

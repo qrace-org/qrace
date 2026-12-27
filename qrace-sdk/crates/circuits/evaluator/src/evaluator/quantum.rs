@@ -729,7 +729,7 @@ pub(super) fn get_operand(expression: &Expression) -> Option<Operand> {
     }
 }
 
-fn split_operand(operand: &Operand) -> (&Identifier, &[IndexElement]) {
+pub(super) fn split_operand(operand: &Operand) -> (&Identifier, &[IndexElement]) {
     match operand {
         Operand::Identifier(name) => (name, &[]),
         Operand::IndexedIdentifier(indexed) => (&indexed.name, &indexed.indices),

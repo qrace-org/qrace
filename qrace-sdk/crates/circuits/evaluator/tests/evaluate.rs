@@ -308,8 +308,44 @@ fn what_a_program_may_not_say_is_invalid() {
             "a float is not given to an int without a cast",
         ),
         (
+            "array[int, 2, 2] a = {{1, 2}, {3}};",
+            "an array of 2 values is given 1",
+        ),
+        (
+            "array[int, 2, 2] a; array[int, 4] b; a = b;",
+            "an array of 2 x 2 values is given 4",
+        ),
+        (
+            "array[int, 2, 2] a; int b = a[0];",
+            "this is a part of the array 'a', and no value",
+        ),
+        (
+            "array[int, 2] a; a[0, 1] = 1;",
+            "'a' has fewer dimensions than indices",
+        ),
+        (
+            "array[int, 2] a; a[1:0] = a;",
+            "a range names no member of 'a'",
+        ),
+        (
+            "array[int, 2] a; a = 1;",
+            "an array is given values in braces, as {1, 2, 3}, or another array",
+        ),
+        (
+            "array[int, 2] a; a += a;",
+            "an array is changed one value at a time",
+        ),
+        (
+            "array[int, 2] a; int b = sizeof(a, 1);",
+            "this has 1 dimensions, and none at 1",
+        ),
+        (
+            "array[int, 2, 2] a; for int b in a { }",
+            "a loop is over an array of one dimension",
+        ),
+        (
             "array[int, 2] a; a[2] = 1;",
-            "'a' has 2 values, and none at 2",
+            "'a' has 2 members, and none at 2",
         ),
         (
             "qubit q; array[int, 2] a; rx(a) q;",
@@ -526,12 +562,8 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
         ),
         ("stretch s;", "a variable of this type is not evaluated yet"),
         (
-            "array[int, 2, 2] grid;",
-            "an array of more than one dimension is not evaluated yet",
-        ),
-        (
-            "array[int, 3] a; a[0:1] = 1;",
-            "several members of an array at once is not evaluated yet",
+            "array[int, 2] a; int b = a[{0, 1}];",
+            "a set of the members of an array is not evaluated yet",
         ),
         (
             "int n = popcount(5);",
@@ -547,7 +579,7 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
         ),
         (
             "array[int, 70000] a;",
-            "an array has 1 to 65536 values, and not 70000",
+            "an array has 1 to 65536 values, and one of this size not",
         ),
         (
             "include \"other.inc\";",
@@ -866,6 +898,35 @@ fn an_array_keeps_a_value_at_each_index() {
     ";
 
     let expected = ["rx(0.5) 0", "rx(4) 0", "rx(3.5) 0", "rz(1) 1", "ry(3) 1"];
+    assert_eq!(run(program), expected);
+}
+
+#[test]
+fn an_array_of_two_dimensions_is_used_whole_or_in_part() {
+    let program = "
+        qubit q;
+        array[int, 2, 3] grid = {{1, 2, 3}, {4, 5, 6}};
+        rx(grid[1, 0] + grid[-1][-1]) q;
+        for int cell in grid[0:1, 1] { ry(cell) q; }
+        array[float, 3] backwards = grid[0][2:-1:0];
+        rz(backwards[0]) q;
+        array[int, 3] row = {7, 8, 9};
+        grid[1] = row;
+        grid[0, 0:2:2] = grid[1, 1:2];
+        for int cell in grid[0] { u1(cell) q; }
+        rx(sizeof(grid) + 10 * sizeof(grid, 1) + 100 * sizeof(grid[0])) q;
+    ";
+
+    let expected = [
+        "rx(10) 0",
+        "ry(2) 0",
+        "ry(5) 0",
+        "rz(3) 0",
+        "u1(8) 0",
+        "u1(2) 0",
+        "u1(9) 0",
+        "rx(332) 0",
+    ];
     assert_eq!(run(program), expected);
 }
 
