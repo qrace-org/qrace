@@ -54,7 +54,7 @@ fi
 echo "ok"
 
 echo "The examples of the docs:"
-for page in bindings/r/README.md docs/src/getting-started.md docs/src/reference/r.md; do
+for page in bindings/r/README.md docs/src/getting-started.md docs/src/tutorial.md docs/src/reference/r.md; do
     awk -v folder="$work_dir" '
         /^```r$/ { file = folder "/example" ++count ".R"; next }
         /^```$/ { file = "" }

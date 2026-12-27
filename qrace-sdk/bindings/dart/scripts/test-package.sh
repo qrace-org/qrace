@@ -55,7 +55,8 @@ echo "ok"
 tar -xzf "$archive" -C "$work_dir"
 
 echo "The examples of the docs:"
-for page in "$dart_dir/README.md" "$dart_dir/../../docs/src/reference/dart.md"; do
+docs_dir="$dart_dir/../../docs/src"
+for page in "$dart_dir/README.md" "$docs_dir/getting-started.md" "$docs_dir/tutorial.md" "$docs_dir/reference/dart.md"; do
     rm -f bin/example*.dart
     awk '
         /^```dart$/ { file = "bin/example" ++count ".dart"; next }

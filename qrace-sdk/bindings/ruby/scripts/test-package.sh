@@ -33,7 +33,7 @@ diff "$ruby_dir/examples/bell.txt" output.txt
 echo "ok"
 
 echo "The examples of the docs:"
-for page in "$ruby_dir/README.md" "$docs_dir/getting-started.md" "$docs_dir/reference/ruby.md"; do
+for page in "$ruby_dir/README.md" "$docs_dir/getting-started.md" "$docs_dir/tutorial.md" "$docs_dir/reference/ruby.md"; do
     rm -f example*.rb
     awk '
         /^```ruby$/ { file = "example" ++count ".rb"; next }

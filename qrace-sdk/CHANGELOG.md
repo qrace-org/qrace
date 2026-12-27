@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Documentation: a [tutorial](./docs/src/tutorial.md) that needs no physics, with each program in the language a reader
+  picks. There was nothing for one who does not know what a qubit is.
 - `bindings/cpp`: CMake finds the package, with `find_package(alqontrol)` and the target `alqontrol::alqontrol`. Only
   pkg-config did.
 - `alqontrol`: `popcount`, `rotl` and `rotr` are evaluated. They were refused.

@@ -6,9 +6,14 @@ src = "src"
 [build]
 build-dir = "book"
 
+[output.html]
+additional-js = ["site/languages.js"]
+additional-css = ["site/languages.css"]
+
 # README and CONTRIBUTING are included from the root, where they link into docs/src.
 [output.html.redirect]
 "/docs/src/getting-started.html" = "../../getting-started.html"
+"/docs/src/tutorial.html" = "../../tutorial.html"
 "/docs/src/running-on-hardware.html" = "../../running-on-hardware.html"
 "/docs/src/design.html" = "../../design.html"
 "/docs/src/roadmap.html" = "../../roadmap.html"

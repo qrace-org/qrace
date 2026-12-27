@@ -1,0 +1,47 @@
+/*
+ * This code is part of alqontrol.
+ *
+ * (C) Copyright Chalmers Next Labs 2026
+ *
+ * This code is licensed under the Apache License, Version 2.0. You may
+ * obtain a copy of this license in the LICENSE file in the root directory
+ * of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+ *
+ * Any modifications or derivative works of this code must retain this
+ * copyright notice, and modified files need to carry a notice indicating
+ * that they have been altered from the originals.
+ */
+
+.language-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em;
+  margin-top: 1em;
+}
+
+.language-picker button {
+  padding: 0.25em 0.75em;
+  border: 1px solid var(--theme-popup-border);
+  border-radius: 4px;
+  background: var(--theme-popup-bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.language-picker button[aria-pressed="true"] {
+  border-color: var(--links);
+  color: var(--links);
+}
+
+/* A printed page has every language, as the picker does not work on paper. */
+@media print {
+  .language-picker {
+    display: none;
+  }
+
+  main pre[hidden] {
+    display: block;
+  }
+}

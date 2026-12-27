@@ -87,7 +87,7 @@ else
 fi
 
 echo "The examples of the docs:"
-for page in bindings/cpp/README.md docs/src/getting-started.md docs/src/reference/cpp.md; do
+for page in bindings/cpp/README.md docs/src/getting-started.md docs/src/tutorial.md docs/src/reference/cpp.md; do
     awk -v folder="$work_dir" '
         /^```cpp$/ { file = folder "/example" ++count ".cpp"; next }
         /^```$/ { file = "" }

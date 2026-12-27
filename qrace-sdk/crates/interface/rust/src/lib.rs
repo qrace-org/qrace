@@ -48,6 +48,15 @@ pub use alqontrol_simulator::{
 pub use alqontrol_transpiler::{FittedCircuit, MAX_TARGET_QUBITS, Target, TranspileOptions};
 pub use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
+/// The programs in Rust of these pages, which run as tests do.
+#[cfg(doctest)]
+mod pages {
+    #[doc = include_str!("../../../../docs/src/getting-started.md")]
+    struct GettingStarted;
+    #[doc = include_str!("../../../../docs/src/tutorial.md")]
+    struct Tutorial;
+}
+
 /// What a program comes to: its gates and measurements, on numbered qubits and bits.
 pub mod evaluator {
     pub use alqontrol_evaluator::*;

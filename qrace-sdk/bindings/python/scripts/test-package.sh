@@ -33,7 +33,7 @@ diff "$python_dir/examples/bell.txt" output.txt
 echo "ok"
 
 echo "The examples of the docs:"
-for page in "$python_dir/README.md" "$docs_dir/getting-started.md" "$docs_dir/reference/python.md"; do
+for page in "$python_dir/README.md" "$docs_dir/getting-started.md" "$docs_dir/tutorial.md" "$docs_dir/reference/python.md"; do
     rm -f example*.py
     awk '
         /^```python$/ { file = "example" ++count ".py"; next }

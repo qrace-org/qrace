@@ -42,7 +42,7 @@ diff "$go_dir/examples/bell/bell.txt" "$work_dir/output.txt"
 echo "ok"
 
 echo "The examples of the docs:"
-for page in bindings/go/README.md docs/src/getting-started.md docs/src/reference/go.md; do
+for page in bindings/go/README.md docs/src/getting-started.md docs/src/tutorial.md docs/src/reference/go.md; do
     awk -v folder="$work_dir" '
         /^```go$/ { file = folder "/example" ++count ".go"; next }
         /^```$/ { file = "" }

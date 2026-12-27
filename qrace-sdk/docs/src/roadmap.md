@@ -47,8 +47,7 @@ prototypes grow into is in [the design](./design.md).
 - Package names, registries and signed releases.
 - The generated layer of the C# package made internal, so that nobody builds on `Alqontrol.Generated`, whose docs name
   rfqontrol. rfqontrol's generator needs an option for it.
-- A documentation site with every example in every language.
-- A tutorial that needs no quantum computing to follow.
+- A place for the documentation site, which the checks build and nothing publishes.
 
 ## Prototype 7: more languages
 

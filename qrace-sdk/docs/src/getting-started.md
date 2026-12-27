@@ -299,6 +299,7 @@ func main() {
 
 ## Next
 
+- [Tutorial](tutorial.md): what qubits are good for, in five small programs. It needs no physics.
 - [Circuits](reference/circuit.md): every gate and method.
 - [Simulating](reference/simulator.md): shots, seeds, counts and memory.
 - [Drawing](reference/drawing.md): what each mark of a drawing means.

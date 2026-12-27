@@ -18,6 +18,7 @@ import { test } from 'node:test';
 /** The pages with examples in JavaScript, from the top of the repository. */
 const PAGES = [
   'docs/src/getting-started.md',
+  'docs/src/tutorial.md',
   'docs/src/reference/javascript.md',
   'bindings/javascript/README.md',
 ];

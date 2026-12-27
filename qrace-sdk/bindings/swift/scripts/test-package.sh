@@ -38,7 +38,7 @@ diff "$swift_dir/examples/bell.txt" output.txt
 echo "ok"
 
 echo "The examples of the docs:"
-for page in bindings/swift/README.md docs/src/getting-started.md docs/src/reference/swift.md; do
+for page in bindings/swift/README.md docs/src/getting-started.md docs/src/tutorial.md docs/src/reference/swift.md; do
     awk -v folder="$work_dir" '
         /^```swift$/ { file = folder "/example" ++count ".swift"; next }
         /^```$/ { file = "" }

@@ -24,6 +24,7 @@ public class ExamplesTests
     private static readonly string[] Pages =
     [
         "docs/src/getting-started.md",
+        "docs/src/tutorial.md",
         "docs/src/reference/csharp.md",
         "bindings/csharp/README.md",
     ];

@@ -43,6 +43,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ExamplesTests {
     private static final List<String> PAGES = List.of(
         "docs/src/getting-started.md",
+        "docs/src/tutorial.md",
         "docs/src/reference/java.md",
         "bindings/java/README.md");
     private static final Pattern EXAMPLE =
