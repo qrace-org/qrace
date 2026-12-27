@@ -82,8 +82,8 @@ module RfqontrolLayer
       get_number(BIN_MODE, (item.bin_mode || :average), 'bin_mode'),
       check_range((item.repetitions || 0), 0, 0xFFFF_FFFF, 'repetitions'),
       get_number(VALUES_KIND, (item.kind || :iq), 'kind'),
-      arena.copy_numbers((item.values || []), 'd') { |value| Float(value) },
-      arena.copy_numbers((item.imaginary || []), 'd') { |value| Float(value) },
+      arena.copy_numbers((item.values || []), 'd') { |value| check_number(value, 'values') },
+      arena.copy_numbers((item.imaginary || []), 'd') { |value| check_number(value, 'imaginary') },
       get_length('length', item.values, item.imaginary),
       arena.copy_numbers((item.counts || []), 'L') { |value| check_range(value, 0, 0xFFFF_FFFF, 'counts') },
       arena.copy_numbers((item.occurrences || []), 'L') { |value| check_range(value, 0, 0xFFFF_FFFF, 'occurrences') },
@@ -175,8 +175,8 @@ module RfqontrolLayer
     raise TypeError, "expected Complex, not #{item.class}" unless item.is_a?(Complex)
 
     [
-      Float((item.re || 0)),
-      Float((item.im || 0)),
+      check_number((item.re || 0), 're'),
+      check_number((item.im || 0), 'im'),
     ].pack('dd')
   end
 
@@ -201,7 +201,7 @@ module RfqontrolLayer
     [
       arena.copy_text(item.name),
       check_range((item.kind || 0), 0, 0xFFFF_FFFF, 'kind'),
-      Float((item.number || 0)),
+      check_number((item.number || 0), 'number'),
       arena.copy_text(item.text),
       (item.flag ? 1 : 0),
     ].pack('JLx4dJCx7')
@@ -309,7 +309,7 @@ module RfqontrolLayer
 
     [
       arena.copy_text(item.label),
-      Float((item.rel_time || 0)),
+      check_number((item.rel_time || 0), 'rel_time'),
       arena.copy_text(item.ref_op),
       check_range((item.ref_pt || 0), 0, 0xFFFF_FFFF, 'ref_pt'),
       check_range((item.ref_pt_new || 0), 0, 0xFFFF_FFFF, 'ref_pt_new'),
@@ -411,7 +411,7 @@ module RfqontrolLayer
     raise TypeError, "expected TimingConstraint, not #{item.class}" unless item.is_a?(TimingConstraint)
 
     [
-      Float((item.rel_time || 0)),
+      check_number((item.rel_time || 0), 'rel_time'),
       arena.copy_text(item.ref_schedulable),
       check_range((item.ref_pt || 0), 0, 0xFFFF_FFFF, 'ref_pt'),
       check_range((item.ref_pt_new || 0), 0, 0xFFFF_FFFF, 'ref_pt_new'),
@@ -436,7 +436,7 @@ module RfqontrolLayer
 
     [
       arena.copy_text(item.name),
-      arena.copy_numbers((item.data || []), 'd') { |value| Float(value) },
+      arena.copy_numbers((item.data || []), 'd') { |value| check_number(value, 'data') },
       get_length('length', item.data),
       arena.copy_numbers([item.index].compact, 'L') { |value| check_range(value, 0, 0xFFFF_FFFF, 'index') },
     ].pack('JJJJ')

@@ -50,7 +50,7 @@ module Rfqontrol
 
     # A time to wait, in milliseconds, rounded up.
     def self.get_milliseconds(timeout) # :nodoc:
-      milliseconds = (Float(timeout) * 1000).ceil
+      milliseconds = (RfqontrolLayer.check_number(timeout, 'timeout') * 1000).ceil
       return milliseconds if milliseconds.between?(1, MAX_MILLISECONDS)
 
       raise ArgumentError, "a timeout must be above 0 seconds, and 49 days at most, not #{timeout}"

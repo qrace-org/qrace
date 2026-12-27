@@ -131,7 +131,7 @@ pub fn get_to_native(abi: &Abi, value: &ValueType, source: &str, name: &str) -> 
         ValueType::I32 => check("-0x8000_0000", "0x7FFF_FFFF"),
         ValueType::I64 => check("-0x8000_0000_0000_0000", "0x7FFF_FFFF_FFFF_FFFF"),
         ValueType::U64 | ValueType::Usize => check("0", "0xFFFF_FFFF_FFFF_FFFF"),
-        ValueType::F64 => format!("Float({source})"),
+        ValueType::F64 => format!("check_number({source}, '{name}')"),
         ValueType::Text | ValueType::OwnedText => format!("arena.copy_text({source})"),
         ValueType::Enum(item) => {
             format!(

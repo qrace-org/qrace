@@ -174,6 +174,13 @@ module RfqontrolTwinLayer
     value
   end
 
+  # Gives a number as a Float. A text is none, though Ruby would read it as one.
+  def self.check_number(value, name)
+    raise TypeError, "`#{name}` must be a number, not #{value.class}" unless value.is_a?(Numeric)
+
+    Float(value)
+  end
+
   # The number that C has for one of the values of an enum.
   def self.get_number(choices, value, name)
     choices.fetch(value) do

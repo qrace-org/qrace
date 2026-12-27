@@ -88,6 +88,12 @@ class LayerTest < Minitest::Test
     assert is_done
   end
 
+  def test_a_text_is_no_number
+    error = assert_raises(TypeError) { RfqontrolLayer.operation_idle_pulse('0.5') }
+
+    assert_equal '`duration` must be a number, not String', error.message
+  end
+
   def test_the_modules_of_a_rack_are_read
     TwoQubits.start_twin do |twin|
       rack = RfqontrolLayer.spi_rack_connect(twin.rack_addresses.values.first, 1000)

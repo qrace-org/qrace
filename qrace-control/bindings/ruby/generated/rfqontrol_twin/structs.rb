@@ -61,7 +61,7 @@ module RfqontrolTwinLayer
       arena.copy_text(item.component),
       check_range((item.module || 0), 0, 0xFF, 'module'),
       check_range((item.dac || 0), 0, 0xFF, 'dac'),
-      arena.copy_numbers([item.resistance].compact, 'd') { |value| Float(value) },
+      arena.copy_numbers([item.resistance].compact, 'd') { |value| check_number(value, 'resistance') },
     ].pack('JJCCx6J')
   end
 
@@ -186,7 +186,7 @@ module RfqontrolTwinLayer
       arena.copy_text(item.component),
       check_range((item.slot || 0), 0, 0xFFFF_FFFF, 'slot'),
       check_range((item.index || 0), 0, 0xFFFF_FFFF, 'index'),
-      Float((item.gain || 0)),
+      check_number((item.gain || 0), 'gain'),
     ].pack('JLLd')
   end
 
@@ -237,16 +237,16 @@ module RfqontrolTwinLayer
     [
       arena.copy_text(item.name),
       pack_in_place(item.transmons, 2, 'J', 'transmons', is_whole: true) { |value| arena.copy_text(value) },
-      Float((item.max_frequency || 0)),
-      Float((item.asymmetry || 0)),
-      Float((item.anharmonicity || 0)),
-      pack_in_place(item.couplings, 2, 'd', 'couplings', is_whole: true) { |value| Float(value) },
-      Float((item.direct_coupling || 0)),
-      arena.copy_numbers([item.t1].compact, 'd') { |value| Float(value) },
-      arena.copy_numbers([item.t2].compact, 'd') { |value| Float(value) },
-      Float((item.flux_offset || 0)),
-      Float((item.flux_per_current || 0)),
-      Float((item.flux_per_amplitude || 0)),
+      check_number((item.max_frequency || 0), 'max_frequency'),
+      check_number((item.asymmetry || 0), 'asymmetry'),
+      check_number((item.anharmonicity || 0), 'anharmonicity'),
+      pack_in_place(item.couplings, 2, 'd', 'couplings', is_whole: true) { |value| check_number(value, 'couplings') },
+      check_number((item.direct_coupling || 0), 'direct_coupling'),
+      arena.copy_numbers([item.t1].compact, 'd') { |value| check_number(value, 't1') },
+      arena.copy_numbers([item.t2].compact, 'd') { |value| check_number(value, 't2') },
+      check_number((item.flux_offset || 0), 'flux_offset'),
+      check_number((item.flux_per_current || 0), 'flux_per_current'),
+      check_number((item.flux_per_amplitude || 0), 'flux_per_amplitude'),
     ].pack('Ja16ddda16dJJddd')
   end
 
@@ -290,8 +290,8 @@ module RfqontrolTwinLayer
     [
       arena.copy_text(item.line),
       arena.copy_text(item.transmon),
-      Float((item.gain || 0)),
-      Float((item.phase || 0)),
+      check_number((item.gain || 0), 'gain'),
+      check_number((item.phase || 0), 'phase'),
     ].pack('JJdd')
   end
 
@@ -359,7 +359,7 @@ module RfqontrolTwinLayer
       get_length('transmon_count', item.transmons),
       pack_connector(item.source, arena),
       pack_connector(item.sink, arena),
-      Float((item.noise || 0)),
+      check_number((item.noise || 0), 'noise'),
       check_range((item.delay || 0), -0x8000_0000_0000_0000, 0x7FFF_FFFF_FFFF_FFFF, 'delay'),
     ].pack('JJa24a24dq')
   end
@@ -394,7 +394,7 @@ module RfqontrolTwinLayer
     [
       arena.copy_text(item.coupler),
       pack_connector(item.port, arena),
-      arena.copy_numbers([item.mixer_frequency].compact, 'd') { |value| Float(value) },
+      arena.copy_numbers([item.mixer_frequency].compact, 'd') { |value| check_number(value, 'mixer_frequency') },
     ].pack('Ja24J')
   end
 
@@ -501,12 +501,12 @@ module RfqontrolTwinLayer
 
     [
       arena.copy_text(item.name),
-      Float((item.frequency || 0)),
-      Float((item.dispersive_shift || 0)),
-      Float((item.bare_frequency || 0)),
-      Float((item.critical_amplitude || 0)),
-      Float((item.internal_quality || 0)),
-      Float((item.coupling_quality || 0)),
+      check_number((item.frequency || 0), 'frequency'),
+      check_number((item.dispersive_shift || 0), 'dispersive_shift'),
+      check_number((item.bare_frequency || 0), 'bare_frequency'),
+      check_number((item.critical_amplitude || 0), 'critical_amplitude'),
+      check_number((item.internal_quality || 0), 'internal_quality'),
+      check_number((item.coupling_quality || 0), 'coupling_quality'),
     ].pack('Jdddddd')
   end
 
@@ -552,14 +552,14 @@ module RfqontrolTwinLayer
 
     [
       arena.copy_text(item.name),
-      Float((item.frequency || 0)),
-      Float((item.anharmonicity || 0)),
-      Float((item.rabi_frequency || 0)),
-      Float((item.t1 || 0)),
-      Float((item.t2 || 0)),
+      check_number((item.frequency || 0), 'frequency'),
+      check_number((item.anharmonicity || 0), 'anharmonicity'),
+      check_number((item.rabi_frequency || 0), 'rabi_frequency'),
+      check_number((item.t1 || 0), 't1'),
+      check_number((item.t2 || 0), 't2'),
       get_number(PHASE_DIRECTION, (item.phase_direction || :behind), 'phase_direction'),
-      Float((item.residual_population || 0)),
-      Float((item.frequency_drift || 0)),
+      check_number((item.residual_population || 0), 'residual_population'),
+      check_number((item.frequency_drift || 0), 'frequency_drift'),
     ].pack('Jdddddlx4dd')
   end
 

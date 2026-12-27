@@ -199,7 +199,7 @@ fn write_call(code: &mut Code, abi: &Abi, function: &Function) -> Result<()> {
             (Pass::Value, ValueType::Struct(name)) => {
                 for field in get_fields_by_value(abi, function, name)? {
                     let source = get_local_name(&parameter.name);
-                    arguments.push(format!("Float({source}.{field})"));
+                    arguments.push(format!("check_number({source}.{field}, '{field}')"));
                 }
             }
             _ => arguments.push(get_native_local_name(&parameter.name)),

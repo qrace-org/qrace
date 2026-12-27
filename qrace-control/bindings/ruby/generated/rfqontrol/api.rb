@@ -252,7 +252,7 @@ module RfqontrolLayer
     call([check_handle(options, ConversionOptions)]) do |arena|
       options_native = (options&.address || 0)
       name_native = arena.copy_text(name_)
-      values_native = arena.copy_numbers(values, 'd') { |value| Float(value) }
+      values_native = arena.copy_numbers(values, 'd') { |value| check_number(value, 'values') }
       count_native = get_length('count', values)
       dimensions_native = arena.copy_numbers(dimensions, 'J') { |value| check_range(value, 0, 0xFFFF_FFFF_FFFF_FFFF, 'dimensions') }
       dimension_count_native = get_length('dimension_count', dimensions)
@@ -339,7 +339,7 @@ module RfqontrolLayer
   def self.conversion_options_set_time_step(options, time_step)
     call([check_handle(options, ConversionOptions)]) do
       options_native = (options&.address || 0)
-      time_step_native = Float(time_step)
+      time_step_native = check_number(time_step, 'time_step')
       check(Native::CONVERSION_OPTIONS_SET_TIME_STEP.call(options_native, time_step_native))
       nil
     end
@@ -451,13 +451,13 @@ module RfqontrolLayer
   # duration if it is null. The clock is not optional.
   def self.operation_drag_pulse(amplitude, beta, duration, port, clock, sigma, phase)
     call([]) do |arena|
-      amplitude_native = Float(amplitude)
-      beta_native = Float(beta)
-      duration_native = Float(duration)
+      amplitude_native = check_number(amplitude, 'amplitude')
+      beta_native = check_number(beta, 'beta')
+      duration_native = check_number(duration, 'duration')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      sigma_native = arena.copy_numbers([sigma].compact, 'd') { |value| Float(value) }
-      phase_native = Float(phase)
+      sigma_native = arena.copy_numbers([sigma].compact, 'd') { |value| check_number(value, 'sigma') }
+      phase_native = check_number(phase, 'phase')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_DRAG_PULSE.call(amplitude_native, beta_native, duration_native, port_native, clock_native, sigma_native, phase_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -488,12 +488,12 @@ module RfqontrolLayer
   # Makes a Gaussian. `sigma` is an eighth of the duration if it is null.
   def self.operation_gauss_pulse(amplitude, duration, port, clock, sigma, phase)
     call([]) do |arena|
-      amplitude_native = Float(amplitude)
-      duration_native = Float(duration)
+      amplitude_native = check_number(amplitude, 'amplitude')
+      duration_native = check_number(duration, 'duration')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      sigma_native = arena.copy_numbers([sigma].compact, 'd') { |value| Float(value) }
-      phase_native = Float(phase)
+      sigma_native = arena.copy_numbers([sigma].compact, 'd') { |value| check_number(value, 'sigma') }
+      phase_native = check_number(phase, 'phase')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_GAUSS_PULSE.call(amplitude_native, duration_native, port_native, clock_native, sigma_native, phase_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -503,7 +503,7 @@ module RfqontrolLayer
   # Makes nothing, for `duration` seconds.
   def self.operation_idle_pulse(duration)
     call([]) do |arena|
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_IDLE_PULSE.call(duration_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -517,10 +517,10 @@ module RfqontrolLayer
     call([]) do |arena|
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      duration_native = arena.copy_numbers([duration].compact, 'd') { |value| Float(value) }
+      duration_native = arena.copy_numbers([duration].compact, 'd') { |value| check_number(value, 'duration') }
       acq_label_native = arena.copy_text(acq_label)
-      weights_a_native = arena.copy_numbers(weights_a, 'd') { |value| Float(value) }
-      weights_b_native = arena.copy_numbers(weights_b, 'd') { |value| Float(value) }
+      weights_a_native = arena.copy_numbers(weights_a, 'd') { |value| check_number(value, 'weights_a') }
+      weights_b_native = arena.copy_numbers(weights_b, 'd') { |value| check_number(value, 'weights_b') }
       weights_count_native = get_length('weights_count', weights_a, weights_b)
       average_segment_repetitions_native = arena.copy_numbers([average_segment_repetitions].compact, 'C') { |value| (value ? 1 : 0) }
       operation_native = arena.allocate(8)
@@ -545,11 +545,11 @@ module RfqontrolLayer
   # Makes a digital output high for a while.
   def self.operation_marker_pulse(duration, port, clock, fine_start_delay, fine_end_delay)
     call([]) do |arena|
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      fine_start_delay_native = Float(fine_start_delay)
-      fine_end_delay_native = Float(fine_end_delay)
+      fine_start_delay_native = check_number(fine_start_delay, 'fine_start_delay')
+      fine_end_delay_native = check_number(fine_end_delay, 'fine_end_delay')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_MARKER_PULSE.call(duration_native, port_native, clock_native, fine_start_delay_native, fine_end_delay_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -583,13 +583,13 @@ module RfqontrolLayer
   def self.operation_numerical_pulse(samples, t_samples, port, clock, amplitude, interpolation, phase)
     call([]) do |arena|
       samples_native = arena.copy_structs(samples) { |value| pack_complex(value, arena) }
-      t_samples_native = arena.copy_numbers(t_samples, 'd') { |value| Float(value) }
+      t_samples_native = arena.copy_numbers(t_samples, 'd') { |value| check_number(value, 't_samples') }
       count_native = get_length('count', samples, t_samples)
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
       amplitude_native = arena.copy_structs([amplitude].compact) { |value| pack_complex(value, arena) }
       interpolation_native = check_range(interpolation, 0, 0xFFFF_FFFF, 'interpolation')
-      phase_native = Float(phase)
+      phase_native = check_number(phase, 'phase')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_NUMERICAL_PULSE.call(samples_native, t_samples_native, count_native, port_native, clock_native, amplitude_native, interpolation_native, phase_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -599,11 +599,11 @@ module RfqontrolLayer
   # Makes a line from zero to the amplitude.
   def self.operation_ramp_pulse(amplitude, duration, port, clock, phase)
     call([]) do |arena|
-      amplitude_native = Float(amplitude)
-      duration_native = Float(duration)
+      amplitude_native = check_number(amplitude, 'amplitude')
+      duration_native = check_number(duration, 'duration')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      phase_native = Float(phase)
+      phase_native = check_number(phase, 'phase')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_RAMP_PULSE.call(amplitude_native, duration_native, port_native, clock_native, phase_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -634,8 +634,8 @@ module RfqontrolLayer
   # Makes a rotation by `theta` about the axis in the equator at the angle `phi` from x.
   def self.operation_rxy(theta, phi, qubit, overrides)
     call([]) do |arena|
-      theta_native = Float(theta)
-      phi_native = Float(phi)
+      theta_native = check_number(theta, 'theta')
+      phi_native = check_number(phi, 'phi')
       qubit_native = arena.copy_text(qubit)
       overrides_native = arena.copy_structs(overrides) { |value| pack_device_override(value, arena) }
       override_count_native = get_length('override_count', overrides)
@@ -648,7 +648,7 @@ module RfqontrolLayer
   # Makes a rotation by `theta` about z.
   def self.operation_rz(theta, qubit, overrides)
     call([]) do |arena|
-      theta_native = Float(theta)
+      theta_native = check_number(theta, 'theta')
       qubit_native = arena.copy_text(qubit)
       overrides_native = arena.copy_structs(overrides) { |value| pack_device_override(value, arena) }
       override_count_native = get_length('override_count', overrides)
@@ -672,7 +672,7 @@ module RfqontrolLayer
   def self.operation_set_clock_frequency(clock, frequency)
     call([]) do |arena|
       clock_native = arena.copy_text(clock)
-      frequency_native = arena.copy_numbers([frequency].compact, 'd') { |value| Float(value) }
+      frequency_native = arena.copy_numbers([frequency].compact, 'd') { |value| check_number(value, 'frequency') }
       operation_native = arena.allocate(8)
       check(Native::OPERATION_SET_CLOCK_FREQUENCY.call(clock_native, frequency_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -682,7 +682,7 @@ module RfqontrolLayer
   # Makes a setting of the phase of a clock, whatever it was shifted by before.
   def self.operation_set_clock_phase(phase, clock)
     call([]) do |arena|
-      phase_native = Float(phase)
+      phase_native = check_number(phase, 'phase')
       clock_native = arena.copy_text(clock)
       operation_native = arena.allocate(8)
       check(Native::OPERATION_SET_CLOCK_PHASE.call(phase_native, clock_native, operation_native))
@@ -694,10 +694,10 @@ module RfqontrolLayer
   # readings times its factor.
   def self.operation_set_clock_phase_by_readings(phase, clock, names, factors)
     call([]) do |arena|
-      phase_native = Float(phase)
+      phase_native = check_number(phase, 'phase')
       clock_native = arena.copy_text(clock)
       names_native = arena.copy_numbers(names, 'J') { |value| arena.copy_text(value) }
-      factors_native = arena.copy_numbers(factors, 'd') { |value| Float(value) }
+      factors_native = arena.copy_numbers(factors, 'd') { |value| check_number(value, 'factors') }
       count_native = get_length('count', names, factors)
       operation_native = arena.allocate(8)
       check(Native::OPERATION_SET_CLOCK_PHASE_BY_READINGS.call(phase_native, clock_native, names_native, factors_native, count_native, operation_native))
@@ -708,7 +708,7 @@ module RfqontrolLayer
   # Makes a shift of the phase of a clock.
   def self.operation_shift_clock_phase(phase_shift, clock)
     call([]) do |arena|
-      phase_shift_native = Float(phase_shift)
+      phase_shift_native = check_number(phase_shift, 'phase_shift')
       clock_native = arena.copy_text(clock)
       operation_native = arena.allocate(8)
       check(Native::OPERATION_SHIFT_CLOCK_PHASE.call(phase_shift_native, clock_native, operation_native))
@@ -720,10 +720,10 @@ module RfqontrolLayer
   # readings times its factor.
   def self.operation_shift_clock_phase_by_readings(phase_shift, clock, names, factors)
     call([]) do |arena|
-      phase_shift_native = Float(phase_shift)
+      phase_shift_native = check_number(phase_shift, 'phase_shift')
       clock_native = arena.copy_text(clock)
       names_native = arena.copy_numbers(names, 'J') { |value| arena.copy_text(value) }
-      factors_native = arena.copy_numbers(factors, 'd') { |value| Float(value) }
+      factors_native = arena.copy_numbers(factors, 'd') { |value| check_number(value, 'factors') }
       count_native = get_length('count', names, factors)
       operation_native = arena.allocate(8)
       check(Native::OPERATION_SHIFT_CLOCK_PHASE_BY_READINGS.call(phase_shift_native, clock_native, names_native, factors_native, count_native, operation_native))
@@ -734,11 +734,11 @@ module RfqontrolLayer
   # Makes a square with Hann-shaped edges.
   def self.operation_soft_square_pulse(amplitude, duration, port, clock, phase)
     call([]) do |arena|
-      amplitude_native = Float(amplitude)
-      duration_native = Float(duration)
+      amplitude_native = check_number(amplitude, 'amplitude')
+      duration_native = check_number(duration, 'duration')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      phase_native = Float(phase)
+      phase_native = check_number(phase, 'phase')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_SOFT_SQUARE_PULSE.call(amplitude_native, duration_native, port_native, clock_native, phase_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -749,12 +749,12 @@ module RfqontrolLayer
   # that has a default clock.
   def self.operation_square_pulse(amplitude, duration, port, clock, phase)
     call([]) do |arena|
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      phase_native = Float(phase)
+      phase_native = check_number(phase, 'phase')
       operation_native = arena.allocate(8)
-      check(Native::OPERATION_SQUARE_PULSE.call(Float(amplitude.re), Float(amplitude.im), duration_native, port_native, clock_native, phase_native, operation_native))
+      check(Native::OPERATION_SQUARE_PULSE.call(check_number(amplitude.re, 're'), check_number(amplitude.im, 'im'), duration_native, port_native, clock_native, phase_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
     end
   end
@@ -767,7 +767,7 @@ module RfqontrolLayer
   def self.operation_stepped(operation, step)
     call([check_handle(operation, Operation)]) do |arena|
       operation_native = (operation&.address || 0)
-      step_native = Float(step)
+      step_native = check_number(step, 'step')
       stepped_native = arena.allocate(8)
       check(Native::OPERATION_STEPPED.call(operation_native, step_native, stepped_native))
       Operation.new(read_numbers(stepped_native, 1, 8, 'J').first)
@@ -778,9 +778,9 @@ module RfqontrolLayer
   # which compiling for a device solves.
   def self.operation_stretch_delay(duration, names, factors)
     call([]) do |arena|
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       names_native = arena.copy_numbers(names, 'J') { |value| arena.copy_text(value) }
-      factors_native = arena.copy_numbers(factors, 'd') { |value| Float(value) }
+      factors_native = arena.copy_numbers(factors, 'd') { |value| check_number(value, 'factors') }
       count_native = get_length('count', names, factors)
       operation_native = arena.allocate(8)
       check(Native::OPERATION_STRETCH_DELAY.call(duration_native, names_native, factors_native, count_native, operation_native))
@@ -804,10 +804,10 @@ module RfqontrolLayer
     call([]) do |arena|
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       acq_label_native = arena.copy_text(acq_label)
-      acq_rotation_native = Float(acq_rotation)
-      acq_threshold_native = Float(acq_threshold)
+      acq_rotation_native = check_number(acq_rotation, 'acq_rotation')
+      acq_threshold_native = check_number(acq_threshold, 'acq_threshold')
       average_segment_repetitions_native = arena.copy_numbers([average_segment_repetitions].compact, 'C') { |value| (value ? 1 : 0) }
       feedback_trigger_label_native = arena.copy_text(feedback_trigger_label)
       operation_native = arena.allocate(8)
@@ -822,7 +822,7 @@ module RfqontrolLayer
     call([]) do |arena|
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       threshold_native = check_range(threshold, 0, 0xFFFF_FFFF, 'threshold')
       feedback_trigger_condition_native = check_range(feedback_trigger_condition, 0, 0xFFFF_FFFF, 'feedback_trigger_condition')
       acq_label_native = arena.copy_text(acq_label)
@@ -851,7 +851,7 @@ module RfqontrolLayer
   # trigger the time is counted from with `RFQ_TIME_REF_PORT`, and null otherwise.
   def self.operation_timetag(duration, port, clock, acq_label, average_segment_repetitions, time_source, time_ref, time_ref_port, fine_start_delay, fine_end_delay)
     call([]) do |arena|
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
       acq_label_native = arena.copy_text(acq_label)
@@ -859,8 +859,8 @@ module RfqontrolLayer
       time_source_native = check_range(time_source, 0, 0xFFFF_FFFF, 'time_source')
       time_ref_native = check_range(time_ref, 0, 0xFFFF_FFFF, 'time_ref')
       time_ref_port_native = arena.copy_text(time_ref_port)
-      fine_start_delay_native = Float(fine_start_delay)
-      fine_end_delay_native = Float(fine_end_delay)
+      fine_start_delay_native = check_number(fine_start_delay, 'fine_start_delay')
+      fine_end_delay_native = check_number(fine_end_delay, 'fine_end_delay')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_TIMETAG.call(duration_native, port_native, clock_native, acq_label_native, average_segment_repetitions_native, time_source_native, time_ref_native, time_ref_port_native, fine_start_delay_native, fine_end_delay_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -871,14 +871,14 @@ module RfqontrolLayer
   # counts them.
   def self.operation_timetag_trace(duration, port, clock, acq_label, time_ref, time_ref_port, fine_start_delay, fine_end_delay)
     call([]) do |arena|
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
       acq_label_native = arena.copy_text(acq_label)
       time_ref_native = check_range(time_ref, 0, 0xFFFF_FFFF, 'time_ref')
       time_ref_port_native = arena.copy_text(time_ref_port)
-      fine_start_delay_native = Float(fine_start_delay)
-      fine_end_delay_native = Float(fine_end_delay)
+      fine_start_delay_native = check_number(fine_start_delay, 'fine_start_delay')
+      fine_end_delay_native = check_number(fine_end_delay, 'fine_end_delay')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_TIMETAG_TRACE.call(duration_native, port_native, clock_native, acq_label_native, time_ref_native, time_ref_port_native, fine_start_delay_native, fine_end_delay_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -888,7 +888,7 @@ module RfqontrolLayer
   # Makes a recording of the raw input.
   def self.operation_trace(duration, port, clock, acq_label)
     call([]) do |arena|
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
       acq_label_native = arena.copy_text(acq_label)
@@ -905,11 +905,11 @@ module RfqontrolLayer
     call([]) do |arena|
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       acq_label_native = arena.copy_text(acq_label)
       average_segment_repetitions_native = arena.copy_numbers([average_segment_repetitions].compact, 'C') { |value| (value ? 1 : 0) }
-      fine_start_delay_native = Float(fine_start_delay)
-      fine_end_delay_native = Float(fine_end_delay)
+      fine_start_delay_native = check_number(fine_start_delay, 'fine_start_delay')
+      fine_end_delay_native = check_number(fine_end_delay, 'fine_end_delay')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_TRIGGER_COUNT.call(port_native, clock_native, duration_native, acq_label_native, average_segment_repetitions_native, fine_start_delay_native, fine_end_delay_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -921,10 +921,10 @@ module RfqontrolLayer
     call([]) do |arena|
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       acq_label_native = arena.copy_text(acq_label)
-      fine_start_delay_native = Float(fine_start_delay)
-      fine_end_delay_native = Float(fine_end_delay)
+      fine_start_delay_native = check_number(fine_start_delay, 'fine_start_delay')
+      fine_end_delay_native = check_number(fine_end_delay, 'fine_end_delay')
       operation_native = arena.allocate(8)
       check(Native::OPERATION_TRIGGER_COUNT_DISTRIBUTION.call(port_native, clock_native, duration_native, acq_label_native, fine_start_delay_native, fine_end_delay_native, operation_native))
       Operation.new(read_numbers(operation_native, 1, 8, 'J').first)
@@ -934,8 +934,8 @@ module RfqontrolLayer
   # Makes a constant output level, which holds until it is set again.
   def self.operation_voltage_offset(offset_path_i, offset_path_q, port, clock)
     call([]) do |arena|
-      offset_path_i_native = Float(offset_path_i)
-      offset_path_q_native = Float(offset_path_q)
+      offset_path_i_native = check_number(offset_path_i, 'offset_path_i')
+      offset_path_q_native = check_number(offset_path_q, 'offset_path_q')
       port_native = arena.copy_text(port)
       clock_native = arena.copy_text(clock)
       operation_native = arena.allocate(8)
@@ -1299,7 +1299,7 @@ module RfqontrolLayer
       slot_native = check_range(slot, 0, 0xFFFF_FFFF, 'slot')
       parameter_native = check_range(parameter, 0, 0xFFFF_FFFF, 'parameter')
       index_native = check_range(index, 0, 0xFFFF_FFFF, 'index')
-      value_native = Float(value_)
+      value_native = check_number(value_, 'value')
       check(Native::QBLOX_SET_MODULE_PARAMETER.call(cluster_native, slot_native, parameter_native, index_native, value_native))
       nil
     end
@@ -1554,7 +1554,7 @@ module RfqontrolLayer
     call([check_handle(builder, ScheduleBuilder)]) do |arena|
       builder_native = (builder&.address || 0)
       clock_native = arena.copy_text(clock)
-      frequency_native = Float(frequency)
+      frequency_native = check_number(frequency, 'frequency')
       check(Native::SCHEDULE_BUILDER_SET_CLOCK.call(builder_native, clock_native, frequency_native))
       nil
     end
@@ -1565,7 +1565,7 @@ module RfqontrolLayer
   def self.schedule_builder_set_duration(builder, duration)
     call([check_handle(builder, ScheduleBuilder)]) do
       builder_native = (builder&.address || 0)
-      duration_native = Float(duration)
+      duration_native = check_number(duration, 'duration')
       check(Native::SCHEDULE_BUILDER_SET_DURATION.call(builder_native, duration_native))
       nil
     end
@@ -1797,7 +1797,7 @@ module RfqontrolLayer
       rack_native = (rack&.address || 0)
       module_native = check_range(module_, 0, 0xFF, 'module')
       dac_native = check_range(dac, 0, 0xFF, 'dac')
-      current_native = Float(current)
+      current_native = check_number(current, 'current')
       check(Native::SPI_RACK_SET_CURRENT.call(rack_native, module_native, dac_native, current_native))
       nil
     end
@@ -1820,8 +1820,8 @@ module RfqontrolLayer
       rack_native = (rack&.address || 0)
       module_native = check_range(module_, 0, 0xFF, 'module')
       dac_native = check_range(dac, 0, 0xFF, 'dac')
-      rate_native = Float(rate)
-      max_step_native = Float(max_step)
+      rate_native = check_number(rate, 'rate')
+      max_step_native = check_number(max_step, 'max_step')
       check(Native::SPI_RACK_SET_RAMP.call(rack_native, module_native, dac_native, rate_native, max_step_native))
       nil
     end
@@ -1847,7 +1847,7 @@ module RfqontrolLayer
       rack_native = (rack&.address || 0)
       module_native = check_range(module_, 0, 0xFF, 'module')
       dac_native = check_range(dac, 0, 0xFF, 'dac')
-      voltage_native = Float(voltage)
+      voltage_native = check_number(voltage, 'voltage')
       check(Native::SPI_RACK_SET_VOLTAGE.call(rack_native, module_native, dac_native, voltage_native))
       nil
     end
