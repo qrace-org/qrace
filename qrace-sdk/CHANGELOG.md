@@ -152,6 +152,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol`: it is built with a later rfqontrol, whose generator of wrappers writes C++ and Swift too. The one before
+  wrote C#, Java and JavaScript only.
 - `alqontrol`: `simulate`, `get_statevector` and `get_gradient` work on a state of 19 qubits or more on every core. They
   took one, and a gate on 22 qubits is 5 times as fast.
 - `alqontrol`: `simulate` leaves out the qubits a circuit does not use, so one fitted to a large device runs. Every

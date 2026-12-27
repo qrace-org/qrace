@@ -13,9 +13,11 @@
     "column": "alq_last_error_column"
   },
   "error_classes": {
+    "cpp": null,
     "csharp": "Alqontrol.AlqontrolException",
     "java": "alqontrol.AlqontrolException",
-    "javascript": "../../dist/errors.js#LibraryError"
+    "javascript": "../../dist/errors.js#LibraryError",
+    "swift": null
   },
   "free_text": "alq_free_string",
   "constants": [],
