@@ -19,7 +19,7 @@
     "java": "alqontrol.AlqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
     "r": null,
-    "ruby": null,
+    "ruby": "Alqontrol::Error",
     "swift": "LibraryFailure"
   },
   "free_text": "alq_free_string",

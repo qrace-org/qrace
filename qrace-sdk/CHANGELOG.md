@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/ruby`: the generated low layer of Ruby, over fiddle. A Ruby program had to declare each function of the C
+  ABI itself.
 - `bindings/swift`: a package for Swift 6, which builds, draws, simulates and fits circuits with Qiskit's names, as
   values that tasks may share. A Swift program had to call the C ABI and free each handle.
 - `bindings/swift`: the generated low layer of Swift, for a package to be compiled over it. Swift had only the C ABI,
