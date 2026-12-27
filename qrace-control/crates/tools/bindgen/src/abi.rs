@@ -69,6 +69,9 @@ pub struct ErrorClasses {
     /// The file that the layer imports, a `#`, and the class or the function that makes what is
     /// thrown: `../../errors.dart#AbcException`.
     pub dart: Option<String>,
+    /// The path of a package with `Make` and `MakeInvalidArgument`, which make the error:
+    /// `example.org/abc/internal/failure`.
+    pub go: Option<String>,
     /// The class with its package, such as `abc.AbcException`.
     pub java: Option<String>,
     /// The module that `index.js` loads, a `#`, and the class: `../errors.js#AbcError`.

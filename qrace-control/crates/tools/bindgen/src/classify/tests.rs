@@ -830,6 +830,13 @@ fn an_error_class_that_no_language_could_name_is_refused() {
         let message = get_message(classify_text("", &format!("errors.python = \"{name}\"")));
         assert!(message.contains("is no module, `#` and class"), "{message}");
     }
+    for path in ["", "abc failure", "abc\\failure"] {
+        let message = get_message(classify_text("", &format!("errors.go = '{path}'")));
+        assert_eq!(
+            message,
+            format!("bindings.toml: `{path}` under [errors] is no path of a package of Go")
+        );
+    }
 }
 
 #[test]

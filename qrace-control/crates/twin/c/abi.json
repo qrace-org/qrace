@@ -16,6 +16,7 @@
     "cpp": "rfqontrol/error.hpp#rfqontrol::detail::TwinLibraryError",
     "csharp": "Rfqontrol.RfqontrolException",
     "dart": "../../errors.dart#makeTwinLibraryError",
+    "go": null,
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#TwinLibraryError",
     "python": null,

@@ -25,8 +25,8 @@ use rfqontrol_bindgen::{get_abi_file, read_abi};
 const UPDATE_VARIABLE: &str = "RFQONTROL_UPDATE_BINDINGS";
 const UPDATE_COMMAND: &str =
     "RFQONTROL_UPDATE_BINDINGS=1 cargo test -p rfqontrol-bindgen --test generated";
-/// The language whose wrapper here is written by hand, and has no layer.
-const WRITTEN_BY_HAND: &str = "python";
+/// The languages whose wrappers here are written by hand, and have no layer.
+const WRITTEN_BY_HAND: [&str; 2] = ["go", "python"];
 /// Where the wrappers are, from this crate.
 const BINDINGS_DIR: &str = "../../../bindings";
 
@@ -46,7 +46,7 @@ fn check_generated(crate_dir: &str, prefix: &str) {
     let abi = read_abi(&crate_dir, prefix).unwrap_or_else(|error| panic!("{error}"));
     check_folder(&crate_dir, &[get_abi_file(&abi).unwrap()], false);
     for (language, folder) in LANGUAGES {
-        if folder == WRITTEN_BY_HAND {
+        if WRITTEN_BY_HAND.contains(&folder) {
             continue;
         }
         let files = generate(&abi, language).unwrap_or_else(|error| panic!("{error}"));

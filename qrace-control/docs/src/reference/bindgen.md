@@ -22,7 +22,7 @@ cargo run -p rfqontrol-bindgen -- generate crates/interface/c/abi.json \
     --language csharp --output bindings/csharp/generated/rfqontrol
 ```
 
-The languages are `cpp`, `csharp`, `dart`, `java`, `javascript`, `python`, `r`, `ruby` and `swift`.
+The languages are `cpp`, `csharp`, `dart`, `go`, `java`, `javascript`, `python`, `r`, `ruby` and `swift`.
 
 ## What it reads
 
@@ -92,6 +92,7 @@ AbcThing = "abc_thing_release"
 cpp = "abc/error.hpp#abc::Error"
 csharp = "Abc.AbcException"
 dart = "../../errors.dart#AbcException"
+go = "example.org/abc/internal/failure"
 java = "abc.AbcException"
 javascript = "../errors.js#AbcError"
 python = "..errors#AbcError"
@@ -116,7 +117,7 @@ An entry that names nothing is an error, so the file cannot keep saying what no 
 
 ### The error of a wrapper
 
-A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript, `Error` in C++, `Failure` in Swift,
+A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript, `Error` in C++ and Go, `Failure` in Swift,
 Python and Ruby or a condition of the class `<name>_failure` in R, unless `errors` names a class of the wrapper: one
 that says what kind of failure it is in the wrapper's own words. The layer then has none of its own. The class
 is made of five values, in this order:
@@ -137,7 +138,10 @@ module, a `#` and the class. `index.js` loads the module with `require`, from wh
 class. In Swift, it names a type of the wrapper's module that makes what is thrown, which may be any `Error`, with two
 static functions: `make(status: Status, message: String, line: UInt32, column: UInt32, detail: String?)`, and
 `makeInvalidArgument(_ message: String)` for a value the library is not given. In R, it names a function of the
-wrapper that makes the condition a call stops with, of `(status, message, line, column, detail)`.
+wrapper that makes the condition a call stops with, of `(status, message, line, column, detail)`. In Go, it names a
+package of the wrapper with two functions that make an `error`:
+`Make(status int32, message string, line, column uint32, detail *string)`, and `MakeInvalidArgument(message string)` for
+a value the library is not given. The layer imports it, so it cannot import the layer.
 
 ## What it refuses
 
@@ -252,8 +256,8 @@ Every language keeps the same rules:
   must not wait either, a call that may take long takes its turn on all its handles at once, and any other is refused
   while one is not done. In no language do the calls on a handle that the C ABI says several threads may read wait for
   each other, or are they refused.
-- **A failure** is the language's exception, with the message, the status as its kind, and the
-  line, column and detail if the ABI has them. They are read on the thread that made the call,
+- **A failure** is the language's exception, or in Go the `error` that a function returns, with the message, the status
+  as its kind, and the line, column and detail if the ABI has them. They are read on the thread that made the call,
   right after it, since the library keeps them by thread.
 - **A struct** is copied, both ways. What the library keeps and points to is copied out before
   the function returns, so nothing the caller holds points into the library.
@@ -262,19 +266,19 @@ Every language keeps the same rules:
 - **The version** of the library the layer was generated from is a constant, as the C ABIs have no
   function for it.
 - **An enum** is given to the library only as a value it has. Where the language lets a caller
-  make another, as a cast does in C# and C++ and a number in JavaScript, the layer refuses it: Rust may do
+  make another, as a cast does in C#, C++ and Go and a number in JavaScript, the layer refuses it: Rust may do
   anything with an enum whose value it does not know.
 - **A function that may take long**, as `bindings.toml` says, does not hold up a language that
   has one thread for everything: in JavaScript it returns a promise and runs on another thread, and
   in Dart a `Future`, and runs in another isolate.
 
 Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in Java, `qasmParse` in
-JavaScript, Dart and Swift, `qasm_parse` in C++, Python and Ruby, and `rfq_qasm_parse` in R; `RFQ_INVALID_INPUT` is
-`RfqStatus.InvalidInput` in C#, `Status::invalid_input` in C++, `Status.invalidInput` in Dart and Swift,
-`"invalid_input"` in R, `:invalid_input` in Ruby and `RfqStatus.INVALID_INPUT` in the others. The variants of an enum
-lose the words they all start with. A name that the language keeps for itself, or that the layer has for something of
-its own, has a `_` after it: `abc_new` is `new_` in Java, JavaScript and C++. A parameter in C# has C#'s own mark
-instead, `@operator`.
+JavaScript, Dart and Swift, `qasm_parse` in C++, Python and Ruby, `QasmParse` in Go, and `rfq_qasm_parse` in R;
+`RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C#, `StatusInvalidInput` in Go, `Status::invalid_input` in C++,
+`Status.invalidInput` in Dart and Swift, `"invalid_input"` in R, `:invalid_input` in Ruby and `RfqStatus.INVALID_INPUT`
+in the others. The variants of an enum lose the words they all start with. A name that the language keeps for itself, or
+that the layer has for something of its own, has a `_` after it: `abc_new` is `new_` in Java, JavaScript and C++. A
+parameter in C# has C#'s own mark instead, `@operator`.
 
 ### C++
 
@@ -499,7 +503,32 @@ except RfqontrolError as error:
     print(f"{error.line}:{error.column}: {error}")
 ```
 
+### Go
+
+For Go 1.24 or later, with cgo and no other module: a package `layer`, with a function for each of the C ABI, which
+returns its results and an `error`. A handle is freed by `Close`, or once nothing refers to it. `Close` does not wait for
+a call that uses the handle: that call frees it at its end, and any other is refused it. A text or a value that may be
+left out is a pointer, a `size_t` is an `int` that is refused below 0, and each value of an enum starts with the enum's
+name. Other goroutines run during a call.
+
+The layer finds the C header, `<name>.h`, in the folder `native` beside the folder that has `generated/<name>`. It does
+not say where the library is: a package of the wrapper does, with `#cgo LDFLAGS`, which Go collects from every package
+of a program. So the wrapper has to import that package too.
+
+```go
+schedule, err := layer.ConvertToSchedule(&program, nil)
+if err != nil {
+	log.Fatal(err)
+}
+defer schedule.Close()
+```
+
+rfqontrol has no layer of Go checked in, as [its wrapper](./go.md) is written by hand over the C header.
+
 ### What a layer does not do yet
+
+Go takes a parameter of an enum only where the C header declares it as `enum Name`, as cbindgen does, and not by the
+name of a `typedef`, as those of `RfqFormat` are: the layer of rfqontrol itself does not compile.
 
 A parameter that is an enum's value passed as a `uint32_t`, as the gate of `rfq_operation_gate`,
 stays a number: the source does not say which enum it is. `abi.json` can say two things that not

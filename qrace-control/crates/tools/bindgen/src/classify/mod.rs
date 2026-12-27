@@ -199,6 +199,13 @@ fn check_errors_name_classes(errors: &ErrorClasses) -> Result<()> {
             }
         }
     }
+    if let Some(package) = &errors.go
+        && !is_import_path(package)
+    {
+        return Err(Error::new(format!(
+            "bindings.toml: `{package}` under [errors] is no path of a package of Go"
+        )));
+    }
     for class in [&errors.dart, &errors.javascript].into_iter().flatten() {
         match class.split_once('#') {
             Some((module, name)) if is_module_path(module) && is_identifier(name) => {}
@@ -227,6 +234,11 @@ fn is_python_module(module: &str) -> bool {
     let name = module.trim_start_matches('.');
     let is_folder = name.is_empty() && !module.is_empty();
     is_folder || name.split('.').all(is_identifier)
+}
+
+fn is_import_path(path: &str) -> bool {
+    let is_allowed = |c: char| c.is_ascii_alphanumeric() || "-._~/".contains(c);
+    !path.is_empty() && path.chars().all(is_allowed)
 }
 
 fn check_names_function_or_struct(source: &Source, table: &str, name: &str) -> Result<()> {

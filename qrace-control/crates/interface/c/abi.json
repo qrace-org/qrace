@@ -16,6 +16,7 @@
     "cpp": "rfqontrol/error.hpp#rfqontrol::detail::LibraryError",
     "csharp": "Rfqontrol.RfqontrolException",
     "dart": "../../errors.dart#makeLibraryError",
+    "go": null,
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
     "python": null,

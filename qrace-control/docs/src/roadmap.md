@@ -42,11 +42,11 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 ## Wrappers in other languages
 
 The [wrapper generator](reference/bindgen.md) writes the low layer of C++, C#, Dart, Java, Ruby, Swift, R, and
-JavaScript with TypeScript from the C ABI of rfqontrol and of the twin. A low layer is the C ABI in the
-language, not what a user of the language is meant to call. [JavaScript](reference/javascript.md),
-[C++](reference/cpp.md), [C#](reference/csharp.md), [Java](reference/java.md), [Swift](reference/swift.md),
-[R](reference/r.md), [Dart](reference/dart.md) and [Ruby](reference/ruby.md) have a wrapper over it, which
-compiles a program, runs it on a cluster and starts a twin.
+JavaScript with TypeScript from the C ABI of rfqontrol and of the twin, and those of Go and Python for other
+libraries. A low layer is the C ABI in the language, not what a user of the language is meant to call.
+[JavaScript](reference/javascript.md), [C++](reference/cpp.md), [C#](reference/csharp.md),
+[Java](reference/java.md), [Swift](reference/swift.md), [R](reference/r.md), [Dart](reference/dart.md) and
+[Ruby](reference/ruby.md) have a wrapper over it, which compiles a program, runs it on a cluster and starts a twin.
 
 - Hide the generated layer of the C# package, and of the Java package where it is not used as a module: every class
   of it is public, though no user is meant to call one.

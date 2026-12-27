@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The generator writes the low layer of Go, for a library other than rfqontrol: before, a wrapper for Go had to call
+  and free by hand, as that of rfqontrol does.
 - The generator writes the low layer of Python, over `ctypes`, for a library whose wrapper is not written by hand as
   rfqontrol's is: such a library had to declare each function and struct of its C ABI itself.
 - `skip` in the `bindings.toml` of a C ABI says which functions wrappers leave out. Before, the generator wrote a wrapper

@@ -206,8 +206,9 @@ void rfq_qblox_close(RfqQbloxCluster *cluster);
   writes each language's low layer to `bindings/<language>/generated`: so far C++, in `bindings/cpp`, C#, in
   `bindings/csharp`, Dart, in `bindings/dart`, Java, in `bindings/java`, Ruby, in `bindings/ruby`, Swift, in
   `bindings/swift`, R, in `bindings/r`, and JavaScript with TypeScript, in `bindings/javascript`, whose layer
-  is an addon in Rust that links the C ABI. It serves any library whose C ABI keeps to the same conventions,
-  which those of alqontrol and `rfqontrol-tuner` are to be given to it for.
+  is an addon in Rust that links the C ABI. It writes those of Go and Python too, for other libraries. It serves any
+  library whose C ABI keeps to the same conventions, which those of alqontrol and `rfqontrol-tuner` are to be given
+  to it for.
 
 A wrapper adds its language's idioms (exceptions or error values, native arrays) and no behaviour.
 

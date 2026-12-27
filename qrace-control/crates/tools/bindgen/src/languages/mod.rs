@@ -22,6 +22,7 @@ mod code;
 mod cpp;
 mod csharp;
 mod dart;
+mod go;
 mod java;
 mod javascript;
 mod layout;
@@ -41,6 +42,7 @@ pub enum Language {
     Cpp,
     CSharp,
     Dart,
+    Go,
     Java,
     JavaScript,
     Python,
@@ -50,10 +52,11 @@ pub enum Language {
 }
 
 /// Every language, with the name its folder under `bindings/` has.
-pub const LANGUAGES: [(Language, &str); 9] = [
+pub const LANGUAGES: [(Language, &str); 10] = [
     (Language::Cpp, "cpp"),
     (Language::CSharp, "csharp"),
     (Language::Dart, "dart"),
+    (Language::Go, "go"),
     (Language::Java, "java"),
     (Language::JavaScript, "javascript"),
     (Language::Python, "python"),
@@ -75,6 +78,7 @@ pub fn generate(abi: &Abi, language: Language) -> Result<Vec<GeneratedFile>> {
         Language::Cpp => cpp::generate(abi),
         Language::CSharp => csharp::generate(abi),
         Language::Dart => dart::generate(abi),
+        Language::Go => go::generate(abi),
         Language::Java => java::generate(abi),
         Language::JavaScript => javascript::generate(abi),
         Language::Python => python::generate(abi),
