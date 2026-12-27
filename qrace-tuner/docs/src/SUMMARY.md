@@ -11,6 +11,7 @@
   - [C++](reference/cpp.md)
   - [C#](reference/csharp.md)
   - [Dart](reference/dart.md)
+  - [Java](reference/java.md)
   - [JavaScript and TypeScript](reference/javascript.md)
   - [R](reference/r.md)
   - [Ruby](reference/ruby.md)

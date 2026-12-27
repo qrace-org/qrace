@@ -16,7 +16,7 @@
     "cpp": "rfqontrol_tuner/error.hpp#rfqontrol_tuner::detail::LibraryError",
     "csharp": "RfqontrolTuner.RfqontrolTunerException",
     "dart": "../../errors.dart#makeLibraryError",
-    "java": null,
+    "java": "rfqontrol.tuner.RfqontrolTunerException",
     "javascript": "../../dist/errors.js#LibraryError",
     "python": null,
     "r": "library_failure",

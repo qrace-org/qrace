@@ -10,6 +10,12 @@
 /bindings/dart/lib/src/native/
 /bindings/dart/packages/
 /bindings/dart/pubspec.lock
+/bindings/java/.gradle/
+/bindings/java/build/
+/bindings/java/native/
+/bindings/java/packages/
+/bindings/java/tests/.gradle/
+/bindings/java/tests/build/
 /bindings/javascript/LICENSE
 /bindings/javascript/dist/
 /bindings/javascript/native/
