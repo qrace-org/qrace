@@ -41,6 +41,8 @@ pub fn classify(
     prefix: &str,
     settings: &Settings,
 ) -> Result<Abi> {
+    check_skip_names_what_exists(source, settings)?;
+    let source = &leave_out_skipped(source, settings);
     check_functions_start_with_prefix(source, prefix)?;
     check_no_function_is_named_as_the_version(source, prefix)?;
     check_settings_name_what_exists(source, settings)?;
@@ -75,6 +77,33 @@ pub fn classify(
         handles,
         functions,
     })
+}
+
+fn check_skip_names_what_exists(source: &Source, settings: &Settings) -> Result<()> {
+    let functions = source.functions.iter().map(|function| &function.name);
+    let structs = source.structs.iter().map(|item| &item.name);
+    let enums = source.enums.iter().map(|item| &item.name);
+    let names: Vec<&String> = functions.chain(structs).chain(enums).collect();
+    for pattern in &settings.skip {
+        if !names.iter().any(|name| matches_pattern(pattern, name)) {
+            return Err(Error::new(format!(
+                "bindings.toml: `{pattern}` under `skip` names nothing in the source"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// The source without what the settings leave out. A struct or a handle that only those reach is
+/// left out for want of a function that reaches it.
+fn leave_out_skipped(source: &Source, settings: &Settings) -> Source {
+    let mut kept = source.clone();
+    kept.functions
+        .retain(|function| !settings.should_skip(&function.name));
+    kept.structs
+        .retain(|item| !settings.should_skip(&item.name));
+    kept.enums.retain(|item| !settings.should_skip(&item.name));
+    kept
 }
 
 fn check_functions_start_with_prefix(source: &Source, prefix: &str) -> Result<()> {

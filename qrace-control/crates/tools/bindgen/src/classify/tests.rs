@@ -749,6 +749,34 @@ fn a_setting_that_names_nothing_is_refused() {
 }
 
 #[test]
+fn what_the_settings_skip_is_left_out_with_the_types_only_it_reaches() {
+    let text = r#"
+        pub struct AbcTwin(u8);
+        #[repr(C)] pub struct AbcRack { pub port: u16 }
+        #[repr(C)] pub enum AbcTwinKind { ABC_SLOW = 0 }
+        #[repr(C)] pub struct AbcTwinOptions { pub kind: AbcTwinKind }
+        #[no_mangle] pub unsafe extern "C" fn abc_twin_get_rack(twin: *const AbcTwin, rack: *mut AbcRack) -> AbcStatus {}
+        #[no_mangle] pub unsafe extern "C" fn abc_twin_stop(twin: *mut AbcTwin) {}
+    "#;
+
+    let whole = classify_text(text, "").unwrap();
+    let abi = classify_text(
+        text,
+        r#"skip = ["abc_twin_*", "AbcTwinKind", "AbcTwinOptions"]"#,
+    )
+    .unwrap();
+
+    assert!(whole.handles.iter().any(|handle| handle.name == "AbcTwin"));
+    let names = serde_json::to_string(&abi).unwrap();
+    assert!(
+        !names.contains("win") && !names.contains("AbcRack"),
+        "{names}"
+    );
+    let message = get_message(classify_text("", r#"skip = ["abc_gone"]"#));
+    assert!(message.contains("`abc_gone` under `skip`"), "{message}");
+}
+
+#[test]
 fn the_settings_name_the_class_a_failure_is_thrown_as() {
     let settings = r#"
         [errors]

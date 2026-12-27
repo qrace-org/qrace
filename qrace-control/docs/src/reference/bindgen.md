@@ -75,6 +75,7 @@ What the source does not show is stated in `bindings.toml`, beside the crate's `
 is small, and a crate that needs none has none.
 
 ```toml
+skip = ["rfq_twin_*"]
 long = ["rfq_qblox_*", "rfq_compile"]
 
 [arrays]
@@ -103,6 +104,7 @@ swift = "AbcFailure"
 | --- | --- |
 | `name` | What wrappers are named after, if not the library's name without its `_ffi`. |
 | `header` | The notice every generated file starts with, as a comment: the licence. |
+| `skip` | The functions, structs and enums that wrappers leave out, by name, where a `*` stands for any run of characters: those the library has only when built with a Cargo feature. A struct that holds one of them is named too; another that no function reaches is left out by itself. |
 | `long` | The functions that may take long, by name: those that talk to an instrument, parse or compile. A `*` stands for any run of characters. A wrapper for a language with an event loop runs these off it. |
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 | `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. `index` above is one number that may be left out, beside `num_bins`. |
@@ -477,16 +479,17 @@ end
 
 ### Python
 
-For Python 3.10 or later, over `ctypes`, which comes with it: `api.py`, a function for each of the C ABI, and beside it
-the enums, structs and handles, which it offers too. It is a package that stands in the package of the wrapper, whose
-module `_library` must have a function `open_library(name: str)` that finds the shared library and gives its
-`ctypes.CDLL`. All of it has type hints, which `mypy --strict` accepts. A struct is a dataclass, an enum an `enum.Enum`,
-several results are a named tuple, and the `double`s of an array that a function gives are an `array.array`, which has
-no object for each. A handle is freed once nothing holds it, or by `close()` or the end of a `with`; one that a call
-still uses is freed after that call, and one alive at the end of Python is left to the system. A process that is forked
-frees only what it makes itself, and is not to use a handle that another thread was using at the fork. A call on a closed one is a `ValueError`, and a number that does not fit in C an
-`OverflowError`. Other threads run during a call, and an interrupt from the keyboard waits until it is done.
-rfqontrol's own package for Python is written by hand, so the layer is only written for other libraries.
+For Python 3.10 or later, over `ctypes`, which comes with it: `api.py`, a function for each of the C ABI, and beside
+it the enums, structs and handles, which it offers too. It is a package that stands in the package of the wrapper,
+whose module `_library` must have a function `open_library(name: str)` that finds the shared library and gives its
+`ctypes.CDLL`. All of it has type hints, which `mypy --strict` accepts. A struct is a dataclass, an enum an
+`enum.Enum`, several results are a named tuple, and the `double`s of an array that a function gives are an
+`array.array`, which has no object for each. A handle is freed once nothing holds it, or by `close()` or the end of a
+`with`; one that a call still uses is freed after that call, and one alive at the end of Python is left to the system.
+A process that is forked frees only what it makes itself, and is not to use a handle that another thread was using at
+the fork. A call on a closed one is a `ValueError`, and a number that does not fit in C an `OverflowError`. Other
+threads run during a call, and an interrupt from the keyboard waits until it is done. rfqontrol's own package for
+Python is written by hand, so the layer is only written for other libraries.
 
 ```python
 schedule = api.convert_to_schedule(program, None)

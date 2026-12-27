@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - The generator writes the low layer of Python, over `ctypes`, for a library whose wrapper is not written by hand as
   rfqontrol's is: such a library had to declare each function and struct of its C ABI itself.
+- `skip` in the `bindings.toml` of a C ABI says which functions wrappers leave out. Before, the generator wrote a wrapper
+  that looked for functions the library has only when built with a feature, as rfqontrol-tuner's twin.
 - The generator writes the low layer of C++, as headers for C++17, in `bindings/cpp/generated`: C++ had only the C ABI,
   whose memory a program frees by hand.
 - The generator writes the low layer of Swift, in `bindings/swift/generated`: Swift could only import the C header, whose

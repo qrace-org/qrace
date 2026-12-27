@@ -29,6 +29,9 @@ pub struct Settings {
     /// What every generated file starts with, such as a licence notice, without comment marks.
     #[serde(default)]
     pub header: String,
+    /// The functions, structs and enums that wrappers leave out, by name; a `*` stands for any run of characters.
+    #[serde(default)]
+    pub skip: Vec<String>,
     /// The functions that may take long, by name; a `*` stands for any run of characters.
     #[serde(default)]
     pub long: Vec<String>,
@@ -52,6 +55,11 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// Whether wrappers leave out what has this name.
+    pub fn should_skip(&self, name: &str) -> bool {
+        (self.skip.iter()).any(|pattern| matches_pattern(pattern, name))
+    }
+
     /// The members of a function or a struct that are stated to be one value each.
     pub fn get_stated_values(&self, owner: &str) -> &[String] {
         match self.values.get(owner) {
