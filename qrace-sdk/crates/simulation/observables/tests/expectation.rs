@@ -123,6 +123,16 @@ fn counts_give_the_mean_of_z_over_their_shots() {
 }
 
 #[test]
+fn counts_whose_sum_is_past_the_largest_number_have_a_mean() {
+    let counts = count(&[("00", u64::MAX), ("01", u64::MAX), ("10", u64::MAX)]);
+    let operator = SparsePauliOp::from_list(&[("ZZ", 1.0)]).unwrap();
+
+    let value = get_expectation_value_of_counts(&counts, &operator).unwrap();
+
+    assert!((value + 1.0 / 3.0).abs() < CLOSE, "{value}");
+}
+
+#[test]
 fn the_registers_of_a_key_are_read_as_one_row_of_bits() {
     let counts = count(&[("1 01", 10)]);
     let operator = SparsePauliOp::from_list(&[("ZIZ", 1.0)]).unwrap();

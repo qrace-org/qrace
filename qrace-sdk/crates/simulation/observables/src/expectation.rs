@@ -67,12 +67,12 @@ pub fn get_expectation_value_of_counts(
     check_is_counted(operator)?;
     let outcomes = get_outcomes(counts, operator.num_qubits())?;
     let shots = count_shots(&outcomes);
-    if shots == 0 {
+    if shots == 0.0 {
         return Err(get_invalid("counts of no shots have no mean".to_owned()));
     }
     let mut value = 0.0;
     for term in operator.get_terms() {
-        value += term.coefficient * sum_signs(&outcomes, &term.signs) / shots as f64;
+        value += term.coefficient * sum_signs(&outcomes, &term.signs) / shots;
     }
     Ok(value)
 }
@@ -115,10 +115,11 @@ fn get_outcomes(counts: &BTreeMap<String, u64>, num_qubits: usize) -> Result<Vec
     Ok(outcomes)
 }
 
-fn count_shots(outcomes: &[Outcome]) -> u64 {
-    let mut shots = 0;
+/// How many shots were counted. A sum of large counts does not fit in a `u64`.
+fn count_shots(outcomes: &[Outcome]) -> f64 {
+    let mut shots = 0.0;
     for outcome in outcomes {
-        shots += outcome.count;
+        shots += outcome.count as f64;
     }
     shots
 }
