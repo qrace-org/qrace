@@ -17,7 +17,8 @@ gives is a circuit as any other: `compose` puts it into yours, and `inverse`, `c
 Numbers are read as everywhere in alqontrol: qubit 0 is the lowest bit.
 
 A circuit that is given to one of these, as an oracle or a `unitary`, is of gates only. One that measures, resets,
-sets a bit or has an `if` on one is `InvalidInput`.
+sets a bit or has an `if` on one is `InvalidInput`. `phase_estimation` and `grover_operator` refuse one with
+[parameters](circuit.md#parameters) too: give them values first.
 
 ## The Fourier transform
 
