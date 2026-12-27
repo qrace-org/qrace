@@ -32,11 +32,11 @@ use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     ClassicalType, IOKeyword, Program, Span, Statement, StatementKind, SubroutineArgument,
 };
-use rfqontrol_qasm::get_highest_hardware_qubit;
 
 use crate::device::Device;
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluation::{Evaluation, Instruction, Register, Registers};
+use crate::hardware_qubits::count_hardware_qubits;
 use crate::roundings::{RoundingMode, Roundings};
 use crate::scopes::Scopes;
 use crate::standard_gates::STANDARD_GATES;
@@ -592,21 +592,6 @@ fn check_count(count: usize, limit: usize, span: Span) -> Result<()> {
     }
     let message = format!("the program comes to more than {limit} instructions");
     Err(get_unsupported(span, message))
-}
-
-/// How many hardware qubits a program has: one more than the highest it names, so that `$3`
-/// is qubit 3.
-fn count_hardware_qubits(program: &Program) -> Result<usize> {
-    // The parser finds hardware qubits in text, so the program is written out for it.
-    let Some(highest) = get_highest_hardware_qubit(&program.to_string())? else {
-        return Ok(0);
-    };
-    // One more than the highest. A number too large for this machine is refused when the
-    // qubits are declared.
-    match usize::try_from(highest) {
-        Ok(highest) => Ok(highest.saturating_add(1)),
-        Err(_) => Ok(usize::MAX),
-    }
 }
 
 /// The error for a statement of the language that this evaluator does not run yet.

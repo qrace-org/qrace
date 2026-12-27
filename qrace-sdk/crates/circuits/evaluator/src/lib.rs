@@ -35,6 +35,7 @@ mod device;
 mod errors;
 mod evaluation;
 mod evaluator;
+mod hardware_qubits;
 mod inputs;
 mod modifiers;
 mod roundings;

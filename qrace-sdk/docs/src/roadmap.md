@@ -14,8 +14,6 @@ prototypes grow into is in [the design](./design.md).
 - A `uint` of 64 bits and integers of more, and the size of an integer carried through an expression, which is now
   worked out in 64 bits and wraps when it is stored.
 - An `input` as the size of a register, and one that is an array or a `complex`.
-- Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
-  in, each time it is evaluated.
 
 ## Prototype 3: JavaScript, C# and Java
 

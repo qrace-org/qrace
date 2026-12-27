@@ -223,6 +223,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol`: a program is worked out up to three times faster, as its gates are not written out as text to find
+  hardware qubits in.
 - `count_ops` counts a gate with open controls by a name of its own, as Qiskit does: `cx_o0` for `negctrl @ x`. It was
   counted as a `cx`.
 - C#: the generated layer, `Alqontrol.Generated`, is internal. A program could build on it, and break when it changed.
