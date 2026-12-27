@@ -3,18 +3,19 @@
 A native library for quantum circuits: it builds them, draws them, simulates them and fits them to a device, and what
 it builds is an [OpenQASM 3](https://openqasm.com) program.
 
-It is written in Rust and exposes a C ABI, so that it can be used from JavaScript, Java, C#, C++, Python, or any
-language that can call C. No Python is needed at runtime. Its names are [Qiskit](https://www.ibm.com/quantum/qiskit)'s
-wherever Qiskit has one, so what is known from there carries over. A circuit runs on hardware through
-[rfqontrol](https://github.com/chalmersnextlabs/rfqontrol), which takes the OpenQASM 3 it is.
+It is written in Rust and exposes a C ABI, so that it can be used from JavaScript, Java, C#, C++, Swift,
+Python, or any language that can call C. No Python is needed at runtime. Its names are
+[Qiskit](https://www.ibm.com/quantum/qiskit)'s wherever Qiskit has one, so what is known from there carries
+over. A circuit runs on hardware through [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol), which
+takes the OpenQASM 3 it is.
 
 ## Status
 
-The first two prototypes work, in Rust, in C, in JavaScript, in C#, in Java, in C++ and in a terminal: a circuit is
-built or read from OpenQASM 3 or 2, drawn as text, SVG or LaTeX, and simulated, exactly or with noise, with what it
-measures and branches on. It is fitted to a device's gates and couplings, and what the device measures is counted as a
-simulation is. The packages for JavaScript, C#, Java and C++ are built from this repository and not published yet.
-What comes next is on the [roadmap](./docs/src/roadmap.md).
+The first two prototypes work, in Rust, in C, in JavaScript, in C#, in Java, in C++, in Swift and in a
+terminal: a circuit is built or read from OpenQASM 3 or 2, drawn as text, SVG or LaTeX, and simulated, exactly
+or with noise, with what it measures and branches on. It is fitted to a device's gates and couplings, and what
+the device measures is counted as a simulation is. The packages for JavaScript, C#, Java, C++ and Swift are
+built from this repository and not published yet. What comes next is on the [roadmap](./docs/src/roadmap.md).
 
 ```bash
 cargo run -p alqontrol-cli -- draw examples/bell.qasm
@@ -49,6 +50,7 @@ cargo run -p alqontrol-cli -- run examples/bell.qasm --shots 1000 --seed 7
 - [C#](./docs/src/reference/csharp.md): the package for .NET.
 - [Java](./docs/src/reference/java.md): the package for the JVM.
 - [C++](./docs/src/reference/cpp.md): the package for C++17.
+- [Swift](./docs/src/reference/swift.md): the package for Swift 6.
 - [Design](./docs/src/design.md): what the library does and how its parts fit.
 - [Roadmap](./docs/src/roadmap.md): the prototypes still to be built.
 - [Changelog](./CHANGELOG.md): what changed in each release.

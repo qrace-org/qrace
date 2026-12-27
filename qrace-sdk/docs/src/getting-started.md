@@ -1,7 +1,7 @@
 # Getting started
 
-The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++ and
-from [C](reference/c.md).
+The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++, from
+Swift and from [C](reference/c.md).
 
 ## From a terminal
 
@@ -171,6 +171,25 @@ int main() {
 ```
 
 [C++](reference/cpp.md) says how to make the package, which is not published yet either, and what else it has.
+
+## From Swift
+
+```swift
+import Alqontrol
+
+var circuit = try QuantumCircuit(2, 2)
+try circuit.h(0)
+try circuit.cx(0, 1)
+try circuit.measure([0, 1], [0, 1])
+print(try circuit.draw())
+
+let result = try await simulate(circuit, options: SimulationOptions(shots: 1000))
+for (bits, count) in result.getCounts().sorted(by: <) {
+    print("\(bits): \(count)")
+}
+```
+
+[Swift](reference/swift.md) says how to make the package, which is not published yet either, and what else it has.
 
 ## Next
 

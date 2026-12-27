@@ -216,12 +216,53 @@ int main() {
 }
 ```
 
+And in Swift:
+
+```swift
+import Alqontrol
+import Rfqontrol
+
+var circuit = try QuantumCircuit(2, 2)
+try circuit.h(0)
+try circuit.cx(0, 1)
+try circuit.measure([0, 1], [0, 1])
+
+// 1. Fit the circuit to the device.
+let target = try Target(deviceConfig: try String(contentsOfFile: "device.json", encoding: .utf8))
+let fitted = try await transpile(circuit, target: target).circuit
+
+// 2. Compile its program for the cluster.
+let device = try DeviceConfig(contentsOfFile: "device.json")
+let hardware = try HardwareConfig(contentsOfFile: "hardware.json")
+let options = CompileOptions(repetitions: 500)
+let compiled = try compile(fitted.toQASM(), device: device, hardware: hardware, options: options)
+
+// 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
+let chip = try Chip(contentsOfFile: "chip.toml")
+let wiring = try Wiring(contentsOfFile: "wiring.toml")
+let twin = try Twin(chip: chip, wiring: wiring)
+defer { twin.stop() }
+let cluster = try await Cluster.connect(to: twin.clusterAddress)
+let results = try await cluster.run(compiled.clusters["cluster"]!)
+
+// 4. Count what each bit was measured as, shot by shot.
+var measured: [String: [Double]] = [:]
+for (bit, result) in results {
+    if case .thresholded(let values) = result.values {
+        measured[bit] = values
+    }
+}
+for (value, count) in try getCountsOfShots(fitted, measured).sorted(by: <) {
+    print("\(value): \(count)")
+}
+```
+
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
 `examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware
 configuration, and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `scripts/test-on-twin.sh` of
-`bindings/javascript`, `bindings/csharp`, `bindings/java` and `bindings/cpp` does from its language: a Bell pair of 500
-shots gives `00` and `11`, but for a few shots, in about a second.
+`bindings/javascript`, `bindings/csharp`, `bindings/java`, `bindings/cpp` and `bindings/swift` does from its language: a
+Bell pair of 500 shots gives `00` and `11`, but for a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit
   with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options). Each needs its

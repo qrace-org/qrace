@@ -20,5 +20,6 @@
   - [C#](reference/csharp.md)
   - [Java](reference/java.md)
   - [C++](reference/cpp.md)
+  - [Swift](reference/swift.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)

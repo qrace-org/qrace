@@ -60,9 +60,12 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 7: more languages
 
-- Python, R, Go, Dart, Swift and Ruby.
+- Python, R, Go, Dart and Ruby.
 - The C++ package for a build with CMake, which has to find it by `find_package`: it is found by pkg-config only.
-- The C++ package built in CI on all three systems: the jobs are there, and need what those of prototype 3 do.
+- The C++ and Swift packages built in CI on all three systems: the jobs are there, and need what those of prototype 3
+  do, and Swift 6 on the Mac.
+- The Swift package named by an address and a version: a package so named may not have the unsafe flags that say where
+  its library is, so it is only taken from a folder.
 - The same languages for rfqontrol, its twin and rfqontrol-tuner.
 
 ## Open questions

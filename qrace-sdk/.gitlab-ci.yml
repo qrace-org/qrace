@@ -353,3 +353,62 @@ cpp twin linux x86_64:
   needs: [cpp package linux x86_64]
   script:
     - bindings/cpp/scripts/test-on-twin.sh bindings/cpp/packages/*.tar.gz
+
+# Builds the library for the system of the job, and tests the package with it.
+.swift-library:
+  stage: build
+  needs: []
+  script:
+    - bindings/swift/scripts/test.sh
+  artifacts:
+    paths: [bindings/swift/lib/]
+
+swift library linux x86_64:
+  extends: [.linux-x86_64, .swift-library]
+
+swift library linux arm64:
+  extends: [.linux-arm64, .swift-library]
+
+# With the Swift of the Xcode the runner has.
+swift library macos arm64:
+  extends: [.macos-arm64, .swift-library]
+
+# The same as the JavaScript job of this name.
+swift twin linux x86_64:
+  extends: .linux-x86_64
+  stage: package
+  needs: [swift library linux x86_64]
+  script:
+    - bindings/swift/scripts/test-on-twin.sh
+
+# One package with the library of every system that was built. Nothing is published.
+swift package:
+  extends: .linux-x86_64
+  stage: package
+  needs:
+    - job: swift library linux x86_64
+    - job: swift library linux arm64
+      optional: true
+    - job: swift library macos arm64
+      optional: true
+  script:
+    - ls bindings/swift/lib
+    - bindings/swift/scripts/build-package.sh
+  artifacts:
+    paths: [bindings/swift/packages/]
+
+# Runs the examples from the package that all systems share, unpacked beside a new program.
+.swift-install:
+  stage: install
+  needs: [swift package]
+  script:
+    - bindings/swift/scripts/test-package.sh "$PWD"/bindings/swift/packages/*.tar.gz
+
+swift install linux x86_64:
+  extends: [.linux-x86_64, .swift-install]
+
+swift install linux arm64:
+  extends: [.linux-arm64, .swift-install]
+
+swift install macos arm64:
+  extends: [.macos-arm64, .swift-install]

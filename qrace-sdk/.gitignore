@@ -17,3 +17,7 @@
 /bindings/java/packages/
 /bindings/java/tests-on-twin/.gradle/
 /bindings/java/tests-on-twin/build/
+/bindings/swift/.build/
+/bindings/swift/Sources/*/*.h
+/bindings/swift/lib/
+/bindings/swift/packages/

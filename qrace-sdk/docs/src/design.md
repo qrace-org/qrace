@@ -93,7 +93,7 @@ Where alqontrol departs:
   `draw_histogram_svg` for counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In
   JavaScript `draw` takes an `output` too: `'text'`, `'svg'` or `'latex'`. In C# they are the methods `Draw`,
   `DrawSvg` and `DrawLatex` of a circuit, and in Java `draw`, `drawSvg` and `drawLatex`. In C++ they
-  are methods named as in Rust.
+  are methods named as in Rust, and in Swift `draw`, `drawSVG` and `drawLaTeX`.
 - **LaTeX is drawn by the package quantikz**, where Qiskit writes qcircuit: its source is short enough to edit by hand
   in a paper.
 - **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes
@@ -109,6 +109,9 @@ Where alqontrol departs:
   `Transpiler.Transpile`, `Algorithms.Qft`, `Qasm.Format`, `Counts.FromShots` and `Counts.GetExpectationValue`, and in
   Java the same with a small first letter. None in C# has an `Async` form, which [.NET's guidance][tap] keeps for what
   waits, not for what computes: `Task.Run` puts a call on another thread, as `CompletableFuture` does in Java.
+- **Swift has initializers where others have `from_qasm`**: `QuantumCircuit(qasm:)`, `QuantumCircuit(contentsOfFile:)`,
+  `SparsePauliOp([("ZZ", 1)])` and `Target(deviceConfig:)`. A circuit is a value, so it has no `copy`: `var other =
+  circuit` is one. What may take long is `async`, the same functions as in JavaScript, and runs on a thread of its own.
 - **C++ has the functions of Rust**, in the namespace `alqontrol`, with options that are plain structs. A circuit is
   copied when it is assigned or given by value, as a `std::vector` is, where Python's names share one.
 

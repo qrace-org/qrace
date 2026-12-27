@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/swift`: a package for Swift 6, which builds, draws, simulates and fits circuits with Qiskit's names, as
+  values that tasks may share. A Swift program had to call the C ABI and free each handle.
 - `bindings/swift`: the generated low layer of Swift, for a package to be compiled over it. Swift had only the C ABI,
   whose memory a program frees by hand.
 - `bindings/cpp`: a package for C++17, which builds, draws, simulates and fits circuits with Qiskit's names, and frees
