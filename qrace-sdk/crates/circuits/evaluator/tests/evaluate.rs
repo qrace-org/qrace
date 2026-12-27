@@ -374,6 +374,22 @@ fn what_a_program_may_not_say_is_invalid() {
             "the argument 'b' is given an array by its name",
         ),
         (
+            "int i = 1; int j = rotl(i, 1);",
+            "'i' has no bits to pick: it has no size",
+        ),
+        (
+            "int i = 1; int j = popcount(i + 1);",
+            "this needs bits, or a uint of a size, such as uint[8](x)",
+        ),
+        (
+            "const uint[4] i = 1; i[0] = 0;",
+            "'i' is a constant, and keeps its value",
+        ),
+        (
+            "uint[2] i = 1; int j = rotl(i);",
+            "there is no function 'rotl' of 1 arguments",
+        ),
+        (
             "int i = 1; int j = i[0];",
             "'i' has no bits to pick: it has no size",
         ),
@@ -609,8 +625,8 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "a set of the members of an array is not evaluated yet",
         ),
         (
-            "int n = popcount(5);",
-            "the function 'popcount' is not evaluated yet",
+            "float x = real(5);",
+            "the function 'real' is not evaluated yet",
         ),
         (
             "qubit q; duration d = durationof({x q;});",
@@ -998,6 +1014,23 @@ fn a_subroutine_reads_and_changes_the_arrays_it_is_given() {
 }
 
 #[test]
+fn an_array_is_given_as_the_other_arguments_leave_it() {
+    let program = "
+        def add_ten(mutable array[int, 1] a) -> int { a[0] += 10; return 1; }
+        def add(mutable array[int, 1] a, int number) { a[0] += number; }
+        qubit q;
+        array[int, 1] total = {0};
+        uint[4] bits = 6;
+        add(total, add_ten(total));
+        rx(total[0]) q;
+        rx(popcount(bits[add_ten(total)])) q;
+        rx(total[0]) q;
+    ";
+
+    assert_eq!(run(program), ["rx(11) 0", "rx(1) 0", "rx(21) 0"]);
+}
+
+#[test]
 fn bits_of_a_variable_are_read_and_given_values() {
     let program = "
         qubit q;
@@ -1015,6 +1048,37 @@ fn bits_of_a_variable_are_read_and_given_values() {
 
     let expected = ["rx(6) 0", "rx(3) 0", "rx(1) 0", "ry(-8) 0", "z 0"];
     assert_eq!(run(program), expected);
+}
+
+#[test]
+fn bits_are_counted_and_rotated_within_their_size() {
+    let program = "
+        qubit q;
+        uint[4] number = 9;
+        bit[3] c = \"011\";
+        int plain = 6;
+        rx(popcount(number)) q;
+        rx(popcount(~c)) q;
+        rx(popcount(\"1011\")) q;
+        ry(rotl(number, 1)) q;
+        ry(rotl(number, -1)) q;
+        ry(rotr(c, 1)) q;
+        ry(rotr(c, 3)) q;
+        rz(rotl(uint[3](plain), 1)) q;
+        rz(rotr(number[0:1], 1)) q;
+        const bit[4] MASK = \"0101\";
+        rx(popcount(MASK)) q;
+        rx(MASK[0]) q;
+        int least = -9223372036854775807;
+        rx(rotl(number, least - 1)) q;
+    ";
+
+    let expected = [
+        "rx(2) 0", "rx(1) 0", "rx(3) 0", "ry(3) 0", "ry(12) 0", "ry(5) 0", "ry(3) 0", "rz(5) 0",
+        "rz(2) 0", "rx(2) 0", "rx(1) 0", "rx(9) 0",
+    ];
+    let gates = run(program).split_off(3);
+    assert_eq!(gates, expected);
 }
 
 #[test]
@@ -1141,6 +1205,16 @@ fn what_an_if_on_a_measurement_cannot_do_is_unsupported() {
         (
             "def f(qubit a) -> int { x a; return 1; } if (c[0] && f(q[0]) == 1) { x q[1]; }",
             "a condition on a bit does something to the circuit",
+        ),
+        (
+            "def f(mutable array[int, 1] a) -> int { a[0] += 1; return a[0]; }
+             array[int, 1] a = {0}; if (c[0] == f(a)) { x q[1]; }",
+            "a condition on a bit calls a subroutine that changes an array",
+        ),
+        (
+            "def f(mutable array[int, 1] a) -> int { a[0] += 1; return a[0]; }
+             array[int, 1] a = {0}; switch (f(a) + c[0]) { case 1 { x q[1]; } }",
+            "a condition on a bit calls a subroutine that changes an array",
         ),
     ];
 

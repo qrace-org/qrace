@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `popcount`, `rotl` and `rotr` are evaluated. They were refused.
 - `alqontrol`: a bit of an `int[n]`, a `uint[n]` or the bits a block declares is read, given a value and measured into:
   `b[0] = measure q;`. It was refused.
 - `alqontrol`: a subroutine takes arrays, `readonly` or `mutable`. A program with such a call was refused.

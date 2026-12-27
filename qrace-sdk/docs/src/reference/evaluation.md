@@ -34,7 +34,8 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
 - **A `box` is the statements in it.** Its duration, as in `box[100us] { x q; }`, is not kept.
 - **Values are worked out**: `int`, `uint`, `float`, `angle` and `bool`, their operators, casts, `pi`, `tau`,
   `euler`, and the functions `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`,
-  `ceiling`, `mod` and `pow`. Two integers divide to an integer: `1 / 2` is 0.
+  `ceiling`, `mod` and `pow`. Two integers divide to an integer: `1 / 2` is 0. `popcount(x)`, `rotl(x, n)` and
+  `rotr(x, n)` are of bits and of integers with a size.
 - **A sized integer wraps around** when it is given a value or changed: a `uint[4]` at 15 is 0 after `+= 1`,
   and an `int[8]` at 127 is -128. An expression is worked out in 64 bits whatever the sizes in it, so the sum
   of two `uint[8]` is past 255 until it is given to one. An `int` or a `uint` without a size is kept in 64
@@ -157,8 +158,8 @@ Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 
 - An alias (`let`) of the bits a block declares.
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
-- `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, and a measurement given to
-  what is no bit: `int n = measure q;`.
+- `complex` values, the functions `real` and `imag`, and a measurement given to what is no bit:
+  `int n = measure q;`.
 - An `input` that is a duration, an array or a `complex`.
 - Externs, and an `end` in a subroutine.
 

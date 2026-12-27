@@ -25,7 +25,7 @@ use crate::scopes::Binding;
 use crate::values::{self, MAX_BITS, Value, ValueType};
 
 /// The functions of the language that are not worked out yet.
-const FUNCTIONS_NOT_EVALUATED: [&str; 5] = ["popcount", "rotl", "rotr", "real", "imag"];
+const FUNCTIONS_NOT_EVALUATED: [&str; 2] = ["real", "imag"];
 
 impl Evaluator<'_> {
     pub(super) fn get_value(&mut self, expression: &Expression) -> Result<Value> {
@@ -99,6 +99,9 @@ impl Evaluator<'_> {
         }
         if FUNCTIONS_NOT_EVALUATED.contains(&name.name.as_str()) {
             return refuse(span, &format!("the function '{}'", name.name));
+        }
+        if let Some(value) = self.call_bit_function(span, name, arguments)? {
+            return Ok(value);
         }
         let values = self.get_values(arguments)?;
         values::call_function(&name.name, &values).map_err(|fault| get_invalid(span, fault))

@@ -14,6 +14,7 @@
 
 mod array_arguments;
 mod arrays;
+mod bit_functions;
 mod branches;
 mod declarations;
 mod expressions;
