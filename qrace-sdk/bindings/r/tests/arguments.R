@@ -70,6 +70,7 @@ test("Each argument of a gate is one number", {
   get_error(circuit$cswap(0, 1:2, NULL), "`target1`")
   get_error(circuit$barrier(TRUE, 0), "`qubits` must be numbers")
   get_error(circuit$barrier(factor("1"), 0), "`qubits` must be numbers")
+  get_error(circuit$barrier(0, NULL), "`qubits` must be numbers")
   stopifnot(circuit$size() == 0)
 })
 

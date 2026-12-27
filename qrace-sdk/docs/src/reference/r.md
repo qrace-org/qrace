@@ -44,7 +44,7 @@ from 1. In R they are:
 | `append(name, params, qubits)` | A gate by its name |
 | `measure(qubits, clbits)` | A qubit into a bit, or each of a vector of qubits into the bit at its place |
 | `measure_all()`, `reset(qubit)` | |
-| `barrier(...)` | `barrier(0, 1)`, `barrier(0:1)`, or `barrier()` for all of them |
+| `barrier(...)` | `barrier(0, 1)`, `barrier(0:1)`, or `barrier()` for all of them, as an empty vector is |
 | `delay(duration, qubits, unit)` | A qubit or a vector of them, and `"ns"`, `"us"`, `"ms"` or `"s"` |
 | `add_quantum_register(size, name)`, `add_classical_register(size, name)` | |
 | `circuit$num_qubits`, `circuit$num_clbits`, `circuit$parameters` | |

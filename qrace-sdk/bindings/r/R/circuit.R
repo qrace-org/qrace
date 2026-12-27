@@ -77,7 +77,9 @@ circuit_methods <- list(
   },
   barrier = function(self, ...) {
     qubits <- list(...)
-    if (!all(vapply(qubits, is_plain, logical(1)))) {
+    # `NULL` alone is an empty vector, which `c()` makes. Beside a qubit it is one that is missing.
+    is_empty <- length(qubits) == 1 && is.null(qubits[[1]])
+    if (!is_empty && !all(vapply(qubits, is_plain, logical(1)))) {
       stop("`qubits` must be numbers", call. = FALSE)
     }
     alq_quantum_circuit_barrier(self[["handle"]], as.numeric(unlist(qubits)))

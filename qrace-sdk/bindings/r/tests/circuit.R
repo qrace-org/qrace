@@ -60,10 +60,11 @@ test("Qubits are measured into as many bits, or not at all", {
 })
 
 test("No qubits are every qubit to a barrier and to a delay", {
-  circuit <- quantum_circuit(2)$barrier()$barrier(0, 1)$barrier(0:1)
-  circuit$delay(1, numeric(), "ns")$delay(2, 1, "us")
+  circuit <- quantum_circuit(2)$barrier()$barrier(NULL)$barrier(numeric())$barrier(0, 1)$barrier(0:1)
+  circuit$delay(1, numeric(), "ns")$delay(2, 1, "us")$delay(3, NULL, "ms")
 
-  expected <- "barrier;\nbarrier q[0], q[1];\nbarrier q[0], q[1];\ndelay[1ns];\ndelay[2us] q[1];\n"
+  barriers <- "q;\nbarrier;\nbarrier;\nbarrier;\nbarrier q[0], q[1];\nbarrier q[0], q[1];\n"
+  expected <- paste0(barriers, "delay[1ns];\ndelay[2us] q[1];\ndelay[3ms];\n")
   stopifnot(endsWith(circuit$to_qasm(), expected))
 })
 
