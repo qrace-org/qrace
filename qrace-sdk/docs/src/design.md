@@ -114,6 +114,9 @@ Where alqontrol departs:
   circuit` is one. What may take long is `async`, the same functions as in JavaScript, and runs on a thread of its own.
 - **C++ has the functions of Rust**, in the namespace `alqontrol`, with options that are plain structs. A circuit is
   copied when it is assigned or given by value, as a `std::vector` is, where Python's names share one.
+- **Ruby has the functions of Rust as methods of the module `Alqontrol`**, with options as keywords, and names such as
+  `:svg` and `:linear` as symbols. What adds to a circuit gives the circuit back, so that calls can follow one another,
+  where Qiskit gives what was added.
 
 [tap]: https://learn.microsoft.com/en-us/dotnet/standard/asynchronous-programming-patterns/implementing-the-task-based-asynchronous-pattern
 
@@ -174,7 +177,7 @@ is for tests and examples only.
 - **A wrapper runs what it was asked, or refuses.** An argument of another type, or an option there is none of, is an
   error that names it, and is never made into a number or left out. It is the error the language has for that, if it
   has one: C#'s `ArgumentOutOfRangeException`, Java's
-  `IllegalArgumentException` or C++'s `std::invalid_argument` for a qubit below 0.
+  `IllegalArgumentException`, C++'s `std::invalid_argument` or Ruby's `RangeError` for a qubit below 0.
 - **A state is not listed as objects past 20 qubits** in a language that makes an object for each value: a million
   fit in its memory, and many more do not. The probabilities are an array of numbers for a state of any size, and one
   amplitude is asked for by its index.

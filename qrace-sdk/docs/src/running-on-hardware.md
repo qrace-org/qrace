@@ -257,11 +257,40 @@ for (value, count) in try getCountsOfShots(fitted, measured).sorted(by: <) {
 }
 ```
 
+And in Ruby:
+
+```ruby
+require 'alqontrol'
+require 'rfqontrol'
+
+circuit = Alqontrol::QuantumCircuit.new(2, 2).h(0).cx(0, 1).measure([0, 1], [0, 1])
+
+# 1. Fit the circuit to the device.
+target = Alqontrol::Target.from_device_config(File.read('device.json'))
+fitted = Alqontrol.transpile(circuit, target).circuit
+
+# 2. Compile its program for the cluster.
+device = Rfqontrol::DeviceConfig.from_file('device.json')
+hardware = Rfqontrol::HardwareConfig.from_file('hardware.json')
+compiled = Rfqontrol.compile(fitted.to_qasm, device: device, hardware: hardware, repetitions: 500)
+
+# 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
+chip = Rfqontrol::Chip.from_file('chip.toml')
+wiring = Rfqontrol::Wiring.from_file('wiring.toml')
+results = Rfqontrol::Twin.start(chip, wiring) do |twin|
+  Rfqontrol::Cluster.connect(twin.cluster_address) { |cluster| cluster.run(compiled.clusters['cluster']) }
+end
+
+# 4. Count what each bit was measured as, shot by shot.
+measured = results.transform_values { |result| result.values.bits }
+Alqontrol.get_counts_of_shots(fitted, measured).each { |bits, count| puts "#{bits}: #{count}" }
+```
+
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
-`examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware
-configuration, and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `scripts/test-on-twin.sh` of
-`bindings/javascript`, `bindings/csharp`, `bindings/java`, `bindings/cpp` and `bindings/swift` does from its language: a
+`examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware configuration,
+and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `scripts/test-on-twin.sh` of `bindings/javascript`,
+`bindings/csharp`, `bindings/java`, `bindings/cpp`, `bindings/swift` and `bindings/ruby` does from its language: a
 Bell pair of 500 shots gives `00` and `11`, but for a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit

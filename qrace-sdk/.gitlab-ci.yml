@@ -29,7 +29,7 @@ checks:
     - rustup component add rustfmt clippy
     - !reference [.rfqontrol-over-https, before_script]
   script:
-    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' | xargs grep -L "$LICENSE_HEADER" || true)
+    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' '*.gemspec' | xargs grep -L "$LICENSE_HEADER" || true)
     - test -z "$missing" || { echo "No licence header in $missing"; exit 1; }
     - cargo fmt --check
     - cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -108,6 +108,14 @@ checks:
   before_script:
     - !reference [.macos-arm64, before_script]
     - command -v pkg-config || brew install pkgconf
+
+# The Ruby of macOS itself is too old.
+.macos-arm64-ruby:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - brew list ruby || brew install ruby
+    - export PATH="$(brew --prefix ruby)/bin:$PATH"
 
 # Builds the addon for the system of the job, and tests the package with it.
 .javascript-addon:
@@ -412,3 +420,30 @@ swift install linux arm64:
 
 swift install macos arm64:
   extends: [.macos-arm64, .swift-install]
+
+# Builds the gem for the system of the job, which has one of its own, and tests it installed.
+.ruby-package:
+  stage: build
+  needs: []
+  script:
+    - bindings/ruby/scripts/test.sh
+    - bindings/ruby/scripts/test-package.sh
+  artifacts:
+    paths: [bindings/ruby/packages/]
+
+ruby package linux x86_64:
+  extends: [.linux-x86_64, .ruby-package]
+
+ruby package linux arm64:
+  extends: [.linux-arm64, .ruby-package]
+
+ruby package macos arm64:
+  extends: [.macos-arm64-ruby, .ruby-package]
+
+# The same as the JavaScript job of this name.
+ruby twin linux x86_64:
+  extends: .linux-x86_64
+  stage: package
+  needs: [ruby package linux x86_64]
+  script:
+    - bindings/ruby/scripts/test-on-twin.sh bindings/ruby/packages/*.gem

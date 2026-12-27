@@ -1,7 +1,7 @@
 # Getting started
 
 The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++, from
-Swift and from [C](reference/c.md).
+Swift, from Ruby and from [C](reference/c.md).
 
 ## From a terminal
 
@@ -190,6 +190,22 @@ for (bits, count) in result.getCounts().sorted(by: <) {
 ```
 
 [Swift](reference/swift.md) says how to make the package, which is not published yet either, and what else it has.
+
+## From Ruby
+
+```ruby
+require 'alqontrol'
+
+circuit = Alqontrol::QuantumCircuit.new(2, 2)
+circuit.h(0)
+circuit.cx(0, 1)
+circuit.measure([0, 1], [0, 1])
+puts circuit.draw
+
+Alqontrol.simulate(circuit, shots: 1000).get_counts.each { |bits, count| puts "#{bits}: #{count}" }
+```
+
+[Ruby](reference/ruby.md) says how to make the gem, which is not published yet either, and what else it has.
 
 ## Next
 
