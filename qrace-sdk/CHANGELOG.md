@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_get_version` gives the version of the library that is loaded. A program knew only the one it was
+  built with.
 - Every language: `instructions` lists what a circuit does, each gate, measurement and wait, and the blocks of an `if`.
   A program could only read the text of a circuit.
 - `alqontrol`: an OpenQASM 2 program in a file includes files of its own. It was refused.

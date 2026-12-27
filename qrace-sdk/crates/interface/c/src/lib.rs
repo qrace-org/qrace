@@ -44,6 +44,7 @@ mod svg;
 mod target;
 mod text;
 mod transpile;
+mod version;
 
 pub use algorithms::*;
 pub use circuit::*;
@@ -73,3 +74,4 @@ pub use svg::*;
 pub use target::*;
 pub use text::alq_free_string;
 pub use transpile::*;
+pub use version::alq_get_version;

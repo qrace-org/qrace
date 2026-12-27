@@ -84,6 +84,16 @@ fn use_the_library() {
     fit_a_circuit();
     count_the_shots_of_a_device();
     read_the_instructions_of_a_circuit();
+    read_the_version();
+}
+
+fn read_the_version() {
+    let mut version: *mut c_char = ptr::null_mut();
+    // SAFETY: `version` can be written to, and what it is given is freed once.
+    unsafe {
+        assert_eq!(alq_get_version(&mut version), AlqStatus::ALQ_OK);
+        alq_free_string(version);
+    }
 }
 
 fn format_a_program() {

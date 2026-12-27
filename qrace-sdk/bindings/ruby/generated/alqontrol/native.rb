@@ -175,6 +175,12 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    GET_VERSION = Fiddle::Function.new(
+      LIBRARY['alq_get_version'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     GRADIENT_FREE = Fiddle::Function.new(
       LIBRARY['alq_gradient_free'],
       [Fiddle::TYPE_VOIDP],

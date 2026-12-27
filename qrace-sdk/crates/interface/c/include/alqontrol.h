@@ -1602,6 +1602,14 @@ AlqStatus alq_fitted_circuit_get_final_layout(const struct AlqFittedCircuit *fit
 // fitted must be null or a handle of a fitted circuit that was not freed before.
 void alq_fitted_circuit_free(struct AlqFittedCircuit *fitted);
 
+// The version of the library that is loaded, as 2026.12.0. It may be another than the one a
+// program was compiled with.
+//
+// On success *version is text to free with alq_free_string; on failure it is null.
+//
+// version must point to memory a pointer can be written to.
+AlqStatus alq_get_version(char **version);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

@@ -372,6 +372,18 @@ module AlqontrolLayer
     end
   end
 
+  # The version of the library that is loaded, as `2026.12.0`. It may be another than the one a
+  # program was compiled with.
+  #
+  # On success `*version` is text to free with `alq_free_string`; on failure it is null.
+  def self.get_version
+    call([]) do |arena|
+      version_native = arena.allocate(8)
+      check(Native::GET_VERSION.call(version_native))
+      take_text(read_numbers(version_native, 1, 8, 'J').first)
+    end
+  end
+
   # Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
   # `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
   # freed. On a failure neither is written.

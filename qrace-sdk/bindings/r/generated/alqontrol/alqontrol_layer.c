@@ -1042,6 +1042,21 @@ static SEXP C_alq_get_statevector(SEXP circuit_value) {
     return result;
 }
 
+static SEXP C_alq_get_version(void) {
+    char *version_native = NULL;
+    SEXP version_owner = PROTECT(make_owner("text", free_text));
+    AlqStatus status = alq_get_version(&version_native);
+    R_SetExternalPtrAddr(version_owner, version_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(version_native));
+    free_text(version_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_alq_gradient_get_values(SEXP gradient_value) {
     AlqGradient *gradient_native = read_handle(gradient_value, "gradient", "AlqGradient");
     const double *values_native = NULL;
@@ -2534,6 +2549,7 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_get_expectation_value_of_counts", (DL_FUNC)&C_alq_get_expectation_value_of_counts, 2},
     {"C_alq_get_gradient", (DL_FUNC)&C_alq_get_gradient, 4},
     {"C_alq_get_statevector", (DL_FUNC)&C_alq_get_statevector, 1},
+    {"C_alq_get_version", (DL_FUNC)&C_alq_get_version, 0},
     {"C_alq_gradient_get_values", (DL_FUNC)&C_alq_gradient_get_values, 1},
     {"C_alq_grover_operator", (DL_FUNC)&C_alq_grover_operator, 2},
     {"C_alq_grover_oracle", (DL_FUNC)&C_alq_grover_oracle, 1},

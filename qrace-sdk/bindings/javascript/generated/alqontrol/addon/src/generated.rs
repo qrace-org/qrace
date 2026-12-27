@@ -554,6 +554,7 @@ mod library {
         pub fn alq_get_expectation_value_of_counts(counts: *mut c_void, observable: *mut c_void, value: *mut f64) -> i32;
         pub fn alq_get_gradient(circuit: *mut c_void, names: *const *const c_char, name_count: usize, values: *const f64, value_count: usize, observable: *mut c_void, gradient: *mut *mut c_void) -> i32;
         pub fn alq_get_statevector(circuit: *mut c_void, statevector: *mut *mut c_void) -> i32;
+        pub fn alq_get_version(version: *mut *mut c_char) -> i32;
         pub fn alq_gradient_free(gradient: *mut c_void);
         pub fn alq_gradient_get_values(gradient: *mut c_void, values: *mut *const f64, value_count: *mut usize) -> i32;
         pub fn alq_grover_operator(oracle: *mut c_void, state_preparation: *mut c_void, circuit: *mut *mut c_void) -> i32;
@@ -1366,6 +1367,21 @@ fn call_alq_get_statevector(circuit: Option<Arc<Handle>>, is_waiting: bool) -> R
     check(status)?;
     let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true);
     Ok(statevector_read)
+}
+
+#[napi(js_name = "alqGetVersion")]
+pub fn alq_get_version() -> Result<Option<String>> {
+    call_alq_get_version()
+}
+
+fn call_alq_get_version() -> Result<Option<String>> {
+    let mut version_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_get_version(&mut version_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let version_read = unsafe { take_text(version_native) };
+    Ok(version_read)
 }
 
 #[napi(js_name = "alqGradientGetValues")]

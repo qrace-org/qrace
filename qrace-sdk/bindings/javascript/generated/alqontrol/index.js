@@ -317,6 +317,14 @@ async function getStatevector(circuit) {
   }
 }
 
+function getVersion() {
+  try {
+    return addon.alqGetVersion();
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function gradientGetValues(gradient) {
   try {
     return addon.alqGradientGetValues(unwrap(gradient, AlqGradient, 'gradient'));
@@ -1219,6 +1227,7 @@ module.exports = {
   getExpectationValueOfCounts,
   getGradient,
   getStatevector,
+  getVersion,
   gradientGetValues,
   groverOperator,
   groverOracle,

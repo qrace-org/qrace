@@ -103,6 +103,9 @@ internal static unsafe class Native
     internal static extern int alq_get_statevector(nint @circuit, nint* @statevector);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_get_version(byte** @version);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_gradient_free(nint @gradient);
 
     [DllImport(Library, ExactSpelling = true)]

@@ -472,6 +472,23 @@ func GetStatevector(circuit *QuantumCircuit) (statevector *Statevector, err erro
 	return newStatevector(statevectorNative), nil
 }
 
+// The version of the library that is loaded, as `2026.12.0`. It may be another than the one a
+// program was compiled with.
+//
+// On success `*version` is text to free with `alq_free_string`; on failure it is null.
+func GetVersion() (version string, err error) {
+	call := newCall()
+	defer call.end()
+	var versionNative *C.char
+	err = call.run(func() int32 {
+		return int32(C.alq_get_version(&versionNative))
+	})
+	if err != nil {
+		return
+	}
+	return takeText(versionNative), nil
+}
+
 // Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
 // `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
 // freed. On a failure neither is written.

@@ -974,6 +974,19 @@
       ]
     },
     {
+      "name": "alq_get_version",
+      "docs": "The version of the library that is loaded, as `2026.12.0`. It may be another than the one a\nprogram was compiled with.\n\nOn success `*version` is text to free with `alq_free_string`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "version",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_gradient_free",
       "docs": "Frees a gradient. Passing null does nothing.",
       "is_long": false,

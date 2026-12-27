@@ -19,8 +19,6 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 3: JavaScript, C# and Java
 
-- A way to ask the loaded library its version, added to the generator and to both C ABIs together: a wrapper
-  has the version as a constant, and the C ABI has no function for it.
 - The generator of wrappers, in rfqontrol's repository, and one image with every language's tools.
 - The packages built in CI on all three systems: the jobs are there, and need runners for Linux on arm64 and for
   macOS.

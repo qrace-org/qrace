@@ -490,6 +490,14 @@ export declare function getGradient(circuit: AlqQuantumCircuit | null, names: (s
 export declare function getStatevector(circuit: AlqQuantumCircuit | null): Promise<AlqStatevector>;
 
 /**
+ * The version of the library that is loaded, as `2026.12.0`. It may be another than the one a
+ * program was compiled with.
+ *
+ * On success `*version` is text to free with `alq_free_string`; on failure it is null.
+ */
+export declare function getVersion(): string | null;
+
+/**
  * Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
  * `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
  * freed. On a failure neither is written.

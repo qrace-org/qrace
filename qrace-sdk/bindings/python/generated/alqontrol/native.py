@@ -161,6 +161,10 @@ alq_get_statevector = LIBRARY.alq_get_statevector
 alq_get_statevector.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
 alq_get_statevector.restype = ctypes.c_int32
 
+alq_get_version = LIBRARY.alq_get_version
+alq_get_version.argtypes = [ctypes.POINTER(ctypes.c_void_p)]
+alq_get_version.restype = ctypes.c_int32
+
 alq_gradient_free = LIBRARY.alq_gradient_free
 alq_gradient_free.argtypes = [ctypes.c_void_p]
 alq_gradient_free.restype = None

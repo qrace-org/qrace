@@ -364,6 +364,16 @@ extension AlqontrolLayer {
         return Statevector(statevectorNative)
     }
 
+    /// The version of the library that is loaded, as `2026.12.0`. It may be another than the one a
+    /// program was compiled with.
+    ///
+    /// On success `*version` is text to free with `alq_free_string`; on failure it is null.
+    static func getVersion() throws -> String? {
+        var versionNative: UnsafeMutablePointer<CChar>?
+        try check(alq_get_version(&versionNative))
+        return takeText(versionNative)
+    }
+
     /// Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
     /// `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
     /// freed. On a failure neither is written.

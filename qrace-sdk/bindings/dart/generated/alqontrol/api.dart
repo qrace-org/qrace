@@ -562,6 +562,25 @@ int _getStatevector(int circuitAddress) {
   }
 }
 
+/// The version of the library that is loaded, as `2026.12.0`. It may be another than the one a
+/// program was compiled with.
+///
+/// On success `*version` is text to free with `alq_free_string`; on failure it is null.
+String? getVersion() {
+  return runNow([], () => _getVersion());
+}
+
+String? _getVersion() {
+  final arena = Arena();
+  try {
+    final versionNative = arena<Pointer<Char>>();
+    check(native.getVersion(versionNative));
+    return takeText(versionNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
 /// `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
 /// freed. On a failure neither is written.

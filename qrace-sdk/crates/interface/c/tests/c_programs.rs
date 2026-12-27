@@ -32,6 +32,11 @@ const EXAMPLE_START: &str = "```c\n";
 const EXAMPLE_END: &str = "```\n";
 
 #[test]
+fn the_library_says_its_version() {
+    run_program("version");
+}
+
+#[test]
 fn a_program_is_formatted() {
     run_program("format");
 }

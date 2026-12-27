@@ -358,6 +358,16 @@ inline Statevector get_statevector(const QuantumCircuit& circuit) {
     return Statevector(statevector_native);
 }
 
+/// The version of the library that is loaded, as `2026.12.0`. It may be another than the one a
+/// program was compiled with.
+///
+/// On success `*version` is text to free with `alq_free_string`; on failure it is null.
+inline std::optional<std::string> get_version() {
+    char* version_native = nullptr;
+    check(::alq_get_version(&version_native));
+    return take_text(version_native);
+}
+
 /// Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
 /// `*value_count` how many there are. The array is the gradient's, and valid until the gradient is
 /// freed. On a failure neither is written.

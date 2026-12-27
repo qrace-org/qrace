@@ -373,6 +373,17 @@ def get_statevector(circuit: QuantumCircuit | None) -> Statevector:
         return Statevector(statevector_native.value)
 
 
+def get_version() -> str:
+    """The version of the library that is loaded, as `2026.12.0`. It may be another than the one a
+    program was compiled with.
+
+    On success `*version` is text to free with `alq_free_string`; on failure it is null.
+    """
+    version_native = ctypes.c_void_p()
+    check(native.alq_get_version(ctypes.byref(version_native)))
+    return take_text(version_native.value)
+
+
 def gradient_get_values(gradient: Gradient | None) -> array.array[float]:
     """Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to
     `*value_count` how many there are. The array is the gradient's, and valid until the gradient is

@@ -183,6 +183,11 @@ final getStatevector = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Pointer<Void>>)
 >('alq_get_statevector');
 
+final getVersion = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Char>>),
+  int Function(Pointer<Pointer<Char>>)
+>('alq_get_version');
+
 final gradientFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)

@@ -361,6 +361,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_get_version_handle = find("alq_get_version", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+
+    static int alq_get_version(MemorySegment version) {
+        try {
+            return (int) alq_get_version_handle.invokeExact(version);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_gradient_free_handle = find("alq_gradient_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void alq_gradient_free(MemorySegment gradient) {
