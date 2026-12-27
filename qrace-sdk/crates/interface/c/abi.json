@@ -15,8 +15,11 @@
   "error_classes": {
     "cpp": "alqontrol/error.hpp#alqontrol::detail::LibraryError",
     "csharp": "Alqontrol.AlqontrolException",
+    "dart": null,
     "java": "alqontrol.AlqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
+    "r": null,
+    "ruby": null,
     "swift": null
   },
   "free_text": "alq_free_string",
@@ -203,82 +206,98 @@
     {
       "name": "AlqCounts",
       "docs": "A count for each key, in the order of the keys as text: how many shots measured each value\nof the bits, or how many of each operation a circuit has.",
-      "free": "alq_counts_free"
+      "free": "alq_counts_free",
+      "is_shared": true
     },
     {
       "name": "AlqDrawOptions",
       "docs": "How a circuit is drawn.\n\nEach option is set by a function of its own, so that an option added later is one more\nfunction, and a caller of the ones there are is not changed.",
-      "free": "alq_draw_options_free"
+      "free": "alq_draw_options_free",
+      "is_shared": false
     },
     {
       "name": "AlqFittedCircuit",
       "docs": "A circuit fitted to a device, and where its qubits are.",
-      "free": "alq_fitted_circuit_free"
+      "free": "alq_fitted_circuit_free",
+      "is_shared": true
     },
     {
       "name": "AlqGradient",
       "docs": "How fast the value of an observable grows with each parameter of a circuit: a number a\nparameter.",
-      "free": "alq_gradient_free"
+      "free": "alq_gradient_free",
+      "is_shared": true
     },
     {
       "name": "AlqHistogramOptions",
       "docs": "How counts are drawn as SVG. Each option is set by a function of its own.",
-      "free": "alq_histogram_options_free"
+      "free": "alq_histogram_options_free",
+      "is_shared": false
     },
     {
       "name": "AlqLatexOptions",
       "docs": "How a circuit is drawn as LaTeX. Each option is set by a function of its own.",
-      "free": "alq_latex_options_free"
+      "free": "alq_latex_options_free",
+      "is_shared": false
     },
     {
       "name": "AlqMeasuredBits",
       "docs": "What each bit of a circuit was measured as in every shot, by the name of the bit.",
-      "free": "alq_measured_bits_free"
+      "free": "alq_measured_bits_free",
+      "is_shared": false
     },
     {
       "name": "AlqNoiseModel",
       "docs": "How noisy the qubits of a simulation are. Each kind of noise is set by a function of its\nown.\n\nA chance is from 0 to 1. What is set is checked when a circuit is simulated with it.",
-      "free": "alq_noise_model_free"
+      "free": "alq_noise_model_free",
+      "is_shared": false
     },
     {
       "name": "AlqQuantumCircuit",
       "docs": "A quantum circuit: an OpenQASM 3 program, and what is added to it.\n\nA qubit is the number of its place among the qubits of the circuit, from 0, and a bit that\nof its place among the bits.",
-      "free": "alq_quantum_circuit_free"
+      "free": "alq_quantum_circuit_free",
+      "is_shared": false
     },
     {
       "name": "AlqSimulationOptions",
       "docs": "What is asked of a simulation.\n\nEach option is set by a function of its own, so that an option added later is one more\nfunction, and a caller of the ones there are is not changed.",
-      "free": "alq_simulation_options_free"
+      "free": "alq_simulation_options_free",
+      "is_shared": false
     },
     {
       "name": "AlqSimulationResult",
       "docs": "What a simulation gives: its counts, and the shots and the seed it ran with.",
-      "free": "alq_simulation_result_free"
+      "free": "alq_simulation_result_free",
+      "is_shared": true
     },
     {
       "name": "AlqSparsePauliOp",
       "docs": "A sum of Pauli strings, each with a number: `ZZ + 0.5 * XI`.\n\nA string has a letter a qubit, `I`, `X`, `Y` or `Z`, with qubit 0 last, as the bits of a\ncount's key are and as Qiskit writes one.",
-      "free": "alq_sparse_pauli_op_free"
+      "free": "alq_sparse_pauli_op_free",
+      "is_shared": true
     },
     {
       "name": "AlqStatevector",
       "docs": "The state of the qubits of a circuit: an amplitude for each value they can have.",
-      "free": "alq_statevector_free"
+      "free": "alq_statevector_free",
+      "is_shared": true
     },
     {
       "name": "AlqSvgOptions",
       "docs": "How a circuit is drawn as SVG. Each option is set by a function of its own.",
-      "free": "alq_svg_options_free"
+      "free": "alq_svg_options_free",
+      "is_shared": false
     },
     {
       "name": "AlqTarget",
       "docs": "A device, as the transpiler sees it.",
-      "free": "alq_target_free"
+      "free": "alq_target_free",
+      "is_shared": true
     },
     {
       "name": "AlqTranspileOptions",
       "docs": "How a circuit is fitted to a device. Each option is set by a function of its own.",
-      "free": "alq_transpile_options_free"
+      "free": "alq_transpile_options_free",
+      "is_shared": false
     }
   ],
   "functions": [

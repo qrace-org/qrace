@@ -19,6 +19,17 @@ that they have been altered from the originals.
 # shortest of many circuits: a wrapper for a language with an event loop runs them off it.
 long = ["alq_simulate", "alq_get_statevector", "alq_get_expectation_value", "alq_get_gradient", "alq_transpile"]
 
+# What several threads may read at the same time. A circuit is not here, as a method may change it.
+shared = [
+  "AlqCounts",
+  "AlqFittedCircuit",
+  "AlqGradient",
+  "AlqSimulationResult",
+  "AlqSparsePauliOp",
+  "AlqStatevector",
+  "AlqTarget",
+]
+
 # The class a wrapper throws what the library refuses as, by the language. For JavaScript it is in
 # a module, seen from where the package keeps index.js: native/<system>. For C++ it is in a header.
 [errors]
