@@ -56,8 +56,7 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 - Package each: NuGet, Maven and npm, with the library or the addon built for each system, so that a user
   installs a package and builds nothing. The npm package holds the addons of the system it is built on.
 - Find the C++ package with CMake, as with pkg-config: the image has no CMake to test it with.
-- Run the tests of the eight languages in CI, in the toolchain image. They are run by hand, and on
-  linux/arm64 only: the image builds for linux/amd64 too, and no test has run in it there.
+- Run the tests of the wrappers on macOS and on Linux on arm64 in CI too: its jobs are for Linux on x86_64.
 - Run the JavaScript layer on Bun and on Deno, which load Node-API addons. Neither is in the image.
 - A way to ask the loaded library its version, in the generator and the C ABIs together. A low layer has
   the version of the source it was generated from as a constant, and cannot tell that it was given another

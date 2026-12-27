@@ -16,6 +16,103 @@ checks:
     - cargo clippy --all-targets -- -D warnings
     - cargo test
 
+# The tests of a wrapper, in the image its language publishes, and those of the package that is
+# made of it. The images are those of alqontrol's jobs. What they lack is Rust and a C compiler.
+.wrapper:
+  stage: check
+  needs: []
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends build-essential ca-certificates curl git pkg-config
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
+    - export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+
+python wrapper:
+  extends: .wrapper
+  image: ghcr.io/astral-sh/uv:0.14.0-debian
+  variables:
+    UV_PYTHON: "3.12"
+  script:
+    - cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulator
+    - cd bindings/python
+    - uv run pytest
+
+go wrapper:
+  extends: .wrapper
+  image: golang:1.27.5-bookworm
+  script:
+    - cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulator
+    - cd bindings/go
+    - test -z "$(gofmt -l .)"
+    - go vet ./...
+    - go test -race ./...
+
+javascript wrapper:
+  extends: .wrapper
+  image: node:26.15.1-bookworm
+  script:
+    - cd bindings/javascript
+    - npm ci
+    - npm run build
+    - npm test
+    - npm run test:package
+
+csharp wrapper:
+  extends: .wrapper
+  image: mcr.microsoft.com/dotnet/sdk:8.0.428-jammy
+  variables:
+    DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  script:
+    - cd bindings/csharp
+    - scripts/build-libraries.sh
+    - dotnet test tests
+    - scripts/test-package.sh
+
+java wrapper:
+  extends: .wrapper
+  image: eclipse-temurin:25.0.5_8-jdk-jammy
+  variables:
+    GRADLE_OPTS: -Dorg.gradle.daemon=false
+  script:
+    - cd bindings/java
+    - scripts/build-libraries.sh
+    - ./gradlew test
+    - scripts/test-package.sh
+
+cpp wrapper:
+  extends: .wrapper
+  image: buildpack-deps:bookworm
+  script:
+    - bindings/cpp/scripts/test.sh
+
+swift wrapper:
+  extends: .wrapper
+  image: swift:6.4.4-jammy
+  script:
+    - bindings/swift/scripts/test.sh
+    - bindings/swift/scripts/test-package.sh
+
+r wrapper:
+  extends: .wrapper
+  image: rocker/r-ver:4.3.3
+  script:
+    - bindings/r/scripts/test.sh
+    - bindings/r/scripts/test-package.sh
+
+dart wrapper:
+  extends: .wrapper
+  image: dart:3.14.5
+  script:
+    - bindings/dart/scripts/test.sh
+    - bindings/dart/scripts/test-package.sh
+
+ruby wrapper:
+  extends: .wrapper
+  image: ruby:3.2-bookworm
+  script:
+    - bindings/ruby/scripts/test.sh
+    - bindings/ruby/scripts/test-package.sh
+
 # The jobs below make a release, on a tag v<version>.
 .release-tags:
   rules:
