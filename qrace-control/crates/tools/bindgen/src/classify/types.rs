@@ -75,7 +75,8 @@ pub fn get_value_type(name: &str, types: &Types) -> Result<ValueType> {
         _ => {
             return Err(Error::new(format!(
                 "`{name}` is no type the generator knows: it knows bool, u8, u16, u32, i32, i64, \
-                 u64, usize, f64, and the public structs and int-sized enums of the crate"
+                 u64, usize, f64, and the public structs and int-sized enums of the crate that \
+                 `skip` in bindings.toml does not name"
             )));
         }
     };

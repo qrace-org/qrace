@@ -774,6 +774,12 @@ fn what_the_settings_skip_is_left_out_with_the_types_only_it_reaches() {
     );
     let message = get_message(classify_text("", r#"skip = ["abc_gone"]"#));
     assert!(message.contains("`abc_gone` under `skip`"), "{message}");
+    let message = get_message(classify_text(text, r#"skip = ["AbcTwinKind"]"#));
+    assert!(message.contains("`AbcTwinKind` is no type"), "{message}");
+    assert!(
+        message.ends_with("that `skip` in bindings.toml does not name"),
+        "{message}"
+    );
 }
 
 #[test]

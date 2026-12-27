@@ -104,7 +104,7 @@ swift = "AbcFailure"
 | --- | --- |
 | `name` | What wrappers are named after, if not the library's name without its `_ffi`. |
 | `header` | The notice every generated file starts with, as a comment: the licence. |
-| `skip` | The functions, structs and enums that wrappers leave out, by name, where a `*` stands for any run of characters: those the library has only when built with a Cargo feature. A struct that holds one of them is named too; another that no function reaches is left out by itself. |
+| `skip` | The functions, structs and enums that wrappers leave out, by name, where a `*` stands for any run of characters: those the library has only when built with a Cargo feature. A struct that holds one of them, and an enum that only they use, are named too; another struct that no function reaches is left out by itself. A constant is never left out. |
 | `long` | The functions that may take long, by name: those that talk to an instrument, parse or compile. A `*` stands for any run of characters. A wrapper for a language with an event loop runs these off it. |
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 | `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. `index` above is one number that may be left out, beside `num_bins`. |
