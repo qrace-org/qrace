@@ -24,6 +24,7 @@
   - [Swift](reference/swift.md)
   - [R](reference/r.md)
   - [Dart](reference/dart.md)
+  - [Ruby](reference/ruby.md)
   - [C ABI](reference/c-abi.md)
   - [Wrapper generator](reference/bindgen.md)
 - [Contributing](CONTRIBUTING.md)

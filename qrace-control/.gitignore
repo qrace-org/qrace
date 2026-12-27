@@ -30,3 +30,5 @@ __pycache__/
 /bindings/dart/lib/src/native/
 /bindings/dart/packages/
 /bindings/dart/pubspec.lock
+/bindings/ruby/native/
+/bindings/ruby/packages/

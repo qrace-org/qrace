@@ -17,7 +17,6 @@ require_relative 'handles'
 require_relative 'native'
 require_relative 'runtime'
 require_relative 'structs'
-require_relative 'failure'
 
 module RfqontrolTwinLayer
   # The version of the library this was generated from.
@@ -27,7 +26,7 @@ module RfqontrolTwinLayer
   def self.check(status)
     return if status.zero?
 
-    raise Failure.new(
+    raise Rfqontrol::Error.new(
       get_choice(STATUS, status),
       read_text(Native::LAST_ERROR_MESSAGE.call.to_i),
       0,
