@@ -55,3 +55,4 @@ pub use inputs::{bind_inputs, get_input_names};
 pub use rfqontrol_gates::one_qubit::Matrix;
 pub use roundings::Roundings;
 pub use standard_gates::{STANDARD_GATES, StandardGate, get_operation, get_standard_gate};
+pub use values::is_constant;

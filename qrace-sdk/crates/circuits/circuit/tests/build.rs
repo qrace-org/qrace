@@ -317,6 +317,61 @@ fn the_inputs_of_a_program_are_parameters_that_are_given_values() {
 }
 
 #[test]
+fn an_angle_may_have_parameters_in_it_which_are_declared_once() {
+    let mut circuit = QuantumCircuit::new(1, 0).unwrap();
+    circuit
+        .append_expressions("rx", &["2 * theta + pi / 4"], &[0])
+        .unwrap();
+    circuit
+        .append_expressions("U", &["-theta", "sin(phi)", "0.5"], &[0])
+        .unwrap();
+
+    assert_eq!(circuit.parameters(), ["theta", "phi"]);
+    assert_eq!(
+        circuit.to_qasm(),
+        format!(
+            "{HEADER}input float theta;\ninput float phi;\nqubit[1] q;\n\
+             rx(2 * theta + pi / 4) q[0];\nU(-theta, sin(phi), 0.5) q[0];\n"
+        )
+    );
+    let bound = circuit.assign_parameters(&[("theta", 1.0), ("phi", 0.0)]);
+    assert_eq!(bound.unwrap().evaluate().unwrap().instructions.len(), 2);
+}
+
+#[test]
+fn what_is_no_angle_is_refused_and_changes_nothing() {
+    let mut circuit = QuantumCircuit::new(1, 0).unwrap();
+    let before = circuit.clone();
+
+    for (angle, expected) in [
+        ("", "the angle '' cannot be read"),
+        (
+            "theta; x q[0]",
+            "the angle 'theta; x q[0]' is no expression",
+        ),
+        ("2 *", "the angle '2 *' cannot be read"),
+        (
+            "theta; phi",
+            "the angle 'theta; phi' is not made of numbers",
+        ),
+        ("{1, 2}", "the angle '{1, 2}' "),
+        ("10ns", "the angle '10ns' is not made of numbers"),
+        ("-Infinity", "'Infinity' is no angle"),
+        ("x", "'x' is a gate, and cannot be the name of a parameter"),
+        ("$0 + 1", "'$0' is a qubit, and no angle"),
+    ] {
+        let error = circuit
+            .append_expressions("rx", &[angle], &[0])
+            .unwrap_err();
+        assert!(error.message.starts_with(expected), "{}", error.message);
+        assert_eq!(error.kind, ErrorKind::InvalidInput);
+    }
+    assert!(circuit.append_expressions("rx", &["a", "b"], &[0]).is_err());
+    assert!(circuit.append_expressions("rx", &["a"], &[1]).is_err());
+    assert_eq!(circuit, before);
+}
+
+#[test]
 fn a_parameter_is_given_a_value_of_its_type_before_the_circuit_is_evaluated() {
     let text = "input float theta; input int turns; input bool is_on; qubit q; rx(theta) q;";
     let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");

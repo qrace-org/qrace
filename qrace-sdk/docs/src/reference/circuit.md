@@ -174,8 +174,20 @@ let names = circuit.parameters();                         // ["theta"]
 let bound = circuit.assign_parameters(&[("theta", 0.5)])?;
 ```
 
+A gate is added with them by `append_expressions`, whose angles are written as OpenQASM 3 writes them:
+
+```rust
+let mut circuit = QuantumCircuit::new(1, 0)?;
+circuit.append_expressions("rx", &["theta"], &[0])?;
+circuit.append_expressions("rz", &["2 * theta + pi / 2"], &[0])?;
+```
+
+- **A name the program does not have is a new parameter**: `input float theta;` is added at the start of the program.
+- **`1/2` is 0**, as it is in OpenQASM 3, which divides whole numbers to a whole number: write `0.5`, or `theta / 2`.
+
 | | |
 |---|---|
+| `append_expressions(name, params, qubits)` | Applies a gate by its name, with angles of numbers, names, operators and functions such as `sin` |
 | `parameters()` | The names of the parameters still without a value |
 | `assign_parameters(values)` | A new circuit with these parameters given values. The others stay parameters |
 

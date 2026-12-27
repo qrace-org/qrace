@@ -110,6 +110,14 @@ static void what_is_added_to_a_circuit_is_not_null_or_what_is_not_utf8(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_append(circuit, "rz", NULL, 1, &qubit, 1),
                              "params"));
     CHECK(is_refused_as_null(alq_quantum_circuit_append(circuit, "h", NULL, 0, NULL, 1), "qubits"));
+    const char *const angles[] = {NULL};
+    const char *const bytes[] = {NOT_UTF8};
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_append_expressions(circuit, "rz", NULL, 1, &qubit, 1), "params"));
+    CHECK(is_refused_as_null(
+        alq_quantum_circuit_append_expressions(circuit, "rz", angles, 1, &qubit, 1), "params[0]"));
+    CHECK(is_refused_as_not_utf8(
+        alq_quantum_circuit_append_expressions(circuit, "rz", bytes, 1, &qubit, 1), "params[0]"));
     CHECK(is_refused_as_null(alq_quantum_circuit_barrier(circuit, NULL, 2), "qubits"));
     CHECK(is_refused_as_null(alq_quantum_circuit_delay(circuit, 1.0, NULL, 2, "ns"), "qubits"));
     CHECK(is_refused_as_null(alq_quantum_circuit_delay(circuit, 1.0, NULL, 0, NULL), "unit"));

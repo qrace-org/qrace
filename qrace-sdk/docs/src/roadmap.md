@@ -11,7 +11,6 @@ prototypes grow into is in [the design](./design.md).
 - An alias (`let`) of the bits a block declares.
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
   and the steps of a device are, which a circuit does not say.
-- A parameter added to a circuit that is built: `rx(theta, 0)`.
 - A `uint` of 64 bits and integers of more, and the size of an integer carried through an expression, which is now
   worked out in 64 bits and wraps when it is stored.
 - An `input` as the size of a register, and one that is an array or a `complex`.

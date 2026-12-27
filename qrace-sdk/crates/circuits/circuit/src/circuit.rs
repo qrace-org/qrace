@@ -12,6 +12,7 @@
 
 //! A circuit: its program, its registers, and what is added to it.
 
+mod angles;
 mod combining;
 mod gates;
 mod size;
@@ -48,6 +49,7 @@ pub struct QuantumCircuit {
     program: Program,
     qregs: Vec<Register>,
     cregs: Vec<Register>,
+    parameters: Vec<String>,
     sources: Sources,
     /// Whether the program has an `end`. Looked for once, and not each time a gate is added.
     has_end: bool,
@@ -96,6 +98,7 @@ impl QuantumCircuit {
         let registers = get_registers(&program)?;
         Ok(Self {
             has_end: has_end(&program.statements),
+            parameters: get_input_names(&program),
             program,
             qregs: registers.qregs,
             cregs: registers.cregs,
@@ -135,8 +138,8 @@ impl QuantumCircuit {
 
     /// The names of the circuit's parameters: the inputs of its program that are yet to be
     /// given a value, as `input float theta;`.
-    pub fn parameters(&self) -> Vec<String> {
-        get_input_names(&self.program)
+    pub fn parameters(&self) -> &[String] {
+        &self.parameters
     }
 
     /// The circuit with parameters given values, by their names. The parameters it is not
@@ -144,6 +147,7 @@ impl QuantumCircuit {
     pub fn assign_parameters(&self, values: &[(&str, f64)]) -> Result<Self> {
         let program = bind_inputs(&self.program, values)?;
         Ok(Self {
+            parameters: get_input_names(&program),
             program,
             qregs: self.qregs.clone(),
             cregs: self.cregs.clone(),
@@ -200,7 +204,8 @@ impl QuantumCircuit {
     }
 
     /// Applies a gate by its name: `U`, a gate of `stdgates.inc`, or one the program defines.
-    /// `params` are its angles, in radians.
+    /// `params` are its angles, in radians. [`append_expressions`](Self::append_expressions) takes
+    /// angles with parameters in them.
     pub fn append(&mut self, name: &str, params: &[f64], qubits: &[usize]) -> Result<()> {
         check_is_name(name)?;
         check_are_angles(name, params)?;
@@ -267,6 +272,7 @@ impl QuantumCircuit {
             program,
             qregs: Vec::new(),
             cregs: Vec::new(),
+            parameters: Vec::new(),
             sources: Sources::default(),
             has_end: false,
         }

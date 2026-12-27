@@ -15,9 +15,9 @@
 use alqontrol_evaluator::Register;
 use rfqontrol_qasm::ast::{
     AssignmentOperator, BinaryOperator, ClassicalType, ClassicalTypeKind, Expression,
-    ExpressionKind, GateModifierName, Identifier, IndexElement, IndexItem, IndexedIdentifier,
-    Measurement, Operand, Program, QuantumGateModifier, QuantumMeasurement, Span, Statement,
-    StatementKind, TimeUnit, UnaryOperator,
+    ExpressionKind, GateModifierName, IOKeyword, Identifier, IndexElement, IndexItem,
+    IndexedIdentifier, Measurement, Operand, Program, QuantumGateModifier, QuantumMeasurement,
+    Span, Statement, StatementKind, TimeUnit, UnaryOperator,
 };
 
 /// The place of what a circuit builds: it is in no text.
@@ -69,6 +69,29 @@ pub(crate) fn get_bit_declaration(register: &Register) -> Statement {
 /// `name(params) qubits;`
 pub(crate) fn get_gate(name: &str, params: &[f64], qubits: Vec<Operand>) -> Statement {
     get_controlled_gate(name, params, &Controls::default(), qubits)
+}
+
+/// `name(angles) qubits;`, with angles that may have parameters in them.
+pub(crate) fn get_gate_of(name: &str, angles: Vec<Expression>, qubits: Vec<Operand>) -> Statement {
+    get_statement(StatementKind::QuantumGate {
+        modifiers: Vec::new(),
+        name: get_identifier(name),
+        arguments: angles,
+        qubits,
+        duration: None,
+    })
+}
+
+/// `input float name;`
+pub(crate) fn get_float_input(name: &str) -> Statement {
+    get_statement(StatementKind::IODeclaration {
+        io_identifier: IOKeyword::Input,
+        classical_type: ClassicalType {
+            span: NOWHERE,
+            kind: ClassicalTypeKind::FloatType { size: None },
+        },
+        identifier: get_identifier(name),
+    })
 }
 
 /// `ctrl(2) @ negctrl(1) @ name(params) qubits;`

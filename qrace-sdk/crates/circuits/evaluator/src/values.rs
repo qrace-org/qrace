@@ -91,6 +91,11 @@ pub(crate) fn get_constant(name: &str) -> Option<f64> {
     }
 }
 
+/// Whether a name is of a number that every program has, as `pi` is.
+pub fn is_constant(name: &str) -> bool {
+    get_constant(name).is_some()
+}
+
 /// A value given to a variable of a type: `float x = 1;`. A value is only widened, so a float
 /// is not given to an integer.
 pub(crate) fn fit(value: Value, value_type: ValueType) -> Result<Value, Fault> {
