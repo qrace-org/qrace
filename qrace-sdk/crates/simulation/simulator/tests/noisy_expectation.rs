@@ -24,12 +24,12 @@ const SHOTS: u64 = 20_000;
 /// Five times the spread of a mean of that many shots, each of which is from -1 to 1.
 const TOLERANCE: f64 = 0.036;
 
-fn estimate(program: &str, list: &[(&str, f64)], noise: NoiseModel) -> f64 {
+fn estimate(program: &str, list: &[(&str, f64)], noise: &NoiseModel) -> f64 {
     let operator = SparsePauliOp::from_list(list).unwrap();
     let options = SimulationOptions {
         shots: SHOTS,
         seed: Some(7),
-        noise,
+        noise: noise.clone(),
         ..SimulationOptions::default()
     };
     estimate_expectation_value(&parse(program), &operator, &options).unwrap()
@@ -50,7 +50,7 @@ fn without_noise_it_is_exact() {
 
     let exact = get_expectation_value(&parse(text), &operator).unwrap();
 
-    assert!((estimate(text, &list, NoiseModel::default()) - exact).abs() < 1e-12);
+    assert!((estimate(text, &list, &NoiseModel::default()) - exact).abs() < 1e-12);
 }
 
 #[test]
@@ -60,9 +60,9 @@ fn flips_shrink_the_paulis_they_disagree_with() {
         ..NoiseModel::default()
     };
 
-    assert_is_near(estimate("qubit q; h q;", &[("X", 1.0)], noise), 0.8);
-    assert_is_near(estimate("qubit q; sx q;", &[("Y", 1.0)], noise), -0.8);
-    assert_is_near(estimate("qubit q; x q;", &[("Z", 1.0)], noise), -1.0);
+    assert_is_near(estimate("qubit q; h q;", &[("X", 1.0)], &noise), 0.8);
+    assert_is_near(estimate("qubit q; sx q;", &[("Y", 1.0)], &noise), -0.8);
+    assert_is_near(estimate("qubit q; x q;", &[("Z", 1.0)], &noise), -1.0);
 }
 
 #[test]
@@ -77,8 +77,8 @@ fn relaxing_fades_x_as_t2_says_and_z_as_t1_says() {
         ..NoiseModel::default()
     };
 
-    let x = estimate("qubit q; h q; delay[20us] q;", &[("X", 1.0)], noise);
-    let z = estimate("qubit q; x q; delay[20us] q;", &[("Z", 1.0)], noise);
+    let x = estimate("qubit q; h q; delay[20us] q;", &[("X", 1.0)], &noise);
+    let z = estimate("qubit q; x q; delay[20us] q;", &[("Z", 1.0)], &noise);
 
     assert_is_near(x, (-20.0_f64 / 30.0).exp());
     assert_is_near(z, 1.0 - 2.0 * (-20.0_f64 / 50.0).exp());
@@ -96,12 +96,15 @@ fn a_wrong_reading_counts_for_each_qubit_of_a_string() {
         let (zero, one) = (1.0 - 2.0 * as_1, 2.0 * as_0 - 1.0);
 
         assert_is_near(
-            estimate("qubit[2] q; x q[0];", &[("ZZ", 1.0)], noise),
+            estimate("qubit[2] q; x q[0];", &[("ZZ", 1.0)], &noise),
             zero * one,
         );
-        assert_is_near(estimate("qubit[2] q; x q[0];", &[("IZ", 1.0)], noise), one);
-        assert_is_near(estimate("qubit[2] q; h q[0];", &[("IX", 1.0)], noise), zero);
-        assert_is_near(estimate("qubit[2] q; x q;", &[("II", 0.5)], noise), 0.5);
+        assert_is_near(estimate("qubit[2] q; x q[0];", &[("IZ", 1.0)], &noise), one);
+        assert_is_near(
+            estimate("qubit[2] q; h q[0];", &[("IX", 1.0)], &noise),
+            zero,
+        );
+        assert_is_near(estimate("qubit[2] q; x q;", &[("II", 0.5)], &noise), 0.5);
     }
 }
 
@@ -112,11 +115,11 @@ fn it_is_of_the_state_after_what_a_shot_measures() {
     let corrected = "qubit[2] q; bit c; h q[0]; c = measure q[0]; if (c) x q[0]; h q[0];";
 
     assert_is_near(
-        estimate("qubit q; bit c; h q; c = measure q;", &[("X", 1.0)], quiet),
+        estimate("qubit q; bit c; h q; c = measure q;", &[("X", 1.0)], &quiet),
         0.0,
     );
-    assert_is_near(estimate(looped, &[("Z", 1.0)], quiet), 1.0);
-    assert_is_near(estimate(corrected, &[("IX", 1.0)], quiet), 1.0);
+    assert_is_near(estimate(looped, &[("Z", 1.0)], &quiet), 1.0);
+    assert_is_near(estimate(corrected, &[("IX", 1.0)], &quiet), 1.0);
 }
 
 #[test]

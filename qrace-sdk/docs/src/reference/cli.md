@@ -76,6 +76,7 @@ Gates are exact unless [noise](simulator.md#noise) is asked for. A chance is fro
 | `--phase-flip <CHANCE>` | The chance that a gate flips the phase of a qubit it is on |
 | `--depolarizing <CHANCE>` | The chance that a gate on one qubit is followed by an X, a Y or a Z |
 | `--depolarizing-two-qubit <CHANCE>` | The same chance for each qubit of a gate on two qubits or more |
+| `--depolarizing-pair <CHANCE>` | The chance that a gate on two qubits is followed by an error on the pair |
 | `--readout-error <CHANCE>` | The chance that a qubit is read as what it is not |
 | `--t1 <SECONDS>`, `--t2 <SECONDS>` | How fast a qubit at 1 falls to 0, and how fast its phase fades. Given together |
 | `--gate-seconds <SECONDS>` | How long a gate lasts, for a qubit to relax in. With `--t1` and `--t2` |

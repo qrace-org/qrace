@@ -112,7 +112,7 @@ pub unsafe extern "C" fn alq_simulation_options_set_noise(
         let options = unsafe { get_mut(options, "options") }?;
         // SAFETY: as the caller guarantees.
         let noise = unsafe { get(noise, "noise") }?;
-        options.0.noise = noise.0;
+        options.0.noise = noise.0.clone();
         Ok(())
     })
 }

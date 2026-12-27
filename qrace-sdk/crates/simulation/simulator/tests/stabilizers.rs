@@ -78,12 +78,12 @@ impl Dice {
     }
 }
 
-fn count(text: &str, shots: u64, max_qubits: usize, noise: NoiseModel) -> Counts {
+fn count(text: &str, shots: u64, max_qubits: usize, noise: &NoiseModel) -> Counts {
     let options = SimulationOptions {
         shots,
         seed: Some(11),
         max_qubits,
-        noise,
+        noise: noise.clone(),
     };
     simulate(&parse(text), &options).unwrap().counts
 }
@@ -116,7 +116,7 @@ fn a_circuit_counts_what_its_state_makes_likely() {
         expected.retain(|_, probability| *probability > 1e-9);
 
         let text = format!("{gates} c = measure q;");
-        let counts = count(&text, SHOTS, 1, NoiseModel::default());
+        let counts = count(&text, SHOTS, 1, &NoiseModel::default());
 
         let keys: Vec<&String> = counts.keys().collect();
         assert_eq!(keys, expected.keys().collect::<Vec<_>>(), "{text}");
@@ -159,12 +159,12 @@ fn a_circuit_that_is_played_shot_by_shot_counts_the_same_as_with_amplitudes() {
         let noise = if round % 2 == 0 {
             NoiseModel::default()
         } else {
-            noise
+            noise.clone()
         };
 
-        let counts = count(&text, PLAYED_SHOTS, 1, noise);
+        let counts = count(&text, PLAYED_SHOTS, 1, &noise);
 
-        check_are_close(&counts, &count(&text, PLAYED_SHOTS, 28, noise), &text);
+        check_are_close(&counts, &count(&text, PLAYED_SHOTS, 28, &noise), &text);
     }
 }
 
@@ -173,7 +173,7 @@ fn a_thousand_qubits_are_measured_alike() {
     let text = "qubit[1000] q; bit[1000] c; h q[0];
         for int i in [0:998] { cx q[i], q[i + 1]; } c = measure q;";
 
-    let counts = count(text, SHOTS, 28, NoiseModel::default());
+    let counts = count(text, SHOTS, 28, &NoiseModel::default());
 
     assert_eq!(counts.len(), 2);
     assert!(counts[&"0".repeat(1000)].abs_diff(SHOTS / 2) < 200);

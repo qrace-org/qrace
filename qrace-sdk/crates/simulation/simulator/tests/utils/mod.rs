@@ -29,15 +29,15 @@ pub fn parse(text: &str) -> Program {
 
 /// What `shots` shots of a program count, from a seed.
 pub fn count(text: &str, shots: u64, seed: u64) -> Counts {
-    count_with_noise(text, shots, seed, NoiseModel::default())
+    count_with_noise(text, shots, seed, &NoiseModel::default())
 }
 
 /// What `shots` shots of a program count on noisy qubits, from a seed.
-pub fn count_with_noise(text: &str, shots: u64, seed: u64, noise: NoiseModel) -> Counts {
+pub fn count_with_noise(text: &str, shots: u64, seed: u64, noise: &NoiseModel) -> Counts {
     let options = SimulationOptions {
         shots,
         seed: Some(seed),
-        noise,
+        noise: noise.clone(),
         ..SimulationOptions::default()
     };
     simulate(&parse(text), &options)

@@ -191,8 +191,10 @@ fn get_noise(arguments: &NoiseArguments) -> NoiseModel {
         phase_flip: arguments.phase_flip,
         depolarizing: arguments.depolarizing,
         depolarizing_two_qubit: arguments.depolarizing_two_qubit,
+        depolarizing_pair: arguments.depolarizing_pair,
         relaxation,
         readout_0_as_1: arguments.readout_error,
         readout_1_as_0: arguments.readout_error,
+        local: Vec::new(),
     }
 }

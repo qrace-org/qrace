@@ -57,21 +57,7 @@ impl Device for SimulatedDevice {
         if is_quiet(&self.noise) {
             return;
         }
-        let gate_size = gate.controls.len() + gate.open_controls.len() + gate.targets.len();
-        let qubits = gate
-            .controls
-            .iter()
-            .chain(&gate.open_controls)
-            .chain(&gate.targets);
-        for qubit in qubits {
-            disturb(
-                &self.noise,
-                &mut self.qubits,
-                *qubit,
-                gate_size,
-                &mut self.random,
-            );
-        }
+        disturb(&self.noise, &mut self.qubits, gate, &mut self.random);
     }
 
     fn add_phase(&mut self, angle: f64) {
@@ -80,7 +66,7 @@ impl Device for SimulatedDevice {
 
     fn measure(&mut self, qubit: usize) -> bool {
         let is_one = self.qubits.measure(qubit, &mut self.random);
-        read_qubit(&self.noise, is_one, &mut self.random)
+        read_qubit(&self.noise, qubit, is_one, &mut self.random)
     }
 
     fn reset(&mut self, qubit: usize) {

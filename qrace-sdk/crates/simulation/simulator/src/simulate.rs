@@ -22,7 +22,7 @@ use rfqontrol_qasm::ast::Program;
 use crate::counts::Counts;
 use crate::device::SimulatedDevice;
 use crate::idle::drop_idle_qubits;
-use crate::noise::{NoiseModel, check_noise, is_quiet};
+use crate::noise::{NoiseModel, check_noise, has_relaxation, is_quiet, renumber_noise};
 use crate::qubits::Qubits;
 use crate::random::{Random, get_fresh_seed};
 use crate::shots;
@@ -103,7 +103,7 @@ pub fn simulate(program: &Program, options: &SimulationOptions) -> Result<Simula
     let seed = options.seed.unwrap_or_else(get_fresh_seed);
     let random = Random::new(seed);
     let counts = match get_circuit(program, options)? {
-        Some(circuit) => count_circuit(&drop_idle_qubits(circuit), options, random)?,
+        Some(circuit) => count_used_qubits(circuit, options, random)?,
         None => count_program(program, options, random)?,
     };
     Ok(SimulationResult {
@@ -161,6 +161,21 @@ pub(crate) fn check_has_state(evaluation: &Evaluation) -> Result<()> {
     check_fits(&evaluation.qregs, DEFAULT_MAX_QUBITS)
 }
 
+/// Counts the shots of a circuit on the qubits it uses alone.
+fn count_used_qubits(
+    circuit: Evaluation,
+    options: &SimulationOptions,
+    random: Random,
+) -> Result<Counts> {
+    let (circuit, new_numbers) = drop_idle_qubits(circuit);
+    let Some(numbers) = new_numbers else {
+        return count_circuit(&circuit, options, random);
+    };
+    let mut options = options.clone();
+    options.noise = renumber_noise(&options.noise, &numbers);
+    count_circuit(&circuit, &options, random)
+}
+
 /// Counts the shots of a circuit that does the same gates in every shot.
 fn count_circuit(
     evaluation: &Evaluation,
@@ -193,7 +208,7 @@ pub(crate) fn get_device(
     }
     let state = StabilizerState::new(get_size(&evaluation.qregs));
     let qubits = Qubits::Stabilizers(state);
-    Ok(SimulatedDevice::new(qubits, random, options.noise))
+    Ok(SimulatedDevice::new(qubits, random, options.noise.clone()))
 }
 
 /// A device that plays any gate, with an amplitude for each value of its qubits.
@@ -204,7 +219,7 @@ pub(crate) fn get_device_of_amplitudes(
 ) -> Result<SimulatedDevice> {
     check_fits(qregs, options.max_qubits)?;
     let qubits = Qubits::Amplitudes(State::new(get_size(qregs))?);
-    Ok(SimulatedDevice::new(qubits, random, options.noise))
+    Ok(SimulatedDevice::new(qubits, random, options.noise.clone()))
 }
 
 /// Whether a circuit has too many qubits for amplitudes, and only what stabilizers can do.
@@ -212,7 +227,7 @@ pub(crate) fn is_for_stabilizers(evaluation: &Evaluation, options: &SimulationOp
     let num_qubits = get_size(&evaluation.qregs);
     num_qubits > options.max_qubits.min(MAX_ADDRESSABLE_QUBITS)
         && num_qubits <= MAX_STABILIZER_QUBITS
-        && options.noise.relaxation.is_none()
+        && !has_relaxation(&options.noise)
         && has_clifford_gates_only(&evaluation.instructions)
 }
 

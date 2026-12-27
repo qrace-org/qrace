@@ -63,6 +63,7 @@ fn read_noise(noise: &Value) -> NoiseModel {
         relaxation,
         readout_0_as_1: get("readout_0_as_1"),
         readout_1_as_0: get("readout_1_as_0"),
+        ..NoiseModel::default()
     }
 }
 
@@ -96,7 +97,7 @@ fn noisy_circuits_count_what_qiskit_makes_likely() {
     for case in read_cases(NOISE) {
         let program = case["program"].as_str().expect("a program");
 
-        let counts = count_with_noise(program, SHOTS, 5, read_noise(&case["noise"]));
+        let counts = count_with_noise(program, SHOTS, 5, &read_noise(&case["noise"]));
 
         for (value, probability) in read_numbers(&case["probabilities"]).iter().enumerate() {
             let count = counts.get(&format!("{value:03b}")).copied().unwrap_or(0);

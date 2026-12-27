@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `NoiseModel`: `local` gives some gates or qubits noise of their own, and `depolarizing_pair` is an error on both qubits
+  of a gate. Every qubit and every gate had the same noise, and an error was on one qubit.
 - `alqontrol`: qubits are measured into an integer and a `bool`, in a run: `uint[2] n = measure q;`. It was refused.
 - `alqontrol`: `complex` values, `real`, `imag` and an `int[64]` are evaluated. They were refused.
 - `alqontrol`: an `input duration` is given its value, in seconds. It was refused.
@@ -207,6 +209,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol`: `NoiseModel` is cloned and no longer copied, since it has a list.
 - `alqontrol`: an `angle` is kept from 0 up to a turn, and one with a size at a step of it, as OpenQASM says. It was a
   float of any size, so that `a < pi` was true of an angle below 0.
 - `alqontrol`: a gradient where an `input angle` is 0 is refused if a gate jumps there, as `crx` does from a whole turn

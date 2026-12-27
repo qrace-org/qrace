@@ -450,6 +450,7 @@ fn get_noise(noise: &Noise) -> NoiseModel {
         relaxation,
         readout_0_as_1: noise.readout_0_as_1,
         readout_1_as_0: noise.readout_1_as_0,
+        ..NoiseModel::default()
     }
 }
 

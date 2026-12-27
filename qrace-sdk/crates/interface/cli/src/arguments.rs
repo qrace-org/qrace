@@ -196,6 +196,15 @@ pub(crate) struct NoiseArguments {
         allow_negative_numbers = true
     )]
     pub(crate) depolarizing_two_qubit: f64,
+    /// The chance that a gate on two qubits is followed by an error on the pair
+    #[arg(
+        long,
+        default_value_t = 0.0,
+        value_name = "CHANCE",
+        value_parser = parse_chance,
+        allow_negative_numbers = true
+    )]
+    pub(crate) depolarizing_pair: f64,
     /// The chance that a qubit is read as what it is not
     #[arg(
         long,

@@ -81,13 +81,14 @@ let options = SimulationOptions { noise, ..SimulationOptions::default() };
 | `phase_flip` | The chance that a gate flips the phase of a qubit it is on: a Z after it |
 | `depolarizing` | The chance that a gate on one qubit is followed by an X, a Y or a Z, each as likely |
 | `depolarizing_two_qubit` | The same chance for a gate on two qubits or more, for each of its qubits |
+| `depolarizing_pair` | The chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or nothing on each, and not nothing on both, each of the 15 as likely |
 | `relaxation` | T1 and T2 in seconds, and how long a gate lasts |
 | `readout_0_as_1` | The chance that a qubit at 0 is read as 1 |
 | `readout_1_as_0` | The chance that a qubit at 1 is read as 0 |
+| `local` | The gates and qubits with [noise of their own](#noise-of-some-gates-or-qubits) |
 
 - **A chance is from 0 to 1**, and each is 0 unless set.
-- **An error after a gate is on each of its qubits apart**, its controls with them. A gate on two qubits has
-  no error that is on both at once.
+- **An error after a gate is on each of its qubits apart**, its controls with them, but for `depolarizing_pair`.
 - **A qubit relaxes while it waits**: during a `delay`, for as long as the delay lasts, and after each gate it
   is in, for `gate_seconds`. One at 1 falls to 0 as T1 says, and the phase between 0 and 1 fades as T2 says.
   T2 is at most twice T1, which is what falling alone makes it.
@@ -95,7 +96,40 @@ let options = SimulationOptions { noise, ..SimulationOptions::default() };
 - **A barrier, a reset and `gphase` have no error.**
 
 `depolarizing` is not Qiskit Aer's number of that name. Aer's error leaves the qubit as it was a quarter of
-the times it strikes, so the same noise is three quarters of Aer's number here.
+the times it strikes, so the same noise is three quarters of Aer's number here. `depolarizing_pair` is 15 sixteenths
+of Aer's number for two qubits, for the same reason.
+
+### Noise of some gates or qubits
+
+Qubits differ, and so do gates. A `LocalNoise` names some of them, and has a `NoiseModel` for them:
+
+```rust
+use alqontrol::{LocalNoise, NoiseModel};
+
+let bad_qubit = NoiseModel { depolarizing: 0.01, readout_1_as_0: 0.1, ..NoiseModel::default() };
+let bad_pair = NoiseModel { depolarizing_pair: 0.05, ..NoiseModel::default() };
+let noise = NoiseModel {
+    depolarizing: 0.001,
+    local: vec![
+        LocalNoise { gate: None, qubits: vec![3], noise: bad_qubit },
+        LocalNoise { gate: Some("cx".to_owned()), qubits: vec![0, 1], noise: bad_pair },
+    ],
+    ..NoiseModel::default()
+};
+```
+
+| `qubits` | What the noise is for |
+|---|---|
+| None | Every qubit |
+| One | That qubit, whatever gate it is in |
+| Several | A gate on exactly those qubits, in any order |
+
+- **`gate` is the name of a gate as it is played**, such as `cx` or `rz`: a gate the program defines is
+  [opened](evaluation.md#what-is-done-to-get-there) before. Without one, the noise is for every gate, and for a qubit
+  that waits or is read. A name that no gate of the circuit has is no error.
+- **It is all the noise they have.** What the model says for the others is not for them, and of several that fit the
+  last counts. An error on a pair is that of the gate or of the pair, and not of one of its qubits.
+- **A qubit that the circuit has not** may be named: the noise of a device is for a circuit on some of it.
 
 The tests hold the simulator to what Qiskit works out, for each of its standard gates, for random circuits of them, and
 for each kind of noise.

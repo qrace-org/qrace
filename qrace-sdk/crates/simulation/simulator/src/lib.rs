@@ -52,7 +52,7 @@ pub use counts::Counts;
 pub use expectation::{estimate_expectation_value, get_expectation_value};
 pub use gradient::get_gradient;
 pub use measured::get_counts_of_shots;
-pub use noise::{NoiseModel, Relaxation};
+pub use noise::{LocalNoise, NoiseModel, Relaxation};
 pub use num_complex::Complex64;
 pub use simulate::{SimulationOptions, SimulationResult, get_statevector, simulate};
 pub use statevector::Statevector;
