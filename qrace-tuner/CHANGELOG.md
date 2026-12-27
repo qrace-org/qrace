@@ -31,6 +31,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - rfqontrol at 8d20110, which says what a program is refused for in typed details, lets a device
   configuration say how a program's gates and frames run, lists what a program declares, and bounds how
   deep a program nests and how long converting it takes.
+- The C ABI's session is opened with a handle, `rfq_tuner_session_config_new` and a function for each option, in place
+  of the struct `RfqTunerSessionConfig`: a field added to it broke the programs built before.
+- A tune in the C ABI is gone through event by event, with `rfq_tuner_start_tune` or `rfq_tuner_start_nodes` and
+  `rfq_tuner_tune_advance`, in place of the callback of `rfq_tuner_tune` and `rfq_tuner_run_nodes`, which many
+  languages cannot give.
+- A call on a session that is in a tune is refused in the C ABI, where it waited for the tune: the caller of the tune
+  would have waited for itself.
+- `rfq_tuner_run_get_fits` and `rfq_tuner_run_get_dataset` give handles that the caller frees and that may outlive the
+  run; `RfqTunerOutcome` has no `fits`.
 
 ## [2026.12.0] - 2026-12-22
 

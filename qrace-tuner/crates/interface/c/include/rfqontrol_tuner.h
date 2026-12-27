@@ -114,14 +114,22 @@ typedef struct RfqTunerHardwareConfig RfqTunerHardwareConfig;
 // tergite-tuner's `node_config.toml`, checked.
 typedef struct RfqTunerNodeConfig RfqTunerNodeConfig;
 
-// What a node found of each element, and what it measured, from `rfq_tuner_run_node` or a tune's progress.
+// What a node found of each element, and what it measured, from `rfq_tuner_run_node` or a tune.
 typedef struct RfqTunerRun RfqTunerRun;
 
 // A calibration session: the device state, and the clusters it opened.
 typedef struct RfqTunerSession RfqTunerSession;
 
+// What a session is opened with: the qubits, the configurations, and where the instruments are. It is set up
+// by one thread at a time.
+typedef struct RfqTunerSessionConfig RfqTunerSessionConfig;
+
 // tergite-tuner's `spi_config.toml`, checked.
 typedef struct RfqTunerSpiConfig RfqTunerSpiConfig;
+
+// A tune of a session, or nodes of it run in order, as it goes from event to event. It is used by one thread at a
+// time.
+typedef struct RfqTunerTune RfqTunerTune;
 
 #if defined(RFQ_TUNER_TWIN)
 // A running twin.
@@ -139,71 +147,12 @@ typedef struct RfqTunerTwinChip RfqTunerTwinChip;
 typedef struct RfqTunerTwinWiring RfqTunerTwinWiring;
 #endif
 
-// A cluster of the hardware configuration, by its name there, and its address, `HOST` or `HOST:PORT`.
-typedef struct RfqTunerCluster {
-  const char *name;
-  const char *address;
-} RfqTunerCluster;
-
-// The nodes a node runs after, in place of those it runs after in the graph.
-typedef struct RfqTunerDependency {
-  const char *node;
-  const char *const *nodes;
-  size_t node_count;
-} RfqTunerDependency;
-
-// What a session is opened with. A null pointer, with a count of 0, or a timeout of 0 leaves a field out;
-// `qubits`, `device_config`, `hardware_config` and `clusters` are needed. The handles are copied: they may
-// be freed once `rfq_tuner_open` returns.
-typedef struct RfqTunerSessionConfig {
-  // The qubits to tune, numbered from 0 in this order in the device file.
-  const char *const *qubits;
-  size_t qubit_count;
-  // The couplers to tune, each of two of the qubits; with couplers, `spi_config` and `spi_port` are
-  // needed.
-  const char *const *couplers;
-  size_t coupler_count;
-  const struct RfqTunerDeviceConfig *device_config;
-  const struct RfqTunerNodeConfig *node_config;
-  const struct RfqTunerHardwareConfig *hardware_config;
-  // The address of each cluster of the hardware configuration.
-  const struct RfqTunerCluster *clusters;
-  size_t cluster_count;
-  const struct RfqTunerSpiConfig *spi_config;
-  // The SPI rack's serial port, or `socket://HOST:PORT`; given with `spi_config`.
-  const char *spi_port;
-  // An earlier run's device state, laid over the device configuration.
-  const struct RfqTunerDeviceState *start;
-  // The run's folder; nothing is written without one.
-  const char *output;
-  // How long a cluster may take to answer, and to run a program beyond how long it plays: 60,000 if 0.
-  uint64_t timeout_ms;
-  const struct RfqTunerDependency *depends_on;
-  size_t depends_on_count;
-} RfqTunerSessionConfig;
-
-// A node of a tune starting, for its elements, or ending, with its run. Its pointers are valid during the
-// call it is passed to.
-typedef struct RfqTunerEvent {
-  enum RfqTunerEventKind kind;
-  const char *node;
-  // The qubits or couplers the node runs for, or ran for.
-  const char *const *elements;
-  size_t element_count;
-  // What the node found and measured, once it has ended; null as it starts.
-  const struct RfqTunerRun *run;
-} RfqTunerEvent;
-
-// Told, with `context`, as each node of a tune starts and ends.
-typedef void (*RfqTunerProgress)(const struct RfqTunerEvent *event, void *context);
-
-// One element of a run: `RFQ_TUNER_OK` with its `fits`, or the status and the `message` of why it is not
-// calibrated, with `fits` null. Its pointers are valid until the run is freed.
+// One element of a run: `RFQ_TUNER_OK` with a null `message`, or the status and the message of why it is not
+// calibrated. Its pointers are valid until the run is freed.
 typedef struct RfqTunerOutcome {
   const char *element;
   RfqTunerStatus status;
   const char *message;
-  const struct RfqTunerFits *fits;
 } RfqTunerOutcome;
 
 // A value an analysis found, with its standard error if the fit gives one. `name` is valid until what holds
@@ -238,6 +187,16 @@ typedef struct RfqTunerVariable {
   // Its attributes, a JSON object.
   const char *attributes;
 } RfqTunerVariable;
+
+// A node of a tune starting, for its elements, or ending. Its pointers are valid until the tune's next event is
+// asked for.
+typedef struct RfqTunerEvent {
+  enum RfqTunerEventKind kind;
+  const char *node;
+  // The qubits or couplers the node runs for, or ran for.
+  const char *const *elements;
+  size_t element_count;
+} RfqTunerEvent;
 
 #if defined(RFQ_TUNER_TWIN)
 // A module of a twin's cluster, in a slot.
@@ -288,87 +247,98 @@ const char *rfq_tuner_last_error_message(void);
 // `text` is null, or a string an output of this library returned that is not yet freed.
 void rfq_tuner_free_string(char *text);
 
-// Opens a session, connecting to each cluster, and to the SPI rack with couplers. The session is the
-// caller's, to close with `rfq_tuner_close`.
+// Makes the configuration of a session for these qubits, numbered from 0 in this order in the device file.
+// The address of each cluster of the hardware configuration is still to be added. The documents are copied:
+// they may be freed once it returns. Free it with `rfq_tuner_session_config_free`.
 //
 // # Safety
 //
-// `config` points to a configuration whose strings are null or zero-terminated, whose arrays hold as many
-// items as their counts say, and whose handles are null or live handles of their types; `session` can be
-// written to.
-RfqTunerStatus rfq_tuner_open(const struct RfqTunerSessionConfig *config,
-                              struct RfqTunerSession **session);
+// `qubits` points to `qubit_count` zero-terminated strings; `device_config` and `hardware_config` are live
+// handles of their types; `config` can be written to.
+RfqTunerStatus rfq_tuner_session_config_new(const char *const *qubits,
+                                            size_t qubit_count,
+                                            const struct RfqTunerDeviceConfig *device_config,
+                                            const struct RfqTunerHardwareConfig *hardware_config,
+                                            struct RfqTunerSessionConfig **config);
 
-// Closes a session and frees it. Null is ignored.
+// Says at which address a cluster of the hardware configuration is, `HOST` or `HOST:PORT`.
 //
 // # Safety
 //
-// `session` is null, or a session `rfq_tuner_open` gave that is not yet closed and is not in use.
-void rfq_tuner_close(struct RfqTunerSession *session);
+// `config` is a live configuration, and `name` and `address` are zero-terminated strings.
+RfqTunerStatus rfq_tuner_session_config_add_cluster(struct RfqTunerSessionConfig *config,
+                                                    const char *name,
+                                                    const char *address);
 
-// Runs `target` and the nodes it depends on, for each element not yet calibrated for them. `on_progress`,
-// if not null, is told with `context` as each node starts and ends, on the calling thread.
+// Sets how each node is run, in place of the defaults.
 //
 // # Safety
 //
-// `session` is an open session; `target` is a zero-terminated string; `on_progress` is null or a
-// function that may be called with `context` while this call lasts.
-RfqTunerStatus rfq_tuner_tune(const struct RfqTunerSession *session,
-                              const char *target,
-                              RfqTunerProgress on_progress,
-                              void *context);
+// `config` is a live configuration, and `node_config` a live handle.
+RfqTunerStatus rfq_tuner_session_config_set_node_config(struct RfqTunerSessionConfig *config,
+                                                        const struct RfqTunerNodeConfig *node_config);
 
-// Runs `node_count` nodes, in the order given, each for every qubit or coupler, calibrated or not, whatever
-// they depend on; one that fails a node is not run for the nodes after it. `on_progress` is as
-// `rfq_tuner_tune`'s.
+// Sets the couplers to tune, each of two of the qubits. They need `rfq_tuner_session_config_set_spi`.
 //
 // # Safety
 //
-// `session` is an open session; `nodes` points to `node_count` zero-terminated strings; `on_progress` is
-// null or a function that may be called with `context` while this call lasts.
-RfqTunerStatus rfq_tuner_run_nodes(const struct RfqTunerSession *session,
-                                   const char *const *nodes,
-                                   size_t node_count,
-                                   RfqTunerProgress on_progress,
-                                   void *context);
+// `config` is a live configuration, and `couplers` points to `coupler_count` zero-terminated strings.
+RfqTunerStatus rfq_tuner_session_config_set_couplers(struct RfqTunerSessionConfig *config,
+                                                     const char *const *couplers,
+                                                     size_t coupler_count);
 
-// Runs one node for every qubit, or every coupler, calibrated or not, and gives its run: each element's
-// fits or failure, and its dataset. The run is the caller's, to free with `rfq_tuner_run_free`.
+// Sets where the couplers' currents come from: which DAC biases each, and the port of the SPI rack, a serial
+// port or `socket://HOST:PORT`.
 //
 // # Safety
 //
-// `session` is an open session; `node` is a zero-terminated string; `run` can be written to.
-RfqTunerStatus rfq_tuner_run_node(const struct RfqTunerSession *session,
-                                  const char *node,
-                                  struct RfqTunerRun **run);
+// `config` is a live configuration, `spi_config` a live handle, and `spi_port` a zero-terminated string.
+RfqTunerStatus rfq_tuner_session_config_set_spi(struct RfqTunerSessionConfig *config,
+                                                const struct RfqTunerSpiConfig *spi_config,
+                                                const char *spi_port);
 
-// The device state: each element's values, and its status per node, which a later session may start from.
-// It is the caller's, to free with `rfq_tuner_device_state_free`.
+// Sets what an earlier session found, laid over the device configuration.
 //
 // # Safety
 //
-// `session` is an open session; `state` can be written to.
-RfqTunerStatus rfq_tuner_get_device_state(const struct RfqTunerSession *session,
-                                          struct RfqTunerDeviceState **state);
+// `config` is a live configuration, and `start` a live handle.
+RfqTunerStatus rfq_tuner_session_config_set_start(struct RfqTunerSessionConfig *config,
+                                                  const struct RfqTunerDeviceState *start);
 
-// The device file of the device as calibrated: OpenPulse that a program includes as `device.inc` to
-// run the calibrated gates through rfqontrol. The text is the caller's, to free with
-// `rfq_tuner_free_string`.
+// Sets the folder that what the session measures and finds is written to. Nothing is written without one.
 //
 // # Safety
 //
-// `session` is an open session; `openpulse` can be written to.
-RfqTunerStatus rfq_tuner_get_device_file(const struct RfqTunerSession *session, char **openpulse);
+// `config` is a live configuration, and `output` a zero-terminated string.
+RfqTunerStatus rfq_tuner_session_config_set_output(struct RfqTunerSessionConfig *config,
+                                                   const char *output);
 
-// Asks the session's tune to stop before its next node, and a coupler node, of a tune or of
-// `rfq_tuner_run_node`, before its next current: the call then returns `RFQ_TUNER_STOPPED`, and the
-// couplers' currents are put back. It may be called from any thread, and from a progress callback. While
-// neither runs, it does nothing. Null is ignored.
+// Sets how long a cluster may take to answer, and to run a program beyond how long it plays: 60,000 ms if
+// this is not called.
 //
 // # Safety
 //
-// `session` is null or an open session.
-void rfq_tuner_stop(const struct RfqTunerSession *session);
+// `config` is a live configuration.
+RfqTunerStatus rfq_tuner_session_config_set_timeout(struct RfqTunerSessionConfig *config,
+                                                    uint64_t timeout_ms);
+
+// Sets the nodes that `node` runs after, in place of those it runs after in the graph.
+//
+// # Safety
+//
+// `config` is a live configuration, `node` a zero-terminated string, and `nodes` points to `node_count`
+// zero-terminated strings.
+RfqTunerStatus rfq_tuner_session_config_add_dependency(struct RfqTunerSessionConfig *config,
+                                                       const char *node,
+                                                       const char *const *nodes,
+                                                       size_t node_count);
+
+// Frees the configuration of a session. Null is ignored.
+//
+// # Safety
+//
+// `config` is null, or a configuration `rfq_tuner_session_config_new` gave that was not freed before.
+void rfq_tuner_session_config_free(struct RfqTunerSessionConfig *config);
 
 // Reads a device configuration from TOML or JSON text, and checks it.
 //
@@ -522,19 +492,30 @@ RfqTunerStatus rfq_tuner_run_get(const struct RfqTunerRun *run,
                                  size_t index,
                                  struct RfqTunerOutcome *outcome);
 
-// Writes to `*dataset` what the node measured. It is the run's, valid until the run is freed: do not free it.
+// What the node found of the element at `index`, from 0. That of an element that is not calibrated is
+// `RFQ_TUNER_INVALID_INPUT`. The fits are the caller's, to free with `rfq_tuner_fits_free`, and may outlive the run.
+//
+// # Safety
+//
+// `run` is a live run, and `fits` can be written to.
+RfqTunerStatus rfq_tuner_run_get_fits(const struct RfqTunerRun *run,
+                                      size_t index,
+                                      struct RfqTunerFits **fits);
+
+// What the node measured. The dataset is the caller's, to free with `rfq_tuner_dataset_free`, and may outlive the
+// run.
 //
 // # Safety
 //
 // `run` is a live run, and `dataset` can be written to.
 RfqTunerStatus rfq_tuner_run_get_dataset(const struct RfqTunerRun *run,
-                                         const struct RfqTunerDataset **dataset);
+                                         struct RfqTunerDataset **dataset);
 
-// Frees a run from `rfq_tuner_run_node`. Null is ignored. A run a tune's progress tells of is the library's.
+// Frees a run. Null is ignored.
 //
 // # Safety
 //
-// `run` is null or a run `rfq_tuner_run_node` gave that was not freed before.
+// `run` is null or a run of this library that was not freed before.
 void rfq_tuner_run_free(struct RfqTunerRun *run);
 
 // Writes to `*count` how many values the fits hold.
@@ -553,11 +534,11 @@ RfqTunerStatus rfq_tuner_fits_get(const struct RfqTunerFits *fits,
                                   size_t index,
                                   struct RfqTunerFit *fit);
 
-// Frees fits from `rfq_tuner_analyse`. Null is ignored. The fits of a run are the run's.
+// Frees fits. Null is ignored.
 //
 // # Safety
 //
-// `fits` is null or fits `rfq_tuner_analyse` gave that were not freed before.
+// `fits` is null or fits of this library that were not freed before.
 void rfq_tuner_fits_free(struct RfqTunerFits *fits);
 
 // Reads the dataset recorded in the folder at `path`, as a session with an output writes it. It is the
@@ -611,11 +592,11 @@ RfqTunerStatus rfq_tuner_dataset_get_variable(const struct RfqTunerDataset *data
                                               size_t index,
                                               struct RfqTunerVariable *variable);
 
-// Frees a dataset from `rfq_tuner_dataset_read`. Null is ignored. A run's dataset is the run's.
+// Frees a dataset. Null is ignored.
 //
 // # Safety
 //
-// `dataset` is null or a dataset `rfq_tuner_dataset_read` gave that was not freed before.
+// `dataset` is null or a dataset of this library that was not freed before.
 void rfq_tuner_dataset_free(struct RfqTunerDataset *dataset);
 
 // Analyses a dataset for one element, with no instrument, and gives what it found: fits the caller frees
@@ -628,6 +609,128 @@ RfqTunerStatus rfq_tuner_analyse(const char *node,
                                  const struct RfqTunerDataset *dataset,
                                  const char *element,
                                  struct RfqTunerFits **fits);
+
+// Opens a session, connecting to each cluster, and to the SPI rack with couplers. The configuration is copied.
+// The session is the caller's, to close with `rfq_tuner_close`.
+//
+// # Safety
+//
+// `config` is a live configuration, and `session` can be written to.
+RfqTunerStatus rfq_tuner_open(const struct RfqTunerSessionConfig *config,
+                              struct RfqTunerSession **session);
+
+// Closes a session and frees it. Null is ignored. A tune of it is stopped, as by `rfq_tuner_stop`, and its
+// connections last until the node in hand has run and the tune is freed.
+//
+// # Safety
+//
+// `session` is null, or a session `rfq_tuner_open` gave that is not yet closed and is not in use.
+void rfq_tuner_close(struct RfqTunerSession *session);
+
+// Runs one node for every qubit, or every coupler, calibrated or not, and gives its run: each element's
+// fits or failure, and its dataset. The run is the caller's, to free with `rfq_tuner_run_free`.
+//
+// # Safety
+//
+// `session` is an open session; `node` is a zero-terminated string; `run` can be written to.
+RfqTunerStatus rfq_tuner_run_node(const struct RfqTunerSession *session,
+                                  const char *node,
+                                  struct RfqTunerRun **run);
+
+// The device state: each element's values, and its status per node, which a later session may start from.
+// It is the caller's, to free with `rfq_tuner_device_state_free`.
+//
+// # Safety
+//
+// `session` is an open session; `state` can be written to.
+RfqTunerStatus rfq_tuner_get_device_state(const struct RfqTunerSession *session,
+                                          struct RfqTunerDeviceState **state);
+
+// The device file of the device as calibrated: OpenPulse that a program includes as `device.inc` to
+// run the calibrated gates through rfqontrol. The text is the caller's, to free with
+// `rfq_tuner_free_string`.
+//
+// # Safety
+//
+// `session` is an open session; `openpulse` can be written to.
+RfqTunerStatus rfq_tuner_get_device_file(const struct RfqTunerSession *session, char **openpulse);
+
+// Asks the session's tune to stop before its next node, and a coupler node, of a tune or of
+// `rfq_tuner_run_node`, before its next current: the call that runs it then returns `RFQ_TUNER_STOPPED`, and the
+// couplers' currents are put back. It may be called from any thread. While neither runs, it does nothing. Null is
+// ignored.
+//
+// # Safety
+//
+// `session` is null or an open session.
+void rfq_tuner_stop(const struct RfqTunerSession *session);
+
+// Starts running `target` and the nodes it depends on, for each element not yet calibrated for them. Go through it
+// with `rfq_tuner_tune_advance`: a node runs only as it is called again after the node's start. Until the tune is at
+// its end or is freed, the session refuses other calls but `rfq_tuner_stop`. The tune is the
+// caller's, to free with `rfq_tuner_tune_free`.
+//
+// # Safety
+//
+// `session` is an open session; `target` is a zero-terminated string; `tune` can be written to.
+RfqTunerStatus rfq_tuner_start_tune(const struct RfqTunerSession *session,
+                                    const char *target,
+                                    struct RfqTunerTune **tune);
+
+// Starts running these nodes, in the order given, each for every qubit or coupler, calibrated or not, whatever they
+// depend on; one that fails a node is not run for the nodes after it. The tune is as `rfq_tuner_start_tune`'s.
+//
+// # Safety
+//
+// `session` is an open session; `nodes` points to `node_count` zero-terminated strings; `tune` can be written to.
+RfqTunerStatus rfq_tuner_start_nodes(const struct RfqTunerSession *session,
+                                     const char *const *nodes,
+                                     size_t node_count,
+                                     struct RfqTunerTune **tune);
+
+// Goes on to the next event of a tune, and waits for it: until a node starts, or until it has run. `*has_event` is
+// false once every node has run. What ends a tune early, such as `rfq_tuner_stop` or a lost connection, is the
+// status of the call that would have given the event after it.
+//
+// # Safety
+//
+// `tune` is a live tune that no other thread uses, and `has_event` can be written to.
+RfqTunerStatus rfq_tuner_tune_advance(struct RfqTunerTune *tune,
+                                      bool *has_event);
+
+// Writes to `*event` the event a tune is at. A tune is at none before `rfq_tuner_tune_advance` gives the first and
+// after the last, which is `RFQ_TUNER_INVALID_INPUT`.
+//
+// # Safety
+//
+// `tune` is a live tune that no other thread uses, and `event` can be written to.
+RfqTunerStatus rfq_tuner_tune_get_event(const struct RfqTunerTune *tune,
+                                        struct RfqTunerEvent *event);
+
+// What the node found and measured whose end a tune is at. At the start of one it is `RFQ_TUNER_INVALID_INPUT`. The
+// run is the caller's, to free with `rfq_tuner_run_free`, and may outlive the tune.
+//
+// # Safety
+//
+// `tune` is a live tune that no other thread uses, and `run` can be written to.
+RfqTunerStatus rfq_tuner_tune_get_run(const struct RfqTunerTune *tune,
+                                      struct RfqTunerRun **run);
+
+// Ends a tune before its last event: stops it, as `rfq_tuner_stop` does, and waits until the node in hand has run.
+// The tune is then at no event, and the session takes other calls. A tune at its end is left as it is.
+//
+// # Safety
+//
+// `tune` is a live tune that no other thread uses.
+RfqTunerStatus rfq_tuner_tune_end(struct RfqTunerTune *tune);
+
+// Frees a tune. Null is ignored. One that is not at its end is stopped, as `rfq_tuner_stop` does, and is not waited
+// for: the node in hand runs on, and the session's next call waits for it. `rfq_tuner_tune_end` waits.
+//
+// # Safety
+//
+// `tune` is null, or a tune of this library that was not freed before and is not in use.
+void rfq_tuner_tune_free(struct RfqTunerTune *tune);
 
 #if defined(RFQ_TUNER_TWIN)
 // Reads a chip of the twin from JSON, YAML or TOML text, and checks it, as rfqontrol's `rfq_twin_chip_read`

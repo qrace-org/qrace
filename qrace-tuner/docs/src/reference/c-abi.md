@@ -15,8 +15,38 @@ run path, as on Linux.
 #include <stdio.h>
 #include "rfqontrol_tuner.h"
 
-static void on_progress(const RfqTunerEvent *event, void *context) {
-    printf("%s %s\n", event->kind == RFQ_TUNER_STARTED ? "started" : "finished", event->node);
+/* Opens a session for one qubit on one cluster. */
+static RfqTunerStatus open_session(const RfqTunerDeviceConfig *device, const RfqTunerHardwareConfig *hardware,
+                                   RfqTunerSession **session) {
+    const char *qubits[] = {"q06"};
+    RfqTunerSessionConfig *config = NULL;
+    RfqTunerStatus status = rfq_tuner_session_config_new(qubits, 1, device, hardware, &config);
+    if (status == RFQ_TUNER_OK) {
+        status = rfq_tuner_session_config_add_cluster(config, "cluster0", "192.0.2.10");
+    }
+    if (status == RFQ_TUNER_OK) {
+        status = rfq_tuner_open(config, session);
+    }
+    rfq_tuner_session_config_free(config); /* the session holds its own copy */
+    return status;
+}
+
+/* Tunes to a node, saying as each node starts and ends. */
+static RfqTunerStatus tune(const RfqTunerSession *session, const char *target) {
+    RfqTunerTune *tune = NULL;
+    bool has_event = false;
+    RfqTunerStatus status = rfq_tuner_start_tune(session, target, &tune);
+    while (status == RFQ_TUNER_OK) {
+        status = rfq_tuner_tune_advance(tune, &has_event);
+        if (!has_event) {
+            break;
+        }
+        RfqTunerEvent event;
+        rfq_tuner_tune_get_event(tune, &event);
+        printf("%s %s\n", event.kind == RFQ_TUNER_STARTED ? "started" : "finished", event.node);
+    }
+    rfq_tuner_tune_free(tune);
+    return status;
 }
 
 int main(void) {
@@ -27,23 +57,13 @@ int main(void) {
         fprintf(stderr, "%s\n", rfq_tuner_last_error_message());
         return 1;
     }
-    const char *qubits[] = {"q06"};
-    RfqTunerCluster clusters[] = {{"cluster0", "192.0.2.10"}};
-    RfqTunerSessionConfig config = {0};
-    config.qubits = qubits;
-    config.qubit_count = 1;
-    config.device_config = device;
-    config.hardware_config = hardware;
-    config.clusters = clusters;
-    config.cluster_count = 1;
-
     RfqTunerSession *session = NULL;
-    RfqTunerStatus status = rfq_tuner_open(&config, &session);
-    rfq_tuner_device_config_free(device); /* the session holds its own copies */
+    RfqTunerStatus status = open_session(device, hardware, &session);
+    rfq_tuner_device_config_free(device);
     rfq_tuner_hardware_config_free(hardware);
     char *device_file = NULL;
     if (status != RFQ_TUNER_OK ||
-        rfq_tuner_tune(session, "ramsey_correction", on_progress, NULL) != RFQ_TUNER_OK ||
+        tune(session, "ramsey_correction") != RFQ_TUNER_OK ||
         rfq_tuner_get_device_file(session, &device_file) != RFQ_TUNER_OK) {
         fprintf(stderr, "%s\n", rfq_tuner_last_error_message());
         rfq_tuner_close(session);
@@ -68,18 +88,18 @@ They are rfqontrol's.
   it was.
 - **What a caller gives is read and checked once.** A configuration or a device state is read from its text
   into an opaque handle, `rfq_tuner_X_read(text, format, &handle)`, which refuses anything wrong in it with
-  `RFQ_TUNER_INVALID_INPUT`; the session takes the handles, and the rest of its configuration as a C struct.
-  No function takes JSON a caller assembles.
+  `RFQ_TUNER_INVALID_INPUT`; the session's configuration is a handle too, which takes them. No function takes
+  JSON a caller assembles.
 - **What the library gives is C.** A run, its fits and its dataset are handles read through getters that
   fill C structs and arrays; the device file is OpenPulse. Attributes, which are free-form, are JSON objects.
 - **Free what the library returns.** A `char **` output is yours to free with `rfq_tuner_free_string`, a
   handle with its own `_free`, and a session with `rfq_tuner_close`. Each accepts null. An output is null
-  after a call that fails, so freeing it then is safe. A pointer a getter writes is the handle's, valid until
-  the handle is freed.
-- **One call at a time per session**, but `rfq_tuner_stop`, which may be called from any thread and from a
-  progress callback. A call from another thread waits for the one in hand: during a tune, until the tune
-  returns. A call from a progress callback to its own session is `RFQ_TUNER_INVALID_INPUT`, since the tune
-  that called back holds it.
+  after a call that fails, so freeing it then is safe. A text or an array a getter writes is the handle's, valid
+  until the handle is freed; a handle a getter gives is yours, and may outlive the one it came from.
+- **One call at a time per session**, but `rfq_tuner_stop`, which may be called from any thread. A call from
+  another thread waits for the one in hand. While a tune is in hand, a call is `RFQ_TUNER_INVALID_INPUT`: take
+  the tune's events to the last, or free it, first. Any other handle is used by one thread at a time.
+- **The library calls no function of yours.** What takes long is asked for, step by step.
 - **Null is an error, not a crash.** A null argument gives `RFQ_TUNER_INVALID_INPUT`, but where null means
   none.
 - **No panic crosses.** A fault of the library's gives `RFQ_TUNER_INTERNAL_ERROR`.
@@ -101,37 +121,37 @@ or `RFQ_FORMAT_TOML`, defined alike in rfqontrol's headers; a format a document 
 
 ## The session's configuration
 
-`rfq_tuner_open` takes a `RfqTunerSessionConfig`; a zero one is a start, and zeros and nulls are the
-defaults.
+`rfq_tuner_session_config_new(qubits, qubit_count, device_config, hardware_config, &config)` makes an
+`RfqTunerSessionConfig` of what every session needs: the qubits to tune, numbered from 0 in this order in the
+device file, and the two configurations. Each of these says one thing more, its name after
+`rfq_tuner_session_config_`:
 
-| Field | Is |
+| Function | Says |
 | --- | --- |
-| `qubits`, `qubit_count` | The qubits to tune, numbered from 0 in this order in the device file. |
-| `couplers`, `coupler_count` | The couplers to tune. |
-| `device_config` | The device configuration. Needed. |
-| `node_config` | The node configuration, or null for none. |
-| `hardware_config` | The hardware configuration. Needed. |
-| `clusters`, `cluster_count` | Each cluster's address by its name in the hardware configuration, as `RfqTunerCluster`s. |
-| `spi_config` | The SPI configuration, or null. Needed with couplers, with `spi_port`. |
-| `spi_port` | The SPI rack's port: a serial port, or `socket://HOST:PORT`; null for none. |
-| `start` | An earlier session's device state, or null. |
-| `output` | The run's folder, or null: nothing is written without one. |
-| `timeout_ms` | How long a cluster may take to answer, and to run a program beyond how long it plays; 0 is 60,000. |
-| `depends_on`, `depends_on_count` | The nodes each named node runs after, in place of its own, as `RfqTunerDependency`s. |
+| `add_cluster(config, name, address)` | A cluster's address, by its name in the hardware configuration. Each needs one. |
+| `set_node_config(config, node_config)` | The node configuration. |
+| `set_couplers(config, couplers, coupler_count)` | The couplers to tune. They need `set_spi`. |
+| `set_spi(config, spi_config, spi_port)` | The SPI configuration, and the SPI rack's port: a serial port, or `socket://HOST:PORT`. |
+| `set_start(config, start)` | An earlier session's device state, to start from. |
+| `set_output(config, output)` | The run's folder. Nothing is written without one. |
+| `set_timeout(config, timeout_ms)` | How long a cluster may take to answer, and to run a program beyond how long it plays: from 1, and 60,000 if this is not called. |
+| `add_dependency(config, node, nodes, node_count)` | The nodes that a node runs after, in place of its own. |
 
-The session holds copies of the documents, which the caller may free once it opens. A qubit that the device
-configuration lacks, a cluster of the hardware configuration with no address, a cluster named twice, an SPI
-configuration without a port or a port without one, and an empty output are `RFQ_TUNER_INVALID_INPUT`. In
-Rust the same is `SessionConfig`.
+A configuration holds copies of the documents, and a session one of its configuration, so each may be freed once
+the call that takes it returns; `rfq_tuner_session_config_free` frees the configuration, which can open more
+sessions than one before. What cannot be used by itself, such as a cluster added twice or a timeout of 0, is
+`RFQ_TUNER_INVALID_INPUT` as it is said. What does not fit the rest is as the session opens: a qubit that the device
+configuration lacks, a cluster of the hardware configuration with no address, couplers without `set_spi`, or an
+empty output. In Rust the same is `SessionConfig`.
 
 ## Functions
 
 | Function | Does |
 | --- | --- |
 | `rfq_tuner_open(config, &session)` | Checks the configuration, connects to each cluster, and opens a session. |
-| `rfq_tuner_close(session)` | Frees the session and its connections. |
-| `rfq_tuner_tune(session, target, on_progress, context)` | Runs `target` and the nodes it depends on, for each element not calibrated for them. |
-| `rfq_tuner_run_nodes(session, nodes, node_count, on_progress, context)` | Runs the nodes named, in that order, for every element, whatever they depend on: one that fails a node is not run for the nodes after it. |
+| `rfq_tuner_close(session)` | Frees the session and its connections, and stops a tune of it. |
+| `rfq_tuner_start_tune(session, target, &tune)` | Starts running `target` and the nodes it depends on, for each element not calibrated for them. |
+| `rfq_tuner_start_nodes(session, nodes, node_count, &tune)` | Starts running the nodes named, in that order, for every element, whatever they depend on: one that fails a node is not run for the nodes after it. |
 | `rfq_tuner_stop(session)` | Ends a tune before its next node, and a coupler node before its next current. |
 | `rfq_tuner_run_node(session, node, &run)` | Runs one node for every qubit, or every coupler, and gives its run. |
 | `rfq_tuner_get_device_state(session, &state)` | The device state. |
@@ -141,25 +161,34 @@ Rust the same is `SessionConfig`.
 | `rfq_tuner_last_error_message()` | Why the calling thread's last call failed. |
 | `rfq_tuner_free_string(text)` | Frees a string the library returned. |
 
-### Progress
+### Tunes
 
-`on_progress`, if not null, is called with an `RfqTunerEvent` and `context` on the thread that called
-`rfq_tuner_tune` or `rfq_tuner_run_nodes`, as each node starts and ends. `kind` is `RFQ_TUNER_STARTED` or
-`RFQ_TUNER_FINISHED`; `node` and `elements` name the node and what it runs for; a finished node's `run` is
-its run, null for a start. The event, and all it points to, is valid during the call.
+A tune, `RfqTunerTune`, is gone through event by event. `rfq_tuner_tune_advance(tune, &has_event)` goes on to the
+next, and waits for it: a node starts, or has run. `has_event` is false once every node has run. A failure that ends
+the tune early is the status of the call that would have given the next event.
+
+`rfq_tuner_tune_get_event(tune, &event)` fills an `RfqTunerEvent`: `kind` is `RFQ_TUNER_STARTED` or
+`RFQ_TUNER_FINISHED`, and `node` and `elements` name the node and what it runs for, valid until the next
+`rfq_tuner_tune_advance`. `rfq_tuner_tune_get_run(tune, &run)` gives the run of a node that has finished.
+
+The nodes run on a thread of the library's, which goes on only as the next event is asked for. To leave a tune before
+its last event, call `rfq_tuner_tune_end(tune)`: it stops the tune, as `rfq_tuner_stop` does, and returns once the
+node in hand has run. `rfq_tuner_tune_free(tune)` frees a tune. It stops one that is not at its end too, and does not
+wait: the node in hand runs on after it, and the session's next call waits for that node. A node whose start
+has been told is in hand, and runs.
 
 ### Runs and fits
 
 A run, `RfqTunerRun`, is a node's outcome for each element: `rfq_tuner_run_get_count` and
-`rfq_tuner_run_get(run, index, &outcome)` fill an `RfqTunerOutcome`. Its `status` is `RFQ_TUNER_OK` and its
-`fits` are what the element's analysis found, or it is the status of why the element is not calibrated,
-with its `message`, and `fits` null. `rfq_tuner_run_get_dataset` gives what the node measured. A run
-`rfq_tuner_run_node` gives is freed with `rfq_tuner_run_free`; one a progress event holds is the library's.
+`rfq_tuner_run_get(run, index, &outcome)` fill an `RfqTunerOutcome`. Its `status` is `RFQ_TUNER_OK`, or that of why
+the element is not calibrated, with its `message`. `rfq_tuner_run_get_fits(run, index, &fits)` gives what the analysis
+of a calibrated element found, and `rfq_tuner_run_get_dataset(run, &dataset)` what the node measured. A run is freed
+with `rfq_tuner_run_free`.
 
 `rfq_tuner_fits_get_count` and `rfq_tuner_fits_get(fits, index, &fit)` fill an `RfqTunerFit`: its `name`, its
-`value`, and its standard `error` where `has_error` is true. `rfq_tuner_analyse` gives fits of their own,
-freed with `rfq_tuner_fits_free`. A list, such as a coupler's crossings, is a fit `name[]`, its length, and a
-fit `name[i]` of each item: `control_qubit_crossing_points[]`, `control_qubit_crossing_points[0]`.
+`value`, and its standard `error` where `has_error` is true. Fits are freed with `rfq_tuner_fits_free`. A
+list, such as a coupler's crossings, is a fit `name[]`, its length, and a fit `name[i]` of each item:
+`control_qubit_crossing_points[]`, `control_qubit_crossing_points[0]`.
 
 ### Datasets
 
@@ -170,8 +199,7 @@ and attributes; `rfq_tuner_dataset_get_variable_count` and `rfq_tuner_dataset_ge
 `RfqTunerVariable`, its name, the names of its axes, its values and attributes. A variable's values are in C
 order over its axes, the last varying fastest: `length` is the product of the axes' lengths. A complex
 variable, of I and Q, has `real` and `imaginary`; a real one has `imaginary` null. The numbers are the
-library's doubles, NaN and the infinities as they are. A dataset `rfq_tuner_dataset_read` gives is freed with
-`rfq_tuner_dataset_free`.
+library's doubles, NaN and the infinities as they are. A dataset is freed with `rfq_tuner_dataset_free`.
 
 ### The twin
 
@@ -184,7 +212,7 @@ defined.
 | `rfq_tuner_twin_chip_read(text, format, &chip)` | Reads and checks rfqontrol's chip of a twin, JSON, YAML or TOML; `_to_json` and `_free` as a document's. |
 | `rfq_tuner_twin_wiring_read(text, format, &wiring)` | The same of its wiring, whose values are checked too. |
 | `rfq_tuner_twin_start(chip, wiring, options, &twin)` | Starts a twin on free local ports; `options` is an `RfqTunerTwinOptions` or null for the defaults. |
-| `rfq_tuner_twin_get_cluster_address(twin, &address)` | The cluster's `HOST:PORT`, for the session's `clusters`. |
+| `rfq_tuner_twin_get_cluster_address(twin, &address)` | The cluster's `HOST:PORT`, for the session's configuration. |
 | `rfq_tuner_twin_get_rack_count(twin, &count)`, `rfq_tuner_twin_get_rack(twin, index, &rack)` | Each SPI rack's name and `socket://HOST:PORT`, for the session's `spi_port`. |
 | `rfq_tuner_twin_stop(twin)` | Stops the twin and frees it. Null is ignored. |
 
@@ -195,13 +223,13 @@ answers. The twin holds copies of the chip and the wiring.
 ### Stopping
 
 `rfq_tuner_stop` asks the tune to stop before its next node: a qubit's node in hand runs to its end, what it
-found is stored, and `rfq_tuner_tune` returns `RFQ_TUNER_STOPPED`. A coupler's node, of a tune or of
-`rfq_tuner_run_node`, stops before its next current, a ramp under way where it is, and each coupler's
-current is put back. A stop asked for while neither runs does nothing.
+found is stored, and `rfq_tuner_tune_advance` returns `RFQ_TUNER_STOPPED` after its last event. A coupler's
+node, of a tune or of `rfq_tuner_run_node`, stops before its next current, a ramp under way where it is, and
+each coupler's current is put back. A stop asked for while neither runs does nothing.
 
 ### A qubit that fails
 
-A qubit that a node cannot calibrate is not an error of the call: `rfq_tuner_tune` and `rfq_tuner_run_node`
+A qubit that a node cannot calibrate is not an error of the call: `rfq_tuner_tune_advance` and `rfq_tuner_run_node`
 return `RFQ_TUNER_OK`, the qubit's outcome in the run has the status of its failure, its status in the device state is
 `not_calibrated`, and the nodes after it are not run for it. A call fails only when nothing could be
 measured. The device file holds what the device state has: for a qubit that failed, its values from the

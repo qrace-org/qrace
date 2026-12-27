@@ -12,11 +12,12 @@
 
 //! Stopping a tune, and calls a session refuses while one is in it.
 
-use std::ffi::{CString, c_void};
-use std::sync::mpsc;
+use std::ffi::CString;
 use std::{ptr, thread};
 
-use crate::utils::{Documents, get_device_state, get_message, start_twin};
+use crate::utils::{
+    Documents, advance, finish, get_device_state, get_message, start_tune, start_twin,
+};
 use rfqontrol_tuner_ffi::*;
 use serde_json::json;
 
@@ -25,129 +26,141 @@ fn a_stop_while_no_tune_runs_does_nothing() {
     let (_twin, address) = start_twin();
     let documents = Documents::new(&["q06"], &address);
     let session = documents.open();
-    let target = CString::new("resonator_spectroscopy").unwrap();
 
     // SAFETY: the session is open; a stop may be asked for at any time.
     unsafe { rfq_tuner_stop(session) };
-    // SAFETY: the session is open, `target` a string, and no progress is asked for.
-    let status = unsafe { rfq_tuner_tune(session, target.as_ptr(), None, ptr::null_mut()) };
+    let (events, ended) = finish(start_tune(session, "resonator_spectroscopy"));
 
-    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    assert_eq!(ended, Ok(()), "{}", get_message());
+    assert_eq!(events.len(), 2);
     // SAFETY: the session is open and not in use.
     unsafe { rfq_tuner_close(session) };
-}
-
-/// What a progress callback that calls back into its session got: the status of each call.
-struct Reentry {
-    session: *const RfqTunerSession,
-    statuses: Vec<RfqTunerStatus>,
-}
-
-/// Asks for the device state and a stop from within a tune's progress.
-unsafe extern "C" fn call_back(_event: *const RfqTunerEvent, context: *mut c_void) {
-    // SAFETY: `context` is the `Reentry` the test passed.
-    let reentry = unsafe { &mut *(context as *mut Reentry) };
-    let mut state = ptr::dangling_mut();
-    // SAFETY: the session is open, and `state` can be written to.
-    let status = unsafe { rfq_tuner_get_device_state(reentry.session, &mut state) };
-    reentry.statuses.push(status);
-    assert!(state.is_null());
-    // SAFETY: the session is open; a stop may be asked for from a progress callback.
-    unsafe { rfq_tuner_stop(reentry.session) };
 }
 
 #[test]
-fn a_progress_callback_that_calls_its_session_is_refused_and_may_stop_it() {
+fn other_calls_to_a_session_in_a_tune_are_refused_until_the_tune_is_freed() {
     let (_twin, address) = start_twin();
     let documents = Documents::new(&["q06"], &address);
     let session = documents.open();
-    let target = CString::new("rabi_oscillations").unwrap();
-    let mut reentry = Reentry {
-        session,
-        statuses: Vec::new(),
+    let tune = start_tune(session, "rabi_oscillations");
+    assert_eq!(advance(tune), Ok(true));
+    let node = CString::new("t1").unwrap();
+    let (mut state, mut run, mut second) = (
+        ptr::dangling_mut(),
+        ptr::dangling_mut(),
+        ptr::dangling_mut(),
+    );
+
+    // SAFETY: the session is open, `node` a string, and the outputs can be written to.
+    let statuses = unsafe {
+        [
+            rfq_tuner_get_device_state(session, &mut state),
+            rfq_tuner_run_node(session, node.as_ptr(), &mut run),
+            rfq_tuner_start_tune(session, node.as_ptr(), &mut second),
+        ]
     };
 
-    // SAFETY: the session is open, and `reentry` outlives the call.
-    let status = unsafe {
-        rfq_tuner_tune(
-            session,
-            target.as_ptr(),
-            Some(call_back),
-            &mut reentry as *mut Reentry as *mut c_void,
-        )
-    };
-
+    assert_eq!(statuses, [RfqTunerStatus::RFQ_TUNER_INVALID_INPUT; 3]);
+    assert!(state.is_null() && run.is_null() && second.is_null());
+    // SAFETY: `tune` is live and freed once.
+    unsafe { rfq_tuner_tune_free(tune) };
+    // The node in hand is run to its end, and none after it.
     assert_eq!(
-        status,
-        RfqTunerStatus::RFQ_TUNER_STOPPED,
-        "{}",
-        get_message()
+        get_device_state(session)["cs"]["q06"],
+        json!({"resonator_spectroscopy": "calibrated"})
     );
-    assert_eq!(
-        reentry.statuses,
-        [RfqTunerStatus::RFQ_TUNER_INVALID_INPUT; 2]
-    );
-    get_device_state(session);
     // SAFETY: the session is open and not in use.
     unsafe { rfq_tuner_close(session) };
 }
 
-/// What a tune's progress and another thread tell each other.
-struct Handshake {
-    started: mpsc::Sender<()>,
-    stopped: mpsc::Receiver<()>,
+#[test]
+fn a_tune_that_is_ended_has_run_its_node_in_hand_and_no_other() {
+    let (_twin, address) = start_twin();
+    let documents = Documents::new(&["q06"], &address);
+    let session = documents.open();
+    let tune = start_tune(session, "rabi_oscillations");
+    assert_eq!(advance(tune), Ok(true));
+
+    // SAFETY: `tune` is live, and may be ended twice; null is refused.
+    let statuses = unsafe {
+        [
+            rfq_tuner_tune_end(tune),
+            rfq_tuner_tune_end(tune),
+            rfq_tuner_tune_end(ptr::null_mut()),
+        ]
+    };
+
+    assert_eq!(
+        statuses,
+        [
+            RfqTunerStatus::RFQ_TUNER_OK,
+            RfqTunerStatus::RFQ_TUNER_OK,
+            RfqTunerStatus::RFQ_TUNER_INVALID_INPUT
+        ]
+    );
+    // The session takes calls while the tune still lives, and the tune has no event left.
+    assert_eq!(
+        get_device_state(session)["cs"]["q06"],
+        json!({"resonator_spectroscopy": "calibrated"})
+    );
+    assert_eq!(advance(tune), Ok(false));
+    // SAFETY: both are live, not in use, and freed once.
+    unsafe {
+        rfq_tuner_tune_free(tune);
+        rfq_tuner_close(session);
+    }
 }
 
-/// Tells the other thread the first node started, and waits until it has asked for a stop.
-unsafe extern "C" fn wait_for_stop(event: *const RfqTunerEvent, context: *mut c_void) {
-    // SAFETY: `context` is the `Handshake` the test passed, and `event` is valid during the call.
-    let (handshake, event) = unsafe { (&*(context as *const Handshake), &*event) };
-    if event.kind == RfqTunerEventKind::RFQ_TUNER_STARTED {
-        handshake.started.send(()).unwrap();
-        handshake.stopped.recv().unwrap();
-    }
+#[test]
+fn a_session_closed_in_a_tune_stops_the_tune() {
+    let (_twin, address) = start_twin();
+    let documents = Documents::new(&["q06"], &address);
+    let session = documents.open();
+    let tune = start_tune(session, "rabi_oscillations");
+    assert_eq!(advance(tune), Ok(true));
+
+    // SAFETY: the session is open, and is not used again.
+    unsafe { rfq_tuner_close(session) };
+
+    let (events, ended) = finish(tune);
+    assert_eq!(
+        ended,
+        Err(RfqTunerStatus::RFQ_TUNER_STOPPED),
+        "{}",
+        get_message()
+    );
+    assert_eq!(events.len(), 1);
 }
 
 #[test]
 fn a_stop_from_another_thread_ends_a_tune_after_the_node_in_hand() {
     let (_twin, address) = start_twin();
     let documents = Documents::new(&["q06"], &address);
+    let session = documents.open();
+    let tune = start_tune(session, "rabi_oscillations");
+    assert_eq!(advance(tune), Ok(true));
+
     // A pointer is not `Send`; its address is.
-    let session = documents.open() as usize;
-    let (started, on_started) = mpsc::channel();
-    let (stop, stopped) = mpsc::channel();
-
-    let tune = thread::spawn(move || {
-        let handshake = Handshake { started, stopped };
-        let target = CString::new("rabi_oscillations").unwrap();
-        let context = &handshake as *const Handshake as *mut c_void;
-        // SAFETY: the session is open, and `handshake` outlives the call.
-        let status = unsafe {
-            rfq_tuner_tune(
-                session as *const RfqTunerSession,
-                target.as_ptr(),
-                Some(wait_for_stop),
-                context,
-            )
-        };
-        (status, get_message())
+    let address = session as usize;
+    let stopping = thread::spawn(move || {
+        // SAFETY: the session is open; a stop may be asked for from any thread while a tune runs.
+        unsafe { rfq_tuner_stop(address as *const RfqTunerSession) }
     });
-    on_started.recv().unwrap();
-    // SAFETY: the session is open; a stop may be asked for from any thread while a tune runs.
-    unsafe { rfq_tuner_stop(session as *const RfqTunerSession) };
-    stop.send(()).unwrap();
-    let (status, message) = tune.join().unwrap();
+    stopping.join().unwrap();
+    let (events, ended) = finish(tune);
 
-    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_STOPPED, "{message}");
+    let message = get_message();
+    assert_eq!(ended, Err(RfqTunerStatus::RFQ_TUNER_STOPPED), "{message}");
     assert!(
         message.contains("before qubit_01_spectroscopy"),
         "{message}"
     );
-    let state = get_device_state(session as *const RfqTunerSession);
+    assert_eq!(events.len(), 1);
+    let state = get_device_state(session);
     assert_eq!(
         state["cs"]["q06"],
         json!({"resonator_spectroscopy": "calibrated"})
     );
     // SAFETY: the session is open and not in use.
-    unsafe { rfq_tuner_close(session as *mut RfqTunerSession) };
+    unsafe { rfq_tuner_close(session) };
 }

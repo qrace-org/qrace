@@ -18,24 +18,12 @@ package tuner
 #include <pthread.h>
 #include <stdlib.h>
 #include "rfqontrol_tuner.h"
-
-extern void rfqTunerGoProgress(RfqTunerEvent *event, void *context);
-
-static RfqTunerStatus tune_with_go(const RfqTunerSession *session, const char *target, void *context) {
-	return rfq_tuner_tune(session, target, (RfqTunerProgress)rfqTunerGoProgress, context);
-}
-
-static RfqTunerStatus run_nodes_with_go(const RfqTunerSession *session, const char *const *nodes, size_t count, void *context) {
-	return rfq_tuner_run_nodes(session, nodes, count, (RfqTunerProgress)rfqTunerGoProgress, context);
-}
 */
 import "C"
 
 import (
 	"runtime"
-	"runtime/cgo"
 	"sync"
-	"time"
 	"unsafe"
 )
 
@@ -71,16 +59,11 @@ type Session struct {
 
 // Open checks the configuration, connects to each cluster, and opens a session.
 func Open(config Config) (*Session, error) {
-	if config.Timeout < 0 || (config.Timeout > 0 && config.Timeout < time.Millisecond) {
-		return nil, invalid("the timeout is %v, not from 1 ms", config.Timeout)
-	}
-	memory := &cMemory{}
-	defer memory.free()
-	cConfig, err := memory.newConfig(config)
+	cConfig, err := newConfig(config)
 	if err != nil {
 		return nil, err
 	}
-	defer runtime.KeepAlive(config)
+	defer C.rfq_tuner_session_config_free(cConfig)
 	var handle *C.RfqTunerSession
 	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_open(cConfig, &handle) }); err != nil {
 		return nil, err
@@ -112,15 +95,15 @@ func (s *Session) RunNode(node string) (*Run, error) {
 // Tune runs target and the nodes it depends on, for each element not yet calibrated for them,
 // and returns each node's run in the order they ran: on failure, those that ended before it.
 // onProgress, if not nil, is called as each node starts and ends, on the calling goroutine; a
-// panic in it stops the tune, and goes on once the tune has stopped.
+// panic in it stops the tune.
 func (s *Session) Tune(target string, onProgress func(Progress)) ([]*Run, error) {
 	name, err := toCString(target, "the target")
 	if err != nil {
 		return nil, err
 	}
 	defer C.free(unsafe.Pointer(name))
-	return s.runWithProgress(onProgress, func(context unsafe.Pointer) C.RfqTunerStatus {
-		return C.tune_with_go(s.handle, name, context)
+	return s.runTune(onProgress, func(tune **C.RfqTunerTune) C.RfqTunerStatus {
+		return C.rfq_tuner_start_tune(s.handle, name, tune)
 	})
 }
 
@@ -135,8 +118,8 @@ func (s *Session) RunNodes(nodes []string, onProgress func(Progress)) ([]*Run, e
 	if err != nil {
 		return nil, err
 	}
-	return s.runWithProgress(onProgress, func(context unsafe.Pointer) C.RfqTunerStatus {
-		return C.run_nodes_with_go(s.handle, names, count, context)
+	return s.runTune(onProgress, func(tune **C.RfqTunerTune) C.RfqTunerStatus {
+		return C.rfq_tuner_start_nodes(s.handle, names, count, tune)
 	})
 }
 
@@ -201,30 +184,20 @@ func (s *Session) Close() {
 	s.free()
 }
 
-// runWithProgress makes a call that reports progress to onProgress, and gives the runs it reported.
-func (s *Session) runWithProgress(onProgress func(Progress), start func(unsafe.Pointer) C.RfqTunerStatus) ([]*Run, error) {
+// runTune starts a tune and goes through it to its end. If onProgress panics, the tune is stopped first,
+// and the node in hand has run.
+func (s *Session) runTune(onProgress func(Progress), start func(**C.RfqTunerTune) C.RfqTunerStatus) ([]*Run, error) {
 	if err := s.begin(); err != nil {
 		return nil, err
 	}
 	defer s.end()
-
-	// The library gives the callback back a pointer to C memory, which may not hold a Go
-	// pointer: it holds a cgo.Handle, a number that stands for state.
-	state := &tuning{session: s, onProgress: onProgress}
-	handle := cgo.NewHandle(state)
-	defer handle.Delete()
-	context := C.malloc(C.size_t(unsafe.Sizeof(handle)))
-	defer C.free(context)
-	*(*cgo.Handle)(context) = handle
-
-	err := call(func() C.RfqTunerStatus { return start(context) })
-	if state.panicked != nil {
-		panic(state.panicked)
+	var tune *C.RfqTunerTune
+	if err := call(func() C.RfqTunerStatus { return start(&tune) }); err != nil {
+		return nil, err
 	}
-	if state.err != nil {
-		err = state.err
-	}
-	return state.runs, err
+	defer C.rfq_tuner_tune_free(tune)
+	defer C.rfq_tuner_tune_end(tune)
+	return runTune(tune, onProgress)
 }
 
 // begin starts a call: it waits for the call in hand, and refuses one from that call's progress
@@ -233,8 +206,8 @@ func (s *Session) begin() error {
 	if s == nil {
 		return invalid(closedMessage)
 	}
-	// The thread is the call's: its progress callback runs on it, as does each call into the
-	// library, whose last error is kept per thread.
+	// The thread is the call's: onProgress runs on it, so that a call from there is told from one that
+	// is to wait, and so does each call into the library, whose last error is kept per thread.
 	runtime.LockOSThread()
 	if s.isNestedCall() {
 		runtime.UnlockOSThread()

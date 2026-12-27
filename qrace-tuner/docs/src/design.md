@@ -241,16 +241,17 @@ and rfqontrol lacks is added there, for every caller.
 
 ## C ABI
 
-The rules are rfqontrol's: what a caller gives is read and checked once, into an opaque handle or a C struct,
-and no function takes JSON a caller assembles; stateful things and what a run gives are opaque handles, read
-through getters that fill C structs and arrays; every function returns a status code, and the last error's
-message is read by a separate function; the library frees what it allocates; no panic crosses.
+The rules are rfqontrol's: what a caller gives is read and checked once, into an opaque handle, and no
+function takes JSON a caller assembles; stateful things and what a run gives are opaque handles, read through
+getters that fill C structs and arrays; every function returns a status code, and the last error's message is
+read by a separate function; the library frees what it allocates; no panic crosses.
 
 ```c
 RfqTunerStatus rfq_tuner_device_config_read(const char *text, RfqFormat format, RfqTunerDeviceConfig **config);
 RfqTunerStatus rfq_tuner_open(const RfqTunerSessionConfig *config, RfqTunerSession **session);
-RfqTunerStatus rfq_tuner_tune(const RfqTunerSession *session, const char *target,
-                              RfqTunerProgress on_progress, void *context);
+RfqTunerStatus rfq_tuner_start_tune(const RfqTunerSession *session, const char *target, RfqTunerTune **tune);
+RfqTunerStatus rfq_tuner_tune_advance(RfqTunerTune *tune, bool *has_event);
+RfqTunerStatus rfq_tuner_tune_get_event(const RfqTunerTune *tune, RfqTunerEvent *event);
 RfqTunerStatus rfq_tuner_run_node(const RfqTunerSession *session, const char *node, RfqTunerRun **run);
 RfqTunerStatus rfq_tuner_run_get(const RfqTunerRun *run, size_t index, RfqTunerOutcome *outcome);
 RfqTunerStatus rfq_tuner_analyse(const char *node, const RfqTunerDataset *dataset, const char *element,
@@ -263,10 +264,15 @@ const char *rfq_tuner_last_error_message(void);
 void rfq_tuner_free_string(char *text);
 ```
 
-- **A tune-up takes minutes to hours**, so it reports each node as it starts and ends through a callback, and
-  `rfq_tuner_stop`, which may be called from another thread, ends it after the run in hand, with every
-  external setting put back. A session takes one call at a time, but a stop: a call from its own progress
-  callback is refused, not left waiting on the tune that called it.
+- **A tune-up takes minutes to hours**, so a caller goes through it event by event, as each node starts and ends,
+  and `rfq_tuner_stop`, which may be called from another thread, ends it after the run in hand, with every
+  external setting put back.
+- **It calls no function of the caller's.** A callback from another language's library is unsafe or slow in many
+  languages: it may come on a thread they do not know, and may not raise their errors. The nodes run on a thread of
+  the library's instead, in step with the caller, who asks for the next event.
+- **An option is a function, not a field of a struct.** The next one is added without breaking a program built
+  against an older header, and a wrapper can be generated from the source, since a handle in a struct says nothing of
+  who frees it.
 - **The session opens its own instruments**, from their addresses. An rfqontrol connection that a C caller
   holds cannot be lent across the two libraries, since each is built with its own copy of rfqontrol. In Rust
   one can be.

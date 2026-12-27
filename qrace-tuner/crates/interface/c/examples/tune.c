@@ -60,34 +60,64 @@ static char *read_file(const char *folder, const char *name) {
         }                                                                      \
     } while (0)
 
-static void print_fits(const char *node, const RfqTunerRun *run) {
+/* Prints the fits of the element at an index of a run. */
+static void print_fits(const char *node, const char *element, const RfqTunerRun *run, size_t index) {
+    RfqTunerFits *fits = NULL;
+    size_t count = 0;
+    rfq_tuner_run_get_fits(run, index, &fits);
+    rfq_tuner_fits_get_count(fits, &count);
+    for (size_t fit_index = 0; fit_index < count; fit_index++) {
+        RfqTunerFit fit;
+        rfq_tuner_fits_get(fits, fit_index, &fit);
+        printf("%s %s %s = %g\n", node, element, fit.name, fit.value);
+    }
+    rfq_tuner_fits_free(fits);
+}
+
+/* Prints what a node found of each of its elements. */
+static void print_run(const char *node, const RfqTunerRun *run) {
     size_t count = 0;
     rfq_tuner_run_get_count(run, &count);
     for (size_t index = 0; index < count; index++) {
         RfqTunerOutcome outcome;
         rfq_tuner_run_get(run, index, &outcome);
-        if (outcome.status != RFQ_TUNER_OK) {
+        if (outcome.status == RFQ_TUNER_OK) {
+            print_fits(node, outcome.element, run, index);
+        } else {
             printf("%s %s not calibrated: %s\n", node, outcome.element, outcome.message);
-            continue;
-        }
-        size_t fit_count = 0;
-        rfq_tuner_fits_get_count(outcome.fits, &fit_count);
-        for (size_t fit_index = 0; fit_index < fit_count; fit_index++) {
-            RfqTunerFit fit;
-            rfq_tuner_fits_get(outcome.fits, fit_index, &fit);
-            printf("%s %s %s = %g\n", node, outcome.element, fit.name, fit.value);
         }
     }
 }
 
-static void on_progress(const RfqTunerEvent *event, void *context) {
-    int *events = context;
-    *events += 1;
-    if (event->kind == RFQ_TUNER_STARTED) {
-        printf("started %s for %zu elements\n", event->node, event->element_count);
-    } else {
-        print_fits(event->node, event->run);
+/* Prints the event a tune is at. */
+static void print_event(const RfqTunerTune *tune) {
+    RfqTunerEvent event;
+    rfq_tuner_tune_get_event(tune, &event);
+    if (event.kind == RFQ_TUNER_STARTED) {
+        printf("started %s for %zu elements\n", event.node, event.element_count);
+        return;
     }
+    RfqTunerRun *run = NULL;
+    rfq_tuner_tune_get_run(tune, &run);
+    print_run(event.node, run);
+    rfq_tuner_run_free(run);
+}
+
+/* Tunes to a node, printing each event as it comes, and counts them. */
+static RfqTunerStatus tune_to(const RfqTunerSession *session, const char *target, int *events) {
+    RfqTunerTune *tune = NULL;
+    bool has_event = false;
+    RfqTunerStatus status = rfq_tuner_start_tune(session, target, &tune);
+    if (status == RFQ_TUNER_OK) {
+        status = rfq_tuner_tune_advance(tune, &has_event);
+    }
+    while (status == RFQ_TUNER_OK && has_event) {
+        *events += 1;
+        print_event(tune);
+        status = rfq_tuner_tune_advance(tune, &has_event);
+    }
+    rfq_tuner_tune_free(tune);
+    return status;
 }
 
 /* Opens a session for one qubit on one cluster with the chip folder's documents, or gives the code to exit
@@ -102,18 +132,19 @@ static int open_session(const char *folder, const char *qubit, const char *clust
     READ_DOCUMENT(rfq_tuner_hardware_config_read, folder, "hardware.json", RFQ_FORMAT_JSON, hardware);
 
     const char *qubits[] = {qubit};
-    RfqTunerCluster clusters[] = {{cluster_name, address}};
-    RfqTunerSessionConfig config = {0};
-    config.qubits = qubits;
-    config.qubit_count = 1;
-    config.device_config = device;
-    config.node_config = nodes;
-    config.hardware_config = hardware;
-    config.clusters = clusters;
-    config.cluster_count = 1;
-
-    RfqTunerStatus status = rfq_tuner_open(&config, session);
-    /* The session holds copies of the documents. */
+    RfqTunerSessionConfig *config = NULL;
+    RfqTunerStatus status = rfq_tuner_session_config_new(qubits, 1, device, hardware, &config);
+    if (status == RFQ_TUNER_OK) {
+        status = rfq_tuner_session_config_set_node_config(config, nodes);
+    }
+    if (status == RFQ_TUNER_OK) {
+        status = rfq_tuner_session_config_add_cluster(config, cluster_name, address);
+    }
+    if (status == RFQ_TUNER_OK) {
+        status = rfq_tuner_open(config, session);
+    }
+    /* The configuration holds copies of the documents, and the session one of the configuration. */
+    rfq_tuner_session_config_free(config);
     rfq_tuner_device_config_free(device);
     rfq_tuner_node_config_free(nodes);
     rfq_tuner_hardware_config_free(hardware);
@@ -148,7 +179,7 @@ static int tune_and_print(RfqTunerSession *session, const char *target) {
     char *results = NULL;
     char *device_file = NULL;
     int failure = 0;
-    if (rfq_tuner_tune(session, target, on_progress, &events) != RFQ_TUNER_OK ||
+    if (tune_to(session, target, &events) != RFQ_TUNER_OK ||
         read_results(session, &results) != RFQ_TUNER_OK ||
         rfq_tuner_get_device_file(session, &device_file) != RFQ_TUNER_OK) {
         fprintf(stderr, "tune: %s\n", rfq_tuner_last_error_message());

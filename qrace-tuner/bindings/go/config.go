@@ -18,8 +18,8 @@ package tuner
 import "C"
 
 import (
+	"runtime"
 	"time"
-	"unsafe"
 )
 
 // Config is how a session is opened. Its configurations are the library's own types, read and
@@ -52,76 +52,139 @@ type Config struct {
 	DependsOn map[string][]string
 }
 
-// newConfig is the configuration as the library takes it. The documents' handles stay the
-// caller's, who keeps config alive until the library is done with them.
-func (m *cMemory) newConfig(config Config) (*C.RfqTunerSessionConfig, error) {
-	cConfig := (*C.RfqTunerSessionConfig)(m.alloc(unsafe.Sizeof(C.RfqTunerSessionConfig{})))
-	var err error
-	if cConfig.qubits, cConfig.qubit_count, err = m.copyTexts(config.Qubits, "a qubit"); err != nil {
+// newConfig makes the configuration as the library takes it, which the caller frees. It holds copies of the
+// documents and the texts.
+func newConfig(config Config) (*C.RfqTunerSessionConfig, error) {
+	memory := &cMemory{}
+	defer memory.free()
+	// The documents' handles stay the caller's, whose finalizers may not free them before this is done.
+	defer runtime.KeepAlive(config)
+	qubits, count, err := memory.copyTexts(config.Qubits, "a qubit")
+	if err != nil {
 		return nil, err
 	}
-	if cConfig.couplers, cConfig.coupler_count, err = m.copyTexts(config.Couplers, "a coupler"); err != nil {
+	device := (*C.RfqTunerDeviceConfig)(config.DeviceConfig.pointer())
+	hardware := (*C.RfqTunerHardwareConfig)(config.HardwareConfig.pointer())
+	var made *C.RfqTunerSessionConfig
+	err = call(func() C.RfqTunerStatus {
+		return C.rfq_tuner_session_config_new(qubits, count, device, hardware, &made)
+	})
+	if err != nil {
 		return nil, err
 	}
-	cConfig.device_config = (*C.RfqTunerDeviceConfig)(config.DeviceConfig.pointer())
-	cConfig.node_config = (*C.RfqTunerNodeConfig)(config.NodeConfig.pointer())
-	cConfig.hardware_config = (*C.RfqTunerHardwareConfig)(config.HardwareConfig.pointer())
-	cConfig.spi_config = (*C.RfqTunerSpiConfig)(config.SPIConfig.pointer())
-	cConfig.start = (*C.RfqTunerDeviceState)(config.Start.pointer())
-	if cConfig.spi_port, err = m.copyOptionalText(config.SPIPort, "the SPI port"); err != nil {
-		return nil, err
+	setters := []func(*C.RfqTunerSessionConfig, *cMemory, Config) error{
+		setNodeConfig, setCouplers, setSPI, setStart, setOutput, setTimeout, addClusters, addDependencies,
 	}
-	if cConfig.output, err = m.copyOptionalText(config.Output, "the output"); err != nil {
-		return nil, err
+	for _, set := range setters {
+		if err := set(made, memory, config); err != nil {
+			C.rfq_tuner_session_config_free(made)
+			return nil, err
+		}
 	}
-	cConfig.timeout_ms = C.uint64_t(config.Timeout.Milliseconds())
-	if cConfig.clusters, cConfig.cluster_count, err = m.copyClusters(config.Clusters); err != nil {
-		return nil, err
-	}
-	if cConfig.depends_on, cConfig.depends_on_count, err = m.copyDependencies(config.DependsOn); err != nil {
-		return nil, err
-	}
-	return cConfig, nil
+	return made, nil
 }
 
-// copyClusters is an array of each cluster's name and address, or null if there are none.
-func (m *cMemory) copyClusters(addresses map[string]string) (*C.RfqTunerCluster, C.size_t, error) {
-	if len(addresses) == 0 {
-		return nil, 0, nil
+// setNodeConfig gives the session how its nodes are run, if the program says so.
+func setNodeConfig(made *C.RfqTunerSessionConfig, _ *cMemory, config Config) error {
+	nodes := (*C.RfqTunerNodeConfig)(config.NodeConfig.pointer())
+	if nodes == nil {
+		return nil
 	}
-	size := uintptr(len(addresses)) * unsafe.Sizeof(C.RfqTunerCluster{})
-	clusters := unsafe.Slice((*C.RfqTunerCluster)(m.alloc(size)), len(addresses))
-	i := 0
-	for name, address := range addresses {
-		var err error
-		if clusters[i].name, err = m.copyText(name, "a cluster's name"); err != nil {
-			return nil, 0, err
-		}
-		if clusters[i].address, err = m.copyText(address, "a cluster's address"); err != nil {
-			return nil, 0, err
-		}
-		i++
-	}
-	return &clusters[0], C.size_t(len(clusters)), nil
+	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_node_config(made, nodes) })
 }
 
-// copyDependencies is an array of the nodes each node runs after, or null if there are none.
-func (m *cMemory) copyDependencies(dependsOn map[string][]string) (*C.RfqTunerDependency, C.size_t, error) {
-	if len(dependsOn) == 0 {
-		return nil, 0, nil
+// setCouplers gives the session the couplers to tune.
+func setCouplers(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
+	couplers, count, err := memory.copyTexts(config.Couplers, "a coupler")
+	if err != nil {
+		return err
 	}
-	size := uintptr(len(dependsOn)) * unsafe.Sizeof(C.RfqTunerDependency{})
-	dependencies := unsafe.Slice((*C.RfqTunerDependency)(m.alloc(size)), len(dependsOn))
-	i := 0
-	for node, nodes := range dependsOn {
-		var err error
-		if dependencies[i].node, err = m.copyText(node, "a node"); err != nil {
-			return nil, 0, err
-		}
-		if dependencies[i].nodes, dependencies[i].node_count, err = m.copyTexts(nodes, "a node"); err != nil {
-			return nil, 0, err
-		}
-		i++
+	return call(func() C.RfqTunerStatus {
+		return C.rfq_tuner_session_config_set_couplers(made, couplers, count)
+	})
+}
+
+// setSPI gives the session its SPI rack, if it has one.
+func setSPI(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
+	spi := (*C.RfqTunerSpiConfig)(config.SPIConfig.pointer())
+	port, err := memory.copyOptionalText(config.SPIPort, "the SPI port")
+	if err != nil || (spi == nil && port == nil) {
+		return err
 	}
-	return &dependencies[0], C.size_t(len(dependencies)), nil
+	if spi == nil || port == nil {
+		return invalid("an SPI configuration needs the port of its rack, and a port its configuration")
+	}
+	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_spi(made, spi, port) })
+}
+
+// setStart gives the session what an earlier one found, if the program has it.
+func setStart(made *C.RfqTunerSessionConfig, _ *cMemory, config Config) error {
+	start := (*C.RfqTunerDeviceState)(config.Start.pointer())
+	if start == nil {
+		return nil
+	}
+	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_start(made, start) })
+}
+
+// setOutput gives the session the folder to write to, if there is one.
+func setOutput(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
+	output, err := memory.copyOptionalText(config.Output, "the output")
+	if err != nil || output == nil {
+		return err
+	}
+	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_output(made, output) })
+}
+
+// setTimeout gives the session how long a cluster may take to answer, if the program says so.
+func setTimeout(made *C.RfqTunerSessionConfig, _ *cMemory, config Config) error {
+	if config.Timeout == 0 {
+		return nil
+	}
+	if config.Timeout < time.Millisecond {
+		return invalid("the timeout is %v, not from 1 ms", config.Timeout)
+	}
+	timeout := C.uint64_t(config.Timeout.Milliseconds())
+	return call(func() C.RfqTunerStatus { return C.rfq_tuner_session_config_set_timeout(made, timeout) })
+}
+
+// addClusters gives the session each cluster's name and address.
+func addClusters(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
+	for name, address := range config.Clusters {
+		cName, err := memory.copyText(name, "a cluster's name")
+		if err != nil {
+			return err
+		}
+		cAddress, err := memory.copyText(address, "a cluster's address")
+		if err != nil {
+			return err
+		}
+		err = call(func() C.RfqTunerStatus {
+			return C.rfq_tuner_session_config_add_cluster(made, cName, cAddress)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// addDependencies gives the session the nodes that each node runs after, where the program says so.
+func addDependencies(made *C.RfqTunerSessionConfig, memory *cMemory, config Config) error {
+	for node, nodes := range config.DependsOn {
+		cNode, err := memory.copyText(node, "a node")
+		if err != nil {
+			return err
+		}
+		names, count, err := memory.copyTexts(nodes, "a node")
+		if err != nil {
+			return err
+		}
+		err = call(func() C.RfqTunerStatus {
+			return C.rfq_tuner_session_config_add_dependency(made, cNode, names, count)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }

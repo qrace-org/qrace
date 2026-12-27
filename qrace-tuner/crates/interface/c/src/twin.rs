@@ -21,9 +21,9 @@ use rfqontrol_tuner::{Error, ErrorKind};
 use rfqontrol_twin::{Chip, Emulators, Format, Options, Twin, Wiring};
 
 use crate::documents::to_json;
+use crate::text::get_c_string;
 use crate::{
-    RfqFormat, RfqTunerStatus, free, get, get_c_string, get_optional_text, get_slice, get_text,
-    put, run, write,
+    RfqFormat, RfqTunerStatus, free, get, get_optional_text, get_slice, get_text, put, run, write,
 };
 
 /// A chip of the twin, checked: each value in its range, and its names matching.

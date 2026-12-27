@@ -48,30 +48,40 @@ fn a_run_node_gives_each_qubits_fits_or_its_failure_and_its_dataset() {
         outcomes["q07"].as_ref().unwrap()["frequency"].0 > 6e9,
         "{outcomes:?}"
     );
-    let mut dataset = ptr::null();
-    // SAFETY: `run` is live, and `dataset` can be written to.
-    let status = unsafe { rfq_tuner_run_get_dataset(run, &mut dataset) };
+    let mut fits = ptr::dangling_mut();
+    let mut outcome = RfqTunerOutcome {
+        element: ptr::null(),
+        status: RfqTunerStatus::RFQ_TUNER_OK,
+        message: ptr::null(),
+    };
+    // SAFETY: `run` is live, and the outputs can be written to. q06, which has no fits, is at 0.
+    let statuses = unsafe {
+        [
+            rfq_tuner_run_get_fits(run, 0, &mut fits),
+            rfq_tuner_run_get(run, 2, &mut outcome),
+        ]
+    };
+    assert_eq!(statuses, [RfqTunerStatus::RFQ_TUNER_INVALID_INPUT; 2]);
+    assert!(fits.is_null());
+    let mut dataset = ptr::dangling_mut();
+    // SAFETY: `run` is live and freed once, and `dataset` can be written to.
+    let status = unsafe {
+        let status = rfq_tuner_run_get_dataset(run, &mut dataset);
+        rfq_tuner_run_free(run);
+        status
+    };
     assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK);
-    let dataset = get_dataset(dataset);
-    let (axes, real, imaginary) = &dataset.variables["yq07"];
-    let points = dataset.axes[&axes[0]].len();
+    let values = get_dataset(dataset);
+    let (axes, real, imaginary) = &values.variables["yq07"];
+    let points = values.axes[&axes[0]].len();
     assert!(points > 1);
     assert_eq!(
         (real.len(), imaginary.as_ref().unwrap().len()),
         (points, points)
     );
-    let mut outcome = RfqTunerOutcome {
-        element: ptr::null(),
-        status: RfqTunerStatus::RFQ_TUNER_OK,
-        message: ptr::null(),
-        fits: ptr::null(),
-    };
-    // SAFETY: `run` is live, and `outcome` can be written to.
-    let status = unsafe { rfq_tuner_run_get(run, 2, &mut outcome) };
-    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
     // SAFETY: each is live, not in use, and freed once.
     unsafe {
-        rfq_tuner_run_free(run);
+        rfq_tuner_dataset_free(dataset);
         rfq_tuner_close(session);
     }
 }

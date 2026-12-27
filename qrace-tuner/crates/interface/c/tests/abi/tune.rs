@@ -10,12 +10,14 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Tuning a session, and what its progress is told.
+//! Tuning a session, and what its events tell.
 
-use std::ffi::{CString, c_void};
+use std::ffi::{CString, c_char};
 use std::ptr;
 
-use crate::utils::{Documents, Events, get_device_state, get_message, record, start_twin, take};
+use crate::utils::{
+    Documents, advance, finish, get_device_state, get_message, start_tune, start_twin, take,
+};
 use rfqontrol_tuner_ffi::*;
 use serde_json::json;
 
@@ -24,20 +26,10 @@ fn a_tune_tells_each_node_as_it_starts_and_ends_and_gives_the_state_and_the_devi
     let (_twin, address) = start_twin();
     let documents = Documents::new(&["q06", "q07"], &address);
     let session = documents.open();
-    let target = CString::new("rabi_oscillations").unwrap();
-    let mut events = Events::new();
 
-    // SAFETY: the session is open, `target` a string, and `events` outlives the call.
-    let status = unsafe {
-        rfq_tuner_tune(
-            session,
-            target.as_ptr(),
-            Some(record),
-            &mut events as *mut Events as *mut c_void,
-        )
-    };
+    let (events, ended) = finish(start_tune(session, "rabi_oscillations"));
 
-    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    assert_eq!(ended, Ok(()), "{}", get_message());
     use RfqTunerEventKind::{RFQ_TUNER_FINISHED, RFQ_TUNER_STARTED};
     let names: Vec<(RfqTunerEventKind, &str)> = events
         .iter()
@@ -69,54 +61,79 @@ fn a_tune_tells_each_node_as_it_starts_and_ends_and_gives_the_state_and_the_devi
     unsafe { rfq_tuner_close(session) };
 }
 
-/// `rfq_tuner_run_nodes` runs the nodes named, in their order, telling each as `rfq_tuner_tune` does; none,
-/// or names that are not nodes, are `InvalidInput`.
 #[test]
-fn run_nodes_runs_the_nodes_named_in_their_order() {
+fn nodes_started_by_name_run_in_their_order() {
     let (_twin, address) = start_twin();
     let documents = Documents::new(&["q06"], &address);
     let session = documents.open();
     let names =
         ["qubit_01_spectroscopy", "resonator_spectroscopy"].map(|name| CString::new(name).unwrap());
     let nodes = names.each_ref().map(|name| name.as_ptr());
-    let mut events = Events::new();
+    let mut tune = ptr::dangling_mut();
 
-    // SAFETY: the session is open, `nodes` two strings, and `events` outlives the call.
-    let status = unsafe {
-        rfq_tuner_run_nodes(
-            session,
-            nodes.as_ptr(),
-            nodes.len(),
-            Some(record),
-            &mut events as *mut Events as *mut c_void,
-        )
-    };
+    // SAFETY: the session is open, `nodes` two strings, and `tune` can be written to.
+    let status = unsafe { rfq_tuner_start_nodes(session, nodes.as_ptr(), nodes.len(), &mut tune) };
 
     assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let (events, ended) = finish(tune);
+    assert_eq!(ended, Ok(()), "{}", get_message());
     let started: Vec<&str> = (events.iter())
         .filter(|(kind, ..)| *kind == RfqTunerEventKind::RFQ_TUNER_STARTED)
         .map(|(_, node, ..)| node.as_str())
         .collect();
     assert_eq!(started, ["qubit_01_spectroscopy", "resonator_spectroscopy"]);
-    let missing = CString::new("no_such_node").unwrap();
-    // SAFETY: the session is open, and each array holds as many strings as its count; none is asked of null.
-    let statuses = unsafe {
-        [
-            rfq_tuner_run_nodes(
-                session,
-                [missing.as_ptr()].as_ptr(),
-                1,
-                None,
-                ptr::null_mut(),
-            ),
-            rfq_tuner_run_nodes(session, ptr::null(), 0, None, ptr::null_mut()),
-            rfq_tuner_run_nodes(session, ptr::null(), 1, None, ptr::null_mut()),
-            rfq_tuner_run_nodes(session, [ptr::null()].as_ptr(), 1, None, ptr::null_mut()),
-        ]
-    };
-    for status in statuses {
-        assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
-    }
     // SAFETY: the session is open and not in use.
     unsafe { rfq_tuner_close(session) };
+}
+
+#[test]
+fn nodes_that_cannot_be_run_are_refused_as_they_are_started() {
+    let (_twin, address) = start_twin();
+    let documents = Documents::new(&["q06"], &address);
+    let session = documents.open();
+    let missing = CString::new("no_such_node").unwrap();
+    let null: *const c_char = ptr::null();
+    let node_lists: [(*const *const c_char, usize); 4] = [
+        (&missing.as_ptr(), 1),
+        (ptr::null(), 0),
+        (ptr::null(), 1),
+        (&null, 1),
+    ];
+
+    for (nodes, count) in node_lists {
+        let mut tune = ptr::dangling_mut();
+        // SAFETY: the session is open, `nodes` is null or holds `count` strings or nulls, and `tune` can be
+        // written to.
+        let status = unsafe { rfq_tuner_start_nodes(session, nodes, count, &mut tune) };
+        assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
+        assert!(tune.is_null());
+    }
+
+    // A tune that was refused does not hold the session.
+    get_device_state(session);
+    // SAFETY: the session is open and not in use.
+    unsafe { rfq_tuner_close(session) };
+}
+
+#[test]
+fn a_tune_past_its_last_event_has_none_and_lets_the_session_go() {
+    let (_twin, address) = start_twin();
+    let documents = Documents::new(&["q06"], &address);
+    let session = documents.open();
+    let tune = start_tune(session, "resonator_spectroscopy");
+
+    let steps: Vec<_> = (0..4).map(|_| advance(tune)).collect();
+
+    assert_eq!(steps, [Ok(true), Ok(true), Ok(false), Ok(false)]);
+    get_device_state(session);
+    let mut run = ptr::dangling_mut();
+    // SAFETY: `tune` is live, and `run` can be written to.
+    let status = unsafe { rfq_tuner_tune_get_run(tune, &mut run) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
+    assert!(run.is_null());
+    // SAFETY: each is live, not in use, and freed once.
+    unsafe {
+        rfq_tuner_tune_free(tune);
+        rfq_tuner_close(session);
+    }
 }

@@ -13,7 +13,7 @@
 //! The C ABI called and read as a C caller would, for the tests of it.
 
 use std::collections::BTreeMap;
-use std::ffi::{CStr, CString, c_char, c_void};
+use std::ffi::{CStr, CString, c_char};
 use std::path::{Path, PathBuf};
 use std::{fs, ptr};
 
@@ -104,16 +104,14 @@ pub fn read_document<T>(reader: Reader<T>, text: &str, format: RfqFormat) -> *mu
     try_read(reader, text, format).unwrap_or_else(|(_, message)| panic!("{message}"))
 }
 
-/// What a session is opened with, as a C caller holds it: the documents' handles, and the strings and arrays
-/// the configuration points to.
+/// What a session is opened with, as a C caller holds it: the documents' handles, its qubits and its cluster.
 pub struct Documents {
     pub device: *mut RfqTunerDeviceConfig,
     pub nodes: *mut RfqTunerNodeConfig,
     pub hardware: *mut RfqTunerHardwareConfig,
     pub qubits: Vec<CString>,
-    pub qubit_pointers: Vec<*const c_char>,
-    _cluster: [CString; 2],
-    pub clusters: Vec<RfqTunerCluster>,
+    pub cluster: CString,
+    pub address: CString,
 }
 
 impl Documents {
@@ -124,18 +122,10 @@ impl Documents {
 
     /// As [`Self::new`], with `device` as the device configuration's TOML.
     pub fn with_device(qubits: &[&str], address: &str, device: &str) -> Self {
-        let qubits: Vec<CString> = qubits
-            .iter()
-            .map(|qubit| CString::new(*qubit).unwrap())
-            .collect();
-        let cluster = [
-            CString::new(CLUSTER).unwrap(),
-            CString::new(address).unwrap(),
-        ];
-        let clusters = vec![RfqTunerCluster {
-            name: cluster[0].as_ptr(),
-            address: cluster[1].as_ptr(),
-        }];
+        let mut names = Vec::new();
+        for qubit in qubits {
+            names.push(CString::new(*qubit).unwrap());
+        }
         Self {
             device: read_document(
                 rfq_tuner_device_config_read,
@@ -152,38 +142,55 @@ impl Documents {
                 &read("hardware.json"),
                 RfqFormat::RFQ_FORMAT_JSON,
             ),
-            qubit_pointers: qubits.iter().map(|qubit| qubit.as_ptr()).collect(),
-            qubits,
-            _cluster: cluster,
-            clusters,
+            qubits: names,
+            cluster: CString::new(CLUSTER).unwrap(),
+            address: CString::new(address).unwrap(),
         }
     }
 
-    /// The configuration as the library takes it, which borrows from `self`.
-    pub fn get_config(&self) -> RfqTunerSessionConfig {
-        RfqTunerSessionConfig {
-            qubits: self.qubit_pointers.as_ptr(),
-            qubit_count: self.qubits.len(),
-            couplers: ptr::null(),
-            coupler_count: 0,
-            device_config: self.device,
-            node_config: self.nodes,
-            hardware_config: self.hardware,
-            clusters: self.clusters.as_ptr(),
-            cluster_count: self.clusters.len(),
-            spi_config: ptr::null(),
-            spi_port: ptr::null(),
-            start: ptr::null(),
-            output: ptr::null(),
-            timeout_ms: 0,
-            depends_on: ptr::null(),
-            depends_on_count: 0,
+    /// A configuration of the qubits and the documents that says nothing of the cluster yet.
+    pub fn make_config_without_cluster(&self) -> *mut RfqTunerSessionConfig {
+        let qubits: Vec<*const c_char> = self.qubits.iter().map(|qubit| qubit.as_ptr()).collect();
+        let mut config = ptr::dangling_mut();
+        // SAFETY: `qubits` holds as many strings as its length, the documents are live, and `config` can be
+        // written to.
+        unsafe {
+            let status = rfq_tuner_session_config_new(
+                qubits.as_ptr(),
+                qubits.len(),
+                self.device,
+                self.hardware,
+                &mut config,
+            );
+            assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+            let status = rfq_tuner_session_config_set_node_config(config, self.nodes);
+            assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+        }
+        config
+    }
+
+    /// The configuration of a session on the cluster, for the caller to free, or to open with [`try_open`].
+    pub fn make_config(&self) -> *mut RfqTunerSessionConfig {
+        let config = self.make_config_without_cluster();
+        assert_eq!(self.add_cluster(config), RfqTunerStatus::RFQ_TUNER_OK);
+        config
+    }
+
+    /// Adds the cluster to `config`.
+    pub fn add_cluster(&self, config: *mut RfqTunerSessionConfig) -> RfqTunerStatus {
+        // SAFETY: `config` is live, and the name and the address are strings.
+        unsafe {
+            rfq_tuner_session_config_add_cluster(
+                config,
+                self.cluster.as_ptr(),
+                self.address.as_ptr(),
+            )
         }
     }
 
     /// Opens a session with the configuration, and panics with the library's message if it cannot.
     pub fn open(&self) -> *mut RfqTunerSession {
-        try_open(&self.get_config()).unwrap_or_else(|(_, message)| panic!("{message}"))
+        try_open(self.make_config()).unwrap_or_else(|(_, message)| panic!("{message}"))
     }
 }
 
@@ -199,13 +206,17 @@ impl Drop for Documents {
     }
 }
 
-/// Opens a session, or gives the status and message of the failure.
+/// Opens a session with `config`, which it frees, or gives the status and message of the failure.
 pub fn try_open(
-    config: &RfqTunerSessionConfig,
+    config: *mut RfqTunerSessionConfig,
 ) -> Result<*mut RfqTunerSession, (RfqTunerStatus, String)> {
     let mut session = ptr::dangling_mut();
-    // SAFETY: `config` points to live strings, arrays and handles, and `session` can be written to.
-    let status = unsafe { rfq_tuner_open(config, &mut session) };
+    // SAFETY: `config` is live and freed once, and `session` can be written to.
+    let status = unsafe {
+        let status = rfq_tuner_open(config, &mut session);
+        rfq_tuner_session_config_free(config);
+        status
+    };
     if status == RfqTunerStatus::RFQ_TUNER_OK {
         Ok(session)
     } else {
@@ -241,6 +252,18 @@ pub fn get_fits(fits: *const RfqTunerFits) -> BTreeMap<String, (f64, Option<f64>
     read
 }
 
+/// Reads the fits of the element at `index` of a run.
+fn get_fits_at(run: *const RfqTunerRun, index: usize) -> BTreeMap<String, (f64, Option<f64>)> {
+    let mut fits = ptr::dangling_mut();
+    // SAFETY: `run` is a live run, and `fits` can be written to.
+    let status = unsafe { rfq_tuner_run_get_fits(run, index, &mut fits) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    let read = get_fits(fits);
+    // SAFETY: `fits` is live and freed once.
+    unsafe { rfq_tuner_fits_free(fits) };
+    read
+}
+
 /// Reads a run: its node, and each element's fits or failure.
 pub fn get_run(run: *const RfqTunerRun) -> (String, Outcomes) {
     let mut node = ptr::null();
@@ -262,16 +285,14 @@ pub fn get_run(run: *const RfqTunerRun) -> (String, Outcomes) {
             element: ptr::null(),
             status: RfqTunerStatus::RFQ_TUNER_OK,
             message: ptr::null(),
-            fits: ptr::null(),
         };
         // SAFETY: `run` is a live run, and `outcome` can be written to.
         let status = unsafe { rfq_tuner_run_get(run, index, &mut outcome) };
         assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK);
         let result = if outcome.status == RfqTunerStatus::RFQ_TUNER_OK {
             assert!(outcome.message.is_null());
-            Ok(get_fits(outcome.fits))
+            Ok(get_fits_at(run, index))
         } else {
-            assert!(outcome.fits.is_null());
             Err((outcome.status, borrow(outcome.message)))
         };
         outcomes.insert(borrow(outcome.element), result);
@@ -379,16 +400,73 @@ pub fn get_device_state(session: *const RfqTunerSession) -> Value {
     serde_json::from_str(&take(text)).unwrap()
 }
 
-/// What a progress callback was told: each event's kind, node and elements, and a finished node's run.
+/// What a tune's events told: each one's kind, node and elements, and a finished node's run.
 pub type Events = Vec<(RfqTunerEventKind, String, Vec<String>, Option<Outcomes>)>;
 
-/// A progress callback that keeps each event in the `Events` of `context`.
-pub unsafe extern "C" fn record(event: *const RfqTunerEvent, context: *mut c_void) {
-    // SAFETY: `context` is the `Events` the test passed, and `event` is valid during the call.
-    let (events, event) = unsafe { (&mut *(context as *mut Events), &*event) };
-    // SAFETY: `elements` points to `element_count` strings, valid during the call.
+/// Starts tuning `target`.
+pub fn start_tune(session: *const RfqTunerSession, target: &str) -> *mut RfqTunerTune {
+    let target = CString::new(target).unwrap();
+    let mut tune = ptr::dangling_mut();
+    // SAFETY: the session is open, `target` a string, and `tune` can be written to.
+    let status = unsafe { rfq_tuner_start_tune(session, target.as_ptr(), &mut tune) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    tune
+}
+
+/// Goes on to a tune's next event: whether there is one, or the status of what ended the tune.
+pub fn advance(tune: *mut RfqTunerTune) -> Result<bool, RfqTunerStatus> {
+    let mut has_event = false;
+    // SAFETY: `tune` is live and of this thread, and `has_event` can be written to.
+    match unsafe { rfq_tuner_tune_advance(tune, &mut has_event) } {
+        RfqTunerStatus::RFQ_TUNER_OK => Ok(has_event),
+        status => Err(status),
+    }
+}
+
+/// Goes through a tune to its end, and frees it: its events, and how it ended.
+pub fn finish(tune: *mut RfqTunerTune) -> (Events, Result<(), RfqTunerStatus>) {
+    let mut events = Vec::new();
+    let ended = loop {
+        match advance(tune) {
+            Ok(true) => events.push(get_event(tune)),
+            Ok(false) => break Ok(()),
+            Err(status) => break Err(status),
+        }
+    };
+    // SAFETY: `tune` is live and freed once.
+    unsafe { rfq_tuner_tune_free(tune) };
+    (events, ended)
+}
+
+/// Reads the event a tune is at.
+fn get_event(
+    tune: *const RfqTunerTune,
+) -> (RfqTunerEventKind, String, Vec<String>, Option<Outcomes>) {
+    let mut event = RfqTunerEvent {
+        kind: RfqTunerEventKind::RFQ_TUNER_STARTED,
+        node: ptr::null(),
+        elements: ptr::null(),
+        element_count: 0,
+    };
+    // SAFETY: `tune` is live and of this thread, and `event` can be written to.
+    let status = unsafe { rfq_tuner_tune_get_event(tune, &mut event) };
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_OK, "{}", get_message());
+    // SAFETY: `elements` points to `element_count` strings, valid until the tune goes on.
     let elements = unsafe { std::slice::from_raw_parts(event.elements, event.element_count) };
     let elements = elements.iter().map(|element| borrow(*element)).collect();
-    let run = (!event.run.is_null()).then(|| get_run(event.run).1);
-    events.push((event.kind, borrow(event.node), elements, run));
+    (event.kind, borrow(event.node), elements, get_outcomes(tune))
+}
+
+/// What the node found that has just ended, or none for one that has just started.
+fn get_outcomes(tune: *const RfqTunerTune) -> Option<Outcomes> {
+    let mut run = ptr::dangling_mut();
+    // SAFETY: `tune` is live and of this thread, and `run` can be written to.
+    if unsafe { rfq_tuner_tune_get_run(tune, &mut run) } != RfqTunerStatus::RFQ_TUNER_OK {
+        assert!(run.is_null());
+        return None;
+    }
+    let outcomes = get_run(run).1;
+    // SAFETY: `run` is live and freed once.
+    unsafe { rfq_tuner_run_free(run) };
+    Some(outcomes)
 }

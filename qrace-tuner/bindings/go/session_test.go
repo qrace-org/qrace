@@ -199,11 +199,17 @@ func TestACallToTheSessionFromItsProgressCallbackIsRefused(t *testing.T) {
 }
 
 func TestAPanicInTheProgressCallbackStopsTheTuneAndGoesOn(t *testing.T) {
-	session := open(t, config(t))
+	setup := config(t)
+	setup.Output = t.TempDir()
+	session := open(t, setup)
 	var nodes []string
 	defer func() {
 		if recovered := recover(); recovered != "stop here" {
 			t.Errorf("recovered %v", recovered)
+		}
+		// The node in hand has run, so that nothing drives the instruments any more.
+		if _, err := os.Stat(filepath.Join(setup.Output, "resonator_spectroscopy")); err != nil {
+			t.Errorf("the panic went on before its node had run: %v", err)
 		}
 		if len(nodes) != 1 {
 			t.Errorf("progress after the panic: %v", nodes)

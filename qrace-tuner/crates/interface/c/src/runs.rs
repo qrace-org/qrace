@@ -17,17 +17,20 @@
 
 use std::ffi::{CString, c_char};
 use std::path::Path;
+use std::sync::Arc;
 
 use rfqontrol_tuner::fit::dataset::{self, Attributes, Axis, Dataset, Values, Variable};
 use rfqontrol_tuner::{Error, Fit, Fits, NodeRun, nodes};
 
-use crate::{
-    RfqTunerStatus, free, get, get_c_string, get_c_strings, get_start, get_status, get_text, put,
-    run, write,
-};
+use crate::text::{Texts, get_c_string};
+use crate::{RfqTunerStatus, free, get, get_start, get_status, get_text, put, run, write};
 
-/// What a node found of each element, and what it measured, from `rfq_tuner_run_node` or a tune's progress.
-pub struct RfqTunerRun {
+/// What a node found of each element, and what it measured, from `rfq_tuner_run_node` or a tune.
+// `Arc`: a copy of it, of its fits or of its dataset is one more owner of the same, and copies nothing.
+#[derive(Clone)]
+pub struct RfqTunerRun(Arc<RunEntries>);
+
+struct RunEntries {
     node: CString,
     outcomes: Vec<Outcome>,
     dataset: RfqTunerDataset,
@@ -42,9 +45,8 @@ struct Outcome {
 }
 
 /// The values an analysis found of one element, by name.
-pub struct RfqTunerFits {
-    fits: Vec<(CString, Fit)>,
-}
+#[derive(Clone)]
+pub struct RfqTunerFits(Arc<Vec<(CString, Fit)>>);
 
 /// A value an analysis found, with its standard error if the fit gives one. `name` is valid until what holds
 /// it is freed.
@@ -58,19 +60,21 @@ pub struct RfqTunerFit {
     pub has_error: bool,
 }
 
-/// One element of a run: `RFQ_TUNER_OK` with its `fits`, or the status and the `message` of why it is not
-/// calibrated, with `fits` null. Its pointers are valid until the run is freed.
+/// One element of a run: `RFQ_TUNER_OK` with a null `message`, or the status and the message of why it is not
+/// calibrated. Its pointers are valid until the run is freed.
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
 pub struct RfqTunerOutcome {
     pub element: *const c_char,
     pub status: RfqTunerStatus,
     pub message: *const c_char,
-    pub fits: *const RfqTunerFits,
 }
 
 /// What a node measured: its axes and variables by name, and what it was run with.
-pub struct RfqTunerDataset {
+#[derive(Clone)]
+pub struct RfqTunerDataset(Arc<DatasetEntries>);
+
+struct DatasetEntries {
     dataset: Dataset,
     attributes: CString,
     axes: Vec<AxisEntry>,
@@ -87,9 +91,7 @@ struct AxisEntry {
 /// A variable of a dataset, with what C is given pointers into.
 struct VariableEntry {
     name: CString,
-    /// The names of its axes, which `axis_names` points to.
-    _axes: Vec<CString>,
-    axis_names: Vec<*const c_char>,
+    axes: Texts,
     real: Vec<f64>,
     imaginary: Vec<f64>,
     attributes: CString,
@@ -134,7 +136,7 @@ pub unsafe extern "C" fn rfq_tuner_run_get_node(
 ) -> RfqTunerStatus {
     crate::run(|| {
         // SAFETY: as the caller guarantees.
-        unsafe { write(node, "node", get(run, "run")?.node.as_ptr()) }
+        unsafe { write(node, "node", get(run, "run")?.0.node.as_ptr()) }
     })
 }
 
@@ -150,7 +152,7 @@ pub unsafe extern "C" fn rfq_tuner_run_get_count(
 ) -> RfqTunerStatus {
     crate::run(|| {
         // SAFETY: as the caller guarantees.
-        unsafe { write(count, "count", get(run, "run")?.outcomes.len()) }
+        unsafe { write(count, "count", get(run, "run")?.0.outcomes.len()) }
     })
 }
 
@@ -169,13 +171,38 @@ pub unsafe extern "C" fn rfq_tuner_run_get(
     crate::run(|| {
         // SAFETY: as the caller guarantees.
         let run = unsafe { get(run, "run") }?;
-        let entry = get_entry(&run.outcomes, index, "the run")?;
+        let entry = get_entry(&run.0.outcomes, index, "the run")?;
         // SAFETY: as the caller guarantees.
         unsafe { write(outcome, "outcome", entry.get_c_outcome()) }
     })
 }
 
-/// Writes to `*dataset` what the node measured. It is the run's, valid until the run is freed: do not free it.
+/// What the node found of the element at `index`, from 0. That of an element that is not calibrated is
+/// `RFQ_TUNER_INVALID_INPUT`. The fits are the caller's, to free with `rfq_tuner_fits_free`, and may outlive the run.
+///
+/// # Safety
+///
+/// `run` is a live run, and `fits` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_tuner_run_get_fits(
+    run: *const RfqTunerRun,
+    index: usize,
+    fits: *mut *mut RfqTunerFits,
+) -> RfqTunerStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(fits, "fits", || {
+            let outcome = get_entry(&get(run, "run")?.0.outcomes, index, "the run")?;
+            (outcome.fits.clone()).ok_or_else(|| {
+                let element = outcome.element.to_string_lossy();
+                Error::invalid_input(format!("{element} is not calibrated: it has no fits"))
+            })
+        })
+    }
+}
+
+/// What the node measured. The dataset is the caller's, to free with `rfq_tuner_dataset_free`, and may outlive the
+/// run.
 ///
 /// # Safety
 ///
@@ -183,21 +210,21 @@ pub unsafe extern "C" fn rfq_tuner_run_get(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_tuner_run_get_dataset(
     run: *const RfqTunerRun,
-    dataset: *mut *const RfqTunerDataset,
+    dataset: *mut *mut RfqTunerDataset,
 ) -> RfqTunerStatus {
-    crate::run(|| {
-        // SAFETY: as the caller guarantees.
-        let run = unsafe { get(run, "run") }?;
-        // SAFETY: as the caller guarantees.
-        unsafe { write(dataset, "dataset", &run.dataset as *const RfqTunerDataset) }
-    })
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(dataset, "dataset", || {
+            Ok(get(run, "run")?.0.dataset.clone())
+        })
+    }
 }
 
-/// Frees a run from `rfq_tuner_run_node`. Null is ignored. A run a tune's progress tells of is the library's.
+/// Frees a run. Null is ignored.
 ///
 /// # Safety
 ///
-/// `run` is null or a run `rfq_tuner_run_node` gave that was not freed before.
+/// `run` is null or a run of this library that was not freed before.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_tuner_run_free(run: *mut RfqTunerRun) {
     // SAFETY: as the caller guarantees.
@@ -216,7 +243,7 @@ pub unsafe extern "C" fn rfq_tuner_fits_get_count(
 ) -> RfqTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
-        unsafe { write(count, "count", get(fits, "fits")?.fits.len()) }
+        unsafe { write(count, "count", get(fits, "fits")?.0.len()) }
     })
 }
 
@@ -234,7 +261,7 @@ pub unsafe extern "C" fn rfq_tuner_fits_get(
     run(|| {
         // SAFETY: as the caller guarantees.
         let fits = unsafe { get(fits, "fits") }?;
-        let (name, found) = get_entry(&fits.fits, index, "the fits")?;
+        let (name, found) = get_entry(&fits.0, index, "the fits")?;
         let written = RfqTunerFit {
             name: name.as_ptr(),
             value: found.value,
@@ -246,11 +273,11 @@ pub unsafe extern "C" fn rfq_tuner_fits_get(
     })
 }
 
-/// Frees fits from `rfq_tuner_analyse`. Null is ignored. The fits of a run are the run's.
+/// Frees fits. Null is ignored.
 ///
 /// # Safety
 ///
-/// `fits` is null or fits `rfq_tuner_analyse` gave that were not freed before.
+/// `fits` is null or fits of this library that were not freed before.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_tuner_fits_free(fits: *mut RfqTunerFits) {
     // SAFETY: as the caller guarantees.
@@ -291,7 +318,7 @@ pub unsafe extern "C" fn rfq_tuner_dataset_get_attributes(
         // SAFETY: as the caller guarantees.
         let dataset = unsafe { get(dataset, "dataset") }?;
         // SAFETY: as the caller guarantees.
-        unsafe { write(attributes, "attributes", dataset.attributes.as_ptr()) }
+        unsafe { write(attributes, "attributes", dataset.0.attributes.as_ptr()) }
     })
 }
 
@@ -307,7 +334,7 @@ pub unsafe extern "C" fn rfq_tuner_dataset_get_axis_count(
 ) -> RfqTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
-        unsafe { write(count, "count", get(dataset, "dataset")?.axes.len()) }
+        unsafe { write(count, "count", get(dataset, "dataset")?.0.axes.len()) }
     })
 }
 
@@ -325,7 +352,7 @@ pub unsafe extern "C" fn rfq_tuner_dataset_get_axis(
     run(|| {
         // SAFETY: as the caller guarantees.
         let dataset = unsafe { get(dataset, "dataset") }?;
-        let entry = get_entry(&dataset.axes, index, "the dataset's axes")?;
+        let entry = get_entry(&dataset.0.axes, index, "the dataset's axes")?;
         let written = RfqTunerAxis {
             name: entry.name.as_ptr(),
             values: get_start(&entry.values),
@@ -349,7 +376,7 @@ pub unsafe extern "C" fn rfq_tuner_dataset_get_variable_count(
 ) -> RfqTunerStatus {
     run(|| {
         // SAFETY: as the caller guarantees.
-        unsafe { write(count, "count", get(dataset, "dataset")?.variables.len()) }
+        unsafe { write(count, "count", get(dataset, "dataset")?.0.variables.len()) }
     })
 }
 
@@ -367,11 +394,11 @@ pub unsafe extern "C" fn rfq_tuner_dataset_get_variable(
     run(|| {
         // SAFETY: as the caller guarantees.
         let dataset = unsafe { get(dataset, "dataset") }?;
-        let entry = get_entry(&dataset.variables, index, "the dataset's variables")?;
+        let entry = get_entry(&dataset.0.variables, index, "the dataset's variables")?;
         let written = RfqTunerVariable {
             name: entry.name.as_ptr(),
-            axes: get_start(&entry.axis_names),
-            axis_count: entry.axis_names.len(),
+            axes: entry.axes.as_ptr(),
+            axis_count: entry.axes.len(),
             real: get_start(&entry.real),
             imaginary: get_start(&entry.imaginary),
             length: entry.real.len(),
@@ -382,11 +409,11 @@ pub unsafe extern "C" fn rfq_tuner_dataset_get_variable(
     })
 }
 
-/// Frees a dataset from `rfq_tuner_dataset_read`. Null is ignored. A run's dataset is the run's.
+/// Frees a dataset. Null is ignored.
 ///
 /// # Safety
 ///
-/// `dataset` is null or a dataset `rfq_tuner_dataset_read` gave that was not freed before.
+/// `dataset` is null or a dataset of this library that was not freed before.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_tuner_dataset_free(dataset: *mut RfqTunerDataset) {
     // SAFETY: as the caller guarantees.
@@ -411,23 +438,23 @@ pub unsafe extern "C" fn rfq_tuner_analyse(
         put(fits, "fits", || {
             let (node, element) = (get_text(node, "node")?, get_text(element, "element")?);
             let dataset = get(dataset, "dataset")?;
-            RfqTunerFits::new(&nodes::analyse(node, &dataset.dataset, element)?)
+            RfqTunerFits::new(&nodes::analyse(node, &dataset.0.dataset, element)?)
         })
     }
 }
 
 impl RfqTunerRun {
     /// The handle of what `node` found and measured.
-    pub(crate) fn new(node: &str, run: &NodeRun) -> Result<Self, Error> {
+    pub(crate) fn new(node: &str, run: NodeRun) -> Result<Self, Error> {
         let mut outcomes = Vec::new();
         for (element, result) in &run.fits {
             outcomes.push(Outcome::new(element, result)?);
         }
-        Ok(Self {
+        Ok(Self(Arc::new(RunEntries {
             node: get_c_string(node)?,
             outcomes,
-            dataset: RfqTunerDataset::new(run.dataset.clone())?,
-        })
+            dataset: RfqTunerDataset::new(run.dataset)?,
+        })))
     }
 }
 
@@ -460,10 +487,6 @@ impl Outcome {
                 Some(message) => message.as_ptr(),
                 None => std::ptr::null(),
             },
-            fits: match &self.fits {
-                Some(fits) => fits as *const RfqTunerFits,
-                None => std::ptr::null(),
-            },
         }
     }
 }
@@ -474,7 +497,7 @@ impl RfqTunerFits {
         let fits = (fits.iter())
             .map(|(name, fit)| Ok((get_c_string(name)?, *fit)))
             .collect::<Result<_, Error>>()?;
-        Ok(Self { fits })
+        Ok(Self(Arc::new(fits)))
     }
 }
 
@@ -489,12 +512,12 @@ impl RfqTunerDataset {
         for (name, variable) in &dataset.variables {
             variables.push(VariableEntry::new(name, variable)?);
         }
-        Ok(Self {
+        Ok(Self(Arc::new(DatasetEntries {
             attributes: get_attributes(&dataset.attributes)?,
             dataset,
             axes,
             variables,
-        })
+        })))
     }
 }
 
@@ -512,7 +535,6 @@ impl AxisEntry {
 impl VariableEntry {
     /// Copies a variable, its real and imaginary parts apart, as C reads them.
     fn new(name: &str, variable: &Variable) -> Result<Self, Error> {
-        let axes = get_c_strings(&variable.axes)?;
         // C reads the real and the imaginary parts as two arrays.
         let (real, imaginary) = match &variable.values {
             Values::Real(values) => (values.clone(), Vec::new()),
@@ -523,9 +545,7 @@ impl VariableEntry {
         };
         Ok(Self {
             name: get_c_string(name)?,
-            // The pointers stay good as `axes` moves into `_axes`: each string is on the heap, and stays.
-            axis_names: axes.iter().map(|axis| axis.as_ptr()).collect(),
-            _axes: axes,
+            axes: Texts::new(&variable.axes)?,
             real,
             imaginary,
             attributes: get_attributes(&variable.attributes)?,

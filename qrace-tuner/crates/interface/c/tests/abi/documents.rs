@@ -120,23 +120,20 @@ fn a_session_is_opened_with_each_field_of_its_configuration() {
     );
     let names = ["t1", "rabi_oscillations"].map(|name| CString::new(name).unwrap());
     let after = [names[1].as_ptr()];
-    let depends_on = [RfqTunerDependency {
-        node: names[0].as_ptr(),
-        nodes: after.as_ptr(),
-        node_count: 1,
-    }];
-    let config = RfqTunerSessionConfig {
-        start,
-        output: output.as_ptr(),
-        timeout_ms: 5_000,
-        depends_on: depends_on.as_ptr(),
-        depends_on_count: 1,
-        ..documents.get_config()
+    let config = documents.make_config();
+    // SAFETY: `config` and `start` are live, and each text is a string.
+    let statuses = unsafe {
+        [
+            rfq_tuner_session_config_set_start(config, start),
+            rfq_tuner_session_config_set_output(config, output.as_ptr()),
+            rfq_tuner_session_config_set_timeout(config, 5_000),
+            rfq_tuner_session_config_add_dependency(config, names[0].as_ptr(), after.as_ptr(), 1),
+        ]
     };
-
-    let session = try_open(&config).unwrap_or_else(|(_, message)| panic!("{message}"));
-    // SAFETY: `start` is live, and freed once: the session holds a copy.
+    assert_eq!(statuses, [RfqTunerStatus::RFQ_TUNER_OK; 4]);
+    // SAFETY: `start` is live, and freed once: the configuration holds a copy.
     unsafe { rfq_tuner_device_state_free(start) };
+    let session = try_open(config).unwrap_or_else(|(_, message)| panic!("{message}"));
 
     assert_eq!(
         get_device_state(session)["transmons"]["q06"]["rxy"]["amp180"],
@@ -151,54 +148,91 @@ fn a_session_is_opened_with_each_field_of_its_configuration() {
 fn a_configuration_that_cannot_be_used_is_refused() {
     let (_twin, address) = start_twin();
     let documents = Documents::new(&["q06"], &address);
+    let no_qubits = Documents::new(&[], &address);
     let empty = CString::new("").unwrap();
-    let twice = [documents.clusters[0], documents.clusters[0]];
-    let spi = read_document(
-        rfq_tuner_spi_config_read,
-        &read("spi_config.toml"),
-        RfqFormat::RFQ_FORMAT_TOML,
-    );
+    let no_output = documents.make_config();
+    let no_rack = documents.make_config();
+    let coupler = CString::new("q06_q07").unwrap();
+    // SAFETY: each configuration is live, and each text a string.
+    let statuses = unsafe {
+        [
+            rfq_tuner_session_config_set_output(no_output, empty.as_ptr()),
+            rfq_tuner_session_config_set_couplers(no_rack, [coupler.as_ptr()].as_ptr(), 1),
+        ]
+    };
+    assert_eq!(statuses, [RfqTunerStatus::RFQ_TUNER_OK; 2]);
+
     let configs = [
-        RfqTunerSessionConfig {
-            device_config: ptr::null(),
-            ..documents.get_config()
-        },
-        RfqTunerSessionConfig {
-            hardware_config: ptr::null(),
-            ..documents.get_config()
-        },
-        RfqTunerSessionConfig {
-            qubit_count: 0,
-            ..documents.get_config()
-        },
-        RfqTunerSessionConfig {
-            qubits: ptr::null(),
-            ..documents.get_config()
-        },
-        RfqTunerSessionConfig {
-            cluster_count: 0,
-            ..documents.get_config()
-        },
-        RfqTunerSessionConfig {
-            clusters: twice.as_ptr(),
-            cluster_count: 2,
-            ..documents.get_config()
-        },
-        RfqTunerSessionConfig {
-            output: empty.as_ptr(),
-            ..documents.get_config()
-        },
-        RfqTunerSessionConfig {
-            spi_config: spi,
-            ..documents.get_config()
-        },
+        documents.make_config_without_cluster(),
+        no_qubits.make_config(),
+        no_output,
+        no_rack,
     ];
+
     for config in configs {
-        let (status, message) = try_open(&config).expect_err("the configuration is refused");
+        let (status, message) = try_open(config).expect_err("the configuration is refused");
         assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT, "{message}");
     }
-    // SAFETY: `spi` is live and freed once.
-    unsafe { rfq_tuner_spi_config_free(spi) };
+}
+
+#[test]
+fn a_cluster_given_twice_keeps_its_first_address() {
+    let (_twin, address) = start_twin();
+    let documents = Documents::new(&["q06"], &address);
+    let config = documents.make_config();
+    let (cluster, nowhere) = (c"cluster0", c"127.0.0.1:1");
+
+    // SAFETY: `config` is live, and each text is a string.
+    let status =
+        unsafe { rfq_tuner_session_config_add_cluster(config, cluster.as_ptr(), nowhere.as_ptr()) };
+
+    assert_eq!(status, RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
+    let session = try_open(config).unwrap_or_else(|(_, message)| panic!("{message}"));
+    // SAFETY: the session is open and not in use.
+    unsafe { rfq_tuner_close(session) };
+}
+
+#[test]
+fn what_a_configuration_cannot_take_is_refused_as_it_is_set() {
+    let documents = Documents::new(&["q06"], "127.0.0.1");
+    let config = documents.make_config();
+    let node = CString::new("t1").unwrap();
+    let mut other = ptr::dangling_mut();
+
+    // SAFETY: `config` is live, null is refused, each text is a string, and `other` can be written to.
+    let statuses = unsafe {
+        [
+            documents.add_cluster(config),
+            rfq_tuner_session_config_set_timeout(config, 0),
+            rfq_tuner_session_config_set_spi(config, ptr::null(), ptr::null()),
+            rfq_tuner_session_config_set_couplers(config, ptr::null(), 1),
+            rfq_tuner_session_config_set_timeout(ptr::null_mut(), 1),
+            rfq_tuner_session_config_new(
+                [node.as_ptr()].as_ptr(),
+                1,
+                ptr::null(),
+                documents.hardware,
+                &mut other,
+            ),
+            rfq_tuner_session_config_new(
+                ptr::null(),
+                1,
+                documents.device,
+                documents.hardware,
+                &mut other,
+            ),
+        ]
+    };
+
+    assert_eq!(statuses, [RfqTunerStatus::RFQ_TUNER_INVALID_INPUT; 7]);
+    assert!(other.is_null());
+    // SAFETY: `config` is live, and is freed once.
+    unsafe {
+        let add = || rfq_tuner_session_config_add_dependency(config, node.as_ptr(), ptr::null(), 0);
+        assert_eq!(add(), RfqTunerStatus::RFQ_TUNER_OK);
+        assert_eq!(add(), RfqTunerStatus::RFQ_TUNER_INVALID_INPUT);
+        rfq_tuner_session_config_free(config);
+    }
 }
 
 #[test]
@@ -206,13 +240,15 @@ fn null_is_invalid_input_and_an_output_is_null_after_a_call_that_fails() {
     let mut session = ptr::dangling_mut();
     let mut dataset = ptr::dangling_mut();
     let mut fits = ptr::dangling_mut();
+    let mut tune = ptr::dangling_mut();
     let text = CString::new("t1").unwrap();
     let path = CString::new("/nonexistent").unwrap();
     // SAFETY: null and zero-terminated strings are what the functions take, and the outputs can be written to.
     let statuses = unsafe {
         [
             rfq_tuner_open(ptr::null(), &mut session),
-            rfq_tuner_tune(ptr::null(), text.as_ptr(), None, ptr::null_mut()),
+            rfq_tuner_start_tune(ptr::null(), text.as_ptr(), &mut tune),
+            rfq_tuner_tune_advance(ptr::null_mut(), &mut false),
             rfq_tuner_get_device_state(ptr::null(), ptr::null_mut()),
             rfq_tuner_analyse(text.as_ptr(), ptr::null(), text.as_ptr(), &mut fits),
             rfq_tuner_run_get_count(ptr::null(), ptr::null_mut()),
@@ -225,12 +261,14 @@ fn null_is_invalid_input_and_an_output_is_null_after_a_call_that_fails() {
     // SAFETY: `path` is a zero-terminated string, and `dataset` can be written to.
     let status = unsafe { rfq_tuner_dataset_read(path.as_ptr(), &mut dataset) };
     assert_eq!(status, RfqTunerStatus::RFQ_TUNER_IO_ERROR);
-    assert!(session.is_null() && dataset.is_null() && fits.is_null());
+    assert!(session.is_null() && dataset.is_null() && fits.is_null() && tune.is_null());
     // SAFETY: null is ignored.
     unsafe {
         rfq_tuner_close(ptr::null_mut());
         rfq_tuner_stop(ptr::null());
         rfq_tuner_free_string(ptr::null_mut());
+        rfq_tuner_session_config_free(ptr::null_mut());
+        rfq_tuner_tune_free(ptr::null_mut());
         rfq_tuner_run_free(ptr::null_mut());
         rfq_tuner_dataset_free(ptr::null_mut());
         rfq_tuner_device_config_free(ptr::null_mut());

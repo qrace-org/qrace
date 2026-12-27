@@ -17,11 +17,6 @@ package tuner
 */
 import "C"
 
-import (
-	"runtime/cgo"
-	"unsafe"
-)
-
 // Event is whether a node of a tune is starting or has ended.
 type Event int
 
@@ -48,67 +43,46 @@ type Progress struct {
 	Run      *Run
 }
 
-// tuning is what a tune's progress callback works on.
-type tuning struct {
-	session    *Session
-	onProgress func(Progress)
-	runs       []*Run
-	err        error
-	panicked   any
+// runTune goes through a tune from event to event, tells onProgress of each, if it is not nil, and gives the run of
+// each node that ended.
+func runTune(tune *C.RfqTunerTune, onProgress func(Progress)) ([]*Run, error) {
+	var runs []*Run
+	for {
+		var hasEvent C.bool
+		err := call(func() C.RfqTunerStatus { return C.rfq_tuner_tune_advance(tune, &hasEvent) })
+		if err != nil || !bool(hasEvent) {
+			return runs, err
+		}
+		progress, err := toProgress(tune)
+		if err != nil {
+			return runs, err
+		}
+		if progress.Run != nil {
+			runs = append(runs, progress.Run)
+		}
+		if onProgress != nil {
+			onProgress(progress)
+		}
+	}
 }
 
-// rfqTunerGoProgress is the progress callback a tune gives the library: context holds the
-// handle of its tuning. A file that exports to C may only declare in its preamble, so the C that
-// passes this function to the library is in session.go.
-//
-//export rfqTunerGoProgress
-func rfqTunerGoProgress(event *C.RfqTunerEvent, context unsafe.Pointer) {
-	state := (*(*cgo.Handle)(context)).Value().(*tuning)
-	state.report(event)
-}
-
-// report reads an event while the library holds it, and tells onProgress. After a failure or a
-// panic, it does nothing more.
-func (t *tuning) report(event *C.RfqTunerEvent) {
-	if t.panicked != nil || t.err != nil {
-		return
-	}
-	progress, err := t.readEvent(event)
-	if err != nil {
-		t.err = err
-		t.session.Stop()
-		return
-	}
-	t.tell(progress)
-}
-
-// readEvent copies an event out of the library, and keeps the run of a node that ended.
-func (t *tuning) readEvent(event *C.RfqTunerEvent) (Progress, error) {
-	progress := Progress{Node: C.GoString(event.node), Elements: toStrings(event.elements, event.element_count)}
-	if event.kind == C.RFQ_TUNER_STARTED {
-		progress.Event = Started
-		return progress, nil
-	}
-	run, err := toRun(progress.Node, event.run)
-	if err != nil {
+// toProgress copies the event a tune is at.
+func toProgress(tune *C.RfqTunerTune) (Progress, error) {
+	var event C.RfqTunerEvent
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_tune_get_event(tune, &event) }); err != nil {
 		return Progress{}, err
 	}
-	t.runs = append(t.runs, run)
-	progress.Event, progress.Run = Finished, run
-	return progress, nil
-}
-
-// tell calls onProgress, if there is one, and stops the tune if it panics.
-func (t *tuning) tell(progress Progress) {
-	if t.onProgress == nil {
-		return
+	progress := Progress{Node: C.GoString(event.node), Elements: toStrings(event.elements, event.element_count)}
+	if event.kind == C.RFQ_TUNER_STARTED {
+		return progress, nil
 	}
-	// A panic must not unwind through the library: it is kept, and goes on after the tune.
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			t.panicked = recovered
-			t.session.Stop()
-		}
-	}()
-	t.onProgress(progress)
+	var run *C.RfqTunerRun
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_tune_get_run(tune, &run) }); err != nil {
+		return Progress{}, err
+	}
+	defer C.rfq_tuner_run_free(run)
+	var err error
+	progress.Event = Finished
+	progress.Run, err = toRun(progress.Node, run)
+	return progress, err
 }

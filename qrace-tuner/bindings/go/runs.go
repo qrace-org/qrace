@@ -33,6 +33,7 @@ func toRun(node string, run *C.RfqTunerRun) (*Run, error) {
 	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get_dataset(run, &dataset) }); err != nil {
 		return nil, err
 	}
+	defer C.rfq_tuner_dataset_free(dataset)
 	var err error
 	result.Dataset, err = toDataset(dataset)
 	return result, err
@@ -54,13 +55,23 @@ func addOutcomes(result *Run, run *C.RfqTunerRun) error {
 			result.Failures[element] = toError(outcome.status, C.GoString(outcome.message))
 			continue
 		}
-		fits, err := toFits(outcome.fits)
+		fits, err := toFitsAt(run, i)
 		if err != nil {
 			return err
 		}
 		result.Fits[element] = fits
 	}
 	return nil
+}
+
+// toFitsAt copies the fits of the element at index of a run.
+func toFitsAt(run *C.RfqTunerRun, index C.size_t) (Fits, error) {
+	var fits *C.RfqTunerFits
+	if err := call(func() C.RfqTunerStatus { return C.rfq_tuner_run_get_fits(run, index, &fits) }); err != nil {
+		return nil, err
+	}
+	defer C.rfq_tuner_fits_free(fits)
+	return toFits(fits)
 }
 
 // toFits copies the fits the library holds.
