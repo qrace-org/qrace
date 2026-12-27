@@ -36,5 +36,6 @@ cp "$repository_dir/crates/twin/c/include/rfqontrol_twin.h" "$package_dir/src"
 # R installs what is in inst/ as it is.
 cp "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir/inst"
 sed "s/@version@/$version/" DESCRIPTION.in > "$package_dir/DESCRIPTION"
-tar -czf "$archive" -C "$work_dir" rfqontrol
+# R writes the author and the maintainer that its own check asks for, out of `Authors@R`.
+(cd "$r_dir/packages" && R CMD build "$package_dir") >&2
 echo "$archive"

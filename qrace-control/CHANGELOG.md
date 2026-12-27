@@ -209,6 +209,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `dart:async`. Dart warned of both.
 - The R layer refuses a date, and any other value with a class, where the library takes a number, and `compile_program`
   refuses it as an input. Before, it read the number that R holds the value as, so `as.Date('1970-01-02')` was 1.
+- `bindings/r`: the package passes `R CMD check`, which stopped as the archive named no author and no maintainer.
 - The Ruby layer refuses a text where the library takes a number that need not be whole. Before, it read `'0.5'` as 0.5.
 - The Swift layer declares an array of structs or enums that a function gives with the type of C. Before, the layer of an
   ABI with such a function, as that of alqontrol is, did not compile.

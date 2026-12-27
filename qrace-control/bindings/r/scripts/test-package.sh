@@ -11,12 +11,15 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 #
-# Installs the package as a user does, and runs the example, those of the docs and R's own check of the manual.
+# Installs the package as a user does, and runs the example, those of the docs and R's own check.
 # The package is the archive given, or else one made now.
 #
 #   scripts/test-package.sh [archive]
 
 set -eu
+
+# R's check warns of a locale that is not of UTF-8.
+export LC_ALL=C.UTF-8
 
 r_dir=$(cd "$(dirname "$0")/.." && pwd)
 archive=$(realpath "${1:-$("$r_dir/scripts/build-package.sh")}")
@@ -33,19 +36,19 @@ Rscript "$r_dir/examples/bell.R" > output.txt
 diff "$r_dir/examples/bell.txt" output.txt
 echo "ok"
 
-echo "The manual:"
-Rscript - <<END
-problems <- c(
-  capture.output(print(tools::undoc("rfqontrol"))),
-  capture.output(print(tools::codoc("rfqontrol"))),
-  capture.output(print(tools::checkDocFiles("rfqontrol")))
-)
-if (length(problems) > 0) stop(paste(problems, collapse = "\\n"))
-END
+echo "R's own check:"
+R CMD check --no-manual --output="$work_dir" "$archive" > check.txt || { cat check.txt >&2; exit 1; }
+# It takes a warning for no failure, such as a function with no page in the manual.
+if grep "WARNING" check.txt; then
+    cat check.txt >&2
+    exit 1
+fi
+grep "^Status" check.txt
+# It says nothing of the smaller faults of a page, such as a word in braces with no macro before them.
 tar -xzf "$archive" -C "$work_dir"
-Rscript -e 'for (page in commandArgs(TRUE)) print(tools::checkRd(page))' "$work_dir"/rfqontrol/man/*.Rd > rd.txt
-if [ -s rd.txt ]; then
-    cat rd.txt >&2
+Rscript -e 'for (page in commandArgs(TRUE)) print(tools::checkRd(page))' "$work_dir"/rfqontrol/man/*.Rd > pages.txt
+if [ -s pages.txt ]; then
+    cat pages.txt >&2
     exit 1
 fi
 echo "ok"
