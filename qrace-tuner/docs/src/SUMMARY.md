@@ -11,6 +11,7 @@
   - [C++](reference/cpp.md)
   - [Dart](reference/dart.md)
   - [Ruby](reference/ruby.md)
+  - [Swift](reference/swift.md)
   - [Datasets](reference/datasets.md)
   - [Fitting](reference/fitting.md)
   - [Cliffords](reference/clifford.md)

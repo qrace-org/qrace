@@ -71,6 +71,7 @@ language's own tools:
 bindings/cpp/scripts/test.sh
 bindings/dart/scripts/test.sh
 bindings/ruby/scripts/test.sh
+bindings/swift/scripts/test.sh
 ```
 
 What the nodes calibrate is guarded by snapshots: the tests that tune each test chip to a pi pulse, and a

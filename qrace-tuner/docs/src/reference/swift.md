@@ -1,0 +1,135 @@
+# Swift
+
+The package is in `bindings/swift`, for Swift 6. It is written by hand over a low layer that rfqontrol's generator makes
+from the [C ABI](c-abi.md), and does what [the session](session.md) does in Rust.
+
+```swift
+import RfqontrolTuner
+
+import struct Rfqontrol.Chip
+import class Rfqontrol.Twin
+import struct Rfqontrol.TwinOptions
+import struct Rfqontrol.Wiring
+
+let chip = try Chip(contentsOfFile: "chip.toml")
+let wiring = try Wiring(contentsOfFile: "wiring.toml")
+let twin = try Twin(chip: chip, wiring: wiring, options: TwinOptions(cluster: "cluster0"))
+defer { twin.stop() }
+
+let session = try await Session(
+    qubits: ["q06"],
+    deviceConfig: DeviceConfig(contentsOfFile: "device_config.toml"),
+    hardwareConfig: HardwareConfig(contentsOfFile: "hardware.json"),
+    clusters: ["cluster0": twin.clusterAddress],
+    nodeConfig: NodeConfig(contentsOfFile: "node_config.toml")
+)
+defer { session.close() }
+for run in try await session.tune("rabi_oscillations") {
+    for (name, fit) in run.fits["q06"] ?? [:] {
+        print("\(run.node): \(name) = \(fit.value)")
+    }
+}
+print(try await session.getDeviceFile())  // the calibrated gates, for rfqontrol
+```
+
+The files are in `crates/tuner/tests/chips/two_transmons`. The twin is that of rfqontrol's package, whose types are
+imported one by one, as both packages have a `DeviceConfig` and a `HardwareConfig`. With real instruments, leave the twin
+out and give the session the address of each cluster: `["cluster0": "192.168.0.2"]`.
+
+## Install
+
+Nothing is published yet. Build the package from a checkout, with a Rust toolchain:
+
+```sh
+cd bindings/swift
+scripts/build-package.sh   # an archive in packages/, with the library for this system
+```
+
+Unpack the archive where it can stay, as a program looks for the library there when it runs. Do the same with rfqontrol's
+package if your program uses the twin, as the one above does. Then name the folders in the `Package.swift` of your
+program:
+
+```text
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "program",
+    platforms: [.macOS(.v14)],
+    dependencies: [.package(path: "../rfqontrol-tuner"), .package(path: "../rfqontrol")],
+    targets: [
+        .executableTarget(
+            name: "program",
+            dependencies: [
+                .product(name: "RfqontrolTuner", package: "rfqontrol-tuner"),
+                .product(name: "Rfqontrol", package: "rfqontrol"),
+            ]
+        )
+    ]
+)
+```
+
+It is built for Linux (x86_64 or arm64) and macOS 14 or later (arm64).
+
+## Open a session
+
+`Session(qubits:deviceConfig:hardwareConfig:clusters:...)` connects to each cluster, by its name in the hardware
+configuration. `close()` closes the connections, and so does letting go of the session.
+
+`DeviceConfig`, `NodeConfig`, `HardwareConfig`, `SpiConfig` and `DeviceState` are each made with
+`init(contentsOfFile:)`, read by the end of the file's name, or `init(json:)`, and have `toJSON()`. The hardware
+configuration also reads YAML, with `init(yaml:)`, and the others TOML, with `init(toml:)`.
+
+The other arguments may each be left out:
+
+| Argument | What it is |
+| --- | --- |
+| `nodeConfig` | How each node is run, where its defaults do not do. |
+| `couplers`, `spiConfig`, `spiPort` | The couplers to tune, the DAC that biases each, and the port of the SPI rack: a serial port, or `socket://HOST:PORT`. |
+| `start` | The `DeviceState` of an earlier session, to start from. |
+| `output` | The folder to write what is measured and found to. |
+| `timeout` | How long a cluster may take to answer, and to run a program beyond how long it plays: a `Duration`, of 60 seconds if left out. |
+| `dependencies` | The nodes that each node named here runs after, in place of its own. |
+
+## Tune
+
+What waits for an instrument is `async`, and holds up no other task.
+
+| Swift | Does |
+| --- | --- |
+| `tune(_:onProgress:)` | Runs a node and those it depends on, for each element that is not calibrated for them yet. Gives a `NodeRun` for each that ran, in order. |
+| `runNodes(_:onProgress:)` | Runs nodes in the order given, whatever they depend on. |
+| `runNode(_:)` | Runs one node, calibrated or not, and gives its `NodeRun`. |
+| `stop()` | Asks a tune to stop before its next node. The tune then throws a `TunerError` of the kind `.stopped`. |
+| `getDeviceState()` | Gives what was found so far, to save with `toJSON()` or start a later session from. |
+| `getDeviceFile()` | Gives the calibrated gates as OpenPulse, for a program of rfqontrol to include as `device.inc`. |
+
+`onProgress` is a closure told as each node starts and as it ends. Its `TuneProgress` has the `node`, its `elements` and its
+`run`, which is `nil` as it starts. The tune waits for the closure. What it throws stops the tune, once the
+node that was told of last has run, as cancelling the task does with a `CancellationError`. While a tune runs, `close()`
+stops it, and another call on the session than that and `stop()` is refused.
+
+A `NodeRun` has the `node`, its `dataset`, the `fits` of each element it calibrated, and in `failures` a `TunerError` for
+each it did not. A `Fit` is a `value` and its standard `error`, or `nil` if the fit gives none. A `Dataset` has its `axes`
+and `variables` by name. The values of a `Variable` are in `real` and, for I and Q, their Q in `imaginary`, the last axis
+varying fastest; `shape` is the length of each axis. Its `attributes`, and those of an axis and of the dataset, are the
+text of a JSON object.
+
+## Without an instrument
+
+`Dataset(contentsOfFolder:)` reads a dataset that a session with an `output` recorded, and `analyse(_:folder:element:)`
+finds in it what the node would:
+
+```swift
+import RfqontrolTuner
+
+let folder = "../../data/resonator_spectroscopy/20240904-151511-375"
+let fits = try await analyse("resonator_spectroscopy", folder: folder, element: "q06")
+print(fits["frequency"]!.value)
+```
+
+## Errors
+
+What the library refuses, and what fails on an instrument, is a `TunerError`. Its `message` says why, and its `kind`
+which it is, as `.connection`, `.timeout`, `.invalidInput` or `.analysisFailed`. A file that cannot be opened is the error
+of Foundation.

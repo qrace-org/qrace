@@ -21,7 +21,7 @@
     "python": null,
     "r": null,
     "ruby": "RfqontrolTuner::Error",
-    "swift": null
+    "swift": "LibraryFailure"
   },
   "free_text": "rfq_tuner_free_string",
   "constants": [],

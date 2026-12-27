@@ -28,8 +28,12 @@ const UPDATE_COMMAND: &str =
 /// What the name of every function of the C ABI starts with.
 const PREFIX: &str = "rfq_tuner_";
 /// The languages with a wrapper, each with its folder below `bindings/`.
-const WRAPPERS: [(Language, &str); 3] =
-    [(Language::Cpp, "cpp"), (Language::Dart, "dart"), (Language::Ruby, "ruby")];
+const WRAPPERS: [(Language, &str); 4] = [
+    (Language::Cpp, "cpp"),
+    (Language::Dart, "dart"),
+    (Language::Ruby, "ruby"),
+    (Language::Swift, "swift"),
+];
 
 #[test]
 fn what_is_generated_matches_the_source() {
