@@ -104,12 +104,20 @@ func (h *handle) freeIfUnused() {
 	}
 }
 
-// get is the pointer, or null if there is no handle. A call must have acquired it.
+// get is the pointer, or null if there is no handle. A call may only use it while it has acquired the handle.
 func (h *handle) get() unsafe.Pointer {
 	if h == nil {
 		return nil
 	}
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
 	return h.pointer
+}
+
+func (h *handle) hasClosed() bool {
+	h.mutex.Lock()
+	defer h.mutex.Unlock()
+	return h.isClosed
 }
 
 // call is a call of the library: the handles it uses and the copies that C reads, until it ends.
@@ -124,13 +132,16 @@ type call struct {
 // other.
 func newCall(handles ...*handle) *call {
 	begun := &call{}
+	handles = slices.DeleteFunc(handles, func(given *handle) bool { return given == nil })
 	for _, given := range handles {
-		if given != nil {
-			begun.handles = append(begun.handles, given)
+		// It would otherwise wait for its turn, only to be refused.
+		if given.hasClosed() {
+			begun.refuse("the %s is closed", given.typeName)
+			return begun
 		}
 	}
-	slices.SortFunc(begun.handles, func(a, b *handle) int { return cmp.Compare(a.number, b.number) })
-	begun.handles = slices.Compact(begun.handles)
+	slices.SortFunc(handles, func(a, b *handle) int { return cmp.Compare(a.number, b.number) })
+	begun.handles = slices.Compact(handles)
 	for _, used := range begun.handles {
 		if !used.acquire() {
 			begun.refuse("the %s is closed", used.typeName)
