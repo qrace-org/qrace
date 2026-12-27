@@ -12,7 +12,7 @@
 
 use super::generate;
 use super::types::{get_function_name, get_local_name, get_type_name, get_variant_name};
-use crate::abi::Abi;
+use crate::abi::{Abi, ValueType};
 use crate::languages::tests::get_small_abi;
 
 /// The text of one generated file.
@@ -139,4 +139,18 @@ fn a_name_that_is_taken_is_escaped() {
     assert_eq!(get_type_name(&abi, "AbcLine"), "Line");
     assert_eq!(get_type_name(&abi, "AbcError"), "Error_");
     assert_eq!(get_type_name(&abi, "Other"), "Other");
+}
+
+#[test]
+fn an_array_that_c_gives_has_the_type_of_c() {
+    let mut abi = get_small_abi();
+    let get_weights = (abi.functions.iter_mut())
+        .find(|function| function.name == "abc_drawing_get_weights")
+        .unwrap();
+    get_weights.parameters[1].value = ValueType::Struct("AbcPoint".to_owned());
+
+    let functions = get_text(&abi, "AbcApi.swift");
+
+    assert!(functions.contains("var weightsNative: UnsafePointer<CAbc.AbcPoint>?"));
+    assert!(functions.contains("throws -> [Point] {"));
 }

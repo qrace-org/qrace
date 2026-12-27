@@ -212,6 +212,15 @@ fn write_argument_setup(code: &mut Code, abi: &Abi, function: &Function, paramet
             )
         }
         (Pass::Out, _) => format!("var {native_local} = {one}()"),
+        (Pass::OutArray { .. }, ValueType::Struct(name) | ValueType::Enum(name)) => {
+            format!(
+                "var {native_local}: UnsafePointer<{}>?",
+                get_c_type(abi, name)
+            )
+        }
+        (Pass::OutArray { .. }, ValueType::Text) => {
+            format!("var {native_local}: UnsafePointer<UnsafePointer<CChar>?>?")
+        }
         (Pass::OutArray { .. }, _) => format!("var {native_local}: UnsafePointer<{one}>?"),
         (Pass::OutLength, _) => format!("var {native_local} = 0"),
     });

@@ -201,6 +201,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The generator declares an array of structs, enums or texts that a C ABI gives as Swift has the type of C. Before, the
+  Swift layer of such an ABI, as that of alqontrol is, did not compile.
 - The packages for Python, C#, Java and JavaScript hold the `NOTICE` file, with the licence of the code of
   qblox-scheduler that the library is derived from, and the wheel holds our own licence too. Before, they left it out,
   and that licence asks for it beside a built library.
