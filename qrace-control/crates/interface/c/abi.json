@@ -15,6 +15,7 @@
   "error_classes": {
     "cpp": "rfqontrol/error.hpp#rfqontrol::detail::LibraryError",
     "csharp": "Rfqontrol.RfqontrolException",
+    "dart": null,
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
     "r": "library_failure",

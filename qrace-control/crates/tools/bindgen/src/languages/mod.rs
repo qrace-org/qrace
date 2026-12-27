@@ -21,6 +21,7 @@
 mod code;
 mod cpp;
 mod csharp;
+mod dart;
 mod java;
 mod javascript;
 mod layout;
@@ -37,6 +38,7 @@ use crate::files::GeneratedFile;
 pub enum Language {
     Cpp,
     CSharp,
+    Dart,
     Java,
     JavaScript,
     R,
@@ -44,9 +46,10 @@ pub enum Language {
 }
 
 /// Every language, with the name its folder under `bindings/` has.
-pub const LANGUAGES: [(Language, &str); 6] = [
+pub const LANGUAGES: [(Language, &str); 7] = [
     (Language::Cpp, "cpp"),
     (Language::CSharp, "csharp"),
+    (Language::Dart, "dart"),
     (Language::Java, "java"),
     (Language::JavaScript, "javascript"),
     (Language::R, "r"),
@@ -65,6 +68,7 @@ pub fn generate(abi: &Abi, language: Language) -> Result<Vec<GeneratedFile>> {
     match language {
         Language::Cpp => cpp::generate(abi),
         Language::CSharp => csharp::generate(abi),
+        Language::Dart => dart::generate(abi),
         Language::Java => java::generate(abi),
         Language::JavaScript => javascript::generate(abi),
         Language::R => r::generate(abi),

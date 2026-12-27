@@ -752,6 +752,7 @@ fn a_setting_that_names_nothing_is_refused() {
 fn the_settings_name_the_class_a_failure_is_thrown_as() {
     let settings = r#"
         [errors]
+        dart = "../../errors.dart#AbcException"
         java = "abc.AbcException"
         javascript = "../errors.js#AbcError"
     "#;
@@ -759,6 +760,10 @@ fn the_settings_name_the_class_a_failure_is_thrown_as() {
     let abi = classify_text("", settings).unwrap();
 
     assert_eq!(abi.error_classes.csharp, None);
+    assert_eq!(
+        abi.error_classes.dart.as_deref(),
+        Some("../../errors.dart#AbcException")
+    );
     assert_eq!(abi.error_classes.java.as_deref(), Some("abc.AbcException"));
     assert_eq!(
         abi.error_classes.javascript.as_deref(),

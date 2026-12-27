@@ -66,6 +66,9 @@ pub struct ErrorClasses {
     pub cpp: Option<String>,
     /// The class with its namespace, such as `Abc.AbcException`.
     pub csharp: Option<String>,
+    /// The file that the layer imports, a `#`, and the class or the function that makes what is
+    /// thrown: `../../errors.dart#AbcException`.
+    pub dart: Option<String>,
     /// The class with its package, such as `abc.AbcException`.
     pub java: Option<String>,
     /// The module that `index.js` loads, a `#`, and the class: `../errors.js#AbcError`.

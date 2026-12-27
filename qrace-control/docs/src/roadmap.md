@@ -78,7 +78,7 @@ a wrapper over it, which compiles a program, runs it on a cluster and starts a t
 - The R package on macOS: it is built and tested on Linux only, as the image has the only R.
 - The address of a maintainer in the R package, which R does not install a package without: it has one of
   `example.org`, until there is one to publish.
-- Generate the low layer of Dart and Ruby, whose toolchains the image has.
+- Generate the low layer of Ruby, whose toolchain the image has.
 - Feed the generator the C ABI of alqontrol and of `rfqontrol-tuner`, each from its own repository.
 
 ## Open questions

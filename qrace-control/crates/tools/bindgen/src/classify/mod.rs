@@ -152,7 +152,7 @@ fn check_errors_name_classes(errors: &ErrorClasses) -> Result<()> {
             )));
         }
     }
-    for class in errors.javascript.iter() {
+    for class in [&errors.dart, &errors.javascript].into_iter().flatten() {
         match class.split_once('#') {
             Some((module, name)) if is_module_path(module) && is_identifier(name) => {}
             _ => {
