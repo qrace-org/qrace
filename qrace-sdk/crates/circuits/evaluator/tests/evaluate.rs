@@ -17,7 +17,7 @@ mod utils;
 use std::f64::consts::PI;
 
 use alqontrol_evaluator::{
-    Instruction, Operation, Register, evaluate, get_names, get_registers, get_size,
+    Instruction, Operation, Register, bind_inputs, evaluate, get_names, get_registers, get_size,
 };
 use rfqontrol_error::ErrorKind;
 use rfqontrol_gates::one_qubit;
@@ -1341,6 +1341,21 @@ fn a_switch_of_many_cases_does_the_one_a_measured_value_leads_to() {
     }
     assert_eq!(get_reached(last, 30), "x 0");
     assert_eq!(get_reached(last, 31), "x 0");
+}
+
+#[test]
+fn a_duration_is_given_to_an_input_in_seconds() {
+    let text = "input duration wait; qubit q; delay[2 * wait] q;";
+    let program = rfqontrol_qasm::parse(text).unwrap();
+
+    let bound = bind_inputs(&program, &[("wait", 5e-7)]).unwrap();
+    let refusal = bind_inputs(&program, &[("wait", -1.0)]).unwrap_err();
+
+    assert_eq!(list(&evaluate(&bound).unwrap()), ["delay(0.000001) 0"]);
+    assert_eq!(
+        refusal.message,
+        "the input 'wait' takes seconds, and is given -1"
+    );
 }
 
 /// How many branches are one inside the other.

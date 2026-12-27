@@ -69,8 +69,8 @@ let bound = alqontrol_evaluator::bind_inputs(&program, &[("theta", 0.5)])?;
 let evaluation = alqontrol_evaluator::evaluate(&bound)?;
 ```
 
-An integer is given as a whole number, and a `bool` or a `bit` as 0 or 1. An input is given one value, and
-wraps it as its type does: 300 given to an `int[8]` is 44. The size of a register is not an
+An integer is given as a whole number, a `bool` or a `bit` as 0 or 1, and a `duration` in seconds. An input
+is given one value, and wraps it as its type does: 300 given to an `int[8]` is 44. The size of a register is not an
 input: the qubits and bits of a program are read before its inputs have values.
 
 ## Gates
@@ -161,7 +161,7 @@ Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
 - `complex` values, the functions `real` and `imag`, and a measurement given to what is no bit:
   `int n = measure q;`.
-- An `input` that is a duration, an array or a `complex`.
+- An `input` that is an array or a `complex`.
 
 An `extern` is refused as `Unsupported`: a program says how it is called, and not what it does.
 

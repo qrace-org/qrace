@@ -17,7 +17,7 @@ use std::collections::{HashMap, HashSet};
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     self, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, IOKeyword, Identifier,
-    Program, Statement, StatementKind, UnaryOperator,
+    Program, Statement, StatementKind, TimeUnit, UnaryOperator,
 };
 
 use crate::errors::{NOWHERE, get_invalid, get_unsupported};
@@ -41,7 +41,7 @@ pub fn get_input_names(program: &Program) -> Vec<String> {
 /// `const float theta = 0.5;`.
 ///
 /// An input that `values` does not name stays an input, to be given a value later. An integer
-/// is given as a whole number, and a `bool` or a `bit` as 0 or 1.
+/// is given as a whole number, a `bool` or a `bit` as 0 or 1, and a `duration` in seconds.
 pub fn bind_inputs(program: &Program, values: &[(&str, f64)]) -> Result<Program> {
     let values = get_values_by_name(program, values)?;
     let mut bound = program.clone();
@@ -125,6 +125,16 @@ fn get_literal(
             let is_true = get_whole(input, name, value)? != 0;
             Ok(get_expression(ExpressionKind::BooleanLiteral {
                 value: is_true,
+            }))
+        }
+        ClassicalTypeKind::DurationType => {
+            if !value.is_finite() || value < 0.0 {
+                let message = format!("the input '{input}' takes seconds, and is given {value}");
+                return Err(get_invalid(name.span, message));
+            }
+            Ok(get_expression(ExpressionKind::DurationLiteral {
+                value,
+                unit: TimeUnit::S,
             }))
         }
         _ => {
