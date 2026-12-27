@@ -16,6 +16,9 @@ require_relative 'utils/circuits'
 require_relative 'utils/files'
 
 class CircuitTest < Minitest::Test
+  BRANCHING_PROGRAM = 'include "stdgates.inc"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];' \
+                      ' c = measure q; d = measure q[0];' \
+                      ' if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }'
   PARAMETRIC_PROGRAM = 'input float theta; input float phi; qubit q; rx(theta) q; rz(phi) q;'
 
   def test_registers_are_added_to_a_circuit_of_none
@@ -64,6 +67,26 @@ class CircuitTest < Minitest::Test
 
     assert_equal :invalid_input, error.kind
     assert_includes error.message, '2 qubits cannot be measured into 1 bits'
+  end
+
+  def test_a_circuit_lists_what_it_does
+    crx, _, measurement, _, branch = Alqontrol::QuantumCircuit.from_qasm(BRANCHING_PROGRAM).instructions
+
+    assert_equal ['crx_o0', [0.5], [1, 0], []], [crx.name, crx.params, crx.qubits, crx.clbits]
+    assert_nil crx.condition
+    assert_equal ['measure', [1], [1]], [measurement.name, measurement.qubits, measurement.clbits]
+    assert_equal Alqontrol::Condition.new(clbits: [0, 1], values: [2]), branch.condition
+    assert_equal %w[x if_else], branch.if_block.map(&:name)
+    assert_equal ['h'], branch.else_block.map(&:name)
+  end
+
+  def test_the_blocks_of_a_branch_have_branches_of_their_own
+    branch = Alqontrol::QuantumCircuit.from_qasm(BRANCHING_PROGRAM).instructions.last
+
+    inner = branch.if_block.last
+
+    assert_equal Alqontrol::Condition.new(clbits: [2], values: [1]), inner.condition
+    assert_equal ['delay', [2.0]], [inner.if_block.first.name, inner.if_block.first.params]
   end
 
   def test_a_name_in_an_angle_is_a_new_parameter_of_the_circuit

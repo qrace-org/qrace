@@ -94,6 +94,30 @@ public class CircuitTests
     }
 
     [Fact]
+    public void A_circuit_lists_what_it_does()
+    {
+        using var circuit = QuantumCircuit.FromQasm(
+            "include \"stdgates.inc\"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];"
+            + " c = measure q; d = measure q[0];"
+            + " if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }");
+
+        var instructions = circuit.Instructions();
+
+        Assert.Equal(5, instructions.Count);
+        Assert.Equal(new Instruction("crx_o0", [0.5], [1, 0], [], null, [], []), instructions[0]);
+        Assert.Equal(new Instruction("measure", [], [1], [1], null, [], []), instructions[2]);
+        var branch = instructions[4];
+        Assert.Equal(new Condition([0, 1], [2]), branch.Condition);
+        Assert.Equal("x", branch.IfBlock[0].Name);
+        Assert.Equal("h", Assert.Single(branch.ElseBlock).Name);
+        var inner = branch.IfBlock[1];
+        Assert.Equal(new Condition([2], [1]), inner.Condition);
+        Assert.Equal([2.0], Assert.Single(inner.IfBlock).Params);
+        Assert.Equal(branch.GetHashCode(), circuit.Instructions()[4].GetHashCode());
+        Assert.NotEqual(branch, inner);
+    }
+
+    [Fact]
     public void A_name_in_an_angle_is_a_new_parameter_of_the_circuit()
     {
         using var circuit = new QuantumCircuit(1);

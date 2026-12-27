@@ -82,6 +82,32 @@ Future<void> main() async {
     await getThrown<ArgumentError>(() => formatQasm('qubit q;\x00 h q;'));
   });
 
+  await test('A circuit lists what it does', () async {
+    final circuit = QuantumCircuit.fromQasm(
+      'include "stdgates.inc"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];'
+      ' c = measure q; d = measure q[0];'
+      ' if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }',
+    );
+
+    final instructions = circuit.instructions();
+
+    expectSame(
+      [for (final each in instructions) each.name],
+      ['crx_o0', 'measure', 'measure', 'measure', 'if_else'],
+    );
+    final [crx, _, measurement, _, branch] = instructions;
+    expectSame([...crx.params, ...crx.qubits, ...crx.clbits], [0.5, 1, 0]);
+    expect(crx.condition == null, crx.condition);
+    expectSame([measurement.qubits.single, measurement.clbits.single], [1, 1]);
+    expectSame([...branch.condition!.clbits, ...branch.condition!.values], [0, 1, 2]);
+    expectSame(branch.elseBlock.single.name, 'h');
+    final inner = branch.ifBlock.last;
+    expectSame([...inner.condition!.clbits, ...inner.condition!.values], [2, 1]);
+    expectSame(inner.ifBlock.single.params.single, 2.0);
+    expect(circuit.instructions().last == branch, 'the same branch differs');
+    expect(circuit.instructions().first != branch, 'another instruction is the same');
+  });
+
   await test('A name in an angle is a new parameter of the circuit', () async {
     final circuit = QuantumCircuit(1)
       ..appendExpressions('rx', ['2 * theta'], [0])

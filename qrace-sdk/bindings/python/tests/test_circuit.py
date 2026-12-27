@@ -17,7 +17,7 @@ from utils import files
 from utils.circuits import make_bell_pair
 
 import alqontrol
-from alqontrol import AlqontrolError, ErrorKind, QuantumCircuit, Register
+from alqontrol import AlqontrolError, Condition, ErrorKind, Instruction, QuantumCircuit, Register
 
 PARAMETRIC_PROGRAM = "input float theta; input float phi; qubit q; rx(theta) q; rz(phi) q;"
 
@@ -69,6 +69,25 @@ def test_lists_of_qubits_and_bits_that_differ_in_length_are_refused():
         QuantumCircuit(2, 2).measure([0, 1], [0])
 
     assert caught.value.kind is ErrorKind.INVALID_INPUT
+
+
+def test_a_circuit_lists_what_it_does():
+    circuit = QuantumCircuit.from_qasm(
+        'include "stdgates.inc"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];'
+        " c = measure q; d = measure q[0];"
+        " if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }"
+    )
+
+    crx, _, measurement, _, branch = circuit.instructions()
+
+    assert crx == Instruction("crx_o0", params=[0.5], qubits=[1, 0], clbits=[])
+    assert measurement == Instruction("measure", params=[], qubits=[1], clbits=[1])
+    assert branch.condition == Condition(clbits=[0, 1], values=[2])
+    assert branch.else_block == [Instruction("h", params=[], qubits=[0], clbits=[])]
+    x, inner = branch.if_block
+    assert x == Instruction("x", params=[], qubits=[1], clbits=[])
+    assert inner.condition == Condition(clbits=[2], values=[1])
+    assert inner.if_block == [Instruction("delay", params=[2.0], qubits=[0], clbits=[])]
 
 
 def test_a_name_in_an_angle_is_a_new_parameter_of_the_circuit():

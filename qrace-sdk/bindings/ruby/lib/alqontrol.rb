@@ -13,6 +13,7 @@
 require_relative 'alqontrol/error'
 require_relative 'alqontrol/library'
 require_relative 'alqontrol/qasm'
+require_relative 'alqontrol/instructions'
 require_relative 'alqontrol/circuit'
 require_relative 'alqontrol/observable'
 require_relative 'alqontrol/statevector'

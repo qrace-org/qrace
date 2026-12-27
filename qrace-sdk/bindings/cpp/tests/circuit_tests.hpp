@@ -80,6 +80,26 @@ inline std::vector<Test> circuit_tests(const std::filesystem::path& repository) 
 
             require_contains(circuit.to_qasm(), "barrier;\ndelay[1ns];\n");
         }},
+        {"a circuit lists what it does", [] {
+            const auto circuit = QuantumCircuit::from_qasm(
+                "include \"stdgates.inc\"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];"
+                " c = measure q; d = measure q[0];"
+                " if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }");
+
+            const std::vector<alqontrol::Instruction> instructions = circuit.instructions();
+
+            require(instructions.size() == 5, "there are not 5 instructions");
+            const alqontrol::Instruction crx{"crx_o0", {0.5}, {1, 0}, {}, std::nullopt, {}, {}};
+            require(instructions[0] == crx, "crx differs");
+            const alqontrol::Instruction measurement{"measure", {}, {1}, {1}, std::nullopt, {}, {}};
+            require(instructions[2] == measurement, "the second measurement differs");
+            const alqontrol::Instruction& branch = instructions[4];
+            require(branch.condition == alqontrol::Condition{{0, 1}, {2}}, "the condition differs");
+            require(branch.if_block.at(0).name == "x" && branch.else_block.at(0).name == "h", "the blocks differ");
+            const alqontrol::Instruction& inner = branch.if_block.at(1);
+            require(inner.condition == alqontrol::Condition{{2}, {1}}, "the inner condition differs");
+            require(inner.if_block.at(0).params == std::vector<double>{2.0}, "the delay differs");
+        }},
         {"a name in an angle is a new parameter of the circuit", [] {
             QuantumCircuit circuit(1);
             circuit.rx("2 * theta", 0);

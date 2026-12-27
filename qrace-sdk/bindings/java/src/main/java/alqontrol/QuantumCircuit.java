@@ -470,6 +470,11 @@ public final class QuantumCircuit implements AutoCloseable {
         return Collections.unmodifiableSortedMap(operations);
     }
 
+    /** Lists what the circuit does: its loops are run, and its definitions opened down to the gates. */
+    public List<Instruction> instructions() {
+        return Instruction.readAll(AlqApi.quantumCircuitGetInstructions(getHandle()));
+    }
+
     /** Writes the circuit as the text of an OpenQASM 3 program. */
     public String toQasm() {
         return AlqApi.quantumCircuitToQasm(getHandle());

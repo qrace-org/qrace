@@ -18,6 +18,7 @@ export 'src/circuit.dart' show QuantumCircuit, Register;
 export 'src/counts.dart' show drawHistogramSvg, getCountsOfShots, getExpectationValueOfCounts;
 export 'src/errors.dart' show AlqontrolException, ErrorKind;
 export 'src/generated/alqontrol/enums.dart' show Entanglement, Theme;
+export 'src/instructions.dart' show Condition, Instruction;
 export 'src/observable.dart' show SparsePauliOp;
 export 'src/qasm.dart';
 export 'src/simulation.dart';

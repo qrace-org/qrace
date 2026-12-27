@@ -114,6 +114,7 @@ circuit_methods <- list(
   depth = function(self) alq_quantum_circuit_depth(self[["handle"]]),
   size = function(self) alq_quantum_circuit_size(self[["handle"]]),
   count_ops = function(self) read_counts(alq_quantum_circuit_count_ops(self[["handle"]])),
+  instructions = function(self) read_instructions(alq_quantum_circuit_get_instructions(self[["handle"]])),
   to_qasm = function(self) alq_quantum_circuit_to_qasm(self[["handle"]]),
   draw = function(self, output = "text", fold = NULL, scale = NULL, theme = NULL) {
     draw_circuit(self[["handle"]], output, fold, scale, theme)
@@ -179,4 +180,26 @@ read_registers <- function(count, get) {
   sizes <- vapply(registers, function(register) register$size, numeric(1))
   names(sizes) <- vapply(registers, function(register) register$name, character(1))
   sizes
+}
+
+# Copies instructions out of the library: a list for each, with what an `if_else` is decided by and does if it is one.
+read_instructions <- function(handle) {
+  # R makes an argument where it is first used. If it cannot be made, there is nothing to free.
+  force(handle)
+  on.exit(alq_instructions_free(handle))
+  read_each(alq_instructions_get_count(handle), function(index) {
+    instruction <- list(
+      name = alq_instructions_get_name(handle, index),
+      params = alq_instructions_get_params(handle, index),
+      qubits = alq_instructions_get_qubits(handle, index),
+      clbits = alq_instructions_get_clbits(handle, index)
+    )
+    clbits <- alq_instructions_get_condition_clbits(handle, index)
+    if (length(clbits) > 0) {
+      instruction$condition <- list(clbits = clbits, values = alq_instructions_get_condition_values(handle, index))
+      instruction$if_block <- read_instructions(alq_instructions_get_if_block(handle, index))
+      instruction$else_block <- read_instructions(alq_instructions_get_else_block(handle, index))
+    }
+    instruction
+  })
 }

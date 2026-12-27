@@ -94,6 +94,7 @@ go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'
 | `Compose(other, qubits, clbits)`, `Inverse()`, `Control(numCtrlQubits)`, `Power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits). The lists may be `nil` |
 | `Depth()`, `Size()`, `ToQASM()` | |
 | `CountOps()` | A map of names and numbers |
+| `Instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `Name`, `Params`, `Qubits` and `Clbits`, and for an `if_else` a `Condition`, an `IfBlock` and an `ElseBlock` |
 | `Draw(nil)`, `Draw(&DrawOptions{Fold: 100})` | The circuit as [text](drawing.md). A `Fold` of -1 is none |
 | `DrawSVG(&SVGOptions{Fold: 20, Scale: 2, Theme: ThemeDark})` | The circuit as SVG. Each option may be left out |
 | `DrawLaTeX(&LaTeXOptions{Fold: 20})` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |

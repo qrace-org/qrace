@@ -423,6 +423,11 @@ public struct QuantumCircuit: @unchecked Sendable {
         try readCounts(try AlqontrolLayer.quantumCircuitCountOps(circuit: handle))
     }
 
+    /// Lists what the circuit does: its loops are run, and its definitions opened down to the gates.
+    public func instructions() throws -> [Instruction] {
+        try Instruction.readAll(try AlqontrolLayer.quantumCircuitGetInstructions(circuit: handle))
+    }
+
     /// Writes the circuit as the text of an OpenQASM 3 program.
     public func toQASM() -> String {
         readInfallibly { try AlqontrolLayer.quantumCircuitToQasm(circuit: handle)! }

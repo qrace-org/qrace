@@ -71,6 +71,7 @@ promise is kept. An observable and a target may be closed too.
 | `compose(other, qubits, clbits)`, `inverse()`, `control(numCtrlQubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.compose(other, [2, 0])`. One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `toQasm()` | |
 | `countOps()` | A `Map` of names to numbers |
+| `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `ifBlock` and an `elseBlock` |
 | `draw()`, `draw('text', { fold })`, `draw('svg', { fold, scale, theme })`, `draw('latex', { fold })` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `'light'` or `'dark'`, and a `fold` of -1 is none |
 
 `formatQasm(text)` formats a program, and `convertQasm2(text)` writes an OpenQASM 2 program as OpenQASM 3.

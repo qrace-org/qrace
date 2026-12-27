@@ -88,6 +88,7 @@ import java.util.concurrent.*;
 | `compose(other, qubits, clbits)`, `inverse()`, `control(numCtrlQubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.compose(other, List.of(2, 0))`. One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `toQasm()` | |
 | `countOps()` | A map of names and numbers |
+| `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `ifBlock` and an `elseBlock` |
 | `draw()`, `draw(new DrawOptions().withFold(100))` | The circuit as [text](drawing.md). A fold of -1 is none |
 | `drawSvg()`, `drawSvg(new SvgOptions().withFold(20).withScale(2).withTheme(Theme.DARK))` | The circuit as SVG |
 | `drawLatex()`, `drawLatex(new LatexOptions().withFold(20))` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |

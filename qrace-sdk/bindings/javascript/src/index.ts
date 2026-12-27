@@ -16,6 +16,7 @@
 /** Quantum circuits as OpenQASM 3 programs: built, drawn and simulated. */
 
 export { type Angle, QuantumCircuit, type Register } from './circuit.js';
+export type { Condition, Instruction } from './instructions.js';
 export {
   adder,
   efficientSu2,

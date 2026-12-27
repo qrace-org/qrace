@@ -17,7 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import alqontrol.AlqontrolException;
+import alqontrol.Condition;
 import alqontrol.ErrorKind;
+import alqontrol.Instruction;
 import alqontrol.QuantumCircuit;
 import alqontrol.Register;
 import alqontrol.Simulator;
@@ -104,6 +106,31 @@ class CircuitTests {
             circuit.barrier();
 
             assertContains("barrier q[0], q[2];\nbarrier q[1];\nbarrier;", circuit.toQasm());
+        }
+    }
+
+    @Test
+    void a_circuit_lists_what_it_does() {
+        String program = "include \"stdgates.inc\"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];"
+            + " c = measure q; d = measure q[0];"
+            + " if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }";
+        try (QuantumCircuit circuit = QuantumCircuit.fromQasm(program)) {
+            List<Instruction> instructions = circuit.instructions();
+
+            assertEquals(5, instructions.size());
+            assertEquals(
+                new Instruction("crx_o0", List.of(0.5), List.of(1, 0), List.of(), null, List.of(), List.of()),
+                instructions.get(0));
+            assertEquals(
+                new Instruction("measure", List.of(), List.of(1), List.of(1), null, List.of(), List.of()),
+                instructions.get(2));
+            Instruction branch = instructions.get(4);
+            assertEquals(new Condition(List.of(0, 1), List.of(2)), branch.condition());
+            assertEquals("x", branch.ifBlock().get(0).name());
+            assertEquals("h", branch.elseBlock().get(0).name());
+            Instruction inner = branch.ifBlock().get(1);
+            assertEquals(new Condition(List.of(2), List.of(1)), inner.condition());
+            assertEquals(List.of(2.0), inner.ifBlock().get(0).params());
         }
     }
 

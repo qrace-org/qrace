@@ -76,6 +76,7 @@ The program above is `bindings/swift/examples/bell.swift`. It goes in `Sources/p
 | `compose(other, qubits: [2, 0], clbits: [0])`, `inverse()`, `control(numCtrlQubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits). The lists may be left out. One control is added if no number is given |
 | `depth()`, `size()`, `toQASM()` | |
 | `countOps()` | A dictionary of names and numbers |
+| `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `ifBlock` and an `elseBlock` |
 | `draw()`, `draw(fold: 100)` | The circuit as [text](drawing.md). A `fold` of -1 is none |
 | `drawSVG(fold: 20, scale: 2, theme: .dark)` | The circuit as SVG. Each may be left out |
 | `drawLaTeX(fold: 20)` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |

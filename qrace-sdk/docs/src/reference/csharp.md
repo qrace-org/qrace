@@ -66,6 +66,7 @@ The program above is `bindings/csharp/examples/Bell.cs`.
 | `Compose(other, qubits, clbits)`, `Inverse()`, `Control(numCtrlQubits)`, `Power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.Compose(other, [2, 0])`. One control is added if no number is given |
 | `Copy()`, `Depth()`, `Size()`, `ToQasm()` | |
 | `CountOps()` | A dictionary of names and numbers |
+| `Instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `Name`, `Params`, `Qubits` and `Clbits`, and for an `if_else` a `Condition`, an `IfBlock` and an `ElseBlock` |
 | `Draw()`, `Draw(new DrawOptions { Fold = 100 })` | The circuit as [text](drawing.md). A `Fold` of -1 is none |
 | `DrawSvg()`, `DrawSvg(new SvgOptions { Fold = 20, Scale = 2, Theme = Theme.Dark })` | The circuit as SVG |
 | `DrawLatex()`, `DrawLatex(new LatexOptions { Fold = 20 })` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |

@@ -54,6 +54,7 @@ from 1. In R they are:
 | `compose(other, qubits, clbits)`, `inverse()`, `control(num_ctrl_qubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit$compose(other, c(2, 0))`. One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `to_qasm()` | |
 | `count_ops()` | A vector of numbers, with the names of the operations |
+| `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
 | `draw()`, `draw("text", fold = 100)`, `draw("svg", fold = 25, scale = 2, theme = "dark")`, `draw("latex", fold = 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `"light"` or `"dark"`, and a `fold` of -1 is none. `print(circuit)` draws it as text |
 
 What adds to a circuit gives the circuit back, so that calls can follow one another. It changes the circuit itself,

@@ -522,6 +522,14 @@ public sealed class QuantumCircuit : IDisposable
             StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// Lists what the circuit does: its loops are run, and its definitions opened down to the gates.
+    /// </summary>
+    public IReadOnlyList<Instruction> Instructions()
+    {
+        return Instruction.ReadAll(AlqApi.QuantumCircuitGetInstructions(Handle));
+    }
+
     /// <summary>Writes the circuit as the text of an OpenQASM 3 program.</summary>
     public string ToQasm()
     {

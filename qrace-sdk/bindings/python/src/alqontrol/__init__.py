@@ -29,6 +29,7 @@ from alqontrol.algorithms import (
 from alqontrol.circuit import QuantumCircuit, Register
 from alqontrol.counts import draw_histogram_svg, get_counts_of_shots, get_expectation_value_of_counts
 from alqontrol.errors import AlqontrolError, ErrorKind
+from alqontrol.instructions import Condition, Instruction
 from alqontrol.observable import SparsePauliOp
 from alqontrol.qasm import convert_qasm2, format_qasm
 from alqontrol.simulation import (
@@ -47,8 +48,10 @@ from alqontrol.transpiler import FittedCircuit, Target, transpile
 
 __all__ = [
     "AlqontrolError",
+    "Condition",
     "ErrorKind",
     "FittedCircuit",
+    "Instruction",
     "LocalNoise",
     "NoiseModel",
     "QuantumCircuit",

@@ -74,6 +74,26 @@ struct CircuitTests {
         #expect(circuit.toQASM().hasSuffix("barrier;\nbarrier q[0], q[1];\ndelay[1ns];\ndelay[2us] q[1];\n"))
     }
 
+    @Test("A circuit lists what it does")
+    func listsInstructions() throws {
+        let circuit = try QuantumCircuit(
+            qasm: #"include "stdgates.inc"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];"#
+                + " c = measure q; d = measure q[0];"
+                + " if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }")
+
+        let instructions = try circuit.instructions()
+
+        #expect(instructions.map(\.name) == ["crx_o0", "measure", "measure", "measure", "if_else"])
+        let (crx, measurement, branch) = (instructions[0], instructions[2], instructions[4])
+        #expect(crx.params == [0.5] && crx.qubits == [1, 0] && crx.condition == nil)
+        #expect(measurement.qubits == [1] && measurement.clbits == [1])
+        #expect(branch.condition?.clbits == [0, 1] && branch.condition?.values == [2])
+        #expect(branch.ifBlock.map(\.name) == ["x", "if_else"] && branch.elseBlock.map(\.name) == ["h"])
+        let inner = branch.ifBlock[1]
+        #expect(inner.condition?.clbits == [2] && inner.condition?.values == [1])
+        #expect(inner.ifBlock.map(\.params) == [[2]])
+    }
+
     @Test("A name in an angle is a new parameter of the circuit")
     func addsParameters() throws {
         var circuit = try QuantumCircuit(1)

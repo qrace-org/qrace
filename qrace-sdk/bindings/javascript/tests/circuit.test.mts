@@ -89,6 +89,28 @@ test('lists that cannot be changed are taken', () => {
   assert.equal(circuit.size(), 4);
 });
 
+test('a circuit lists what it does', () => {
+  const circuit = QuantumCircuit.fromQasm(
+    'include "stdgates.inc"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];' +
+      ' c = measure q; d = measure q[0];' +
+      ' if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }',
+  );
+
+  const instructions = circuit.instructions();
+
+  const names = instructions.map((instruction) => instruction.name);
+  assert.deepEqual(names, ['crx_o0', 'measure', 'measure', 'measure', 'if_else']);
+  const [crx, , measurement, , branch] = instructions;
+  assert.deepEqual([crx?.params, crx?.qubits, crx?.clbits], [[0.5], [1, 0], []]);
+  assert.equal(crx?.condition, null);
+  assert.deepEqual([measurement?.qubits, measurement?.clbits], [[1], [1]]);
+  assert.deepEqual(branch?.condition, { clbits: [0, 1], values: [2] });
+  assert.equal(branch?.elseBlock[0]?.name, 'h');
+  const inner = branch?.ifBlock[1];
+  assert.deepEqual(inner?.condition, { clbits: [2], values: [1] });
+  assert.deepEqual(inner?.ifBlock[0]?.params, [2]);
+});
+
 test('a name in an angle is a new parameter of the circuit', () => {
   const circuit = new QuantumCircuit(1);
 

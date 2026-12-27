@@ -85,6 +85,7 @@ The program finds the library in the unpacked folder when it runs. The program a
 | `compose(other, qubits, clbits)`, `inverse()`, `control(num_ctrl_qubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.compose(other, {2, 0})`. One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `to_qasm()` | |
 | `count_ops()` | A `std::map` of names and numbers |
+| `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
 | `draw()`, `draw({100})` | The circuit as [text](drawing.md), in lines of 100 characters. -1 is one line, however long |
 | `draw_svg(options)` | The circuit as SVG. `SvgOptions` has a `fold`, a `scale` and a `theme`, `Theme::light` or `Theme::dark` |
 | `draw_latex(options)` | The circuit as [LaTeX](drawing.md#as-latex), for a paper. `LatexOptions` has a `fold` |

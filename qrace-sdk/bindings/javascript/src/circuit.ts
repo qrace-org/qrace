@@ -34,6 +34,7 @@ import {
   type LatexOptions,
   type SvgOptions,
 } from './drawing.js';
+import { type Instruction, readInstructions } from './instructions.js';
 import { native } from './native.js';
 
 /** An angle in radians, or the text of an expression with parameters in it: `2 * theta`. */
@@ -409,6 +410,12 @@ export class QuantumCircuit {
   countOps(): Map<string, number> {
     using counts = native.quantumCircuitCountOps(this.handle);
     return readCounts(counts);
+  }
+
+  /** What the circuit does: its loops are run, and its definitions opened down to the gates. */
+  instructions(): Instruction[] {
+    using instructions = native.quantumCircuitGetInstructions(this.handle);
+    return readInstructions(instructions);
   }
 
   /** The circuit as the text of an OpenQASM 3 program. */

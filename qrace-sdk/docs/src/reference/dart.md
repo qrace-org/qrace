@@ -67,6 +67,7 @@ The program above is `bindings/dart/example/bell.dart`.
 | `compose(other, qubits: [2, 0], clbits: [])`, `inverse()`, `control(numCtrlQubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits). One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `toQasm()` | |
 | `countOps()` | A map of names and numbers |
+| `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `ifBlock` and an `elseBlock` |
 | `draw(fold: 100)`, `drawSvg(fold: 25, scale: 2, theme: Theme.dark)`, `drawLatex(fold: 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A `fold` of -1 is none. `print(circuit)` draws it as text |
 
 What adds to a circuit gives nothing back: a cascade, `..`, adds one thing after another.

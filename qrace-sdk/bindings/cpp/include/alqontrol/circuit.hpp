@@ -24,6 +24,7 @@
 #include <alqontrol/drawing.hpp>
 #include <alqontrol/error.hpp>
 #include <alqontrol/generated/alqontrol/api.hpp>
+#include <alqontrol/instruction.hpp>
 #include <alqontrol/whole_number.hpp>
 
 namespace alqontrol {
@@ -442,6 +443,11 @@ public:
             operations.emplace(entry.key.value(), static_cast<int>(entry.count));
         }
         return operations;
+    }
+
+    /// Lists what the circuit does: its loops are run, and its definitions opened down to the gates.
+    std::vector<Instruction> instructions() const {
+        return detail::read_instructions(generated::quantum_circuit_get_instructions(handle_));
     }
 
     /// Writes the circuit as the text of an OpenQASM 3 program.

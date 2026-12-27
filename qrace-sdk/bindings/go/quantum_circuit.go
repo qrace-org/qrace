@@ -237,6 +237,18 @@ func (c *QuantumCircuit) CountOps() (map[string]int, error) {
 	return readCounts(layer.QuantumCircuitCountOps(c.handle))
 }
 
+// Instructions lists what the circuit does: its loops are run, and its definitions opened down to the gates.
+func (c *QuantumCircuit) Instructions() ([]Instruction, error) {
+	if c.err != nil {
+		return nil, c.err
+	}
+	handle, err := layer.QuantumCircuitGetInstructions(c.handle)
+	if err != nil {
+		return nil, err
+	}
+	return readInstructions(handle), nil
+}
+
 // ToQASM writes the circuit as the text of an OpenQASM 3 program.
 func (c *QuantumCircuit) ToQASM() (string, error) {
 	if c.err != nil {

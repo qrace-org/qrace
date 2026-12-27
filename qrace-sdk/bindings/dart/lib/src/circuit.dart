@@ -13,6 +13,7 @@
 import 'counts.dart';
 import 'errors.dart';
 import 'generated/alqontrol/api.dart' as layer;
+import 'instructions.dart';
 
 /// Some qubits, or some bits, under one name: a program calls them that.
 final class Register {
@@ -236,6 +237,9 @@ final class QuantumCircuit {
 
   /// Counts each operation of the circuit, by name.
   Map<String, int> countOps() => readCounts(layer.quantumCircuitCountOps(_handle));
+
+  /// Lists what the circuit does: its loops are run, and its definitions opened down to the gates.
+  List<Instruction> instructions() => readInstructions(layer.quantumCircuitGetInstructions(_handle));
 
   /// Writes the circuit as the text of an OpenQASM 3 program.
   String toQasm() => layer.quantumCircuitToQasm(_handle)!;

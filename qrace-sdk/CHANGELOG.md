@@ -9,9 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Every language: `instructions` lists what a circuit does, each gate, measurement and wait, and the blocks of an `if`.
+  A program could only read the text of a circuit.
 - `alqontrol`: an OpenQASM 2 program in a file includes files of its own. It was refused.
 - `alqontrol-ffi`: the instructions a circuit comes to, `alq_quantum_circuit_get_instructions`, each with its name,
-  angles, qubits and bits. A program in another language than Rust could only read the text of a circuit.
+  angles, qubits and bits. Only the Rust API gave them.
 - `Instruction` has `name`, `params`, `qubits` and `clbits`. Each kind of instruction had to be told apart for them.
 - `alqontrol`: `append_expressions` adds a gate with parameters in its angles, `2 * theta`. A circuit had parameters
   only if it was read from a program.

@@ -24,6 +24,7 @@ from alqontrol._choices import Theme, find_choice
 from alqontrol._held import Held
 from alqontrol._layer import api
 from alqontrol.errors import AlqontrolError, ErrorKind
+from alqontrol.instructions import Instruction, read_instructions
 
 # One qubit or bit, by its number, or several.
 Numbers = int | Iterable[int]
@@ -312,6 +313,10 @@ class QuantumCircuit(Held[api.QuantumCircuit]):
     def count_ops(self) -> dict[str, int]:
         """Counts each operation of the circuit, by name."""
         return read_counts(api.quantum_circuit_count_ops(self._handle))
+
+    def instructions(self) -> list[Instruction]:
+        """Lists what the circuit does: its loops are run, and its definitions opened down to the gates."""
+        return read_instructions(api.quantum_circuit_get_instructions(self._handle))
 
     def to_qasm(self) -> str:
         """Writes the circuit as the text of an OpenQASM 3 program."""

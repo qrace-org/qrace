@@ -68,6 +68,39 @@ test("No qubits are every qubit to a barrier and to a delay", {
   stopifnot(endsWith(circuit$to_qasm(), expected))
 })
 
+test("A circuit lists what it does", {
+  circuit <- quantum_circuit_from_qasm(paste(
+    'include "stdgates.inc"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];',
+    "c = measure q; d = measure q[0];",
+    "if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }"
+  ))
+
+  instructions <- circuit$instructions()
+
+  names <- vapply(instructions, function(instruction) instruction$name, "")
+  stopifnot(identical(names, c("crx_o0", "measure", "measure", "measure", "if_else")))
+  crx <- instructions[[1]]
+  stopifnot(crx$params == 0.5, crx$qubits == c(1, 0), length(crx$clbits) == 0, is.null(crx$condition))
+  stopifnot(instructions[[3]]$qubits == 1, instructions[[3]]$clbits == 1)
+  branch <- instructions[[5]]
+  stopifnot(branch$condition$clbits == c(0, 1), branch$condition$values == 2)
+  stopifnot(branch$if_block[[1]]$name == "x", branch$else_block[[1]]$name == "h")
+  inner <- branch$if_block[[2]]
+  stopifnot(inner$condition$clbits == 2, inner$condition$values == 1, inner$if_block[[1]]$params == 2)
+})
+
+test("A circuit with a parameter lists nothing, and says so once", {
+  circuit <- quantum_circuit_from_qasm("input float a; qubit q; U(a, 0, 0) q;")
+
+  warned <- FALSE
+  refusal <- withCallingHandlers(
+    tryCatch(circuit$instructions(), alqontrol_error = identity),
+    warning = function(warning) warned <<- TRUE
+  )
+
+  stopifnot(inherits(refusal, "alqontrol_error"), !warned)
+})
+
 test("A name in an angle is a new parameter of the circuit", {
   circuit <- quantum_circuit(1)$rx("2 * theta", 0)$u("theta", 0.5, "phi", 0)
 

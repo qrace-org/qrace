@@ -56,6 +56,10 @@ A circuit. What it has, and what its methods do:
   \item{\code{compose(other, qubits, clbits)}, \code{inverse()}, \code{control(num_ctrl_qubits)},
     \code{power(exponent)}, \code{copy()}}{A new circuit, made of this one.}
   \item{\code{depth()}, \code{size()}, \code{count_ops()}}{How long it is, and how many operations it has.}
+  \item{\code{instructions()}}{What it does, with its loops run and its definitions opened: a list for each thing, with
+    its \code{name}, \code{params}, \code{qubits} and \code{clbits}. An \code{"if_else"} also has a \code{condition}, the
+    \code{clbits} it reads and the \code{values} of them that it holds for, an \code{if_block} and an
+    \code{else_block}.}
   \item{\code{to_qasm()}}{Its OpenQASM 3 program.}
   \item{\code{draw(output, fold, scale, theme)}}{A drawing: \code{"text"}, \code{"svg"} or \code{"latex"}.}
 }

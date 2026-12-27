@@ -82,6 +82,7 @@ func TestOnceAMethodHasFailedTheCircuitIsNotUsed(t *testing.T) {
 		"Depth":               getError(failed.Depth()),
 		"Size":                getError(failed.Size()),
 		"CountOps":            getError(failed.CountOps()),
+		"Instructions":        getError(failed.Instructions()),
 		"ToQASM":              getError(failed.ToQASM()),
 		"Draw":                getError(failed.Draw(nil)),
 		"DrawSVG":             getError(failed.DrawSVG(nil)),
@@ -98,6 +99,29 @@ func TestOnceAMethodHasFailedTheCircuitIsNotUsed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) { RequireEqual(t, err, failed.Err()) })
 	}
+}
+
+func TestACircuitListsWhatItDoes(t *testing.T) {
+	circuit := Must(alqontrol.QuantumCircuitFromQASM(`include "stdgates.inc"; qubit[2] q; bit[2] c; bit d; negctrl @ rx(0.5) q[1], q[0];` +
+		` c = measure q; d = measure q[0];` +
+		` if (c == 2) { x q[1]; if (d) { delay[2s] q[0]; } } else { h q[0]; }`))
+
+	instructions := Must(circuit.Instructions())
+
+	RequireEqual(t, len(instructions), 5)
+	crx, measurement, branch := instructions[0], instructions[2], instructions[4]
+	RequireEqual(t, crx.Name, "crx_o0")
+	RequireEqual(t, crx.Params, []float64{0.5})
+	RequireEqual(t, crx.Qubits, []int{1, 0})
+	RequireEqual(t, crx.Condition == nil, true)
+	RequireEqual(t, measurement.Name, "measure")
+	RequireEqual(t, measurement.Clbits, []int{1})
+	RequireEqual(t, *branch.Condition, alqontrol.Condition{Clbits: []int{0, 1}, Values: []uint64{2}})
+	RequireEqual(t, branch.IfBlock[0].Name, "x")
+	RequireEqual(t, branch.ElseBlock[0].Name, "h")
+	inner := branch.IfBlock[1]
+	RequireEqual(t, *inner.Condition, alqontrol.Condition{Clbits: []int{2}, Values: []uint64{1}})
+	RequireEqual(t, inner.IfBlock[0].Params, []float64{2})
 }
 
 func TestANameInAnAngleIsANewParameterOfTheCircuit(t *testing.T) {

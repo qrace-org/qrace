@@ -250,6 +250,9 @@ module Alqontrol
     # Counts each operation of the circuit, by name.
     def count_ops = Counts.read(AlqontrolLayer.quantum_circuit_count_ops(handle))
 
+    # Lists what the circuit does: its loops are run, and its definitions opened down to the gates.
+    def instructions = Instruction.read_all(AlqontrolLayer.quantum_circuit_get_instructions(handle))
+
     # Writes the circuit as the text of an OpenQASM 3 program.
     def to_qasm = AlqontrolLayer.quantum_circuit_to_qasm(handle)
 
