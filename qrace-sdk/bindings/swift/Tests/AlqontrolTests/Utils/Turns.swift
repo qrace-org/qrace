@@ -27,6 +27,12 @@ extension Turns {
             await Task.yield()
         }
     }
+
+    /// Gives a turn to `task`, which has waited longest, and cancels it before it can go on: that takes this actor.
+    func giveBack(cancelling task: Task<Void, any Error>) {
+        giveBack()
+        task.cancel()
+    }
 }
 
 extension Task where Failure == any Error {

@@ -54,7 +54,7 @@ struct TurnsTests {
 
         tasks[1].cancel()
         try await turns.waitUntilWaiting(2)
-        await #expect(throws: CancellationError.self) { try await tasks[1].value }
+        await #expect(throws: CancellationError.self) { try await tasks[1].valueInTime }
         await turns.giveBack()
         try await tasks[0].valueInTime
         await turns.giveBack()

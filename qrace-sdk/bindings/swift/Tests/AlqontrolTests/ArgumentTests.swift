@@ -13,6 +13,7 @@
 import Alqontrol
 import Testing
 
+@Suite(.longCallLimit)
 struct ArgumentTests {
     @Test("A number below 0 is refused by name, and changes nothing")
     func refusesNegativeNumbers() async throws {

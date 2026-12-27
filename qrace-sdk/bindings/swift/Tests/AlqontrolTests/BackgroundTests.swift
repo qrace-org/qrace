@@ -62,7 +62,22 @@ struct BackgroundTests {
         task.cancel()
 
         try await turns.waitUntilWaiting(0)
-        await #expect(throws: CancellationError.self) { try await task.value }
+        await #expect(throws: CancellationError.self) { try await task.valueInTime }
         #expect(started.highest == 0)
+    }
+
+    @Test("A task that is cancelled as it is given its turn starts nothing, and gives the turn back")
+    func startsNothingIfCancelledAtItsTurn() async throws {
+        let turns = Turns(count: 1)
+        let started = Counter()
+        try await turns.take()
+
+        let task = Task { try await Background.run(taking: turns) { started.add(1) } }
+        try await turns.waitUntilWaiting(1)
+        await turns.giveBack(cancelling: task)
+
+        await #expect(throws: CancellationError.self) { try await task.valueInTime }
+        #expect(started.highest == 0)
+        #expect(await turns.freeCount == 1)
     }
 }

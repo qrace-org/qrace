@@ -14,6 +14,7 @@ import Alqontrol
 import Foundation
 import Testing
 
+@Suite(.longCallLimit)
 struct CircuitTests {
     @Test("A circuit has as many qubits and bits as it is given, and none if it is given no number")
     func hasQubitsAndBits() throws {
