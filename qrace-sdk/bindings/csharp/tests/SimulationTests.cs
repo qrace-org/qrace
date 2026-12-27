@@ -83,14 +83,9 @@ public class SimulationTests
     public async Task Another_thread_can_use_a_circuit_while_it_is_simulated()
     {
         using var circuit = Circuits.NewBellPair();
-        var simulation = Task.Run(() => Simulator.Simulate(circuit, LongRun), TestContext.Current.CancellationToken);
-        // By then the simulation has most likely begun, and it is far from its end.
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
-        Assert.Equal(4, circuit.Size());
-
-        Assert.False(simulation.IsCompleted, "the circuit could be used only once it was simulated");
-        Assert.Equal(LongRun.Shots, (await simulation).Shots);
+        await Threads.AssertUsableDuring(
+            () => Simulator.Simulate(circuit, LongRun), () => Assert.Equal(4, circuit.Size()));
     }
 
     [Fact]

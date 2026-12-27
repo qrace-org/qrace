@@ -35,7 +35,6 @@ import alqontrol.tests.utils.Threads;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -106,15 +105,8 @@ class SimulationTests {
     @Test
     void another_thread_can_use_a_circuit_while_it_is_simulated() throws InterruptedException {
         try (QuantumCircuit circuit = Circuits.newBellPair()) {
-            CompletableFuture<SimulationResult> simulation =
-                CompletableFuture.supplyAsync(() -> Simulator.simulate(circuit, LONG_RUN));
-            // By then the simulation has most likely begun, and it is far from its end.
-            Thread.sleep(50);
-
-            assertEquals(4, circuit.size());
-
-            assertFalse(simulation.isDone(), "the circuit could be used only once it was simulated");
-            assertEquals(5_000_000, simulation.join().shots());
+            Threads.assertUsableDuring(
+                () -> Simulator.simulate(circuit, LONG_RUN), () -> assertEquals(4, circuit.size()));
         }
     }
 
