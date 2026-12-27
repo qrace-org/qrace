@@ -127,7 +127,8 @@ Counts are a `[String: Int]`, which has no order: `sorted(by: <)` puts them in t
 
 `simulate`, `getStatevector`, `getExpectationValue`, `getGradient` and `transpile` may take long. They are `async`, and
 work on threads of their own, so that no other task waits for one. As many run at once as the machine has cores, and the
-rest wait for their turn, so a program may ask for hundreds:
+rest wait for their turn, so a program may ask for hundreds. In a container that may use fewer cores, it is still the
+number the machine has:
 
 ```swift
 import Alqontrol
