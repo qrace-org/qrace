@@ -64,11 +64,39 @@ let parity = SparsePauliOp::from_list(&[(&"X".repeat(500), 1.0)])?;
 assert_eq!(get_expectation_value(&circuit, &parity)?, 1.0);
 ```
 
-- **It is exact**, as from a state: no shots, and no noise.
+- **It is exact**, as from a state: no shots, and no noise, which [an estimate](#on-noisy-qubits) has.
 - **The circuit measures nothing**, not even at its end, and resets no qubit it has used: it would leave no one state.
-  Such a circuit is refused; the mean of its shots is that [from counts](#from-counts).
+  Such a circuit is refused; the mean of its shots is [an estimate](#on-noisy-qubits), or that
+  [from counts](#from-counts).
 - **The operator is on every qubit of the circuit**, those it does not use among them.
 - **It is fast**: the parities of all 499 neighbours in this circuit take 10 milliseconds, its gates among them.
+
+## On noisy qubits
+
+`estimate_expectation_value` gives the mean of an operator, with any letters, over the shots of a simulation with
+[noise](./simulator.md#noise), and of a circuit that measures as it goes.
+
+```rust
+use alqontrol::{
+    NoiseModel, QuantumCircuit, SimulationOptions, SparsePauliOp, estimate_expectation_value,
+};
+
+let mut circuit = QuantumCircuit::new(1, 0);
+circuit.h(0)?;
+
+let noise = NoiseModel { phase_flip: 0.1, ..NoiseModel::default() };
+let options = SimulationOptions { shots: 10_000, noise, ..SimulationOptions::default() };
+let x = SparsePauliOp::from_list(&[("X", 1.0)])?;
+let value = estimate_expectation_value(&circuit, &x, &options)?;
+assert!((value - 0.8).abs() < 0.05); // 1 without the noise
+```
+
+- **It is an estimate**: the mean, over the shots, of what each one's state is expected to measure. Four times the
+  shots halve what it is off by. A circuit that measures nothing, without noise, has it exactly.
+- **No gate turns a qubit for its X or Y**, so there is no error of such a gate in it. A wrong reading is in it, for
+  each letter that is not `I`.
+- **The circuit may measure, reset and have an `if` or a `while`**: the operator is then on the state after them. Leave
+  out a measurement at the end, after which nothing is left of an X or a Y.
 
 ## From counts
 
@@ -85,7 +113,8 @@ let value = get_expectation_value_of_counts(&result.counts, &parity)?;
 ```
 
 - **The operator is of `I` and `Z` only.** A count says what each qubit was, and nothing of its phase. For an
-  X, put an `h` on the qubit before it is measured, and ask for a Z; for a Y, an `sdg` and then an `h`.
+  X, put an `h` on the qubit before it is measured, and ask for a Z; for a Y, an `sdg` and then an `h`. A simulation
+  needs neither: see [an estimate](#on-noisy-qubits).
 - **A bit stands for the qubit of its place**: the last character of a key is the last letter of a string. So
   measure qubit `i` into bit `i`, as `measure_all` does.
 - **A key has as many bits as the operator has qubits**, the spaces between registers aside.

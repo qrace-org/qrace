@@ -138,6 +138,20 @@ pub fn get_expectation_value(circuit: &QuantumCircuit, operator: &SparsePauliOp)
         .map_err(|error| circuit.place_error(error))
 }
 
+/// What an operator is expected to measure of the state that a circuit leaves on the noisy qubits of
+/// the options: the mean of what each of their shots leaves.
+///
+/// It is as close as the shots are many: four times the shots halve what it is off by. The circuit
+/// may measure and reset as it goes, and what it leaves is then the state after that.
+pub fn estimate_expectation_value(
+    circuit: &QuantumCircuit,
+    operator: &SparsePauliOp,
+    options: &SimulationOptions,
+) -> Result<f64> {
+    alqontrol_simulator::estimate_expectation_value(circuit.get_program(), operator, options)
+        .map_err(|error| circuit.place_error(error))
+}
+
 /// How fast the value of `operator` that a circuit is expected to measure grows with each of its
 /// parameters, where they have `values`: a number a parameter, in the order of
 /// `circuit.parameters()`.

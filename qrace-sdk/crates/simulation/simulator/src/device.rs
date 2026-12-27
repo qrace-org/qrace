@@ -13,8 +13,10 @@
 //! The simulator as the device a program is run on.
 
 use alqontrol_evaluator::{Device, Gate};
+use alqontrol_observables::SparsePauliOp;
+use rfqontrol_error::Result;
 
-use crate::noise::{NoiseModel, disturb, is_quiet, read_qubit, relax};
+use crate::noise::{NoiseModel, disturb, is_quiet, misread_operator, read_qubit, relax};
 use crate::qubits::Qubits;
 use crate::random::Random;
 
@@ -37,6 +39,13 @@ impl SimulatedDevice {
     /// Puts every qubit back to 0, for the next shot.
     pub(crate) fn clear(&mut self) {
         self.qubits.clear();
+    }
+
+    /// The mean of an operator in the state of the qubits, read as wrongly as the noise says.
+    /// Only its mean over many shots is what the noise makes of it.
+    pub(crate) fn read_operator(&mut self, operator: &SparsePauliOp) -> Result<f64> {
+        let misread = misread_operator(&self.noise, operator, &mut self.random)?;
+        self.qubits.get_mean(&misread)
     }
 }
 

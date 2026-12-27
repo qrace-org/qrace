@@ -22,7 +22,6 @@ prototypes grow into is in [the design](./design.md).
   has it: `int x;` is now accepted beside the gate `x`.
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.
-- What a noisy circuit is expected to measure of an X or a Y, by turning its qubits before they are measured.
 - Noise that differs from qubit to qubit and from gate to gate, and an error on both qubits of a gate at once.
 - The rest of Qiskit's methods of a `Statevector`: a state from a label, `evolve`, `sample_counts` and
   `measure`.

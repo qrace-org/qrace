@@ -158,7 +158,7 @@ pub(crate) fn play_clifford_gates(evaluation: &Evaluation) -> StabilizerState {
 }
 
 /// Runs one shot on a device with every qubit at 0, and gives what its bits were measured as.
-fn run_shot(device: &mut SimulatedDevice, evaluation: &Evaluation) -> Vec<bool> {
+pub(crate) fn run_shot(device: &mut SimulatedDevice, evaluation: &Evaluation) -> Vec<bool> {
     let mut bits = vec![false; get_size(&evaluation.cregs)];
     run_instructions(device, &evaluation.instructions, &mut bits);
     bits

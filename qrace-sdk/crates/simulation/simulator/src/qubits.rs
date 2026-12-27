@@ -13,8 +13,11 @@
 //! The qubits of a simulation, in either of the two ways that their state is kept.
 
 use alqontrol_evaluator::{Gate, Matrix};
+use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_amplitudes};
+use rfqontrol_error::Result;
 use rfqontrol_gates::one_qubit::X;
 
+use crate::expectation::get_value_of_stabilizers;
 use crate::random::Random;
 use crate::stabilizers::StabilizerState;
 use crate::state::State;
@@ -69,6 +72,16 @@ impl Qubits {
     pub(crate) fn reset(&mut self, qubit: usize, random: &mut Random) {
         if self.measure(qubit, random) {
             self.apply_matrix(&X, qubit);
+        }
+    }
+
+    /// The mean of an operator in the state, exactly.
+    pub(crate) fn get_mean(&self, operator: &SparsePauliOp) -> Result<f64> {
+        match self {
+            Self::Amplitudes(state) => {
+                get_expectation_value_of_amplitudes(state.amplitudes(), operator)
+            }
+            Self::Stabilizers(state) => Ok(get_value_of_stabilizers(state, operator)),
         }
     }
 

@@ -15,6 +15,7 @@
 //! A shot is one way things went: each error either happens in it or does not, by chance, and
 //! many shots count as a noisy device would.
 
+use alqontrol_observables::SparsePauliOp;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_gates::one_qubit::{X, Z};
 
@@ -130,6 +131,59 @@ pub(crate) fn read_qubit(noise: &NoiseModel, is_one: bool, random: &mut Random) 
         noise.readout_0_as_1
     };
     is_one != should_happen(misread_chance, random)
+}
+
+/// An operator as the qubits of one shot are read for it: each letter of its strings may be read
+/// wrongly.
+pub(crate) fn misread_operator(
+    noise: &NoiseModel,
+    operator: &SparsePauliOp,
+    random: &mut Random,
+) -> Result<SparsePauliOp> {
+    if noise.readout_0_as_1 == 0.0 && noise.readout_1_as_0 == 0.0 {
+        return Ok(operator.clone());
+    }
+    let mut misread = Vec::new();
+    for (label, coefficient) in operator.to_list() {
+        misread.push(misread_string(noise, &label, coefficient, random));
+    }
+    // The operator is made from borrowed strings, which `misread` owns.
+    let list: Vec<(&str, f64)> = misread
+        .iter()
+        .map(|(label, c)| (label.as_str(), *c))
+        .collect();
+    SparsePauliOp::from_list(&list)
+}
+
+/// A Pauli string and its number, as one shot reads them. A letter measures 1 for a qubit read as
+/// 0, and -1 for one read as 1.
+fn misread_string(
+    noise: &NoiseModel,
+    label: &str,
+    mut coefficient: f64,
+    random: &mut Random,
+) -> (String, f64) {
+    // Either value is misread with the smaller chance. With the rest of the larger one, the
+    // qubit is read as the same value whatever it is, which is an I.
+    let either_chance = noise.readout_0_as_1.min(noise.readout_1_as_0);
+    let larger_chance = noise.readout_0_as_1.max(noise.readout_1_as_0);
+    let is_mostly_read_as_1 = noise.readout_0_as_1 > noise.readout_1_as_0;
+    let mut misread = String::with_capacity(label.len());
+    for letter in label.chars() {
+        let point = random.get_fraction();
+        if letter == 'I' || point >= larger_chance {
+            misread.push(letter);
+        } else if point < either_chance {
+            misread.push(letter);
+            coefficient = -coefficient;
+        } else {
+            misread.push('I');
+            if is_mostly_read_as_1 {
+                coefficient = -coefficient;
+            }
+        }
+    }
+    (misread, coefficient)
 }
 
 fn check_relaxation(relaxation: &Relaxation) -> Result<()> {

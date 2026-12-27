@@ -127,7 +127,10 @@ pub fn get_statevector(program: &Program) -> Result<Statevector> {
 /// What a program comes to, with an `if` on what it measures among it. None if it is run anew for
 /// every shot: where what it does next depends on what it measured in any other way, as in a
 /// `while`, and where that is faster.
-fn get_circuit(program: &Program, options: &SimulationOptions) -> Result<Option<Evaluation>> {
+pub(crate) fn get_circuit(
+    program: &Program,
+    options: &SimulationOptions,
+) -> Result<Option<Evaluation>> {
     if let Some(evaluation) = evaluate_static(program)? {
         return Ok(Some(evaluation));
     }
@@ -167,25 +170,41 @@ fn count_circuit(
     check_has_clbits(&evaluation.cregs)?;
     let has_one_state =
         is_quiet(&options.noise) && shots::is_measured_only_at_end(&evaluation.instructions);
-    let num_qubits = get_size(&evaluation.qregs);
-    let is_kept_as_stabilizers = is_for_stabilizers(evaluation, options);
-    if !is_kept_as_stabilizers {
-        check_fits(&evaluation.qregs, options.max_qubits)?;
-    }
-    if has_one_state && is_kept_as_stabilizers {
+    if has_one_state && is_for_stabilizers(evaluation, options) {
         let counts = shots::sample_final_stabilizers(evaluation, options.shots, &mut random);
         return Ok(counts);
     }
     if has_one_state {
+        check_fits(&evaluation.qregs, options.max_qubits)?;
         return shots::sample_final_state(evaluation, options.shots, &mut random);
     }
-    let qubits = if is_kept_as_stabilizers {
-        Qubits::Stabilizers(StabilizerState::new(num_qubits))
-    } else {
-        Qubits::Amplitudes(State::new(num_qubits)?)
-    };
-    let mut device = SimulatedDevice::new(qubits, random, options.noise);
+    let mut device = get_device(evaluation, options, random)?;
     shots::run_every_shot(evaluation, options.shots, &mut device)
+}
+
+/// The device that plays the shots of a circuit, on as many qubits as it has.
+pub(crate) fn get_device(
+    evaluation: &Evaluation,
+    options: &SimulationOptions,
+    random: Random,
+) -> Result<SimulatedDevice> {
+    if !is_for_stabilizers(evaluation, options) {
+        return get_device_of_amplitudes(&evaluation.qregs, options, random);
+    }
+    let state = StabilizerState::new(get_size(&evaluation.qregs));
+    let qubits = Qubits::Stabilizers(state);
+    Ok(SimulatedDevice::new(qubits, random, options.noise))
+}
+
+/// A device that plays any gate, with an amplitude for each value of its qubits.
+pub(crate) fn get_device_of_amplitudes(
+    qregs: &[Register],
+    options: &SimulationOptions,
+    random: Random,
+) -> Result<SimulatedDevice> {
+    check_fits(qregs, options.max_qubits)?;
+    let qubits = Qubits::Amplitudes(State::new(get_size(qregs))?);
+    Ok(SimulatedDevice::new(qubits, random, options.noise))
 }
 
 /// Whether a circuit has too many qubits for amplitudes, and only what stabilizers can do.
@@ -201,10 +220,7 @@ pub(crate) fn is_for_stabilizers(evaluation: &Evaluation, options: &SimulationOp
 fn count_program(program: &Program, options: &SimulationOptions, random: Random) -> Result<Counts> {
     let registers = get_registers(program)?;
     check_has_clbits(&registers.cregs)?;
-    check_fits(&registers.qregs, options.max_qubits)?;
-    let num_qubits = get_size(&registers.qregs);
-    let qubits = Qubits::Amplitudes(State::new(num_qubits)?);
-    let mut device = SimulatedDevice::new(qubits, random, options.noise);
+    let mut device = get_device_of_amplitudes(&registers.qregs, options, random)?;
     shots::run_program_every_shot(program, &registers, options.shots, &mut device)
 }
 
@@ -216,7 +232,7 @@ fn check_has_clbits(cregs: &[Register]) -> Result<()> {
     Err(Error::new(ErrorKind::InvalidInput, message))
 }
 
-fn check_has_shots(shots: u64) -> Result<()> {
+pub(crate) fn check_has_shots(shots: u64) -> Result<()> {
     if shots > 0 {
         return Ok(());
     }

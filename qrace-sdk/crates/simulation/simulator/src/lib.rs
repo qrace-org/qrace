@@ -49,7 +49,7 @@ mod statevector;
 mod turns;
 
 pub use counts::Counts;
-pub use expectation::get_expectation_value;
+pub use expectation::{estimate_expectation_value, get_expectation_value};
 pub use gradient::get_gradient;
 pub use measured::get_counts_of_shots;
 pub use noise::{NoiseModel, Relaxation};

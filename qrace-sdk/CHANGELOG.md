@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `estimate_expectation_value`: what an operator is expected to measure on noisy qubits, or after a circuit that measures
+  as it goes. It took a simulation for each basis before, with gates that turn the qubits.
 - `alqontrol-cli`: `alq fmt --write` writes programs back to their files, and `--check` names those that are not
   formatted. A program could only be printed.
 - Documentation: a [tutorial](./docs/src/tutorial.md) that needs no physics, with each program in the language a reader
