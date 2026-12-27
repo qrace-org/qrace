@@ -193,6 +193,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `bindings/swift`, `bindings/cpp`: a state of no qubits has the probability of its one value under the key `0`, as in
+  every other language. The key was empty.
 - `alqontrol`: `get_expectation_value_of_counts` takes counts whose sum is above the largest `u64`. The sum wrapped
   round, and the value was wrong.
 - `bindings/cpp`: a character is not taken for a number: `h('1')` does not compile. It was a gate on qubit 49.

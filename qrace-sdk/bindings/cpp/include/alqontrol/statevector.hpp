@@ -94,10 +94,10 @@ private:
     /// The most qubits a state may have to be given as a key for each value: about a million.
     static constexpr int max_listed_qubits = 20;
 
-    /// Writes a value of the qubits as a key of counts, qubit 0 last.
+    /// Writes a value of the qubits as a key of counts, qubit 0 last. That of no qubits is `0`.
     static std::string get_key(std::size_t index, int qubit_count) {
         std::string key;
-        for (int qubit = qubit_count - 1; qubit >= 0; qubit--) {
+        for (int qubit = std::max(qubit_count, 1) - 1; qubit >= 0; qubit--) {
             key += (index >> qubit & 1) == 1 ? '1' : '0';
         }
         return key;

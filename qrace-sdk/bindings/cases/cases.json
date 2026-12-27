@@ -212,6 +212,11 @@
     "has_state": true
   },
   {
+    "name": "a state of no qubits",
+    "circuit": {"qubits": 0, "clbits": 0},
+    "has_state": true
+  },
+  {
     "name": "counts that are not from a simulation",
     "counts": [["00", 60], ["01", 10], ["11", 30]],
     "observable": [["ZZ", 1.0], ["IZ", 0.5]]

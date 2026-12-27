@@ -1036,6 +1036,36 @@
       "message": "invalid input: line 3, column 5: unexpected character '¤'"
     }
   },
+  "a state of no qubits": {
+    "amplitudes": [
+      [
+        1.0,
+        0.0
+      ]
+    ],
+    "count_ops": [],
+    "cregs": [],
+    "depth": 0,
+    "drawings": [],
+    "latex": "\\documentclass[border=4pt, varwidth=\\maxdimen]{standalone}\n\\usepackage{tikz}\n\\usetikzlibrary{quantikz2}\n\\tikzset{\n  barrier/.style={draw=none, inner xsep=2pt, path picture={\n    \\draw[dashed] (path picture bounding box.north) -- (path picture bounding box.south);\n  }},\n  bit number/.style={pos=1, above right, font=\\scriptsize},\n}\n\\begin{document}\n\\end{document}\n",
+    "num_clbits": 0,
+    "num_qubits": 0,
+    "parameters": [],
+    "probabilities": [
+      1.0
+    ],
+    "probabilities_dict": [
+      [
+        "0",
+        1.0
+      ]
+    ],
+    "qasm": "OPENQASM 3.0;\ninclude \"stdgates.inc\";\n",
+    "qregs": [],
+    "size": 0,
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"60\" height=\"24\" viewBox=\"0 0 60 24\" font-family=\"ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace\">\n<rect width=\"60\" height=\"24\" fill=\"#ffffff\"/>\n</svg>\n",
+    "text": ""
+  },
   "a state that is prepared": {
     "amplitudes": [
       [

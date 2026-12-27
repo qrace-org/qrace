@@ -81,9 +81,8 @@ public struct Statevector: @unchecked Sendable {
         var likely: [String: Double] = [:]
         for (index, probability) in probabilities().enumerated() where probability > 0 {
             let digits = String(index, radix: 2)
-            // A state of no qubits has one value, whose key is empty.
-            let key = String(repeating: "0", count: max(0, numQubits - digits.count)) + digits
-            likely[numQubits == 0 ? "" : key] = probability
+            let zeros = String(repeating: "0", count: max(0, numQubits - digits.count))
+            likely[zeros + digits] = probability
         }
         return likely
     }

@@ -78,13 +78,6 @@ struct SimulationTests {
         #expect(error.message.contains("there is no amplitude 4: the state has 4"))
     }
 
-    @Test("A state of no qubits has one value, whose key is empty as that of its counts is")
-    func readsEmptyState() async throws {
-        let state = try await getStatevector(try QuantumCircuit())
-
-        #expect(try state.probabilitiesDict() == ["": 1])
-    }
-
     @Test("A state of many qubits gives numbers, and refuses a text for each value")
     func readsLargeState() async throws {
         var circuit = try QuantumCircuit(21)
