@@ -234,7 +234,8 @@ Every language keeps the same rules:
   where the one thread must not wait, it is refused. A call that takes several handles waits for them in the order
   they were made in, not the order it is given them in, so two calls never each hold what the other waits for. In C++
   a handle is not to be used by two threads at once, as nothing of its standard library is: the program sees to that.
-  In Swift the compiler sees to it, as a handle is not `Sendable`.
+  In Swift the compiler sees to it, as a handle is not `Sendable`; a wrapper may share those that the C ABI says
+  several threads may read.
 - **A failure** is the language's exception, with the message, the status as its kind, and the
   line, column and detail if the ABI has them. They are read on the thread that made the call,
   right after it, since the library keeps them by thread.
