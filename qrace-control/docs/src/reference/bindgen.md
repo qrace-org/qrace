@@ -22,7 +22,7 @@ cargo run -p rfqontrol-bindgen -- generate crates/interface/c/abi.json \
     --language csharp --output bindings/csharp/generated/rfqontrol
 ```
 
-The languages are `cpp`, `csharp`, `dart`, `java`, `javascript`, `r`, `ruby` and `swift`.
+The languages are `cpp`, `csharp`, `dart`, `java`, `javascript`, `python`, `r`, `ruby` and `swift`.
 
 ## What it reads
 
@@ -93,6 +93,7 @@ csharp = "Abc.AbcException"
 dart = "../../errors.dart#AbcException"
 java = "abc.AbcException"
 javascript = "../errors.js#AbcError"
+python = "..errors#AbcError"
 r = "abc_failure"
 ruby = "Abc::Error"
 swift = "AbcFailure"
@@ -106,15 +107,15 @@ swift = "AbcFailure"
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 | `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. `index` above is one number that may be left out, beside `num_bins`. |
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
-| `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait: so far Dart and Ruby. |
+| `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait: so far Dart, Python and Ruby. |
 | `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. See [the error of a wrapper](#the-error-of-a-wrapper). |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
 
 ### The error of a wrapper
 
-A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript, `Error` in C++, `Failure` in Swift
-and Ruby or a condition of the class `<name>_failure` in R, unless `errors` names a class of the wrapper: one
+A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript, `Error` in C++, `Failure` in Swift,
+Python and Ruby or a condition of the class `<name>_failure` in R, unless `errors` names a class of the wrapper: one
 that says what kind of failure it is in the wrapper's own words. The layer then has none of its own. The class
 is made of five values, in this order:
 
@@ -125,10 +126,12 @@ is made of five values, in this order:
 | Dart | `(<Status> kind, String message, int line, int column, String? detail)` |
 | Java | `(<Status> kind, String message, long line, long column, String detail)`, `public`, with a detail that may be null |
 | JavaScript | `(kind: number, message: string, line: number, column: number, detail: string \| null)` |
+| Python | `(status: Status, message: str, line: int, column: int, detail: str \| None)` |
 
 In C++, `errors` names the header, as `#include <…>` finds it, a `#` and the class. In Dart, it names the file, from
-where `api.dart` is, a `#` and the class, or a function that makes what is thrown. In JavaScript, it names the module,
-a `#` and the class. `index.js` loads the module with `require`, from where `index.js` is, and does not export the
+where `api.dart` is, a `#` and the class, or a function that makes what is thrown. In Python, it names the module, as
+`api.py` imports from it, a `#` and the class, or a function that makes what is raised. In JavaScript, it names the
+module, a `#` and the class. `index.js` loads the module with `require`, from where `index.js` is, and does not export the
 class. In Swift, it names a type of the wrapper's module that makes what is thrown, which may be any `Error`, with two
 static functions: `make(status: Status, message: String, line: UInt32, column: UInt32, detail: String?)`, and
 `makeInvalidArgument(_ message: String)` for a value the library is not given. In R, it names a function of the
@@ -245,7 +248,7 @@ Every language keeps the same rules:
   library is: the program sees to that. In Swift the compiler sees to it, as a handle is not `Sendable`; a wrapper may
   share those that the C ABI says several threads may read. R makes one call at a time. In Dart, where the one thread
   must not wait either, a call that may take long takes its turn on all its handles at once, and any other is refused
-  while one is not done. In Dart and in Ruby, the calls on a handle that the C ABI says several threads may read do
+  while one is not done. In Dart, Python and Ruby, the calls on a handle that the C ABI says several threads may read do
   not wait for each other.
 - **A failure** is the language's exception, with the message, the status as its kind, and the
   line, column and detail if the ABI has them. They are read on the thread that made the call,
@@ -264,7 +267,7 @@ Every language keeps the same rules:
   in Dart a `Future`, and runs in another isolate.
 
 Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in Java, `qasmParse` in
-JavaScript, Dart and Swift, `qasm_parse` in C++ and Ruby, and `rfq_qasm_parse` in R; `RFQ_INVALID_INPUT` is
+JavaScript, Dart and Swift, `qasm_parse` in C++, Python and Ruby, and `rfq_qasm_parse` in R; `RFQ_INVALID_INPUT` is
 `RfqStatus.InvalidInput` in C#, `Status::invalid_input` in C++, `Status.invalidInput` in Dart and Swift,
 `"invalid_input"` in R, `:invalid_input` in Ruby and `RfqStatus.INVALID_INPUT` in the others. The variants of an enum
 lose the words they all start with. A name that the language keeps for itself, or that the layer has for something of
@@ -470,6 +473,27 @@ begin
 rescue Rfqontrol::Error => e
   puts "#{e.line}:#{e.column}: #{e.message}"
 end
+```
+
+### Python
+
+For Python 3.10 or later, over `ctypes`, which comes with it: `api.py`, a function for each of the C ABI, and beside it
+the enums, structs and handles, which it offers too. It is a package that stands in the package of the wrapper, whose
+module `_library` must have a function `open_library(name: str)` that finds the shared library and gives its
+`ctypes.CDLL`. All of it has type hints, which `mypy --strict` accepts. A struct is a dataclass, an enum an `enum.Enum`,
+several results are a named tuple, and the `double`s of an array that a function gives are an `array.array`, which has
+no object for each. A handle is freed once nothing holds it, or by `close()` or the end of a `with`; one that a call
+still uses is freed after that call, and one alive at the end of Python is left to the system. A process that is forked
+frees only what it makes itself, and is not to use a handle that another thread was using at the fork. A call on a closed one is a `ValueError`, and a number that does not fit in C an
+`OverflowError`. Other threads run during a call, and an interrupt from the keyboard waits until it is done.
+rfqontrol's own package for Python is written by hand, so the layer is only written for other libraries.
+
+```python
+schedule = api.convert_to_schedule(program, None)
+try:
+    api.qasm_parse("qubit q;\n\n  ¤")
+except RfqontrolError as error:
+    print(f"{error.line}:{error.column}: {error}")
 ```
 
 ### What a layer does not do yet

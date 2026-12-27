@@ -27,6 +27,7 @@ mod javascript;
 mod layout;
 mod names;
 mod plan;
+mod python;
 mod r;
 mod ruby;
 mod swift;
@@ -42,18 +43,20 @@ pub enum Language {
     Dart,
     Java,
     JavaScript,
+    Python,
     R,
     Ruby,
     Swift,
 }
 
 /// Every language, with the name its folder under `bindings/` has.
-pub const LANGUAGES: [(Language, &str); 8] = [
+pub const LANGUAGES: [(Language, &str); 9] = [
     (Language::Cpp, "cpp"),
     (Language::CSharp, "csharp"),
     (Language::Dart, "dart"),
     (Language::Java, "java"),
     (Language::JavaScript, "javascript"),
+    (Language::Python, "python"),
     (Language::R, "r"),
     (Language::Ruby, "ruby"),
     (Language::Swift, "swift"),
@@ -74,6 +77,7 @@ pub fn generate(abi: &Abi, language: Language) -> Result<Vec<GeneratedFile>> {
         Language::Dart => dart::generate(abi),
         Language::Java => java::generate(abi),
         Language::JavaScript => javascript::generate(abi),
+        Language::Python => python::generate(abi),
         Language::R => r::generate(abi),
         Language::Ruby => ruby::generate(abi),
         Language::Swift => swift::generate(abi),

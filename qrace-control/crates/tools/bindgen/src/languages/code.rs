@@ -54,8 +54,13 @@ impl Code {
 
     /// Adds a line that closes a block, at the depth of the line that opened it.
     pub fn close(&mut self, line: &str) {
-        self.depth = self.depth.saturating_sub(1);
+        self.close_block();
         self.line(line);
+    }
+
+    /// Closes a block that no line closes, as one of Python.
+    pub fn close_block(&mut self) {
+        self.depth = self.depth.saturating_sub(1);
     }
 
     /// The text of every line added.

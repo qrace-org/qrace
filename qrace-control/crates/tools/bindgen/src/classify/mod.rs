@@ -159,6 +159,17 @@ fn check_errors_name_classes(errors: &ErrorClasses) -> Result<()> {
             "bindings.toml: `{class_name}` under [errors] is no name of a class"
         )));
     }
+    if let Some(class) = &errors.python {
+        match class.split_once('#') {
+            Some((module, name)) if is_python_module(module) && is_identifier(name) => {}
+            _ => {
+                return Err(Error::new(format!(
+                    "bindings.toml: `{class}` under [errors] is no module, `#` and class, as in \
+                     `..errors#AbcError`"
+                )));
+            }
+        }
+    }
     for class in [&errors.dart, &errors.javascript].into_iter().flatten() {
         match class.split_once('#') {
             Some((module, name)) if is_module_path(module) && is_identifier(name) => {}
@@ -180,6 +191,13 @@ fn is_identifier(name: &str) -> bool {
 
 fn is_module_path(path: &str) -> bool {
     !path.is_empty() && !path.contains(|c: char| c == '\'' || c == '\\' || c.is_control())
+}
+
+/// Whether Python could import from it: `abc.errors`, or `..errors` from where `api.py` is.
+fn is_python_module(module: &str) -> bool {
+    let name = module.trim_start_matches('.');
+    let is_folder = name.is_empty() && !module.is_empty();
+    is_folder || name.split('.').all(is_identifier)
 }
 
 fn check_names_function_or_struct(source: &Source, table: &str, name: &str) -> Result<()> {

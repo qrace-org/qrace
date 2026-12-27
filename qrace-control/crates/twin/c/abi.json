@@ -18,6 +18,7 @@
     "dart": "../../errors.dart#makeTwinLibraryError",
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#TwinLibraryError",
+    "python": null,
     "r": "twin_library_failure",
     "ruby": "Rfqontrol::Error",
     "swift": "TwinLibraryFailure"

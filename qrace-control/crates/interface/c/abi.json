@@ -18,6 +18,7 @@
     "dart": "../../errors.dart#makeLibraryError",
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
+    "python": null,
     "r": "library_failure",
     "ruby": "Rfqontrol::Error",
     "swift": "LibraryFailure"

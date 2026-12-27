@@ -755,6 +755,7 @@ fn the_settings_name_the_class_a_failure_is_thrown_as() {
         dart = "../../errors.dart#AbcException"
         java = "abc.AbcException"
         javascript = "../errors.js#AbcError"
+        python = "..errors#AbcError"
     "#;
 
     let abi = classify_text("", settings).unwrap();
@@ -768,6 +769,10 @@ fn the_settings_name_the_class_a_failure_is_thrown_as() {
     assert_eq!(
         abi.error_classes.javascript.as_deref(),
         Some("../errors.js#AbcError")
+    );
+    assert_eq!(
+        abi.error_classes.python.as_deref(),
+        Some("..errors#AbcError")
     );
 }
 
@@ -785,6 +790,10 @@ fn an_error_class_that_no_language_could_name_is_refused() {
             "",
             &format!("errors.javascript = \"{name}\""),
         ));
+        assert!(message.contains("is no module, `#` and class"), "{message}");
+    }
+    for name in ["AbcError", "#AbcError", "..errors#", "../errors#AbcError"] {
+        let message = get_message(classify_text("", &format!("errors.python = \"{name}\"")));
         assert!(message.contains("is no module, `#` and class"), "{message}");
     }
 }

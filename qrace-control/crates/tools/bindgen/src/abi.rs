@@ -73,6 +73,9 @@ pub struct ErrorClasses {
     pub java: Option<String>,
     /// The module that `index.js` loads, a `#`, and the class: `../errors.js#AbcError`.
     pub javascript: Option<String>,
+    /// The module that `api.py` imports, a `#`, and the class or the function that makes what is
+    /// raised: `..errors#AbcError`.
+    pub python: Option<String>,
     /// The function of R that makes the condition a call stops with: `library_failure`.
     pub r: Option<String>,
     /// The class with its module, such as `Abc::LibraryError`.

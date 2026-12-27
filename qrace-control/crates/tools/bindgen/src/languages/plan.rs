@@ -12,7 +12,8 @@
 
 //! What a wrapper's function takes and gives, worked out from the parameters C takes.
 
-use crate::abi::{Field, Function, Parameter, Pass, ValueType};
+use crate::abi::{Field, Function, Parameter, Pass, Struct, ValueType};
+use crate::error::{Error, Result};
 
 /// The parameters of a function, by what a wrapper does with each. It points to them where
 /// they are, in the function: `'a` is how long the function is there.
@@ -78,6 +79,26 @@ pub fn get_fields_counted_by<'a>(fields: &'a [Field], length: &str) -> Vec<&'a s
     arrays
 }
 
+/// The structs with each after those its fields are of, for a language that must have seen them.
+pub fn sort_by_use(structs: &[Struct]) -> Result<Vec<&Struct>> {
+    let mut sorted: Vec<&Struct> = Vec::new();
+    while sorted.len() < structs.len() {
+        let next = structs.iter().find(|item| {
+            let is_written = sorted.iter().any(|earlier| earlier.name == item.name);
+            !is_written && has_all_fields(item, &sorted)
+        });
+        match next {
+            Some(item) => sorted.push(item),
+            None => {
+                return Err(Error::new(
+                    "a struct is in itself, which is not written yet",
+                ));
+            }
+        }
+    }
+    Ok(sorted)
+}
+
 fn is_counted_by(pass: &Pass, length: &str) -> bool {
     match pass {
         Pass::Array { length: counted_by } => counted_by == length,
@@ -87,4 +108,12 @@ fn is_counted_by(pass: &Pass, length: &str) -> bool {
         } => counted_by == length,
         _ => false,
     }
+}
+
+/// Whether every struct that a field is of is among the ones known.
+fn has_all_fields(item: &Struct, known: &[&Struct]) -> bool {
+    item.fields.iter().all(|field| match &field.value {
+        ValueType::Struct(name) => known.iter().any(|earlier| earlier.name == *name),
+        _ => true,
+    })
 }

@@ -14,10 +14,10 @@
 
 use super::types::{get_local_name, get_member_type, get_type, get_type_name};
 use super::{finish_file, get_c_header, start_file, write_docs};
-use crate::abi::{Abi, Field, Pass, Struct, ValueType};
-use crate::error::{Error, Result};
+use crate::abi::{Abi, Field, Pass, Struct};
+use crate::error::Result;
 use crate::languages::code::Code;
-use crate::languages::plan::get_fields_counted_by;
+use crate::languages::plan::{get_fields_counted_by, sort_by_use};
 
 /// The file of the structs of the ABI.
 pub fn write_structs(abi: &Abi) -> Result<String> {
@@ -42,34 +42,6 @@ pub fn write_structs(abi: &Abi) -> Result<String> {
         write_conversion(&mut code, abi, item);
     }
     Ok(finish_file(abi, code))
-}
-
-/// The structs with each after those its fields are of, as C++ must have seen them.
-fn sort_by_use(structs: &[Struct]) -> Result<Vec<&Struct>> {
-    let mut sorted: Vec<&Struct> = Vec::new();
-    while sorted.len() < structs.len() {
-        let next = structs.iter().find(|item| {
-            let is_written = sorted.iter().any(|earlier| earlier.name == item.name);
-            !is_written && has_all_fields(item, &sorted)
-        });
-        match next {
-            Some(item) => sorted.push(item),
-            None => {
-                return Err(Error::new(
-                    "C++: a struct is in itself, which is not written yet",
-                ));
-            }
-        }
-    }
-    Ok(sorted)
-}
-
-/// Whether every struct that a field is of is among the ones known.
-fn has_all_fields(item: &Struct, known: &[&Struct]) -> bool {
-    item.fields.iter().all(|field| match &field.value {
-        ValueType::Struct(name) => known.iter().any(|earlier| earlier.name == *name),
-        _ => true,
-    })
 }
 
 /// Writes the struct, with a field for each but the lengths, which the arrays themselves carry.
