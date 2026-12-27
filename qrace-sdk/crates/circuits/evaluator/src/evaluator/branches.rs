@@ -77,6 +77,7 @@ pub(super) struct Side {
 impl Evaluator<'_> {
     pub(super) fn answer(&mut self, question: &Question) -> Result<Answer> {
         let count_before = self.instruction_count;
+        let changes_before = self.array_changes;
         let error = match self.ask(question) {
             Ok(number) => return Ok(Answer::Known(number)),
             Err(error) => error,
@@ -90,6 +91,11 @@ impl Evaluator<'_> {
         let measured = self.work_out_answer(question, clbit)?;
         if self.instruction_count != count_before {
             let message = "a condition on a bit does something to the circuit";
+            return Err(get_unsupported(question.get_span(), message));
+        }
+        // It was asked once for each value of the bit, and changed the array each time.
+        if self.array_changes != changes_before {
+            let message = "a condition on a bit calls a subroutine that changes an array";
             return Err(get_unsupported(question.get_span(), message));
         }
         // It may be the same whatever is measured, as `c || !c` is.

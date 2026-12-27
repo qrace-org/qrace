@@ -344,6 +344,36 @@ fn what_a_program_may_not_say_is_invalid() {
             "a loop is over an array of one dimension",
         ),
         (
+            "def f(readonly array[int, 2] b) { b[0] = 1; } array[int, 2] a; f(a);",
+            "'b' is readonly, and keeps its values",
+        ),
+        (
+            "def g(mutable array[int, 2] c) { }
+             def f(readonly array[int, 2] b) { g(b); } array[int, 2] a; f(a);",
+            "'b' is readonly, and keeps its values",
+        ),
+        (
+            "def f(mutable array[int, 2] b, readonly array[int, 2] c) { }
+             array[int, 3] a; f(a[0:1], a[1:2]);",
+            "a value of the array 'a' is given twice, and the subroutine may change it",
+        ),
+        (
+            "def f(readonly array[int, 2] b) { } array[int, 3] a; f(a);",
+            "the argument 'b' takes an array of 2 values, and is given one of 3",
+        ),
+        (
+            "def f(readonly array[int, #dim = 2] b) { } array[int, 3] a; f(a);",
+            "the argument 'b' takes an array of 2 dimensions, and is given one of 1",
+        ),
+        (
+            "def f(readonly array[int, 2] b) { } array[float, 2] a; f(a);",
+            "the argument 'b' takes an array of another type",
+        ),
+        (
+            "def f(readonly array[int, 2] b) { } f(1);",
+            "the argument 'b' is given an array by its name",
+        ),
+        (
             "array[int, 2] a; a[2] = 1;",
             "'a' has 2 members, and none at 2",
         ),
@@ -928,6 +958,30 @@ fn an_array_of_two_dimensions_is_used_whole_or_in_part() {
         "rx(332) 0",
     ];
     assert_eq!(run(program), expected);
+}
+
+#[test]
+fn a_subroutine_reads_and_changes_the_arrays_it_is_given() {
+    let program = "
+        def sum(readonly array[int, #dim = 1] numbers) -> int {
+            int total = 0;
+            for int number in numbers { total += number; }
+            return total;
+        }
+        def swap(mutable array[int, 2] row, mutable array[int, 2] other) {
+            for int column in [0:1] {
+                int kept = row[column];
+                row[column] = other[column];
+                other[column] = kept;
+            }
+        }
+        qubit q;
+        array[int, 2, 2] grid = {{1, 2}, {3, 4}};
+        swap(grid[0], grid[1]);
+        rx(sum(grid[0]) + 10 * sum(grid[0:1, 1])) q;
+    ";
+
+    assert_eq!(run(program), ["rx(67) 0"]);
 }
 
 #[test]

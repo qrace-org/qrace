@@ -36,8 +36,13 @@ pub(crate) enum Binding {
     Array {
         value_type: ValueType,
         array: Array,
+        /// Whether it is a `readonly` argument of a subroutine.
+        is_read_only: bool,
     },
 }
+
+/// Names, and what each stands for.
+pub(crate) type Bindings = BTreeMap<String, Binding>;
 
 /// The qubits or the bits under one name, each by its number in the program.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -55,7 +60,7 @@ pub(crate) struct Scopes {
 
 #[derive(Debug, Default, Clone, PartialEq)]
 struct Scope {
-    bindings: BTreeMap<String, Binding>,
+    bindings: Bindings,
     /// The body of a gate or a subroutine sees its own names, the constants of the program
     /// and its hardware qubits, and no other.
     is_body: bool,
@@ -74,16 +79,19 @@ impl Scopes {
 
     pub(crate) fn enter_body(&mut self) {
         self.scopes.push(Scope {
-            bindings: BTreeMap::new(),
+            bindings: Bindings::new(),
             is_body: true,
         });
     }
 
-    pub(crate) fn leave(&mut self) {
+    /// Leaves the innermost scope, and gives what its names stood for at its end.
+    pub(crate) fn leave(&mut self) -> Bindings {
         // The program's own scope stays, so that there is always one to declare in.
-        if self.scopes.len() > 1 {
-            self.scopes.pop();
+        if self.scopes.len() == 1 {
+            return Bindings::new();
         }
+        let innermost = self.scopes.pop().unwrap_or_default();
+        innermost.bindings
     }
 
     /// Whether this point is outside every block and gate.

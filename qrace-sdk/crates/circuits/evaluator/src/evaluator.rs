@@ -12,6 +12,7 @@
 
 //! Walks the statements of a program, and writes down what they do.
 
+mod array_arguments;
 mod arrays;
 mod branches;
 mod declarations;
@@ -193,6 +194,8 @@ struct Evaluator<'device> {
     instructions: Vec<Instruction>,
     /// How many instructions were written down so far, those within branches among them.
     instruction_count: usize,
+    /// How many times a subroutine changed an array it was given.
+    array_changes: usize,
     /// What gates under modifiers come to before their modifiers change it: one list for
     /// each such gate being worked out, the innermost last.
     recordings: Vec<Vec<Instruction>>,
@@ -277,6 +280,7 @@ impl<'device> Evaluator<'device> {
             inputs_without_value: BTreeSet::new(),
             instructions: Vec::new(),
             instruction_count: 0,
+            array_changes: 0,
             recordings: Vec::new(),
             has_standard_library: false,
             gate_depth: 0,

@@ -55,6 +55,7 @@ impl Evaluator<'_> {
         let binding = Binding::Array {
             value_type,
             array: Array { sizes, values },
+            is_read_only: false,
         };
         self.declare(name, binding)
     }
@@ -101,6 +102,7 @@ impl Evaluator<'_> {
         op: AssignmentOperator,
         value: &Expression,
     ) -> Result<()> {
+        self.check_can_change(name)?;
         let part = self.select_part(name, indices)?;
         let places = part.list_places();
         let new = if part.sizes.is_empty() {
@@ -198,6 +200,19 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Refuses to change an array that a subroutine has as `readonly`.
+    pub(super) fn check_can_change(&self, name: &Identifier) -> Result<()> {
+        match self.scopes.get(&name.name) {
+            Some(Binding::Array {
+                is_read_only: true, ..
+            }) => {
+                let message = format!("'{}' is readonly, and keeps its values", name.name);
+                Err(get_invalid(name.span, message))
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// Gives values of an array new ones, each at its place.
     pub(super) fn set_array_values(&mut self, name: &Identifier, places: &[usize], new: &[Value]) {
         // `get_mut` gives the array itself, to change, where `get` gives it to read.
@@ -238,7 +253,7 @@ impl Evaluator<'_> {
 
     /// The sizes of an array as they are declared. All of its values are no more than an array
     /// may have.
-    fn get_array_sizes(&mut self, dimensions: &[Expression]) -> Result<Vec<usize>> {
+    pub(super) fn get_array_sizes(&mut self, dimensions: &[Expression]) -> Result<Vec<usize>> {
         let mut sizes = Vec::with_capacity(dimensions.len());
         let mut value_count: usize = 1;
         for dimension in dimensions {

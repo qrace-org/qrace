@@ -16,14 +16,15 @@ use std::rc::Rc;
 
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
-    self, ClassicalArgument, ClassicalType, Expression, ExpressionKind, Identifier,
-    QuantumArgument, Span, Statement, SubroutineArgument,
+    self, ClassicalArgument, ClassicalType, ClassicalTypeKind, Expression, ExpressionKind,
+    Identifier, QuantumArgument, Span, Statement, SubroutineArgument,
 };
 
 use crate::errors::{get_invalid, get_unsupported};
+use crate::evaluator::array_arguments::{GivenArray, check_share_nothing};
 use crate::evaluator::quantum::get_operand;
 use crate::evaluator::{Evaluator, Flow, MAX_DEPTH, Subroutine, refuse};
-use crate::scopes::{Binding, Members};
+use crate::scopes::{Binding, Bindings, Members};
 use crate::values::{self, Value};
 
 impl Evaluator<'_> {
@@ -94,11 +95,22 @@ impl Evaluator<'_> {
         check_argument_count(name, subroutine.arguments.len(), given.len())?;
         // The arguments are worked out where the call is: the body does not see the names
         // around the call.
-        let mut bindings = Vec::with_capacity(given.len());
+        let mut bindings = Bindings::new();
+        let mut arrays = Vec::new();
         for (argument, given) in subroutine.arguments.iter().zip(given) {
-            bindings.push(self.bind_argument(argument, given)?);
+            if let Some(array) = self.find_given_array(argument, given)? {
+                arrays.push(array);
+                continue;
+            }
+            let (name, binding) = self.bind_argument(argument, given)?;
+            bindings.insert(name, binding);
         }
-        let flow = self.run_body(subroutine, bindings)?;
+        check_share_nothing(&arrays)?;
+        for array in &arrays {
+            bindings.insert(array.argument.clone(), self.copy_given(array)?);
+        }
+        let (flow, left) = self.run_body(subroutine, bindings)?;
+        self.copy_back(&arrays, &left);
         if flow == Flow::End {
             return refuse(span, "an end in a subroutine");
         }
@@ -153,6 +165,27 @@ impl Evaluator<'_> {
         }
     }
 
+    /// The array a call gives an argument, if the argument is one.
+    fn find_given_array(
+        &mut self,
+        argument: &SubroutineArgument,
+        given: &Expression,
+    ) -> Result<Option<GivenArray>> {
+        let SubroutineArgument::Classical(argument) = argument else {
+            return Ok(None);
+        };
+        match &argument.classical_type.kind {
+            ClassicalTypeKind::ArrayReferenceType {
+                base_type,
+                dimensions,
+            } => {
+                let array = self.select_given(argument, base_type, dimensions, given)?;
+                Ok(Some(array))
+            }
+            _ => Ok(None),
+        }
+    }
+
     /// A value is given as a copy: the body changes its own.
     fn bind_value(
         &mut self,
@@ -203,12 +236,13 @@ impl Evaluator<'_> {
     }
 
     /// Runs the body in a scope that has its arguments, and sees no name around the call but
-    /// the constants of the program. A `break` in it leaves no loop that the call is in.
+    /// the constants of the program. A `break` in it leaves no loop that the call is in. Gives
+    /// how the body ended, and what its names stood for then.
     fn run_body(
         &mut self,
         subroutine: &Subroutine,
-        bindings: Vec<(String, Binding)>,
-    ) -> Result<Flow> {
+        bindings: Bindings,
+    ) -> Result<(Flow, Bindings)> {
         self.scopes.enter_body();
         for (name, binding) in bindings {
             self.scopes.declare(&name, binding);
@@ -219,8 +253,8 @@ impl Evaluator<'_> {
         let flow = self.run_statements(&subroutine.body);
         self.call_depth -= 1;
         self.loop_depth = loop_depth;
-        self.scopes.leave();
-        flow
+        let left = self.scopes.leave();
+        Ok((flow?, left))
     }
 
     /// What a subroutine returned, as a value of the type it says it returns.

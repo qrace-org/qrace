@@ -46,6 +46,7 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
   without values starts at 0. `grid[1][0]` and `grid[1, 0]` are the same value. Fewer indices, or a range, name
   a part: `grid[0]` is a row and `grid[0:1, 2]` a column, which is given to an array of its sizes, or gets one's
   values. A loop runs over what has one dimension, and `sizeof(grid, 1)` counts along the second.
+  A subroutine takes one as `readonly array[int, 3] a`, or as `mutable` to change it.
 - **Durations are values**: `100ns`, `us`, `ms` and `s`, their sums and differences, and their multiples and
   fractions by a number. Two of them are compared, and divided to a number. An array may hold them, a loop
   run over them, and a subroutine take and return them. A `delay[duration] q;` is kept in seconds with the
@@ -154,7 +155,7 @@ them named as another is refused. The gates of `stdgates.inc` are not among them
 
 Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 
-- An array given to a subroutine, and a member of the bits a block declares.
+- A member of the bits a block declares.
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
 - `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, as
   `x[0]`, and a measurement given to what is no bit: `int n = measure q;`.
