@@ -178,7 +178,8 @@ is for tests and examples only.
 ## Behaviour as a library
 
 - **Calls block.** A long simulation is the caller's to put on a thread.
-- **A circuit is used by one thread at a time.** Simulating holds no state between calls.
+- **A circuit is changed by one thread at a time**, and read by any number of them while none changes it. Simulating
+  holds no state between calls.
 - **Errors are one type**, rfqontrol's: a kind, a message, and the line and column of what a program is refused
   for.
 - **alqontrol never takes over its host**: the library does not exit the process, print, install signal

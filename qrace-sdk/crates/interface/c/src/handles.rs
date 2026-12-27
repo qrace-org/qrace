@@ -21,10 +21,13 @@ use crate::error::{AlqStatus, get_null_error, run};
 /// Makes a value and gives it to the caller through `*output`, as a handle to free with the
 /// `_free` of its type. `*output` is null if it fails.
 ///
+/// The reference of the C ABI says that several threads may read a handle at once. A type of which
+/// that is not true is not `Sync`, and does not compile here.
+///
 /// # Safety
 ///
 /// `output` must be null or point to memory a pointer can be written to.
-pub(crate) unsafe fn put<T>(
+pub(crate) unsafe fn put<T: Sync>(
     output: *mut *mut T,
     name: &str,
     make: impl FnOnce() -> Result<T>,

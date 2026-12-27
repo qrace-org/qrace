@@ -115,7 +115,9 @@ reads both libraries.
   the library does not check it: what another number does is undefined.
 - **Null is an error, not a crash**, and so is text that is not UTF-8: both give `ALQ_INVALID_INPUT`. Text ends
   with a zero byte.
-- **One thread at a time per handle.** Different handles may be used from different threads.
+- **One thread at a time changes a handle.** Several threads may read one at the same time, while none changes or
+  frees it. A function that takes a `const` pointer to it only reads. Different handles may be used from different
+  threads.
 - **Calls block.** A long simulation is the caller's to put on a thread.
 - **No panic leaves the library.** A fault of its own is `ALQ_INTERNAL_ERROR`. A handle the call was changing
   may then be half changed: free it, and use it for nothing else.

@@ -154,6 +154,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol-ffi`: several threads may read one handle at the same time, such as a circuit that each simulates. The
+  reference asked for one thread at a time, though nothing changes a handle that is read.
 - `alqontrol`: it is built with a later rfqontrol, whose generator of wrappers writes C++ and Swift too. The one before
   wrote C#, Java and JavaScript only.
 - `alqontrol`: `simulate`, `get_statevector` and `get_gradient` work on a state of 19 qubits or more on every core. They
