@@ -16,9 +16,9 @@ get_counts_of_shots <- function(circuit, measured) {
   if (length(measured) > 0 && (is.null(names) || anyDuplicated(names) > 0)) {
     stop("each of `measured` must have the name of a bit of its own", call. = FALSE)
   }
-  # A data frame is a list too, and each of its columns goes to the layer as it is.
-  if (!is.list(measured)) {
-    refuse_class(measured, "measured")
+  # A list may have a class, as a data frame has, but the numbers in it may not.
+  for (values in if (is.list(measured)) measured else list(measured)) {
+    refuse_class(values, "measured")
   }
   bits <- alq_measured_bits_new()
   for (name in names) {

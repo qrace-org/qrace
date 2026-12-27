@@ -224,7 +224,8 @@ tryCatch(
 `"invalid_input"`, `"unsupported"` or `"internal_error"`, a fault of alqontrol's own.
 
 An argument that cannot be right, such as a qubit below 0 or a name that is not known, stops with a plain error that
-names it.
+names it. So does a number with a class, such as a date, `I(x)`, `ts(x)` or a `table`, though a `table` of one
+dimension will do where each number has a name, as counts have.
 
 ## Memory
 

@@ -118,7 +118,7 @@ test("A number with a class is refused, alone and in a vector", {
     get_error(target(3, list(values, c(1, 2)), basis_gates), "`coupling_map` must be numbers with no class")
     get_error(transpile(circuit, make_row(), initial_layout = values), "with no class")
     get_error(prepare_state(values), "`amplitudes`")
-    get_error(get_counts_of_shots(circuit, list("c[0]" = values, "c[1]" = 0:1)), "with no class")
+    get_error(get_counts_of_shots(circuit, list("c[0]" = values, "c[1]" = 0:1)), "`measured` must be numbers")
     get_error(get_counts_of_shots(circuit, setNames(values, c("c[0]", "c[1]"))), "`measured`")
   }
   get_error(circuit$measure(as.Date("1970-01-02"), 0), "`qubit` must be a number with no class")
