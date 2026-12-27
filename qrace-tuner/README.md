@@ -20,10 +20,11 @@ rfqontrol's twin. A C program, a Python script and a Go program can tune a chip,
 runs the calibrated gates through rfqontrol and measures each qubit as a bit. The coupler's slowest nodes
 measure a part of their grid, and find what the whole grid finds in 21% to 54% fewer points.
 
-## Python and Go
+## Other languages
 
 [`bindings/python`](./bindings/python/README.md) is the Python package, `rfqontrol_tuner`, and
 [`bindings/go`](./bindings/go) the Go module: see [the reference](./docs/src/reference/wrappers.md).
+[`bindings/cpp`](./bindings/cpp/README.md) is the package for C++.
 
 ## Documentation
 

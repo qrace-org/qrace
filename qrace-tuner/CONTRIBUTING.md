@@ -41,6 +41,11 @@ when it is out of date. After changing the C ABI, write it again:
 RFQONTROL_TUNER_UPDATE_HEADER=1 cargo test -p rfqontrol-tuner-ffi --test header
 ```
 
+`crates/interface/c/abi.json` and what is in `bindings/*/generated` are generated from the C ABI too, by rfqontrol's
+[wrapper generator](https://gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol/-/blob/main/docs/src/reference/bindgen.md),
+and written again with `RFQONTROL_TUNER_UPDATE_BINDINGS=1 cargo test -p rfqontrol-tuner-ffi --test bindings`. What the
+source does not say is in `crates/interface/c/bindings.toml`, as which calls take long.
+
 The C ABI's tests build `examples/tune.c` with `cc`.
 
 rfqontrol is a git dependency on one commit of CNL's GitLab, fetched over SSH with your own keys
@@ -57,6 +62,14 @@ cd bindings/go && go vet ./... && go test -race ./...
 ```
 
 `uv run` builds the extension module with maturin; the Go packages link `target/release`'s shared library.
+
+The packages of the other languages are tested as a program has them, on the twin of rfqontrol's own package for the
+same language, which their scripts build. A change to the C ABI or to one of them passes its tests, with that
+language's own tools:
+
+```shell
+bindings/cpp/scripts/test.sh
+```
 
 What the nodes calibrate is guarded by snapshots: the tests that tune each test chip to a pi pulse, and a
 coupler to a benchmarked CZ, on the twin, check the device state they leave against
@@ -133,7 +146,7 @@ The folders show the architecture, so that the path from a caller to a node can 
 | A gate or a field of the device file | `crates/tuner/src/device_file/` |
 | A Clifford group | `crates/tuner/src/clifford/` |
 | A model or a fit that knows nothing of nodes | `crates/libs/fit` |
-| A function of the C ABI | `crates/interface/c`, then its header and the Go and Python wrappers |
+| A function of the C ABI | `crates/interface/c`, then its header and the wrappers |
 
 ### Code structure
 

@@ -1,0 +1,1637 @@
+{
+  "name": "rfqontrol_tuner",
+  "library": "rfqontrol_tuner_ffi",
+  "package": "rfqontrol-tuner-ffi",
+  "version": "2026.12.0",
+  "prefix": "rfq_tuner_",
+  "header": "This code is part of rfqontrol-tuner.\n\n(C) Copyright Chalmers Next Labs 2026\n\nThis code is licensed under the Apache License, Version 2.0. You may\nobtain a copy of this license in the LICENSE file in the root directory\nof this source tree or at http://www.apache.org/licenses/LICENSE-2.0.\n\nAny modifications or derivative works of this code must retain this\ncopyright notice, and modified files need to carry a notice indicating\nthat they have been altered from the originals.",
+  "status": "RfqTunerStatus",
+  "errors": {
+    "message": "rfq_tuner_last_error_message",
+    "detail": null,
+    "line": null,
+    "column": null
+  },
+  "error_classes": {
+    "cpp": "rfqontrol_tuner/error.hpp#rfqontrol_tuner::detail::LibraryError",
+    "csharp": null,
+    "dart": null,
+    "java": null,
+    "javascript": null,
+    "python": null,
+    "r": null,
+    "ruby": null,
+    "swift": null
+  },
+  "free_text": "rfq_tuner_free_string",
+  "constants": [],
+  "enums": [
+    {
+      "name": "RfqFormat",
+      "docs": "How the text of a document is written. Defined alike in `rfqontrol.h` and `rfqontrol_twin.h`.",
+      "variants": [
+        {
+          "name": "RFQ_FORMAT_JSON",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_FORMAT_YAML",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_FORMAT_TOML",
+          "docs": "",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "RfqTunerEventKind",
+      "docs": "Whether a node of a tune is starting or has ended.",
+      "variants": [
+        {
+          "name": "RFQ_TUNER_STARTED",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_TUNER_FINISHED",
+          "docs": "",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "RfqTunerStatus",
+      "docs": "What a function did: `RFQ_TUNER_OK`, or why it failed, which `rfq_tuner_last_error_message` says.",
+      "variants": [
+        {
+          "name": "RFQ_TUNER_OK",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_TUNER_CONNECTION_ERROR",
+          "docs": "An instrument could not be reached, or the connection broke.",
+          "value": 1
+        },
+        {
+          "name": "RFQ_TUNER_TIMEOUT",
+          "docs": "An instrument did not answer in time.",
+          "value": 2
+        },
+        {
+          "name": "RFQ_TUNER_PROTOCOL_ERROR",
+          "docs": "An instrument answered with something its protocol does not allow.",
+          "value": 3
+        },
+        {
+          "name": "RFQ_TUNER_INSTRUMENT_ERROR",
+          "docs": "An instrument reported an error of its own.",
+          "value": 4
+        },
+        {
+          "name": "RFQ_TUNER_UNSUPPORTED",
+          "docs": "An instrument, or something asked of it, is not supported.",
+          "value": 5
+        },
+        {
+          "name": "RFQ_TUNER_INVALID_INPUT",
+          "docs": "The caller passed a value that cannot be used.",
+          "value": 6
+        },
+        {
+          "name": "RFQ_TUNER_INTERNAL_ERROR",
+          "docs": "A fault in rfqontrol-tuner itself.",
+          "value": 7
+        },
+        {
+          "name": "RFQ_TUNER_STOPPED",
+          "docs": "The caller stopped what was being done before it was done.",
+          "value": 8
+        },
+        {
+          "name": "RFQ_TUNER_IO_ERROR",
+          "docs": "A file could not be read or written.",
+          "value": 9
+        },
+        {
+          "name": "RFQ_TUNER_ANALYSIS_FAILED",
+          "docs": "An analysis could not find what it looks for.",
+          "value": 10
+        }
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "name": "RfqTunerAxis",
+      "docs": "What a sweep steps through. Its pointers are valid until what holds the dataset is freed.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "docs": "",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "attributes",
+          "docs": "Its attributes, a JSON object.",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTunerEvent",
+      "docs": "A node of a tune starting, for its elements, or ending. Its pointers are valid until the tune's next event is\nasked for.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "kind",
+          "docs": "",
+          "type": {
+            "enum": "RfqTunerEventKind"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "node",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "elements",
+          "docs": "The qubits or couplers the node runs for, or ran for.",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "element_count"
+            }
+          }
+        },
+        {
+          "name": "element_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "RfqTunerFit",
+      "docs": "A value an analysis found, with its standard error if the fit gives one. `name` is valid until what holds\nit is freed.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "error",
+          "docs": "The standard error, if `has_error`.",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "has_error",
+          "docs": "",
+          "type": "bool",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTunerOutcome",
+      "docs": "One element of a run: `RFQ_TUNER_OK` with a null `message`, or the status and the message of why it is not\ncalibrated. Its pointers are valid until the run is freed.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "element",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "status",
+          "docs": "",
+          "type": {
+            "enum": "RfqTunerStatus"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "message",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqTunerVariable",
+      "docs": "What was measured over the axes it names, in C order, the last axis varying fastest: `length` is the\nproduct of their lengths. `imaginary` is null for a real variable. Its pointers are valid until what\nholds the dataset is freed.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "axes",
+          "docs": "",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "axis_count"
+            }
+          }
+        },
+        {
+          "name": "axis_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "real",
+          "docs": "",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "imaginary",
+          "docs": "",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "attributes",
+          "docs": "Its attributes, a JSON object.",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    }
+  ],
+  "handles": [
+    {
+      "name": "RfqTunerDataset",
+      "docs": "What a node measured: its axes and variables by name, and what it was run with.",
+      "free": "rfq_tuner_dataset_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqTunerDeviceConfig",
+      "docs": "tergite-tuner's `device_config.toml`, checked.",
+      "free": "rfq_tuner_device_config_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqTunerDeviceState",
+      "docs": "The device state, as tergite-tuner's `results.json`: each element's values, and its status per node.",
+      "free": "rfq_tuner_device_state_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqTunerFits",
+      "docs": "The values an analysis found of one element, by name.",
+      "free": "rfq_tuner_fits_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqTunerHardwareConfig",
+      "docs": "A qblox-scheduler hardware configuration, checked as rfqontrol checks it.",
+      "free": "rfq_tuner_hardware_config_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqTunerNodeConfig",
+      "docs": "tergite-tuner's `node_config.toml`, checked.",
+      "free": "rfq_tuner_node_config_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqTunerRun",
+      "docs": "What a node found of each element, and what it measured, from `rfq_tuner_run_node` or a tune.",
+      "free": "rfq_tuner_run_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqTunerSession",
+      "docs": "A calibration session: the device state, and the clusters it opened.",
+      "free": "rfq_tuner_close",
+      "is_shared": true
+    },
+    {
+      "name": "RfqTunerSessionConfig",
+      "docs": "What a session is opened with: the qubits, the configurations, and where the instruments are. It is set up\nby one thread at a time.",
+      "free": "rfq_tuner_session_config_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqTunerSpiConfig",
+      "docs": "tergite-tuner's `spi_config.toml`, checked.",
+      "free": "rfq_tuner_spi_config_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqTunerTune",
+      "docs": "A tune of a session, or nodes of it run in order, as it goes from event to event. It is used by one thread at a\ntime.",
+      "free": "rfq_tuner_tune_free",
+      "is_shared": false
+    }
+  ],
+  "functions": [
+    {
+      "name": "rfq_tuner_analyse",
+      "docs": "Analyses a dataset for one element, with no instrument, and gives what it found: fits the caller frees\nwith `rfq_tuner_fits_free`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "node",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "dataset",
+          "type": {
+            "handle": "RfqTunerDataset"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "element",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "fits",
+          "type": {
+            "handle": "RfqTunerFits"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_close",
+      "docs": "Closes a session and frees it. Null is ignored. A tune of it is stopped, as by `rfq_tuner_stop`, and its\nconnections last until the node in hand has run and the tune is freed.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "session",
+          "type": {
+            "handle": "RfqTunerSession"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_dataset_free",
+      "docs": "Frees a dataset. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "dataset",
+          "type": {
+            "handle": "RfqTunerDataset"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_dataset_get_attributes",
+      "docs": "Writes to `*attributes` what the dataset was run with, a JSON object. It is the dataset's: do not free it.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "dataset",
+          "type": {
+            "handle": "RfqTunerDataset"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "attributes",
+          "type": "text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_dataset_get_axis",
+      "docs": "Writes to `*axis` the axis at `index`, from 0, in the order of their names.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "dataset",
+          "type": {
+            "handle": "RfqTunerDataset"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "axis",
+          "type": {
+            "struct": "RfqTunerAxis"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_dataset_get_axis_count",
+      "docs": "Writes to `*count` how many axes the dataset has.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "dataset",
+          "type": {
+            "handle": "RfqTunerDataset"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_dataset_get_variable",
+      "docs": "Writes to `*variable` the variable at `index`, from 0, in the order of their names.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "dataset",
+          "type": {
+            "handle": "RfqTunerDataset"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "variable",
+          "type": {
+            "struct": "RfqTunerVariable"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_dataset_get_variable_count",
+      "docs": "Writes to `*count` how many variables the dataset has.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "dataset",
+          "type": {
+            "handle": "RfqTunerDataset"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_dataset_read",
+      "docs": "Reads the dataset recorded in the folder at `path`, as a session with an output writes it. It is the\ncaller's, to free with `rfq_tuner_dataset_free`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "dataset",
+          "type": {
+            "handle": "RfqTunerDataset"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_device_config_free",
+      "docs": "Frees a device configuration. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerDeviceConfig"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_device_config_read",
+      "docs": "Reads a device configuration from TOML or JSON text, and checks it.\n\nOn success `*config` is a handle to free with `rfq_tuner_device_config_free`; on failure it is null.\nText that is not a device configuration, or a format it is not read from, is `RFQ_TUNER_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerDeviceConfig"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_device_config_to_json",
+      "docs": "Writes a device configuration to `*json`, each element with its `all` section under it. Free it with\n`rfq_tuner_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerDeviceConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_device_state_free",
+      "docs": "Frees a device state. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "state",
+          "type": {
+            "handle": "RfqTunerDeviceState"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_device_state_read",
+      "docs": "Reads a device state from JSON, as a run's `results.json`, or TOML text, and checks it: its elements'\nvalues, and each status `calibrated` or `not_calibrated`. Free it with `rfq_tuner_device_state_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "state",
+          "type": {
+            "handle": "RfqTunerDeviceState"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_device_state_to_json",
+      "docs": "Writes a device state to `*json`, as a run's `results.json`. Free it with `rfq_tuner_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "state",
+          "type": {
+            "handle": "RfqTunerDeviceState"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_fits_free",
+      "docs": "Frees fits. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "fits",
+          "type": {
+            "handle": "RfqTunerFits"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_fits_get",
+      "docs": "Writes to `*fit` the value at `index`, from 0, in the order of their names.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "fits",
+          "type": {
+            "handle": "RfqTunerFits"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "fit",
+          "type": {
+            "struct": "RfqTunerFit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_fits_get_count",
+      "docs": "Writes to `*count` how many values the fits hold.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "fits",
+          "type": {
+            "handle": "RfqTunerFits"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_free_string",
+      "docs": "Frees a string the library returned. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "owned_text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_get_device_file",
+      "docs": "The device file of the device as calibrated: OpenPulse that a program includes as `device.inc` to\nrun the calibrated gates through rfqontrol. The text is the caller's, to free with\n`rfq_tuner_free_string`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "session",
+          "type": {
+            "handle": "RfqTunerSession"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "openpulse",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_get_device_state",
+      "docs": "The device state: each element's values, and its status per node, which a later session may start from.\nIt is the caller's, to free with `rfq_tuner_device_state_free`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "session",
+          "type": {
+            "handle": "RfqTunerSession"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "state",
+          "type": {
+            "handle": "RfqTunerDeviceState"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_hardware_config_free",
+      "docs": "Frees a hardware configuration. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerHardwareConfig"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_hardware_config_read",
+      "docs": "Reads a hardware configuration from JSON or YAML text, and checks it as rfqontrol's\n`rfq_hardware_config_read` does. Free it with `rfq_tuner_hardware_config_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerHardwareConfig"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_hardware_config_to_json",
+      "docs": "Writes a hardware configuration to `*json`. Free it with `rfq_tuner_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerHardwareConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_last_error_message",
+      "docs": "The reason the calling thread's last call failed. It is never null, and the library owns it: do not free\nit. It is valid until the thread next calls the library, and a call that succeeds leaves it as it was.",
+      "is_long": false,
+      "returns": {
+        "value": "text"
+      },
+      "parameters": []
+    },
+    {
+      "name": "rfq_tuner_node_config_free",
+      "docs": "Frees a node configuration. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerNodeConfig"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_node_config_read",
+      "docs": "Reads a node configuration from TOML or JSON text, as `rfq_tuner_device_config_read` reads a device\nconfiguration. Free it with `rfq_tuner_node_config_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerNodeConfig"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_node_config_to_json",
+      "docs": "Writes a node configuration to `*json`. Free it with `rfq_tuner_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerNodeConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_open",
+      "docs": "Opens a session, connecting to each cluster, and to the SPI rack with couplers. The configuration is copied.\nThe session is the caller's, to close with `rfq_tuner_close`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "session",
+          "type": {
+            "handle": "RfqTunerSession"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_run_free",
+      "docs": "Frees a run. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "run",
+          "type": {
+            "handle": "RfqTunerRun"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_run_get",
+      "docs": "Writes to `*outcome` the element at `index`, from 0, in the order of their names, and what the node found\nof it.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "run",
+          "type": {
+            "handle": "RfqTunerRun"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "outcome",
+          "type": {
+            "struct": "RfqTunerOutcome"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_run_get_count",
+      "docs": "Writes to `*count` how many elements the node ran for.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "run",
+          "type": {
+            "handle": "RfqTunerRun"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_run_get_dataset",
+      "docs": "What the node measured. The dataset is the caller's, to free with `rfq_tuner_dataset_free`, and may outlive the\nrun.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "run",
+          "type": {
+            "handle": "RfqTunerRun"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "dataset",
+          "type": {
+            "handle": "RfqTunerDataset"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_run_get_fits",
+      "docs": "What the node found of the element at `index`, from 0. That of an element that is not calibrated is\n`RFQ_TUNER_INVALID_INPUT`. The fits are the caller's, to free with `rfq_tuner_fits_free`, and may outlive the run.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "run",
+          "type": {
+            "handle": "RfqTunerRun"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "fits",
+          "type": {
+            "handle": "RfqTunerFits"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_run_get_node",
+      "docs": "Writes to `*node` the name of the node that ran. It is valid until the run is freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "run",
+          "type": {
+            "handle": "RfqTunerRun"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "node",
+          "type": "text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_run_node",
+      "docs": "Runs one node for every qubit, or every coupler, calibrated or not, and gives its run: each element's\nfits or failure, and its dataset. The run is the caller's, to free with `rfq_tuner_run_free`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "session",
+          "type": {
+            "handle": "RfqTunerSession"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "node",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "run",
+          "type": {
+            "handle": "RfqTunerRun"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_add_cluster",
+      "docs": "Says at which address a cluster of the hardware configuration is, `HOST` or `HOST:PORT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_add_dependency",
+      "docs": "Sets the nodes that `node` runs after, in place of those it runs after in the graph.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "node",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "nodes",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "node_count"
+            }
+          }
+        },
+        {
+          "name": "node_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_free",
+      "docs": "Frees the configuration of a session. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_new",
+      "docs": "Makes the configuration of a session for these qubits, numbered from 0 in this order in the device file.\nThe address of each cluster of the hardware configuration is still to be added. The documents are copied:\nthey may be freed once it returns. Free it with `rfq_tuner_session_config_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qubits",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "device_config",
+          "type": {
+            "handle": "RfqTunerDeviceConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "hardware_config",
+          "type": {
+            "handle": "RfqTunerHardwareConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_set_couplers",
+      "docs": "Sets the couplers to tune, each of two of the qubits. They need `rfq_tuner_session_config_set_spi`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "couplers",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "coupler_count"
+            }
+          }
+        },
+        {
+          "name": "coupler_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_set_node_config",
+      "docs": "Sets how each node is run, in place of the defaults.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "node_config",
+          "type": {
+            "handle": "RfqTunerNodeConfig"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_set_output",
+      "docs": "Sets the folder that what the session measures and finds is written to. Nothing is written without one.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "output",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_set_spi",
+      "docs": "Sets where the couplers' currents come from: which DAC biases each, and the port of the SPI rack, a serial\nport or `socket://HOST:PORT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "spi_config",
+          "type": {
+            "handle": "RfqTunerSpiConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "spi_port",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_set_start",
+      "docs": "Sets what an earlier session found, laid over the device configuration.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "start",
+          "type": {
+            "handle": "RfqTunerDeviceState"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_session_config_set_timeout",
+      "docs": "Sets how long a cluster may take to answer, and to run a program beyond how long it plays: 60,000 ms if\nthis is not called.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "timeout_ms",
+          "type": "u64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_spi_config_free",
+      "docs": "Frees an SPI configuration. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSpiConfig"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_spi_config_read",
+      "docs": "Reads an SPI configuration from TOML or JSON text, as `rfq_tuner_device_config_read` reads a device\nconfiguration: each DAC's module, number, ramp and limit, in their ranges. Free it with\n`rfq_tuner_spi_config_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSpiConfig"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_spi_config_to_json",
+      "docs": "Writes an SPI configuration to `*json`, each DAC with its ramp and limit. Free it with\n`rfq_tuner_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqTunerSpiConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_start_nodes",
+      "docs": "Starts running these nodes, in the order given, each for every qubit or coupler, calibrated or not, whatever they\ndepend on; one that fails a node is not run for the nodes after it. The tune is as `rfq_tuner_start_tune`'s.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "session",
+          "type": {
+            "handle": "RfqTunerSession"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "nodes",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "node_count"
+            }
+          }
+        },
+        {
+          "name": "node_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "tune",
+          "type": {
+            "handle": "RfqTunerTune"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_start_tune",
+      "docs": "Starts running `target` and the nodes it depends on, for each element not yet calibrated for them. Go through it\nwith `rfq_tuner_tune_advance`: a node runs only as it is called again after the node's start. Until the tune is at\nits end or is freed, the session refuses other calls but `rfq_tuner_stop`. The tune is the\ncaller's, to free with `rfq_tuner_tune_free`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "session",
+          "type": {
+            "handle": "RfqTunerSession"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "target",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "tune",
+          "type": {
+            "handle": "RfqTunerTune"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_stop",
+      "docs": "Asks the session's tune to stop before its next node, and a coupler node, of a tune or of\n`rfq_tuner_run_node`, before its next current: the call that runs it then returns `RFQ_TUNER_STOPPED`, and the\ncouplers' currents are put back. It may be called from any thread. While neither runs, it does nothing. Null is\nignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "session",
+          "type": {
+            "handle": "RfqTunerSession"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_tune_advance",
+      "docs": "Goes on to the next event of a tune, and waits for it: until a node starts, or until it has run. `*has_event` is\nfalse once every node has run. What ends a tune early, such as `rfq_tuner_stop` or a lost connection, is the\nstatus of the call that would have given the event after it.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "tune",
+          "type": {
+            "handle": "RfqTunerTune"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "has_event",
+          "type": "bool",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_tune_end",
+      "docs": "Ends a tune before its last event: stops it, as `rfq_tuner_stop` does, and waits until the node in hand has run.\nThe tune is then at no event, and the session takes other calls. A tune at its end is left as it is.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "tune",
+          "type": {
+            "handle": "RfqTunerTune"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_tune_free",
+      "docs": "Frees a tune. Null is ignored. One that is not at its end is stopped, as `rfq_tuner_stop` does, and is not waited\nfor: the node in hand runs on, and the session's next call waits for it. `rfq_tuner_tune_end` waits.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "tune",
+          "type": {
+            "handle": "RfqTunerTune"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_tune_get_event",
+      "docs": "Writes to `*event` the event a tune is at. A tune is at none before `rfq_tuner_tune_advance` gives the first and\nafter the last, which is `RFQ_TUNER_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "tune",
+          "type": {
+            "handle": "RfqTunerTune"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "event",
+          "type": {
+            "struct": "RfqTunerEvent"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_tuner_tune_get_run",
+      "docs": "What the node found and measured whose end a tune is at. At the start of one it is `RFQ_TUNER_INVALID_INPUT`. The\nrun is the caller's, to free with `rfq_tuner_run_free`, and may outlive the tune.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "tune",
+          "type": {
+            "handle": "RfqTunerTune"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "run",
+          "type": {
+            "handle": "RfqTunerRun"
+          },
+          "pass": "out"
+        }
+      ]
+    }
+  ]
+}

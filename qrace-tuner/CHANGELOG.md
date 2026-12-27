@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- A package for C++, headers for C++17 over the C ABI, tested on the twin of rfqontrol's own package.
 - `AGENTS.md` for coding agents, and the layout rules in `CONTRIBUTING.md`: where each kind of code goes.
 - Readable-code rules in `CONTRIBUTING.md`.
 - Snapshots of what the nodes calibrate on each test chip, which the tune and CZ tests check, and a performance

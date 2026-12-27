@@ -1,6 +1,7 @@
 /target/
 /docs/book/
 /.claude/
+/bindings/cpp/packages/
 .venv/
 __pycache__/
 .pytest_cache/
