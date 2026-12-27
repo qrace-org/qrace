@@ -164,12 +164,64 @@ public class Bell {
 }
 ```
 
+And in C++:
+
+```cpp
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <map>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include <alqontrol.hpp>
+#include <rfqontrol.hpp>
+#include <rfqontrol/twin.hpp>
+
+int main() {
+    alqontrol::QuantumCircuit circuit(2, 2);
+    circuit.h(0);
+    circuit.cx(0, 1);
+    circuit.measure({0, 1}, {0, 1});
+
+    // 1. Fit the circuit to the device.
+    std::ifstream file("device.json");
+    const std::string device_config(std::istreambuf_iterator<char>(file), {});
+    const auto target = alqontrol::Target::from_device_config(device_config);
+    const auto fitted = alqontrol::transpile(circuit, target).circuit;
+
+    // 2. Compile its program for the cluster.
+    const auto device = rfqontrol::DeviceConfig::from_file("device.json");
+    const auto hardware = rfqontrol::HardwareConfig::from_file("hardware.json");
+    rfqontrol::CompileOptions options;
+    options.repetitions = 500;
+    const auto compiled = rfqontrol::compile(fitted.to_qasm(), device, hardware, options);
+
+    // 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
+    const auto chip = rfqontrol::Chip::from_file("chip.toml");
+    const auto wiring = rfqontrol::Wiring::from_file("wiring.toml");
+    const rfqontrol::Twin twin(chip, wiring);
+    rfqontrol::Cluster cluster(twin.cluster_address());
+    const auto results = cluster.run(compiled.clusters.at("cluster"));
+
+    // 4. Count what each bit was measured as, shot by shot.
+    std::map<std::string, std::vector<double>> measured;
+    for (const auto& [bit, result] : results) {
+        measured[bit] = std::get<rfqontrol::ThresholdedResult>(result).values;
+    }
+    for (const auto& [value, count] : alqontrol::get_counts_of_shots(fitted, measured)) {
+        std::cout << value << ": " << count << "\n";
+    }
+}
+```
+
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
 `examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware
 configuration, and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `scripts/test-on-twin.sh` of
-`bindings/javascript`, `bindings/csharp` and `bindings/java` does from its language: a Bell pair of 500 shots
-gives `00` and `11`, but for a few shots, in about a second.
+`bindings/javascript`, `bindings/csharp`, `bindings/java` and `bindings/cpp` does from its language: a Bell pair of 500
+shots gives `00` and `11`, but for a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit
   with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options). Each needs its

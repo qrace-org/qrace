@@ -1,6 +1,7 @@
 # Getting started
 
-The library is used from a terminal, from Rust, from JavaScript, from C#, from Java and from [C](reference/c.md).
+The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++ and
+from [C](reference/c.md).
 
 ## From a terminal
 
@@ -146,6 +147,30 @@ public class Bell {
 ```
 
 [Java](reference/java.md) says how to make the package, which is not published yet either, and what else it has.
+
+## From C++
+
+```cpp
+#include <iostream>
+
+#include <alqontrol.hpp>
+
+int main() {
+    alqontrol::QuantumCircuit circuit(2, 2);
+    circuit.h(0);
+    circuit.cx(0, 1);
+    circuit.measure({0, 1}, {0, 1});
+    std::cout << circuit.draw() << "\n";
+
+    alqontrol::SimulationOptions options;
+    options.shots = 1000;
+    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+        std::cout << bits << ": " << count << "\n";
+    }
+}
+```
+
+[C++](reference/cpp.md) says how to make the package, which is not published yet either, and what else it has.
 
 ## Next
 

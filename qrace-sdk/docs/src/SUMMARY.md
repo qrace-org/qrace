@@ -19,5 +19,6 @@
   - [JavaScript and TypeScript](reference/javascript.md)
   - [C#](reference/csharp.md)
   - [Java](reference/java.md)
+  - [C++](reference/cpp.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)

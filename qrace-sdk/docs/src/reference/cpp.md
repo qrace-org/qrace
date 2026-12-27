@@ -1,0 +1,356 @@
+# C++
+
+The package builds, draws and simulates circuits in C++17, and fits them to a device. Its names are Qiskit's, as in
+Python: `measure_all` is `measure_all`.
+
+> The package has no name in any registry yet. Nothing is published.
+
+```cpp
+#include <iostream>
+
+#include <alqontrol.hpp>
+
+int main() {
+    alqontrol::QuantumCircuit circuit(2, 2);
+    circuit.h(0);
+    circuit.cx(0, 1);
+    circuit.measure({0, 1}, {0, 1});
+    std::cout << circuit.draw() << "\n";
+
+    alqontrol::SimulationOptions options;
+    options.shots = 1000;
+    for (const auto& [bits, count] : alqontrol::simulate(circuit, options).get_counts()) {
+        std::cout << bits << ": " << count << "\n";
+    }
+
+    std::cout << circuit.to_qasm();
+}
+```
+
+It needs a compiler for C++17, on Linux with glibc 2.35 or later (x86_64 or arm64), as Ubuntu 22.04 has, or on macOS
+(arm64).
+
+Until it is published, a package is made from the repository, for the system it is made on, with Rust:
+
+```bash
+bindings/cpp/scripts/build-package.sh
+```
+
+That puts an archive in `bindings/cpp/packages`, and says its name. In it is one folder, with the headers, the shared
+library and a file for pkg-config. Unpack it where you keep such things, in a path without spaces, and name its
+`lib/pkgconfig` to pkg-config:
+
+```bash
+export PKG_CONFIG_PATH=<the unpacked folder>/lib/pkgconfig
+```
+
+```bash
+c++ -std=c++17 bell.cpp -o bell $(pkg-config --cflags --libs alqontrol)
+```
+
+The program finds the library in the unpacked folder when it runs. The program above is
+`bindings/cpp/examples/bell.cpp`.
+
+## Circuits
+
+[Circuits](circuit.md) says what each method does. In C++ they are:
+
+| | |
+|---|---|
+| `QuantumCircuit circuit(num_qubits, num_clbits)` | Each is 0 if left out |
+| `QuantumCircuit::from_qasm(text)`, `QuantumCircuit::from_qasm_file(path)` | The circuit a program is |
+| `h`, `x`, `y`, `z`, `s`, `sdg`, `t`, `tdg`, `sx`, `id`, `p`, `rx`, `ry`, `rz`, `u`, `cx`, `cy`, `cz`, `ch`, `cp`, `crx`, `cry`, `crz`, `cu`, `swap`, `ccx`, `cswap` | The gates, with [Qiskit's order of arguments](circuit.md#gates): `rz(phi, qubit)` |
+| `append(name, angles, qubits)` | A gate by its name |
+| `measure(qubits, clbits)` | A qubit into a bit, or a list of qubits into a list of bits |
+| `measure_all()`, `reset(qubit)` | |
+| `barrier({0, 1})`, `barrier()` | On these qubits, or on all of them |
+| `delay(duration, qubits, unit)` | A qubit or a list of them, and `"ns"`, `"us"`, `"ms"` or `"s"` |
+| `add_quantum_register(size, name)`, `add_classical_register(size, name)` | |
+| `num_qubits()`, `num_clbits()`, `parameters()` | |
+| `qregs()`, `cregs()` | A list of `Register`, each with a `name` and a `size` |
+| `assign_parameters(values)` | A new circuit, with the values of a `std::map` |
+| `compose(other, qubits, clbits)`, `inverse()`, `control(num_ctrl_qubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.compose(other, {2, 0})`. One control is added if no number is given |
+| `copy()`, `depth()`, `size()`, `to_qasm()` | |
+| `count_ops()` | A `std::map` of names and numbers |
+| `draw()`, `draw({100})` | The circuit as [text](drawing.md), in lines of 100 characters. -1 is one line, however long |
+| `draw_svg(options)` | The circuit as SVG. `SvgOptions` has a `fold`, a `scale` and a `theme`, `Theme::light` or `Theme::dark` |
+| `draw_latex(options)` | The circuit as [LaTeX](drawing.md#as-latex), for a paper. `LatexOptions` has a `fold` |
+
+A list of qubits is written `{0, 1}`, or is any container of whole numbers, such as a `std::vector<int>`. One qubit is
+a list too. A `double` is no qubit: `rz(0, 0.5)`, whose arguments are the wrong way round, does not compile.
+
+`format_qasm(text)` formats a program, and `convert_qasm2(text)` writes an OpenQASM 2 program as OpenQASM 3.
+
+```cpp
+#include <iostream>
+#include <map>
+#include <string>
+
+#include <alqontrol.hpp>
+
+int main() {
+    const auto circuit = alqontrol::QuantumCircuit::from_qasm("input float theta; qubit q; rx(theta) q;");
+    std::map<std::string, double> values;
+    values["theta"] = 1.5;
+    std::cout << circuit.assign_parameters(values).draw();
+}
+```
+
+## Simulating
+
+```cpp
+#include <iostream>
+
+#include <alqontrol.hpp>
+
+int main() {
+    alqontrol::QuantumCircuit circuit(2);
+    circuit.h(0);
+    circuit.cx(0, 1);
+    circuit.measure_all();
+
+    alqontrol::Relaxation relaxation;
+    relaxation.t1 = 50e-6;
+    relaxation.t2 = 70e-6;
+    relaxation.gate_seconds = 20e-9;
+    alqontrol::NoiseModel noise;
+    noise.depolarizing = 0.001;
+    noise.relaxation = relaxation;
+
+    alqontrol::SimulationOptions options;
+    options.shots = 1000;
+    options.seed = 7;
+    options.noise = noise;
+    const auto result = alqontrol::simulate(circuit, options);
+    std::cout << result.get_counts().at("00") << "\n";
+}
+```
+
+| Option | |
+|---|---|
+| `shots` | How many times the circuit is run: 1024 if left out |
+| `seed` | What the random numbers start from. `result.seed()` is the one a run had |
+| `max_qubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out |
+| `noise` | A [noise model](simulator.md#noise): `bit_flip`, `phase_flip`, `depolarizing`, `depolarizing_two_qubit`, `readout_0_as_1`, `readout_1_as_0`, `relaxation` |
+
+`Counts` is a `std::map<std::string, std::int64_t>`. `draw_histogram_svg(counts, options)` draws one as an SVG chart:
+that of a simulation, or any other. `HistogramOptions` has a `scale` and a `theme`.
+
+### In a program that does other work
+
+`simulate`, `get_statevector`, `get_expectation_value`, `get_gradient` and `transpile` may take long, and work until
+they are done. `std::async` puts one on another thread:
+
+```cpp
+#include <future>
+#include <iostream>
+
+#include <alqontrol.hpp>
+
+int main() {
+    alqontrol::QuantumCircuit circuit(1);
+    circuit.h(0);
+    circuit.measure_all();
+
+    auto result = std::async(std::launch::async, [circuit] { return alqontrol::simulate(circuit); });
+    circuit.x(0);  // The simulation has a copy.
+    std::cout << result.get().shots() << "\n";
+}
+```
+
+Any number of threads may use one object at the same time, as long as each calls `const` methods of it, or gives it to a
+function that takes it as `const`. While one thread changes a circuit, no other may use it: give the other a copy. A
+simulation cannot be stopped once it runs.
+
+## States and observables
+
+```cpp
+#include <iostream>
+
+#include <alqontrol.hpp>
+
+int main() {
+    alqontrol::QuantumCircuit circuit(2);
+    circuit.h(0);
+    circuit.cx(0, 1);
+
+    const auto state = alqontrol::get_statevector(circuit);
+    const auto observable = alqontrol::SparsePauliOp::from_list({{"ZZ", 1}, {"XX", 0.5}});
+    for (const auto& [bits, probability] : state.probabilities_dict()) {
+        std::cout << bits << ": " << probability << "\n";
+    }
+    std::cout << state.expectation_value(observable) << "\n";
+}
+```
+
+| | |
+|---|---|
+| `get_statevector(circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `state.probabilities()` | A `std::vector<double>` |
+| `state.amplitudes()`, `state.amplitude(index)` | A `std::vector<std::complex<double>>`, which takes as much memory again as the state, and one of them |
+| `state.probabilities_dict()` | A `std::map` of the values that can be measured, for 20 qubits at most |
+| `get_expectation_value(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `state.expectation_value(observable)`, `get_expectation_value_of_counts(counts, observable)` | What an observable is expected to measure |
+
+### Gradients
+
+`get_gradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes
+downhill:
+
+```cpp
+#include <cstddef>
+#include <iostream>
+#include <map>
+#include <string>
+
+#include <alqontrol.hpp>
+
+int main() {
+    const auto energy = alqontrol::SparsePauliOp::from_list({{"ZZ", 1}, {"XI", 0.5}, {"IX", 0.5}});
+    const auto ansatz = alqontrol::real_amplitudes(2, alqontrol::Entanglement::linear, 1);
+
+    const auto names = ansatz.parameters();
+    std::map<std::string, double> angles;
+    for (const std::string& name : names) {
+        angles[name] = 0.1;
+    }
+    for (int step = 0; step < 200; step++) {
+        const auto gradient = alqontrol::get_gradient(ansatz, angles, energy);
+        for (std::size_t index = 0; index < names.size(); index++) {
+            angles[names[index]] -= 0.2 * gradient[index];
+        }
+    }
+    std::cout << alqontrol::get_expectation_value(ansatz.assign_parameters(angles), energy) << "\n";
+}
+```
+
+It is a `std::vector<double>` with a number a parameter, in the order of `circuit.parameters()`. Every parameter is
+given a value. [Gradients](observables.md#gradients) says which circuits have one.
+
+## Ready-made circuits
+
+[Ready-made circuits](algorithms.md) says what each is for. In C++ each is a function that gives a `QuantumCircuit`:
+
+```cpp
+#include <iostream>
+
+#include <alqontrol.hpp>
+
+int main() {
+    const auto oracle = alqontrol::grover_oracle({"10110"});
+    const auto step = alqontrol::grover_operator(oracle);
+    const int num_steps = alqontrol::optimal_num_iterations(1, 5);  // 1 value marked, of the 32 of 5 qubits
+
+    alqontrol::QuantumCircuit start(5);
+    for (int qubit = 0; qubit < 5; qubit++) {
+        start.h(qubit);
+    }
+    const auto search = start.compose(step.power(num_steps));
+    std::cout << alqontrol::get_statevector(search).probabilities_dict().at("10110") << "\n";
+}
+```
+
+| | |
+|---|---|
+| `qft(num_qubits)`, `phase_estimation(num_evaluation_qubits, unitary)` | |
+| `grover_oracle(marked_states)`, `grover_operator(oracle, state_preparation)` | The values are texts, as keys of counts. The search starts from every value alike if `state_preparation` is left out |
+| `optimal_num_iterations(num_solutions, num_qubits)` | An `int` |
+| `real_amplitudes(num_qubits, entanglement, reps)`, `efficient_su2(num_qubits, entanglement, reps)` | The entanglement is `Entanglement::reverse_linear`, as if left out, `linear`, `circular` or `full`. There are 3 `reps` if left out |
+| `qaoa_ansatz(cost_operator, reps)` | The cost is a `SparsePauliOp`. There is 1 of `reps` if left out |
+| `adder(num_state_qubits)`, `multiplier(num_state_qubits)` | |
+| `prepare_state(amplitudes)` | A `std::vector<std::complex<double>>`, such as what `state.amplitudes()` gives |
+
+## Fitting a circuit to a device
+
+```cpp
+#include <iostream>
+
+#include <alqontrol.hpp>
+
+int main() {
+    alqontrol::QuantumCircuit circuit(3);
+    circuit.h(0);
+    circuit.cx(0, 1);
+    circuit.cx(0, 2);
+    circuit.measure_all();
+
+    const alqontrol::Target target(3, {{0, 1}, {1, 2}}, {"rx", "ry", "rz", "cz"});
+    alqontrol::TranspileOptions options;
+    options.optimization_level = 3;
+    const auto fitted = alqontrol::transpile(circuit, target, options);
+    std::cout << fitted.circuit.to_qasm();
+    for (const int qubit : fitted.final_layout) {
+        std::cout << qubit << " ";
+    }
+}
+```
+
+[Fitting a circuit to a device](transpiler.md) says what is done, and what is refused. In C++ it is:
+
+| | |
+|---|---|
+| `Target target(num_qubits, coupling_map, basis_gates)` | A device of qubits numbered from 0 |
+| `Target::from_device_config(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `target.qubits()`, `target.coupling_map()` | The numbers of its qubits, and the pairs of them a gate can be on |
+| `transpile(circuit, target, options)` | The `circuit`, on hardware qubits, its `initial_layout` and its `final_layout` |
+
+The options are `optimization_level`, from 0 to 3 and 2 if left out, `initial_layout`, a list of the target's qubits,
+and `should_reset_qubits`, which is `true` if left out.
+
+rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+measurement into it, shot by shot. `get_counts_of_shots` counts them under the keys a simulation has:
+
+```cpp
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+
+#include <alqontrol.hpp>
+
+int main() {
+    const auto circuit =
+        alqontrol::QuantumCircuit::from_qasm("bit[2] c; c[0] = measure $0; c[1] = measure $1;");
+    std::map<std::string, std::vector<double>> measured;
+    measured["c[0]"] = {0, 1, 1};
+    measured["c[1]"] = {0, 0, 1};
+    for (const auto& [bits, count] : alqontrol::get_counts_of_shots(circuit, measured)) {
+        std::cout << bits << ": " << count << "\n";
+    }
+}
+```
+
+The circuit is the one that ran, that of `transpile`.
+
+## Errors
+
+What the library refuses is thrown as an `alqontrol::Error`:
+
+```cpp
+#include <iostream>
+
+#include <alqontrol.hpp>
+
+int main() {
+    try {
+        alqontrol::QuantumCircuit::from_qasm("qubit q;\nh q");
+    } catch (const alqontrol::Error& error) {
+        std::cout << error.line() << ":" << error.column() << ": " << error.what() << "\n";
+    }
+}
+```
+
+`line()` and `column()` are where in a program the mistake is, from 1, and 0 if it is in none. `kind()` is
+`ErrorKind::invalid_input`, `ErrorKind::unsupported` or `ErrorKind::internal_error`, a fault of alqontrol's own.
+
+An argument that is a mistake in the program that calls is a `std::invalid_argument`, whose message names it: a qubit
+or a number of shots below 0, a number that does not fit, or a text with a zero character in it.
+
+## Copies and memory
+
+A `QuantumCircuit`, a `SparsePauliOp` and a `Target` are values, as a `std::vector` is: a copy is apart from what it was
+copied from, and what one holds is given back when it is destroyed. Take a circuit as a `const QuantumCircuit&` where
+no copy is needed.
+
+A `Statevector` can be moved, and not copied: one of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB. What was moved
+from is not to be used but to be given another value: the library refuses it with an `Error`.

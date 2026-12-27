@@ -103,6 +103,12 @@ checks:
     - tar -xzf jdk.tar.gz
     - export JAVA_HOME="$PWD/${jdk_release}/Contents/Home"
 
+.macos-arm64-pkg-config:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - command -v pkg-config || brew install pkgconf
+
 # Builds the addon for the system of the job, and tests the package with it.
 .javascript-addon:
   stage: build
@@ -303,3 +309,29 @@ java install linux arm64:
 
 java install macos arm64:
   extends: [.macos-arm64-jdk, .java-install]
+
+# Builds the package for the system of the job, which has one of its own, and tests it unpacked.
+.cpp-package:
+  stage: build
+  needs: []
+  script:
+    - bindings/cpp/scripts/test.sh
+  artifacts:
+    paths: [bindings/cpp/packages/]
+
+cpp package linux x86_64:
+  extends: [.linux-x86_64, .cpp-package]
+
+cpp package linux arm64:
+  extends: [.linux-arm64, .cpp-package]
+
+cpp package macos arm64:
+  extends: [.macos-arm64-pkg-config, .cpp-package]
+
+# The same as the JavaScript job of this name.
+cpp twin linux x86_64:
+  extends: .linux-x86_64
+  stage: package
+  needs: [cpp package linux x86_64]
+  script:
+    - bindings/cpp/scripts/test-on-twin.sh bindings/cpp/packages/*.tar.gz
