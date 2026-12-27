@@ -24,7 +24,10 @@ const HARDWARE_QUBIT_MARK: char = '$';
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Binding {
     /// A `const`, or an angle of a gate that is being applied.
-    Constant(Value),
+    Constant {
+        value_type: ValueType,
+        value: Value,
+    },
     /// A variable. `value` is `None` until the program gives it one.
     Variable {
         value_type: ValueType,
@@ -139,7 +142,7 @@ impl Scopes {
     fn find_seen_everywhere(&self, name: &str) -> Option<usize> {
         let is_hardware_qubit = name.starts_with(HARDWARE_QUBIT_MARK);
         match self.scopes[0].bindings.get(name) {
-            Some(Binding::Constant(_)) => Some(0),
+            Some(Binding::Constant { .. }) => Some(0),
             Some(Binding::Qubits(_)) if is_hardware_qubit => Some(0),
             _ => None,
         }
@@ -150,8 +153,15 @@ impl Scopes {
 mod tests {
     use super::*;
 
-    const ONE: Binding = Binding::Constant(Value::Integer(1));
-    const TWO: Binding = Binding::Constant(Value::Integer(2));
+    const fn get_constant(number: i64) -> Binding {
+        Binding::Constant {
+            value_type: ValueType::Integer { bits: None },
+            value: Value::Integer(number),
+        }
+    }
+
+    const ONE: Binding = get_constant(1);
+    const TWO: Binding = get_constant(2);
 
     fn get_variable() -> Binding {
         Binding::Variable {

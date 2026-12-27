@@ -115,10 +115,9 @@ impl Evaluator<'_> {
         measurement: &Measurement,
         target: Option<&Operand>,
     ) -> Result<()> {
-        if let Some((variable, bit_count)) = self.find_block_bits(target) {
-            let value = self.measure_to_value(span, measurement, Some(bit_count))?;
-            self.set_variable(&variable, value);
-            return Ok(());
+        if let Some(bits) = self.find_variable_bits(target)? {
+            let value = self.measure_to_value(span, measurement, Some(bits.count() as u32))?;
+            return self.set_variable_bits(span, &bits, value);
         }
         let qubits = self.select_measured(span, measurement)?;
         let clbits = self.select_targets(span, target, qubits.len())?;
@@ -292,21 +291,6 @@ impl Evaluator<'_> {
         Ok(self.select(&measurement.qubit, Kind::Qubit)?.indices)
     }
 
-    /// The bits of a block that the target of a measurement names, if it names some: their
-    /// name, and how many they are.
-    fn find_block_bits(&self, target: Option<&Operand>) -> Option<(Identifier, u32)> {
-        let Some(Operand::Identifier(name)) = target else {
-            return None;
-        };
-        match self.scopes.get(&name.name) {
-            Some(Binding::Variable {
-                value_type: ValueType::Bits { count },
-                ..
-            }) => Some((name.clone(), *count)),
-            _ => None,
-        }
-    }
-
     /// Notes that the program reads a bit that only a run gives a value, and gives the error
     /// that says so.
     fn refuse_measured_bit(&mut self, span: Span, clbit: usize) -> Error {
@@ -339,7 +323,7 @@ impl Evaluator<'_> {
             ExpressionKind::Concatenation { lhs, .. } => self.get_aliased_kind(lhs),
             ExpressionKind::IndexExpression { collection, .. } => self.get_aliased_kind(collection),
             ExpressionKind::Identifier { name } => match self.scopes.get(name) {
-                Some(Binding::Clbits(_)) => Kind::Clbit,
+                Some(Binding::Clbits(_) | Binding::Variable { .. }) => Kind::Clbit,
                 _ => Kind::Qubit,
             },
             _ => Kind::Qubit,
@@ -534,7 +518,10 @@ impl Evaluator<'_> {
     fn enter_gate_body(&mut self, definition: &Definition, params: &[f64], qubits: &[usize]) {
         self.scopes.enter_body();
         for (name, param) in definition.params.iter().zip(params) {
-            let angle = Binding::Constant(Value::Float(*param));
+            let angle = Binding::Constant {
+                value_type: ValueType::Float,
+                value: Value::Float(*param),
+            };
             self.scopes.declare(name, angle);
         }
         for (name, qubit) in definition.qubits.iter().zip(qubits) {
@@ -622,7 +609,7 @@ impl Evaluator<'_> {
                 }),
                 Kind::Clbit,
             ) => {
-                return refuse(name.span, "a member of the bits a block declares");
+                return refuse(name.span, "another name for the bits a block declares");
             }
             (Some(_), _) => format!("'{}' is not a {}", name.name, describe(kind)),
             (None, _) => format!("there is no {} named '{}'", describe(kind), name.name),
@@ -648,7 +635,7 @@ impl Evaluator<'_> {
     }
 
     /// The positions an index names in a register of `size`, and whether it names just one.
-    fn get_positions(
+    pub(super) fn get_positions(
         &mut self,
         name: &Identifier,
         index: &IndexElement,
@@ -677,7 +664,7 @@ impl Evaluator<'_> {
 
 /// A value as the number whose bits are given to `bit_count` bits. A number below zero is
 /// what `~` makes of bits: its lowest bits are the ones given.
-fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Result<i64> {
+pub(super) fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Result<i64> {
     let number = match value {
         Value::Integer(number) => number,
         Value::Boolean(flag) => i64::from(flag),

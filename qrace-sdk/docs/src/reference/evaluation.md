@@ -155,10 +155,10 @@ them named as another is refused. The gates of `stdgates.inc` are not among them
 
 Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 
-- A member of the bits a block declares.
+- An alias (`let`) of the bits a block declares.
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
-- `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, as
-  `x[0]`, and a measurement given to what is no bit: `int n = measure q;`.
+- `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, and a measurement given to
+  what is no bit: `int n = measure q;`.
 - An `input` that is a duration, an array or a `complex`.
 - Externs, and an `end` in a subroutine.
 

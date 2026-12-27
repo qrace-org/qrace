@@ -374,6 +374,19 @@ fn what_a_program_may_not_say_is_invalid() {
             "the argument 'b' is given an array by its name",
         ),
         (
+            "int i = 1; int j = i[0];",
+            "'i' has no bits to pick: it has no size",
+        ),
+        ("uint[4] i = 1; i[0] = 2;", "2 does not fit in 1 bits"),
+        (
+            "uint[4] i; i[0] = 1;",
+            "'i' is read before it is given a value",
+        ),
+        (
+            "uint[4] i = 1; i[4] = 1;",
+            "'i' has 4 members, and none at 4",
+        ),
+        (
             "array[int, 2] a; a[2] = 1;",
             "'a' has 2 members, and none at 2",
         ),
@@ -604,8 +617,8 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "durationof is not evaluated yet",
         ),
         (
-            "qubit q; if (true) { bit[2] d; d[0] = measure q; }",
-            "a member of the bits a block declares is not evaluated yet",
+            "if (true) { bit[2] d; let e = d[0:1]; }",
+            "another name for the bits a block declares is not evaluated yet",
         ),
         (
             "array[int, 70000] a;",
@@ -982,6 +995,26 @@ fn a_subroutine_reads_and_changes_the_arrays_it_is_given() {
     ";
 
     assert_eq!(run(program), ["rx(67) 0"]);
+}
+
+#[test]
+fn bits_of_a_variable_are_read_and_given_values() {
+    let program = "
+        qubit q;
+        uint[4] number = 5;
+        number[1] = 1;
+        number[0] ^= 1;
+        rx(number) q;
+        rx(number[1:2]) q;
+        rx(number[{2, 0}]) q;
+        int[4] signed = 0;
+        signed[-1] = 1;
+        ry(signed) q;
+        if (true) { bit[3] flags; flags[2] = 1; if (flags[2]) { z q; } }
+    ";
+
+    let expected = ["rx(6) 0", "rx(3) 0", "rx(1) 0", "ry(-8) 0", "z 0"];
+    assert_eq!(run(program), expected);
 }
 
 #[test]

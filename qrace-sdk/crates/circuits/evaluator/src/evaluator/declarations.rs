@@ -133,7 +133,7 @@ impl Evaluator<'_> {
         self.check_is_outside_gates(name.span, "a constant is declared")?;
         let value_type = self.get_declared_type(classical_type)?;
         let value = self.get_initial_value(initial, value_type)?;
-        self.declare(name, Binding::Constant(value))
+        self.declare(name, Binding::Constant { value_type, value })
     }
 
     /// `name = value;`, or `name += value;` and the like.
@@ -147,12 +147,12 @@ impl Evaluator<'_> {
             return self.assign_clbits(target, op, value);
         }
         let (name, indices) = split_operand(target);
+        let indices: Vec<&IndexElement> = indices.iter().collect();
         if self.is_array_name(&name.name) {
-            let indices: Vec<&IndexElement> = indices.iter().collect();
             return self.assign_to_array(name, &indices, op, value);
         }
         if !indices.is_empty() {
-            return refuse(value.span, "an assignment to a member of a variable");
+            return self.assign_variable_bits(name, &indices, op, value);
         }
         let given = self.get_value(value)?;
         let (value_type, old) = self.get_variable(name)?;
@@ -305,11 +305,12 @@ impl Evaluator<'_> {
         }
     }
 
-    fn get_variable(&self, name: &Identifier) -> Result<(ValueType, Option<Value>)> {
+    /// The type of a variable, and its value if the program has given it one.
+    pub(super) fn get_variable(&self, name: &Identifier) -> Result<(ValueType, Option<Value>)> {
         let message = match self.scopes.get(&name.name) {
             Some(Binding::Variable { value_type, value }) => return Ok((*value_type, *value)),
             Some(Binding::Clbits(_)) => format!("'{}' is a bit, and no variable", name.name),
-            Some(Binding::Constant(_)) => {
+            Some(Binding::Constant { .. }) => {
                 format!("'{}' is a constant, and keeps its value", name.name)
             }
             Some(Binding::Qubits(_)) => format!("'{}' is a qubit, and has no value", name.name),

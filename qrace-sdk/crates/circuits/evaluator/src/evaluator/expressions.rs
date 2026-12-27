@@ -114,7 +114,7 @@ impl Evaluator<'_> {
 
     fn get_named_value(&mut self, span: Span, name: &str) -> Result<Value> {
         let message = match self.scopes.get(name) {
-            Some(Binding::Constant(value)) => return Ok(*value),
+            Some(Binding::Constant { value, .. }) => return Ok(*value),
             Some(Binding::Variable {
                 value: Some(value), ..
             }) => return Ok(*value),
@@ -192,7 +192,7 @@ impl Evaluator<'_> {
     }
 
     /// `a[0][1]`: a value of an array. `c[0]` or `c[0:1]`: some of the bits of a register, as a
-    /// number.
+    /// number, or of a variable.
     fn get_member_value(&mut self, expression: &Expression) -> Result<Value> {
         let Some((name, indices)) = get_name_and_indices(expression) else {
             return refuse(expression.span, "a member of a value without a name");
@@ -205,7 +205,7 @@ impl Evaluator<'_> {
                 let clbits = self.select_clbit_members(&name, index)?;
                 self.read_clbits(name.span, &clbits)
             }
-            _ => refuse(name.span, "a member of a variable"),
+            _ => self.get_variable_bits(&name, &indices),
         }
     }
 }

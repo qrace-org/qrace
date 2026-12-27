@@ -13,11 +13,11 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 2: the whole language
 
-- A member of the bits a block declares: `b[0]`.
+- An alias (`let`) of the bits a block declares.
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
   and the steps of a device are, which a circuit does not say.
-- `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, and a
-  measurement given to an integer.
+- `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, and a measurement given to an
+  integer.
 - A `switch` on what is measured with more than 20 cases that are reached: it is written as an `if` in the
   `else` of the one before, and a program is read 64 levels deep.
 - Externs, an `end` in a subroutine, and a parameter added to a circuit that is built: `rx(theta, 0)`.

@@ -22,6 +22,7 @@ mod quantum;
 mod ranges;
 mod subroutines;
 mod timing;
+mod variable_bits;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;

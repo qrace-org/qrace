@@ -29,7 +29,7 @@ pub(crate) enum Value {
     Integer(i64),
     Float(f64),
     Boolean(bool),
-    /// A length of time, in nanoseconds, in which the lengths programs write are exact.
+    /// A length of time, in nanoseconds, in which 0.1us is as long as 100ns.
     Duration(f64),
 }
 
@@ -52,6 +52,19 @@ pub(crate) enum ValueType {
     Bits {
         count: u32,
     },
+}
+
+impl ValueType {
+    /// How many bits a value of the type is of, if it is of a number of them.
+    pub(crate) fn get_bit_count(self) -> Option<usize> {
+        match self {
+            ValueType::Bits { count } => Some(count as usize),
+            ValueType::Integer { bits } | ValueType::UnsignedInteger { bits } => {
+                bits.map(|bits| bits as usize)
+            }
+            ValueType::Float | ValueType::Boolean | ValueType::Duration => None,
+        }
+    }
 }
 
 /// Why a value could not be computed. The caller knows where in the program it is, and makes
@@ -185,6 +198,15 @@ pub(crate) fn call_function(name: &str, arguments: &[Value]) -> Result<Value, Fa
         (_, &[argument]) => call_float_function(name, get_number(argument)?),
         _ => Err(get_unknown_function(name, arguments.len())),
     }
+}
+
+/// The bits at some places of a number, as a number of their own.
+pub(crate) fn pick_bits(number: i64, places: &[usize]) -> i64 {
+    let mut picked = 0;
+    for (place_in_picked, place) in places.iter().enumerate() {
+        picked |= (number >> place & 1) << place_in_picked;
+    }
+    picked
 }
 
 /// Whether a value is true, as the condition of an `if` or a `while`.

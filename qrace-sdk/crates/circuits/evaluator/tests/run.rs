@@ -118,6 +118,23 @@ fn a_register_is_read_as_a_number_whose_lowest_bit_is_its_first() {
 }
 
 #[test]
+fn a_qubit_is_measured_into_one_bit_of_a_variable() {
+    let program = "
+        qubit[2] q; bit[3] c;
+        if (true) {
+            bit[3] d;
+            d[2] = measure q[0];
+            d[0:1] = measure q;
+            c = d;
+        }
+    ";
+
+    let (_, bits) = run_on_device(program, &[true, false, true]);
+
+    assert_eq!(bits, [false, true, true]);
+}
+
+#[test]
 fn bits_are_given_values_the_program_works_out() {
     let program = "
         qubit q; bit[3] c = \"110\"; bit d;
