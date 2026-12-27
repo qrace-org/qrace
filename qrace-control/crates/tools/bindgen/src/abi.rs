@@ -75,6 +75,8 @@ pub struct ErrorClasses {
     pub javascript: Option<String>,
     /// The function of R that makes the condition a call stops with: `library_failure`.
     pub r: Option<String>,
+    /// The class with its module, such as `Abc::LibraryError`.
+    pub ruby: Option<String>,
     /// The type that makes what is thrown, with `make` and `makeInvalidArgument`: `AbcFailure`.
     pub swift: Option<String>,
 }

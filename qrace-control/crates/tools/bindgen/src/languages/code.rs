@@ -69,7 +69,7 @@ impl Code {
 pub fn get_template_body(template: &str) -> &str {
     let mut body = template;
     while let Some((line, rest)) = body.split_once('\n') {
-        if !line.starts_with("//") {
+        if !line.starts_with("//") && !line.starts_with('#') {
             break;
         }
         body = rest;
@@ -104,6 +104,7 @@ mod tests {
             get_template_body(template),
             "// What it is.\nclass Thing {}\n"
         );
+        assert_eq!(get_template_body("# A notice.\n\nx = 1\n"), "x = 1\n");
         assert_eq!(get_template_body("'use strict';\n"), "'use strict';\n");
     }
 }

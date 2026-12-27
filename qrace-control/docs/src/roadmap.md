@@ -83,7 +83,6 @@ a cluster and starts a twin.
   build must be told to put the libraries in.
 - Build the libraries of the Dart package with a build hook, so that `dart build` puts them beside a program. A hook
   needs packages of pub.dev, and the package has none.
-- Generate the low layer of Ruby, whose toolchain the image has.
 - Feed the generator the C ABI of alqontrol and of `rfqontrol-tuner`, each from its own repository.
 
 ## Open questions

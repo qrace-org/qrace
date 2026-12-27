@@ -22,7 +22,7 @@ cargo run -p rfqontrol-bindgen -- generate crates/interface/c/abi.json \
     --language csharp --output bindings/csharp/generated/rfqontrol
 ```
 
-The languages are `cpp`, `csharp`, `dart`, `java`, `javascript`, `r` and `swift`.
+The languages are `cpp`, `csharp`, `dart`, `java`, `javascript`, `r`, `ruby` and `swift`.
 
 ## What it reads
 
@@ -94,6 +94,7 @@ dart = "../../errors.dart#AbcException"
 java = "abc.AbcException"
 javascript = "../errors.js#AbcError"
 r = "abc_failure"
+ruby = "Abc::Error"
 swift = "AbcFailure"
 ```
 
@@ -105,17 +106,17 @@ swift = "AbcFailure"
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 | `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. `index` above is one number that may be left out, beside `num_bins`. |
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
-| `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait: so far Dart. |
+| `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait: so far Dart and Ruby. |
 | `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. See [the error of a wrapper](#the-error-of-a-wrapper). |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
 
 ### The error of a wrapper
 
-A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript, `Error` in C++, `Failure` in Swift or a
-condition of the class `<name>_failure` in R, unless `errors` names a class of the wrapper: one that says what kind of
-failure it is in the wrapper's own words. The layer then has none of its own. The class is made of five values, in
-this order:
+A failure is thrown as `<Prefix>Exception`, `<Prefix>Error` in JavaScript, `Error` in C++, `Failure` in Swift
+and Ruby or a condition of the class `<name>_failure` in R, unless `errors` names a class of the wrapper: one
+that says what kind of failure it is in the wrapper's own words. The layer then has none of its own. The class
+is made of five values, in this order:
 
 | Language | Constructor |
 | --- | --- |
@@ -238,13 +239,14 @@ Every language keeps the same rules:
   in Swift by letting go of the last reference to it. Closing twice is safe, and using a closed one is the language's
   error, not a crash. A handle in use by a call is not freed under it, and is used by one call at a time: the library
   changes some through a pointer it takes for the only one. A call on another thread waits its turn, and one that
-  takes several handles waits for them in the order they were made in, not the order it is given them in, so two calls
-  never each hold what the other waits for. In JavaScript, where the one thread must not wait, a call on a handle in
-  use is refused. In C++ a handle is not to be used by two threads at once, as nothing of its standard library is: the
-  program sees to that. In Swift the compiler sees to it, as a handle is not `Sendable`; a wrapper may share those
-  that the C ABI says several threads may read. R makes one call at a time. In Dart, where the one thread must not
-  wait either, a call that may take long takes its turn on all its handles at once, and any other is refused while one
-  is not done; the calls on a handle that the C ABI says several threads may read do not wait, nor are they refused.
+  takes several handles waits for them in an order that is the same for every call, not the one it is given them in,
+  so two calls never each hold what the other waits for. In JavaScript, where the one thread must not wait, a call on
+  a handle in use is refused. In C++ a handle is not to be used by two threads at once, as nothing of its standard
+  library is: the program sees to that. In Swift the compiler sees to it, as a handle is not `Sendable`; a wrapper may
+  share those that the C ABI says several threads may read. R makes one call at a time. In Dart, where the one thread
+  must not wait either, a call that may take long takes its turn on all its handles at once, and any other is refused
+  while one is not done. In Dart and in Ruby, the calls on a handle that the C ABI says several threads may read do
+  not wait for each other.
 - **A failure** is the language's exception, with the message, the status as its kind, and the
   line, column and detail if the ABI has them. They are read on the thread that made the call,
   right after it, since the library keeps them by thread.
@@ -262,11 +264,12 @@ Every language keeps the same rules:
   in Dart a `Future`, and runs in another isolate.
 
 Names follow the language: `rfq_qasm_parse` is `RfqApi.QasmParse` in C#, `RfqApi.qasmParse` in Java, `qasmParse` in
-JavaScript, Dart and Swift, `qasm_parse` in C++ and `rfq_qasm_parse` in R; `RFQ_INVALID_INPUT` is `RfqStatus.InvalidInput` in C#,
-`Status::invalid_input` in C++, `Status.invalidInput` in Dart and Swift, `"invalid_input"` in R and `RfqStatus.INVALID_INPUT` in the others. The
-variants of an enum lose the words they all start with. A name that the language keeps for itself, or that the layer
-has for something of its own, has a `_` after it: `abc_new` is `new_` in Java, JavaScript and C++. A parameter in C#
-has C#'s own mark instead, `@operator`.
+JavaScript, Dart and Swift, `qasm_parse` in C++ and Ruby, and `rfq_qasm_parse` in R; `RFQ_INVALID_INPUT` is
+`RfqStatus.InvalidInput` in C#, `Status::invalid_input` in C++, `Status.invalidInput` in Dart and Swift,
+`"invalid_input"` in R, `:invalid_input` in Ruby and `RfqStatus.INVALID_INPUT` in the others. The variants of an enum
+lose the words they all start with. A name that the language keeps for itself, or that the layer has for something of
+its own, has a `_` after it: `abc_new` is `new_` in Java, JavaScript and C++. A parameter in C# has C#'s own mark
+instead, `@operator`.
 
 ### C++
 
@@ -448,6 +451,25 @@ try {
 } on RfqontrolException catch (error) {
   print('${error.line}:${error.column}: ${error.message}');
 }
+```
+
+### Ruby
+
+For Ruby 3.2 or later, over `fiddle`, which comes with it: `api.rb`, a module `<Name>Layer` with a function for each
+of the C ABI, and beside it the enums, structs and handles. The wrapper sets the constant `LIBRARY_PATH` of the module
+to the path of the shared library before it requires `api.rb`. An enum is a hash of its symbols, a struct is a
+`Struct` with keywords, and several results are a hash. A handle is freed by a finalizer, or by `close`, and a call on
+a closed one is an `IOError`. Other threads run during a call, and what interrupts one, as `Timeout` does, waits until
+it is done. `fiddle` passes no struct by value: one of one or two `double`s is passed as those, and the generator
+refuses any other.
+
+```ruby
+schedule = RfqontrolLayer.convert_to_schedule(program, nil)
+begin
+  RfqontrolLayer.qasm_parse("qubit q;\n\n  ¤")
+rescue Rfqontrol::Error => e
+  puts "#{e.line}:#{e.column}: #{e.message}"
+end
 ```
 
 ### What a layer does not do yet

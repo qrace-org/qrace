@@ -19,6 +19,7 @@
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#TwinLibraryError",
     "r": "twin_library_failure",
+    "ruby": null,
     "swift": "TwinLibraryFailure"
   },
   "free_text": "rfq_twin_free_string",

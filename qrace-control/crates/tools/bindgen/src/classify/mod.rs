@@ -152,6 +152,13 @@ fn check_errors_name_classes(errors: &ErrorClasses) -> Result<()> {
             )));
         }
     }
+    if let Some(class_name) = &errors.ruby
+        && !class_name.split("::").all(is_identifier)
+    {
+        return Err(Error::new(format!(
+            "bindings.toml: `{class_name}` under [errors] is no name of a class"
+        )));
+    }
     for class in [&errors.dart, &errors.javascript].into_iter().flatten() {
         match class.split_once('#') {
             Some((module, name)) if is_module_path(module) && is_identifier(name) => {}

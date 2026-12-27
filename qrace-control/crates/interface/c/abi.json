@@ -19,6 +19,7 @@
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
     "r": "library_failure",
+    "ruby": null,
     "swift": "LibraryFailure"
   },
   "free_text": "rfq_free_string",
