@@ -213,6 +213,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `bindings/cpp`, `bindings/dart`, `bindings/swift`: the archive of the package names no user or group. It had the login
+  name of whoever built it on every file.
 - `alqontrol`: an index's range counts from the end where it is below zero: `q[0:-1]` is every member of `q`, and was
   none.
 - `bindings/r`: a date, or another number with a class, is refused where a number is expected:

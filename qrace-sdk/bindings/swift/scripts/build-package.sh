@@ -31,5 +31,5 @@ cp -R README.md Sources generated lib "$package_dir"
 cp "$repository_dir/LICENSE" "$package_dir"
 # The tests need the repository, and stay in it.
 sed '/testTarget/d' Package.swift > "$package_dir/Package.swift"
-tar -czf "$archive" -C "$work_dir" alqontrol
+tar --numeric-owner -czf "$archive" -C "$work_dir" alqontrol
 echo "$archive"

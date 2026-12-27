@@ -31,5 +31,5 @@ cd "$dart_dir"
 cp -RL README.md example lib "$package_dir"
 cp "$repository_dir/LICENSE" "$package_dir"
 sed "s/^version: .*/version: $version/" pubspec.yaml > "$package_dir/pubspec.yaml"
-tar -czf "$archive" -C "$work_dir" alqontrol
+tar --numeric-owner -czf "$archive" -C "$work_dir" alqontrol
 echo "$archive"
