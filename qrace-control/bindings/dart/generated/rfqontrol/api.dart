@@ -15,7 +15,7 @@
 import 'dart:async';
 import 'dart:ffi';
 
-import 'failure.dart' show RfqException;
+import '../../errors.dart' show makeLibraryError;
 import 'enums.dart';
 import 'handles.dart';
 import 'structs.dart';
@@ -36,7 +36,7 @@ void check(int status) {
   if (status == 0) {
     return;
   }
-  throw RfqException(
+  throw makeLibraryError(
     Status.read(status),
     readText(native.lastErrorMessage()) ?? '',
     native.lastErrorLine(),

@@ -15,7 +15,7 @@
   "error_classes": {
     "cpp": "rfqontrol/error.hpp#rfqontrol::detail::TwinLibraryError",
     "csharp": "Rfqontrol.RfqontrolException",
-    "dart": null,
+    "dart": "../../errors.dart#makeTwinLibraryError",
     "java": "rfqontrol.RfqontrolException",
     "javascript": "../../dist/errors.js#TwinLibraryError",
     "r": "twin_library_failure",

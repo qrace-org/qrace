@@ -199,14 +199,14 @@ void rfq_qblox_close(RfqQbloxCluster *cluster);
 - **Python** binds the Rust API directly with PyO3, in `bindings/python`.
 - **Go** binds the C ABI with cgo, in `bindings/go`.
 - **Other languages** bind the C ABI through a low layer that is generated, under a layer written by hand in
-  the language's own idiom. C++, C#, Java, Swift, R, and JavaScript with TypeScript have both. The [wrapper
-  generator](reference/bindgen.md) reads the source of a C ABI and writes what it is to `abi.json`, beside the
-  crate's `Cargo.toml`: its functions, handles, structs and enums, and who frees what. From that it writes
-  each language's low layer to `bindings/<language>/generated`: so far C++, in `bindings/cpp`, C#, in
-  `bindings/csharp`, Java, in `bindings/java`, Swift, in `bindings/swift`, R, in `bindings/r`, and JavaScript
-  with TypeScript, in `bindings/javascript`, whose layer is an addon in Rust that links the C ABI. It serves
-  any library whose C ABI keeps to the same conventions, which those of alqontrol and `rfqontrol-tuner` are to
-  be given to it for.
+  the language's own idiom. C++, C#, Dart, Java, Swift, R, and JavaScript with TypeScript have both. The
+  [wrapper generator](reference/bindgen.md) reads the source of a C ABI and writes what it is to `abi.json`,
+  beside the crate's `Cargo.toml`: its functions, handles, structs and enums, and who frees what. From that it
+  writes each language's low layer to `bindings/<language>/generated`: so far C++, in `bindings/cpp`, C#, in
+  `bindings/csharp`, Dart, in `bindings/dart`, Java, in `bindings/java`, Swift, in `bindings/swift`, R, in
+  `bindings/r`, and JavaScript with TypeScript, in `bindings/javascript`, whose layer is an addon in Rust that
+  links the C ABI. It serves any library whose C ABI keeps to the same conventions, which those of alqontrol
+  and `rfqontrol-tuner` are to be given to it for.
 
 A wrapper adds its language's idioms (exceptions or error values, native arrays) and no behaviour.
 

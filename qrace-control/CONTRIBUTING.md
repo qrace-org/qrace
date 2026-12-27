@@ -55,6 +55,7 @@ tools/toolchains/image.sh run sh -c 'cd bindings/csharp && scripts/build-librari
 tools/toolchains/image.sh run sh -c 'cd bindings/java && scripts/build-libraries.sh && ./gradlew test'
 tools/toolchains/image.sh run bindings/swift/scripts/test.sh
 tools/toolchains/image.sh run bindings/r/scripts/test.sh
+tools/toolchains/image.sh run bindings/dart/scripts/test.sh
 tools/toolchains/image.sh run sh -c 'cd bindings/javascript && npm ci && npm run build && npm test'
 ```
 

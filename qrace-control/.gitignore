@@ -26,3 +26,7 @@ __pycache__/
 /bindings/swift/packages/
 /bindings/r/native/
 /bindings/r/packages/
+/bindings/dart/.dart_tool/
+/bindings/dart/lib/src/native/
+/bindings/dart/packages/
+/bindings/dart/pubspec.lock

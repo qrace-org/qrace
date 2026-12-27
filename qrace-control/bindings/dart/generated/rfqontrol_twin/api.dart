@@ -15,7 +15,7 @@
 import 'dart:async';
 import 'dart:ffi';
 
-import 'failure.dart' show RfqTwinException;
+import '../../errors.dart' show makeTwinLibraryError;
 import 'enums.dart';
 import 'handles.dart';
 import 'structs.dart';
@@ -33,7 +33,7 @@ void check(int status) {
   if (status == 0) {
     return;
   }
-  throw RfqTwinException(
+  throw makeTwinLibraryError(
     Status.read(status),
     readText(native.lastErrorMessage()) ?? '',
     0,

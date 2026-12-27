@@ -1,0 +1,165 @@
+# Dart
+
+The package is in `bindings/dart`, for Dart 3.8 or later. It is written by hand over the [generated low
+layer](./bindgen.md#dart) of the [C ABI](./c-abi.md). It compiles a program, runs it on a cluster and starts a
+[twin](./twin.md); what it does not have yet is on the [roadmap](../roadmap.md#wrappers-in-other-languages).
+
+```dart
+import 'dart:io';
+
+import 'package:rfqontrol/rfqontrol.dart';
+
+Future<void> main() async {
+  final device = DeviceConfig.fromFile('device.json');
+  final hardware = HardwareConfig.fromFile('hardware.json');
+  final program = File('bell.qasm').readAsStringSync();
+  final compiled = await compile(program, device: device, hardware: hardware, repetitions: 100);
+
+  final twin = await Twin.start(Chip.fromFile('chip.toml'), Wiring.fromFile('wiring.toml'));
+  final cluster = await Cluster.connect(twin.clusterAddress);
+  final results = await cluster.run(compiled.clusters['cluster']!);
+  if (results['c[0]']!.values case Thresholded(:final bits)) {
+    print(bits); // a 0 or a 1 for each repetition
+  }
+  await cluster.close();
+  await twin.stop();
+}
+```
+
+The files are in `crates/twin/twin/examples/data`. For a cluster in the laboratory, leave out the twin and connect to
+the address of the cluster: `Cluster.connect('192.168.0.2')`.
+
+## Install
+
+Nothing is published yet. Build the package from a checkout, with a Rust toolchain:
+
+```sh
+cd bindings/dart
+scripts/build-package.sh   # an archive in packages/, with the libraries for this system
+```
+
+Unpack the archive, and name the folder in the `pubspec.yaml` of your program:
+
+```yaml
+dependencies:
+  rfqontrol:
+    path: ../rfqontrol
+```
+
+A program that `dart compile exe` makes does not know where its packages were: copy the two libraries from
+`lib/src/native/<system>` to beside it.
+
+It runs on Linux with glibc 2.35 or later (x86_64 or arm64).
+
+## Compile a program
+
+| Dart | Gives |
+| --- | --- |
+| `compile(program, device:, hardware:, ...)` | A `CompiledInstructions`: `clusters`, the `ClusterInstructions` of each cluster by name, and `generic`, what to set the local oscillators outside the clusters to, by name, as `lo0.frequency`. |
+| `DeviceConfig`, `HardwareConfig` | The [device](./device-configuration.md) and the hardware configuration. Each is made with `fromFile(path)`, read by the end of its name, `.json`, `.yaml` or `.yml`; `fromJson(text)`; or `fromYaml(text)`; and has `toJson()`. |
+| `ClusterInstructions` | What one cluster does. `toJson()` and `fromJson(text)` take it to another isolate or process. |
+
+`compile` works off the event loop, and several programs compile at one time. Its other arguments may each be left
+out:
+
+| Argument | What it is |
+| --- | --- |
+| `repetitions` | How many times the program is run: once if left out. |
+| `inputs` | The value of each [`input`](./openqasm.md#inputs), by name: `true`, `3`, `0.5`, or a list, with a list for each row if it has several dimensions. A duration is in seconds. |
+| `includes` | The text of each [file it includes](./openqasm.md#included-files), by name. |
+| `timeStep` | How long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
+| `maxOperations` | The most operations the program may come to, those inside loops counted once. |
+
+```dart
+import 'dart:math';
+
+import 'package:rfqontrol/rfqontrol.dart';
+
+const program = '''
+  include "stdgates.inc";
+  input angle theta;
+  qubit q;
+  rx(theta) q;
+  bit c = measure q;
+''';
+
+Future<void> main() async {
+  final device = DeviceConfig.fromFile('device.json');
+  final hardware = HardwareConfig.fromFile('hardware.json');
+
+  final compiled = await compile(program, device: device, hardware: hardware, inputs: {'theta': pi / 2});
+  print(compiled.clusters.keys);
+}
+```
+
+## Run it on a cluster
+
+A `Cluster` waits for the instrument off the event loop. Its calls are done one after the other, in the order they are
+made in. A timeout is a `Duration`, and 10 seconds if left out.
+
+| Dart | Gives, in a `Future` |
+| --- | --- |
+| `Cluster.connect(address, timeout:)` | A `Cluster`. The timeout is for the connection, and for each answer after it. |
+| `getIdentity()` | An `Identity`: `manufacturer`, `model`, and `serial` and `firmwareVersion`, null if the cluster does not say them. |
+| `getModules()` | Each `ClusterModule` by its slot: its `model` and `isRf`. |
+| `prepare(instructions)`, `start(instructions)` | Nothing. Sets the cluster up, and starts all its sequencers together. |
+| `waitUntilDone(instructions, timeout:)` | Nothing, once every sequencer has stopped. |
+| `getResults(instructions)` | The [results](#results). |
+| `run(instructions, timeout:)` | The results, after the four steps above with no other call between them. The timeout is that of `waitUntilDone`. |
+| `close()` | Nothing. Closes the connection, once the calls before it are done. It is closed too when nothing holds the cluster any more. |
+
+No object of the package can be sent to another isolate, as each stands for something in the library, but for the
+results and what is read out of the others.
+
+## Results
+
+The results are by the label of an acquisition, `c` for a bit and `c[0]` for one of a register. Each is an
+`AcquisitionResult`, with the `protocol` it was acquired with, the `binMode`, the `repetitions` its values hold and the
+`values`, of one of these classes:
+
+| Class | Has |
+| --- | --- |
+| `Thresholded` | `bits`: a 0 or a 1 for each repetition, or the fraction that were 1 if they were averaged |
+| `IqPoints` | `points` of the IQ plane, each a record of `i` and `q` |
+| `TriggerCounts` | `counts` of triggers |
+| `TriggerDistribution` | `occurrences`: how many repetitions had each count of triggers there was, by the count |
+| `TriggerTimes` | `times`, in nanoseconds |
+| `TimeTraces` | `windows`: for each, the times of its triggers, in nanoseconds |
+
+A value that nothing was acquired for is NaN. See [Results](./qblox-compiler.md#results).
+
+## The twin
+
+| Dart | Gives |
+| --- | --- |
+| `Chip`, `Wiring` | What the [twin](./twin.md) plays. Each is made with `fromFile(path)`, for `.toml` too, `fromToml(text)` or `fromJson(text)`, and has `toJson()`. |
+| `Twin.start(chip, wiring, ...)` | A `Twin`, in a `Future`. It may be told the name of the `cluster` in the wiring, the `port`, the `seed` of the noise and `modules`, a `ModuleType` by slot. |
+| `clusterAddress`, `rackAddresses` | Where the cluster listens, and where each SPI rack does, by name. |
+| `stop()` | Nothing, in a `Future`. Stops it: its instruments take no more connections. |
+
+A twin that nothing holds any more is stopped too, so keep it for as long as a cluster is connected to it, as by
+calling `stop()` at the end.
+
+## Errors
+
+What the library refuses, and what fails on an instrument, is an `RfqontrolException`. Its `kind` is an `ErrorKind`:
+`connection`, `timeout`, `protocol`, `instrument`, `unsupported`, `invalidInput`, `stopped` or `internal`. A mistake in
+a program has the `line` and the `column` it is at, from 1, and for many refusals a [`detail`](./errors.md), the text of
+JSON that says what it is about.
+
+```dart
+import 'package:rfqontrol/rfqontrol.dart';
+
+Future<void> main() async {
+  final device = DeviceConfig.fromFile('device.json');
+  final hardware = HardwareConfig.fromFile('hardware.json');
+  try {
+    await compile('qubit q;\nflip q;', device: device, hardware: hardware);
+  } on RfqontrolException catch (error) {
+    print('${error.kind.name} at line ${error.line}: ${error.message}');
+  }
+}
+```
+
+An argument that is no value of its parameter, such as a negative number of repetitions, is an `ArgumentError`, and a
+call on a cluster that is closed is a `StateError`. A file that cannot be read is a `FileSystemException`.
