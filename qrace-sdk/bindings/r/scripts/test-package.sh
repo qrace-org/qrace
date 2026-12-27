@@ -44,6 +44,13 @@ if grep "WARNING" check.txt; then
     exit 1
 fi
 tail -n 5 check.txt | grep "^Status"
+# It says nothing of the smaller faults of a page, such as a word in braces with no macro before them.
+tar -xzf "$archive" -C "$work_dir"
+Rscript -e 'for (page in commandArgs(TRUE)) print(tools::checkRd(page))' "$work_dir"/alqontrol/man/*.Rd > pages.txt
+if [ -s pages.txt ]; then
+    cat pages.txt >&2
+    exit 1
+fi
 echo "ok"
 
 echo "The examples of the docs:"
