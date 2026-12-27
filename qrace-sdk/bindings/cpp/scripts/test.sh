@@ -71,6 +71,21 @@ compile bell "$cpp_dir/examples/bell.cpp"
 diff "$cpp_dir/examples/bell.txt" "$work_dir/bell.txt"
 echo "ok"
 
+echo "The example, built by CMake:"
+if command -v cmake > /dev/null; then
+    mkdir "$work_dir/project"
+    cp "$cpp_dir/examples/bell.cpp" "$work_dir/project"
+    awk '/^```cmake$/ { is_code = 1; next } /^```$/ { is_code = 0 } is_code' \
+        "$repository_dir/docs/src/reference/cpp.md" > "$work_dir/project/CMakeLists.txt"
+    cmake -S "$work_dir/project" -B "$work_dir/project/build" -DCMAKE_PREFIX_PATH="$work_dir/package" > /dev/null
+    cmake --build "$work_dir/project/build" > /dev/null
+    "$work_dir/project/build/bell" > "$work_dir/bell.txt"
+    diff "$cpp_dir/examples/bell.txt" "$work_dir/bell.txt"
+    echo "ok"
+else
+    echo "skipped: there is no CMake here"
+fi
+
 echo "The examples of the docs:"
 for page in bindings/cpp/README.md docs/src/getting-started.md docs/src/reference/cpp.md; do
     awk -v folder="$work_dir" '

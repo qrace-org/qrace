@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 
 # Builds the package for the system this runs on: an archive in packages/ of a folder with the headers, the
-# library and what pkg-config reads of it. Says where the archive is.
+# library and what pkg-config and CMake read of it. Says where the archive is.
 
 set -eu
 
@@ -34,12 +34,16 @@ work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 package_dir="$work_dir/$package_name"
 
-mkdir -p "$cpp_dir/packages" "$package_dir/lib/pkgconfig"
+mkdir -p "$cpp_dir/packages" "$package_dir/lib/pkgconfig" "$package_dir/lib/cmake/alqontrol"
 cp -R "$cpp_dir/include" "$package_dir/include"
 cp -R "$cpp_dir/generated" "$package_dir/include/alqontrol/generated"
 cp "$repository_dir/crates/interface/c/include/alqontrol.h" "$package_dir/include"
 cp "$repository_dir/LICENSE" "$package_dir"
 "$cpp_dir/../scripts/build-library.sh" alqontrol-ffi "$package_dir/lib/libalqontrol_ffi.$extension" >&2
 sed "s/@version@/$version/" "$cpp_dir/pkgconfig/alqontrol.pc.in" > "$package_dir/lib/pkgconfig/alqontrol.pc"
+for file in alqontrol-config.cmake alqontrol-config-version.cmake; do
+    sed -e "s/@version@/$version/" -e "s/@extension@/.$extension/" "$cpp_dir/cmake/$file.in" \
+        > "$package_dir/lib/cmake/alqontrol/$file"
+done
 tar -czf "$archive" -C "$work_dir" "$package_name"
 echo "$archive"

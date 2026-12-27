@@ -37,8 +37,8 @@ bindings/cpp/scripts/build-package.sh
 ```
 
 That puts an archive in `bindings/cpp/packages`, and says its name. In it is one folder, with the headers, the shared
-library and a file for pkg-config. Unpack it where you keep such things, in a path without spaces, and name its
-`lib/pkgconfig` to pkg-config:
+library and files for pkg-config and CMake. Unpack it where you keep such things, in a path without spaces, and name
+its `lib/pkgconfig` to pkg-config:
 
 ```bash
 export PKG_CONFIG_PATH=<the unpacked folder>/lib/pkgconfig
@@ -46,6 +46,18 @@ export PKG_CONFIG_PATH=<the unpacked folder>/lib/pkgconfig
 
 ```bash
 c++ -std=c++17 bell.cpp -o bell $(pkg-config --cflags --libs alqontrol)
+```
+
+With CMake, name the unpacked folder in `CMAKE_PREFIX_PATH`, as in
+`cmake -B build -DCMAKE_PREFIX_PATH=<the unpacked folder>`, and link the target it finds:
+
+```cmake
+cmake_minimum_required(VERSION 3.16)
+project(bell CXX)
+
+find_package(alqontrol REQUIRED)
+add_executable(bell bell.cpp)
+target_link_libraries(bell PRIVATE alqontrol::alqontrol)
 ```
 
 The program finds the library in the unpacked folder when it runs. The program above is

@@ -53,7 +53,6 @@ prototypes grow into is in [the design](./design.md).
 ## Prototype 7: more languages
 
 - Go.
-- The C++ package for a build with CMake, which has to find it by `find_package`: it is found by pkg-config only.
 - The Ruby and Dart packages on macOS, whose scripts build them there and which no test has run on.
 - The R package on macOS, which it is not built for.
 - The Dart package in a Flutter app, whose build has to bundle the library: none has been tried.

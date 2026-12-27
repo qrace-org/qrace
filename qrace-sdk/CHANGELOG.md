@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/cpp`: CMake finds the package, with `find_package(alqontrol)` and the target `alqontrol::alqontrol`. Only
+  pkg-config did.
 - `alqontrol`: `popcount`, `rotl` and `rotr` are evaluated. They were refused.
 - `alqontrol`: a bit of an `int[n]`, a `uint[n]` or the bits a block declares is read, given a value and measured into:
   `b[0] = measure q;`. It was refused.
