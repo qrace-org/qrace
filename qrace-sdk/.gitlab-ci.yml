@@ -29,11 +29,31 @@ checks:
     - rustup component add rustfmt clippy
     - !reference [.rfqontrol-over-https, before_script]
   script:
-    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' '*.py' '*.gemspec' '*.dart' '*.R' '*.Rd' '*.c' | xargs grep -L "$LICENSE_HEADER" || true)
+    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' '*.py' '*.gemspec' '*.dart' '*.R' '*.Rd' '*.c' '*.h' | xargs grep -L "$LICENSE_HEADER" || true)
     - test -z "$missing" || { echo "No licence header in $missing"; exit 1; }
     - cargo fmt --check
     - cargo clippy --workspace --all-targets --locked -- -D warnings
     - cargo test --workspace --locked
+
+# Builds the documentation site, which the job keeps to be read.
+docs:
+  stage: check
+  image: buildpack-deps:bookworm
+  needs: []
+  variables:
+    MDBOOK_VERSION: "0.5.4"
+    MDBOOK_SHA256: 5222beabd3e37dc5be0d18ff99b79058469354db5c220153a1b92db5ba12be89
+  script:
+    - mdbook_name="mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-musl"
+    - curl --proto '=https' --tlsv1.2 -fsSL -o mdbook.tar.gz "https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/${mdbook_name}.tar.gz"
+    - echo "${MDBOOK_SHA256}  mdbook.tar.gz" | sha256sum -c -
+    - tar -xzf mdbook.tar.gz
+    # mdBook goes on without a file it cannot include, and says so.
+    - ./mdbook build docs 2>&1 | tee mdbook.log
+    - if grep -E '^ *(WARN|ERROR)' mdbook.log; then exit 1; fi
+    - python3 docs/check_links.py
+  artifacts:
+    paths: [docs/book]
 
 # The systems the packages are built on. Those other than Linux on x86_64 need a runner of their
 # own, so their jobs run only where the CI/CD variables say there is one:

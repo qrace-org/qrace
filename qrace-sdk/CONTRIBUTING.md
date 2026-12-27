@@ -279,7 +279,8 @@ file that says so at its top. Everything around them follows the rules above.
 ### Documentation
 
 - The documentation site is an [mdBook](https://rust-lang.github.io/mdBook/) in `docs/`. Preview it with
-  `mdbook serve docs`.
+  `mdbook serve docs`. The checks build it, and `python3 docs/check_links.py` looks for links
+  that lead nowhere in what `mdbook build docs` made.
 - The documents at the root of the repository are included in the site, not copied into it.
 - Write for a reader new to the project and to quantum computing: short sentences, present tense, one idea per
   paragraph, and an example where it helps.

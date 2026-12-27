@@ -6,11 +6,6 @@ working software: it runs end to end, has automated tests, is shown working, and
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [the design](./design.md).
 
-## Prototype 1: a Bell pair in Rust and the terminal
-
-- The documentation built with mdBook in the checks.
-- The licence header looked for in `.c` and `.h` files by the checks, as it is in `.rs` and `.sh` files.
-
 ## Prototype 2: the whole language
 
 - An alias (`let`) of the bits a block declares.
