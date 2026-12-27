@@ -19,7 +19,7 @@
     "java": null,
     "javascript": null,
     "python": null,
-    "r": null,
+    "r": "library_failure",
     "ruby": "RfqontrolTuner::Error",
     "swift": "LibraryFailure"
   },

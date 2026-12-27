@@ -6,6 +6,8 @@
 /bindings/dart/lib/src/native/
 /bindings/dart/packages/
 /bindings/dart/pubspec.lock
+/bindings/r/native/
+/bindings/r/packages/
 /bindings/ruby/native/
 /bindings/ruby/packages/
 /bindings/swift/.build/
