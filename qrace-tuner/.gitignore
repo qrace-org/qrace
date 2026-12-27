@@ -2,6 +2,8 @@
 /docs/book/
 /.claude/
 /bindings/cpp/packages/
+/bindings/ruby/native/
+/bindings/ruby/packages/
 .venv/
 __pycache__/
 .pytest_cache/

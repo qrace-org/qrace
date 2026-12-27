@@ -57,3 +57,4 @@ RfqTunerSession = "rfq_tuner_close"
 # The class of each wrapper that a failure is thrown as.
 [errors]
 cpp = "rfqontrol_tuner/error.hpp#rfqontrol_tuner::detail::LibraryError"
+ruby = "RfqontrolTuner::Error"

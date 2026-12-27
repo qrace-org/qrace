@@ -9,6 +9,7 @@
   - [C ABI](reference/c-abi.md)
   - [Python and Go](reference/wrappers.md)
   - [C++](reference/cpp.md)
+  - [Ruby](reference/ruby.md)
   - [Datasets](reference/datasets.md)
   - [Fitting](reference/fitting.md)
   - [Cliffords](reference/clifford.md)

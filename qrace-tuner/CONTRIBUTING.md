@@ -69,6 +69,7 @@ language's own tools:
 
 ```shell
 bindings/cpp/scripts/test.sh
+bindings/ruby/scripts/test.sh
 ```
 
 What the nodes calibrate is guarded by snapshots: the tests that tune each test chip to a pi pulse, and a

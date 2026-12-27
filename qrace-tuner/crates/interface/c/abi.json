@@ -20,7 +20,7 @@
     "javascript": null,
     "python": null,
     "r": null,
-    "ruby": null,
+    "ruby": "RfqontrolTuner::Error",
     "swift": null
   },
   "free_text": "rfq_tuner_free_string",
