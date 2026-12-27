@@ -117,6 +117,12 @@ checks:
     - brew list ruby || brew install ruby
     - export PATH="$(brew --prefix ruby)/bin:$PATH"
 
+.macos-arm64-dart:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - command -v dart || brew install dart-sdk
+
 # Builds the addon for the system of the job, and tests the package with it.
 .javascript-addon:
   stage: build
@@ -447,3 +453,61 @@ ruby twin linux x86_64:
   needs: [ruby package linux x86_64]
   script:
     - bindings/ruby/scripts/test-on-twin.sh bindings/ruby/packages/*.gem
+
+# Builds the library for the system of the job, and tests the package with it.
+.dart-library:
+  stage: build
+  needs: []
+  script:
+    - bindings/dart/scripts/test.sh
+  artifacts:
+    paths: [bindings/dart/lib/src/native/]
+
+dart library linux x86_64:
+  extends: [.linux-x86_64, .dart-library]
+
+dart library linux arm64:
+  extends: [.linux-arm64, .dart-library]
+
+dart library macos arm64:
+  extends: [.macos-arm64-dart, .dart-library]
+
+# The same as the JavaScript job of this name.
+dart twin linux x86_64:
+  extends: .linux-x86_64
+  stage: package
+  needs: [dart library linux x86_64]
+  script:
+    - bindings/dart/scripts/test-on-twin.sh
+
+# One package with the library of every system that was built. Nothing is published.
+dart package:
+  extends: .linux-x86_64
+  stage: package
+  needs:
+    - job: dart library linux x86_64
+    - job: dart library linux arm64
+      optional: true
+    - job: dart library macos arm64
+      optional: true
+  script:
+    - ls bindings/dart/lib/src/native
+    - bindings/dart/scripts/build-package.sh
+  artifacts:
+    paths: [bindings/dart/packages/]
+
+# Runs the examples from the package that all systems share, unpacked beside a new program.
+.dart-install:
+  stage: install
+  needs: [dart package]
+  script:
+    - bindings/dart/scripts/test-package.sh "$PWD"/bindings/dart/packages/*.tar.gz
+
+dart install linux x86_64:
+  extends: [.linux-x86_64, .dart-install]
+
+dart install linux arm64:
+  extends: [.linux-arm64, .dart-install]
+
+dart install macos arm64:
+  extends: [.macos-arm64-dart, .dart-install]

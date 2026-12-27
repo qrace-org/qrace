@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/dart`: a package for Dart 3.8 or later, which builds, draws, simulates and fits circuits with Qiskit's
+  names, the long calls off the event loop. Dart had only the generated layer, which is the C ABI as it is.
 - `bindings/dart`: the generated low layer of Dart, over `dart:ffi`. A Dart program had to declare each function of
   the C ABI itself.
 - `bindings/ruby`: a package for Ruby 3.2 or later, which builds, draws, simulates and fits circuits with Qiskit's

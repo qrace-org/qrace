@@ -286,12 +286,51 @@ measured = results.transform_values { |result| result.values.bits }
 Alqontrol.get_counts_of_shots(fitted, measured).each { |bits, count| puts "#{bits}: #{count}" }
 ```
 
+And in Dart:
+
+```dart
+import 'dart:io';
+
+import 'package:alqontrol/alqontrol.dart';
+import 'package:rfqontrol/rfqontrol.dart';
+
+Future<void> main() async {
+  final circuit = QuantumCircuit(2, 2)
+    ..h(0)
+    ..cx(0, 1)
+    ..measure([0, 1], [0, 1]);
+
+  // 1. Fit the circuit to the device.
+  final target = Target.fromDeviceConfig(File('device.json').readAsStringSync());
+  final fitted = (await transpile(circuit, target)).circuit;
+
+  // 2. Compile its program for the cluster.
+  final device = DeviceConfig.fromFile('device.json');
+  final hardware = HardwareConfig.fromFile('hardware.json');
+  final compiled = await compile(fitted.toQasm(), device: device, hardware: hardware, repetitions: 500);
+
+  // 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
+  final twin = await Twin.start(Chip.fromFile('chip.toml'), Wiring.fromFile('wiring.toml'));
+  final cluster = await Cluster.connect(twin.clusterAddress);
+  final results = await cluster.run(compiled.clusters['cluster']!);
+  await cluster.close();
+  await twin.stop();
+
+  // 4. Count what each bit was measured as, shot by shot.
+  final measured = {
+    for (final MapEntry(key: bit, value: result) in results.entries)
+      if (result.values case Thresholded(:final bits)) bit: bits,
+  };
+  getCountsOfShots(fitted, measured).forEach((bits, count) => print('$bits: $count'));
+}
+```
+
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
 `examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware configuration,
 and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `scripts/test-on-twin.sh` of `bindings/javascript`,
-`bindings/csharp`, `bindings/java`, `bindings/cpp`, `bindings/swift` and `bindings/ruby` does from its language: a
-Bell pair of 500 shots gives `00` and `11`, but for a few shots, in about a second.
+`bindings/csharp`, `bindings/java`, `bindings/cpp`, `bindings/swift`, `bindings/ruby` and `bindings/dart` does from
+its language: a Bell pair of 500 shots gives `00` and `11`, but for a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit
   with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options). Each needs its

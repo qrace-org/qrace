@@ -9,6 +9,10 @@
 /bindings/cpp/packages/
 /bindings/ruby/native/
 /bindings/ruby/packages/
+/bindings/dart/.dart_tool/
+/bindings/dart/lib/src/native/
+/bindings/dart/packages/
+/bindings/dart/pubspec.lock
 /bindings/csharp/*/bin/
 /bindings/csharp/*/obj/
 /bindings/csharp/packages/

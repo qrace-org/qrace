@@ -93,7 +93,7 @@ Where alqontrol departs:
   `draw_histogram_svg` for counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In
   JavaScript `draw` takes an `output` too: `'text'`, `'svg'` or `'latex'`. In C# they are the methods `Draw`,
   `DrawSvg` and `DrawLatex` of a circuit, and in Java `draw`, `drawSvg` and `drawLatex`. In C++ they
-  are methods named as in Rust, and in Swift `draw`, `drawSVG` and `drawLaTeX`.
+  are methods named as in Rust, in Swift `draw`, `drawSVG` and `drawLaTeX`, and in Dart as in Java.
 - **LaTeX is drawn by the package quantikz**, where Qiskit writes qcircuit: its source is short enough to edit by hand
   in a paper.
 - **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes
@@ -117,6 +117,9 @@ Where alqontrol departs:
 - **Ruby has the functions of Rust as methods of the module `Alqontrol`**, with options as keywords, and names such as
   `:svg` and `:linear` as symbols. What adds to a circuit gives the circuit back, so that calls can follow one another,
   where Qiskit gives what was added.
+- **Dart has the functions of Rust**, with options as named arguments. What adds to a circuit gives nothing back, as
+  Dart's cascades add one thing after another. Dart has one method a name, so `measure` takes lists only. What may take
+  long gives a future, the same functions as in JavaScript, and runs in an isolate of its own.
 
 [tap]: https://learn.microsoft.com/en-us/dotnet/standard/asynchronous-programming-patterns/implementing-the-task-based-asynchronous-pattern
 
@@ -177,7 +180,8 @@ is for tests and examples only.
 - **A wrapper runs what it was asked, or refuses.** An argument of another type, or an option there is none of, is an
   error that names it, and is never made into a number or left out. It is the error the language has for that, if it
   has one: C#'s `ArgumentOutOfRangeException`, Java's
-  `IllegalArgumentException`, C++'s `std::invalid_argument` or Ruby's `RangeError` for a qubit below 0.
+  `IllegalArgumentException`, C++'s `std::invalid_argument` or the
+  `RangeError` of Ruby and Dart for a qubit below 0.
 - **A state is not listed as objects past 20 qubits** in a language that makes an object for each value: a million
   fit in its memory, and many more do not. The probabilities are an array of numbers for a state of any size, and one
   amplitude is asked for by its index.

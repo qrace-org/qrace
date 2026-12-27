@@ -1,0 +1,58 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+import 'circuit.dart';
+import 'generated/alqontrol/api.dart' as layer;
+import 'observable.dart';
+
+/// Counts what the bits of a circuit were at the end of each shot, where a device ran it. The circuit is the one
+/// that ran, as `transpile` gave it.
+///
+/// [measured] has what each bit was measured as, by its name, `c[0]`: a 0 or a 1 for every measurement into it,
+/// shot by shot, as rfqontrol gives it.
+Map<String, int> getCountsOfShots(QuantumCircuit circuit, Map<String, List<double>> measured) {
+  final bits = layer.measuredBitsNew();
+  measured.forEach((name, values) => layer.measuredBitsSet(bits, name, values));
+  return readCounts(layer.getCountsOfShots(getCircuitHandle(circuit), bits));
+}
+
+/// Gives the mean of an observable over the shots that were counted. The observable is of `I` and `Z` only: a
+/// count says nothing of an X or a Y.
+double getExpectationValueOfCounts(Map<String, int> counts, SparsePauliOp observable) =>
+    layer.getExpectationValueOfCounts(_writeCounts(counts), getObservableHandle(observable));
+
+/// Draws counts as the text of an SVG chart: a bar for each key, as high as its count. [scale] is how many times
+/// its own size it is shown at.
+String drawHistogramSvg(Map<String, int> counts, {double scale = 1, layer.Theme theme = layer.Theme.light}) {
+  final options = layer.histogramOptionsNew();
+  layer.histogramOptionsSetScale(options, scale);
+  layer.histogramOptionsSetTheme(options, theme);
+  return layer.drawHistogramSvg(_writeCounts(counts), options)!;
+}
+
+/// Makes a map of counts, in the order of their keys, and frees what the library has for them.
+Map<String, int> readCounts(layer.Counts handle) {
+  final counts = <String, int>{};
+  for (var index = 0; index < layer.countsGetCount(handle); index++) {
+    final item = layer.countsGet(handle, index);
+    counts[item.key!] = item.count;
+  }
+  handle.close();
+  return counts;
+}
+
+layer.Counts _writeCounts(Map<String, int> counts) {
+  for (final count in counts.values) {
+    RangeError.checkNotNegative(count, 'counts');
+  }
+  return layer.countsFromList(counts.keys.toList(), counts.values.toList());
+}

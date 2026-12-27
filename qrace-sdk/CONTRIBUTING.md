@@ -102,6 +102,15 @@ scripts/test-package.sh   # installs the gem, and runs the examples with it
 scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the gem of rfqontrol at the commit in Cargo.toml
 ```
 
+A change to the C ABI or to `bindings/dart` passes those of the Dart package, with Dart 3.8 or later:
+
+```shell
+cd bindings/dart
+scripts/test.sh           # builds the library, checks the code, and runs the tests
+scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
+```
+
 The simulator is compared with Qiskit on the fixtures in `crates/simulation/simulator/tests/fixtures`: circuits that
 Qiskit wrote as OpenQASM 3, with the state it works out for each, or how likely each result is on noisy qubits. After
 changing which circuits they are, rewrite them, which needs Python:

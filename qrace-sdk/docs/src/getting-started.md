@@ -1,7 +1,7 @@
 # Getting started
 
 The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++, from
-Swift, from Ruby and from [C](reference/c.md).
+Swift, from Ruby, from Dart and from [C](reference/c.md).
 
 ## From a terminal
 
@@ -206,6 +206,25 @@ Alqontrol.simulate(circuit, shots: 1000).get_counts.each { |bits, count| puts "#
 ```
 
 [Ruby](reference/ruby.md) says how to make the gem, which is not published yet either, and what else it has.
+
+## From Dart
+
+```dart
+import 'package:alqontrol/alqontrol.dart';
+
+Future<void> main() async {
+  final circuit = QuantumCircuit(2, 2)
+    ..h(0)
+    ..cx(0, 1)
+    ..measure([0, 1], [0, 1]);
+  print(circuit.draw());
+
+  final result = await simulate(circuit, shots: 1000);
+  result.getCounts().forEach((bits, count) => print('$bits: $count'));
+}
+```
+
+[Dart](reference/dart.md) says how to make the package, which is not published yet either, and what else it has.
 
 ## Next
 
