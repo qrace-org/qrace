@@ -35,3 +35,4 @@ additional-css = ["site/languages.css"]
 "/docs/src/reference/ruby.html" = "../../../reference/ruby.html"
 "/docs/src/reference/dart.html" = "../../../reference/dart.html"
 "/docs/src/reference/r.html" = "../../../reference/r.html"
+"/docs/src/reference/go.html" = "../../../reference/go.html"
