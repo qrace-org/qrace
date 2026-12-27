@@ -136,6 +136,12 @@ pub(crate) fn run_program_every_shot(
 /// The state the gates of a circuit leave, its measurements and resets passed over.
 pub(crate) fn play_gates(evaluation: &Evaluation) -> Result<State> {
     let mut state = State::new(get_size(&evaluation.qregs))?;
+    play_gates_on(&mut state, evaluation);
+    Ok(state)
+}
+
+/// Does as [`play_gates`] from a state that is there already.
+pub(crate) fn play_gates_on(state: &mut State, evaluation: &Evaluation) {
     for instruction in &evaluation.instructions {
         match instruction {
             Instruction::Gate(gate) => state.apply(gate),
@@ -143,7 +149,6 @@ pub(crate) fn play_gates(evaluation: &Evaluation) -> Result<State> {
             _ => {}
         }
     }
-    Ok(state)
 }
 
 /// Does as [`play_gates`] for a circuit of Clifford gates alone.
@@ -211,7 +216,7 @@ pub(crate) fn get_qubits(gate: &Gate) -> impl Iterator<Item = usize> {
 }
 
 /// The sum of the probabilities up to and with each one.
-fn accumulate(probabilities: &[f64]) -> Vec<f64> {
+pub(crate) fn accumulate(probabilities: &[f64]) -> Vec<f64> {
     let mut running_totals = Vec::with_capacity(probabilities.len());
     let mut total = 0.0;
     for probability in probabilities {
@@ -223,7 +228,7 @@ fn accumulate(probabilities: &[f64]) -> Vec<f64> {
 
 /// Picks a value of the qubits, each as likely as its probability: the first whose running
 /// total is past a random point of the whole.
-fn pick(running_totals: &[f64], random: &mut Random) -> usize {
+pub(crate) fn pick(running_totals: &[f64], random: &mut Random) -> usize {
     let last = running_totals.len() - 1;
     let point = random.get_fraction() * running_totals[last];
     let value = running_totals.partition_point(|total| *total <= point);

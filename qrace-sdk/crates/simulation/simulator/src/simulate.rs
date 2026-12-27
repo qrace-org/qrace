@@ -32,7 +32,7 @@ use crate::statevector::Statevector;
 
 const DEFAULT_SHOTS: u64 = 1024;
 /// A state of 28 qubits takes 4 GiB.
-const DEFAULT_MAX_QUBITS: usize = 28;
+pub(crate) const DEFAULT_MAX_QUBITS: usize = 28;
 /// More qubits than this have more amplitudes than memory has addresses.
 const MAX_ADDRESSABLE_QUBITS: usize = 58;
 /// How long a circuit with an `if` on what it measures may be for each of its shots, to be

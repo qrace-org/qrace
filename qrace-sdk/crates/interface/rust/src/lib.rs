@@ -128,6 +128,14 @@ pub fn get_statevector(circuit: &QuantumCircuit) -> Result<Statevector> {
         .map_err(|error| circuit.place_error(error))
 }
 
+/// The state that the gates of a circuit leave of another state, on as many qubits.
+///
+/// The circuit neither measures nor resets a qubit.
+pub fn evolve_statevector(state: &Statevector, circuit: &QuantumCircuit) -> Result<Statevector> {
+    let evolved = state.evolve(circuit.get_program());
+    evolved.map_err(|error| circuit.place_error(error))
+}
+
 /// What an operator is expected to measure of the state a circuit leaves: its mean over many
 /// shots, exactly.
 ///

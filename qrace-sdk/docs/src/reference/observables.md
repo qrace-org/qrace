@@ -42,8 +42,26 @@ let value = get_statevector(&circuit)?.expectation_value(&operator)?;
 | `probabilities()` | How likely each value is to be measured, at the same index |
 | `probabilities_dict()` | The same by the value as a count's key writes it, without the values that are never measured |
 | `expectation_value(operator)` | What the state is expected to measure of an operator |
+| `evolve(circuit)` | The state that a circuit on as many qubits leaves of this one |
+| `sample_counts(shots, seed)` | The counts of measuring every qubit of that many copies of the state |
+| `measure(qubits, seed)` | What some qubits are measured as, or every one if none is named, and the state after that |
 
-The state is for a circuit that neither measures nor resets a qubit it has used, of 28 qubits at most.
+The state is for a circuit that neither measures nor resets a qubit it has used, of 28 qubits at most. No call changes a
+state: `evolve` and `measure` give one of their own. A circuit that evolves a state resets no qubit at all. The same
+seed gives the same counts and the same value, which is written as a key of counts is, the first of the measured qubits
+last.
+
+In Rust, `evolve` takes a program, and `evolve_statevector(&state, &circuit)` a circuit.
+
+### From a label
+
+`Statevector::from_label("+0")` makes a state with a letter a qubit, qubit 0 last, as Qiskit does:
+
+| Letter | The qubit is |
+|---|---|
+| `0`, `1` | 0, or 1 |
+| `+`, `-` | What an `h` makes of a 0, or of a 1 |
+| `r`, `l` | What an `h` and then an `s` make of a 0, or of a 1 |
 
 ## From a circuit
 

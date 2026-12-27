@@ -21,8 +21,6 @@ prototypes grow into is in [the design](./design.md).
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.
 - Noise that differs from qubit to qubit and from gate to gate, and an error on both qubits of a gate at once.
-- The rest of Qiskit's methods of a `Statevector`: a state from a label, `evolve`, `sample_counts` and
-  `measure`.
 - An OpenQASM 2 program that includes files of its own, each converted as the program is.
 
 ## Prototype 3: JavaScript, C# and Java
