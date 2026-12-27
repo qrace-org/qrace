@@ -733,6 +733,22 @@ def quantum_circuit_append(circuit: QuantumCircuit | None, name: str | None, par
         check(native.alq_quantum_circuit_append(circuit_native, name_native, params_native, param_count_native, qubits_native, qubit_count_native))
 
 
+def quantum_circuit_append_expressions(circuit: QuantumCircuit | None, name: str | None, params: Sequence[str | None], qubits: Sequence[int]) -> None:
+    """Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or
+    `2 * theta + pi / 2`.
+
+    A name in `params` that the program does not have is a new parameter of the circuit, for
+    `alq_quantum_circuit_assign_parameters` to give a value.
+    """
+    with runtime.use_handles((circuit, QuantumCircuit)) as (circuit_native,):
+        name_native = runtime.encode_text(name, "name")
+        params_native = runtime.copy_array(ctypes.c_char_p, [runtime.encode_text(value, "params") for value in runtime.check_array(params, "params")])
+        param_count_native = runtime.get_length("param_count", params)
+        qubits_native = runtime.copy_array(ctypes.c_size_t, [runtime.check_integer(value, 0, 0xFFFF_FFFF_FFFF_FFFF, "qubits") for value in runtime.check_array(qubits, "qubits")])
+        qubit_count_native = runtime.get_length("qubit_count", qubits)
+        check(native.alq_quantum_circuit_append_expressions(circuit_native, name_native, params_native, param_count_native, qubits_native, qubit_count_native))
+
+
 def quantum_circuit_assign_parameters(circuit: QuantumCircuit | None, names: Sequence[str | None], values: Sequence[float]) -> QuantumCircuit:
     """Makes the circuit with parameters given values: `values[i]` is for the parameter
     `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.

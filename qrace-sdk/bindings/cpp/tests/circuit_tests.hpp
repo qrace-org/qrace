@@ -80,6 +80,14 @@ inline std::vector<Test> circuit_tests(const std::filesystem::path& repository) 
 
             require_contains(circuit.to_qasm(), "barrier;\ndelay[1ns];\n");
         }},
+        {"a name in an angle is a new parameter of the circuit", [] {
+            QuantumCircuit circuit(1);
+            circuit.rx("2 * theta", 0);
+            circuit.append_expressions("U", {"theta", "0.5", "phi"}, 0);
+
+            require(circuit.parameters() == std::vector<std::string>{"theta", "phi"}, "the parameters differ");
+            require_contains(circuit.to_qasm(), "rx(2 * theta) q[0];\nU(theta, 0.5, phi) q[0];");
+        }},
         {"a parameter is given a value in a new circuit", [] {
             const auto circuit = QuantumCircuit::from_qasm(parametric_program);
             const QuantumCircuit assigned = circuit.assign_parameters({{"phi", 0.5}});

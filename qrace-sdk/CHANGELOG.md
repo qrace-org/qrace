@@ -9,25 +9,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `alqontrol`: `append_expressions` adds a gate with parameters in its angles, `2 * theta`. A circuit had parameters only
-  if it was read from a program.
-- `alqontrol-ffi` and every language: noise of some gates or qubits, and an error on both qubits of a gate. A program had
-  to be in Rust to ask for them.
-- `NoiseModel`: `local` gives some gates or qubits noise of their own, and `depolarizing_pair` is an error on both qubits
-  of a gate. Every qubit and every gate had the same noise, and an error was on one qubit.
+- `alqontrol`: `append_expressions` adds a gate with parameters in its angles, `2 * theta`. A circuit had parameters
+  only if it was read from a program.
+- Every language: an angle may be the text of an expression with parameters in it, `"2 * theta"`: `rx` takes it, or
+  `append_expressions`. It was a number.
+- `alqontrol-ffi` and every language: noise of some gates or qubits, and an error on both qubits of a gate. A program
+  had to be in Rust to ask for them.
+- `NoiseModel`: `local` gives some gates or qubits noise of their own, and `depolarizing_pair` is an error on both
+  qubits of a gate. Every qubit and every gate had the same noise, and an error was on one qubit.
 - `alqontrol`: qubits are measured into an integer and a `bool`, in a run: `uint[2] n = measure q;`. It was refused.
 - `alqontrol`: `complex` values, `real`, `imag` and an `int[64]` are evaluated. They were refused.
 - `alqontrol`: an `input duration` is given its value, in seconds. It was refused.
 - `alqontrol`: an `end` in a subroutine ends the program. It was refused.
 - `alqontrol`: a `switch` on what is measured has as many cases as its bits have values. More than 20 were refused.
-- Every package and the C ABI: a `Statevector` is made from a label, evolved by a circuit, sampled and measured. Only the
-  Rust API had that.
-- `alqontrol`: a `Statevector` is made from a label, and has `evolve`, `sample_counts` and `measure`. A state came from a
-  circuit only, and was read and not measured.
+- Every package and the C ABI: a `Statevector` is made from a label, evolved by a circuit, sampled and measured. Only
+  the Rust API had that.
+- `alqontrol`: a `Statevector` is made from a label, and has `evolve`, `sample_counts` and `measure`. A state came from
+  a circuit only, and was read and not measured.
 - Every package, and `alq_estimate_expectation_value` in the C ABI, has what an observable is expected to measure on
   noisy qubits. Only the Rust API had it.
-- `estimate_expectation_value`: what an operator is expected to measure on noisy qubits, or after a circuit that measures
-  as it goes. It took a simulation for each basis before, with gates that turn the qubits.
+- `estimate_expectation_value`: what an operator is expected to measure on noisy qubits, or after a circuit that
+  measures as it goes. It took a simulation for each basis before, with gates that turn the qubits.
 - `alqontrol-cli`: `alq fmt --write` writes programs back to their files, and `--check` names those that are not
   formatted. A program could only be printed.
 - Documentation: a [tutorial](./docs/src/tutorial.md) that needs no physics, with each program in the language a reader
@@ -221,8 +223,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   to 0. It was given, as an angle went on below 0.
 - `alqontrol`: a program that includes `stdgates.inc` may not declare the name of one of its gates, as `int x;` does.
   Such a program was accepted here and refused by other tools.
-- `format_qasm` in every language, and `alq fmt`, keep the comments of a program, and a blank line where it has any. They
-  were lost.
+- `format_qasm` in every language, and `alq fmt`, keep the comments of a program, and a blank line where it has any.
+  They were lost.
 - `bindings/csharp`, `bindings/java`: several threads may read one state, observable or target at the same time, as the
   generated layer of `bindings/javascript` allows too. A call on one waited until the one before was done.
 - `bindings/swift`: as many long calls run at once as there are cores, and the rest wait for their turn, or until

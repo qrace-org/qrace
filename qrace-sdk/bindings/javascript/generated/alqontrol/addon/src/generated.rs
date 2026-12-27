@@ -594,6 +594,7 @@ mod library {
         pub fn alq_quantum_circuit_add_classical_register(circuit: *mut c_void, size: usize, name: *const c_char) -> i32;
         pub fn alq_quantum_circuit_add_quantum_register(circuit: *mut c_void, size: usize, name: *const c_char) -> i32;
         pub fn alq_quantum_circuit_append(circuit: *mut c_void, name: *const c_char, params: *const f64, param_count: usize, qubits: *const usize, qubit_count: usize) -> i32;
+        pub fn alq_quantum_circuit_append_expressions(circuit: *mut c_void, name: *const c_char, params: *const *const c_char, param_count: usize, qubits: *const usize, qubit_count: usize) -> i32;
         pub fn alq_quantum_circuit_assign_parameters(circuit: *mut c_void, names: *const *const c_char, name_count: usize, values: *const f64, value_count: usize, assigned: *mut *mut c_void) -> i32;
         pub fn alq_quantum_circuit_barrier(circuit: *mut c_void, qubits: *const usize, qubit_count: usize) -> i32;
         pub fn alq_quantum_circuit_compose(circuit: *mut c_void, other: *mut c_void, qubits: *const usize, qubit_count: usize, clbits: *const usize, clbit_count: usize, composed: *mut *mut c_void) -> i32;
@@ -1896,6 +1897,35 @@ fn call_alq_quantum_circuit_append(circuit: Option<Arc<Handle>>, name: Option<St
     let qubit_count_native = get_length("qubit_count", &[qubits.len()])?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_append(circuit_native, name_native, params_native, param_count_native, qubits_native, qubit_count_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "alqQuantumCircuitAppendExpressions")]
+pub fn alq_quantum_circuit_append_expressions(circuit: Option<&NativeHandle>, name: Option<String>, params: Vec<Option<String>>, qubits: Vec<f64>) -> Result<()> {
+    let circuit = share(circuit);
+    call_alq_quantum_circuit_append_expressions(circuit, name, params, qubits, false)
+}
+
+fn call_alq_quantum_circuit_append_expressions(circuit: Option<Arc<Handle>>, name: Option<String>, params: Vec<Option<String>>, qubits: Vec<f64>, is_waiting: bool) -> Result<()> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&circuit, "AlqQuantumCircuit")], is_waiting)?;
+    let circuit_native = holds.get_pointer(&circuit);
+    let name_native = arena.text(&name)?;
+    let mut params_native = Vec::new();
+    for item in &params {
+        params_native.push(arena.text(item)?);
+    }
+    let params_native = arena.array(params_native);
+    let param_count_native = get_length("param_count", &[params.len()])?;
+    let mut qubits_native = Vec::new();
+    for item in &qubits {
+        qubits_native.push(to_usize("qubits", *item)?);
+    }
+    let qubits_native = arena.array(qubits_native);
+    let qubit_count_native = get_length("qubit_count", &[qubits.len()])?;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_quantum_circuit_append_expressions(circuit_native, name_native, params_native, param_count_native, qubits_native, qubit_count_native) };
     check(status)?;
     Ok(())
 }

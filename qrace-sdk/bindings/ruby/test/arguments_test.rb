@@ -41,7 +41,8 @@ class ArgumentsTest < Minitest::Test
   def test_a_text_is_no_number
     circuit = Alqontrol::QuantumCircuit.new(1)
 
-    assert_refused(TypeError, 'params') { circuit.rx('0.5', 0) }
+    assert_refused(TypeError, 'params') { circuit.rx(nil, 0) }
+    assert_refused(TypeError, 'params') { circuit.u('theta', nil, 0, 0) }
     assert_refused(TypeError, 'scale') { circuit.draw(:svg, scale: '2') }
   end
 

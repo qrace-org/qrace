@@ -383,6 +383,11 @@ final quantumCircuitAppend = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Char>, Pointer<Double>, int, Pointer<Size>, int)
 >('alq_quantum_circuit_append');
 
+final quantumCircuitAppendExpressions = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Char>>, Size, Pointer<Size>, Size),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Char>>, int, Pointer<Size>, int)
+>('alq_quantum_circuit_append_expressions');
+
 final quantumCircuitAssignParameters = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>, Size, Pointer<Double>, Size, Pointer<Pointer<Void>>),
   int Function(Pointer<Void>, Pointer<Pointer<Char>>, int, Pointer<Double>, int, Pointer<Pointer<Void>>)

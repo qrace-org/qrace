@@ -117,6 +117,12 @@ func (c *QuantumCircuit) Append(name string, angles []float64, qubits []int) {
 	c.add(func() error { return layer.QuantumCircuitAppend(c.handle, &name, angles, qubits) })
 }
 
+// AppendExpressions applies a gate by its name, with angles written as OpenQASM 3 writes them: "theta", or
+// "2 * theta + pi / 2". A name in them that the program does not have is a new parameter of the circuit.
+func (c *QuantumCircuit) AppendExpressions(name string, angles []string, qubits []int) {
+	c.add(func() error { return layer.QuantumCircuitAppendExpressions(c.handle, &name, angles, qubits) })
+}
+
 // Measure measures each qubit of a list into the bit at its place in the other.
 func (c *QuantumCircuit) Measure(qubits, clbits []int) {
 	c.add(func() error {

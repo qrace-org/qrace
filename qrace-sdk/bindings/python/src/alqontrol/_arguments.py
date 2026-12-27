@@ -18,6 +18,8 @@ from collections.abc import Iterable, Mapping, MappingView
 from collections.abc import Set as AbstractSet
 from typing import Any, TypeVar
 
+from alqontrol._layer.runtime import check_number
+
 Value = TypeVar("Value")
 
 
@@ -40,3 +42,8 @@ def check_type(value: Any, expected: type, name: str) -> None:
     """Refuses a value of another class."""
     if not isinstance(value, expected):
         raise TypeError(f"`{name}` must be a {expected.__name__}, not {type(value).__name__}")
+
+
+def write_angles(angles: list[float | str]) -> list[str]:
+    """Writes the angles of a gate as OpenQASM does, a text as it is."""
+    return [angle if isinstance(angle, str) else repr(check_number(angle, "params")) for angle in angles]

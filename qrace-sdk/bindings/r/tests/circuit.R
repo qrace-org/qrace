@@ -68,6 +68,14 @@ test("No qubits are every qubit to a barrier and to a delay", {
   stopifnot(endsWith(circuit$to_qasm(), expected))
 })
 
+test("A name in an angle is a new parameter of the circuit", {
+  circuit <- quantum_circuit(1)$rx("2 * theta", 0)$u("theta", 0.5, "phi", 0)
+
+  stopifnot(identical(circuit$parameters, c("theta", "phi")))
+  stopifnot(grepl("rx(2 * theta) q[0];\nU(theta, 0.5, phi) q[0];", circuit$to_qasm(), fixed = TRUE))
+  get_error(circuit$u("theta", Inf, 0, 0), "'Inf' is no angle")
+})
+
 test("A parameter is given a value in a new circuit, by a vector or by a list", {
   circuit <- quantum_circuit_from_qasm("input float theta; input float phi; qubit q; rx(theta) q; rz(phi) q;")
 

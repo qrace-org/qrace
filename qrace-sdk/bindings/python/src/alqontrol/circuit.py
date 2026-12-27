@@ -19,7 +19,7 @@ import os
 from collections.abc import Iterable, Mapping
 from typing import Literal
 
-from alqontrol._arguments import list_items, list_values
+from alqontrol._arguments import list_items, list_values, write_angles
 from alqontrol._choices import Theme, find_choice
 from alqontrol._held import Held
 from alqontrol._layer import api
@@ -27,6 +27,8 @@ from alqontrol.errors import AlqontrolError, ErrorKind
 
 # One qubit or bit, by its number, or several.
 Numbers = int | Iterable[int]
+# An angle in radians, or the text of an expression with parameters in it: `"2 * theta"`.
+Angle = float | str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -150,23 +152,23 @@ class QuantumCircuit(Held[api.QuantumCircuit]):
         """Applies the gate that does nothing."""
         return self.append("id", [], [qubit])
 
-    def p(self, theta: float, qubit: int) -> QuantumCircuit:
+    def p(self, theta: Angle, qubit: int) -> QuantumCircuit:
         """Applies a phase of `theta` on 1, and none on 0."""
         return self.append("p", [theta], [qubit])
 
-    def rx(self, theta: float, qubit: int) -> QuantumCircuit:
+    def rx(self, theta: Angle, qubit: int) -> QuantumCircuit:
         """Rotates by `theta` about the x axis."""
         return self.append("rx", [theta], [qubit])
 
-    def ry(self, theta: float, qubit: int) -> QuantumCircuit:
+    def ry(self, theta: Angle, qubit: int) -> QuantumCircuit:
         """Rotates by `theta` about the y axis."""
         return self.append("ry", [theta], [qubit])
 
-    def rz(self, phi: float, qubit: int) -> QuantumCircuit:
+    def rz(self, phi: Angle, qubit: int) -> QuantumCircuit:
         """Rotates by `phi` about the z axis."""
         return self.append("rz", [phi], [qubit])
 
-    def u(self, theta: float, phi: float, lam: float, qubit: int) -> QuantumCircuit:
+    def u(self, theta: Angle, phi: Angle, lam: Angle, qubit: int) -> QuantumCircuit:
         """Applies any gate on one qubit, by its three angles: OpenQASM's `U`."""
         return self.append("U", [theta, phi, lam], [qubit])
 
@@ -186,23 +188,23 @@ class QuantumCircuit(Held[api.QuantumCircuit]):
         """Applies the Hadamard gate to the target if the control is 1."""
         return self.append("ch", [], [control, target])
 
-    def cp(self, theta: float, control: int, target: int) -> QuantumCircuit:
+    def cp(self, theta: Angle, control: int, target: int) -> QuantumCircuit:
         """Applies `p` to the target if the control is 1."""
         return self.append("cp", [theta], [control, target])
 
-    def crx(self, theta: float, control: int, target: int) -> QuantumCircuit:
+    def crx(self, theta: Angle, control: int, target: int) -> QuantumCircuit:
         """Applies `rx` to the target if the control is 1."""
         return self.append("crx", [theta], [control, target])
 
-    def cry(self, theta: float, control: int, target: int) -> QuantumCircuit:
+    def cry(self, theta: Angle, control: int, target: int) -> QuantumCircuit:
         """Applies `ry` to the target if the control is 1."""
         return self.append("cry", [theta], [control, target])
 
-    def crz(self, theta: float, control: int, target: int) -> QuantumCircuit:
+    def crz(self, theta: Angle, control: int, target: int) -> QuantumCircuit:
         """Applies `rz` to the target if the control is 1."""
         return self.append("crz", [theta], [control, target])
 
-    def cu(self, theta: float, phi: float, lam: float, gamma: float, control: int, target: int) -> QuantumCircuit:
+    def cu(self, theta: Angle, phi: Angle, lam: Angle, gamma: Angle, control: int, target: int) -> QuantumCircuit:
         """Applies Qiskit's `u` to the target, with a phase of `gamma` more, if the control is 1."""
         return self.append("cu", [theta, phi, lam, gamma], [control, target])
 
@@ -218,9 +220,19 @@ class QuantumCircuit(Held[api.QuantumCircuit]):
         """Makes two targets change places if the control is 1: the Fredkin gate."""
         return self.append("cswap", [], [control, target1, target2])
 
-    def append(self, name: str, angles: Iterable[float], qubits: Iterable[int]) -> QuantumCircuit:
-        """Applies a gate by its name: any above, another of `stdgates.inc`, or one the program defines."""
-        api.quantum_circuit_append(self._handle, name, list_values(angles, "angles"), list_values(qubits, "qubits"))
+    def append(self, name: str, angles: Iterable[Angle], qubits: Iterable[int]) -> QuantumCircuit:
+        """Applies a gate by its name: any above, another of `stdgates.inc`, or one the program defines.
+
+        An angle is a number, or the text of an expression, `"2 * theta"`. A name in it that the program does not have
+        is a new parameter of the circuit. Every gate above takes an angle so.
+        """
+        angles = list_values(angles, "angles")
+        qubits = list_values(qubits, "qubits")
+        numbers = [angle for angle in angles if not isinstance(angle, str)]
+        if len(numbers) == len(angles):
+            api.quantum_circuit_append(self._handle, name, numbers, qubits)
+        else:
+            api.quantum_circuit_append_expressions(self._handle, name, write_angles(angles), qubits)
         return self
 
     def measure(self, qubits: Numbers, clbits: Numbers) -> QuantumCircuit:

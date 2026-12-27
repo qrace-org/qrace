@@ -790,6 +790,24 @@ module AlqontrolLayer
     end
   end
 
+  # Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or
+  # `2 * theta + pi / 2`.
+  #
+  # A name in `params` that the program does not have is a new parameter of the circuit, for
+  # `alq_quantum_circuit_assign_parameters` to give a value.
+  def self.quantum_circuit_append_expressions(circuit, name_, params, qubits)
+    call([check_handle(circuit, QuantumCircuit)]) do |arena|
+      circuit_native = (circuit&.address || 0)
+      name_native = arena.copy_text(name_)
+      params_native = arena.copy_numbers(params, 'J') { |value| arena.copy_text(value) }
+      param_count_native = get_length('param_count', params)
+      qubits_native = arena.copy_numbers(qubits, 'J') { |value| check_range(value, 0, 0xFFFF_FFFF_FFFF_FFFF, 'qubits') }
+      qubit_count_native = get_length('qubit_count', qubits)
+      check(Native::QUANTUM_CIRCUIT_APPEND_EXPRESSIONS.call(circuit_native, name_native, params_native, param_count_native, qubits_native, qubit_count_native))
+      nil
+    end
+  end
+
   # Makes the circuit with parameters given values: `values[i]` is for the parameter
   # `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
   #

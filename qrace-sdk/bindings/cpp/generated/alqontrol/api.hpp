@@ -743,6 +743,27 @@ inline void quantum_circuit_append(
     check(::alq_quantum_circuit_append(circuit_native, name_native, params_native, param_count_native, qubits_native, qubit_count_native));
 }
 
+/// Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or
+/// `2 * theta + pi / 2`.
+///
+/// A name in `params` that the program does not have is a new parameter of the circuit, for
+/// `alq_quantum_circuit_assign_parameters` to give a value.
+inline void quantum_circuit_append_expressions(
+    const QuantumCircuit& circuit,
+    const std::optional<std::string>& name,
+    const std::vector<std::optional<std::string>>& params,
+    const std::vector<std::size_t>& qubits
+) {
+    Arena arena;
+    auto* circuit_native = circuit.get();
+    const auto name_native = to_native(name, arena);
+    const auto* params_native = copy_array(params, arena);
+    const std::size_t param_count_native = get_length("param_count", {params.size()});
+    const auto* qubits_native = copy_array(qubits, arena);
+    const std::size_t qubit_count_native = get_length("qubit_count", {qubits.size()});
+    check(::alq_quantum_circuit_append_expressions(circuit_native, name_native, params_native, param_count_native, qubits_native, qubit_count_native));
+}
+
 /// Makes the circuit with parameters given values: `values[i]` is for the parameter
 /// `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
 ///

@@ -61,6 +61,7 @@ The program above is `bindings/csharp/examples/Bell.cs`.
 | `Delay(duration, qubits, unit)` | A qubit or a list of them, and `"ns"`, `"us"`, `"ms"` or `"s"` |
 | `AddQuantumRegister(size, name)`, `AddClassicalRegister(size, name)` | |
 | `NumQubits`, `NumClbits`, `Qregs`, `Cregs`, `Parameters` | Properties, as they are in Qiskit |
+| `Rx("2 * theta", 0)`, `AppendExpressions(name, angles, qubits)` | A gate whose angles are the text of expressions with [parameters in it](circuit.md#parameters) |
 | `AssignParameters(values)` | A new circuit, with the values of a dictionary |
 | `Compose(other, qubits, clbits)`, `Inverse()`, `Control(numCtrlQubits)`, `Power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.Compose(other, [2, 0])`. One control is added if no number is given |
 | `Copy()`, `Depth()`, `Size()`, `ToQasm()` | |

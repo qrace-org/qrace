@@ -50,6 +50,7 @@ The program above is `bindings/python/examples/bell.py`.
 | `add_quantum_register(size, name)`, `add_classical_register(size, name)` | |
 | `num_qubits`, `num_clbits`, `parameters` | Attributes |
 | `qregs`, `cregs` | Attributes: a list of `Register`, each with a `name` and a `size` |
+| `rx("2 * theta", 0)` | An angle is a number, or the text of an expression with [parameters in it](circuit.md#parameters) |
 | `assign_parameters({"theta": 0.5})` | A new circuit. Unlike in Qiskit, a list of values is refused: each is given by its name |
 | `compose(other, qubits, clbits)`, `inverse()`, `control(num_ctrl_qubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.compose(other, [2, 0])`. One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `to_qasm()` | `copy.copy` and `copy.deepcopy` do what `copy` does. A circuit can be pickled, for another process to have |

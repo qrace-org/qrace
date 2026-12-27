@@ -200,10 +200,26 @@ public sealed class QuantumCircuit : IDisposable
         Append("p", [theta], [qubit]);
     }
 
+    /// <summary>
+    /// Applies <c>p</c> with an expression for its angle, as <see cref="AppendExpressions"/> does.
+    /// </summary>
+    public void P(string theta, int qubit)
+    {
+        AppendExpressions("p", [theta], [qubit]);
+    }
+
     /// <summary>Rotates by <paramref name="theta"/> about the x axis.</summary>
     public void Rx(double theta, int qubit)
     {
         Append("rx", [theta], [qubit]);
+    }
+
+    /// <summary>
+    /// Applies <c>rx</c> with an expression for its angle, as <see cref="AppendExpressions"/> does.
+    /// </summary>
+    public void Rx(string theta, int qubit)
+    {
+        AppendExpressions("rx", [theta], [qubit]);
     }
 
     /// <summary>Rotates by <paramref name="theta"/> about the y axis.</summary>
@@ -212,10 +228,26 @@ public sealed class QuantumCircuit : IDisposable
         Append("ry", [theta], [qubit]);
     }
 
+    /// <summary>
+    /// Applies <c>ry</c> with an expression for its angle, as <see cref="AppendExpressions"/> does.
+    /// </summary>
+    public void Ry(string theta, int qubit)
+    {
+        AppendExpressions("ry", [theta], [qubit]);
+    }
+
     /// <summary>Rotates by <paramref name="phi"/> about the z axis.</summary>
     public void Rz(double phi, int qubit)
     {
         Append("rz", [phi], [qubit]);
+    }
+
+    /// <summary>
+    /// Applies <c>rz</c> with an expression for its angle, as <see cref="AppendExpressions"/> does.
+    /// </summary>
+    public void Rz(string phi, int qubit)
+    {
+        AppendExpressions("rz", [phi], [qubit]);
     }
 
     /// <summary>Applies any gate on one qubit, by its three angles: OpenQASM's <c>U</c>.</summary>
@@ -248,28 +280,60 @@ public sealed class QuantumCircuit : IDisposable
         Append("ch", [], [control, target]);
     }
 
-    /// <summary>Applies <see cref="P"/> to the target if the control is 1.</summary>
+    /// <summary>Applies <see cref="P(double, int)"/> to the target if the control is 1.</summary>
     public void Cp(double theta, int control, int target)
     {
         Append("cp", [theta], [control, target]);
     }
 
-    /// <summary>Applies <see cref="Rx"/> to the target if the control is 1.</summary>
+    /// <summary>
+    /// Applies <c>cp</c> with an expression for its angle, as <see cref="AppendExpressions"/> does.
+    /// </summary>
+    public void Cp(string theta, int control, int target)
+    {
+        AppendExpressions("cp", [theta], [control, target]);
+    }
+
+    /// <summary>Applies <see cref="Rx(double, int)"/> to the target if the control is 1.</summary>
     public void Crx(double theta, int control, int target)
     {
         Append("crx", [theta], [control, target]);
     }
 
-    /// <summary>Applies <see cref="Ry"/> to the target if the control is 1.</summary>
+    /// <summary>
+    /// Applies <c>crx</c> with an expression for its angle, as <see cref="AppendExpressions"/> does.
+    /// </summary>
+    public void Crx(string theta, int control, int target)
+    {
+        AppendExpressions("crx", [theta], [control, target]);
+    }
+
+    /// <summary>Applies <see cref="Ry(double, int)"/> to the target if the control is 1.</summary>
     public void Cry(double theta, int control, int target)
     {
         Append("cry", [theta], [control, target]);
     }
 
-    /// <summary>Applies <see cref="Rz"/> to the target if the control is 1.</summary>
+    /// <summary>
+    /// Applies <c>cry</c> with an expression for its angle, as <see cref="AppendExpressions"/> does.
+    /// </summary>
+    public void Cry(string theta, int control, int target)
+    {
+        AppendExpressions("cry", [theta], [control, target]);
+    }
+
+    /// <summary>Applies <see cref="Rz(double, int)"/> to the target if the control is 1.</summary>
     public void Crz(double theta, int control, int target)
     {
         Append("crz", [theta], [control, target]);
+    }
+
+    /// <summary>
+    /// Applies <c>crz</c> with an expression for its angle, as <see cref="AppendExpressions"/> does.
+    /// </summary>
+    public void Crz(string theta, int control, int target)
+    {
+        AppendExpressions("crz", [theta], [control, target]);
     }
 
     /// <summary>
@@ -308,6 +372,18 @@ public sealed class QuantumCircuit : IDisposable
         ArgumentNullException.ThrowIfNull(angles);
         var places = Arguments.CheckCounts(qubits, nameof(qubits), $"A qubit of '{gate}'");
         AlqApi.QuantumCircuitAppend(Handle, gate, [.. angles], places);
+    }
+
+    /// <summary>
+    /// Applies a gate by its name, with angles written as OpenQASM 3 writes them: <c>theta</c>, or
+    /// <c>2 * theta + pi / 2</c>. A name in them that the program does not have is a new parameter of the circuit.
+    /// </summary>
+    public void AppendExpressions(string name, IEnumerable<string> angles, IEnumerable<int> qubits)
+    {
+        var gate = Arguments.CheckText(name, nameof(name));
+        ArgumentNullException.ThrowIfNull(angles);
+        var places = Arguments.CheckCounts(qubits, nameof(qubits), $"A qubit of '{gate}'");
+        AlqApi.QuantumCircuitAppendExpressions(Handle, gate, [.. angles], places);
     }
 
     /// <summary>Measures a qubit into a bit.</summary>

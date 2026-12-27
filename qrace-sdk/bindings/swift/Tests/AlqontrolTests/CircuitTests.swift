@@ -74,6 +74,17 @@ struct CircuitTests {
         #expect(circuit.toQASM().hasSuffix("barrier;\nbarrier q[0], q[1];\ndelay[1ns];\ndelay[2us] q[1];\n"))
     }
 
+    @Test("A name in an angle is a new parameter of the circuit")
+    func addsParameters() throws {
+        var circuit = try QuantumCircuit(1)
+
+        try circuit.rx("2 * theta", 0)
+        try circuit.append("U", expressions: ["theta", "0.5", "phi"], qubits: [0])
+
+        #expect(circuit.parameters == ["theta", "phi"])
+        #expect(circuit.toQASM().contains("rx(2 * theta) q[0];\nU(theta, 0.5, phi) q[0];"))
+    }
+
     @Test("A parameter is given a value in a new circuit")
     func assignsParameters() throws {
         let program = "input float theta; input float phi; qubit q; rx(theta) q; rz(phi) q;"

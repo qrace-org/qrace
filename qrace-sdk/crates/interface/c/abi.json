@@ -1827,6 +1827,54 @@
       ]
     },
     {
+      "name": "alq_quantum_circuit_append_expressions",
+      "docs": "Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or\n`2 * theta + pi / 2`.\n\nA name in `params` that the program does not have is a new parameter of the circuit, for\n`alq_quantum_circuit_assign_parameters` to give a value.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "params",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "param_count"
+            }
+          }
+        },
+        {
+          "name": "param_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
       "name": "alq_quantum_circuit_assign_parameters",
       "docs": "Makes the circuit with parameters given values: `values[i]` is for the parameter\n`names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.\n\nAn integer is given as a whole number, and a `bool` or a `bit` as 0 or 1. On success\n`*assigned` is a handle to free with `alq_quantum_circuit_free`; on failure it is null. A\nname that is no parameter of the circuit is `ALQ_INVALID_INPUT`, and so are names and values\nthat are not as many.",
       "is_long": false,

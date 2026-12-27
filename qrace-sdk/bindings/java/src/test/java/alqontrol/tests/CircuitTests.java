@@ -108,6 +108,17 @@ class CircuitTests {
     }
 
     @Test
+    void a_name_in_an_angle_is_a_new_parameter_of_the_circuit() {
+        try (QuantumCircuit circuit = new QuantumCircuit(1)) {
+            circuit.rx("2 * theta", 0);
+            circuit.appendExpressions("U", List.of("theta", "0.5", "phi"), List.of(0));
+
+            assertEquals(List.of("theta", "phi"), circuit.parameters());
+            assertContains("rx(2 * theta) q[0];\nU(theta, 0.5, phi) q[0];", circuit.toQasm());
+        }
+    }
+
+    @Test
     void a_parameter_is_given_a_value_in_a_new_circuit() {
         try (QuantumCircuit circuit = QuantumCircuit.fromQasm(PARAMETRIC_PROGRAM);
             QuantumCircuit assigned = circuit.assignParameters(Map.of("phi", 0.5))) {

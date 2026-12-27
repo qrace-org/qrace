@@ -415,6 +415,12 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    QUANTUM_CIRCUIT_APPEND_EXPRESSIONS = Fiddle::Function.new(
+      LIBRARY['alq_quantum_circuit_append_expressions'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T],
+      Fiddle::TYPE_INT
+    )
+
     QUANTUM_CIRCUIT_ASSIGN_PARAMETERS = Fiddle::Function.new(
       LIBRARY['alq_quantum_circuit_assign_parameters'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],

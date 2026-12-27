@@ -55,8 +55,10 @@ def test_what_is_no_whole_number_is_no_qubit(qubit):
 def test_a_text_is_no_number():
     circuit = QuantumCircuit(1)
 
-    with pytest.raises(TypeError, match="`params` must be a number, not str"):
-        circuit.rx("0.5", 0)
+    with pytest.raises(TypeError, match="`params` must be a number, not NoneType"):
+        circuit.rx(None, 0)
+    with pytest.raises(TypeError, match="`params` must be a number, not bytes"):
+        circuit.u("theta", b"1", 0, 0)
     with pytest.raises(TypeError, match="`scale` must be a number, not str"):
         circuit.draw("svg", scale="2")
 

@@ -1417,6 +1417,22 @@ static SEXP C_alq_quantum_circuit_append(SEXP circuit_value, SEXP name_value, SE
     return R_NilValue;
 }
 
+static SEXP C_alq_quantum_circuit_append_expressions(SEXP circuit_value, SEXP name_value, SEXP params_value, SEXP qubits_value) {
+    AlqQuantumCircuit *circuit_native = read_handle(circuit_value, "circuit", "AlqQuantumCircuit");
+    const char *name_native = read_text_or_null(name_value, "name");
+    const char *const *params_native = read_text_array(params_value, "params");
+    size_t param_count_native = 0;
+    param_count_native = (size_t)Rf_xlength(params_value);
+    const size_t *qubits_native = read_size_array(qubits_value, "qubits");
+    size_t qubit_count_native = 0;
+    qubit_count_native = (size_t)Rf_xlength(qubits_value);
+    AlqStatus status = alq_quantum_circuit_append_expressions(circuit_native, name_native, params_native, param_count_native, qubits_native, qubit_count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
 static SEXP C_alq_quantum_circuit_assign_parameters(SEXP circuit_value, SEXP names_value, SEXP values_value) {
     AlqQuantumCircuit *circuit_native = read_handle(circuit_value, "circuit", "AlqQuantumCircuit");
     const char *const *names_native = read_text_array(names_value, "names");
@@ -2379,6 +2395,7 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_quantum_circuit_add_classical_register", (DL_FUNC)&C_alq_quantum_circuit_add_classical_register, 3},
     {"C_alq_quantum_circuit_add_quantum_register", (DL_FUNC)&C_alq_quantum_circuit_add_quantum_register, 3},
     {"C_alq_quantum_circuit_append", (DL_FUNC)&C_alq_quantum_circuit_append, 4},
+    {"C_alq_quantum_circuit_append_expressions", (DL_FUNC)&C_alq_quantum_circuit_append_expressions, 4},
     {"C_alq_quantum_circuit_assign_parameters", (DL_FUNC)&C_alq_quantum_circuit_assign_parameters, 3},
     {"C_alq_quantum_circuit_barrier", (DL_FUNC)&C_alq_quantum_circuit_barrier, 2},
     {"C_alq_quantum_circuit_compose", (DL_FUNC)&C_alq_quantum_circuit_compose, 4},

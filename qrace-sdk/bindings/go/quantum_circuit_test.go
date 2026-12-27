@@ -100,6 +100,18 @@ func TestOnceAMethodHasFailedTheCircuitIsNotUsed(t *testing.T) {
 	}
 }
 
+func TestANameInAnAngleIsANewParameterOfTheCircuit(t *testing.T) {
+	circuit := Must(alqontrol.NewQuantumCircuit(1, 0))
+
+	circuit.AppendExpressions("rx", []string{"2 * theta"}, []int{0})
+	circuit.AppendExpressions("rz", []string{"theta + phi"}, []int{0})
+
+	RequireEqual(t, circuit.Err(), nil)
+	RequireEqual(t, circuit.Parameters(), []string{"theta", "phi"})
+	circuit.AppendExpressions("rx", []string{"2 *"}, []int{0})
+	RequireRefused(t, circuit.Err(), alqontrol.InvalidInput, "cannot be read")
+}
+
 func TestAParameterIsGivenAValueInANewCircuit(t *testing.T) {
 	program := "input float theta; input float phi; qubit q; rx(theta) q; rz(phi) q;"
 	circuit := Must(alqontrol.QuantumCircuitFromQASM(program))

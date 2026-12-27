@@ -37,6 +37,11 @@ export function checkNumber(value: unknown, name: string): number {
   return value;
 }
 
+/** Writes an angle as OpenQASM 3 does: a text as it is, and a number as itself. */
+export function writeAngle(value: unknown, name: string): string {
+  return typeof value === 'string' ? value : String(checkNumber(value, name));
+}
+
 /** True or false, and nothing that JavaScript takes for one of them. */
 export function checkBoolean(value: unknown, name: string): boolean {
   if (typeof value !== 'boolean') {

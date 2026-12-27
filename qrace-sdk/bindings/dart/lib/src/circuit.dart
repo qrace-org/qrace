@@ -170,6 +170,12 @@ final class QuantumCircuit {
   void append(String name, List<double> angles, List<int> qubits) =>
       layer.quantumCircuitAppend(_handle, name, angles, qubits);
 
+  /// Applies a gate by its name, with angles written as OpenQASM 3 writes them:
+  /// `appendExpressions('rx', ['2 * theta'], [0])`. A name in them that the program does not have is a new parameter of
+  /// the circuit.
+  void appendExpressions(String name, List<String> angles, List<int> qubits) =>
+      layer.quantumCircuitAppendExpressions(_handle, name, angles, qubits);
+
   /// Measures each qubit into the bit at its place in the other list: `measure([0, 1], [0, 1])`. If one of them
   /// cannot be measured, those before it are.
   void measure(List<int> qubits, List<int> clbits) {

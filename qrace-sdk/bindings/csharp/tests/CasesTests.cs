@@ -269,8 +269,8 @@ public class CasesTests
     private static void CallByName(QuantumCircuit circuit, Call call)
     {
         var name = char.ToUpperInvariant(call.Method[0]) + call.Method[1..];
-        var method = typeof(QuantumCircuit).GetMethod(name)!;
         object[] arguments = [.. call.Params.Cast<object>(), .. call.Qubits.Cast<object>()];
+        var method = typeof(QuantumCircuit).GetMethod(name, Type.GetTypeArray(arguments))!;
         method.Invoke(circuit, BindingFlags.DoNotWrapExceptions, binder: null, arguments, culture: null);
     }
 

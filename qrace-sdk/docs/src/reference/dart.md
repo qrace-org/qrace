@@ -62,6 +62,7 @@ The program above is `bindings/dart/example/bell.dart`.
 | `addQuantumRegister(size, name)`, `addClassicalRegister(size, name)` | |
 | `numQubits`, `numClbits`, `parameters` | |
 | `qregs`, `cregs` | A list of `Register`, each with a `name` and a `size` |
+| `appendExpressions('rx', ['2 * theta'], [0])` | A gate whose angles are the text of expressions with [parameters in it](circuit.md#parameters) |
 | `assignParameters({'theta': 0.5})` | A new circuit |
 | `compose(other, qubits: [2, 0], clbits: [])`, `inverse()`, `control(numCtrlQubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits). One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `toQasm()` | |

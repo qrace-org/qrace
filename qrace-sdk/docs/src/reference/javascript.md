@@ -66,6 +66,7 @@ promise is kept. An observable and a target may be closed too.
 | `delay(duration, qubits, unit)` | A qubit or a list of them, and `'ns'`, `'us'`, `'ms'` or `'s'` |
 | `addQuantumRegister(size, name)`, `addClassicalRegister(size, name)` | |
 | `numQubits`, `numClbits`, `qregs`, `cregs`, `parameters` | Properties, as they are in Qiskit |
+| `rx('2 * theta', 0)` | An angle is a number, or the text of an expression with [parameters in it](circuit.md#parameters) |
 | `assignParameters({ theta: 0.5 })` | A new circuit |
 | `compose(other, qubits, clbits)`, `inverse()`, `control(numCtrlQubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.compose(other, [2, 0])`. One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `toQasm()` | |

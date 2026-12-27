@@ -163,9 +163,19 @@ public struct QuantumCircuit: @unchecked Sendable {
         try append("p", angles: [theta], qubits: [qubit])
     }
 
+    /// `p` with an expression for its angle, as ``append(_:expressions:qubits:)`` takes it.
+    public mutating func p(_ theta: String, _ qubit: Int) throws {
+        try append("p", expressions: [theta], qubits: [qubit])
+    }
+
     /// A turn by `theta` about the x axis.
     public mutating func rx(_ theta: Double, _ qubit: Int) throws {
         try append("rx", angles: [theta], qubits: [qubit])
+    }
+
+    /// `rx` with an expression for its angle, as ``append(_:expressions:qubits:)`` takes it.
+    public mutating func rx(_ theta: String, _ qubit: Int) throws {
+        try append("rx", expressions: [theta], qubits: [qubit])
     }
 
     /// A turn by `theta` about the y axis.
@@ -173,9 +183,19 @@ public struct QuantumCircuit: @unchecked Sendable {
         try append("ry", angles: [theta], qubits: [qubit])
     }
 
+    /// `ry` with an expression for its angle, as ``append(_:expressions:qubits:)`` takes it.
+    public mutating func ry(_ theta: String, _ qubit: Int) throws {
+        try append("ry", expressions: [theta], qubits: [qubit])
+    }
+
     /// A turn by `phi` about the z axis.
     public mutating func rz(_ phi: Double, _ qubit: Int) throws {
         try append("rz", angles: [phi], qubits: [qubit])
+    }
+
+    /// `rz` with an expression for its angle, as ``append(_:expressions:qubits:)`` takes it.
+    public mutating func rz(_ phi: String, _ qubit: Int) throws {
+        try append("rz", expressions: [phi], qubits: [qubit])
     }
 
     /// Any gate on one qubit, by its three angles: OpenQASM's `U`.
@@ -208,9 +228,19 @@ public struct QuantumCircuit: @unchecked Sendable {
         try append("cp", angles: [theta], qubits: [control, target])
     }
 
+    /// `cp` with an expression for its angle, as ``append(_:expressions:qubits:)`` takes it.
+    public mutating func cp(_ theta: String, _ control: Int, _ target: Int) throws {
+        try append("cp", expressions: [theta], qubits: [control, target])
+    }
+
     /// ``rx(_:_:)`` on the target if the control is 1.
     public mutating func crx(_ theta: Double, _ control: Int, _ target: Int) throws {
         try append("crx", angles: [theta], qubits: [control, target])
+    }
+
+    /// `crx` with an expression for its angle, as ``append(_:expressions:qubits:)`` takes it.
+    public mutating func crx(_ theta: String, _ control: Int, _ target: Int) throws {
+        try append("crx", expressions: [theta], qubits: [control, target])
     }
 
     /// ``ry(_:_:)`` on the target if the control is 1.
@@ -218,9 +248,19 @@ public struct QuantumCircuit: @unchecked Sendable {
         try append("cry", angles: [theta], qubits: [control, target])
     }
 
+    /// `cry` with an expression for its angle, as ``append(_:expressions:qubits:)`` takes it.
+    public mutating func cry(_ theta: String, _ control: Int, _ target: Int) throws {
+        try append("cry", expressions: [theta], qubits: [control, target])
+    }
+
     /// ``rz(_:_:)`` on the target if the control is 1.
     public mutating func crz(_ theta: Double, _ control: Int, _ target: Int) throws {
         try append("crz", angles: [theta], qubits: [control, target])
+    }
+
+    /// `crz` with an expression for its angle, as ``append(_:expressions:qubits:)`` takes it.
+    public mutating func crz(_ theta: String, _ control: Int, _ target: Int) throws {
+        try append("crz", expressions: [theta], qubits: [control, target])
     }
 
     /// Qiskit's `u` on the target, with a phase of `gamma` more, if the control is 1.
@@ -254,6 +294,16 @@ public struct QuantumCircuit: @unchecked Sendable {
     public mutating func append(_ name: String, angles: [Double] = [], qubits: some Sequence<Int>) throws {
         let qubits = try Checks.checkCounts(qubits, "a qubit of '\(name)'")
         try change { try AlqontrolLayer.quantumCircuitAppend(circuit: $0, name: name, params: angles, qubits: qubits) }
+    }
+
+    /// Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or `2 * theta + pi / 2`. A
+    /// name in them that the program does not have is a new parameter of the circuit.
+    public mutating func append(_ name: String, expressions: [String], qubits: some Sequence<Int>) throws {
+        let qubits = try Checks.checkCounts(qubits, "a qubit of '\(name)'")
+        try change {
+            try AlqontrolLayer.quantumCircuitAppendExpressions(
+                circuit: $0, name: name, params: expressions, qubits: qubits)
+        }
     }
 
     /// Measures a qubit into a bit.

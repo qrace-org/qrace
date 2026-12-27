@@ -997,6 +997,26 @@ func QuantumCircuitAppend(circuit *QuantumCircuit, name *string, params []float6
 	return err
 }
 
+// Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or
+// `2 * theta + pi / 2`.
+//
+// A name in `params` that the program does not have is a new parameter of the circuit, for
+// `alq_quantum_circuit_assign_parameters` to give a value.
+func QuantumCircuitAppendExpressions(circuit *QuantumCircuit, name *string, params []string, qubits []int) (err error) {
+	call := newCall((*handle)(circuit))
+	defer call.end()
+	circuitNative := circuit.native()
+	nameNative := call.text("name", name)
+	paramsNative := copyAll(call, params, func(item string) *C.char { return call.text("params", &item) })
+	paramCountNative := call.length("param_count", len(params))
+	qubitsNative := copyAll(call, qubits, func(item int) C.size_t { return call.size("qubits", item) })
+	qubitCountNative := call.length("qubit_count", len(qubits))
+	err = call.run(func() int32 {
+		return int32(C.alq_quantum_circuit_append_expressions(circuitNative, nameNative, paramsNative, paramCountNative, qubitsNative, qubitCountNative))
+	})
+	return err
+}
+
 // Makes the circuit with parameters given values: `values[i]` is for the parameter
 // `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
 //

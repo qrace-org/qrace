@@ -155,7 +155,24 @@ static void names_and_values_that_are_not_as_many_are_refused(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void a_name_in_an_angle_is_a_new_parameter(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    const char *angle = "2 * theta";
+    const char *no_angle = "2 *";
+    const size_t qubit = 0;
+    CHECK(alq_quantum_circuit_new(1, 0, &circuit) == ALQ_OK);
+
+    CHECK(alq_quantum_circuit_append_expressions(circuit, "rx", &angle, 1, &qubit, 1) == ALQ_OK);
+    CHECK(alq_quantum_circuit_append_expressions(circuit, "rx", &no_angle, 1, &qubit, 1) ==
+          ALQ_INVALID_INPUT);
+
+    CHECK(count_parameters(circuit) == 1);
+    CHECK(is_parameter(circuit, 0, "theta"));
+    alq_quantum_circuit_free(circuit);
+}
+
 int main(void) {
+    a_name_in_an_angle_is_a_new_parameter();
     the_inputs_of_a_program_are_its_parameters();
     a_circuit_that_is_built_has_no_parameter();
     a_parameter_the_circuit_lacks_is_refused();

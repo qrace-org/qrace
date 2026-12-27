@@ -82,6 +82,14 @@ Future<void> main() async {
     await getThrown<ArgumentError>(() => formatQasm('qubit q;\x00 h q;'));
   });
 
+  await test('A name in an angle is a new parameter of the circuit', () async {
+    final circuit = QuantumCircuit(1)
+      ..appendExpressions('rx', ['2 * theta'], [0])
+      ..appendExpressions('rz', ['theta + phi'], [0]);
+
+    expectSame(circuit.parameters, ['theta', 'phi']);
+  });
+
   await test('A parameter is given a value in a new circuit', () async {
     final circuit = QuantumCircuit.fromQasm(_parametricProgram);
 

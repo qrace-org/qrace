@@ -410,6 +410,22 @@ AlqStatus alq_quantum_circuit_append(struct AlqQuantumCircuit *circuit,
                                      const size_t *qubits,
                                      size_t qubit_count);
 
+// Applies a gate by its name, with angles written as OpenQASM 3 writes them: theta, or
+// 2 * theta + pi / 2.
+//
+// A name in params that the program does not have is a new parameter of the circuit, for
+// alq_quantum_circuit_assign_parameters to give a value.
+//
+// circuit must be a handle of a circuit that nothing else is using, name zero-terminated
+// text, params an array of param_count such texts and qubits one of qubit_count numbers.
+// An array of none may be null.
+AlqStatus alq_quantum_circuit_append_expressions(struct AlqQuantumCircuit *circuit,
+                                                 const char *name,
+                                                 const char *const *params,
+                                                 size_t param_count,
+                                                 const size_t *qubits,
+                                                 size_t qubit_count);
+
 // Measures a qubit into a bit.
 //
 // circuit must be a handle of a circuit that nothing else is using.

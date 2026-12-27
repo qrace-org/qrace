@@ -94,6 +94,18 @@ public class CircuitTests
     }
 
     [Fact]
+    public void A_name_in_an_angle_is_a_new_parameter_of_the_circuit()
+    {
+        using var circuit = new QuantumCircuit(1);
+
+        circuit.Rx("2 * theta", 0);
+        circuit.AppendExpressions("U", ["theta", "0.5", "phi"], [0]);
+
+        Assert.Equal(["theta", "phi"], circuit.Parameters);
+        Assert.Contains("rx(2 * theta) q[0];\nU(theta, 0.5, phi) q[0];", circuit.ToQasm());
+    }
+
+    [Fact]
     public void A_parameter_is_given_a_value_in_a_new_circuit()
     {
         using var circuit = QuantumCircuit.FromQasm(ParametricProgram);

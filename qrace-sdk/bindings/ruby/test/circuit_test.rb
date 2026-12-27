@@ -66,6 +66,15 @@ class CircuitTest < Minitest::Test
     assert_includes error.message, '2 qubits cannot be measured into 1 bits'
   end
 
+  def test_a_name_in_an_angle_is_a_new_parameter_of_the_circuit
+    circuit = Alqontrol::QuantumCircuit.new(1).rx('2 * theta', 0).u('theta', Rational(1, 4), 'phi', 0)
+
+    assert_equal %w[theta phi], circuit.parameters
+    assert_includes circuit.to_qasm, "rx(2 * theta) q[0];\nU(theta, 0.25, phi) q[0];"
+    error = assert_raises(Alqontrol::Error) { circuit.u('theta', Float::INFINITY, 0, 0) }
+    assert_includes error.message, "'Infinity' is no angle"
+  end
+
   def test_a_parameter_is_given_a_value_in_a_new_circuit
     circuit = Alqontrol::QuantumCircuit.from_qasm(PARAMETRIC_PROGRAM)
 

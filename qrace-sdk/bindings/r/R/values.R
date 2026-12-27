@@ -33,6 +33,30 @@ join <- function(...) {
   as.numeric(unlist(values))
 }
 
+# Joins angles that are one each into a vector, or into a list if one is a text.
+join_angles <- function(...) {
+  angles <- list(...)
+  if (!any(vapply(angles, is.character, logical(1)))) {
+    return(join(...))
+  }
+  names(angles) <- vapply(substitute(list(...))[-1], deparse, character(1))
+  angles
+}
+
+# Writes the angles of a gate as OpenQASM does. 17 digits are enough for a number to be read as the same.
+write_angles <- function(angles) {
+  names <- if (is.null(names(angles))) rep("params", length(angles)) else names(angles)
+  texts <- character(length(angles))
+  for (place in seq_along(angles)) {
+    angle <- angles[[place]]
+    if (length(angle) != 1 || anyNA(angle) || !(is_plain(angle) || is.character(angle))) {
+      stop("`", names[[place]], "` must be one number or one text", call. = FALSE)
+    }
+    texts[[place]] <- if (is.character(angle)) angle else sprintf("%.17g", angle)
+  }
+  texts
+}
+
 # The names and the numbers of a named vector, a table, or a list of numbers. No two may have one name, unless told so.
 split_values <- function(values, argument, is_unique = TRUE) {
   names <- names(values)

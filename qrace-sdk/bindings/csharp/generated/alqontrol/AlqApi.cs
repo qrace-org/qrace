@@ -825,6 +825,24 @@ internal static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or
+    /// `2 * theta + pi / 2`.
+    ///
+    /// A name in `params` that the program does not have is a new parameter of the circuit, for
+    /// `alq_quantum_circuit_assign_parameters` to give a value.
+    /// </summary>
+    public static void QuantumCircuitAppendExpressions(AlqQuantumCircuit? circuit, string? name, string?[] @params, nuint[] qubits)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(circuit);
+        var paramsNative = arena.Texts(@params);
+        var paramCountNative = Arena.Length("param_count", @params.Length);
+        var qubitsNative = arena.Copy(qubits);
+        var qubitCountNative = Arena.Length("qubit_count", qubits.Length);
+        Check(Native.alq_quantum_circuit_append_expressions(uses.GetPointer(circuit), arena.Text(name), paramsNative, paramCountNative, qubitsNative, qubitCountNative));
+    }
+
+    /// <summary>
     /// Makes the circuit with parameters given values: `values[i]` is for the parameter
     /// `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
     ///

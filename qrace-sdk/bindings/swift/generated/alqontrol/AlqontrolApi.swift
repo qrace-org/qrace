@@ -742,6 +742,29 @@ extension AlqontrolLayer {
         try check(alq_quantum_circuit_append(circuitNative, nameNative, paramsNative, paramCountNative, qubitsNative, qubitCountNative))
     }
 
+    /// Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or
+    /// `2 * theta + pi / 2`.
+    ///
+    /// A name in `params` that the program does not have is a new parameter of the circuit, for
+    /// `alq_quantum_circuit_assign_parameters` to give a value.
+    static func quantumCircuitAppendExpressions(
+        circuit: QuantumCircuit?,
+        name: String?,
+        params: [String?],
+        qubits: [Int]
+    ) throws {
+        let arena = Arena()
+        defer { arena.free() }
+        defer { withExtendedLifetime(circuit) {} }
+        let circuitNative = circuit?.pointer
+        let nameNative = try arena.copyText(name)
+        let paramsNative = arena.copyArray(try params.map { try arena.copyText($0) })
+        let paramCountNative = try getLength("param_count", [params.count])
+        let qubitsNative = arena.copyArray(qubits)
+        let qubitCountNative = try getLength("qubit_count", [qubits.count])
+        try check(alq_quantum_circuit_append_expressions(circuitNative, nameNative, paramsNative, paramCountNative, qubitsNative, qubitCountNative))
+    }
+
     /// Makes the circuit with parameters given values: `values[i]` is for the parameter
     /// `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
     ///

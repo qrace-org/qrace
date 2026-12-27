@@ -185,9 +185,19 @@ public final class QuantumCircuit implements AutoCloseable {
         append("p", List.of(theta), List.of(qubit));
     }
 
+    /** Applies {@link #p(double, int) p} with an expression for its angle, as {@link #appendExpressions} does. */
+    public void p(String theta, int qubit) {
+        appendExpressions("p", List.of(theta), List.of(qubit));
+    }
+
     /** Rotates by {@code theta} about the x axis. */
     public void rx(double theta, int qubit) {
         append("rx", List.of(theta), List.of(qubit));
+    }
+
+    /** Applies {@link #rx(double, int) rx} with an expression for its angle, as {@link #appendExpressions} does. */
+    public void rx(String theta, int qubit) {
+        appendExpressions("rx", List.of(theta), List.of(qubit));
     }
 
     /** Rotates by {@code theta} about the y axis. */
@@ -195,9 +205,19 @@ public final class QuantumCircuit implements AutoCloseable {
         append("ry", List.of(theta), List.of(qubit));
     }
 
+    /** Applies {@link #ry(double, int) ry} with an expression for its angle, as {@link #appendExpressions} does. */
+    public void ry(String theta, int qubit) {
+        appendExpressions("ry", List.of(theta), List.of(qubit));
+    }
+
     /** Rotates by {@code phi} about the z axis. */
     public void rz(double phi, int qubit) {
         append("rz", List.of(phi), List.of(qubit));
+    }
+
+    /** Applies {@link #rz(double, int) rz} with an expression for its angle, as {@link #appendExpressions} does. */
+    public void rz(String phi, int qubit) {
+        appendExpressions("rz", List.of(phi), List.of(qubit));
     }
 
     /** Applies any gate on one qubit, by its three angles: OpenQASM's {@code U}. */
@@ -230,9 +250,19 @@ public final class QuantumCircuit implements AutoCloseable {
         append("cp", List.of(theta), List.of(control, target));
     }
 
+    /** Applies {@code cp} with an expression for its angle, as {@link #appendExpressions} does. */
+    public void cp(String theta, int control, int target) {
+        appendExpressions("cp", List.of(theta), List.of(control, target));
+    }
+
     /** Applies {@link #rx(double, int) rx} to the target if the control is 1. */
     public void crx(double theta, int control, int target) {
         append("crx", List.of(theta), List.of(control, target));
+    }
+
+    /** Applies {@code crx} with an expression for its angle, as {@link #appendExpressions} does. */
+    public void crx(String theta, int control, int target) {
+        appendExpressions("crx", List.of(theta), List.of(control, target));
     }
 
     /** Applies {@link #ry(double, int) ry} to the target if the control is 1. */
@@ -240,9 +270,19 @@ public final class QuantumCircuit implements AutoCloseable {
         append("cry", List.of(theta), List.of(control, target));
     }
 
+    /** Applies {@code cry} with an expression for its angle, as {@link #appendExpressions} does. */
+    public void cry(String theta, int control, int target) {
+        appendExpressions("cry", List.of(theta), List.of(control, target));
+    }
+
     /** Applies {@link #rz(double, int) rz} to the target if the control is 1. */
     public void crz(double theta, int control, int target) {
         append("crz", List.of(theta), List.of(control, target));
+    }
+
+    /** Applies {@code crz} with an expression for its angle, as {@link #appendExpressions} does. */
+    public void crz(String theta, int control, int target) {
+        appendExpressions("crz", List.of(theta), List.of(control, target));
     }
 
     /** Applies Qiskit's {@code u} to the target, with a phase of {@code gamma} more, if the control is 1. */
@@ -271,6 +311,17 @@ public final class QuantumCircuit implements AutoCloseable {
         double[] params = Arguments.checkNumbers(angles, "angles");
         long[] places = Arguments.checkCounts(qubits, "qubits", "a qubit of '" + gate + "'");
         AlqApi.quantumCircuitAppend(getHandle(), gate, params, places);
+    }
+
+    /**
+     * Applies a gate by its name, with angles written as OpenQASM 3 writes them: {@code theta}, or
+     * {@code 2 * theta + pi / 2}. A name in them that the program does not have is a new parameter of the circuit.
+     */
+    public void appendExpressions(String name, List<String> angles, List<Integer> qubits) {
+        String gate = Arguments.checkText(name, "name");
+        String[] params = List.copyOf(angles).toArray(new String[0]);
+        long[] places = Arguments.checkCounts(qubits, "qubits", "a qubit of '" + gate + "'");
+        AlqApi.quantumCircuitAppendExpressions(getHandle(), gate, params, places);
     }
 
     /** Measures a qubit into a bit. */

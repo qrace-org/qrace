@@ -165,8 +165,15 @@ module Alqontrol
     def cswap(control, target1, target2) = append('cswap', [], [control, target1, target2])
 
     # Applies a gate by its name: any above, another of `stdgates.inc`, or one the program defines.
+    #
+    # An angle is a number, or the text of an expression, `'2 * theta'`. A name in it that the program does not have is
+    # a new parameter of the circuit. Every gate above takes an angle so.
     def append(name, angles, qubits)
-      AlqontrolLayer.quantum_circuit_append(handle, name, angles, get_list(qubits))
+      if angles.any?(String)
+        AlqontrolLayer.quantum_circuit_append_expressions(handle, name, write_angles(angles), get_list(qubits))
+      else
+        AlqontrolLayer.quantum_circuit_append(handle, name, angles, get_list(qubits))
+      end
       self
     end
 
@@ -269,6 +276,11 @@ module Alqontrol
     private
 
     def read_register(register) = Register.new(name: register.name, size: register.size)
+
+    # Gives each angle as text, a number too.
+    def write_angles(angles)
+      angles.map { |angle| angle.is_a?(String) ? angle : AlqontrolLayer.check_number(angle, 'params').to_s }
+    end
 
     # Gives the numbers of a list, or of any other collection, such as a range. One number is a list of it.
     def get_list(numbers) = numbers.respond_to?(:each) ? numbers.to_a : [numbers]

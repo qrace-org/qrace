@@ -89,6 +89,17 @@ test('lists that cannot be changed are taken', () => {
   assert.equal(circuit.size(), 4);
 });
 
+test('a name in an angle is a new parameter of the circuit', () => {
+  const circuit = new QuantumCircuit(1);
+
+  circuit.rx('2 * theta', 0);
+  circuit.u('theta', 1e-7, 'phi', 0);
+
+  assert.deepEqual(circuit.parameters, ['theta', 'phi']);
+  assert.match(circuit.toQasm(), /rx\(2 \* theta\) q\[0\];\nU\(theta, 1e-7, phi\) q\[0\];/);
+  assert.throws(() => circuit.u('theta', Number.NaN, 0, 0), /'NaN' is no angle/);
+});
+
 test('a parameter is given a value in a new circuit', () => {
   const circuit = QuantumCircuit.fromQasm(PARAMETRIC_PROGRAM);
   assert.deepEqual(circuit.parameters, ['theta', 'phi']);

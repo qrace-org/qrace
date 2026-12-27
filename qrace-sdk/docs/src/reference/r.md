@@ -49,6 +49,7 @@ from 1. In R they are:
 | `add_quantum_register(size, name)`, `add_classical_register(size, name)` | |
 | `circuit$num_qubits`, `circuit$num_clbits`, `circuit$parameters` | |
 | `circuit$qregs`, `circuit$cregs` | The size of each register, by its name |
+| `circuit$rx("2 * theta", 0)` | An angle is a number, or the text of an expression with [parameters in it](circuit.md#parameters) |
 | `assign_parameters(values)` | A new circuit, with a number a name: `circuit$assign_parameters(c(theta = 0.5))` |
 | `compose(other, qubits, clbits)`, `inverse()`, `control(num_ctrl_qubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit$compose(other, c(2, 0))`. One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `to_qasm()` | |

@@ -71,6 +71,15 @@ def test_lists_of_qubits_and_bits_that_differ_in_length_are_refused():
     assert caught.value.kind is ErrorKind.INVALID_INPUT
 
 
+def test_a_name_in_an_angle_is_a_new_parameter_of_the_circuit():
+    circuit = QuantumCircuit(1).rx("2 * theta", 0).u("theta", 0.1, "phi", 0)
+
+    assert circuit.parameters == ["theta", "phi"]
+    assert "rx(2 * theta) q[0];\nU(theta, 0.1, phi) q[0];" in circuit.to_qasm()
+    with pytest.raises(AlqontrolError, match="'inf' is no angle"):
+        circuit.u("theta", float("inf"), 0, 0)
+
+
 def test_a_parameter_is_given_a_value_in_a_new_circuit():
     circuit = QuantumCircuit.from_qasm(PARAMETRIC_PROGRAM)
 

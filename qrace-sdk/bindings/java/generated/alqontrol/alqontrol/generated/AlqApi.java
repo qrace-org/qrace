@@ -887,6 +887,30 @@ public final class AlqApi {
     }
 
     /**
+     * Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or
+     * `2 * theta + pi / 2`.
+     *
+     * A name in `params` that the program does not have is a new parameter of the circuit, for
+     * `alq_quantum_circuit_assign_parameters` to give a value.
+     */
+    public static void quantumCircuitAppendExpressions(AlqQuantumCircuit circuit, String name, String[] params, long[] qubits) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment paramsNative = Memory.allocate(arena, 8L, 8L, params.length);
+            for (int i = 0; i < params.length; i++) {
+                paramsNative.set(ADDRESS, i * 8L, Memory.text(arena, params[i]));
+            }
+            long paramCountNative = Memory.length("param_count", params.length);
+            MemorySegment qubitsNative = Memory.allocate(arena, 8L, 8L, qubits.length);
+            for (int i = 0; i < qubits.length; i++) {
+                qubitsNative.set(JAVA_LONG, i * 8L, qubits[i]);
+            }
+            long qubitCountNative = Memory.length("qubit_count", qubits.length);
+            check(Native.alq_quantum_circuit_append_expressions(circuitNative, Memory.text(arena, name), paramsNative, paramCountNative, qubitsNative, qubitCountNative));
+        }
+    }
+
+    /**
      * Makes the circuit with parameters given values: `values[i]` is for the parameter
      * `names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.
      *

@@ -132,6 +132,7 @@ reads both libraries.
 | `alq_quantum_circuit_copy(circuit, &copy)` | A circuit of its own that is the same: a change to one is no change to the other. |
 | `alq_quantum_circuit_add_quantum_register`, `_add_classical_register` `(circuit, size, name)` | Adds qubits, or bits, under a name, numbered after the ones there are. |
 | `alq_quantum_circuit_append(circuit, name, params, param_count, qubits, qubit_count)` | Applies a gate by its name, `U`, a gate of `stdgates.inc` or one the program defines, with its angles in radians, on qubits in Qiskit's order. It is what the `h`, `cx` and `rz` of a wrapper call. |
+| `alq_quantum_circuit_append_expressions(circuit, name, params, param_count, qubits, qubit_count)` | A gate whose angles are the text of expressions with [parameters in it](circuit.md#parameters) |
 | `alq_quantum_circuit_measure(circuit, qubit, clbit)` | Measures a qubit into a bit. |
 | `alq_quantum_circuit_measure_all(circuit)` | Measures every qubit into a new register of bits, `meas`, after a barrier. |
 | `alq_quantum_circuit_reset(circuit, qubit)` | Puts a qubit back to 0. |

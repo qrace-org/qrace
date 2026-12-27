@@ -83,6 +83,7 @@ import java.util.concurrent.*;
 | `delay(duration, qubits, unit)` | A qubit or a list of them, and `"ns"`, `"us"`, `"ms"` or `"s"` |
 | `addQuantumRegister(size, name)`, `addClassicalRegister(size, name)` | |
 | `numQubits()`, `numClbits()`, `qregs()`, `cregs()`, `parameters()` | Qiskit's properties |
+| `rx("2 * theta", 0)`, `appendExpressions(name, angles, qubits)` | A gate whose angles are the text of expressions with [parameters in it](circuit.md#parameters) |
 | `assignParameters(values)` | A new circuit, with the values of a map |
 | `compose(other, qubits, clbits)`, `inverse()`, `control(numCtrlQubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.compose(other, List.of(2, 0))`. One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `toQasm()` | |

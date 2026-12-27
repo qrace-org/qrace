@@ -44,7 +44,8 @@ A circuit. What it has, and what its methods do:
   \item{\code{num_qubits}, \code{num_clbits}, \code{parameters}}{How many it has, and the names of its parameters.}
   \item{\code{qregs}, \code{cregs}}{The size of each register, by its name.}
   \item{\code{h(qubit)}, \code{rz(phi, qubit)}, \code{cx(control, target)}, ...}{Add a gate: \code{names(circuit)} has
-    all of them.}
+    all of them. An angle is a number, or the text of an expression, \code{"2 * theta"}: a name in it that the program
+    does not have is a new parameter of the circuit.}
   \item{\code{append(name, params, qubits)}}{Adds a gate by its name.}
   \item{\code{measure(qubits, clbits)}, \code{measure_all()}}{Measure each qubit into the bit at its place, or all of
     them into bits of their own.}

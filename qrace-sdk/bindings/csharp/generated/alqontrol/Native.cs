@@ -223,6 +223,9 @@ internal static unsafe class Native
     internal static extern int alq_quantum_circuit_append(nint @circuit, byte* @name, double* @params, nuint @param_count, nuint* @qubits, nuint @qubit_count);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_quantum_circuit_append_expressions(nint @circuit, byte* @name, byte** @params, nuint @param_count, nuint* @qubits, nuint @qubit_count);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_quantum_circuit_assign_parameters(nint @circuit, byte** @names, nuint @name_count, double* @values, nuint @value_count, nint* @assigned);
 
     [DllImport(Library, ExactSpelling = true)]

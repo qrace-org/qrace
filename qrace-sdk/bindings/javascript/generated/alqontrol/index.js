@@ -563,6 +563,14 @@ function quantumCircuitAppend(circuit, name, params, qubits) {
   }
 }
 
+function quantumCircuitAppendExpressions(circuit, name, params, qubits) {
+  try {
+    return addon.alqQuantumCircuitAppendExpressions(unwrap(circuit, AlqQuantumCircuit, 'circuit'), name, params, qubits);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function quantumCircuitAssignParameters(circuit, names, values) {
   try {
     return new AlqQuantumCircuit(addon.alqQuantumCircuitAssignParameters(unwrap(circuit, AlqQuantumCircuit, 'circuit'), names, values));
@@ -1159,6 +1167,7 @@ module.exports = {
   quantumCircuitAddClassicalRegister,
   quantumCircuitAddQuantumRegister,
   quantumCircuitAppend,
+  quantumCircuitAppendExpressions,
   quantumCircuitAssignParameters,
   quantumCircuitBarrier,
   quantumCircuitCompose,

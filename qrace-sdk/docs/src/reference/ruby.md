@@ -48,6 +48,7 @@ The program above is `bindings/ruby/examples/bell.rb`.
 | `add_quantum_register(size, name)`, `add_classical_register(size, name)` | |
 | `num_qubits`, `num_clbits`, `parameters` | |
 | `qregs`, `cregs` | A list of `Register`, each with a `name` and a `size` |
+| `rx('2 * theta', 0)` | An angle is a number, or the text of an expression with [parameters in it](circuit.md#parameters) |
 | `assign_parameters(theta: 0.5)` | A new circuit. A Hash of texts will do too: `{ 'theta' => 0.5 }` |
 | `compose(other, qubits, clbits)`, `inverse`, `control(num_ctrl_qubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.compose(other, [2, 0])`. One control is added if no number is given |
 | `copy`, `depth`, `size`, `to_qasm` | `dup` and `clone` do what `copy` does |

@@ -89,6 +89,7 @@ go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'
 | `AddQuantumRegister(2, "a")`, `AddClassicalRegister(2, "b")` | |
 | `NumQubits()`, `NumClbits()`, `QRegs()`, `CRegs()`, `Parameters()` | |
 | `Copy()` | A circuit that changes apart from this one |
+| `AppendExpressions("rx", []string{"2 * theta"}, []int{0})` | A gate whose angles are the text of expressions with [parameters in it](circuit.md#parameters) |
 | `AssignParameters(values)` | A new circuit, with the values of a map |
 | `Compose(other, qubits, clbits)`, `Inverse()`, `Control(numCtrlQubits)`, `Power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits). The lists may be `nil` |
 | `Depth()`, `Size()`, `ToQASM()` | |

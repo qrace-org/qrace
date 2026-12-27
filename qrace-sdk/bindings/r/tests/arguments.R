@@ -86,7 +86,9 @@ test("What R keeps as a number and is none is not taken for one", {
     get_error(sparse_pauli_op(list(Z = value, X = 1)), "each of `terms` must be one number")
     get_error(get_expectation_value_of_counts(list("0" = value, "1" = 3), observable), "each of `counts`")
     get_error(noise_model(relaxation = list(t1 = value, t2 = 1, gate_seconds = 1)), "each of `relaxation`")
-    get_error(quantum_circuit(1)$rx(value, 0), "`theta` must be one number")
+    if (!is.character(value)) {
+      get_error(quantum_circuit(1)$rx(value, 0), "`theta` must be one number")
+    }
   }
   get_error(circuit$assign_parameters(c(a = as.Date("2026-01-01"))), "each of `values`")
   get_error(circuit$assign_parameters(c(a = TRUE)), "each of `values`")
@@ -126,10 +128,13 @@ test("A number with a class is refused, alone and in a vector", {
   stopifnot(circuit$size() == 0)
 })
 
-test("A text is no angle", {
+test("An angle beside a text is a number still", {
   circuit <- quantum_circuit(1)
 
-  get_error(circuit$rx("0.5", 0), "`theta`")
+  for (value in list(NA_real_, TRUE, factor("a"), as.Date("2026-01-01"), NULL, c(1, 2))) {
+    get_error(circuit$u("theta", value, 0, 0), "`phi` must be one number or one text")
+    get_error(circuit$append("U", list("theta", value, 0), 0), "`params` must be one number or one text")
+  }
   get_error(circuit$rx(NA, 0), "`theta`")
   get_error(circuit$draw("svg", scale = "2"), "`scale`")
   stopifnot(circuit$size() == 0)

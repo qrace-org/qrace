@@ -841,6 +841,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_quantum_circuit_append_expressions_handle = find("alq_quantum_circuit_append_expressions", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG));
+
+    static int alq_quantum_circuit_append_expressions(MemorySegment circuit, MemorySegment name, MemorySegment params, long paramCount, MemorySegment qubits, long qubitCount) {
+        try {
+            return (int) alq_quantum_circuit_append_expressions_handle.invokeExact(circuit, name, params, paramCount, qubits, qubitCount);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_quantum_circuit_assign_parameters_handle = find("alq_quantum_circuit_assign_parameters", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG, ADDRESS));
 
     static int alq_quantum_circuit_assign_parameters(MemorySegment circuit, MemorySegment names, long nameCount, MemorySegment values, long valueCount, MemorySegment assigned) {

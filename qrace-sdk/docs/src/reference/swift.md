@@ -71,6 +71,7 @@ The program above is `bindings/swift/examples/bell.swift`. It goes in `Sources/p
 | `delay(duration, qubits, unit: "ns")` | A qubit or a list of them, and `"ns"`, `"us"`, `"ms"` or `"s"` |
 | `addQuantumRegister(size: 2, name: "a")`, `addClassicalRegister(size: 2, name: "b")` | |
 | `numQubits`, `numClbits`, `qregs`, `cregs`, `parameters` | Properties, as they are in Qiskit |
+| `rx("2 * theta", 0)`, `append(name, expressions: angles, qubits: qubits)` | A gate whose angles are the text of expressions with [parameters in it](circuit.md#parameters) |
 | `assignParameters(values)` | A new circuit, with the values of a dictionary |
 | `compose(other, qubits: [2, 0], clbits: [0])`, `inverse()`, `control(numCtrlQubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits). The lists may be left out. One control is added if no number is given |
 | `depth()`, `size()`, `toQASM()` | |

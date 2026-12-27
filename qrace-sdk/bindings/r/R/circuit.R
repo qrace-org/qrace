@@ -43,21 +43,21 @@ circuit_methods <- list(
   tdg = function(self, qubit) add_gate(self, "tdg", numeric(), join(qubit)),
   sx = function(self, qubit) add_gate(self, "sx", numeric(), join(qubit)),
   id = function(self, qubit) add_gate(self, "id", numeric(), join(qubit)),
-  p = function(self, theta, qubit) add_gate(self, "p", join(theta), join(qubit)),
-  rx = function(self, theta, qubit) add_gate(self, "rx", join(theta), join(qubit)),
-  ry = function(self, theta, qubit) add_gate(self, "ry", join(theta), join(qubit)),
-  rz = function(self, phi, qubit) add_gate(self, "rz", join(phi), join(qubit)),
-  u = function(self, theta, phi, lam, qubit) add_gate(self, "U", join(theta, phi, lam), join(qubit)),
+  p = function(self, theta, qubit) add_gate(self, "p", join_angles(theta), join(qubit)),
+  rx = function(self, theta, qubit) add_gate(self, "rx", join_angles(theta), join(qubit)),
+  ry = function(self, theta, qubit) add_gate(self, "ry", join_angles(theta), join(qubit)),
+  rz = function(self, phi, qubit) add_gate(self, "rz", join_angles(phi), join(qubit)),
+  u = function(self, theta, phi, lam, qubit) add_gate(self, "U", join_angles(theta, phi, lam), join(qubit)),
   cx = function(self, control, target) add_gate(self, "cx", numeric(), join(control, target)),
   cy = function(self, control, target) add_gate(self, "cy", numeric(), join(control, target)),
   cz = function(self, control, target) add_gate(self, "cz", numeric(), join(control, target)),
   ch = function(self, control, target) add_gate(self, "ch", numeric(), join(control, target)),
-  cp = function(self, theta, control, target) add_gate(self, "cp", join(theta), join(control, target)),
-  crx = function(self, theta, control, target) add_gate(self, "crx", join(theta), join(control, target)),
-  cry = function(self, theta, control, target) add_gate(self, "cry", join(theta), join(control, target)),
-  crz = function(self, theta, control, target) add_gate(self, "crz", join(theta), join(control, target)),
+  cp = function(self, theta, control, target) add_gate(self, "cp", join_angles(theta), join(control, target)),
+  crx = function(self, theta, control, target) add_gate(self, "crx", join_angles(theta), join(control, target)),
+  cry = function(self, theta, control, target) add_gate(self, "cry", join_angles(theta), join(control, target)),
+  crz = function(self, theta, control, target) add_gate(self, "crz", join_angles(theta), join(control, target)),
   cu = function(self, theta, phi, lam, gamma, control, target) {
-    add_gate(self, "cu", join(theta, phi, lam, gamma), join(control, target))
+    add_gate(self, "cu", join_angles(theta, phi, lam, gamma), join(control, target))
   },
   swap = function(self, qubit1, qubit2) add_gate(self, "swap", numeric(), join(qubit1, qubit2)),
   ccx = function(self, control1, control2, target) add_gate(self, "ccx", numeric(), join(control1, control2, target)),
@@ -143,7 +143,11 @@ new_circuit <- function(handle) {
 
 # Applies a gate, and gives the circuit back.
 add_gate <- function(circuit, name, params, qubits) {
-  alq_quantum_circuit_append(circuit[["handle"]], name, params, qubits)
+  if (any(vapply(params, is.character, logical(1)))) {
+    alq_quantum_circuit_append_expressions(circuit[["handle"]], name, write_angles(params), qubits)
+  } else {
+    alq_quantum_circuit_append(circuit[["handle"]], name, params, qubits)
+  }
   invisible(circuit)
 }
 

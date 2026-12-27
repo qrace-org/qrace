@@ -80,6 +80,7 @@ The program finds the library in the unpacked folder when it runs. The program a
 | `add_quantum_register(size, name)`, `add_classical_register(size, name)` | |
 | `num_qubits()`, `num_clbits()`, `parameters()` | |
 | `qregs()`, `cregs()` | A list of `Register`, each with a `name` and a `size` |
+| `rx("2 * theta", 0)`, `append_expressions(name, angles, qubits)` | A gate whose angles are the text of expressions with [parameters in it](circuit.md#parameters) |
 | `assign_parameters(values)` | A new circuit, with the values of a `std::map` |
 | `compose(other, qubits, clbits)`, `inverse()`, `control(num_ctrl_qubits)`, `power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits): `circuit.compose(other, {2, 0})`. One control is added if no number is given |
 | `copy()`, `depth()`, `size()`, `to_qasm()` | |

@@ -211,9 +211,19 @@ public:
         append("p", {theta}, {qubit});
     }
 
+    /// Applies `p` with an expression for its angle, as `append_expressions` does.
+    void p(const std::string& theta, WholeNumber qubit) {
+        append_expressions("p", {theta}, {qubit});
+    }
+
     /// Rotates by `theta` about the x axis.
     void rx(double theta, WholeNumber qubit) {
         append("rx", {theta}, {qubit});
+    }
+
+    /// Applies `rx` with an expression for its angle, as `append_expressions` does.
+    void rx(const std::string& theta, WholeNumber qubit) {
+        append_expressions("rx", {theta}, {qubit});
     }
 
     /// Rotates by `theta` about the y axis.
@@ -221,9 +231,19 @@ public:
         append("ry", {theta}, {qubit});
     }
 
+    /// Applies `ry` with an expression for its angle, as `append_expressions` does.
+    void ry(const std::string& theta, WholeNumber qubit) {
+        append_expressions("ry", {theta}, {qubit});
+    }
+
     /// Rotates by `phi` about the z axis.
     void rz(double phi, WholeNumber qubit) {
         append("rz", {phi}, {qubit});
+    }
+
+    /// Applies `rz` with an expression for its angle, as `append_expressions` does.
+    void rz(const std::string& phi, WholeNumber qubit) {
+        append_expressions("rz", {phi}, {qubit});
     }
 
     /// Applies any gate on one qubit, by its three angles: OpenQASM's `U`.
@@ -256,9 +276,19 @@ public:
         append("cp", {theta}, {control, target});
     }
 
+    /// Applies `cp` with an expression for its angle, as `append_expressions` does.
+    void cp(const std::string& theta, WholeNumber control, WholeNumber target) {
+        append_expressions("cp", {theta}, {control, target});
+    }
+
     /// Applies `rx` to the target if the control is 1.
     void crx(double theta, WholeNumber control, WholeNumber target) {
         append("crx", {theta}, {control, target});
+    }
+
+    /// Applies `crx` with an expression for its angle, as `append_expressions` does.
+    void crx(const std::string& theta, WholeNumber control, WholeNumber target) {
+        append_expressions("crx", {theta}, {control, target});
     }
 
     /// Applies `ry` to the target if the control is 1.
@@ -266,9 +296,19 @@ public:
         append("cry", {theta}, {control, target});
     }
 
+    /// Applies `cry` with an expression for its angle, as `append_expressions` does.
+    void cry(const std::string& theta, WholeNumber control, WholeNumber target) {
+        append_expressions("cry", {theta}, {control, target});
+    }
+
     /// Applies `rz` to the target if the control is 1.
     void crz(double theta, WholeNumber control, WholeNumber target) {
         append("crz", {theta}, {control, target});
+    }
+
+    /// Applies `crz` with an expression for its angle, as `append_expressions` does.
+    void crz(const std::string& theta, WholeNumber control, WholeNumber target) {
+        append_expressions("crz", {theta}, {control, target});
     }
 
     /// Applies Qiskit's `u` to the target, with a phase of `gamma` more, if the control is 1.
@@ -294,6 +334,16 @@ public:
     /// Applies a gate by its name: any above, another of `stdgates.inc`, or one the program defines.
     void append(const std::string& name, const std::vector<double>& angles, const WholeNumbers& qubits) {
         generated::quantum_circuit_append(handle_, name, angles, qubits.get_unsigned("a qubit of '" + name + "'"));
+    }
+
+    /// Applies a gate by its name, with angles written as OpenQASM 3 writes them:
+    /// `append_expressions("rx", {"2 * theta"}, {0})`. A name in them that the program does not have is a new
+    /// parameter of the circuit.
+    void append_expressions(
+        const std::string& name, const std::vector<std::string>& angles, const WholeNumbers& qubits) {
+        const std::vector<std::optional<std::string>> texts(angles.begin(), angles.end());
+        const auto places = qubits.get_unsigned("a qubit of '" + name + "'");
+        generated::quantum_circuit_append_expressions(handle_, name, texts, places);
     }
 
     /// Measures a qubit into a bit, or each qubit of a list into the bit at its place in the other:

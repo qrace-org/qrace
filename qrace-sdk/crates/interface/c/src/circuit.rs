@@ -20,7 +20,7 @@ use alqontrol::{QuantumCircuit, Register, Result};
 use crate::arrays::get_array;
 use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, get_mut, put, set};
-use crate::text::{get_c_string, get_text, put_text};
+use crate::text::{get_c_string, get_text, get_texts, put_text};
 
 /// A quantum circuit: an OpenQASM 3 program, and what is added to it.
 ///
@@ -31,8 +31,7 @@ pub struct AlqQuantumCircuit {
     /// The names of the registers as C reads text, which an `AlqRegister` points to.
     pub(crate) qreg_names: Vec<CString>,
     pub(crate) creg_names: Vec<CString>,
-    /// The names of the parameters, which a caller is given as they are here. A circuit that
-    /// is added to is given no parameter, so they are those it was made with.
+    /// The names of the parameters, which a caller is given as they are here.
     pub(crate) parameter_names: Vec<CString>,
 }
 
@@ -208,6 +207,37 @@ pub unsafe extern "C" fn alq_quantum_circuit_append(
     }
 }
 
+/// Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or
+/// `2 * theta + pi / 2`.
+///
+/// A name in `params` that the program does not have is a new parameter of the circuit, for
+/// `alq_quantum_circuit_assign_parameters` to give a value.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit that nothing else is using, `name` zero-terminated
+/// text, `params` an array of `param_count` such texts and `qubits` one of `qubit_count` numbers.
+/// An array of none may be null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_quantum_circuit_append_expressions(
+    circuit: *mut AlqQuantumCircuit,
+    name: *const c_char,
+    params: *const *const c_char,
+    param_count: usize,
+    qubits: *const usize,
+    qubit_count: usize,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        change(circuit, |circuit| {
+            let name = get_text(name, "name")?;
+            let params = get_texts(params, param_count, "params")?;
+            let qubits = get_array(qubits, qubit_count, "qubits")?;
+            circuit.append_expressions(name, &params, qubits)
+        })
+    }
+}
+
 /// Measures a qubit into a bit.
 ///
 /// # Safety
@@ -371,17 +401,14 @@ pub unsafe extern "C" fn alq_quantum_circuit_free(circuit: *mut AlqQuantumCircui
 impl AlqQuantumCircuit {
     /// A circuit with the names C borrows from its handle.
     pub(crate) fn new(circuit: QuantumCircuit) -> Result<Self> {
-        let mut parameter_names = Vec::new();
-        for name in circuit.parameters() {
-            parameter_names.push(get_c_string(&name)?);
-        }
         let mut handle = Self {
             circuit,
             qreg_names: Vec::new(),
             creg_names: Vec::new(),
-            parameter_names,
+            parameter_names: Vec::new(),
         };
         handle.name_new_registers()?;
+        handle.name_new_parameters()?;
         Ok(handle)
     }
 
@@ -391,9 +418,23 @@ impl AlqQuantumCircuit {
         add_names(&mut self.qreg_names, self.circuit.qregs())?;
         add_names(&mut self.creg_names, self.circuit.cregs())
     }
+
+    /// Keeps the names of the parameters that have none kept yet, each at the place of its
+    /// parameter. A name kept already is moved and not made again: a caller may still read it.
+    fn name_new_parameters(&mut self) -> Result<()> {
+        let parameters = self.circuit.parameters();
+        for (place, parameter) in parameters.iter().enumerate() {
+            let kept = self.parameter_names.get(place);
+            if kept.is_none_or(|name| name.as_bytes() != parameter.as_bytes()) {
+                let name = get_c_string(parameter)?;
+                self.parameter_names.insert(place, name);
+            }
+        }
+        Ok(())
+    }
 }
 
-/// Changes a circuit, and keeps the names of the registers the change added.
+/// Changes a circuit, and keeps the names of the registers and the parameters the change added.
 ///
 /// # Safety
 ///
@@ -407,6 +448,9 @@ unsafe fn change(
         let handle = unsafe { get_mut(circuit, "circuit") }?;
         let outcome = action(&mut handle.circuit);
         handle.name_new_registers()?;
+        if handle.circuit.parameters().len() > handle.parameter_names.len() {
+            handle.name_new_parameters()?;
+        }
         outcome
     })
 }

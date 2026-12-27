@@ -321,6 +321,10 @@ alq_quantum_circuit_append = LIBRARY.alq_quantum_circuit_append
 alq_quantum_circuit_append.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_double), ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t), ctypes.c_size_t]
 alq_quantum_circuit_append.restype = ctypes.c_int32
 
+alq_quantum_circuit_append_expressions = LIBRARY.alq_quantum_circuit_append_expressions
+alq_quantum_circuit_append_expressions.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char_p), ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t), ctypes.c_size_t]
+alq_quantum_circuit_append_expressions.restype = ctypes.c_int32
+
 alq_quantum_circuit_assign_parameters = LIBRARY.alq_quantum_circuit_assign_parameters
 alq_quantum_circuit_assign_parameters.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_char_p), ctypes.c_size_t, ctypes.POINTER(ctypes.c_double), ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 alq_quantum_circuit_assign_parameters.restype = ctypes.c_int32

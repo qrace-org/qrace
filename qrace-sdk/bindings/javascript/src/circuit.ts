@@ -16,12 +16,14 @@ import {
   checkCounts,
   checkExponent,
   checkInstance,
+  checkList,
   checkNamedNumbers,
   checkNumber,
   checkNumbers,
   checkOpen,
   checkText,
   refuse,
+  writeAngle,
 } from './arguments.js';
 import { readCounts } from './counts.js';
 import {
@@ -33,6 +35,9 @@ import {
   type SvgOptions,
 } from './drawing.js';
 import { native } from './native.js';
+
+/** An angle in radians, or the text of an expression with parameters in it: `2 * theta`. */
+export type Angle = number | string;
 
 /** Some qubits, or some bits, under one name. */
 export interface Register {
@@ -191,27 +196,27 @@ export class QuantumCircuit {
   }
 
   /** A phase of `theta` on 1, and none on 0. */
-  p(theta: number, qubit: number): void {
+  p(theta: Angle, qubit: number): void {
     this.append('p', [theta], [qubit]);
   }
 
   /** A rotation by `theta` about the x axis. */
-  rx(theta: number, qubit: number): void {
+  rx(theta: Angle, qubit: number): void {
     this.append('rx', [theta], [qubit]);
   }
 
   /** A rotation by `theta` about the y axis. */
-  ry(theta: number, qubit: number): void {
+  ry(theta: Angle, qubit: number): void {
     this.append('ry', [theta], [qubit]);
   }
 
   /** A rotation by `phi` about the z axis. */
-  rz(phi: number, qubit: number): void {
+  rz(phi: Angle, qubit: number): void {
     this.append('rz', [phi], [qubit]);
   }
 
   /** Any gate on one qubit, by its three angles: OpenQASM's `U`. */
-  u(theta: number, phi: number, lam: number, qubit: number): void {
+  u(theta: Angle, phi: Angle, lam: Angle, qubit: number): void {
     this.append('U', [theta, phi, lam], [qubit]);
   }
 
@@ -236,31 +241,31 @@ export class QuantumCircuit {
   }
 
   /** `p` on the target if the control is 1. */
-  cp(theta: number, control: number, target: number): void {
+  cp(theta: Angle, control: number, target: number): void {
     this.append('cp', [theta], [control, target]);
   }
 
   /** `rx` on the target if the control is 1. */
-  crx(theta: number, control: number, target: number): void {
+  crx(theta: Angle, control: number, target: number): void {
     this.append('crx', [theta], [control, target]);
   }
 
   /** `ry` on the target if the control is 1. */
-  cry(theta: number, control: number, target: number): void {
+  cry(theta: Angle, control: number, target: number): void {
     this.append('cry', [theta], [control, target]);
   }
 
   /** `rz` on the target if the control is 1. */
-  crz(theta: number, control: number, target: number): void {
+  crz(theta: Angle, control: number, target: number): void {
     this.append('crz', [theta], [control, target]);
   }
 
   /** Qiskit's `u` on the target, with a phase of `gamma` more, if the control is 1. */
   cu(
-    theta: number,
-    phi: number,
-    lam: number,
-    gamma: number,
+    theta: Angle,
+    phi: Angle,
+    lam: Angle,
+    gamma: Angle,
     control: number,
     target: number,
   ): void {
@@ -286,11 +291,17 @@ export class QuantumCircuit {
    * Applies a gate by its name: any above, another of `stdgates.inc`, or one the program
    * defines.
    */
-  append(name: string, params: readonly number[], qubits: readonly number[]): void {
+  append(name: string, params: readonly Angle[], qubits: readonly number[]): void {
     const gate = checkText(name, 'name');
-    const angles = checkNumbers(params, 'params', `an angle of '${gate}'`);
+    const angles = Array.from(checkList(params, 'params'));
     const places = checkCounts(qubits, 'qubits', `a qubit of '${gate}'`);
-    native.quantumCircuitAppend(this.handle, gate, angles, places);
+    const angleName = `an angle of '${gate}'`;
+    if (angles.some((angle) => typeof angle === 'string')) {
+      const texts = angles.map((angle) => writeAngle(angle, angleName));
+      native.quantumCircuitAppendExpressions(this.handle, gate, texts, places);
+    } else {
+      native.quantumCircuitAppend(this.handle, gate, checkNumbers(angles, 'params', angleName), places);
+    }
   }
 
   /**
