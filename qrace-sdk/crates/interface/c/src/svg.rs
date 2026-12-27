@@ -27,7 +27,7 @@ use crate::text::put_text;
 const MAX_SCALE: f64 = 1000.0;
 
 /// The page a drawing is made for.
-#[repr(i32)]
+#[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
 pub enum AlqTheme {

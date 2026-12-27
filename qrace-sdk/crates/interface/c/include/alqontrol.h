@@ -48,11 +48,7 @@ typedef int32_t AlqStatus;
 #endif // __cplusplus
 
 // Which qubits a layer of an ansatz ties together, each pair with a cx.
-enum AlqEntanglement
-#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
-  : int32_t
-#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
- {
+typedef enum AlqEntanglement {
   // Each qubit with the next, the last pair first. It gives the same as
   // ALQ_ENTANGLEMENT_FULL, with fewer gates.
   ALQ_ENTANGLEMENT_REVERSE_LINEAR = 0,
@@ -62,33 +58,15 @@ enum AlqEntanglement
   ALQ_ENTANGLEMENT_CIRCULAR = 2,
   // Each qubit with every one after it.
   ALQ_ENTANGLEMENT_FULL = 3,
-};
-#ifndef __cplusplus
-#if __STDC_VERSION__ >= 202311L
-typedef enum AlqEntanglement AlqEntanglement;
-#else
-typedef int32_t AlqEntanglement;
-#endif // __STDC_VERSION__ >= 202311L
-#endif // __cplusplus
+} AlqEntanglement;
 
 // The page a drawing is made for.
-enum AlqTheme
-#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
-  : int32_t
-#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
- {
+typedef enum AlqTheme {
   // Dark lines on white.
   ALQ_THEME_LIGHT = 0,
   // Light lines on near black.
   ALQ_THEME_DARK = 1,
-};
-#ifndef __cplusplus
-#if __STDC_VERSION__ >= 202311L
-typedef enum AlqTheme AlqTheme;
-#else
-typedef int32_t AlqTheme;
-#endif // __STDC_VERSION__ >= 202311L
-#endif // __cplusplus
+} AlqTheme;
 
 // A count for each key, in the order of the keys as text: how many shots measured each value
 // of the bits, or how many of each operation a circuit has.
@@ -278,7 +256,7 @@ AlqStatus alq_optimal_num_iterations(uint64_t num_solutions,
 // entanglement must be one of AlqEntanglement, and circuit must point to memory a
 // pointer can be written to.
 AlqStatus alq_real_amplitudes(size_t num_qubits,
-                              AlqEntanglement entanglement,
+                              enum AlqEntanglement entanglement,
                               size_t reps,
                               struct AlqQuantumCircuit **circuit);
 
@@ -291,7 +269,7 @@ AlqStatus alq_real_amplitudes(size_t num_qubits,
 // entanglement must be one of AlqEntanglement, and circuit must point to memory a
 // pointer can be written to.
 AlqStatus alq_efficient_su2(size_t num_qubits,
-                            AlqEntanglement entanglement,
+                            enum AlqEntanglement entanglement,
                             size_t reps,
                             struct AlqQuantumCircuit **circuit);
 
@@ -1162,7 +1140,7 @@ AlqStatus alq_svg_options_set_scale(struct AlqSvgOptions *options, double scale)
 //
 // options must be a handle of SVG options that nothing else is using, and theme one of
 // AlqTheme.
-AlqStatus alq_svg_options_set_theme(struct AlqSvgOptions *options, AlqTheme theme);
+AlqStatus alq_svg_options_set_theme(struct AlqSvgOptions *options, enum AlqTheme theme);
 
 // Draws a circuit as the text of an SVG file, for a page: one <svg> element that needs no
 // other file, with in each column what alq_draw has in it.
@@ -1200,7 +1178,7 @@ AlqStatus alq_histogram_options_set_scale(struct AlqHistogramOptions *options, d
 //
 // options must be a handle of histogram options that nothing else is using, and theme one
 // of AlqTheme.
-AlqStatus alq_histogram_options_set_theme(struct AlqHistogramOptions *options, AlqTheme theme);
+AlqStatus alq_histogram_options_set_theme(struct AlqHistogramOptions *options, enum AlqTheme theme);
 
 // Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as
 // high as its count. It is one <svg> element that needs no other file.

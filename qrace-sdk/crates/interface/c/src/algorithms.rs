@@ -25,7 +25,7 @@ use crate::statevector::AlqComplex;
 use crate::text::get_texts;
 
 /// Which qubits a layer of an ansatz ties together, each pair with a `cx`.
-#[repr(i32)]
+#[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(non_camel_case_types, clippy::upper_case_acronyms)]
 pub enum AlqEntanglement {

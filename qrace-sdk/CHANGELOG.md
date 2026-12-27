@@ -156,6 +156,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol-ffi`: `AlqTheme` and `AlqEntanglement` are plain enums in `alqontrol.h`, of the same size as before. Swift
+  found two types under each name, an enum and a number, and refused both.
 - `alqontrol-ffi`: several threads may read one handle at the same time, such as a circuit that each simulates. The
   reference asked for one thread at a time, though nothing changes a handle that is read.
 - `alqontrol`: it is built with a later rfqontrol, whose generator of wrappers writes C++ and Swift too. The one before
