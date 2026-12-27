@@ -257,6 +257,8 @@ int getAddress(NativeHandle? handle) {
 }
 
 /// Does a call that is soon done, here. It is refused while a longer one uses one of its handles.
+///
+/// The caller must have the handles as parameters: Dart frees no `Finalizable` one before the function returns.
 Result runNow<Result>(List<NativeHandle?> handles, Result Function() call) {
   for (final handle in handles.nonNulls) {
     if (!handle._isShared && handle._calls.isNotEmpty) {
