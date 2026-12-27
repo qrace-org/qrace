@@ -23,6 +23,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   more than a tenth worse than a baseline of the same machine
 - Added `dev/compare_performance.sh`, which measures this checkout and another commit in turn with
   that suite
+- Added a CI job to GitLab, `performance`, started by hand, which compares a branch's speed and
+  memory with those of the commit it left `main` at
 - Added readable-code rules to `CONTRIBUTING.md`
 
 ### Changed

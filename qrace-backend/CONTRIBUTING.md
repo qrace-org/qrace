@@ -120,7 +120,8 @@ the reference data the crates share.
   in one go: `./dev/compare_performance.sh origin/main` builds both and measures them in turn.
 
 CI (GitLab, mirrored by GitHub Actions) checks the formatting, runs clippy and the tests on
-every push, and builds the packages on every `v*` tag.
+every push, and builds the packages on every `v*` tag. GitLab's job `performance`, started by
+hand, compares a branch with the commit it left `main` at.
 
 ## Where to start
 

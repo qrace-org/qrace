@@ -60,6 +60,25 @@ full-recalibration:
     - cargo test --release --locked -p bcc-executor --test recalibration -- --ignored
   when: manual
 
+# the branch's speed and memory against those of the commit it left main at, both built here and
+# measured in turn, as a baseline of another machine says nothing of this runner
+performance:
+  stage: tests
+  <<: *rust
+  timeout: 3h
+  variables:
+    CARGO_HOME: "$CI_PROJECT_DIR/.cargo-home"
+    # the commits back to where the branch left main
+    GIT_DEPTH: 0
+  script:
+    - *read_rfqontrol
+    - git fetch origin "$CI_DEFAULT_BRANCH"
+    - ./dev/compare_performance.sh "$(git merge-base FETCH_HEAD HEAD)"
+  rules:
+    - if: $CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+
 # On a v* tag, as .github/workflows/release.yml does on GitHub: the deb for amd64 and the macOS
 # installer of bcc, each built on its platform, uploaded to this project's package registry and
 # linked from the release.
