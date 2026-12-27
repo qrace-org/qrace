@@ -392,13 +392,154 @@ counts <- get_counts_of_shots(fitted, measured)
 cat(paste0(names(counts), ": ", counts, "\n"), sep = "")
 ```
 
+And in Go, whose package of rfqontrol is in its repository only, as [its reference][rfqontrol-go] says:
+
+```go
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"maps"
+	"os"
+	"slices"
+	"time"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
+)
+
+const (
+	shots   = 500
+	timeout = 10 * time.Second
+)
+
+func main() {
+	circuit, err := alqontrol.NewQuantumCircuit(2, 2)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	circuit.Measure([]int{0, 1}, []int{0, 1})
+
+	// 1. Fit the circuit to the device.
+	fitted, err := fit(circuit)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// 2. Compile its program for the cluster.
+	instructions, err := compile(fitted)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// 3. Run it. With a cluster, leave out the twin and connect to the address of the cluster.
+	running, err := startTwin()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer running.Stop()
+	addresses, err := running.Addresses()
+	if err != nil {
+		log.Fatal(err)
+	}
+	results, err := run(addresses.Cluster, instructions)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// 4. Count what each bit was measured as, shot by shot.
+	measured := map[string][]float64{}
+	for bit, result := range results {
+		if result.Protocol == qblox.ThresholdedIQIntegration {
+			measured[bit] = result.Thresholded
+		}
+	}
+	counts, err := alqontrol.GetCountsOfShots(fitted, measured)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, value := range slices.Sorted(maps.Keys(counts)) {
+		fmt.Printf("%s: %d\n", value, counts[value])
+	}
+}
+
+func fit(circuit *alqontrol.QuantumCircuit) (*alqontrol.QuantumCircuit, error) {
+	device, err := os.ReadFile("device.json")
+	if err != nil {
+		return nil, err
+	}
+	target, err := alqontrol.TargetFromDeviceConfig(string(device))
+	if err != nil {
+		return nil, err
+	}
+	fitted, err := alqontrol.Transpile(context.Background(), circuit, target, nil)
+	if err != nil {
+		return nil, err
+	}
+	return fitted.Circuit, nil
+}
+
+func compile(circuit *alqontrol.QuantumCircuit) (instructions qblox.ClusterInstructions, err error) {
+	program, err := circuit.ToQASM()
+	if err != nil {
+		return instructions, err
+	}
+	device, err := schedule.ReadDeviceConfig("device.json")
+	if err != nil {
+		return instructions, err
+	}
+	hardware, err := qblox.ReadHardwareConfig("hardware.json")
+	if err != nil {
+		return instructions, err
+	}
+	compiled, err := qblox.CompileProgram(program, device, hardware, shots)
+	return compiled.Clusters["cluster"], err
+}
+
+func startTwin() (*twin.Twin, error) {
+	chip, chipErr := twin.ReadChip("chip.toml")
+	wiring, wiringErr := twin.ReadWiring("wiring.toml")
+	if err := errors.Join(chipErr, wiringErr); err != nil {
+		return nil, err
+	}
+	return twin.Start(chip, wiring, twin.Options{})
+}
+
+func run(address string, instructions qblox.ClusterInstructions) (map[string]qblox.AcquisitionResult, error) {
+	cluster, err := qblox.Connect(address, timeout)
+	if err != nil {
+		return nil, err
+	}
+	defer cluster.Close()
+	if err := cluster.Prepare(instructions); err != nil {
+		return nil, err
+	}
+	if err := cluster.Start(instructions); err != nil {
+		return nil, err
+	}
+	if err := cluster.WaitDone(instructions, timeout); err != nil {
+		return nil, err
+	}
+	return cluster.GetResults(instructions)
+}
+```
+
+[rfqontrol-go]: https://github.com/chalmersnextlabs/rfqontrol/blob/main/docs/src/reference/go.md
+
 The counts have the keys that [a simulation](reference/simulator.md#counts) has, so the two are compared as they are.
 
 `examples/twin/` has a chip of two qubits with its wiring, its device configuration and its hardware configuration,
 and `crates/interface/rust/tests/twin.rs` runs circuits on it, as `scripts/test-on-twin.sh` of `bindings/javascript`,
 `bindings/csharp`, `bindings/java`, `bindings/cpp`, `bindings/swift`, `bindings/python`, `bindings/ruby`,
-`bindings/dart` and `bindings/r` does from its language: a Bell pair of 500 shots gives `00` and `11`, but for a few
-shots, in about a second.
+`bindings/dart`, `bindings/r` and `bindings/go` does from its language: a Bell pair of 500 shots gives `00` and `11`,
+but for a few shots, in about a second.
 
 - **Qubits are reset first.** A cluster repeats a program without resetting anything. `transpile` starts a circuit
   with a `reset` of the qubits it uses, unless [told not to](reference/transpiler.md#options). Each needs its

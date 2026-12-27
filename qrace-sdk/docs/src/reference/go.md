@@ -1,0 +1,553 @@
+# Go
+
+The package builds, draws and simulates circuits in Go, and fits them to a device. Its names are Qiskit's in Go's
+casing: `measure_all` is `MeasureAll`.
+
+> The address of the module is a placeholder. Nothing is published, and `go get` does not find it.
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	circuit, err := alqontrol.NewQuantumCircuit(2, 2)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	circuit.Measure([]int{0, 1}, []int{0, 1})
+	drawing, err := circuit.Draw(nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(drawing)
+
+	options := &alqontrol.SimulationOptions{Shots: 1000}
+	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result.GetCounts())
+}
+```
+
+It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.35 or later (x86_64 or arm64), as Ubuntu
+22.04 has, or on macOS (arm64).
+
+Until it is published, a package is made from the repository, for the system it is made on, with Rust:
+
+```shell
+bindings/go/scripts/build-library.sh
+bindings/go/scripts/build-package.sh
+```
+
+That puts an archive in `bindings/go/packages`, and says its name. In it is one folder, `alqontrol`, with the module and
+the library. Unpack it, and name the folder in the module of your program, which is beside it here:
+
+```bash
+go mod init program
+go mod edit -replace github.com/chalmersnextlabs/alqontrol/bindings/go=../alqontrol
+go mod tidy
+```
+
+The program above, with a seed, is `bindings/go/examples/bell`.
+
+## Where a program finds the library
+
+A program looks for the library in the folder that the package was in when the program was built, so it runs where it
+was built with nothing to set. `go mod vendor` copies the library too.
+
+To take a program to another computer, put the library beside it. It is the file in `alqontrol/internal/native` whose
+name ends in the system, as `libalqontrol_ffi_linux_amd64.so`. On macOS, the program has to be built to look there:
+
+```shell
+go build -ldflags '-extldflags=-Wl,-rpath,@executable_path'
+```
+
+## Circuits
+
+[Circuits](circuit.md) says what each method does. In Go they are:
+
+| | |
+|---|---|
+| `NewQuantumCircuit(numQubits, numClbits)` | |
+| `QuantumCircuitFromQASM(text)`, `QuantumCircuitFromQASMFile(path)` | The circuit a program is |
+| `H`, `X`, `Y`, `Z`, `S`, `Sdg`, `T`, `Tdg`, `SX`, `ID`, `P`, `RX`, `RY`, `RZ`, `U`, `CX`, `CY`, `CZ`, `CH`, `CP`, `CRX`, `CRY`, `CRZ`, `CU`, `Swap`, `CCX`, `CSwap` | The gates, with [Qiskit's order of arguments](circuit.md#gates): `RZ(phi, qubit)` |
+| `Append(name, angles, qubits)` | A gate by its name. The angles are `nil` for a gate without any |
+| `Measure(qubits, clbits)` | A list of qubits into a list of bits. Go has one method a name, so one qubit is a list too |
+| `MeasureAll()`, `Reset(qubit)` | |
+| `Barrier(0, 1)`, `Barrier()` | On these qubits, or on all of them |
+| `Delay(duration, qubits, "ns")` | A list of qubits, or `nil` for all, and `"ns"`, `"us"`, `"ms"` or `"s"` |
+| `AddQuantumRegister(2, "a")`, `AddClassicalRegister(2, "b")` | |
+| `NumQubits()`, `NumClbits()`, `QRegs()`, `CRegs()`, `Parameters()` | |
+| `Copy()` | A circuit that changes apart from this one |
+| `AssignParameters(values)` | A new circuit, with the values of a map |
+| `Compose(other, qubits, clbits)`, `Inverse()`, `Control(numCtrlQubits)`, `Power(exponent)` | A new circuit, [made of others](circuit.md#circuits-of-circuits). The lists may be `nil` |
+| `Depth()`, `Size()`, `ToQASM()` | |
+| `CountOps()` | A map of names and numbers |
+| `Draw(nil)`, `Draw(&DrawOptions{Fold: 100})` | The circuit as [text](drawing.md). A `Fold` of -1 is none |
+| `DrawSVG(&SVGOptions{Fold: 20, Scale: 2, Theme: ThemeDark})` | The circuit as SVG. Each option may be left out |
+| `DrawLaTeX(&LaTeXOptions{Fold: 20})` | The circuit as [LaTeX](drawing.md#as-latex), for a paper |
+
+### A gate that fails
+
+What adds to a circuit returns no error, so that a circuit is written as it is in Qiskit. Once one of these methods has
+failed, the circuit is of no more use: `Err()` gives the failure, and so does everything that takes the circuit and
+returns an error, as `Draw` and `Simulate` do. So a circuit that lacks a gate never runs, though nobody asked:
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	circuit, err := alqontrol.NewQuantumCircuit(2, 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 2)
+	circuit.H(1)
+
+	fmt.Println(circuit.Err()) // invalid input: there is no qubit 2: the circuit has 2
+}
+```
+
+### Parameters
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"math"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	circuit, err := alqontrol.QuantumCircuitFromQASM("input float theta; qubit q; rx(theta) q;")
+	if err != nil {
+		log.Fatal(err)
+	}
+	assigned, err := circuit.AssignParameters(map[string]float64{"theta": math.Pi / 2})
+	if err != nil {
+		log.Fatal(err)
+	}
+	program, err := assigned.ToQASM()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Print(program)
+}
+```
+
+`FormatQASM(text)` formats a program, and `ConvertQASM2(text)` writes an OpenQASM 2 program as OpenQASM 3.
+
+## Simulating
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	circuit, err := alqontrol.NewQuantumCircuit(2, 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	circuit.MeasureAll()
+
+	seed := uint64(7)
+	result, err := alqontrol.Simulate(context.Background(), circuit, &alqontrol.SimulationOptions{
+		Shots: 1000,
+		Seed:  &seed,
+		Noise: &alqontrol.NoiseModel{
+			Depolarizing: 0.001,
+			Relaxation:   &alqontrol.Relaxation{T1: 50e-6, T2: 70e-6, GateSeconds: 20e-9},
+		},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result.GetCounts()["00"])
+}
+```
+
+| Option | |
+|---|---|
+| `Shots` | How many times the circuit is run: 1024 if it is 0 |
+| `Seed` | What the random numbers start from. `result.Seed` is the one a run had |
+| `MaxQubits` | The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if it is 0 |
+| `Noise` | A [noise model](simulator.md#noise): `BitFlip`, `PhaseFlip`, `Depolarizing`, `DepolarizingTwoQubit`, `Readout0As1`, `Readout1As0`, `Relaxation` |
+
+Options are the last argument everywhere, and `nil` for none. Counts are a `map[string]int`, which `fmt` prints in the
+order of its keys. `DrawHistogramSVG(counts, &HistogramOptions{Scale: 2, Theme: ThemeDark})` draws them as an SVG
+chart: those of a simulation, or any other.
+
+### In a program that does other work
+
+`Simulate`, `GetStatevector`, `GetExpectationValue`, `GetGradient` and `Transpile` may take long, and take a
+`context.Context` first. Once it is done they return its error, and what was started goes on unseen until it is done, as
+the library cannot be stopped. As many run at once as `GOMAXPROCS` was when the program started, and the rest wait for
+their turn, so a program may ask for hundreds. A call that was left keeps its turn until it is done, so a program that
+tries again after a timeout may wait for the calls it left:
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"sync"
+	"time"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+
+	var group sync.WaitGroup
+	for numQubits := 1; numQubits <= 3; numQubits++ {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			circuit, err := alqontrol.QFT(numQubits)
+			if err != nil {
+				log.Fatal(err)
+			}
+			circuit.MeasureAll()
+			result, err := alqontrol.Simulate(ctx, circuit, nil)
+			if err != nil {
+				log.Fatal(err)
+			}
+			fmt.Println(result.GetCounts())
+		}()
+	}
+	group.Wait()
+}
+```
+
+Several goroutines may use one `Statevector`, `SparsePauliOp` or `Target` at the same time, and one `QuantumCircuit`
+while none adds to it.
+
+The ready-made circuits, the drawings and the methods of a state take no context, though a large one takes seconds.
+
+## States and observables
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	circuit, err := alqontrol.NewQuantumCircuit(2, 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	state, err := alqontrol.GetStatevector(context.Background(), circuit)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer state.Close()
+	probabilities, err := state.ProbabilitiesDict()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(probabilities)
+
+	observable, err := alqontrol.NewSparsePauliOp([]string{"ZZ", "XX"}, []float64{1, 0.5})
+	if err != nil {
+		log.Fatal(err)
+	}
+	value, err := state.ExpectationValue(observable)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(value)
+}
+```
+
+| | |
+|---|---|
+| `GetStatevector(ctx, circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `state.Probabilities()` | A `[]float64` |
+| `state.Amplitudes()`, `state.Amplitude(index)` | A `[]complex128`, which takes as much memory again as the state, and one of them |
+| `state.ProbabilitiesDict()` | A map of the values that can be measured, for 20 qubits at most |
+| `GetExpectationValue(ctx, circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `state.ExpectationValue(observable)`, `GetExpectationValueOfCounts(counts, observable)` | What an observable is expected to measure |
+
+A state of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB. Go's garbage collector does not see them, so it may leave
+a state that nothing uses for minutes: `Close()` frees it at once.
+
+### Gradients
+
+`GetGradient` gives how fast the value of an observable grows with each parameter, for an optimizer that goes downhill:
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	energy, err := alqontrol.NewSparsePauliOp([]string{"ZZ", "XI", "IX"}, []float64{1, 0.5, 0.5})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ansatz, err := alqontrol.RealAmplitudes(2, alqontrol.EntanglementLinear, 1)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	angles := map[string]float64{}
+	for _, name := range ansatz.Parameters() {
+		angles[name] = 0.1
+	}
+	for range 200 {
+		gradient, err := alqontrol.GetGradient(context.Background(), ansatz, angles, energy)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for index, name := range ansatz.Parameters() {
+			angles[name] -= 0.2 * gradient[index]
+		}
+	}
+
+	circuit, err := ansatz.AssignParameters(angles)
+	if err != nil {
+		log.Fatal(err)
+	}
+	value, err := alqontrol.GetExpectationValue(context.Background(), circuit, energy)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(value)
+}
+```
+
+It is a `[]float64` with a number a parameter, in the order of `circuit.Parameters()`. Every parameter is given a value.
+[Gradients](observables.md#gradients) says which circuits have one.
+
+## Ready-made circuits
+
+[Ready-made circuits](algorithms.md) says what each is for. In Go each is a function that gives a `*QuantumCircuit`:
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	search, err := makeSearch("10110")
+	if err != nil {
+		log.Fatal(err)
+	}
+	state, err := alqontrol.GetStatevector(context.Background(), search)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer state.Close()
+	probabilities, err := state.ProbabilitiesDict()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(probabilities["10110"])
+}
+
+// makeSearch makes a circuit that finds one value among all those of its qubits.
+func makeSearch(marked string) (*alqontrol.QuantumCircuit, error) {
+	numQubits := len(marked)
+	oracle, err := alqontrol.GroverOracle([]string{marked})
+	if err != nil {
+		return nil, err
+	}
+	step, err := alqontrol.GroverOperator(oracle, nil)
+	if err != nil {
+		return nil, err
+	}
+	numSteps, err := alqontrol.OptimalNumIterations(1, numQubits)
+	if err != nil {
+		return nil, err
+	}
+	steps, err := step.Power(numSteps)
+	if err != nil {
+		return nil, err
+	}
+	start, err := alqontrol.NewQuantumCircuit(numQubits, 0)
+	if err != nil {
+		return nil, err
+	}
+	for qubit := range numQubits {
+		start.H(qubit)
+	}
+	return start.Compose(steps, nil, nil)
+}
+```
+
+| | |
+|---|---|
+| `QFT(numQubits)`, `PhaseEstimation(numEvaluationQubits, unitary)` | |
+| `GroverOracle(markedStates)`, `GroverOperator(oracle, statePreparation)` | The values are texts, as keys of counts. The search starts from every value alike if `statePreparation` is `nil` |
+| `OptimalNumIterations(numSolutions, numQubits)` | An `int` |
+| `RealAmplitudes(numQubits, entanglement, reps)`, `EfficientSU2(numQubits, entanglement, reps)` | `EntanglementReverseLinear`, `EntanglementLinear`, `EntanglementCircular` or `EntanglementFull`. Qiskit has the first and 3 `reps` where none are given |
+| `QAOAAnsatz(costOperator, reps)` | The cost is a `*SparsePauliOp` |
+| `Adder(numStateQubits)`, `Multiplier(numStateQubits)` | |
+| `PrepareState(amplitudes)` | A `[]complex128`, such as what `state.Amplitudes()` gives |
+
+## Fitting a circuit to a device
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	circuit, err := alqontrol.NewQuantumCircuit(3, 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	circuit.CX(0, 2)
+	circuit.MeasureAll()
+
+	target, err := alqontrol.NewTarget(3, [][2]int{{0, 1}, {1, 2}}, []string{"rx", "ry", "rz", "cz"})
+	if err != nil {
+		log.Fatal(err)
+	}
+	level := 3
+	options := &alqontrol.TranspileOptions{OptimizationLevel: &level}
+	fitted, err := alqontrol.Transpile(context.Background(), circuit, target, options)
+	if err != nil {
+		log.Fatal(err)
+	}
+	program, err := fitted.Circuit.ToQASM()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(program)
+	fmt.Println(fitted.FinalLayout)
+}
+```
+
+[Fitting a circuit to a device](transpiler.md) says what is done, and what is refused. In Go it is:
+
+| | |
+|---|---|
+| `NewTarget(numQubits, couplingMap, basisGates)` | A device of qubits numbered from 0 |
+| `TargetFromDeviceConfig(text)` | The one a device configuration of rfqontrol describes, in JSON or YAML |
+| `target.Qubits()`, `target.CouplingMap()` | The numbers of its qubits, and the pairs of them a gate can be on |
+| `Transpile(ctx, circuit, target, options)` | The `Circuit`, on hardware qubits, its `InitialLayout` and its `FinalLayout` |
+
+The options are `OptimizationLevel`, from 0 to 3 and 2 if it is `nil`, `InitialLayout`, a list of the target's qubits,
+and `ShouldResetQubits`, which is true if it is `nil`.
+
+rfqontrol [runs the fitted circuit](../running-on-hardware.md) and gives, for each bit, a 0 or a 1 for every
+measurement into it, shot by shot. `GetCountsOfShots` counts them under the keys a simulation has:
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	circuit, err := alqontrol.QuantumCircuitFromQASM("bit[2] c; c[0] = measure $0; c[1] = measure $1;")
+	if err != nil {
+		log.Fatal(err)
+	}
+	measured := map[string][]float64{"c[0]": {0, 1, 1}, "c[1]": {0, 0, 1}}
+	counts, err := alqontrol.GetCountsOfShots(circuit, measured)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(counts)
+}
+```
+
+The circuit is the one that ran, that of `Transpile`.
+
+## Errors
+
+What the library refuses is an `*Error`:
+
+```go
+package main
+
+import (
+	"errors"
+	"fmt"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	_, err := alqontrol.QuantumCircuitFromQASM("qubit q;\nh q")
+	var refused *alqontrol.Error
+	if errors.As(err, &refused) && refused.Kind == alqontrol.InvalidInput {
+		fmt.Printf("%d:%d: %s\n", refused.Line, refused.Column, refused.Message)
+	}
+}
+```
+
+`Line` and `Column` are where in a program the mistake is, from 1, and 0 if it is in none. `Kind` is `InvalidInput`,
+`Unsupported` or `Internal`, a fault of alqontrol's own.
+
+An argument that is a mistake in the program that calls, such as a number of shots below 0, is an `*Error` of the kind
+`InvalidInput` too, whose message names it. A call that is left because its context is done returns the error of the
+context: `context.Canceled` or `context.DeadlineExceeded`.

@@ -52,12 +52,12 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 7: more languages
 
-- Go.
 - The Ruby and Dart packages on macOS, whose scripts build them there and which no test has run on.
 - The R package on macOS, which it is not built for.
 - The Dart package in a Flutter app, whose build has to bundle the library: none has been tried.
-- The C++, Swift, Python, Ruby, Dart and R packages built in CI on all their systems: the jobs are there, and need
+- The C++, Swift, Python, Ruby, Dart, R and Go packages built in CI on all their systems: the jobs are there, and need
   what those of prototype 3 do, and Swift 6 on the Mac.
+- The Go package fetched by its address: the module has to have the library in it, which a repository does not.
 - The Swift package named by an address and a version: a package so named may not have the unsafe flags that say where
   its library is, so it is only taken from a folder.
 - The same languages for rfqontrol, its twin and rfqontrol-tuner.

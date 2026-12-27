@@ -1,7 +1,7 @@
 # Getting started
 
 The library is used from a terminal, from Rust, from JavaScript, from C#, from Java, from C++, from
-Swift, from Python, from Ruby, from Dart, from R and from [C](reference/c.md).
+Swift, from Python, from Ruby, from Dart, from R, from Go and from [C](reference/c.md).
 
 ## From a terminal
 
@@ -258,6 +258,44 @@ simulate(circuit, shots = 1000)$counts
 ```
 
 [R](reference/r.md) says how to make the package, which is not published yet either, and what else it has.
+
+## From Go
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	alqontrol "github.com/chalmersnextlabs/alqontrol/bindings/go"
+)
+
+func main() {
+	circuit, err := alqontrol.NewQuantumCircuit(2, 2)
+	if err != nil {
+		log.Fatal(err)
+	}
+	circuit.H(0)
+	circuit.CX(0, 1)
+	circuit.Measure([]int{0, 1}, []int{0, 1})
+	drawing, err := circuit.Draw(nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(drawing)
+
+	options := &alqontrol.SimulationOptions{Shots: 1000}
+	result, err := alqontrol.Simulate(context.Background(), circuit, options)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(result.GetCounts())
+}
+```
+
+[Go](reference/go.md) says how to make the package, which is not published yet either, and what else it has.
 
 ## Next
 

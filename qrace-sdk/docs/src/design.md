@@ -93,7 +93,8 @@ Where alqontrol departs:
   `draw_histogram_svg` for counts, where Qiskit's `draw` takes an `output` and its histogram is `plot_histogram`. In
   JavaScript `draw` takes an `output` too: `'text'`, `'svg'` or `'latex'`. In C# they are the methods `Draw`,
   `DrawSvg` and `DrawLatex` of a circuit, and in Java `draw`, `drawSvg` and `drawLatex`. In C++ they
-  are methods named as in Rust, in Swift `draw`, `drawSVG` and `drawLaTeX`, and in Dart as in Java.
+  are methods named as in Rust, in Swift `draw`, `drawSVG` and `drawLaTeX`, in Dart as in Java, and in Go `Draw`,
+  `DrawSVG` and `DrawLaTeX`.
 - **LaTeX is drawn by the package quantikz**, where Qiskit writes qcircuit: its source is short enough to edit by hand
   in a paper.
 - **A ready-made circuit is a function**, `prepare_state`, `adder` and `multiplier` among them, where Qiskit has classes
@@ -128,6 +129,11 @@ Where alqontrol departs:
   as most of R is, but shared, as in Python: `circuit$copy()` makes one that is apart. `simulate` is a method of R's own
   function of that name, so `shots` may be given as R's `nsim` too. Qubits are numbered from 0, as in Qiskit, though R
   counts from 1.
+- **Go has the functions of Rust**, with options as a struct that comes last, or `nil`. A constructor is
+  `NewQuantumCircuit`, `NewSparsePauliOp` or `NewTarget`, or says what it reads, as `QuantumCircuitFromQASM` does.
+  `Measure` takes lists only, as in Dart. What adds to a circuit returns no error, but the circuit keeps the first one,
+  and gives it wherever it is used: a check after every gate would hide the circuit, and one left out would run another
+  circuit than was written. What may take long takes a `context.Context`, the same functions as in JavaScript.
 
 [tap]: https://learn.microsoft.com/en-us/dotnet/standard/asynchronous-programming-patterns/implementing-the-task-based-asynchronous-pattern
 
@@ -189,8 +195,8 @@ is for tests and examples only.
   error that names it, and is never made into a number or left out. It is the error the language has for that, if it
   has one: C#'s `ArgumentOutOfRangeException`, Java's
   `IllegalArgumentException`, C++'s `std::invalid_argument` or the
-  `RangeError` of Ruby and Dart, or Python's `OverflowError`, for a qubit below 0. R has none, and stops with a plain
-  error.
+  `RangeError` of Ruby and Dart, or Python's `OverflowError`, for a qubit below 0. R and Go have none: R stops with a
+  plain error, and Go returns the one it has for what the library refuses.
 - **A state is not listed as objects past 20 qubits** in a language that makes an object for each value: a million
   fit in its memory, and many more do not. The probabilities are an array of numbers for a state of any size, and one
   amplitude is asked for by its index.

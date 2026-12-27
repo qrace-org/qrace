@@ -29,7 +29,7 @@ checks:
     - rustup component add rustfmt clippy
     - !reference [.rfqontrol-over-https, before_script]
   script:
-    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' '*.py' '*.gemspec' '*.dart' '*.R' '*.Rd' '*.c' '*.h' | xargs grep -L "$LICENSE_HEADER" || true)
+    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' '*.py' '*.gemspec' '*.dart' '*.R' '*.Rd' '*.c' '*.h' '*.go' | xargs grep -L "$LICENSE_HEADER" || true)
     - test -z "$missing" || { echo "No licence header in $missing"; exit 1; }
     - cargo fmt --check
     - cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -123,6 +123,9 @@ docs:
 .r:
   image: rocker/r-ver:4.3.3
 
+.go:
+  image: golang:1.27.5-bookworm
+
 # A shell runner has no image, so a job installs its tools: Rust in the home folder, where it stays,
 # and those of the package's language in the job's own folder.
 .macos-arm64:
@@ -190,6 +193,12 @@ docs:
   before_script:
     - !reference [.macos-arm64, before_script]
     - command -v dart || brew install dart-sdk
+
+.macos-arm64-go:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - command -v go || brew install go
 
 # Builds the addon for the system of the job, and tests the package with it.
 .javascript-addon:
@@ -661,3 +670,61 @@ r install linux x86_64:
 
 r install linux arm64:
   extends: [.linux-arm64, .r, .r-install]
+
+# Builds the library for the system of the job, and tests the package with it.
+.go-library:
+  stage: build
+  needs: []
+  script:
+    - bindings/go/scripts/test.sh
+  artifacts:
+    paths: [bindings/go/internal/native/]
+
+go library linux x86_64:
+  extends: [.linux-x86_64-rust, .go, .go-library]
+
+go library linux arm64:
+  extends: [.linux-arm64-rust, .go, .go-library]
+
+go library macos arm64:
+  extends: [.macos-arm64-go, .go-library]
+
+# The same as the JavaScript job of this name.
+go twin linux x86_64:
+  extends: [.linux-x86_64-rust, .go]
+  stage: package
+  needs: [go library linux x86_64]
+  script:
+    - bindings/go/scripts/test-on-twin.sh
+
+# One package with the library of every system there is a runner for. Nothing is published.
+go package:
+  extends: [.linux-x86_64-rust, .go]
+  stage: package
+  needs:
+    - job: go library linux x86_64
+    - job: go library linux arm64
+      optional: true
+    - job: go library macos arm64
+      optional: true
+  script:
+    - ls bindings/go/internal/native
+    - bindings/go/scripts/build-package.sh
+  artifacts:
+    paths: [bindings/go/packages/]
+
+# Runs the examples from the package, unpacked beside a new program.
+.go-install:
+  stage: install
+  needs: [go package]
+  script:
+    - bindings/go/scripts/test-package.sh "$PWD"/bindings/go/packages/*.tar.gz
+
+go install linux x86_64:
+  extends: [.linux-x86_64, .go, .go-install]
+
+go install linux arm64:
+  extends: [.linux-arm64, .go, .go-install]
+
+go install macos arm64:
+  extends: [.macos-arm64-go, .go-install]

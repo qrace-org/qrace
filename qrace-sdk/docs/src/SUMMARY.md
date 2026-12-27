@@ -25,5 +25,6 @@
   - [Ruby](reference/ruby.md)
   - [Dart](reference/dart.md)
   - [R](reference/r.md)
+  - [Go](reference/go.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)

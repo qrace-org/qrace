@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   read, looped over or given values. Both were refused.
 - `alqontrol`: durations are compared, divided by one another, kept in arrays, looped over, and given to and returned
   from subroutines. A program that did was refused.
+- `bindings/go`: a package for Go 1.24 or later, which builds, draws, simulates and fits circuits with Qiskit's names.
+  Go had only the generated layer, which is the C ABI as it is.
 - `bindings/go`: the generated low layer of Go, over cgo, for a package to be built on. A Go program had to call the C
   ABI and free each handle.
 - `bindings/python`: a package for Python 3.10 or later, which builds, draws, simulates and fits circuits with Qiskit's
