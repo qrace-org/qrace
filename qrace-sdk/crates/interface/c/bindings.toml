@@ -20,8 +20,9 @@ that they have been altered from the originals.
 long = ["alq_simulate", "alq_get_statevector", "alq_get_expectation_value", "alq_get_gradient", "alq_transpile"]
 
 # The class a wrapper throws what the library refuses as, by the language. For JavaScript it is in
-# a module, seen from where the package keeps index.js: native/<system>.
+# a module, seen from where the package keeps index.js: native/<system>. For C++ it is in a header.
 [errors]
+cpp = "alqontrol/error.hpp#alqontrol::detail::LibraryError"
 csharp = "Alqontrol.AlqontrolException"
 java = "alqontrol.AlqontrolException"
 javascript = "../../dist/errors.js#LibraryError"

@@ -1,0 +1,87 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <string>
+
+#include <alqontrol.h>
+
+namespace alqontrol {
+
+/// What went wrong in a call the library refused.
+enum class ErrorKind {
+    /// A value cannot be used, or a program has a mistake in it.
+    invalid_input,
+    /// What is asked is not supported.
+    unsupported,
+    /// A fault of alqontrol's own.
+    internal_error,
+};
+
+/// The library refused what it was asked. `what()` says why.
+class Error : public std::runtime_error {
+public:
+    Error(const std::string& message, ErrorKind kind, std::uint32_t line = 0, std::uint32_t column = 0)
+        : std::runtime_error(message), kind_(kind), line_(line), column_(column) {}
+
+    /// What went wrong.
+    ErrorKind kind() const {
+        return kind_;
+    }
+
+    /// The line of a program the mistake is at, from 1, or 0 if it is in none.
+    std::uint32_t line() const {
+        return line_;
+    }
+
+    /// The column of a program the mistake is at, from 1, or 0 if it is in none.
+    std::uint32_t column() const {
+        return column_;
+    }
+
+private:
+    ErrorKind kind_;
+    std::uint32_t line_;
+    std::uint32_t column_;
+};
+
+namespace detail {
+
+/// The error of a status of the C ABI, which the generated layer throws. The C ABI of alqontrol gives no
+/// detail.
+class LibraryError : public Error {
+public:
+    LibraryError(
+        std::int32_t status,
+        const std::string& message,
+        std::uint32_t line,
+        std::uint32_t column,
+        const std::optional<std::string>& /* detail */)
+        : Error(message, get_kind(status), line, column) {}
+
+private:
+    static ErrorKind get_kind(std::int32_t status) {
+        switch (status) {
+        case ALQ_INVALID_INPUT: return ErrorKind::invalid_input;
+        case ALQ_UNSUPPORTED: return ErrorKind::unsupported;
+        default: return ErrorKind::internal_error;
+        }
+    }
+};
+
+}  // namespace detail
+
+}  // namespace alqontrol

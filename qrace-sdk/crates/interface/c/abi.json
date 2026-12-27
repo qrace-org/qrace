@@ -13,7 +13,7 @@
     "column": "alq_last_error_column"
   },
   "error_classes": {
-    "cpp": null,
+    "cpp": "alqontrol/error.hpp#alqontrol::detail::LibraryError",
     "csharp": "Alqontrol.AlqontrolException",
     "java": "alqontrol.AlqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
