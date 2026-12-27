@@ -21,6 +21,8 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Added a performance suite, `crates/bcc/tests/performance.rs`, run by hand: it measures start,
   memory, endpoint latency and throughput, and jobs' time to a result, and fails on any measure
   more than a tenth worse than a baseline of the same machine
+- Added `dev/compare_performance.sh`, which measures this checkout and another commit in turn with
+  that suite
 - Added readable-code rules to `CONTRIBUTING.md`
 
 ### Changed

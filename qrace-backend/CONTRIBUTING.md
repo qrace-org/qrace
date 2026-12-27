@@ -116,7 +116,8 @@ the reference data the crates share.
   baseline was recorded on, which fails if any measure is more than a tenth worse:
   `cargo test --release -p bcc --test performance -- --ignored --nocapture`. A baseline
   belongs to one machine: record one of your own with `BCC_PERF_RECORD=1` into a file that
-  `BCC_PERF_BASELINE` names, before the change, and compare after it.
+  `BCC_PERF_BASELINE` names, before the change, and compare after it. Or compare with a commit
+  in one go: `./dev/compare_performance.sh origin/main` builds both and measures them in turn.
 
 CI (GitLab, mirrored by GitHub Actions) checks the formatting, runs clippy and the tests on
 every push, and builds the packages on every `v*` tag.

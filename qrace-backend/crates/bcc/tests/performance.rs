@@ -24,6 +24,10 @@
 //! `BCC_PERF_BASELINE` names.
 //! `BCC_PERF_RECORD=1` records the baseline instead. Each measure is the median of
 //! `BCC_PERF_RUNS` runs, 3 unless set; three take about seven minutes.
+//!
+//! With `BCC_PERF_AGAINST`, the path of another build's `bcc`, the baseline is that one, run in
+//! turn with this one, so that a machine that slows meanwhile slows both. It takes twice as long,
+//! and no baseline is read or recorded. `dev/compare_performance.sh` does so with a commit.
 
 #[path = "performance/baseline.rs"]
 mod baseline;
@@ -64,23 +68,21 @@ async fn performance_is_no_worse_than_the_baseline() {
         .parse()
         .expect("a number of runs");
     let mss = MockMss::start().await;
-    let mut measures = Vec::new();
-    for _ in 0..runs {
-        let mut run = api(&mss.url).await;
-        run.extend(backend(&mss.url).await);
-        measures.push(run);
-    }
-    let run = baseline::medians(&measures);
-    let file = std::env::var_os("BCC_PERF_BASELINE").map_or_else(
-        || Path::new(env!("REPOSITORY_ROOT")).join("tests/fixtures/performance/baseline.csv"),
-        PathBuf::from,
-    );
-    if std::env::var_os("BCC_PERF_RECORD").is_some() {
-        baseline::write(&file, &run);
-        println!("recorded {}", file.display());
-        return;
-    }
-    let base = baseline::read(&file);
+    let own = Path::new(env!("CARGO_BIN_EXE_bcc"));
+    let (base, run) = if let Some(other) = std::env::var_os("BCC_PERF_AGAINST") {
+        // it is run in a folder of its own, where a relative path leads nowhere
+        let other = std::fs::canonicalize(other).expect("the bcc to compare with");
+        measure_in_turn(&other, own, runs, &mss.url).await
+    } else {
+        let run = measure_often(own, runs, &mss.url).await;
+        let file = baseline_file();
+        if std::env::var_os("BCC_PERF_RECORD").is_some() {
+            baseline::write(&file, &run);
+            println!("recorded {}", file.display());
+            return;
+        }
+        (baseline::read(&file), run)
+    };
     baseline::print(&base, &run);
     let worse = baseline::worse(&base, &run);
     assert!(
@@ -90,17 +92,62 @@ async fn performance_is_no_worse_than_the_baseline() {
     );
 }
 
+/// The medians of so many runs of a `bcc`
+async fn measure_often(binary: &Path, runs: usize, mss_url: &str) -> Measures {
+    let mut measures = Vec::new();
+    for _ in 0..runs {
+        measures.push(measure(binary, mss_url).await);
+    }
+    baseline::medians(&measures)
+}
+
+/// The medians of so many runs of each of two `bcc`, which take turns at being first
+async fn measure_in_turn(
+    other: &Path,
+    own: &Path,
+    runs: usize,
+    mss_url: &str,
+) -> (Measures, Measures) {
+    let mut of_other = Vec::new();
+    let mut of_own = Vec::new();
+    for run in 0..runs {
+        if run % 2 == 0 {
+            of_other.push(measure(other, mss_url).await);
+            of_own.push(measure(own, mss_url).await);
+        } else {
+            of_own.push(measure(own, mss_url).await);
+            of_other.push(measure(other, mss_url).await);
+        }
+    }
+    (baseline::medians(&of_other), baseline::medians(&of_own))
+}
+
+/// The file of the baseline recorded on this machine
+fn baseline_file() -> PathBuf {
+    std::env::var_os("BCC_PERF_BASELINE").map_or_else(
+        || Path::new(env!("REPOSITORY_ROOT")).join("tests/fixtures/performance/baseline.csv"),
+        PathBuf::from,
+    )
+}
+
+/// All measures of one run of a `bcc`
+async fn measure(binary: &Path, mss_url: &str) -> Measures {
+    let mut measures = api(binary, mss_url).await;
+    measures.extend(backend(binary, mss_url).await);
+    measures
+}
+
 /// `bcc serve` of one device: its start, memory, and the latency and rate of a few endpoints
-async fn api(mss_url: &str) -> Measures {
+async fn api(binary: &Path, mss_url: &str) -> Measures {
     let mut starts = Vec::new();
     for _ in 0..API_STARTS {
-        let (_folder, _process, _port, started) = serve(mss_url).await;
+        let (_folder, _process, _port, started) = serve(binary, mss_url).await;
         starts.push(started.as_secs_f64());
     }
     starts.sort_by(f64::total_cmp);
     let mut measures = vec![("API start s".to_owned(), starts[API_STARTS / 2])];
 
-    let (folder, process, port, _) = serve(mss_url).await;
+    let (folder, process, port, _) = serve(binary, mss_url).await;
     let settings = settings_of(folder.path(), 0, mss_url, &[]);
     let db = Db::connect(&settings.booking_db_url)
         .await
@@ -142,7 +189,7 @@ async fn api(mss_url: &str) -> Measures {
 
 /// `bcc start` of a real device's config and a simulated qubit: its start, memory, and each
 /// device's time from a job's upload to its result, and jobs a second
-async fn backend(mss_url: &str) -> Measures {
+async fn backend(binary: &Path, mss_url: &str) -> Measures {
     let folder = tempfile::tempdir().expect("a folder");
     let names = [DEVICES[0].0, DEVICES[1].0];
     let env_files: Vec<PathBuf> = [0, 1]
@@ -173,6 +220,7 @@ async fn backend(mss_url: &str) -> Measures {
     let port = free_port();
     let log = folder.path().join("bcc.log");
     let mut command = bcc(
+        binary,
         &["start", "--port", &port.to_string()],
         &env_files,
         folder.path(),
@@ -288,12 +336,13 @@ impl Drop for Running {
 
 /// `bcc serve` of the first test device in a fresh folder, once `/health` answers, and how
 /// long that took
-async fn serve(mss_url: &str) -> (tempfile::TempDir, Running, u16, Duration) {
+async fn serve(binary: &Path, mss_url: &str) -> (tempfile::TempDir, Running, u16, Duration) {
     let folder = tempfile::tempdir().expect("a folder");
     settings_of(folder.path(), 0, mss_url, &[]);
     let env_file = folder.path().join(format!("{}.env", DEVICES[0].0));
     let port = free_port();
     let mut command = bcc(
+        binary,
         &["serve", "--port", &port.to_string()],
         &[env_file],
         folder.path(),
@@ -304,9 +353,9 @@ async fn serve(mss_url: &str) -> (tempfile::TempDir, Running, u16, Duration) {
     (folder, process, port, started.elapsed())
 }
 
-/// The `bcc` command of the arguments and env files, run in the folder
-fn bcc(arguments: &[&str], env_files: &[PathBuf], folder: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_bcc"));
+/// The command of a `bcc` with the arguments and env files, run in the folder
+fn bcc(binary: &Path, arguments: &[&str], env_files: &[PathBuf], folder: &Path) -> Command {
+    let mut command = Command::new(binary);
     command.args(arguments);
     for file in env_files {
         command.arg("--env-file").arg(file);
