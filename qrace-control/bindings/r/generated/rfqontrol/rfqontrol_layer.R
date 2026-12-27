@@ -21,7 +21,7 @@ RFQ_SPI_MAX_MODULES <- 15
 # Gives back what a call gave, or stops if it failed.
 rfq_check <- function(result) {
   if (inherits(result, "rfqontrol_failure")) {
-    stop(structure(c(unclass(result), list(call = NULL)), class = c("rfqontrol_failure", "error", "condition")))
+    stop(library_failure(result$status, result$message, result$line, result$column, result$detail))
   }
   result
 }

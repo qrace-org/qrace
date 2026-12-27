@@ -1,0 +1,37 @@
+% This code is part of rfqontrol.
+%
+% (C) Copyright Chalmers Next Labs 2026
+%
+% This code is licensed under the Apache License, Version 2.0. You may
+% obtain a copy of this license in the LICENSE file in the root directory
+% of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+%
+% Any modifications or derivative works of this code must retain this
+% copyright notice, and modified files need to carry a notice indicating
+% that they have been altered from the originals.
+
+\name{compile_program}
+\alias{compile_program}
+\title{Compile an OpenQASM 3 program}
+\description{
+  Compiles a program for a chip and the clusters that are wired to it.
+}
+\usage{
+compile_program(program, device, hardware, repetitions = 1, inputs = list(),
+  includes = list(), time_step = NULL, max_operations = NULL)
+}
+\arguments{
+  \item{program}{The text of the program.}
+  \item{device}{The configuration of the device, from \code{\link{read_device_config}}.}
+  \item{hardware}{The configuration of the hardware, from \code{\link{read_hardware_config}}.}
+  \item{repetitions}{How many times the program is run.}
+  \item{inputs}{A list with the value of each \code{input} of the program, by name: a number, a truth value, a vector
+    or an array. A duration is in seconds.}
+  \item{includes}{A list with the text of each file the program includes, by the name it is included as.}
+  \item{time_step}{How long \code{1dt} is, in seconds.}
+  \item{max_operations}{The most operations the program may come to. There is no limit if left out.}
+}
+\value{
+  A list of \code{clusters}, the instructions of each cluster by its name in the hardware configuration, for
+  \code{\link{cluster_run}}; and \code{generic}, what to set the local oscillators outside the clusters to, by name.
+}

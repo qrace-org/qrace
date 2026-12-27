@@ -24,3 +24,5 @@ __pycache__/
 /bindings/swift/Sources/*/*.h
 /bindings/swift/lib/
 /bindings/swift/packages/
+/bindings/r/native/
+/bindings/r/packages/

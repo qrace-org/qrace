@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and starts a twin. Before, Swift had only the generated layer, which is the C ABI as it is.
 - The generator writes the low layer of R, in `bindings/r/generated`: R calls no C function that is not made for it, so
   it had no way to the C ABI.
+- A package for R 4.3 or later, in `bindings/r`: it compiles a program, runs it on a cluster, reads the results and
+  starts a twin. Before, R had only the generated layer, which is the C ABI as it is.
 - A package for C++17 or later, in `bindings/cpp`: it compiles a program, runs it on a cluster, reads the results and
   starts a twin. Before, C++ had only the generated layer, which is the C ABI as it is.
 - A package for JavaScript and TypeScript, in `bindings/javascript`: it compiles a program, runs it on a cluster,

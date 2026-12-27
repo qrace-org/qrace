@@ -18,7 +18,7 @@ RFQ_TWIN_VERSION <- "2026.12.0"
 # Gives back what a call gave, or stops if it failed.
 rfq_twin_check <- function(result) {
   if (inherits(result, "rfqontrol_twin_failure")) {
-    stop(structure(c(unclass(result), list(call = NULL)), class = c("rfqontrol_twin_failure", "error", "condition")))
+    stop(twin_library_failure(result$status, result$message, result$line, result$column, result$detail))
   }
   result
 }

@@ -1,0 +1,34 @@
+# This code is part of rfqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+useDynLib(rfqontrol, .registration = TRUE)
+
+export(read_device_config, parse_device_config)
+export(read_hardware_config, parse_hardware_config)
+export(read_chip, parse_chip)
+export(read_wiring, parse_wiring)
+export(parse_cluster_instructions)
+export(to_json)
+export(compile_program)
+export(cluster_connect, cluster_identity, cluster_modules)
+export(cluster_prepare, cluster_start, cluster_wait, cluster_results, cluster_run)
+export(twin_start)
+
+S3method(to_json, rfqontrol_device_config)
+S3method(to_json, rfqontrol_hardware_config)
+S3method(to_json, rfqontrol_cluster_instructions)
+S3method(to_json, rfqontrol_chip)
+S3method(to_json, rfqontrol_wiring)
+S3method(close, rfqontrol_cluster)
+S3method(close, rfqontrol_twin)
+S3method(print, rfqontrol_object)
+S3method(print, rfqontrol_result)
