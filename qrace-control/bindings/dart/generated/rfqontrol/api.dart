@@ -12,7 +12,6 @@
 //
 // Generated from the abi.json of rfqontrol by rfqontrol-bindgen. Do not edit.
 
-import 'dart:async';
 import 'dart:ffi';
 
 import '../../errors.dart' show makeLibraryError;

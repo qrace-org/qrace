@@ -25,7 +25,9 @@ pub fn write_structs(abi: &Abi) -> String {
     let mut code = Code::new(INDENT);
     code.line("import 'dart:ffi';");
     code.line("");
-    code.line("import 'enums.dart';");
+    if has_enum(abi) {
+        code.line("import 'enums.dart';");
+    }
     code.line("import 'native.dart' as native;");
     code.line("import 'runtime.dart';");
     code.line("");
@@ -33,6 +35,12 @@ pub fn write_structs(abi: &Abi) -> String {
         write_struct(&mut code, abi, item);
     }
     code.finish()
+}
+
+/// Whether a struct has an enum in it. Dart warns of a file that is imported for nothing.
+fn has_enum(abi: &Abi) -> bool {
+    let mut fields = abi.structs.iter().flat_map(|item| &item.fields);
+    fields.any(|field| matches!(field.value, ValueType::Enum(_)))
 }
 
 fn write_struct(code: &mut Code, abi: &Abi, item: &Struct) {

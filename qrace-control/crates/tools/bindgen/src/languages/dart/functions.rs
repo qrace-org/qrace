@@ -43,7 +43,6 @@ pub fn write_functions(abi: &Abi) -> Result<String> {
 
 fn write_imports(code: &mut Code, abi: &Abi) {
     let (file, error) = get_error_class(abi);
-    code.line("import 'dart:async';");
     code.line("import 'dart:ffi';");
     code.line("");
     code.line(&format!("import '{file}' show {error};"));

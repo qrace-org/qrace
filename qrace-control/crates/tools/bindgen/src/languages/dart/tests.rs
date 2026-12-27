@@ -141,3 +141,16 @@ fn a_name_that_is_taken_is_escaped() {
     assert_eq!(get_type_name(&abi, "AbcSize"), "Size_");
     assert_eq!(get_type_name(&abi, "AbcLine"), "Line");
 }
+
+#[test]
+fn enums_are_imported_only_for_a_struct_that_has_one() {
+    let mut abi = get_small_abi();
+    assert!(get_text(&abi, "structs.dart").contains("import 'enums.dart';"));
+
+    for item in &mut abi.structs {
+        item.fields
+            .retain(|field| !matches!(field.value, ValueType::Enum(_)));
+    }
+
+    assert!(!get_text(&abi, "structs.dart").contains("import 'enums.dart';"));
+}
