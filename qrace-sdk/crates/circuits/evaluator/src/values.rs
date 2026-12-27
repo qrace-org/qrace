@@ -29,6 +29,8 @@ pub(crate) enum Value {
     Integer(i64),
     Float(f64),
     Boolean(bool),
+    /// A length of time, in nanoseconds, in which the lengths programs write are exact.
+    Duration(f64),
 }
 
 /// The types a value can be declared as.
@@ -44,6 +46,7 @@ pub(crate) enum ValueType {
     },
     Float,
     Boolean,
+    Duration,
     /// `bit` or `bit[count]` declared in a block: bits kept as one number, the first of them
     /// its lowest bit. They are no part of what the program measures out.
     Bits {
@@ -81,6 +84,7 @@ pub(crate) fn fit(value: Value, value_type: ValueType) -> Result<Value, Fault> {
         (ValueType::Float, Value::Integer(number)) => Ok(Value::Float(number as f64)),
         (ValueType::Float, Value::Float(_)) => Ok(value),
         (ValueType::Boolean, Value::Boolean(_)) => Ok(value),
+        (ValueType::Duration, Value::Duration(_)) => Ok(value),
         _ => Err(format!(
             "{} is not given to {} without a cast",
             describe(value),
@@ -113,6 +117,7 @@ pub(crate) fn apply_unary(op: UnaryOperator, value: Value) -> Result<Value, Faul
             .map(Value::Integer)
             .ok_or_else(get_overflow),
         (UnaryOperator::Negate, Value::Float(number)) => Ok(Value::Float(-number)),
+        (UnaryOperator::Negate, Value::Duration(length)) => Ok(Value::Duration(-length)),
         (UnaryOperator::Not, _) => Ok(Value::Boolean(!is_true(value)?)),
         (UnaryOperator::BitNot, Value::Integer(number)) => Ok(Value::Integer(!number)),
         _ => Err(format!("this operator is not for {}", describe(value))),
@@ -187,7 +192,9 @@ pub(crate) fn is_true(value: Value) -> Result<bool, Fault> {
     match value {
         Value::Boolean(flag) => Ok(flag),
         Value::Integer(number) => Ok(number != 0),
-        Value::Float(_) => Err("a float is neither true nor false".to_owned()),
+        Value::Float(_) | Value::Duration(_) => {
+            Err(format!("{} is neither true nor false", describe(value)))
+        }
     }
 }
 
@@ -196,7 +203,10 @@ pub(crate) fn get_number(value: Value) -> Result<f64, Fault> {
     match value {
         Value::Integer(number) => Ok(number as f64),
         Value::Float(number) => Ok(number),
-        Value::Boolean(_) => Err("a boolean is not a number".to_owned()),
+        Value::Boolean(_) | Value::Duration(_) => Err(format!(
+            "{} is here where a number is needed",
+            describe(value)
+        )),
     }
 }
 
@@ -230,7 +240,7 @@ fn is_wrapping(value_type: ValueType) -> bool {
     match value_type {
         ValueType::Integer { bits } | ValueType::UnsignedInteger { bits } => bits.is_some(),
         ValueType::Bits { .. } => true,
-        ValueType::Float | ValueType::Boolean => false,
+        ValueType::Float | ValueType::Boolean | ValueType::Duration => false,
     }
 }
 
@@ -295,6 +305,9 @@ fn calculate(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault>
     if let (Value::Integer(lhs), Value::Integer(rhs)) = (lhs, rhs) {
         return calculate_integers(op, lhs, rhs);
     }
+    if matches!(lhs, Value::Duration(_)) || matches!(rhs, Value::Duration(_)) {
+        return calculate_durations(op, lhs, rhs);
+    }
     calculate_floats(op, get_number(lhs)?, get_number(rhs)?)
 }
 
@@ -340,6 +353,30 @@ fn calculate_floats(op: BinaryOperator, lhs: f64, rhs: f64) -> Result<Value, Fau
     get_finite(result)
 }
 
+/// Durations are added and taken away, scaled by a number, and divided by one another to a
+/// number.
+fn calculate_durations(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
+    use BinaryOperator as Op;
+    let result = match (op, lhs, rhs) {
+        (Op::Add, Value::Duration(lhs), Value::Duration(rhs)) => lhs + rhs,
+        (Op::Subtract, Value::Duration(lhs), Value::Duration(rhs)) => lhs - rhs,
+        (Op::Divide, Value::Duration(lhs), Value::Duration(rhs)) => {
+            return calculate_floats(op, lhs, rhs);
+        }
+        (Op::Multiply, Value::Duration(length), Value::Integer(_) | Value::Float(_)) => {
+            length * get_number(rhs)?
+        }
+        (Op::Multiply, Value::Integer(_) | Value::Float(_), Value::Duration(length)) => {
+            get_number(lhs)? * length
+        }
+        (Op::Divide, Value::Duration(length), Value::Integer(_) | Value::Float(_)) => {
+            get_number(calculate_floats(op, length, get_number(rhs)?)?)?
+        }
+        _ => return Err("this operator is not for durations".to_owned()),
+    };
+    get_number(get_finite(result)?).map(Value::Duration)
+}
+
 fn compare(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
     let ordering = get_ordering(lhs, rhs)?;
     let is_so = match op {
@@ -357,6 +394,7 @@ fn get_ordering(lhs: Value, rhs: Value) -> Result<Ordering, Fault> {
     match (lhs, rhs) {
         (Value::Integer(lhs), Value::Integer(rhs)) => Ok(lhs.cmp(&rhs)),
         (Value::Boolean(lhs), Value::Boolean(rhs)) => Ok(lhs.cmp(&rhs)),
+        (Value::Duration(lhs), Value::Duration(rhs)) => compare_numbers(lhs, rhs),
         _ => compare_numbers(get_number(lhs)?, get_number(rhs)?),
     }
 }
@@ -426,6 +464,7 @@ fn describe(value: Value) -> &'static str {
         Value::Integer(_) => "an integer",
         Value::Float(_) => "a float",
         Value::Boolean(_) => "a boolean",
+        Value::Duration(_) => "a duration",
     }
 }
 
@@ -435,6 +474,7 @@ fn get_type_name(value_type: ValueType) -> &'static str {
         ValueType::UnsignedInteger { .. } => "a uint",
         ValueType::Float => "a float",
         ValueType::Boolean => "a bool",
+        ValueType::Duration => "a duration",
         ValueType::Bits { .. } => "bits",
     }
 }
@@ -515,6 +555,23 @@ mod tests {
             cast(Value::Integer(3), ValueType::Boolean),
             Ok(Value::Boolean(true))
         );
+    }
+
+    #[test]
+    fn durations_are_equal_in_whichever_unit_they_were_written() {
+        // `0.1us` and `100ns`: a tenth of a thousand nanoseconds.
+        let (tenth, hundred) = (Value::Duration(0.1 * 1e3), Value::Duration(100.0));
+
+        assert_eq!(
+            apply_binary(BinaryOperator::Equal, tenth, hundred),
+            Ok(Value::Boolean(true))
+        );
+        assert_eq!(
+            apply_binary(BinaryOperator::Divide, tenth, hundred),
+            Ok(Value::Float(1.0))
+        );
+        assert!(apply_binary(BinaryOperator::Less, tenth, Value::Integer(1)).is_err());
+        assert!(apply_binary(BinaryOperator::Multiply, tenth, hundred).is_err());
     }
 
     #[test]

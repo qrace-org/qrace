@@ -43,9 +43,10 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
   `"10"`, and `c = -1;` leaves `"11"`, which is how `~` is kept. A number above what they hold is refused.
 - **Arrays of one dimension keep their values**: `array[float, 3] angles = {0.5, 1.5, 2.5};`, read and given at
   an index, looped over, and counted by `sizeof`. One without values starts at 0.
-- **Durations are worked out in seconds**: `100ns`, `us`, `ms` and `s`, their sums and differences, and their
-  multiples and fractions by a number, also with `+=`, `-=`, `*=` and `/=`. A `const duration` keeps its
-  value. A `delay[duration] q;` is kept with the qubits it is on, and `delay[duration];` is on every qubit.
+- **Durations are values**: `100ns`, `us`, `ms` and `s`, their sums and differences, and their multiples and
+  fractions by a number. Two of them are compared, and divided to a number. An array may hold them, a loop
+  run over them, and a subroutine take and return them. A `delay[duration] q;` is kept in seconds with the
+  qubits it is on, and `delay[duration];` is on every qubit.
 - **Gate definitions are opened**, down to `U` and the gates of `stdgates.inc`.
 - **Subroutines are run where they are called.** A `def` takes values, which it has its own copy of, and
   qubits, which it acts on. Its body sees its arguments, the constants of the program and its hardware qubits,
@@ -152,8 +153,7 @@ Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 
 - Arrays of more than one dimension, a slice of an array, an array given to a subroutine, and a member of the
   bits a block declares.
-- A duration in `dt`, a `stretch`, `durationof`, a gate with a duration, two durations compared or divided by
-  one another, and durations in an array or looped over.
+- A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
 - `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, as
   `x[0]`, and a measurement given to what is no bit: `int n = measure q;`.
 - An `input` that is a duration, an array or a `complex`.

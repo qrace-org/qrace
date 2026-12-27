@@ -695,6 +695,7 @@ fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Result<i64> {
         Value::Integer(number) => number,
         Value::Boolean(flag) => i64::from(flag),
         Value::Float(_) => return Err(get_invalid(span, "a float is not given to bits")),
+        Value::Duration(_) => return Err(get_invalid(span, "a duration is not given to bits")),
     };
     let fits = number < 0 || bit_count >= MAX_BITS_IN_NUMBER || number >> bit_count == 0;
     if !fits {

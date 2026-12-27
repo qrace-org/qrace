@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: durations are compared, divided by one another, kept in arrays, looped over, and given to and returned
+  from subroutines. A program that did was refused.
 - `bindings/python`: a package for Python 3.10 or later, which builds, draws, simulates and fits circuits with Qiskit's
   names, and needs no Qiskit. Python had only the generated layer, which is the C ABI as it is.
 - `bindings/python`: the generated low layer of Python, over ctypes. A Python program had to declare each function of

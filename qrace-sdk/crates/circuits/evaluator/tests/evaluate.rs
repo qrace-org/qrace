@@ -319,7 +319,7 @@ fn what_a_program_may_not_say_is_invalid() {
         ),
         (
             "qubit q; duration d = 10ns; rx(d) q;",
-            "'d' is a duration, and no number",
+            "a duration is here where a number is needed",
         ),
         (
             "qubit q; gate g a { delay[10ns] a; } g q;",
@@ -429,7 +429,7 @@ fn what_a_program_may_not_say_is_invalid() {
         ),
         (
             "duration d = 10ns; d &= 2;",
-            "this operator is not for durations",
+            "an operator on bits is for integers",
         ),
         (
             "qubit[2] q; let pair = q[0] ++ q[0];",
@@ -440,9 +440,22 @@ fn what_a_program_may_not_say_is_invalid() {
         ("def f() { } int f = 2;", "'f' is a subroutine already"),
         ("int f = 2; def f() { }", "'f' is declared already"),
         ("gate g a { } qubit g;", "'g' is a gate already"),
+        ("duration d = 1e300s;", "this duration is too long"),
         (
             "duration d = 10ns; d *= 5ns;",
+            "this operator is not for durations",
+        ),
+        (
+            "duration d = 10ns; bool b = d < 5;",
             "a duration is here where a number is needed",
+        ),
+        (
+            "float f = 10ns;",
+            "a duration is not given to a float without a cast",
+        ),
+        (
+            "qubit q; duration d = 1ns; if (d) { x q; }",
+            "a duration is neither true nor false",
         ),
         (
             "int[8] i = 1; i <<= -1;",
@@ -494,10 +507,6 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "an end in a subroutine is not evaluated yet",
         ),
         (
-            "def f(duration d) { } f(10ns);",
-            "an argument of this type is not evaluated yet",
-        ),
-        (
             "qubit q; delay[10dt] q;",
             "a duration in steps of a device, dt, is not evaluated yet",
         ),
@@ -513,18 +522,6 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
         (
             "int n = popcount(5);",
             "the function 'popcount' is not evaluated yet",
-        ),
-        (
-            "duration a = 1ns; duration b = 2ns; bool c = a < b;",
-            "a comparison or a ratio of two durations is not evaluated yet",
-        ),
-        (
-            "duration a = 2ns; duration b = 1ns; float f = a / b;",
-            "a comparison or a ratio of two durations is not evaluated yet",
-        ),
-        (
-            "qubit q; duration d = 2ns; delay[d / d * 1ns] q;",
-            "a comparison or a ratio of two durations is not evaluated yet",
         ),
         (
             "qubit q; duration d = durationof({x q;});",
@@ -702,6 +699,20 @@ fn a_duration_is_added_to_taken_from_and_scaled() {
         panic!("{:?} is not one delay", evaluation.instructions);
     };
     assert!((seconds - 20e-9).abs() < 1e-18);
+}
+
+#[test]
+fn a_duration_is_a_value_like_any_other() {
+    let program = "
+        qubit q;
+        array[duration, 2] waits = {100ns, 0.2us};
+        def get_longer(duration a, duration b) -> duration { if (a < b) { return b; } return a; }
+        for duration wait in waits { if (wait == 100ns) { x q; } }
+        rx(get_longer(waits[0], waits[1]) / 50ns) q;
+        for duration wait in {1ms, 1s} { rz(wait / 1ms) q; }
+    ";
+
+    assert_eq!(run(program), ["x 0", "rx(4) 0", "rz(1) 0", "rz(1000) 0"]);
 }
 
 #[test]

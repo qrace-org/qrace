@@ -192,6 +192,7 @@ fn get_empty_value(value_type: ValueType) -> Value {
     match value_type {
         ValueType::Float => Value::Float(0.0),
         ValueType::Boolean => Value::Boolean(false),
+        ValueType::Duration => Value::Duration(0.0),
         ValueType::Integer { .. } | ValueType::UnsignedInteger { .. } | ValueType::Bits { .. } => {
             Value::Integer(0)
         }

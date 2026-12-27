@@ -15,8 +15,8 @@ prototypes grow into is in [the design](./design.md).
 
 - Arrays of more than one dimension, a slice of an array, an array given to a subroutine, and a member of
   bits a block declares: `b[0]`.
-- Durations in `dt`, `stretch`, `durationof`, a gate or a `box` with a duration, and durations compared, divided by one
-  another, in an array and looped over.
+- Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
+  and the steps of a device are, which a circuit does not say.
 - `complex` values, the functions `popcount`, `rotl`, `rotr`, `real` and `imag`, a bit of an integer, and a
   measurement given to an integer.
 - A `switch` on what is measured with more than 20 cases that are reached: it is written as an `if` in the

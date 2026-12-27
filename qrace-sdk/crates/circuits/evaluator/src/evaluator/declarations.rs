@@ -69,9 +69,6 @@ impl Evaluator<'_> {
         initial: Option<&ast::Value>,
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a variable is declared")?;
-        if classical_type.kind == ClassicalTypeKind::DurationType {
-            return self.declare_duration(name, initial, false);
-        }
         if let ClassicalTypeKind::ArrayType {
             base_type,
             dimensions,
@@ -133,9 +130,6 @@ impl Evaluator<'_> {
         initial: &ast::Value,
     ) -> Result<()> {
         self.check_is_outside_gates(name.span, "a constant is declared")?;
-        if classical_type.kind == ClassicalTypeKind::DurationType {
-            return self.declare_duration(name, Some(initial), true);
-        }
         if let ClassicalTypeKind::ArrayType {
             base_type,
             dimensions,
@@ -157,9 +151,6 @@ impl Evaluator<'_> {
     ) -> Result<()> {
         if self.is_clbits_target(target) {
             return self.assign_clbits(target, op, value);
-        }
-        if self.is_duration_target(target) {
-            return self.assign_duration(target, op, value);
         }
         let name = match target {
             Operand::Identifier(name) => name,
@@ -329,9 +320,6 @@ impl Evaluator<'_> {
                 format!("'{}' is a constant, and keeps its value", name.name)
             }
             Some(Binding::Qubits(_)) => format!("'{}' is a qubit, and has no value", name.name),
-            Some(Binding::Duration { .. }) => {
-                format!("'{}' is a duration, and no variable", name.name)
-            }
             Some(Binding::Array { .. }) => {
                 format!(
                     "'{}' is an array, and is given a value by its members",
@@ -376,10 +364,12 @@ impl Evaluator<'_> {
     }
 }
 
-/// What a variable is before the program gives it a value: bits are 0, and any other has none.
+/// What a variable is before the program gives it a value: bits are 0, a duration is no time,
+/// and any other has none.
 fn get_starting_value(value_type: ValueType) -> Option<Value> {
     match value_type {
         ValueType::Bits { .. } => Some(Value::Integer(0)),
+        ValueType::Duration => Some(Value::Duration(0.0)),
         _ => None,
     }
 }

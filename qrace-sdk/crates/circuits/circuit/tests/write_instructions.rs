@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 use alqontrol_circuit::QuantumCircuit;
+use alqontrol_evaluator::Instruction;
 
 const HEADER: &str = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\n";
 
@@ -41,10 +42,20 @@ fn what_is_no_gate_is_written_as_it_was() {
 
 #[test]
 fn a_delay_too_long_for_nanoseconds_is_written_in_seconds() {
-    let text = rewrite("qubit q; delay[1e300s] q;");
+    let mut evaluation = QuantumCircuit::from_qasm("qubit q; delay[1s] q;")
+        .unwrap()
+        .evaluate()
+        .unwrap();
+    evaluation.instructions = vec![Instruction::Delay {
+        qubits: vec![0],
+        seconds: 1e300,
+    }];
+
+    let text = QuantumCircuit::from_evaluation(&evaluation)
+        .unwrap()
+        .to_qasm();
 
     assert!(text.ends_with("s] q;\n") && !text.contains("inf"), "{text}");
-    assert_eq!(rewrite(&text), text);
 }
 
 #[test]

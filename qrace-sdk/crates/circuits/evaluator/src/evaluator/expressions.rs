@@ -19,6 +19,7 @@ use rfqontrol_qasm::ast::{
 };
 
 use crate::errors::{get_invalid, get_unsupported};
+use crate::evaluator::timing::get_duration_literal;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
 use crate::values::{self, MAX_BITS, Value, ValueType};
@@ -56,13 +57,11 @@ impl Evaluator<'_> {
                 values::apply_unary(*op, self.get_value(expression)?)
             }
             ExpressionKind::BitstringLiteral { value, .. } => get_integer_literal(*value),
-            ExpressionKind::DurationLiteral { .. } => {
-                Err("a duration is here where a number is needed".to_owned())
+            ExpressionKind::DurationLiteral { value, unit } => {
+                return get_duration_literal(span, *value, *unit);
             }
+            ExpressionKind::DurationOf { .. } => return refuse(span, "durationof"),
             ExpressionKind::BinaryExpression { op, lhs, rhs } => {
-                if self.is_duration(lhs) && self.is_duration(rhs) {
-                    return refuse(span, "a comparison or a ratio of two durations");
-                }
                 let lhs = self.get_value(lhs)?;
                 match values::get_from_left_alone(*op, lhs) {
                     Some(decided) => decided,
@@ -169,7 +168,6 @@ impl Evaluator<'_> {
                 return self.read_clbits(span, &clbits);
             }
             Some(Binding::Qubits(_)) => format!("'{name}' is a qubit, and has no value"),
-            Some(Binding::Duration { .. }) => format!("'{name}' is a duration, and no number"),
             Some(Binding::Array { .. }) => {
                 format!("'{name}' is an array, and has a value at each index")
             }
@@ -185,8 +183,8 @@ impl Evaluator<'_> {
         Err(get_invalid(span, message))
     }
 
-    /// The type of value a declaration is of. None for a type that holds no single value, as
-    /// an array or a duration.
+    /// The type of value a declaration is of. None for a type that is not evaluated yet, and
+    /// for an array, which holds no single value.
     pub(super) fn get_value_type(
         &mut self,
         classical_type: &ClassicalType,
@@ -205,6 +203,7 @@ impl Evaluator<'_> {
                 ValueType::Float
             }
             ClassicalTypeKind::BoolType => ValueType::Boolean,
+            ClassicalTypeKind::DurationType => ValueType::Duration,
             _ => return Ok(None),
         };
         Ok(Some(value_type))
