@@ -67,6 +67,7 @@ program.
 | A whole number among the angles of a gate: `rx(1/2)` | A float, `rx(1.0/2.0)`: a half, where OpenQASM 3 divides whole numbers to 0 |
 | A name OpenQASM 3 keeps for itself: `input` | The name with `_` added: `input_` |
 | `phase` and `cphase`, which are gates of `stdgates.inc` and not of `qelib1.inc` | The program's own, with `_` added: `cphase_` |
+| A register or a gate that a program with `qelib1.inc` names as a gate of `stdgates.inc`: `qreg p[2];` | The name with `_` added: `p_` |
 
 - **The gates of `qelib1.inc` that `stdgates.inc` lacks** are defined in the program: `u0`, `u`, `sxdg`,
   `cu1`, `cu3`, `csx`, `rxx`, `rzz`, `rccx`, `rc3x`, `c3x`, `c3sqrtx` and `c4x`. One the program defines

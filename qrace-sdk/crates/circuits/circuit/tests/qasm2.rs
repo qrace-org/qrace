@@ -234,6 +234,24 @@ fn an_opaque_gate_and_a_program_of_another_version_are_refused() {
 }
 
 #[test]
+fn a_register_named_as_a_newer_gate_gets_another_name() {
+    let program = r#"OPENQASM 2.0; include "qelib1.inc"; qreg p[1]; gate sx a { h a; } sx p[0];"#;
+    let own = "OPENQASM 2.0; gate x a { U(pi,0,pi) a; } qreg q[1]; x q[0];";
+
+    let converted = convert_qasm2(program).unwrap();
+
+    let expected = "qreg p_[1]; gate sx_ a { h a; } sx_ p_[0];";
+    assert!(converted.ends_with(expected), "{converted}");
+    assert!(
+        QuantumCircuit::from_qasm(program)
+            .unwrap()
+            .evaluate()
+            .is_ok()
+    );
+    assert!(convert_qasm2(own).unwrap().contains("gate x a"));
+}
+
+#[test]
 fn a_mistake_after_a_version_that_is_written_shorter_is_placed_where_it_was() {
     let circuit = QuantumCircuit::from_qasm("OPENQASM 2.00; qreg q[1]; foo q[0];")
         .expect("a program that is read");

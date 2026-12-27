@@ -200,17 +200,24 @@ impl Evaluator<'_> {
         Err(get_invalid(name.span, message))
     }
 
-    /// Refuses a name that a gate or a subroutine of the program has. A name inside a block
-    /// may hide one, as it may hide a variable.
+    /// Refuses a name that a gate or a subroutine has. A name inside a block may hide one, as it
+    /// may hide a variable.
     pub(super) fn check_is_no_gate_or_subroutine(&self, name: &Identifier) -> Result<()> {
         let message = if self.definitions.contains_key(&name.name) {
             format!("'{}' is a gate already", name.name)
         } else if self.subroutines.contains_key(&name.name) {
             format!("'{}' is a subroutine already", name.name)
+        } else if self.is_library_gate(&name.name) {
+            get_library_gate_message(&name.name)
         } else {
             return Ok(());
         };
         Err(get_invalid(name.span, message))
+    }
+
+    /// Whether a name is that of a gate of the standard library, and the program includes it.
+    pub(super) fn is_library_gate(&self, name: &str) -> bool {
+        self.has_standard_library && get_standard_gate(name).is_some()
     }
 
     pub(super) fn check_is_outside_gates(&self, span: Span, what: &str) -> Result<()> {
@@ -335,7 +342,6 @@ impl Evaluator<'_> {
 
     fn check_gate_name_is_free(&self, name: &Identifier) -> Result<()> {
         let gate = name.name.as_str();
-        let is_of_library = self.has_standard_library && get_standard_gate(gate).is_some();
         let message = if gate == BUILT_IN_GATE {
             format!("'{gate}' is built in and cannot be defined")
         } else if self.definitions.contains_key(gate) {
@@ -344,13 +350,17 @@ impl Evaluator<'_> {
             format!("'{gate}' is a subroutine already")
         } else if self.scopes.get(gate).is_some() {
             format!("'{gate}' is declared already")
-        } else if is_of_library {
-            format!("'{gate}' is a gate of \"{STANDARD_LIBRARY}\", which the program includes")
+        } else if self.is_library_gate(gate) {
+            get_library_gate_message(gate)
         } else {
             return Ok(());
         };
         Err(get_invalid(name.span, message))
     }
+}
+
+pub(super) fn get_library_gate_message(name: &str) -> String {
+    format!("'{name}' is a gate of \"{STANDARD_LIBRARY}\", which the program includes")
 }
 
 /// What a variable is before the program gives it a value: bits are 0, a duration is no time,

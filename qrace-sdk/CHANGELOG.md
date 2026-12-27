@@ -198,6 +198,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol`: a program that includes `stdgates.inc` may not declare the name of one of its gates, as `int x;` does.
+  Such a program was accepted here and refused by other tools.
 - `format_qasm` in every language, and `alq fmt`, keep the comments of a program, and a blank line where it has any. They
   were lost.
 - `bindings/csharp`, `bindings/java`: several threads may read one state, observable or target at the same time, as the

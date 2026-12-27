@@ -18,8 +18,6 @@ prototypes grow into is in [the design](./design.md).
 - An `angle` kept within a turn, integers of 64 bits and more that wrap, and the size of an integer carried
   through an expression, which is now worked out in 64 bits and wraps when it is stored.
 - An `input` as the size of a register, and one that is a duration, an array or a `complex`.
-- The names of the gates of an included `stdgates.inc` kept from what a program declares, as the language
-  has it: `int x;` is now accepted beside the gate `x`.
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.
 - Noise that differs from qubit to qubit and from gate to gate, and an error on both qubits of a gate at once.

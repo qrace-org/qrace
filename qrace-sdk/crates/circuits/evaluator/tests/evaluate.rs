@@ -209,6 +209,39 @@ fn the_body_of_a_gate_sees_constants_and_not_variables() {
 }
 
 #[test]
+fn the_name_of_an_included_gate_is_not_free() {
+    let include = "include \"stdgates.inc\";";
+    for declaration in [
+        "int x;",
+        "const float p = 1;",
+        "output bit t;",
+        "bit h;",
+        "qubit[2] s;",
+        "def x() { }",
+        "gate x a { }",
+    ] {
+        for text in [
+            format!("{include} {declaration}"),
+            format!("{declaration} {include}"),
+        ] {
+            let refusal = get_refusal(&text);
+
+            assert_eq!(refusal.kind, ErrorKind::InvalidInput, "{text}");
+            assert!(refusal.message.contains("stdgates.inc"), "{refusal}");
+        }
+    }
+}
+
+#[test]
+fn a_block_may_hide_the_name_of_an_included_gate() {
+    let evaluation = evaluate_text(
+        "include \"stdgates.inc\"; qubit q; for int x in [1:2] { int h = x; if (h == 2) z q; }",
+    );
+
+    assert_eq!(evaluation.instructions.len(), 1);
+}
+
+#[test]
 fn a_gate_that_applies_itself_is_refused() {
     let refusal = get_refusal("gate again a { again a; } qubit q; again q;");
 

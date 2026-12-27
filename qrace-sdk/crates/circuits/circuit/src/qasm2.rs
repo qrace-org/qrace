@@ -20,6 +20,7 @@ mod tokens;
 
 use std::collections::BTreeSet;
 
+use alqontrol_evaluator::get_standard_gate;
 use rfqontrol_error::{Error, ErrorKind, Position, Result};
 
 use crate::qasm2::tokens::{Token, TokenKind, get_tokens};
@@ -98,7 +99,8 @@ pub(crate) fn is_of_version_2(text: &str) -> bool {
 /// that file lacks and the program uses, `^` becomes `**`, `ln` becomes `log`, a whole number
 /// among the angles of a gate becomes a float, so that `1/2` stays a half, and a name that
 /// OpenQASM 3 keeps for itself has `_` added, as have `phase` and `cphase`, which `stdgates.inc`
-/// defines. Every statement stays on its line.
+/// defines, and a register or a gate of the program with the name of another gate there. Every
+/// statement stays on its line.
 ///
 /// An `opaque` gate is refused: nothing says what it does.
 pub fn convert_qasm2(text: &str) -> Result<String> {
@@ -193,7 +195,8 @@ fn is_version_2(tokens: &[Token]) -> bool {
     }
 }
 
-/// The names of a program that OpenQASM 3 does not let a program use, as `input`.
+/// The names of a program that OpenQASM 3 does not let a program use, as `input`, and those that
+/// it gives to something of its own while `stdgates.inc` has a gate of that name, as `p`.
 fn get_kept_names<'text>(tokens: &[Token<'text>]) -> BTreeSet<&'text str> {
     let mut names = BTreeSet::new();
     for token in tokens {
@@ -202,6 +205,32 @@ fn get_kept_names<'text>(tokens: &[Token<'text>]) -> BTreeSet<&'text str> {
         }
     }
     names.retain(|name| !KEYWORDS.contains(name) && !is_free_in_new_version(name));
+    if includes_old_library(tokens) {
+        for name in list_declared_names(tokens) {
+            if get_standard_gate(name).is_some() {
+                names.insert(name);
+            }
+        }
+    }
+    names
+}
+
+fn includes_old_library(tokens: &[Token]) -> bool {
+    tokens
+        .iter()
+        .any(|token| token.kind == TokenKind::Text && unquote(token.text) == OLD_LIBRARY)
+}
+
+/// The names a program gives to its registers and its gates: what comes after `qreg`, `creg` or
+/// `gate`.
+fn list_declared_names<'text>(tokens: &[Token<'text>]) -> Vec<&'text str> {
+    let mut names = Vec::new();
+    // `windows(2)` gives every token with the one after it.
+    for pair in tokens.windows(2) {
+        if ["qreg", "creg", "gate"].contains(&pair[0].text) && pair[1].kind == TokenKind::Name {
+            names.push(pair[1].text);
+        }
+    }
     names
 }
 
@@ -249,7 +278,6 @@ fn get_library_definitions(tokens: &[Token]) -> String {
 
 /// Whether a program defines a gate of a name itself: `gate name`.
 fn is_defined(tokens: &[Token], name: &str) -> bool {
-    // `windows(2)` gives every token with the one after it.
     tokens
         .windows(2)
         .any(|pair| pair[0].text == "gate" && pair[1].text == name)

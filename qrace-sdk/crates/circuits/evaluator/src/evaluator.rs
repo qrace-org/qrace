@@ -35,9 +35,10 @@ use rfqontrol_qasm::ast::{
 use rfqontrol_qasm::get_highest_hardware_qubit;
 
 use crate::device::Device;
-use crate::errors::get_unsupported;
+use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluation::{Evaluation, Instruction, Register, Registers};
 use crate::scopes::Scopes;
+use crate::standard_gates::STANDARD_GATES;
 use crate::values::Value;
 
 /// The most qubits a program may have, and the most bits.
@@ -467,6 +468,13 @@ impl<'device> Evaluator<'device> {
         }
     }
 
+    /// Whether the program gave a name to a gate, a subroutine or anything else so far.
+    fn is_named(&self, name: &str) -> bool {
+        self.definitions.contains_key(name)
+            || self.subroutines.contains_key(name)
+            || self.scopes.get(name).is_some()
+    }
+
     fn include(&mut self, span: Span, filename: &str) -> Result<()> {
         if filename != STANDARD_LIBRARY {
             let message = format!(
@@ -474,6 +482,16 @@ impl<'device> Evaluator<'device> {
                  has the files beside it"
             );
             return Err(get_unsupported(span, message));
+        }
+        for gate in STANDARD_GATES {
+            if self.is_named(gate.name) {
+                let message = format!(
+                    "\"{STANDARD_LIBRARY}\" has a gate '{}', which is something else in the program \
+                     already",
+                    gate.name
+                );
+                return Err(get_invalid(span, message));
+            }
         }
         self.has_standard_library = true;
         Ok(())

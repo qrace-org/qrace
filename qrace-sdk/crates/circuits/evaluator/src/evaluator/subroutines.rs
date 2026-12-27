@@ -22,6 +22,7 @@ use rfqontrol_qasm::ast::{
 
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluator::array_arguments::{GivenArray, check_share_nothing};
+use crate::evaluator::declarations::get_library_gate_message;
 use crate::evaluator::quantum::get_operand;
 use crate::evaluator::{Evaluator, Flow, MAX_DEPTH, Subroutine, refuse};
 use crate::scopes::{Binding, Bindings, Members};
@@ -46,6 +47,10 @@ impl Evaluator<'_> {
         }
         if self.definitions.contains_key(&name.name) {
             let message = format!("'{}' is a gate already", name.name);
+            return Err(get_invalid(name.span, message));
+        }
+        if self.is_library_gate(&name.name) {
+            let message = get_library_gate_message(&name.name);
             return Err(get_invalid(name.span, message));
         }
         if self.scopes.get(&name.name).is_some() {
