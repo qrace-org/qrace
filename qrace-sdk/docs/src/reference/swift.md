@@ -126,7 +126,8 @@ Counts are a `[String: Int]`, which has no order: `sorted(by: <)` puts them in t
 ### In a program that does other work
 
 `simulate`, `getStatevector`, `getExpectationValue`, `getGradient` and `transpile` may take long. They are `async`, and
-work on a thread of their own, so that no other task waits for one:
+work on threads of their own, so that no other task waits for one. As many run at once as the machine has cores, and the
+rest wait for their turn, so a program may ask for hundreds:
 
 ```swift
 import Alqontrol
@@ -149,8 +150,8 @@ try await withThrowingTaskGroup(of: Counts.self) { group in
 ```
 
 A `QuantumCircuit`, a `Statevector`, a `SparsePauliOp` and a `Target` are `Sendable`: several tasks may use one at the
-same time. A simulation cannot be stopped once it runs. A task that was cancelled before throws a `CancellationError`
-instead of starting one.
+same time. A simulation cannot be stopped once it runs. A task that was cancelled before, or while it waited for its
+turn, throws a `CancellationError` instead of starting one.
 
 The ready-made circuits, the drawings and the methods of a state are no `async` functions, though a large one takes
 seconds.
