@@ -186,6 +186,12 @@ reads both libraries.
 | `alq_counts_from_list(keys, key_count, values, value_count, &counts)` | Counts from elsewhere, as those a device measured, to draw or to ask an observable of: `values[i]` for `keys[i]`. |
 | `alq_counts_free(counts)` | Frees counts. |
 | `alq_get_statevector(circuit, &statevector)` | The state a circuit leaves, as an `AlqStatevector`. It is for one that neither measures nor resets a qubit it has used. |
+| `alq_statevector_from_label(label, &statevector)` | A state with a letter a qubit, as [`from_label`](./observables.md#from-a-label) has them. |
+| `alq_statevector_evolve(statevector, circuit, &evolved)` | The state that a circuit leaves of another, which stays as it is. |
+| `alq_statevector_sample_counts(statevector, shots, seed, &counts)` | The counts of measuring every qubit of that many copies of a state. `seed` may be null. |
+| `alq_statevector_measure(statevector, qubits, qubit_count, seed, &measured)` | What some qubits are measured as, or every one if there is none, as an `AlqMeasuredState`. |
+| `alq_measured_state_get_value(measured, &value)`, `alq_measured_state_get_statevector(measured, &statevector)` | What the qubits were, as text to free with `alq_free_string`, and the state after that. |
+| `alq_measured_state_free(measured)` | Frees what was measured. The state after it may outlive it. |
 | `alq_statevector_get_amplitudes(statevector, &amplitudes, &amplitude_count)` | The amplitudes of the state, as `AlqComplex`es of a `re` and an `im`: the one at an index is that of the value whose number the index is, where bit `q` of the number is qubit `q`. |
 | `alq_statevector_get_probabilities(statevector, &probabilities, &probabilities_count)` | How likely each value of the qubits is to be measured, at the index its amplitude is at. |
 | `alq_statevector_get_amplitude(statevector, index, &amplitude)` | One amplitude of the state. |

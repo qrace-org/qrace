@@ -70,6 +70,13 @@ module AlqontrolLayer
     IS_SHARED = false
   end
 
+  # What some qubits of a state were measured as, and the state after that.
+  class MeasuredState < NativeHandle
+    FREE = Native::MEASURED_STATE_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
   # How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
   # own.
   #

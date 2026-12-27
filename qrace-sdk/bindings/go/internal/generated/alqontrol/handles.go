@@ -160,6 +160,25 @@ func newMeasuredBits(pointer *C.AlqMeasuredBits) *MeasuredBits {
 	return (*MeasuredBits)(newHandle("MeasuredBits", false, unsafe.Pointer(pointer), free))
 }
 
+// What some qubits of a state were measured as, and the state after that.
+type MeasuredState handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *MeasuredState) Close() {
+	(*handle)(value).close()
+}
+
+func (value *MeasuredState) native() *C.AlqMeasuredState {
+	return (*C.AlqMeasuredState)((*handle)(value).get())
+}
+
+func newMeasuredState(pointer *C.AlqMeasuredState) *MeasuredState {
+	free := func(pointer unsafe.Pointer) {
+		C.alq_measured_state_free((*C.AlqMeasuredState)(pointer))
+	}
+	return (*MeasuredState)(newHandle("MeasuredState", true, unsafe.Pointer(pointer), free))
+}
+
 // How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
 // own.
 //

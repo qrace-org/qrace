@@ -11,8 +11,18 @@
 // that they have been altered from the originals.
 
 import type { AlqStatevector } from '../generated/alqontrol/index.js';
-import { checkCount, checkHandle, checkInstance, checkOpen } from './arguments.js';
+import {
+  checkBigCount,
+  checkCount,
+  checkCounts,
+  checkHandle,
+  checkInstance,
+  checkOpen,
+  checkOptions,
+  checkText,
+} from './arguments.js';
 import { QuantumCircuit } from './circuit.js';
+import { type Counts, readCounts } from './counts.js';
 import { AlqontrolError } from './errors.js';
 import { native } from './native.js';
 import { SparsePauliOp } from './observables.js';
@@ -54,6 +64,14 @@ export class Statevector {
   /** @internal */
   static fromHandle(handle: AlqStatevector): Statevector {
     return new Statevector(handle);
+  }
+
+  /**
+   * A state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of a 1,
+   * and `r` and `l` for those with an `s` after the `h`.
+   */
+  static fromLabel(label: string): Statevector {
+    return new Statevector(native.statevectorFromLabel(checkText(label, 'label')));
   }
 
   /** How many qubits the state is of. */
@@ -103,6 +121,44 @@ export class Statevector {
     return native.statevectorExpectationValue(this.handle, terms);
   }
 
+  /**
+   * The state that a circuit leaves of this one, which stays as it is. The circuit is on as many
+   * qubits, and neither measures nor resets one.
+   */
+  async evolve(circuit: QuantumCircuit): Promise<Statevector> {
+    using copy = checkInstance(circuit, QuantumCircuit, 'circuit').copy();
+    return new Statevector(await native.statevectorEvolve(this.handle, copy.handle));
+  }
+
+  /**
+   * Measures every qubit of `shots` copies of the state, and counts what they were. The same seed
+   * gives the same counts.
+   */
+  async sampleCounts(
+    shots: number | bigint,
+    options: { seed?: number | bigint } = {},
+  ): Promise<Counts> {
+    const count = checkBigCount(shots, 'shots');
+    using counts = await native.statevectorSampleCounts(this.handle, count, getSeed(options));
+    return readCounts(counts);
+  }
+
+  /**
+   * Measures some qubits, or every one if none is named, and gives what they were and the state
+   * after that. This one stays as it is.
+   *
+   * The value is written as a key of counts is: the first of `qubits` last.
+   */
+  async measure(
+    qubits: readonly number[] = [],
+    options: { seed?: number | bigint } = {},
+  ): Promise<{ value: string; state: Statevector }> {
+    const places = checkCounts(qubits, 'qubits', 'a qubit to measure');
+    using measured = await native.statevectorMeasure(this.handle, places, getSeed(options));
+    const state = new Statevector(native.measuredStateGetStatevector(measured));
+    return { value: native.measuredStateGetValue(measured)!, state };
+  }
+
   /** Refuses a state whose values, each as an object, would not fit in Node's memory. */
   #checkListed(method: string): void {
     const numQubits = this.numQubits;
@@ -122,4 +178,9 @@ export class Statevector {
   [Symbol.dispose](): void {
     this.close();
   }
+}
+
+function getSeed(options: { seed?: number | bigint }): bigint | null {
+  checkOptions(options, 'options', ['seed']);
+  return options.seed === undefined ? null : checkBigCount(options.seed, 'seed');
 }

@@ -71,6 +71,13 @@ final class MeasuredBits extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('alq_measured_bits_free'));
 }
 
+/// What some qubits of a state were measured as, and the state after that.
+final class MeasuredState extends NativeHandle {
+  MeasuredState(int address) : super(address, _finalizer, native.measuredStateFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('alq_measured_state_free'));
+}
+
 /// How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
 /// own.
 ///

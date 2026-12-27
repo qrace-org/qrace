@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Every package and the C ABI: a `Statevector` is made from a label, evolved by a circuit, sampled and measured. Only the
+  Rust API had that.
 - `alqontrol`: a `Statevector` is made from a label, and has `evolve`, `sample_counts` and `measure`. A state came from a
   circuit only, and was read and not measured.
 - Every package, and `alq_estimate_expectation_value` in the C ABI, has what an observable is expected to measure on

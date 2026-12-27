@@ -256,6 +256,41 @@ static void a_state_says_how_likely_each_value_is(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void a_state_goes_on_from_a_label_and_is_measured(void) {
+    AlqQuantumCircuit *circuit = read_circuit("qubit[2] q; cx q[1], q[0];");
+    AlqStatevector *label = NULL;
+    AlqStatevector *bell = NULL;
+    AlqStatevector *after = NULL;
+    AlqMeasuredState *measured = NULL;
+    AlqCounts *counts = NULL;
+    AlqComplex amplitude = {0};
+    char *value = NULL;
+    const size_t qubit = 0;
+    const uint64_t seed = 7;
+    size_t count = 0;
+
+    CHECK(alq_statevector_from_label("+0", &label) == ALQ_OK);
+    CHECK(alq_statevector_evolve(label, circuit, &bell) == ALQ_OK);
+    CHECK(alq_statevector_sample_counts(bell, 1000, &seed, &counts) == ALQ_OK);
+    CHECK(alq_counts_get_count(counts, &count) == ALQ_OK);
+    CHECK(count == 2);
+
+    CHECK(alq_statevector_measure(bell, &qubit, 1, NULL, &measured) == ALQ_OK);
+    CHECK(alq_measured_state_get_value(measured, &value) == ALQ_OK);
+    CHECK(alq_measured_state_get_statevector(measured, &after) == ALQ_OK);
+    CHECK(strcmp(value, "0") == 0 || strcmp(value, "1") == 0);
+    CHECK(alq_statevector_get_amplitude(after, value[0] == '1' ? 3 : 0, &amplitude) == ALQ_OK);
+    CHECK(is_near(amplitude.re, 1));
+
+    alq_free_string(value);
+    alq_measured_state_free(measured);
+    alq_counts_free(counts);
+    alq_statevector_free(after);
+    alq_statevector_free(bell);
+    alq_statevector_free(label);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void a_circuit_that_measures_leaves_no_one_state(void) {
     AlqQuantumCircuit *circuit = new_bell_pair();
     AlqStatevector *statevector = NULL;
@@ -289,6 +324,7 @@ int main(void) {
     an_amplitude_has_an_imaginary_part();
     a_state_says_how_likely_each_value_is();
     an_amplitude_is_read_by_itself();
+    a_state_goes_on_from_a_label_and_is_measured();
     a_circuit_that_measures_leaves_no_one_state();
     the_state_of_more_than_28_qubits_is_unsupported();
     return 0;

@@ -565,6 +565,42 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_measured_state_free_handle = find("alq_measured_state_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void alq_measured_state_free(MemorySegment measured) {
+        try {
+            alq_measured_state_free_handle.invokeExact(measured);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_measured_state_get_statevector_handle = find("alq_measured_state_get_statevector", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int alq_measured_state_get_statevector(MemorySegment measured, MemorySegment statevector) {
+        try {
+            return (int) alq_measured_state_get_statevector_handle.invokeExact(measured, statevector);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_measured_state_get_value_handle = find("alq_measured_state_get_value", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int alq_measured_state_get_value(MemorySegment measured, MemorySegment value) {
+        try {
+            return (int) alq_measured_state_get_value_handle.invokeExact(measured, value);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_multiplier_handle = find("alq_multiplier", FunctionDescriptor.of(JAVA_INT, JAVA_LONG, ADDRESS));
 
     static int alq_multiplier(long numStateQubits, MemorySegment circuit) {
@@ -1321,6 +1357,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_statevector_evolve_handle = find("alq_statevector_evolve", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+
+    static int alq_statevector_evolve(MemorySegment statevector, MemorySegment circuit, MemorySegment evolved) {
+        try {
+            return (int) alq_statevector_evolve_handle.invokeExact(statevector, circuit, evolved);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_statevector_expectation_value_handle = find("alq_statevector_expectation_value", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
 
     static int alq_statevector_expectation_value(MemorySegment statevector, MemorySegment observable, MemorySegment value) {
@@ -1338,6 +1386,18 @@ final class Native {
     static void alq_statevector_free(MemorySegment statevector) {
         try {
             alq_statevector_free_handle.invokeExact(statevector);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_statevector_from_label_handle = find("alq_statevector_from_label", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int alq_statevector_from_label(MemorySegment label, MemorySegment statevector) {
+        try {
+            return (int) alq_statevector_from_label_handle.invokeExact(label, statevector);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {
@@ -1381,11 +1441,35 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_statevector_measure_handle = find("alq_statevector_measure", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS));
+
+    static int alq_statevector_measure(MemorySegment statevector, MemorySegment qubits, long qubitCount, MemorySegment seed, MemorySegment measured) {
+        try {
+            return (int) alq_statevector_measure_handle.invokeExact(statevector, qubits, qubitCount, seed, measured);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_statevector_num_qubits_handle = find("alq_statevector_num_qubits", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
 
     static int alq_statevector_num_qubits(MemorySegment statevector, MemorySegment numQubits) {
         try {
             return (int) alq_statevector_num_qubits_handle.invokeExact(statevector, numQubits);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_statevector_sample_counts_handle = find("alq_statevector_sample_counts", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS));
+
+    static int alq_statevector_sample_counts(MemorySegment statevector, long shots, MemorySegment seed, MemorySegment counts) {
+        try {
+            return (int) alq_statevector_sample_counts_handle.invokeExact(statevector, shots, seed, counts);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

@@ -43,11 +43,31 @@ statevector_methods <- list(
   expectation_value = function(self, observable) {
     observable <- get_handle(observable, "sparse_pauli_op", "observable")
     alq_statevector_expectation_value(self[["handle"]], observable)
+  },
+  evolve = function(self, circuit) {
+    new_statevector(alq_statevector_evolve(self[["handle"]], get_handle(circuit, "quantum_circuit", "circuit")))
+  },
+  sample_counts = function(self, shots, seed = NULL) {
+    seed <- if (is.null(seed)) draw_seed() else seed
+    read_counts(alq_statevector_sample_counts(self[["handle"]], shots, seed))
+  },
+  measure = function(self, qubits = integer(), seed = NULL) {
+    seed <- if (is.null(seed)) draw_seed() else seed
+    measured <- alq_statevector_measure(self[["handle"]], qubits, seed)
+    list(
+      value = alq_measured_state_get_value(measured),
+      state = new_statevector(alq_measured_state_get_statevector(measured))
+    )
   }
 )
 
+statevector_from_label <- function(label) new_statevector(alq_statevector_from_label(label))
+
 get_statevector <- function(circuit) {
-  handle <- alq_get_statevector(get_handle(circuit, "quantum_circuit", "circuit"))
+  new_statevector(alq_get_statevector(get_handle(circuit, "quantum_circuit", "circuit")))
+}
+
+new_statevector <- function(handle) {
   new_object("statevector", handle, statevector_fields, statevector_methods)
 }
 

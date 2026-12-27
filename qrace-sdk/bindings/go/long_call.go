@@ -24,11 +24,7 @@ import (
 // Go ends a program that has too many.
 var turns = make(chan struct{}, runtime.GOMAXPROCS(0))
 
-// runLong gives a copy of a circuit to a call that may take long, once it is its turn.
-//
-// The library cannot stop: if ctx is done before the call is, runLong returns, and the call goes on for nobody. So the
-// call must use nothing that a user can change meanwhile. Nor may it panic, which nobody could recover from: what it
-// takes out of an argument that may be nil is taken before.
+// runLong gives a copy of a circuit to a call that may take long, and runs it as runInTurn does.
 func runLong[Value any](
 	ctx context.Context,
 	circuit *QuantumCircuit,
@@ -38,15 +34,26 @@ func runLong[Value any](
 	if circuit.err != nil {
 		return none, circuit.err
 	}
+	copied := circuit.Copy().handle
+	return runInTurn(ctx, copied.Close, func() (Value, error) { return call(copied) })
+}
+
+// runInTurn runs a call that may take long, once it is its turn, and then free, whether the call ran or not.
+//
+// The library cannot stop: if ctx is done before the call is, runInTurn returns, and the call goes on for nobody. So the
+// call must use nothing that a user can change meanwhile. Nor may it panic, which nobody could recover from: what it
+// takes out of an argument that may be nil is taken before.
+func runInTurn[Value any](ctx context.Context, free func(), call func() (Value, error)) (Value, error) {
+	var none Value
 	// Go chooses at random between a turn that is free and a ctx that is done.
 	if ctx.Err() != nil {
+		free()
 		return none, ctx.Err()
 	}
-	copied := circuit.Copy().handle
 	select {
 	case turns <- struct{}{}:
 	case <-ctx.Done():
-		copied.Close()
+		free()
 		return none, ctx.Err()
 	}
 
@@ -57,8 +64,8 @@ func runLong[Value any](
 	done := make(chan outcome)
 	go func() {
 		defer func() { <-turns }()
-		defer copied.Close()
-		value, err := call(copied)
+		defer free()
+		value, err := call()
 		select {
 		case done <- outcome{value, err}:
 		case <-ctx.Done():

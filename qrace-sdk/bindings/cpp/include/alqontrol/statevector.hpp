@@ -15,11 +15,15 @@
 #include <algorithm>
 #include <complex>
 #include <cstddef>
+#include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include <alqontrol/circuit.hpp>
+#include <alqontrol/counts.hpp>
 #include <alqontrol/error.hpp>
 #include <alqontrol/generated/alqontrol/api.hpp>
 #include <alqontrol/observable.hpp>
@@ -33,6 +37,12 @@ class Statevector {
 public:
     /// Takes a state of the generated layer. A program has no use for it.
     explicit Statevector(generated::Statevector handle) : handle_(std::move(handle)) {}
+
+    /// Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of a 1, and `r`
+    /// and `l` for those with an `s` after the `h`.
+    static Statevector from_label(const std::string& label) {
+        return Statevector(generated::statevector_from_label(label));
+    }
 
     /// Gives how many qubits the state is of.
     int num_qubits() const {
@@ -90,9 +100,37 @@ public:
         return generated::statevector_expectation_value(handle_, observable.handle());
     }
 
+    /// Gives the state that a circuit leaves of this one, which stays as it is. The circuit is on as many qubits, and
+    /// neither measures nor resets one.
+    Statevector evolve(const QuantumCircuit& circuit) const {
+        return Statevector(generated::statevector_evolve(handle_, circuit.handle()));
+    }
+
+    /// Measures every qubit of `shots` copies of the state, and counts what they were. The same `seed` gives the
+    /// same counts.
+    Counts sample_counts(WholeNumber shots, std::optional<WholeNumber> seed = std::nullopt) const {
+        return detail::read_counts(
+            generated::statevector_sample_counts(handle_, shots.get_unsigned("shots"), get_seed(seed)));
+    }
+
+    /// Measures some qubits, or every one if none is named. Gives what they were and the state after that, and leaves
+    /// this one as it is. The value is written as a key of counts is: the first of `qubits` last.
+    std::pair<std::string, Statevector> measure(
+        const WholeNumbers& qubits = std::vector<int>{}, std::optional<WholeNumber> seed = std::nullopt) const {
+        const generated::MeasuredState measured =
+            generated::statevector_measure(handle_, qubits.get_unsigned("a qubit to measure"), get_seed(seed));
+        return {
+            generated::measured_state_get_value(measured).value(),
+            Statevector(generated::measured_state_get_statevector(measured))};
+    }
+
 private:
     /// The most qubits a state may have to be given as a key for each value: about a million.
     static constexpr int max_listed_qubits = 20;
+
+    static std::optional<std::uint64_t> get_seed(const std::optional<WholeNumber>& seed) {
+        return seed ? std::optional(seed->get_unsigned("seed")) : std::nullopt;
+    }
 
     /// Writes a value of the qubits as a key of counts, qubit 0 last. That of no qubits is `0`.
     static std::string get_key(std::size_t index, int qubit_count) {

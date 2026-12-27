@@ -83,6 +83,24 @@ test("A state gives its amplitudes and probabilities", {
   get_error(state$amplitude(4), "there is no amplitude 4: the state has 4")
 })
 
+test("A state goes on from a label and is measured", {
+  bell <- statevector_from_label("+0")$evolve(quantum_circuit(2)$cx(1, 0))
+
+  counts <- bell$sample_counts(1000, seed = 7)
+  measured <- bell$measure(1, seed = 3)
+
+  both <- strrep(measured$value, 2)
+  stopifnot(
+    identical(names(counts), c("00", "11")),
+    sum(counts) == 1000,
+    identical(bell$sample_counts(1000, seed = 7), counts),
+    identical(names(measured$state$probabilities_dict()), both),
+    identical(measured$state$measure()$value, both),
+    length(bell$probabilities_dict()) == 2
+  )
+  get_error(statevector_from_label("0x"), "'0x' has 'x'")
+})
+
 test("A state of many qubits gives numbers, and refuses a name for each value", {
   state <- get_statevector(quantum_circuit(21)$x(20))
 

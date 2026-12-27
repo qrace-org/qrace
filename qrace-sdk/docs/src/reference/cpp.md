@@ -198,6 +198,7 @@ int main() {
 | | |
 |---|---|
 | `get_statevector(circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `Statevector::from_label(label)` | A [state](observables.md#from-a-label) with a letter a qubit, such as `+0` |
 | `state.probabilities()` | A `std::vector<double>` |
 | `state.amplitudes()`, `state.amplitude(index)` | A `std::vector<std::complex<double>>`, which takes as much memory again as the state, and one of them |
 | `state.probabilities_dict()` | A `std::map` of the values that can be measured, for 20 qubits at most |

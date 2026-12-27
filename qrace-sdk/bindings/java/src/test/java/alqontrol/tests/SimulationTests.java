@@ -131,6 +131,33 @@ class SimulationTests {
     }
 
     @Test
+    void a_state_goes_on_from_a_label_and_is_measured() {
+        try (QuantumCircuit circuit = new QuantumCircuit(2);
+            Statevector label = Statevector.fromLabel("+0")) {
+            circuit.cx(1, 0);
+
+            try (Statevector bell = label.evolve(circuit)) {
+                Map<String, Long> counts = bell.sampleCounts(1000, 7);
+                Statevector.Measurement measured = bell.measure(List.of(1), 3);
+
+                assertEquals(List.of("00", "11"), List.copyOf(counts.keySet()));
+                assertEquals(1000, counts.get("00") + counts.get("11"));
+                assertEquals(counts, bell.sampleCounts(1000, 7));
+                try (Statevector after = measured.state()) {
+                    String both = measured.value().repeat(2);
+                    assertEquals(List.of(both), List.copyOf(after.probabilitiesDict().keySet()));
+                    Statevector.Measurement again = after.measure();
+                    again.state().close();
+                    assertEquals(both, again.value());
+                }
+                assertEquals(2, bell.probabilitiesDict().size());
+            }
+        }
+        AlqontrolException refusal = assertThrows(AlqontrolException.class, () -> Statevector.fromLabel("0x"));
+        assertContains("'0x' has 'x'", refusal.getMessage());
+    }
+
+    @Test
     void a_state_of_no_qubits_has_one_value() {
         try (QuantumCircuit circuit = new QuantumCircuit(); Statevector state = Simulator.getStatevector(circuit)) {
             assertEquals(Map.of("0", 1.0), state.probabilitiesDict());

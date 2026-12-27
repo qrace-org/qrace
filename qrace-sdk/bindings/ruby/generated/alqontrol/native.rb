@@ -277,6 +277,24 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    MEASURED_STATE_FREE = Fiddle::Function.new(
+      LIBRARY['alq_measured_state_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    MEASURED_STATE_GET_STATEVECTOR = Fiddle::Function.new(
+      LIBRARY['alq_measured_state_get_statevector'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    MEASURED_STATE_GET_VALUE = Fiddle::Function.new(
+      LIBRARY['alq_measured_state_get_value'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     MULTIPLIER = Fiddle::Function.new(
       LIBRARY['alq_multiplier'],
       [Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
@@ -655,6 +673,12 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    STATEVECTOR_EVOLVE = Fiddle::Function.new(
+      LIBRARY['alq_statevector_evolve'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     STATEVECTOR_EXPECTATION_VALUE = Fiddle::Function.new(
       LIBRARY['alq_statevector_expectation_value'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
@@ -665,6 +689,12 @@ module AlqontrolLayer
       LIBRARY['alq_statevector_free'],
       [Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_VOID
+    )
+
+    STATEVECTOR_FROM_LABEL = Fiddle::Function.new(
+      LIBRARY['alq_statevector_from_label'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
     )
 
     STATEVECTOR_GET_AMPLITUDE = Fiddle::Function.new(
@@ -685,9 +715,21 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    STATEVECTOR_MEASURE = Fiddle::Function.new(
+      LIBRARY['alq_statevector_measure'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     STATEVECTOR_NUM_QUBITS = Fiddle::Function.new(
       LIBRARY['alq_statevector_num_qubits'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    STATEVECTOR_SAMPLE_COUNTS = Fiddle::Function.new(
+      LIBRARY['alq_statevector_sample_counts'],
+      [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 

@@ -145,6 +145,13 @@ export declare class AlqMeasuredBits extends AlqHandle {
 }
 
 /**
+ * What some qubits of a state were measured as, and the state after that.
+ */
+export declare class AlqMeasuredState extends AlqHandle {
+  private readonly type: 'AlqMeasuredState';
+}
+
+/**
  * How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
  * own.
  *
@@ -551,6 +558,20 @@ export declare function measuredBitsNew(): AlqMeasuredBits;
  * it, shot by shot, as rfqontrol gives it. The bits take a copy.
  */
 export declare function measuredBitsSet(measured: AlqMeasuredBits | null, name: string | null, values: number[]): void;
+
+/**
+ * Gives the state after the measurement, as one of its own.
+ *
+ * On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+ * measured state; on failure it is null.
+ */
+export declare function measuredStateGetStatevector(measured: AlqMeasuredState | null): AlqStatevector;
+
+/**
+ * Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+ * the last character. On failure `*value` is null.
+ */
+export declare function measuredStateGetValue(measured: AlqMeasuredState | null): string | null;
 
 /**
  * Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
@@ -994,10 +1015,28 @@ export declare function sparsePauliOpGetTermCount(observable: AlqSparsePauliOp |
 export declare function sparsePauliOpNumQubits(observable: AlqSparsePauliOp | null): number;
 
 /**
+ * Gives the state that the gates of a circuit leave of a state, which stays as it is.
+ *
+ * On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+ * circuit is on as many qubits as the state, and one that measures or resets a qubit is
+ * `ALQ_INVALID_INPUT`.
+ */
+export declare function statevectorEvolve(statevector: AlqStatevector | null, circuit: AlqQuantumCircuit | null): Promise<AlqStatevector>;
+
+/**
  * Writes to `*value` what a state is expected to measure of an observable: its mean over many
  * shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
  */
 export declare function statevectorExpectationValue(statevector: AlqStatevector | null, observable: AlqSparsePauliOp | null): number;
+
+/**
+ * Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+ * a 1, and `r` and `l` for those with an `s` after the `h`.
+ *
+ * On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+ * null.
+ */
+export declare function statevectorFromLabel(label: string | null): AlqStatevector;
 
 /**
  * Writes to `*amplitude` one amplitude of the state: the one at `index` of the array
@@ -1029,9 +1068,26 @@ export declare function statevectorGetAmplitudes(statevector: AlqStatevector | n
 export declare function statevectorGetProbabilities(statevector: AlqStatevector | null): Float64Array;
 
 /**
+ * Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+ *
+ * `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+ * with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+ * failure it is null.
+ */
+export declare function statevectorMeasure(statevector: AlqStatevector | null, qubits: number[], seed: bigint | null): Promise<AlqMeasuredState>;
+
+/**
  * Writes to `*num_qubits` how many qubits the state is of.
  */
 export declare function statevectorNumQubits(statevector: AlqStatevector | null): number;
+
+/**
+ * Measures every qubit of `shots` copies of a state, and counts what they were.
+ *
+ * `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+ * success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+ */
+export declare function statevectorSampleCounts(statevector: AlqStatevector | null, shots: bigint, seed: bigint | null): Promise<AlqCounts>;
 
 /**
  * Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in

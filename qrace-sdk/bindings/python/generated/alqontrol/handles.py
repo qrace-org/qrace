@@ -75,6 +75,13 @@ class MeasuredBits(NativeHandle):
     IS_SHARED = False
 
 
+class MeasuredState(NativeHandle):
+    """What some qubits of a state were measured as, and the state after that."""
+
+    FREE = native.alq_measured_state_free
+    IS_SHARED = True
+
+
 class NoiseModel(NativeHandle):
     """How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
     own.

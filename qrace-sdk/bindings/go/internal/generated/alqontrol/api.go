@@ -639,6 +639,40 @@ func MeasuredBitsSet(measured *MeasuredBits, name *string, values []float64) (er
 	return err
 }
 
+// Gives the state after the measurement, as one of its own.
+//
+// On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+// measured state; on failure it is null.
+func MeasuredStateGetStatevector(measured *MeasuredState) (statevector *Statevector, err error) {
+	call := newCall((*handle)(measured))
+	defer call.end()
+	measuredNative := measured.native()
+	var statevectorNative *C.AlqStatevector
+	err = call.run(func() int32 {
+		return int32(C.alq_measured_state_get_statevector(measuredNative, &statevectorNative))
+	})
+	if err != nil {
+		return
+	}
+	return newStatevector(statevectorNative), nil
+}
+
+// Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+// the last character. On failure `*value` is null.
+func MeasuredStateGetValue(measured *MeasuredState) (value string, err error) {
+	call := newCall((*handle)(measured))
+	defer call.end()
+	measuredNative := measured.native()
+	var valueNative *C.char
+	err = call.run(func() int32 {
+		return int32(C.alq_measured_state_get_value(measuredNative, &valueNative))
+	})
+	if err != nil {
+		return
+	}
+	return takeText(valueNative), nil
+}
+
 // Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
 // stay.
 //
@@ -1639,6 +1673,26 @@ func SparsePauliOpNumQubits(observable *SparsePauliOp) (numQubits int, err error
 	return int(numQubitsNative), nil
 }
 
+// Gives the state that the gates of a circuit leave of a state, which stays as it is.
+//
+// On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+// circuit is on as many qubits as the state, and one that measures or resets a qubit is
+// `ALQ_INVALID_INPUT`.
+func StatevectorEvolve(statevector *Statevector, circuit *QuantumCircuit) (evolved *Statevector, err error) {
+	call := newCall((*handle)(statevector), (*handle)(circuit))
+	defer call.end()
+	statevectorNative := statevector.native()
+	circuitNative := circuit.native()
+	var evolvedNative *C.AlqStatevector
+	err = call.run(func() int32 {
+		return int32(C.alq_statevector_evolve(statevectorNative, circuitNative, &evolvedNative))
+	})
+	if err != nil {
+		return
+	}
+	return newStatevector(evolvedNative), nil
+}
+
 // Writes to `*value` what a state is expected to measure of an observable: its mean over many
 // shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
 func StatevectorExpectationValue(statevector *Statevector, observable *SparsePauliOp) (value float64, err error) {
@@ -1654,6 +1708,25 @@ func StatevectorExpectationValue(statevector *Statevector, observable *SparsePau
 		return
 	}
 	return float64(valueNative), nil
+}
+
+// Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+// a 1, and `r` and `l` for those with an `s` after the `h`.
+//
+// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+// null.
+func StatevectorFromLabel(label *string) (statevector *Statevector, err error) {
+	call := newCall()
+	defer call.end()
+	labelNative := call.text("label", label)
+	var statevectorNative *C.AlqStatevector
+	err = call.run(func() int32 {
+		return int32(C.alq_statevector_from_label(labelNative, &statevectorNative))
+	})
+	if err != nil {
+		return
+	}
+	return newStatevector(statevectorNative), nil
 }
 
 // Writes to `*amplitude` one amplitude of the state: the one at `index` of the array
@@ -1718,6 +1791,28 @@ func StatevectorGetProbabilities(statevector *Statevector) (probabilities []floa
 	return readAll(probabilitiesNative, probabilitiesCountNative, func(item C.double) float64 { return float64(item) }), nil
 }
 
+// Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+//
+// `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+// with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+// failure it is null.
+func StatevectorMeasure(statevector *Statevector, qubits []int, seed *uint64) (measured *MeasuredState, err error) {
+	call := newCall((*handle)(statevector))
+	defer call.end()
+	statevectorNative := statevector.native()
+	qubitsNative := copyAll(call, qubits, func(item int) C.size_t { return call.size("qubits", item) })
+	qubitCountNative := call.length("qubit_count", len(qubits))
+	seedNative := copyOptional(call, seed, func(item uint64) C.uint64_t { return C.uint64_t(item) })
+	var measuredNative *C.AlqMeasuredState
+	err = call.run(func() int32 {
+		return int32(C.alq_statevector_measure(statevectorNative, qubitsNative, qubitCountNative, seedNative, &measuredNative))
+	})
+	if err != nil {
+		return
+	}
+	return newMeasuredState(measuredNative), nil
+}
+
 // Writes to `*num_qubits` how many qubits the state is of.
 func StatevectorNumQubits(statevector *Statevector) (numQubits int, err error) {
 	call := newCall((*handle)(statevector))
@@ -1731,6 +1826,26 @@ func StatevectorNumQubits(statevector *Statevector) (numQubits int, err error) {
 		return
 	}
 	return int(numQubitsNative), nil
+}
+
+// Measures every qubit of `shots` copies of a state, and counts what they were.
+//
+// `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+// success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+func StatevectorSampleCounts(statevector *Statevector, shots uint64, seed *uint64) (counts *Counts, err error) {
+	call := newCall((*handle)(statevector))
+	defer call.end()
+	statevectorNative := statevector.native()
+	shotsNative := C.uint64_t(shots)
+	seedNative := copyOptional(call, seed, func(item uint64) C.uint64_t { return C.uint64_t(item) })
+	var countsNative *C.AlqCounts
+	err = call.run(func() int32 {
+		return int32(C.alq_statevector_sample_counts(statevectorNative, shotsNative, seedNative, &countsNative))
+	})
+	if err != nil {
+		return
+	}
+	return newCounts(countsNative), nil
 }
 
 // Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in

@@ -229,6 +229,18 @@ alq_measured_bits_set = LIBRARY.alq_measured_bits_set
 alq_measured_bits_set.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_double), ctypes.c_size_t]
 alq_measured_bits_set.restype = ctypes.c_int32
 
+alq_measured_state_free = LIBRARY.alq_measured_state_free
+alq_measured_state_free.argtypes = [ctypes.c_void_p]
+alq_measured_state_free.restype = None
+
+alq_measured_state_get_statevector = LIBRARY.alq_measured_state_get_statevector
+alq_measured_state_get_statevector.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_measured_state_get_statevector.restype = ctypes.c_int32
+
+alq_measured_state_get_value = LIBRARY.alq_measured_state_get_value
+alq_measured_state_get_value.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_measured_state_get_value.restype = ctypes.c_int32
+
 alq_multiplier = LIBRARY.alq_multiplier
 alq_multiplier.argtypes = [ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 alq_multiplier.restype = ctypes.c_int32
@@ -481,6 +493,10 @@ alq_sparse_pauli_op_num_qubits = LIBRARY.alq_sparse_pauli_op_num_qubits
 alq_sparse_pauli_op_num_qubits.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
 alq_sparse_pauli_op_num_qubits.restype = ctypes.c_int32
 
+alq_statevector_evolve = LIBRARY.alq_statevector_evolve
+alq_statevector_evolve.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_statevector_evolve.restype = ctypes.c_int32
+
 alq_statevector_expectation_value = LIBRARY.alq_statevector_expectation_value
 alq_statevector_expectation_value.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_double)]
 alq_statevector_expectation_value.restype = ctypes.c_int32
@@ -488,6 +504,10 @@ alq_statevector_expectation_value.restype = ctypes.c_int32
 alq_statevector_free = LIBRARY.alq_statevector_free
 alq_statevector_free.argtypes = [ctypes.c_void_p]
 alq_statevector_free.restype = None
+
+alq_statevector_from_label = LIBRARY.alq_statevector_from_label
+alq_statevector_from_label.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_statevector_from_label.restype = ctypes.c_int32
 
 alq_statevector_get_amplitude = LIBRARY.alq_statevector_get_amplitude
 alq_statevector_get_amplitude.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(AlqComplex)]
@@ -501,9 +521,17 @@ alq_statevector_get_probabilities = LIBRARY.alq_statevector_get_probabilities
 alq_statevector_get_probabilities.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.POINTER(ctypes.c_double)), ctypes.POINTER(ctypes.c_size_t)]
 alq_statevector_get_probabilities.restype = ctypes.c_int32
 
+alq_statevector_measure = LIBRARY.alq_statevector_measure
+alq_statevector_measure.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t), ctypes.c_size_t, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_void_p)]
+alq_statevector_measure.restype = ctypes.c_int32
+
 alq_statevector_num_qubits = LIBRARY.alq_statevector_num_qubits
 alq_statevector_num_qubits.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
 alq_statevector_num_qubits.restype = ctypes.c_int32
+
+alq_statevector_sample_counts = LIBRARY.alq_statevector_sample_counts
+alq_statevector_sample_counts.argtypes = [ctypes.c_void_p, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_void_p)]
+alq_statevector_sample_counts.restype = ctypes.c_int32
 
 alq_svg_options_free = LIBRARY.alq_svg_options_free
 alq_svg_options_free.argtypes = [ctypes.c_void_p]

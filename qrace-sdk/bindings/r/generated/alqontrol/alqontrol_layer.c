@@ -539,6 +539,20 @@ static SEXP C_alq_measured_bits_free(SEXP handle) {
     return R_NilValue;
 }
 
+static void free_AlqMeasuredState(SEXP owner) {
+    AlqMeasuredState *content = (AlqMeasuredState *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    alq_measured_state_free(content);
+}
+
+static SEXP C_alq_measured_state_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("AlqMeasuredState")) {
+        Rf_error("it must be a handle of the type AlqMeasuredState");
+    }
+    free_AlqMeasuredState(handle);
+    return R_NilValue;
+}
+
 static void free_AlqNoiseModel(SEXP owner) {
     AlqNoiseModel *content = (AlqNoiseModel *)R_ExternalPtrAddr(owner);
     R_ClearExternalPtr(owner);
@@ -1130,6 +1144,37 @@ static SEXP C_alq_measured_bits_set(SEXP measured_value, SEXP name_value, SEXP v
         return make_failure(status);
     }
     return R_NilValue;
+}
+
+static SEXP C_alq_measured_state_get_statevector(SEXP measured_value) {
+    AlqMeasuredState *measured_native = read_handle(measured_value, "measured", "AlqMeasuredState");
+    AlqStatevector *statevector_native = NULL;
+    SEXP statevector_owner = PROTECT(make_owner("AlqStatevector", free_AlqStatevector));
+    AlqStatus status = alq_measured_state_get_statevector(measured_native, &statevector_native);
+    R_SetExternalPtrAddr(statevector_owner, statevector_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(statevector_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_measured_state_get_value(SEXP measured_value) {
+    AlqMeasuredState *measured_native = read_handle(measured_value, "measured", "AlqMeasuredState");
+    char *value_native = NULL;
+    SEXP value_owner = PROTECT(make_owner("text", free_text));
+    AlqStatus status = alq_measured_state_get_value(measured_native, &value_native);
+    R_SetExternalPtrAddr(value_owner, value_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(value_native));
+    free_text(value_owner);
+    UNPROTECT(2);
+    return result;
 }
 
 static SEXP C_alq_multiplier(SEXP num_state_qubits_value) {
@@ -1910,6 +1955,22 @@ static SEXP C_alq_sparse_pauli_op_num_qubits(SEXP observable_value) {
     return result;
 }
 
+static SEXP C_alq_statevector_evolve(SEXP statevector_value, SEXP circuit_value) {
+    AlqStatevector *statevector_native = read_handle(statevector_value, "statevector", "AlqStatevector");
+    AlqQuantumCircuit *circuit_native = read_handle(circuit_value, "circuit", "AlqQuantumCircuit");
+    AlqStatevector *evolved_native = NULL;
+    SEXP evolved_owner = PROTECT(make_owner("AlqStatevector", free_AlqStatevector));
+    AlqStatus status = alq_statevector_evolve(statevector_native, circuit_native, &evolved_native);
+    R_SetExternalPtrAddr(evolved_owner, evolved_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(evolved_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_alq_statevector_expectation_value(SEXP statevector_value, SEXP observable_value) {
     AlqStatevector *statevector_native = read_handle(statevector_value, "statevector", "AlqStatevector");
     AlqSparsePauliOp *observable_native = read_handle(observable_value, "observable", "AlqSparsePauliOp");
@@ -1920,6 +1981,21 @@ static SEXP C_alq_statevector_expectation_value(SEXP statevector_value, SEXP obs
     }
     SEXP result = PROTECT(Rf_ScalarReal(value_native));
     UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_statevector_from_label(SEXP label_value) {
+    const char *label_native = read_text_or_null(label_value, "label");
+    AlqStatevector *statevector_native = NULL;
+    SEXP statevector_owner = PROTECT(make_owner("AlqStatevector", free_AlqStatevector));
+    AlqStatus status = alq_statevector_from_label(label_native, &statevector_native);
+    R_SetExternalPtrAddr(statevector_owner, statevector_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(statevector_owner);
+    UNPROTECT(2);
     return result;
 }
 
@@ -1963,6 +2039,25 @@ static SEXP C_alq_statevector_get_probabilities(SEXP statevector_value) {
     return result;
 }
 
+static SEXP C_alq_statevector_measure(SEXP statevector_value, SEXP qubits_value, SEXP seed_value) {
+    AlqStatevector *statevector_native = read_handle(statevector_value, "statevector", "AlqStatevector");
+    const size_t *qubits_native = read_size_array(qubits_value, "qubits");
+    size_t qubit_count_native = 0;
+    qubit_count_native = (size_t)Rf_xlength(qubits_value);
+    const uint64_t *seed_native = read_uint64_array(get_only_or_null(seed_value, "seed"), "seed");
+    AlqMeasuredState *measured_native = NULL;
+    SEXP measured_owner = PROTECT(make_owner("AlqMeasuredState", free_AlqMeasuredState));
+    AlqStatus status = alq_statevector_measure(statevector_native, qubits_native, qubit_count_native, seed_native, &measured_native);
+    R_SetExternalPtrAddr(measured_owner, measured_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(measured_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_alq_statevector_num_qubits(SEXP statevector_value) {
     AlqStatevector *statevector_native = read_handle(statevector_value, "statevector", "AlqStatevector");
     size_t num_qubits_native = 0;
@@ -1972,6 +2067,23 @@ static SEXP C_alq_statevector_num_qubits(SEXP statevector_value) {
     }
     SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)num_qubits_native)));
     UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_statevector_sample_counts(SEXP statevector_value, SEXP shots_value, SEXP seed_value) {
+    AlqStatevector *statevector_native = read_handle(statevector_value, "statevector", "AlqStatevector");
+    uint64_t shots_native = (uint64_t)read_whole(get_only(shots_value, "shots"), 0, "shots", 0, MAX_WHOLE);
+    const uint64_t *seed_native = read_uint64_array(get_only_or_null(seed_value, "seed"), "seed");
+    AlqCounts *counts_native = NULL;
+    SEXP counts_owner = PROTECT(make_owner("AlqCounts", free_AlqCounts));
+    AlqStatus status = alq_statevector_sample_counts(statevector_native, shots_native, seed_native, &counts_native);
+    R_SetExternalPtrAddr(counts_owner, counts_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(counts_owner);
+    UNPROTECT(2);
     return result;
 }
 
@@ -2180,6 +2292,7 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_histogram_options_free", (DL_FUNC)&C_alq_histogram_options_free, 1},
     {"C_alq_latex_options_free", (DL_FUNC)&C_alq_latex_options_free, 1},
     {"C_alq_measured_bits_free", (DL_FUNC)&C_alq_measured_bits_free, 1},
+    {"C_alq_measured_state_free", (DL_FUNC)&C_alq_measured_state_free, 1},
     {"C_alq_noise_model_free", (DL_FUNC)&C_alq_noise_model_free, 1},
     {"C_alq_quantum_circuit_free", (DL_FUNC)&C_alq_quantum_circuit_free, 1},
     {"C_alq_simulation_options_free", (DL_FUNC)&C_alq_simulation_options_free, 1},
@@ -2221,6 +2334,8 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_latex_options_set_fold", (DL_FUNC)&C_alq_latex_options_set_fold, 2},
     {"C_alq_measured_bits_new", (DL_FUNC)&C_alq_measured_bits_new, 0},
     {"C_alq_measured_bits_set", (DL_FUNC)&C_alq_measured_bits_set, 3},
+    {"C_alq_measured_state_get_statevector", (DL_FUNC)&C_alq_measured_state_get_statevector, 1},
+    {"C_alq_measured_state_get_value", (DL_FUNC)&C_alq_measured_state_get_value, 1},
     {"C_alq_multiplier", (DL_FUNC)&C_alq_multiplier, 1},
     {"C_alq_noise_model_new", (DL_FUNC)&C_alq_noise_model_new, 0},
     {"C_alq_noise_model_set_bit_flip", (DL_FUNC)&C_alq_noise_model_set_bit_flip, 2},
@@ -2279,11 +2394,15 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_sparse_pauli_op_get_term", (DL_FUNC)&C_alq_sparse_pauli_op_get_term, 2},
     {"C_alq_sparse_pauli_op_get_term_count", (DL_FUNC)&C_alq_sparse_pauli_op_get_term_count, 1},
     {"C_alq_sparse_pauli_op_num_qubits", (DL_FUNC)&C_alq_sparse_pauli_op_num_qubits, 1},
+    {"C_alq_statevector_evolve", (DL_FUNC)&C_alq_statevector_evolve, 2},
     {"C_alq_statevector_expectation_value", (DL_FUNC)&C_alq_statevector_expectation_value, 2},
+    {"C_alq_statevector_from_label", (DL_FUNC)&C_alq_statevector_from_label, 1},
     {"C_alq_statevector_get_amplitude", (DL_FUNC)&C_alq_statevector_get_amplitude, 2},
     {"C_alq_statevector_get_amplitudes", (DL_FUNC)&C_alq_statevector_get_amplitudes, 1},
     {"C_alq_statevector_get_probabilities", (DL_FUNC)&C_alq_statevector_get_probabilities, 1},
+    {"C_alq_statevector_measure", (DL_FUNC)&C_alq_statevector_measure, 3},
     {"C_alq_statevector_num_qubits", (DL_FUNC)&C_alq_statevector_num_qubits, 1},
+    {"C_alq_statevector_sample_counts", (DL_FUNC)&C_alq_statevector_sample_counts, 3},
     {"C_alq_svg_options_new", (DL_FUNC)&C_alq_svg_options_new, 0},
     {"C_alq_svg_options_set_fold", (DL_FUNC)&C_alq_svg_options_set_fold, 2},
     {"C_alq_svg_options_set_scale", (DL_FUNC)&C_alq_svg_options_set_scale, 2},

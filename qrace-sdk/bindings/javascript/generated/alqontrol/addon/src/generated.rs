@@ -571,6 +571,9 @@ mod library {
         pub fn alq_measured_bits_free(measured: *mut c_void);
         pub fn alq_measured_bits_new(measured: *mut *mut c_void) -> i32;
         pub fn alq_measured_bits_set(measured: *mut c_void, name: *const c_char, values: *const f64, value_count: usize) -> i32;
+        pub fn alq_measured_state_free(measured: *mut c_void);
+        pub fn alq_measured_state_get_statevector(measured: *mut c_void, statevector: *mut *mut c_void) -> i32;
+        pub fn alq_measured_state_get_value(measured: *mut c_void, value: *mut *mut c_char) -> i32;
         pub fn alq_multiplier(num_state_qubits: usize, circuit: *mut *mut c_void) -> i32;
         pub fn alq_noise_model_free(noise: *mut c_void);
         pub fn alq_noise_model_new(noise: *mut *mut c_void) -> i32;
@@ -634,12 +637,16 @@ mod library {
         pub fn alq_sparse_pauli_op_get_term(observable: *mut c_void, index: usize, term: *mut AlqPauliTermNative) -> i32;
         pub fn alq_sparse_pauli_op_get_term_count(observable: *mut c_void, count: *mut usize) -> i32;
         pub fn alq_sparse_pauli_op_num_qubits(observable: *mut c_void, num_qubits: *mut usize) -> i32;
+        pub fn alq_statevector_evolve(statevector: *mut c_void, circuit: *mut c_void, evolved: *mut *mut c_void) -> i32;
         pub fn alq_statevector_expectation_value(statevector: *mut c_void, observable: *mut c_void, value: *mut f64) -> i32;
         pub fn alq_statevector_free(statevector: *mut c_void);
+        pub fn alq_statevector_from_label(label: *const c_char, statevector: *mut *mut c_void) -> i32;
         pub fn alq_statevector_get_amplitude(statevector: *mut c_void, index: usize, amplitude: *mut AlqComplexNative) -> i32;
         pub fn alq_statevector_get_amplitudes(statevector: *mut c_void, amplitudes: *mut *const AlqComplexNative, amplitude_count: *mut usize) -> i32;
         pub fn alq_statevector_get_probabilities(statevector: *mut c_void, probabilities: *mut *const f64, probabilities_count: *mut usize) -> i32;
+        pub fn alq_statevector_measure(statevector: *mut c_void, qubits: *const usize, qubit_count: usize, seed: *const u64, measured: *mut *mut c_void) -> i32;
         pub fn alq_statevector_num_qubits(statevector: *mut c_void, num_qubits: *mut usize) -> i32;
+        pub fn alq_statevector_sample_counts(statevector: *mut c_void, shots: u64, seed: *const u64, counts: *mut *mut c_void) -> i32;
         pub fn alq_svg_options_free(options: *mut c_void);
         pub fn alq_svg_options_new(options: *mut *mut c_void) -> i32;
         pub fn alq_svg_options_set_fold(options: *mut c_void, fold: i32) -> i32;
@@ -1517,6 +1524,41 @@ fn call_alq_measured_bits_set(measured: Option<Arc<Handle>>, name: Option<String
     let status = unsafe { library::alq_measured_bits_set(measured_native, name_native, values_native, value_count_native) };
     check(status)?;
     Ok(())
+}
+
+#[napi(js_name = "alqMeasuredStateGetStatevector")]
+pub fn alq_measured_state_get_statevector(measured: Option<&NativeHandle>) -> Result<NativeHandle> {
+    let measured = share(measured);
+    call_alq_measured_state_get_statevector(measured, false)
+}
+
+fn call_alq_measured_state_get_statevector(measured: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&measured, "AlqMeasuredState")], is_waiting)?;
+    let measured_native = holds.get_pointer(&measured);
+    let mut statevector_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_measured_state_get_statevector(measured_native, &mut statevector_native) };
+    check(status)?;
+    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true);
+    Ok(statevector_read)
+}
+
+#[napi(js_name = "alqMeasuredStateGetValue")]
+pub fn alq_measured_state_get_value(measured: Option<&NativeHandle>) -> Result<Option<String>> {
+    let measured = share(measured);
+    call_alq_measured_state_get_value(measured, false)
+}
+
+fn call_alq_measured_state_get_value(measured: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
+    let holds = Holds::new(&[(&measured, "AlqMeasuredState")], is_waiting)?;
+    let measured_native = holds.get_pointer(&measured);
+    let mut value_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_measured_state_get_value(measured_native, &mut value_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let value_read = unsafe { take_text(value_native) };
+    Ok(value_read)
 }
 
 #[napi(js_name = "alqMultiplier")]
@@ -2563,6 +2605,25 @@ fn call_alq_sparse_pauli_op_num_qubits(observable: Option<Arc<Handle>>, is_waiti
     Ok(num_qubits_read)
 }
 
+#[napi(js_name = "alqStatevectorEvolve")]
+pub fn alq_statevector_evolve(statevector: Option<&NativeHandle>, circuit: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+    let statevector = share(statevector);
+    let circuit = share(circuit);
+    LongCall::start(move || call_alq_statevector_evolve(statevector, circuit, true))
+}
+
+fn call_alq_statevector_evolve(statevector: Option<Arc<Handle>>, circuit: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&statevector, "AlqStatevector"), (&circuit, "AlqQuantumCircuit")], is_waiting)?;
+    let statevector_native = holds.get_pointer(&statevector);
+    let circuit_native = holds.get_pointer(&circuit);
+    let mut evolved_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_statevector_evolve(statevector_native, circuit_native, &mut evolved_native) };
+    check(status)?;
+    let evolved_read = make_handle(evolved_native, library::alq_statevector_free, "AlqStatevector", true);
+    Ok(evolved_read)
+}
+
 #[napi(js_name = "alqStatevectorExpectationValue")]
 pub fn alq_statevector_expectation_value(statevector: Option<&NativeHandle>, observable: Option<&NativeHandle>) -> Result<f64> {
     let statevector = share(statevector);
@@ -2580,6 +2641,22 @@ fn call_alq_statevector_expectation_value(statevector: Option<Arc<Handle>>, obse
     check(status)?;
     let value_read = value_native;
     Ok(value_read)
+}
+
+#[napi(js_name = "alqStatevectorFromLabel")]
+pub fn alq_statevector_from_label(label: Option<String>) -> Result<NativeHandle> {
+    call_alq_statevector_from_label(label)
+}
+
+fn call_alq_statevector_from_label(label: Option<String>) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let label_native = arena.text(&label)?;
+    let mut statevector_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_statevector_from_label(label_native, &mut statevector_native) };
+    check(status)?;
+    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true);
+    Ok(statevector_read)
 }
 
 #[napi(js_name = "alqStatevectorGetAmplitude")]
@@ -2645,6 +2722,37 @@ fn call_alq_statevector_get_probabilities(statevector: Option<Arc<Handle>>, is_w
     Ok(probabilities_read)
 }
 
+#[napi(js_name = "alqStatevectorMeasure")]
+pub fn alq_statevector_measure(statevector: Option<&NativeHandle>, qubits: Vec<f64>, seed: Option<BigInt>) -> AsyncTask<LongCall<NativeHandle>> {
+    let statevector = share(statevector);
+    LongCall::start(move || call_alq_statevector_measure(statevector, qubits, seed, true))
+}
+
+fn call_alq_statevector_measure(statevector: Option<Arc<Handle>>, qubits: Vec<f64>, seed: Option<BigInt>, is_waiting: bool) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&statevector, "AlqStatevector")], is_waiting)?;
+    let statevector_native = holds.get_pointer(&statevector);
+    let mut qubits_native = Vec::new();
+    for item in &qubits {
+        qubits_native.push(to_usize("qubits", *item)?);
+    }
+    let qubits_native = arena.array(qubits_native);
+    let qubit_count_native = get_length("qubit_count", &[qubits.len()])?;
+    let seed_native = match &seed {
+        Some(given) => {
+            let value = to_u64("seed", given)?;
+            arena.value(value)
+        }
+        None => ptr::null(),
+    };
+    let mut measured_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_statevector_measure(statevector_native, qubits_native, qubit_count_native, seed_native, &mut measured_native) };
+    check(status)?;
+    let measured_read = make_handle(measured_native, library::alq_measured_state_free, "AlqMeasuredState", true);
+    Ok(measured_read)
+}
+
 #[napi(js_name = "alqStatevectorNumQubits")]
 pub fn alq_statevector_num_qubits(statevector: Option<&NativeHandle>) -> Result<f64> {
     let statevector = share(statevector);
@@ -2660,6 +2768,32 @@ fn call_alq_statevector_num_qubits(statevector: Option<Arc<Handle>>, is_waiting:
     check(status)?;
     let num_qubits_read = from_usize(num_qubits_native);
     Ok(num_qubits_read)
+}
+
+#[napi(js_name = "alqStatevectorSampleCounts")]
+pub fn alq_statevector_sample_counts(statevector: Option<&NativeHandle>, shots: BigInt, seed: Option<BigInt>) -> AsyncTask<LongCall<NativeHandle>> {
+    let statevector = share(statevector);
+    LongCall::start(move || call_alq_statevector_sample_counts(statevector, shots, seed, true))
+}
+
+fn call_alq_statevector_sample_counts(statevector: Option<Arc<Handle>>, shots: BigInt, seed: Option<BigInt>, is_waiting: bool) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let holds = Holds::new(&[(&statevector, "AlqStatevector")], is_waiting)?;
+    let statevector_native = holds.get_pointer(&statevector);
+    let shots_native = to_u64("shots", &shots)?;
+    let seed_native = match &seed {
+        Some(given) => {
+            let value = to_u64("seed", given)?;
+            arena.value(value)
+        }
+        None => ptr::null(),
+    };
+    let mut counts_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_statevector_sample_counts(statevector_native, shots_native, seed_native, &mut counts_native) };
+    check(status)?;
+    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true);
+    Ok(counts_read)
 }
 
 #[napi(js_name = "alqSvgOptionsNew")]

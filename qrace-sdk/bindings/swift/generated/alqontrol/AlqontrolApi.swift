@@ -480,6 +480,28 @@ extension AlqontrolLayer {
         try check(alq_measured_bits_set(measuredNative, nameNative, valuesNative, valueCountNative))
     }
 
+    /// Gives the state after the measurement, as one of its own.
+    ///
+    /// On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+    /// measured state; on failure it is null.
+    static func measuredStateGetStatevector(measured: MeasuredState?) throws -> Statevector {
+        defer { withExtendedLifetime(measured) {} }
+        let measuredNative = measured?.pointer
+        var statevectorNative: OpaquePointer?
+        try check(alq_measured_state_get_statevector(measuredNative, &statevectorNative))
+        return Statevector(statevectorNative)
+    }
+
+    /// Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+    /// the last character. On failure `*value` is null.
+    static func measuredStateGetValue(measured: MeasuredState?) throws -> String? {
+        defer { withExtendedLifetime(measured) {} }
+        let measuredNative = measured?.pointer
+        var valueNative: UnsafeMutablePointer<CChar>?
+        try check(alq_measured_state_get_value(measuredNative, &valueNative))
+        return takeText(valueNative)
+    }
+
     /// Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
     /// stay.
     ///
@@ -1193,6 +1215,21 @@ extension AlqontrolLayer {
         return numQubitsNative
     }
 
+    /// Gives the state that the gates of a circuit leave of a state, which stays as it is.
+    ///
+    /// On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+    /// circuit is on as many qubits as the state, and one that measures or resets a qubit is
+    /// `ALQ_INVALID_INPUT`.
+    static func statevectorEvolve(statevector: Statevector?, circuit: QuantumCircuit?) throws -> Statevector {
+        defer { withExtendedLifetime(statevector) {} }
+        defer { withExtendedLifetime(circuit) {} }
+        let statevectorNative = statevector?.pointer
+        let circuitNative = circuit?.pointer
+        var evolvedNative: OpaquePointer?
+        try check(alq_statevector_evolve(statevectorNative, circuitNative, &evolvedNative))
+        return Statevector(evolvedNative)
+    }
+
     /// Writes to `*value` what a state is expected to measure of an observable: its mean over many
     /// shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
     static func statevectorExpectationValue(statevector: Statevector?, observable: SparsePauliOp?) throws -> Double {
@@ -1203,6 +1240,20 @@ extension AlqontrolLayer {
         var valueNative = Double()
         try check(alq_statevector_expectation_value(statevectorNative, observableNative, &valueNative))
         return valueNative
+    }
+
+    /// Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+    /// a 1, and `r` and `l` for those with an `s` after the `h`.
+    ///
+    /// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+    /// null.
+    static func statevectorFromLabel(label: String?) throws -> Statevector {
+        let arena = Arena()
+        defer { arena.free() }
+        let labelNative = try arena.copyText(label)
+        var statevectorNative: OpaquePointer?
+        try check(alq_statevector_from_label(labelNative, &statevectorNative))
+        return Statevector(statevectorNative)
     }
 
     /// Writes to `*amplitude` one amplitude of the state: the one at `index` of the array
@@ -1249,6 +1300,24 @@ extension AlqontrolLayer {
         return readArray(probabilitiesNative, probabilitiesCountNative)
     }
 
+    /// Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+    ///
+    /// `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+    /// with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+    /// failure it is null.
+    static func statevectorMeasure(statevector: Statevector?, qubits: [Int], seed: UInt64?) throws -> MeasuredState {
+        let arena = Arena()
+        defer { arena.free() }
+        defer { withExtendedLifetime(statevector) {} }
+        let statevectorNative = statevector?.pointer
+        let qubitsNative = arena.copyArray(qubits)
+        let qubitCountNative = try getLength("qubit_count", [qubits.count])
+        let seedNative = arena.copyOptional(seed)
+        var measuredNative: OpaquePointer?
+        try check(alq_statevector_measure(statevectorNative, qubitsNative, qubitCountNative, seedNative, &measuredNative))
+        return MeasuredState(measuredNative)
+    }
+
     /// Writes to `*num_qubits` how many qubits the state is of.
     static func statevectorNumQubits(statevector: Statevector?) throws -> Int {
         defer { withExtendedLifetime(statevector) {} }
@@ -1256,6 +1325,22 @@ extension AlqontrolLayer {
         var numQubitsNative = Int()
         try check(alq_statevector_num_qubits(statevectorNative, &numQubitsNative))
         return numQubitsNative
+    }
+
+    /// Measures every qubit of `shots` copies of a state, and counts what they were.
+    ///
+    /// `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+    /// success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+    static func statevectorSampleCounts(statevector: Statevector?, shots: UInt64, seed: UInt64?) throws -> Counts {
+        let arena = Arena()
+        defer { arena.free() }
+        defer { withExtendedLifetime(statevector) {} }
+        let statevectorNative = statevector?.pointer
+        let shotsNative = shots
+        let seedNative = arena.copyOptional(seed)
+        var countsNative: OpaquePointer?
+        try check(alq_statevector_sample_counts(statevectorNative, shotsNative, seedNative, &countsNative))
+        return Counts(countsNative)
     }
 
     /// Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in

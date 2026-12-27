@@ -36,6 +36,12 @@ public struct Statevector: @unchecked Sendable {
         self.handle = handle
     }
 
+    /// Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of a 1, and `r` and
+    /// `l` for those with an `s` after the `h`.
+    public init(label: String) throws {
+        handle = try AlqontrolLayer.statevectorFromLabel(label: label)
+    }
+
     /// How many qubits the state is of.
     public var numQubits: Int {
         readInfallibly { try AlqontrolLayer.statevectorNumQubits(statevector: handle) }
@@ -90,5 +96,36 @@ public struct Statevector: @unchecked Sendable {
     /// Gives what the state is expected to measure of an observable: its mean over many shots.
     public func expectationValue(_ observable: SparsePauliOp) throws -> Double {
         try AlqontrolLayer.statevectorExpectationValue(statevector: handle, observable: observable.handle)
+    }
+
+    /// Gives the state that a circuit leaves of this one, which stays as it is. The circuit is on as many qubits, and
+    /// neither measures nor resets one.
+    public func evolve(_ circuit: QuantumCircuit) async throws -> Statevector {
+        try await Background.run {
+            Statevector(try AlqontrolLayer.statevectorEvolve(statevector: handle, circuit: circuit.handle))
+        }
+    }
+
+    /// Measures every qubit of `shots` copies of the state, and counts what they were. The same `seed` gives the same
+    /// counts.
+    public func sampleCounts(shots: Int, seed: UInt64? = nil) async throws -> Counts {
+        let shots = UInt64(try Checks.checkCount(shots, "shots"))
+        return try await Background.run {
+            try readCounts(try AlqontrolLayer.statevectorSampleCounts(statevector: handle, shots: shots, seed: seed))
+        }
+    }
+
+    /// Measures some qubits, or every one if none is named. Gives what they were and the state after that, and leaves
+    /// this one as it is. The value is written as a key of counts is: the first of `qubits` last.
+    public func measure(
+        _ qubits: some Sequence<Int> = [],
+        seed: UInt64? = nil
+    ) async throws -> (value: String, state: Statevector) {
+        let qubits = try Checks.checkCounts(qubits, "a qubit to measure")
+        return try await Background.run {
+            let measured = try AlqontrolLayer.statevectorMeasure(statevector: handle, qubits: qubits, seed: seed)
+            let state = try AlqontrolLayer.measuredStateGetStatevector(measured: measured)
+            return (value: try AlqontrolLayer.measuredStateGetValue(measured: measured)!, state: Statevector(state))
+        }
     }
 }

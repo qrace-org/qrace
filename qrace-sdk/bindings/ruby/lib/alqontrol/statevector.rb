@@ -27,6 +27,10 @@ module Alqontrol
       @num_qubits = AlqontrolLayer.statevector_num_qubits(handle)
     end
 
+    # Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of a 1, and `r` and
+    # `l` for those with an `s` after the `h`.
+    def self.from_label(label) = new(AlqontrolLayer.statevector_from_label(label))
+
     # Lists the amplitude of each value of the qubits, as a Complex, at the index the value is as a number: bit q of the
     # index is qubit q. For a state of 20 qubits at most.
     def amplitudes
@@ -54,6 +58,28 @@ module Alqontrol
     # Gives what the state is expected to measure of an observable: its mean over many shots.
     def expectation_value(observable)
       AlqontrolLayer.statevector_expectation_value(handle, observable.handle)
+    end
+
+    # Gives the state that a circuit leaves of this one, which stays as it is. The circuit is on as many qubits, and
+    # neither measures nor resets one.
+    def evolve(circuit)
+      Alqontrol.use_copy(circuit) { |copy| Statevector.new(AlqontrolLayer.statevector_evolve(handle, copy)) }
+    end
+
+    # Measures every qubit of `shots` copies of the state, and counts what they were. The same `seed` gives the same
+    # counts.
+    def sample_counts(shots, seed: nil)
+      Counts.read(AlqontrolLayer.statevector_sample_counts(handle, shots, seed))
+    end
+
+    # Measures some qubits, or every one if none is named. Gives what they were and the state after that, and leaves
+    # this one as it is. The value is written as a key of counts is: the first of `qubits` last.
+    def measure(qubits = [], seed: nil)
+      measured = AlqontrolLayer.statevector_measure(handle, qubits, seed)
+      value = AlqontrolLayer.measured_state_get_value(measured)
+      [value, Statevector.new(AlqontrolLayer.measured_state_get_statevector(measured))]
+    ensure
+      measured&.close
     end
 
     # Gives the memory of the state back now, and not once nothing holds it.

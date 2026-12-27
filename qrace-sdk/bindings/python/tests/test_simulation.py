@@ -20,7 +20,7 @@ import pytest
 from utils.circuits import make_bell_pair
 
 import alqontrol
-from alqontrol import AlqontrolError, ErrorKind, NoiseModel, QuantumCircuit, SparsePauliOp, Target
+from alqontrol import AlqontrolError, ErrorKind, NoiseModel, QuantumCircuit, SparsePauliOp, Statevector, Target
 
 # Its state is expected to measure `cos(a) * cos(b)` of ZZ.
 TWO_ANGLES = "input float a; input float b; qubit[2] q; rx(a) q[0]; ry(b) q[1];"
@@ -113,6 +113,22 @@ def test_a_state_gives_its_amplitudes_and_probabilities():
     assert state.probabilities_dict() == {"01": 1}
     with pytest.raises(AlqontrolError, match="there is no amplitude 4: the state has 4"):
         state.amplitude(4)
+
+
+def test_a_state_goes_on_from_a_label_and_is_measured():
+    bell = Statevector.from_label("+0").evolve(QuantumCircuit(2).cx(1, 0))
+
+    counts = bell.sample_counts(1000, seed=7)
+    value, after = bell.measure([1], seed=3)
+
+    assert sorted(counts) == ["00", "11"]
+    assert sum(counts.values()) == 1000
+    assert bell.sample_counts(1000, seed=7) == counts
+    assert list(after.probabilities_dict()) == [value * 2]
+    assert after.measure()[0] == value * 2
+    assert len(bell.probabilities_dict()) == 2
+    with pytest.raises(AlqontrolError, match="'0x' has 'x'"):
+        Statevector.from_label("0x")
 
 
 def test_a_state_of_many_qubits_gives_what_fits_in_memory_and_refuses_the_rest():

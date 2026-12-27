@@ -110,6 +110,7 @@ print(state.expectation_value(observable))
 | | |
 |---|---|
 | `get_statevector(circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `Statevector.from_label(label)` | A [state](observables.md#from-a-label) with a letter a qubit, such as `+0` |
 | `state.probabilities()` | An `array.array` of numbers, for a state of any size. `numpy.asarray` takes it without a copy |
 | `state.amplitudes()`, `state.amplitude(index)` | A list of `complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilities_dict()` | A dict of the values that can be measured, for 20 qubits at most |

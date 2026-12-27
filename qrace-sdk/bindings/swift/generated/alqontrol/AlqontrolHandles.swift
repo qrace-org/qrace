@@ -111,6 +111,19 @@ extension AlqontrolLayer {
         }
     }
 
+    /// What some qubits of a state were measured as, and the state after that.
+    final class MeasuredState {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_measured_state_free(pointer)
+        }
+    }
+
     /// How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
     /// own.
     ///

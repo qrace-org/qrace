@@ -16,6 +16,7 @@ import {
   AlqontrolError,
   QuantumCircuit,
   SparsePauliOp,
+  Statevector,
   estimateExpectationValue,
   getExpectationValue,
   getExpectationValueOfCounts,
@@ -122,6 +123,26 @@ test('a state gives its amplitudes and probabilities', async () => {
   assert.throws(() => state.amplitude(4), /there is no amplitude 4: the state has 4/);
   assert.deepEqual(state.probabilities(), new Float64Array([0, 1, 0, 0]));
   assert.deepEqual(state.probabilitiesDict(), new Map([['01', 1]]));
+});
+
+test('a state goes on from a label and is measured', async () => {
+  const circuit = new QuantumCircuit(2);
+  circuit.cx(1, 0);
+  using label = Statevector.fromLabel('+0');
+  using bell = await label.evolve(circuit);
+
+  const counts = await bell.sampleCounts(1000, { seed: 7 });
+  const { value, state: after } = await bell.measure([1], { seed: 3 });
+
+  assert.deepEqual([...counts.keys()], ['00', '11']);
+  assert.equal(Number(counts.get('00')) + Number(counts.get('11')), 1000);
+  assert.deepEqual(await bell.sampleCounts(1000, { seed: 7 }), counts);
+  assert.deepEqual([...after.probabilitiesDict().keys()], [value.repeat(2)]);
+  assert.equal((await after.measure()).value, value.repeat(2));
+  assert.equal(bell.probabilitiesDict().size, 2);
+  assert.throws(() => Statevector.fromLabel('0x'), /'0x' has 'x'/);
+  await assert.rejects(bell.sampleCounts(-1), { kind: 'invalid input' });
+  await assert.rejects(bell.measure([2]), /there is no qubit 2/);
 });
 
 test('a state of many qubits gives what fits in memory, and refuses the rest', async () => {

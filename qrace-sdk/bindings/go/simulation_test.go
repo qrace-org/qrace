@@ -85,6 +85,30 @@ func TestAStateGivesItsAmplitudesAndProbabilities(t *testing.T) {
 	RequireRefused(t, err, alqontrol.InvalidInput, "there is no amplitude 4: the state has 4")
 }
 
+func TestAStateIsMadeFromALabelEvolvedSampledAndMeasured(t *testing.T) {
+	circuit := Must(alqontrol.NewQuantumCircuit(2, 0))
+	circuit.CX(0, 1)
+	start := Must(alqontrol.StatevectorFromLabel("0+"))
+	seed := uint64(3)
+
+	pair := Must(start.Evolve(t.Context(), circuit))
+	counts := Must(pair.SampleCounts(t.Context(), 1000, &seed))
+	value, after, err := pair.Measure(t.Context(), []int{1}, &seed)
+
+	RequireEqual(t, err, nil)
+	RequireEqual(t, len(counts), 2)
+	RequireEqual(t, counts["00"]+counts["11"], 1000)
+	RequireEqual(t, Must(pair.SampleCounts(t.Context(), 1000, &seed)), counts)
+	RequireEqual(t, Must(after.ProbabilitiesDict())[value+value] > 0.999, true)
+	every, _, err := after.Measure(t.Context(), nil, nil)
+	RequireEqual(t, err, nil)
+	RequireEqual(t, every, value+value)
+	_, err = alqontrol.StatevectorFromLabel("0x")
+	RequireRefused(t, err, alqontrol.InvalidInput, "x")
+	_, err = pair.SampleCounts(t.Context(), -1, nil)
+	RequireRefused(t, err, alqontrol.InvalidInput, "shots")
+}
+
 func TestAStateThatIsClosedIsRefused(t *testing.T) {
 	state := Must(alqontrol.GetStatevector(t.Context(), Must(alqontrol.NewQuantumCircuit(1, 0))))
 	amplitudes := Must(state.Amplitudes())

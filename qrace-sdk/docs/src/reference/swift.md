@@ -177,6 +177,7 @@ print(try state.expectationValue(observable))
 | | |
 |---|---|
 | `getStatevector(circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `Statevector(label: label)` | A [state](observables.md#from-a-label) with a letter a qubit, such as `+0` |
 | `state.probabilities()` | A `[Double]` |
 | `state.amplitudes()`, `state.amplitude(index)` | A `[Complex]`, which takes as much memory again as the state, and one of them. A `Complex` has a `real` and an `imaginary` part |
 | `state.probabilitiesDict()` | A dictionary of the values that can be measured, for 20 qubits at most |

@@ -138,6 +138,22 @@ public sealed class AlqMeasuredBits : AlqHandle
 }
 
 /// <summary>
+/// What some qubits of a state were measured as, and the state after that.
+/// </summary>
+public sealed class AlqMeasuredState : AlqHandle
+{
+    internal AlqMeasuredState(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_measured_state_free(pointer);
+    }
+}
+
+/// <summary>
 /// How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
 /// own.
 ///

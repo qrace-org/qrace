@@ -125,6 +125,7 @@ Future<void> main() async {
 | | |
 |---|---|
 | `getStatevector(circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `Statevector.fromLabel(label)` | A [state](observables.md#from-a-label) with a letter a qubit, such as `+0` |
 | `state.probabilities()` | A list of numbers, for a state of any size |
 | `state.amplitudes()`, `state.amplitude(index)` | A list of `Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilitiesDict()` | A map of the values that can be measured, for 20 qubits at most |

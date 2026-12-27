@@ -79,6 +79,25 @@ struct SimulationTests {
         #expect(error.message.contains("there is no amplitude 4: the state has 4"))
     }
 
+    @Test("A state goes on from a label and is measured")
+    func measuresState() async throws {
+        var circuit = try QuantumCircuit(2)
+        try circuit.cx(1, 0)
+        let bell = try await Statevector(label: "+0").evolve(circuit)
+
+        let counts = try await bell.sampleCounts(shots: 1000, seed: 7)
+        let (value, after) = try await bell.measure([1], seed: 3)
+
+        #expect(counts.keys.sorted() == ["00", "11"])
+        #expect(counts.values.reduce(0, +) == 1000)
+        #expect(try await bell.sampleCounts(shots: 1000, seed: 7) == counts)
+        #expect(try Array(after.probabilitiesDict().keys) == [value + value])
+        #expect(try await after.measure().value == value + value)
+        #expect(try bell.probabilitiesDict().count == 2)
+        let error = try #require(throws: AlqontrolError.self) { try Statevector(label: "0x") }
+        #expect(error.message.contains("'0x' has 'x'"))
+    }
+
     @Test("A state of many qubits gives numbers, and refuses a text for each value")
     func readsLargeState() async throws {
         var circuit = try QuantumCircuit(21)

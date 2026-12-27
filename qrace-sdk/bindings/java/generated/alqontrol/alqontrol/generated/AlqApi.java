@@ -578,6 +578,34 @@ public final class AlqApi {
     }
 
     /**
+     * Gives the state after the measurement, as one of its own.
+     *
+     * On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+     * measured state; on failure it is null.
+     */
+    public static AlqStatevector measuredStateGetStatevector(AlqMeasuredState measured) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(measured)) {
+            MemorySegment measuredNative = uses.getPointer(measured);
+            MemorySegment statevectorNative = arena.allocate(8L, 8L);
+            check(Native.alq_measured_state_get_statevector(measuredNative, statevectorNative));
+            return new AlqStatevector(statevectorNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+     * the last character. On failure `*value` is null.
+     */
+    public static String measuredStateGetValue(AlqMeasuredState measured) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(measured)) {
+            MemorySegment measuredNative = uses.getPointer(measured);
+            MemorySegment valueNative = arena.allocate(8L, 8L);
+            check(Native.alq_measured_state_get_value(measuredNative, valueNative));
+            return takeText(valueNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
      * stay.
      *
@@ -1434,6 +1462,23 @@ public final class AlqApi {
     }
 
     /**
+     * Gives the state that the gates of a circuit leave of a state, which stays as it is.
+     *
+     * On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+     * circuit is on as many qubits as the state, and one that measures or resets a qubit is
+     * `ALQ_INVALID_INPUT`.
+     */
+    public static AlqStatevector statevectorEvolve(AlqStatevector statevector, AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(statevector, circuit)) {
+            MemorySegment statevectorNative = uses.getPointer(statevector);
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment evolvedNative = arena.allocate(8L, 8L);
+            check(Native.alq_statevector_evolve(statevectorNative, circuitNative, evolvedNative));
+            return new AlqStatevector(evolvedNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Writes to `*value` what a state is expected to measure of an observable: its mean over many
      * shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
      */
@@ -1444,6 +1489,21 @@ public final class AlqApi {
             MemorySegment valueNative = arena.allocate(8L, 8L);
             check(Native.alq_statevector_expectation_value(statevectorNative, observableNative, valueNative));
             return valueNative.get(JAVA_DOUBLE, 0);
+        }
+    }
+
+    /**
+     * Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+     * a 1, and `r` and `l` for those with an `s` after the `h`.
+     *
+     * On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+     * null.
+     */
+    public static AlqStatevector statevectorFromLabel(String label) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment statevectorNative = arena.allocate(8L, 8L);
+            check(Native.alq_statevector_from_label(Memory.text(arena, label), statevectorNative));
+            return new AlqStatevector(statevectorNative.get(ADDRESS, 0));
         }
     }
 
@@ -1510,6 +1570,32 @@ public final class AlqApi {
     }
 
     /**
+     * Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+     *
+     * `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+     * with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+     * failure it is null.
+     */
+    public static AlqMeasuredState statevectorMeasure(AlqStatevector statevector, long[] qubits, Long seed) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(statevector)) {
+            MemorySegment statevectorNative = uses.getPointer(statevector);
+            MemorySegment qubitsNative = Memory.allocate(arena, 8L, 8L, qubits.length);
+            for (int i = 0; i < qubits.length; i++) {
+                qubitsNative.set(JAVA_LONG, i * 8L, qubits[i]);
+            }
+            long qubitCountNative = Memory.length("qubit_count", qubits.length);
+            MemorySegment seedNative = MemorySegment.NULL;
+            if (seed != null) {
+                seedNative = arena.allocate(8L, 8L);
+                seedNative.set(JAVA_LONG, 0, seed);
+            }
+            MemorySegment measuredNative = arena.allocate(8L, 8L);
+            check(Native.alq_statevector_measure(statevectorNative, qubitsNative, qubitCountNative, seedNative, measuredNative));
+            return new AlqMeasuredState(measuredNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Writes to `*num_qubits` how many qubits the state is of.
      */
     public static long statevectorNumQubits(AlqStatevector statevector) {
@@ -1518,6 +1604,26 @@ public final class AlqApi {
             MemorySegment numQubitsNative = arena.allocate(8L, 8L);
             check(Native.alq_statevector_num_qubits(statevectorNative, numQubitsNative));
             return numQubitsNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Measures every qubit of `shots` copies of a state, and counts what they were.
+     *
+     * `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+     * success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+     */
+    public static AlqCounts statevectorSampleCounts(AlqStatevector statevector, long shots, Long seed) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(statevector)) {
+            MemorySegment statevectorNative = uses.getPointer(statevector);
+            MemorySegment seedNative = MemorySegment.NULL;
+            if (seed != null) {
+                seedNative = arena.allocate(8L, 8L);
+                seedNative.set(JAVA_LONG, 0, seed);
+            }
+            MemorySegment countsNative = arena.allocate(8L, 8L);
+            check(Native.alq_statevector_sample_counts(statevectorNative, shots, seedNative, countsNative));
+            return new AlqCounts(countsNative.get(ADDRESS, 0));
         }
     }
 

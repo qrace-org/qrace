@@ -69,6 +69,11 @@ alq_measured_bits_free <- function(handle) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+alq_measured_state_free <- function(handle) {
+  invisible(.Call(C_alq_measured_state_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 alq_noise_model_free <- function(handle) {
   invisible(.Call(C_alq_noise_model_free, handle))
 }
@@ -387,6 +392,20 @@ alq_measured_bits_new <- function() {
 # it, shot by shot, as rfqontrol gives it. The bits take a copy.
 alq_measured_bits_set <- function(measured, name, values) {
   alq_check(.Call(C_alq_measured_bits_set, measured, name, values))
+}
+
+# Gives the state after the measurement, as one of its own.
+#
+# On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+# measured state; on failure it is null.
+alq_measured_state_get_statevector <- function(measured) {
+  alq_check(.Call(C_alq_measured_state_get_statevector, measured))
+}
+
+# Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+# the last character. On failure `*value` is null.
+alq_measured_state_get_value <- function(measured) {
+  alq_check(.Call(C_alq_measured_state_get_value, measured))
 }
 
 # Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
@@ -830,10 +849,28 @@ alq_sparse_pauli_op_num_qubits <- function(observable) {
   alq_check(.Call(C_alq_sparse_pauli_op_num_qubits, observable))
 }
 
+# Gives the state that the gates of a circuit leave of a state, which stays as it is.
+#
+# On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+# circuit is on as many qubits as the state, and one that measures or resets a qubit is
+# `ALQ_INVALID_INPUT`.
+alq_statevector_evolve <- function(statevector, circuit) {
+  alq_check(.Call(C_alq_statevector_evolve, statevector, circuit))
+}
+
 # Writes to `*value` what a state is expected to measure of an observable: its mean over many
 # shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
 alq_statevector_expectation_value <- function(statevector, observable) {
   alq_check(.Call(C_alq_statevector_expectation_value, statevector, observable))
+}
+
+# Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+# a 1, and `r` and `l` for those with an `s` after the `h`.
+#
+# On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+# null.
+alq_statevector_from_label <- function(label) {
+  alq_check(.Call(C_alq_statevector_from_label, label))
 }
 
 # Writes to `*amplitude` one amplitude of the state: the one at `index` of the array
@@ -865,9 +902,26 @@ alq_statevector_get_probabilities <- function(statevector) {
   alq_check(.Call(C_alq_statevector_get_probabilities, statevector))
 }
 
+# Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+#
+# `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+# with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+# failure it is null.
+alq_statevector_measure <- function(statevector, qubits, seed) {
+  alq_check(.Call(C_alq_statevector_measure, statevector, qubits, seed))
+}
+
 # Writes to `*num_qubits` how many qubits the state is of.
 alq_statevector_num_qubits <- function(statevector) {
   alq_check(.Call(C_alq_statevector_num_qubits, statevector))
+}
+
+# Measures every qubit of `shots` copies of a state, and counts what they were.
+#
+# `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+# success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+alq_statevector_sample_counts <- function(statevector, shots, seed) {
+  alq_check(.Call(C_alq_statevector_sample_counts, statevector, shots, seed))
 }
 
 # Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in

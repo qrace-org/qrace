@@ -33,6 +33,7 @@ from .handles import Gradient as Gradient
 from .handles import HistogramOptions as HistogramOptions
 from .handles import LatexOptions as LatexOptions
 from .handles import MeasuredBits as MeasuredBits
+from .handles import MeasuredState as MeasuredState
 from .handles import NoiseModel as NoiseModel
 from .handles import QuantumCircuit as QuantumCircuit
 from .handles import SimulationOptions as SimulationOptions
@@ -482,6 +483,28 @@ def measured_bits_set(measured: MeasuredBits | None, name: str | None, values: S
         values_native = runtime.copy_array(ctypes.c_double, [runtime.check_number(value, "values") for value in runtime.check_array(values, "values")])
         value_count_native = runtime.get_length("value_count", values)
         check(native.alq_measured_bits_set(measured_native, name_native, values_native, value_count_native))
+
+
+def measured_state_get_statevector(measured: MeasuredState | None) -> Statevector:
+    """Gives the state after the measurement, as one of its own.
+
+    On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+    measured state; on failure it is null.
+    """
+    with runtime.use_handles((measured, MeasuredState)) as (measured_native,):
+        statevector_native = ctypes.c_void_p()
+        check(native.alq_measured_state_get_statevector(measured_native, ctypes.byref(statevector_native)))
+        return Statevector(statevector_native.value)
+
+
+def measured_state_get_value(measured: MeasuredState | None) -> str:
+    """Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+    the last character. On failure `*value` is null.
+    """
+    with runtime.use_handles((measured, MeasuredState)) as (measured_native,):
+        value_native = ctypes.c_void_p()
+        check(native.alq_measured_state_get_value(measured_native, ctypes.byref(value_native)))
+        return take_text(value_native.value)
 
 
 def multiplier(num_state_qubits: int) -> QuantumCircuit:
@@ -1153,6 +1176,19 @@ def sparse_pauli_op_num_qubits(observable: SparsePauliOp | None) -> int:
         return num_qubits_native.value
 
 
+def statevector_evolve(statevector: Statevector | None, circuit: QuantumCircuit | None) -> Statevector:
+    """Gives the state that the gates of a circuit leave of a state, which stays as it is.
+
+    On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+    circuit is on as many qubits as the state, and one that measures or resets a qubit is
+    `ALQ_INVALID_INPUT`.
+    """
+    with runtime.use_handles((statevector, Statevector), (circuit, QuantumCircuit)) as (statevector_native, circuit_native,):
+        evolved_native = ctypes.c_void_p()
+        check(native.alq_statevector_evolve(statevector_native, circuit_native, ctypes.byref(evolved_native)))
+        return Statevector(evolved_native.value)
+
+
 def statevector_expectation_value(statevector: Statevector | None, observable: SparsePauliOp | None) -> float:
     """Writes to `*value` what a state is expected to measure of an observable: its mean over many
     shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
@@ -1161,6 +1197,19 @@ def statevector_expectation_value(statevector: Statevector | None, observable: S
         value_native = ctypes.c_double()
         check(native.alq_statevector_expectation_value(statevector_native, observable_native, ctypes.byref(value_native)))
         return value_native.value
+
+
+def statevector_from_label(label: str | None) -> Statevector:
+    """Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+    a 1, and `r` and `l` for those with an `s` after the `h`.
+
+    On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+    null.
+    """
+    label_native = runtime.encode_text(label, "label")
+    statevector_native = ctypes.c_void_p()
+    check(native.alq_statevector_from_label(label_native, ctypes.byref(statevector_native)))
+    return Statevector(statevector_native.value)
 
 
 def statevector_get_amplitude(statevector: Statevector | None, index: int) -> Complex:
@@ -1207,12 +1256,42 @@ def statevector_get_probabilities(statevector: Statevector | None) -> array.arra
         return runtime.read_numbers(probabilities_native, probabilities_count_native.value)
 
 
+def statevector_measure(statevector: Statevector | None, qubits: Sequence[int], seed: int | None) -> MeasuredState:
+    """Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+
+    `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+    with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+    failure it is null.
+    """
+    with runtime.use_handles((statevector, Statevector)) as (statevector_native,):
+        qubits_native = runtime.copy_array(ctypes.c_size_t, [runtime.check_integer(value, 0, 0xFFFF_FFFF_FFFF_FFFF, "qubits") for value in runtime.check_array(qubits, "qubits")])
+        qubit_count_native = runtime.get_length("qubit_count", qubits)
+        seed_native = runtime.copy_array(ctypes.c_uint64, [runtime.check_integer(value, 0, 0xFFFF_FFFF_FFFF_FFFF, "seed") for value in runtime.check_array(runtime.list_optional(seed), "seed")])
+        measured_native = ctypes.c_void_p()
+        check(native.alq_statevector_measure(statevector_native, qubits_native, qubit_count_native, seed_native, ctypes.byref(measured_native)))
+        return MeasuredState(measured_native.value)
+
+
 def statevector_num_qubits(statevector: Statevector | None) -> int:
     """Writes to `*num_qubits` how many qubits the state is of."""
     with runtime.use_handles((statevector, Statevector)) as (statevector_native,):
         num_qubits_native = ctypes.c_size_t()
         check(native.alq_statevector_num_qubits(statevector_native, ctypes.byref(num_qubits_native)))
         return num_qubits_native.value
+
+
+def statevector_sample_counts(statevector: Statevector | None, shots: int, seed: int | None) -> Counts:
+    """Measures every qubit of `shots` copies of a state, and counts what they were.
+
+    `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+    success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+    """
+    with runtime.use_handles((statevector, Statevector)) as (statevector_native,):
+        shots_native = runtime.check_integer(shots, 0, 0xFFFF_FFFF_FFFF_FFFF, "shots")
+        seed_native = runtime.copy_array(ctypes.c_uint64, [runtime.check_integer(value, 0, 0xFFFF_FFFF_FFFF_FFFF, "seed") for value in runtime.check_array(runtime.list_optional(seed), "seed")])
+        counts_native = ctypes.c_void_p()
+        check(native.alq_statevector_sample_counts(statevector_native, shots_native, seed_native, ctypes.byref(counts_native)))
+        return Counts(counts_native.value)
 
 
 def svg_options_new() -> SvgOptions:

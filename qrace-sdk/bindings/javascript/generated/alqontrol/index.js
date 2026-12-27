@@ -119,6 +119,8 @@ class AlqLatexOptions extends AlqHandle {}
 
 class AlqMeasuredBits extends AlqHandle {}
 
+class AlqMeasuredState extends AlqHandle {}
+
 class AlqNoiseModel extends AlqHandle {}
 
 class AlqQuantumCircuit extends AlqHandle {}
@@ -388,6 +390,22 @@ function measuredBitsNew() {
 function measuredBitsSet(measured, name, values) {
   try {
     return addon.alqMeasuredBitsSet(unwrap(measured, AlqMeasuredBits, 'measured'), name, values);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function measuredStateGetStatevector(measured) {
+  try {
+    return new AlqStatevector(addon.alqMeasuredStateGetStatevector(unwrap(measured, AlqMeasuredState, 'measured')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function measuredStateGetValue(measured) {
+  try {
+    return addon.alqMeasuredStateGetValue(unwrap(measured, AlqMeasuredState, 'measured'));
   } catch (error) {
     throw convert(error);
   }
@@ -857,9 +875,25 @@ function sparsePauliOpNumQubits(observable) {
   }
 }
 
+async function statevectorEvolve(statevector, circuit) {
+  try {
+    return new AlqStatevector(await addon.alqStatevectorEvolve(unwrap(statevector, AlqStatevector, 'statevector'), unwrap(circuit, AlqQuantumCircuit, 'circuit')));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function statevectorExpectationValue(statevector, observable) {
   try {
     return addon.alqStatevectorExpectationValue(unwrap(statevector, AlqStatevector, 'statevector'), unwrap(observable, AlqSparsePauliOp, 'observable'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function statevectorFromLabel(label) {
+  try {
+    return new AlqStatevector(addon.alqStatevectorFromLabel(label));
   } catch (error) {
     throw convert(error);
   }
@@ -889,9 +923,25 @@ function statevectorGetProbabilities(statevector) {
   }
 }
 
+async function statevectorMeasure(statevector, qubits, seed) {
+  try {
+    return new AlqMeasuredState(await addon.alqStatevectorMeasure(unwrap(statevector, AlqStatevector, 'statevector'), qubits, seed));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function statevectorNumQubits(statevector) {
   try {
     return addon.alqStatevectorNumQubits(unwrap(statevector, AlqStatevector, 'statevector'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+async function statevectorSampleCounts(statevector, shots, seed) {
+  try {
+    return new AlqCounts(await addon.alqStatevectorSampleCounts(unwrap(statevector, AlqStatevector, 'statevector'), shots, seed));
   } catch (error) {
     throw convert(error);
   }
@@ -1030,6 +1080,7 @@ module.exports = {
   AlqHistogramOptions,
   AlqLatexOptions,
   AlqMeasuredBits,
+  AlqMeasuredState,
   AlqNoiseModel,
   AlqQuantumCircuit,
   AlqSimulationOptions,
@@ -1071,6 +1122,8 @@ module.exports = {
   latexOptionsSetFold,
   measuredBitsNew,
   measuredBitsSet,
+  measuredStateGetStatevector,
+  measuredStateGetValue,
   multiplier,
   noiseModelNew,
   noiseModelSetBitFlip,
@@ -1129,11 +1182,15 @@ module.exports = {
   sparsePauliOpGetTerm,
   sparsePauliOpGetTermCount,
   sparsePauliOpNumQubits,
+  statevectorEvolve,
   statevectorExpectationValue,
+  statevectorFromLabel,
   statevectorGetAmplitude,
   statevectorGetAmplitudes,
   statevectorGetProbabilities,
+  statevectorMeasure,
   statevectorNumQubits,
+  statevectorSampleCounts,
   svgOptionsNew,
   svgOptionsSetFold,
   svgOptionsSetScale,

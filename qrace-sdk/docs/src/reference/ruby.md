@@ -109,6 +109,7 @@ p state.expectation_value(observable)
 | | |
 |---|---|
 | `Alqontrol.get_statevector(circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `Alqontrol::Statevector.from_label(label)` | A [state](observables.md#from-a-label) with a letter a qubit, such as `+0` |
 | `state.probabilities` | An array of numbers, for a state of any size |
 | `state.amplitudes`, `state.amplitude(index)` | An array of `Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilities_dict` | A Hash of the values that can be measured, for 20 qubits at most |

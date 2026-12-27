@@ -88,6 +88,15 @@ struct FreeMeasuredBits {
 /// What each bit of a circuit was measured as in every shot, by the name of the bit.
 using MeasuredBits = std::unique_ptr<::AlqMeasuredBits, FreeMeasuredBits>;
 
+struct FreeMeasuredState {
+    void operator()(::AlqMeasuredState* pointer) const {
+        ::alq_measured_state_free(pointer);
+    }
+};
+
+/// What some qubits of a state were measured as, and the state after that.
+using MeasuredState = std::unique_ptr<::AlqMeasuredState, FreeMeasuredState>;
+
 struct FreeNoiseModel {
     void operator()(::AlqNoiseModel* pointer) const {
         ::alq_noise_model_free(pointer);

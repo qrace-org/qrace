@@ -401,6 +401,34 @@ static void a_gradient_is_not_of_null_or_read_into_null(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void what_a_state_does_is_not_with_null(void) {
+    AlqQuantumCircuit *circuit = NULL;
+    AlqStatevector *state = NULL;
+    AlqStatevector *other = NULL;
+    AlqMeasuredState *measured = NULL;
+    AlqCounts *counts = NULL;
+    char *value = NULL;
+    CHECK(alq_quantum_circuit_new(1, 0, &circuit) == ALQ_OK);
+    CHECK(alq_statevector_from_label("0", &state) == ALQ_OK);
+    CHECK(alq_statevector_measure(state, NULL, 0, NULL, &measured) == ALQ_OK);
+
+    CHECK(is_refused_as_null(alq_statevector_from_label(NULL, &other), "label"));
+    CHECK(is_refused_as_null(alq_statevector_from_label("0", NULL), "statevector"));
+    CHECK(is_refused_as_null(alq_statevector_evolve(NULL, circuit, &other), "statevector"));
+    CHECK(is_refused_as_null(alq_statevector_evolve(state, NULL, &other), "circuit"));
+    CHECK(is_refused_as_null(alq_statevector_evolve(state, circuit, NULL), "evolved"));
+    CHECK(is_refused_as_null(alq_statevector_sample_counts(NULL, 1, NULL, &counts),
+                             "statevector"));
+    CHECK(is_refused_as_null(alq_statevector_sample_counts(state, 1, NULL, NULL), "counts"));
+    CHECK(is_refused_as_null(alq_statevector_measure(state, NULL, 1, NULL, &measured), "qubits"));
+    CHECK(is_refused_as_null(alq_statevector_measure(state, NULL, 0, NULL, NULL), "measured"));
+    CHECK(is_refused_as_null(alq_measured_state_get_value(NULL, &value), "measured"));
+    CHECK(is_refused_as_null(alq_measured_state_get_statevector(NULL, &other), "measured"));
+    alq_measured_state_free(NULL);
+    alq_statevector_free(state);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void an_expectation_value_is_not_of_null_or_written_to_null(void) {
     AlqQuantumCircuit *circuit = NULL;
     AlqStatevector *statevector = NULL;
@@ -582,6 +610,7 @@ int main(void) {
     counts_are_not_read_from_null_or_into_null();
     a_state_is_not_read_from_null_or_into_null();
     an_observable_is_not_made_of_null_or_read_into_null();
+    what_a_state_does_is_not_with_null();
     an_expectation_value_is_not_of_null_or_written_to_null();
     a_gradient_is_not_of_null_or_read_into_null();
     circuits_are_not_combined_with_null_or_into_null();

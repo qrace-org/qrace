@@ -501,6 +501,30 @@ module AlqontrolLayer
     end
   end
 
+  # Gives the state after the measurement, as one of its own.
+  #
+  # On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+  # measured state; on failure it is null.
+  def self.measured_state_get_statevector(measured)
+    call([check_handle(measured, MeasuredState)]) do |arena|
+      measured_native = (measured&.address || 0)
+      statevector_native = arena.allocate(8)
+      check(Native::MEASURED_STATE_GET_STATEVECTOR.call(measured_native, statevector_native))
+      Statevector.new(read_numbers(statevector_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+  # the last character. On failure `*value` is null.
+  def self.measured_state_get_value(measured)
+    call([check_handle(measured, MeasuredState)]) do |arena|
+      measured_native = (measured&.address || 0)
+      value_native = arena.allocate(8)
+      check(Native::MEASURED_STATE_GET_VALUE.call(measured_native, value_native))
+      take_text(read_numbers(value_native, 1, 8, 'J').first)
+    end
+  end
+
   # Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
   # stay.
   #
@@ -1268,6 +1292,21 @@ module AlqontrolLayer
     end
   end
 
+  # Gives the state that the gates of a circuit leave of a state, which stays as it is.
+  #
+  # On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+  # circuit is on as many qubits as the state, and one that measures or resets a qubit is
+  # `ALQ_INVALID_INPUT`.
+  def self.statevector_evolve(statevector, circuit)
+    call([check_handle(statevector, Statevector), check_handle(circuit, QuantumCircuit)]) do |arena|
+      statevector_native = (statevector&.address || 0)
+      circuit_native = (circuit&.address || 0)
+      evolved_native = arena.allocate(8)
+      check(Native::STATEVECTOR_EVOLVE.call(statevector_native, circuit_native, evolved_native))
+      Statevector.new(read_numbers(evolved_native, 1, 8, 'J').first)
+    end
+  end
+
   # Writes to `*value` what a state is expected to measure of an observable: its mean over many
   # shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
   def self.statevector_expectation_value(statevector, observable)
@@ -1277,6 +1316,20 @@ module AlqontrolLayer
       value_native = arena.allocate(8)
       check(Native::STATEVECTOR_EXPECTATION_VALUE.call(statevector_native, observable_native, value_native))
       read_numbers(value_native, 1, 8, 'd').first
+    end
+  end
+
+  # Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+  # a 1, and `r` and `l` for those with an `s` after the `h`.
+  #
+  # On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+  # null.
+  def self.statevector_from_label(label)
+    call([]) do |arena|
+      label_native = arena.copy_text(label)
+      statevector_native = arena.allocate(8)
+      check(Native::STATEVECTOR_FROM_LABEL.call(label_native, statevector_native))
+      Statevector.new(read_numbers(statevector_native, 1, 8, 'J').first)
     end
   end
 
@@ -1327,6 +1380,23 @@ module AlqontrolLayer
     end
   end
 
+  # Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+  #
+  # `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+  # with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+  # failure it is null.
+  def self.statevector_measure(statevector, qubits, seed)
+    call([check_handle(statevector, Statevector)]) do |arena|
+      statevector_native = (statevector&.address || 0)
+      qubits_native = arena.copy_numbers(qubits, 'J') { |value| check_range(value, 0, 0xFFFF_FFFF_FFFF_FFFF, 'qubits') }
+      qubit_count_native = get_length('qubit_count', qubits)
+      seed_native = arena.copy_numbers([seed].compact, 'Q') { |value| check_range(value, 0, 0xFFFF_FFFF_FFFF_FFFF, 'seed') }
+      measured_native = arena.allocate(8)
+      check(Native::STATEVECTOR_MEASURE.call(statevector_native, qubits_native, qubit_count_native, seed_native, measured_native))
+      MeasuredState.new(read_numbers(measured_native, 1, 8, 'J').first)
+    end
+  end
+
   # Writes to `*num_qubits` how many qubits the state is of.
   def self.statevector_num_qubits(statevector)
     call([check_handle(statevector, Statevector)]) do |arena|
@@ -1334,6 +1404,21 @@ module AlqontrolLayer
       num_qubits_native = arena.allocate(8)
       check(Native::STATEVECTOR_NUM_QUBITS.call(statevector_native, num_qubits_native))
       read_numbers(num_qubits_native, 1, 8, 'J').first
+    end
+  end
+
+  # Measures every qubit of `shots` copies of a state, and counts what they were.
+  #
+  # `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+  # success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+  def self.statevector_sample_counts(statevector, shots, seed)
+    call([check_handle(statevector, Statevector)]) do |arena|
+      statevector_native = (statevector&.address || 0)
+      shots_native = check_range(shots, 0, 0xFFFF_FFFF_FFFF_FFFF, 'shots')
+      seed_native = arena.copy_numbers([seed].compact, 'Q') { |value| check_range(value, 0, 0xFFFF_FFFF_FFFF_FFFF, 'seed') }
+      counts_native = arena.allocate(8)
+      check(Native::STATEVECTOR_SAMPLE_COUNTS.call(statevector_native, shots_native, seed_native, counts_native))
+      Counts.new(read_numbers(counts_native, 1, 8, 'J').first)
     end
   end
 

@@ -131,5 +131,5 @@ module Alqontrol
     AlqontrolLayer.noise_model_set_relaxation(model, t1, t2, gate_seconds)
   end
 
-  private_class_method :use_copy, :write_noise, :write_relaxation
+  private_class_method :write_noise, :write_relaxation
 end

@@ -248,6 +248,12 @@
       "is_shared": false
     },
     {
+      "name": "AlqMeasuredState",
+      "docs": "What some qubits of a state were measured as, and the state after that.",
+      "free": "alq_measured_state_free",
+      "is_shared": true
+    },
+    {
       "name": "AlqNoiseModel",
       "docs": "How noisy the qubits of a simulation are. Each kind of noise is set by a function of its\nown.\n\nA chance is from 0 to 1. What is set is checked when a circuit is simulated with it.",
       "free": "alq_noise_model_free",
@@ -1270,6 +1276,63 @@
           "name": "value_count",
           "type": "usize",
           "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "alq_measured_state_free",
+      "docs": "Frees a measured state. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredState"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_measured_state_get_statevector",
+      "docs": "Gives the state after the measurement, as one of its own.\n\nOn success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the\nmeasured state; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredState"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_measured_state_get_value",
+      "docs": "Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is\nthe last character. On failure `*value` is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredState"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "type": "owned_text",
+          "pass": "out"
         }
       ]
     },
@@ -2771,6 +2834,35 @@
       ]
     },
     {
+      "name": "alq_statevector_evolve",
+      "docs": "Gives the state that the gates of a circuit leave of a state, which stays as it is.\n\nOn success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The\ncircuit is on as many qubits as the state, and one that measures or resets a qubit is\n`ALQ_INVALID_INPUT`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "evolved",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_statevector_expectation_value",
       "docs": "Writes to `*value` what a state is expected to measure of an observable: its mean over many\nshots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.",
       "is_long": false,
@@ -2809,6 +2901,26 @@
             "handle": "AlqStatevector"
           },
           "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_from_label",
+      "docs": "Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of\na 1, and `r` and `l` for those with an `s` after the `h`.\n\nOn success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "out"
         }
       ]
     },
@@ -2900,6 +3012,47 @@
       ]
     },
     {
+      "name": "alq_statevector_measure",
+      "docs": "Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.\n\n`seed` is null, or what the random numbers start from. On success `*measured` is a handle to free\nwith `alq_measured_state_free`, which says what the qubits were and gives the state after that; on\nfailure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "seed",
+          "type": "u64",
+          "pass": "optional"
+        },
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredState"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_statevector_num_qubits",
       "docs": "Writes to `*num_qubits` how many qubits the state is of.",
       "is_long": false,
@@ -2915,6 +3068,38 @@
         {
           "name": "num_qubits",
           "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_sample_counts",
+      "docs": "Measures every qubit of `shots` copies of a state, and counts what they were.\n\n`seed` is null, or what the random numbers start from: the same one gives the same counts. On\nsuccess `*counts` is a handle to free with `alq_counts_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "shots",
+          "type": "u64",
+          "pass": "value"
+        },
+        {
+          "name": "seed",
+          "type": "u64",
+          "pass": "optional"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
           "pass": "out"
         }
       ]

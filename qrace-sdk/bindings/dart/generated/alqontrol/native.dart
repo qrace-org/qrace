@@ -268,6 +268,21 @@ final measuredBitsSet = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Char>, Pointer<Double>, int)
 >('alq_measured_bits_set');
 
+final measuredStateFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_measured_state_free');
+
+final measuredStateGetStatevector = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_measured_state_get_statevector');
+
+final measuredStateGetValue = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Char>>)
+>('alq_measured_state_get_value');
+
 final multiplier = library.lookupFunction<
   Int32 Function(Size, Pointer<Pointer<Void>>),
   int Function(int, Pointer<Pointer<Void>>)
@@ -583,6 +598,11 @@ final sparsePauliOpNumQubits = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Size>)
 >('alq_sparse_pauli_op_num_qubits');
 
+final statevectorEvolve = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_statevector_evolve');
+
 final statevectorExpectationValue = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Double>),
   int Function(Pointer<Void>, Pointer<Void>, Pointer<Double>)
@@ -592,6 +612,11 @@ final statevectorFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)
 >('alq_statevector_free');
+
+final statevectorFromLabel = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_statevector_from_label');
 
 final statevectorGetAmplitude = library.lookupFunction<
   Int32 Function(Pointer<Void>, Size, Pointer<Complex>),
@@ -608,10 +633,20 @@ final statevectorGetProbabilities = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Pointer<Double>>, Pointer<Size>)
 >('alq_statevector_get_probabilities');
 
+final statevectorMeasure = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>, Size, Pointer<Uint64>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Size>, int, Pointer<Uint64>, Pointer<Pointer<Void>>)
+>('alq_statevector_measure');
+
 final statevectorNumQubits = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Size>),
   int Function(Pointer<Void>, Pointer<Size>)
 >('alq_statevector_num_qubits');
+
+final statevectorSampleCounts = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Uint64, Pointer<Uint64>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Uint64>, Pointer<Pointer<Void>>)
+>('alq_statevector_sample_counts');
 
 final svgOptionsFree = library.lookupFunction<
   Void Function(Pointer<Void>),

@@ -10,6 +10,8 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+import 'circuit.dart';
+import 'counts.dart';
 import 'errors.dart';
 import 'generated/alqontrol/api.dart' as layer;
 import 'observable.dart';
@@ -37,6 +39,10 @@ final class Complex {
 /// The state of some qubits, which `getStatevector` gives.
 final class Statevector {
   Statevector._(this._handle) : numQubits = layer.statevectorNumQubits(_handle);
+
+  /// Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of a 1, and `r` and
+  /// `l` for those with an `s` after the `h`.
+  factory Statevector.fromLabel(String label) => Statevector._(layer.statevectorFromLabel(label));
 
   final layer.Statevector _handle;
 
@@ -72,6 +78,35 @@ final class Statevector {
   /// Gives what the state is expected to measure of an observable: its mean over many shots.
   double expectationValue(SparsePauliOp observable) =>
       layer.statevectorExpectationValue(_handle, getObservableHandle(observable));
+
+  /// Gives the state that a circuit leaves of this one, which stays as it is. It is worked out off the event loop.
+  ///
+  /// The circuit is on as many qubits, and neither measures nor resets one.
+  Future<Statevector> evolve(QuantumCircuit circuit) async =>
+      Statevector._(await useCopy(circuit, (copy) => layer.statevectorEvolve(_handle, copy)));
+
+  /// Measures every qubit of [shots] copies of the state, and counts what they were, off the event loop.
+  ///
+  /// The same [seed] gives the same counts.
+  Future<Map<String, int>> sampleCounts(int shots, {int? seed}) async {
+    RangeError.checkNotNegative(shots, 'shots');
+    return readCounts(await layer.statevectorSampleCounts(_handle, shots, seed));
+  }
+
+  /// Measures some [qubits], or every one if none is named, off the event loop. Gives what they were and the state after
+  /// that, and leaves this one as it is.
+  ///
+  /// The value is written as a key of counts is: the first of [qubits] last. The same [seed] gives the same value.
+  Future<({String value, Statevector state})> measure({List<int> qubits = const [], int? seed}) async {
+    for (final qubit in qubits) {
+      RangeError.checkNotNegative(qubit, 'qubits');
+    }
+    final measured = await layer.statevectorMeasure(_handle, qubits, seed);
+    final value = layer.measuredStateGetValue(measured)!;
+    final state = Statevector._(layer.measuredStateGetStatevector(measured));
+    await measured.close();
+    return (value: value, state: state);
+  }
 
   /// Gives the memory of the state back now, and not once nothing holds it.
   Future<void> close() => _handle.close();

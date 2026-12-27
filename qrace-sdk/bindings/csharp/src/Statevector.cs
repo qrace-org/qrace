@@ -115,6 +115,52 @@ public sealed class Statevector : IDisposable
         return AlqApi.StatevectorExpectationValue(Handle, observable.Handle);
     }
 
+    /// <summary>
+    /// Makes a state with a letter a qubit, qubit 0 last: <c>0</c>, <c>1</c>, <c>+</c> for <c>H</c> of a 0,
+    /// <c>-</c> for <c>H</c> of a 1, and <c>r</c> and <c>l</c> for those with an <c>S</c> after the <c>H</c>.
+    /// </summary>
+    public static Statevector FromLabel(string label)
+    {
+        return new Statevector(AlqApi.StatevectorFromLabel(Arguments.CheckText(label, nameof(label))));
+    }
+
+    /// <summary>
+    /// Gives the state that a circuit leaves of this one, which stays as it is. The circuit is on as many qubits,
+    /// and neither measures nor resets one.
+    /// </summary>
+    public Statevector Evolve(QuantumCircuit circuit)
+    {
+        ArgumentNullException.ThrowIfNull(circuit);
+        using var copy = circuit.Copy();
+        return new Statevector(AlqApi.StatevectorEvolve(Handle, copy.Handle));
+    }
+
+    /// <summary>
+    /// Measures every qubit of <paramref name="shots"/> copies of the state, and counts what they were. The same
+    /// <paramref name="seed"/> gives the same counts.
+    /// </summary>
+    public IReadOnlyDictionary<string, long> SampleCounts(long shots, ulong? seed = null)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(shots);
+        using var counts = AlqApi.StatevectorSampleCounts(Handle, (ulong)shots, seed);
+        return Counts.Read(counts);
+    }
+
+    /// <summary>
+    /// Measures some qubits, or every one if none is named. Gives what they were and the state after that, and
+    /// leaves this one as it is.
+    /// </summary>
+    /// <remarks>
+    /// The value is written as a key of counts is: the first of <paramref name="qubits"/> last.
+    /// </remarks>
+    public (string Value, Statevector State) Measure(IEnumerable<int>? qubits = null, ulong? seed = null)
+    {
+        var places = Arguments.CheckCounts(qubits ?? [], nameof(qubits), "A qubit to measure");
+        using var measured = AlqApi.StatevectorMeasure(Handle, places, seed);
+        var value = AlqApi.MeasuredStateGetValue(measured)!;
+        return (value, new Statevector(AlqApi.MeasuredStateGetStatevector(measured)));
+    }
+
     /// <summary>Gives the memory of the state back now.</summary>
     public void Dispose()
     {

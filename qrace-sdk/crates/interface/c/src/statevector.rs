@@ -12,14 +12,17 @@
 
 //! The state a circuit leaves, as the amplitude of each value of its qubits.
 
+use std::ffi::c_char;
 use std::sync::OnceLock;
 
 use alqontrol::{Complex64, Statevector};
 
-use crate::arrays::set_array;
+use crate::arrays::{get_array, set_array};
 use crate::circuit::AlqQuantumCircuit;
+use crate::counts::AlqCounts;
 use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, put, set};
+use crate::text::{get_text, put_text};
 
 /// `AlqComplex` is read from the memory of a `Complex64`, so the two must be as large.
 const _: () = assert!(size_of::<AlqComplex>() == size_of::<Complex64>());
@@ -38,6 +41,12 @@ pub struct AlqStatevector {
     /// Worked out on the first call that asks for them, which `OnceLock` keeps, so that the
     /// array a caller is given is valid as long as the state.
     probabilities: OnceLock<Vec<f64>>,
+}
+
+/// What some qubits of a state were measured as, and the state after that.
+pub struct AlqMeasuredState {
+    value: String,
+    after: Statevector,
 }
 
 /// Gives the state a circuit leaves that neither measures nor resets a qubit it has used.
@@ -60,10 +69,162 @@ pub unsafe extern "C" fn alq_get_statevector(
         put(statevector, "statevector", || {
             let handle = get(circuit, "circuit")?;
             let statevector = alqontrol::get_statevector(&handle.circuit)?;
-            Ok(AlqStatevector {
-                statevector,
-                probabilities: OnceLock::new(),
-            })
+            Ok(AlqStatevector::new(statevector))
+        })
+    }
+}
+
+/// Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+/// a 1, and `r` and `l` for those with an `s` after the `h`.
+///
+/// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `label` must be text that ends with a zero, and `statevector` must point to memory a pointer can
+/// be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_statevector_from_label(
+    label: *const c_char,
+    statevector: *mut *mut AlqStatevector,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(statevector, "statevector", || {
+            let label = get_text(label, "label")?;
+            Ok(AlqStatevector::new(Statevector::from_label(label)?))
+        })
+    }
+}
+
+/// Gives the state that the gates of a circuit leave of a state, which stays as it is.
+///
+/// On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+/// circuit is on as many qubits as the state, and one that measures or resets a qubit is
+/// `ALQ_INVALID_INPUT`.
+///
+/// # Safety
+///
+/// `statevector` must be a handle of a state, `circuit` a handle of a circuit, and `evolved` must
+/// point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_statevector_evolve(
+    statevector: *const AlqStatevector,
+    circuit: *const AlqQuantumCircuit,
+    evolved: *mut *mut AlqStatevector,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(evolved, "evolved", || {
+            let state = get(statevector, "statevector")?;
+            let handle = get(circuit, "circuit")?;
+            let evolved = alqontrol::evolve_statevector(&state.statevector, &handle.circuit)?;
+            Ok(AlqStatevector::new(evolved))
+        })
+    }
+}
+
+/// Measures every qubit of `shots` copies of a state, and counts what they were.
+///
+/// `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+/// success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+///
+/// # Safety
+///
+/// `statevector` must be a handle of a state, `seed` null or point to a `uint64_t`, and `counts` must
+/// point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_statevector_sample_counts(
+    statevector: *const AlqStatevector,
+    shots: u64,
+    seed: *const u64,
+    counts: *mut *mut AlqCounts,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(counts, "counts", || {
+            let state = get(statevector, "statevector")?;
+            // `as_ref` gives `None` for null, and `copied` the number itself.
+            AlqCounts::new(
+                state
+                    .statevector
+                    .sample_counts(shots, seed.as_ref().copied())?,
+            )
+        })
+    }
+}
+
+/// Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+///
+/// `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+/// with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+/// failure it is null.
+///
+/// # Safety
+///
+/// `statevector` must be a handle of a state, `qubits` must point to `qubit_count` numbers, `seed`
+/// must be null or point to a `uint64_t`, and `measured` must point to memory a pointer can be
+/// written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_statevector_measure(
+    statevector: *const AlqStatevector,
+    qubits: *const usize,
+    qubit_count: usize,
+    seed: *const u64,
+    measured: *mut *mut AlqMeasuredState,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(measured, "measured", || {
+            let state = get(statevector, "statevector")?;
+            let qubits = get_array(qubits, qubit_count, "qubits")?;
+            let (value, after) = state.statevector.measure(qubits, seed.as_ref().copied())?;
+            Ok(AlqMeasuredState { value, after })
+        })
+    }
+}
+
+/// Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+/// the last character. On failure `*value` is null.
+///
+/// # Safety
+///
+/// `measured` must be a handle of a measured state, and `value` must point to memory a pointer can
+/// be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_measured_state_get_value(
+    measured: *const AlqMeasuredState,
+    value: *mut *mut c_char,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put_text(value, "value", || {
+            Ok(get(measured, "measured")?.value.clone())
+        })
+    }
+}
+
+/// Gives the state after the measurement, as one of its own.
+///
+/// On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+/// measured state; on failure it is null.
+///
+/// # Safety
+///
+/// `measured` must be a handle of a measured state, and `statevector` must point to memory a pointer
+/// can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_measured_state_get_statevector(
+    measured: *const AlqMeasuredState,
+    statevector: *mut *mut AlqStatevector,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(statevector, "statevector", || {
+            Ok(AlqStatevector::new(
+                get(measured, "measured")?.after.clone(),
+            ))
         })
     }
 }
@@ -197,4 +358,24 @@ pub unsafe extern "C" fn alq_statevector_get_probabilities(
 pub unsafe extern "C" fn alq_statevector_free(statevector: *mut AlqStatevector) {
     // SAFETY: as the caller guarantees.
     unsafe { free(statevector) }
+}
+
+/// Frees a measured state. Passing null does nothing.
+///
+/// # Safety
+///
+/// `measured` must be null or a handle of a measured state that was not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_measured_state_free(measured: *mut AlqMeasuredState) {
+    // SAFETY: as the caller guarantees.
+    unsafe { free(measured) }
+}
+
+impl AlqStatevector {
+    fn new(statevector: Statevector) -> Self {
+        Self {
+            statevector,
+            probabilities: OnceLock::new(),
+        }
+    }
 }

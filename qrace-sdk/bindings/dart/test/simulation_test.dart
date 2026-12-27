@@ -126,6 +126,22 @@ Future<void> main() async {
     expectNear(value, -1);
   });
 
+  await test('A state goes on from a label and is measured', () async {
+    final bell = await Statevector.fromLabel('+0').evolve(QuantumCircuit(2)..cx(1, 0));
+
+    final counts = await bell.sampleCounts(1000, seed: 7);
+    final (:value, state: after) = await bell.measure(qubits: [1], seed: 3);
+
+    expectSame(counts.keys.toList(), ['00', '11']);
+    expectSame(counts['00']! + counts['11']!, 1000);
+    expectSame(await bell.sampleCounts(1000, seed: 7), counts);
+    expectSame(after.probabilitiesDict().keys.toList(), [value * 2]);
+    expectSame((await after.measure()).value, value * 2);
+    expectSame(bell.probabilitiesDict().length, 2);
+    final error = await getThrown<AlqontrolException>(() => Statevector.fromLabel('0x'));
+    expect(error.message.contains("'0x' has 'x'"), error);
+  });
+
   await test('A state gives its amplitudes and probabilities', () async {
     final state = await getStatevector(QuantumCircuit(2)..x(0));
 

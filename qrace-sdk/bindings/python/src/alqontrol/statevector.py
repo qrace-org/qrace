@@ -15,9 +15,12 @@
 from __future__ import annotations
 
 import array
+from collections.abc import Iterable
 
+from alqontrol._arguments import list_values
 from alqontrol._held import Held
 from alqontrol._layer import api
+from alqontrol.circuit import QuantumCircuit, read_counts
 from alqontrol.errors import AlqontrolError, ErrorKind
 from alqontrol.observable import SparsePauliOp
 
@@ -27,6 +30,14 @@ MAX_LISTED_QUBITS = 20
 
 class Statevector(Held[api.Statevector]):
     """The state of some qubits, which `get_statevector` gives."""
+
+    @classmethod
+    def from_label(cls, label: str) -> Statevector:
+        """Makes a state with a letter a qubit, qubit 0 last.
+
+        A letter is `0`, `1`, `+` for `h` of a 0, `-` for `h` of a 1, or `r` or `l` for those with an `s` after the `h`.
+        """
+        return cls._hold(api.statevector_from_label(label))
 
     @property
     def num_qubits(self) -> int:
@@ -65,6 +76,30 @@ class Statevector(Held[api.Statevector]):
     def expectation_value(self, observable: SparsePauliOp) -> float:
         """Gives what the state is expected to measure of an observable: its mean over many shots."""
         return api.statevector_expectation_value(self._handle, observable._handle)
+
+    def evolve(self, circuit: QuantumCircuit) -> Statevector:
+        """Gives the state that a circuit leaves of this one, which stays as it is.
+
+        The circuit is on as many qubits, and neither measures nor resets one.
+        """
+        with circuit.copy() as copy:
+            return Statevector._hold(api.statevector_evolve(self._handle, copy._handle))
+
+    def sample_counts(self, shots: int, *, seed: int | None = None) -> dict[str, int]:
+        """Measures every qubit of `shots` copies of the state, and counts what they were.
+
+        The same seed gives the same counts.
+        """
+        return read_counts(api.statevector_sample_counts(self._handle, shots, seed))
+
+    def measure(self, qubits: Iterable[int] = (), *, seed: int | None = None) -> tuple[str, Statevector]:
+        """Measures some qubits, or every one if none is named, and gives what they were and the state after that.
+
+        This state stays as it is. The value is written as a key of counts is: the first of `qubits` last.
+        """
+        with api.statevector_measure(self._handle, list_values(qubits, "qubits"), seed) as measured:
+            value = api.measured_state_get_value(measured)
+            return value, Statevector._hold(api.measured_state_get_statevector(measured))
 
     def _check_is_listed(self, method: str) -> None:
         if self.num_qubits > MAX_LISTED_QUBITS:

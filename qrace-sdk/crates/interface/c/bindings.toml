@@ -23,6 +23,9 @@ long = [
   "alq_get_gradient",
   "alq_get_statevector",
   "alq_simulate",
+  "alq_statevector_evolve",
+  "alq_statevector_measure",
+  "alq_statevector_sample_counts",
   "alq_transpile",
 ]
 
@@ -31,6 +34,7 @@ shared = [
   "AlqCounts",
   "AlqFittedCircuit",
   "AlqGradient",
+  "AlqMeasuredState",
   "AlqSimulationResult",
   "AlqSparsePauliOp",
   "AlqStatevector",

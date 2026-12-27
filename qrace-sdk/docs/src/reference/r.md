@@ -114,6 +114,7 @@ state$expectation_value(observable)
 | | |
 |---|---|
 | `get_statevector(circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `statevector_from_label(label)` | A [state](observables.md#from-a-label) with a letter a qubit, such as `+0` |
 | `state$probabilities()`, `state$amplitudes()` | A vector of numbers, or of complex numbers. That of the value 0 is the first, at the index 1 |
 | `state$amplitude(index)` | One amplitude, by the value of the qubits, from 0 |
 | `state$probabilities_dict()` | A vector with the values that can be measured as names, for 20 qubits at most |

@@ -209,11 +209,12 @@ chart: those of a simulation, or any other.
 
 ### In a program that does other work
 
-`Simulate`, `GetStatevector`, `GetExpectationValue`, `EstimateExpectationValue`, `GetGradient` and `Transpile` may take
-long, and take a `context.Context` first. Once it is done they return its error, and what was started goes on unseen
-until it is done, as the library cannot be stopped. As many run at once as `GOMAXPROCS` was when the program started,
-and the rest wait for their turn, so a program may ask for hundreds. A call that was left keeps its turn until it is
-done, so a program that tries again after a timeout may wait for the calls it left:
+`Simulate`, `GetStatevector`, `GetExpectationValue`, `EstimateExpectationValue`, `GetGradient`, `Transpile` and the
+methods `Evolve`, `SampleCounts` and `Measure` of a state may take long, and take a `context.Context` first. Once it is
+done they return its error, and what was started goes on unseen until it is done, as the library cannot be stopped. As
+many run at once as `GOMAXPROCS` was when the program started, and the rest wait for their turn, so a program may ask
+for hundreds. A call that was left keeps its turn until it is done, so a program that tries again after a timeout may
+wait for the calls it left:
 
 ```go
 package main
@@ -304,6 +305,10 @@ func main() {
 | | |
 |---|---|
 | `GetStatevector(ctx, circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `StatevectorFromLabel(label)` | A [state](observables.md#from-a-label) with a letter a qubit, such as `+0` |
+| `state.Evolve(ctx, circuit)` | The state that a circuit on as many qubits leaves of this one, which stays as it is |
+| `state.SampleCounts(ctx, shots, seed)` | The counts of measuring every qubit of that many copies of the state |
+| `value, after, err := state.Measure(ctx, qubits, seed)` | What some qubits are measured as, or every one if none is named, and the state after that |
 | `state.Probabilities()` | A `[]float64` |
 | `state.Amplitudes()`, `state.Amplitude(index)` | A `[]complex128`, which takes as much memory again as the state, and one of them |
 | `state.ProbabilitiesDict()` | A map of the values that can be measured, for 20 qubits at most |

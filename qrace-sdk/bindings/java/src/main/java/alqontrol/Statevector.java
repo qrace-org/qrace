@@ -14,6 +14,8 @@ package alqontrol;
 
 import alqontrol.generated.AlqApi;
 import alqontrol.generated.AlqComplex;
+import alqontrol.generated.AlqCounts;
+import alqontrol.generated.AlqMeasuredState;
 import alqontrol.generated.AlqStatevector;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -38,6 +40,14 @@ public final class Statevector implements AutoCloseable {
     Statevector(AlqStatevector handle) {
         this.handle = handle;
         numQubits = Math.toIntExact(AlqApi.statevectorNumQubits(handle));
+    }
+
+    /**
+     * Makes a state with a letter a qubit, qubit 0 last: {@code 0}, {@code 1}, {@code +} for {@code h} of a 0,
+     * {@code -} for {@code h} of a 1, and {@code r} and {@code l} for those with an {@code s} after the {@code h}.
+     */
+    public static Statevector fromLabel(String label) {
+        return new Statevector(AlqApi.statevectorFromLabel(Arguments.checkText(label, "label")));
     }
 
     /** How many qubits the state is of. */
@@ -91,10 +101,75 @@ public final class Statevector implements AutoCloseable {
         return AlqApi.statevectorExpectationValue(getHandle(), observable.getHandle());
     }
 
+    /**
+     * Gives the state that a circuit leaves of this one, which stays as it is. The circuit is on as many qubits,
+     * and neither measures nor resets one.
+     */
+    public Statevector evolve(QuantumCircuit circuit) {
+        Objects.requireNonNull(circuit, "circuit");
+        try (QuantumCircuit copy = circuit.copy()) {
+            return new Statevector(AlqApi.statevectorEvolve(getHandle(), copy.getHandle()));
+        }
+    }
+
+    /** Measures every qubit of some copies of the state, and counts what they were. */
+    public SortedMap<String, Long> sampleCounts(long shots) {
+        return readSamples(shots, null);
+    }
+
+    /** Does as {@link #sampleCounts(long)}. The same seed gives the same counts. */
+    public SortedMap<String, Long> sampleCounts(long shots, long seed) {
+        return readSamples(shots, seed);
+    }
+
+    /** Measures every qubit, and gives what they were and the state after that. This one stays as it is. */
+    public Measurement measure() {
+        return measureQubits(List.of(), null);
+    }
+
+    /**
+     * Measures some qubits, or every one if the list is empty, and gives what they were and the state after that.
+     * This one stays as it is.
+     */
+    public Measurement measure(List<Integer> qubits) {
+        return measureQubits(qubits, null);
+    }
+
+    /** Does as {@link #measure(List)}. The same seed gives the same value. */
+    public Measurement measure(List<Integer> qubits, long seed) {
+        return measureQubits(qubits, seed);
+    }
+
+    /**
+     * What some qubits were measured as, and the state after that.
+     *
+     * @param value What they were, as a key of counts writes it: the first that was measured last.
+     * @param state The state after that, to use in a {@code try}.
+     */
+    public record Measurement(String value, Statevector state) {
+    }
+
     /** Gives the memory of the state back now. */
     @Override
     public void close() {
         handle.close();
+    }
+
+    private SortedMap<String, Long> readSamples(long shots, Long seed) {
+        if (shots < 0) {
+            throw new IllegalArgumentException("shots is a number from 0, and not " + shots);
+        }
+        try (AlqCounts counts = AlqApi.statevectorSampleCounts(getHandle(), shots, seed)) {
+            return Counts.read(counts);
+        }
+    }
+
+    private Measurement measureQubits(List<Integer> qubits, Long seed) {
+        long[] places = Arguments.checkCounts(qubits, "qubits", "a qubit to measure");
+        try (AlqMeasuredState measured = AlqApi.statevectorMeasure(getHandle(), places, seed)) {
+            Statevector state = new Statevector(AlqApi.measuredStateGetStatevector(measured));
+            return new Measurement(AlqApi.measuredStateGetValue(measured), state);
+        }
     }
 
     private AlqStatevector getHandle() {

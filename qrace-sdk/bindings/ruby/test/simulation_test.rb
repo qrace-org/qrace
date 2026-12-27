@@ -103,6 +103,22 @@ class SimulationTest < Minitest::Test
     assert_includes error.message, 'there is no amplitude 4: the state has 4'
   end
 
+  def test_a_state_goes_on_from_a_label_and_is_measured
+    bell = Alqontrol::Statevector.from_label('+0').evolve(Alqontrol::QuantumCircuit.new(2).cx(1, 0))
+
+    counts = bell.sample_counts(1000, seed: 7)
+    value, after = bell.measure([1], seed: 3)
+
+    assert_equal %w[00 11], counts.keys
+    assert_equal 1000, counts.values.sum
+    assert_equal counts, bell.sample_counts(1000, seed: 7)
+    assert_equal [value * 2], after.probabilities_dict.keys
+    assert_equal value * 2, after.measure.first
+    assert_equal 2, bell.probabilities_dict.size
+    error = assert_raises(Alqontrol::Error) { Alqontrol::Statevector.from_label('0x') }
+    assert_includes error.message, "'0x' has 'x'"
+  end
+
   def test_a_state_of_many_qubits_gives_what_fits_in_memory_and_refuses_the_rest
     state = Alqontrol.get_statevector(Alqontrol::QuantumCircuit.new(21).x(20))
 

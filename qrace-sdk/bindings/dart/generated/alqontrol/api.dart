@@ -749,6 +749,46 @@ void _measuredBitsSet(int measuredAddress, String? name, List<double> values) {
   }
 }
 
+/// Gives the state after the measurement, as one of its own.
+///
+/// On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+/// measured state; on failure it is null.
+Statevector measuredStateGetStatevector(MeasuredState? measured) {
+  final measuredAddress = getAddress(measured);
+  return Statevector(runNow([measured], () => _measuredStateGetStatevector(measuredAddress)));
+}
+
+int _measuredStateGetStatevector(int measuredAddress) {
+  final arena = Arena();
+  try {
+    final measuredNative = Pointer<Void>.fromAddress(measuredAddress);
+    final statevectorNative = arena<Pointer<Void>>();
+    check(native.measuredStateGetStatevector(measuredNative, statevectorNative));
+    return statevectorNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+/// the last character. On failure `*value` is null.
+String? measuredStateGetValue(MeasuredState? measured) {
+  final measuredAddress = getAddress(measured);
+  return runNow([measured], () => _measuredStateGetValue(measuredAddress));
+}
+
+String? _measuredStateGetValue(int measuredAddress) {
+  final arena = Arena();
+  try {
+    final measuredNative = Pointer<Void>.fromAddress(measuredAddress);
+    final valueNative = arena<Pointer<Char>>();
+    check(native.measuredStateGetValue(measuredNative, valueNative));
+    return takeText(valueNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
 /// stay.
 ///
@@ -1892,6 +1932,30 @@ int _sparsePauliOpNumQubits(int observableAddress) {
   }
 }
 
+/// Gives the state that the gates of a circuit leave of a state, which stays as it is.
+///
+/// On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+/// circuit is on as many qubits as the state, and one that measures or resets a qubit is
+/// `ALQ_INVALID_INPUT`.
+Future<Statevector> statevectorEvolve(Statevector? statevector, QuantumCircuit? circuit) async {
+  final statevectorAddress = getAddress(statevector);
+  final circuitAddress = getAddress(circuit);
+  return Statevector(await runApart([statevector, circuit], () => _statevectorEvolve(statevectorAddress, circuitAddress)));
+}
+
+int _statevectorEvolve(int statevectorAddress, int circuitAddress) {
+  final arena = Arena();
+  try {
+    final statevectorNative = Pointer<Void>.fromAddress(statevectorAddress);
+    final circuitNative = Pointer<Void>.fromAddress(circuitAddress);
+    final evolvedNative = arena<Pointer<Void>>();
+    check(native.statevectorEvolve(statevectorNative, circuitNative, evolvedNative));
+    return evolvedNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Writes to `*value` what a state is expected to measure of an observable: its mean over many
 /// shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
 double statevectorExpectationValue(Statevector? statevector, SparsePauliOp? observable) {
@@ -1908,6 +1972,27 @@ double _statevectorExpectationValue(int statevectorAddress, int observableAddres
     final valueNative = arena<Double>();
     check(native.statevectorExpectationValue(statevectorNative, observableNative, valueNative));
     return valueNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+/// a 1, and `r` and `l` for those with an `s` after the `h`.
+///
+/// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+/// null.
+Statevector statevectorFromLabel(String? label) {
+  return Statevector(runNow([], () => _statevectorFromLabel(label)));
+}
+
+int _statevectorFromLabel(String? label) {
+  final arena = Arena();
+  try {
+    final labelNative = arena.copyText(label);
+    final statevectorNative = arena<Pointer<Void>>();
+    check(native.statevectorFromLabel(labelNative, statevectorNative));
+    return statevectorNative.value.address;
   } finally {
     arena.freeAll();
   }
@@ -1984,6 +2069,31 @@ List<double> _statevectorGetProbabilities(int statevectorAddress) {
   }
 }
 
+/// Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+///
+/// `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+/// with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+/// failure it is null.
+Future<MeasuredState> statevectorMeasure(Statevector? statevector, List<int> qubits, int? seed) async {
+  final statevectorAddress = getAddress(statevector);
+  return MeasuredState(await runApart([statevector], () => _statevectorMeasure(statevectorAddress, qubits, seed)));
+}
+
+int _statevectorMeasure(int statevectorAddress, List<int> qubits, int? seed) {
+  final arena = Arena();
+  try {
+    final statevectorNative = Pointer<Void>.fromAddress(statevectorAddress);
+    final qubitsNative = arena.copySizes(qubits, 'qubits');
+    final qubitCountNative = getLength('qubit_count', [qubits.length]);
+    final seedNative = arena.copyUint64s([?seed]);
+    final measuredNative = arena<Pointer<Void>>();
+    check(native.statevectorMeasure(statevectorNative, qubitsNative, qubitCountNative, seedNative, measuredNative));
+    return measuredNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Writes to `*num_qubits` how many qubits the state is of.
 int statevectorNumQubits(Statevector? statevector) {
   final statevectorAddress = getAddress(statevector);
@@ -1997,6 +2107,29 @@ int _statevectorNumQubits(int statevectorAddress) {
     final numQubitsNative = arena<Size>();
     check(native.statevectorNumQubits(statevectorNative, numQubitsNative));
     return numQubitsNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Measures every qubit of `shots` copies of a state, and counts what they were.
+///
+/// `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+/// success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+Future<Counts> statevectorSampleCounts(Statevector? statevector, int shots, int? seed) async {
+  final statevectorAddress = getAddress(statevector);
+  return Counts(await runApart([statevector], () => _statevectorSampleCounts(statevectorAddress, shots, seed)));
+}
+
+int _statevectorSampleCounts(int statevectorAddress, int shots, int? seed) {
+  final arena = Arena();
+  try {
+    final statevectorNative = Pointer<Void>.fromAddress(statevectorAddress);
+    final shotsNative = shots;
+    final seedNative = arena.copyUint64s([?seed]);
+    final countsNative = arena<Pointer<Void>>();
+    check(native.statevectorSampleCounts(statevectorNative, shotsNative, seedNative, countsNative));
+    return countsNative.value.address;
   } finally {
     arena.freeAll();
   }

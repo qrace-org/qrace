@@ -106,6 +106,32 @@ public class SimulationTests
     }
 
     [Fact]
+    public void A_state_goes_on_from_a_label_and_is_measured()
+    {
+        using var circuit = new QuantumCircuit(2);
+        circuit.Cx(1, 0);
+        using var label = Statevector.FromLabel("+0");
+        using var bell = label.Evolve(circuit);
+
+        var counts = bell.SampleCounts(1000, seed: 7);
+        var (value, after) = bell.Measure([1], seed: 3);
+
+        Assert.Equal(["00", "11"], counts.Keys);
+        Assert.Equal(1000, counts["00"] + counts["11"]);
+        Assert.Equal(counts, bell.SampleCounts(1000, seed: 7));
+        using (after)
+        {
+            Assert.Equal([value + value], after.ProbabilitiesDict().Keys);
+            var (both, again) = after.Measure();
+            again.Dispose();
+            Assert.Equal(value + value, both);
+        }
+        Assert.Equal(2, bell.ProbabilitiesDict().Count);
+        var refusal = Assert.Throws<AlqontrolException>(() => Statevector.FromLabel("0x"));
+        Assert.Contains("'0x' has 'x'", refusal.Message);
+    }
+
+    [Fact]
     public void A_state_of_many_qubits_gives_what_fits_in_memory_and_refuses_the_rest()
     {
         using var circuit = new QuantumCircuit(21);

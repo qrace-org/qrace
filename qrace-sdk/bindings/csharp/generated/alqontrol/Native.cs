@@ -154,6 +154,15 @@ internal static unsafe class Native
     internal static extern int alq_measured_bits_set(nint @measured, byte* @name, double* @values, nuint @value_count);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_measured_state_free(nint @measured);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_measured_state_get_statevector(nint @measured, nint* @statevector);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_measured_state_get_value(nint @measured, byte** @value);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_multiplier(nuint @num_state_qubits, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -343,10 +352,16 @@ internal static unsafe class Native
     internal static extern int alq_sparse_pauli_op_num_qubits(nint @observable, nuint* @num_qubits);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_statevector_evolve(nint @statevector, nint @circuit, nint* @evolved);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_statevector_expectation_value(nint @statevector, nint @observable, double* @value);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_statevector_free(nint @statevector);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_statevector_from_label(byte* @label, nint* @statevector);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_statevector_get_amplitude(nint @statevector, nuint @index, AlqComplexNative* @amplitude);
@@ -358,7 +373,13 @@ internal static unsafe class Native
     internal static extern int alq_statevector_get_probabilities(nint @statevector, double** @probabilities, nuint* @probabilities_count);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_statevector_measure(nint @statevector, nuint* @qubits, nuint @qubit_count, ulong* @seed, nint* @measured);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_statevector_num_qubits(nint @statevector, nuint* @num_qubits);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_statevector_sample_counts(nint @statevector, ulong @shots, ulong* @seed, nint* @counts);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_svg_options_free(nint @options);

@@ -107,6 +107,23 @@ inline std::vector<Test> simulation_tests() {
             const auto refusal = require_throws<Error>([&] { state.amplitude(4); });
             require_contains(refusal.what(), "there is no amplitude 4: the state has 4");
         }},
+        {"a state goes on from a label and is measured", [] {
+            QuantumCircuit circuit(2);
+            circuit.cx(1, 0);
+            const Statevector bell = Statevector::from_label("+0").evolve(circuit);
+
+            const Counts counts = bell.sample_counts(1000, 7);
+            const auto [value, after] = bell.measure({1}, 3);
+
+            require_equal(2U, counts.size());
+            require_equal(1000U, counts.at("00") + counts.at("11"));
+            require(bell.sample_counts(1000, 7) == counts, "the same seed gives other counts");
+            require_equal(1U, after.probabilities_dict().count(value + value));
+            require_equal(value + value, after.measure().first);
+            require_equal(2U, bell.probabilities_dict().size());
+            const auto refusal = require_throws<Error>([] { Statevector::from_label("0x"); });
+            require_contains(refusal.what(), "'0x' has 'x'");
+        }},
         {"a state of many qubits gives numbers, and refuses a text for each value", [] {
             QuantumCircuit circuit(21);
             circuit.x(20);

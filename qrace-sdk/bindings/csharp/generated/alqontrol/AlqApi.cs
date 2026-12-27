@@ -525,6 +525,34 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Gives the state after the measurement, as one of its own.
+    ///
+    /// On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+    /// measured state; on failure it is null.
+    /// </summary>
+    public static AlqStatevector MeasuredStateGetStatevector(AlqMeasuredState? measured)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(measured);
+        nint statevectorNative = default;
+        Check(Native.alq_measured_state_get_statevector(uses.GetPointer(measured), &statevectorNative));
+        return new AlqStatevector(statevectorNative);
+    }
+
+    /// <summary>
+    /// Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+    /// the last character. On failure `*value` is null.
+    /// </summary>
+    public static string? MeasuredStateGetValue(AlqMeasuredState? measured)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(measured);
+        byte* valueNative = null;
+        Check(Native.alq_measured_state_get_value(uses.GetPointer(measured), &valueNative));
+        return TakeText(valueNative);
+    }
+
+    /// <summary>
     /// Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
     /// stay.
     ///
@@ -1349,6 +1377,22 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Gives the state that the gates of a circuit leave of a state, which stays as it is.
+    ///
+    /// On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+    /// circuit is on as many qubits as the state, and one that measures or resets a qubit is
+    /// `ALQ_INVALID_INPUT`.
+    /// </summary>
+    public static AlqStatevector StatevectorEvolve(AlqStatevector? statevector, AlqQuantumCircuit? circuit)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(statevector, circuit);
+        nint evolvedNative = default;
+        Check(Native.alq_statevector_evolve(uses.GetPointer(statevector), uses.GetPointer(circuit), &evolvedNative));
+        return new AlqStatevector(evolvedNative);
+    }
+
+    /// <summary>
     /// Writes to `*value` what a state is expected to measure of an observable: its mean over many
     /// shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
     /// </summary>
@@ -1359,6 +1403,21 @@ public static unsafe class AlqApi
         double valueNative = default;
         Check(Native.alq_statevector_expectation_value(uses.GetPointer(statevector), uses.GetPointer(observable), &valueNative));
         return valueNative;
+    }
+
+    /// <summary>
+    /// Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+    /// a 1, and `r` and `l` for those with an `s` after the `h`.
+    ///
+    /// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+    /// null.
+    /// </summary>
+    public static AlqStatevector StatevectorFromLabel(string? label)
+    {
+        using var arena = new Arena();
+        nint statevectorNative = default;
+        Check(Native.alq_statevector_from_label(arena.Text(label), &statevectorNative));
+        return new AlqStatevector(statevectorNative);
     }
 
     /// <summary>
@@ -1420,6 +1479,25 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+    ///
+    /// `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+    /// with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+    /// failure it is null.
+    /// </summary>
+    public static AlqMeasuredState StatevectorMeasure(AlqStatevector? statevector, nuint[] qubits, ulong? seed)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(statevector);
+        var qubitsNative = arena.Copy(qubits);
+        var qubitCountNative = Arena.Length("qubit_count", qubits.Length);
+        var seedNative = seed is { } seedNativeGiven ? arena.Value(seedNativeGiven) : null;
+        nint measuredNative = default;
+        Check(Native.alq_statevector_measure(uses.GetPointer(statevector), qubitsNative, qubitCountNative, seedNative, &measuredNative));
+        return new AlqMeasuredState(measuredNative);
+    }
+
+    /// <summary>
     /// Writes to `*num_qubits` how many qubits the state is of.
     /// </summary>
     public static nuint StatevectorNumQubits(AlqStatevector? statevector)
@@ -1429,6 +1507,22 @@ public static unsafe class AlqApi
         nuint numQubitsNative = default;
         Check(Native.alq_statevector_num_qubits(uses.GetPointer(statevector), &numQubitsNative));
         return numQubitsNative;
+    }
+
+    /// <summary>
+    /// Measures every qubit of `shots` copies of a state, and counts what they were.
+    ///
+    /// `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+    /// success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+    /// </summary>
+    public static AlqCounts StatevectorSampleCounts(AlqStatevector? statevector, ulong shots, ulong? seed)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(statevector);
+        var seedNative = seed is { } seedNativeGiven ? arena.Value(seedNativeGiven) : null;
+        nint countsNative = default;
+        Check(Native.alq_statevector_sample_counts(uses.GetPointer(statevector), shots, seedNative, &countsNative));
+        return new AlqCounts(countsNative);
     }
 
     /// <summary>

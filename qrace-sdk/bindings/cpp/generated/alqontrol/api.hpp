@@ -472,6 +472,26 @@ inline void measured_bits_set(
     check(::alq_measured_bits_set(measured_native, name_native, values_native, value_count_native));
 }
 
+/// Gives the state after the measurement, as one of its own.
+///
+/// On success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the
+/// measured state; on failure it is null.
+inline Statevector measured_state_get_statevector(const MeasuredState& measured) {
+    auto* measured_native = measured.get();
+    ::AlqStatevector* statevector_native = nullptr;
+    check(::alq_measured_state_get_statevector(measured_native, &statevector_native));
+    return Statevector(statevector_native);
+}
+
+/// Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is
+/// the last character. On failure `*value` is null.
+inline std::optional<std::string> measured_state_get_value(const MeasuredState& measured) {
+    auto* measured_native = measured.get();
+    char* value_native = nullptr;
+    check(::alq_measured_state_get_value(measured_native, &value_native));
+    return take_text(value_native);
+}
+
 /// Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
 /// stay.
 ///
@@ -1170,6 +1190,19 @@ inline std::size_t sparse_pauli_op_num_qubits(const SparsePauliOp& observable) {
     return from_native<std::size_t>(num_qubits_native);
 }
 
+/// Gives the state that the gates of a circuit leave of a state, which stays as it is.
+///
+/// On success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The
+/// circuit is on as many qubits as the state, and one that measures or resets a qubit is
+/// `ALQ_INVALID_INPUT`.
+inline Statevector statevector_evolve(const Statevector& statevector, const QuantumCircuit& circuit) {
+    auto* statevector_native = statevector.get();
+    auto* circuit_native = circuit.get();
+    ::AlqStatevector* evolved_native = nullptr;
+    check(::alq_statevector_evolve(statevector_native, circuit_native, &evolved_native));
+    return Statevector(evolved_native);
+}
+
 /// Writes to `*value` what a state is expected to measure of an observable: its mean over many
 /// shots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.
 inline double statevector_expectation_value(const Statevector& statevector, const SparsePauliOp& observable) {
@@ -1178,6 +1211,19 @@ inline double statevector_expectation_value(const Statevector& statevector, cons
     Native<double> value_native{};
     check(::alq_statevector_expectation_value(statevector_native, observable_native, &value_native));
     return from_native<double>(value_native);
+}
+
+/// Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of
+/// a 1, and `r` and `l` for those with an `s` after the `h`.
+///
+/// On success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is
+/// null.
+inline Statevector statevector_from_label(const std::optional<std::string>& label) {
+    Arena arena;
+    const auto label_native = to_native(label, arena);
+    ::AlqStatevector* statevector_native = nullptr;
+    check(::alq_statevector_from_label(label_native, &statevector_native));
+    return Statevector(statevector_native);
 }
 
 /// Writes to `*amplitude` one amplitude of the state: the one at `index` of the array
@@ -1222,12 +1268,50 @@ inline std::vector<double> statevector_get_probabilities(const Statevector& stat
     return read_array<double>(probabilities_native, probabilities_count_native);
 }
 
+/// Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.
+///
+/// `seed` is null, or what the random numbers start from. On success `*measured` is a handle to free
+/// with `alq_measured_state_free`, which says what the qubits were and gives the state after that; on
+/// failure it is null.
+inline MeasuredState statevector_measure(
+    const Statevector& statevector,
+    const std::vector<std::size_t>& qubits,
+    const std::optional<std::uint64_t>& seed
+) {
+    Arena arena;
+    auto* statevector_native = statevector.get();
+    const auto* qubits_native = copy_array(qubits, arena);
+    const std::size_t qubit_count_native = get_length("qubit_count", {qubits.size()});
+    const auto* seed_native = copy_optional(seed, arena);
+    ::AlqMeasuredState* measured_native = nullptr;
+    check(::alq_statevector_measure(statevector_native, qubits_native, qubit_count_native, seed_native, &measured_native));
+    return MeasuredState(measured_native);
+}
+
 /// Writes to `*num_qubits` how many qubits the state is of.
 inline std::size_t statevector_num_qubits(const Statevector& statevector) {
     auto* statevector_native = statevector.get();
     Native<std::size_t> num_qubits_native{};
     check(::alq_statevector_num_qubits(statevector_native, &num_qubits_native));
     return from_native<std::size_t>(num_qubits_native);
+}
+
+/// Measures every qubit of `shots` copies of a state, and counts what they were.
+///
+/// `seed` is null, or what the random numbers start from: the same one gives the same counts. On
+/// success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.
+inline Counts statevector_sample_counts(
+    const Statevector& statevector,
+    std::uint64_t shots,
+    const std::optional<std::uint64_t>& seed
+) {
+    Arena arena;
+    auto* statevector_native = statevector.get();
+    const auto shots_native = to_native(shots, arena);
+    const auto* seed_native = copy_optional(seed, arena);
+    ::AlqCounts* counts_native = nullptr;
+    check(::alq_statevector_sample_counts(statevector_native, shots_native, seed_native, &counts_native));
+    return Counts(counts_native);
 }
 
 /// Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in

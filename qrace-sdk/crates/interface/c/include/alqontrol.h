@@ -94,6 +94,9 @@ typedef struct AlqLatexOptions AlqLatexOptions;
 // What each bit of a circuit was measured as in every shot, by the name of the bit.
 typedef struct AlqMeasuredBits AlqMeasuredBits;
 
+// What some qubits of a state were measured as, and the state after that.
+typedef struct AlqMeasuredState AlqMeasuredState;
+
 // How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
 // own.
 //
@@ -1080,6 +1083,73 @@ AlqStatus alq_quantum_circuit_count_ops(const struct AlqQuantumCircuit *circuit,
 AlqStatus alq_get_statevector(const struct AlqQuantumCircuit *circuit,
                               struct AlqStatevector **statevector);
 
+// Makes a state with a letter a qubit, qubit 0 last: 0, 1, + for h of a 0, - for h of
+// a 1, and r and l for those with an s after the h.
+//
+// On success *statevector is a handle to free with alq_statevector_free; on failure it is
+// null.
+//
+// label must be text that ends with a zero, and statevector must point to memory a pointer can
+// be written to.
+AlqStatus alq_statevector_from_label(const char *label, struct AlqStatevector **statevector);
+
+// Gives the state that the gates of a circuit leave of a state, which stays as it is.
+//
+// On success *evolved is a handle to free with alq_statevector_free; on failure it is null. The
+// circuit is on as many qubits as the state, and one that measures or resets a qubit is
+// ALQ_INVALID_INPUT.
+//
+// statevector must be a handle of a state, circuit a handle of a circuit, and evolved must
+// point to memory a pointer can be written to.
+AlqStatus alq_statevector_evolve(const struct AlqStatevector *statevector,
+                                 const struct AlqQuantumCircuit *circuit,
+                                 struct AlqStatevector **evolved);
+
+// Measures every qubit of shots copies of a state, and counts what they were.
+//
+// seed is null, or what the random numbers start from: the same one gives the same counts. On
+// success *counts is a handle to free with alq_counts_free; on failure it is null.
+//
+// statevector must be a handle of a state, seed null or point to a uint64_t, and counts must
+// point to memory a pointer can be written to.
+AlqStatus alq_statevector_sample_counts(const struct AlqStatevector *statevector,
+                                        uint64_t shots,
+                                        const uint64_t *seed,
+                                        struct AlqCounts **counts);
+
+// Measures some qubits of a state, which stays as it is, or every one if qubit_count is 0.
+//
+// seed is null, or what the random numbers start from. On success *measured is a handle to free
+// with alq_measured_state_free, which says what the qubits were and gives the state after that; on
+// failure it is null.
+//
+// statevector must be a handle of a state, qubits must point to qubit_count numbers, seed
+// must be null or point to a uint64_t, and measured must point to memory a pointer can be
+// written to.
+AlqStatus alq_statevector_measure(const struct AlqStatevector *statevector,
+                                  const size_t *qubits,
+                                  size_t qubit_count,
+                                  const uint64_t *seed,
+                                  struct AlqMeasuredState **measured);
+
+// Gives what the qubits were, as text to free with alq_free_string: the first that was measured is
+// the last character. On failure *value is null.
+//
+// measured must be a handle of a measured state, and value must point to memory a pointer can
+// be written to.
+AlqStatus alq_measured_state_get_value(const struct AlqMeasuredState *measured,
+                                       char **value);
+
+// Gives the state after the measurement, as one of its own.
+//
+// On success *statevector is a handle to free with alq_statevector_free, which may outlive the
+// measured state; on failure it is null.
+//
+// measured must be a handle of a measured state, and statevector must point to memory a pointer
+// can be written to.
+AlqStatus alq_measured_state_get_statevector(const struct AlqMeasuredState *measured,
+                                             struct AlqStatevector **statevector);
+
 // Writes to *num_qubits how many qubits the state is of.
 //
 // statevector must be a handle of a state, and num_qubits must point to memory a size_t
@@ -1128,6 +1198,11 @@ AlqStatus alq_statevector_get_probabilities(const struct AlqStatevector *stateve
 //
 // statevector must be null or a handle of a state that was not freed before.
 void alq_statevector_free(struct AlqStatevector *statevector);
+
+// Frees a measured state. Passing null does nothing.
+//
+// measured must be null or a handle of a measured state that was not freed before.
+void alq_measured_state_free(struct AlqMeasuredState *measured);
 
 // Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in
 // its own size, for a light page.

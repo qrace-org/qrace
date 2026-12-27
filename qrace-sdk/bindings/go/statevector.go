@@ -14,7 +14,9 @@
 package alqontrol
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"unsafe"
 
 	layer "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/generated/alqontrol"
@@ -23,12 +25,22 @@ import (
 // maxListedQubits is the most qubits a state may have to be given as a key for each value: about a million.
 const maxListedQubits = 20
 
-// Statevector is the state of some qubits, which GetStatevector gives. Several goroutines may use it at the same time.
+// Statevector is the state of some qubits, which GetStatevector gives, and StatevectorFromLabel. Several goroutines may use it at the same time.
 //
 // It takes 16 bytes for each value the qubits can have, which Go's garbage collector does not see. Close gives them
 // back at once. The zero value cannot be used.
 type Statevector struct {
 	handle *layer.Statevector
+}
+
+// StatevectorFromLabel makes a state with a letter a qubit, qubit 0 last: 0, 1, + for an H of a 0, - for an H of a 1,
+// and r and l for those with an S after the H.
+func StatevectorFromLabel(label string) (*Statevector, error) {
+	handle, err := layer.StatevectorFromLabel(&label)
+	if err != nil {
+		return nil, err
+	}
+	return &Statevector{handle}, nil
 }
 
 // Close frees the state, which cannot be used any more. One that is not closed is freed some time after nothing refers
@@ -93,3 +105,75 @@ func (s *Statevector) ProbabilitiesDict() (map[string]float64, error) {
 func (s *Statevector) ExpectationValue(observable *SparsePauliOp) (float64, error) {
 	return layer.StatevectorExpectationValue(s.handle, observable.handle)
 }
+
+// Evolve gives the state that the gates of a circuit on as many qubits leave of this one, which stays as it is. It
+// returns early as Simulate does.
+func (s *Statevector) Evolve(ctx context.Context, circuit *QuantumCircuit) (*Statevector, error) {
+	state := s.handle
+	return runLong(ctx, circuit, func(circuit *layer.QuantumCircuit) (*Statevector, error) {
+		handle, err := layer.StatevectorEvolve(state, circuit)
+		if err != nil {
+			return nil, err
+		}
+		return &Statevector{handle}, nil
+	})
+}
+
+// SampleCounts measures every qubit of shots copies of the state, and counts what they were, as the counts of a
+// simulation are. The same seed gives the same counts, and nil gives others each time. It returns early as Simulate
+// does.
+func (s *Statevector) SampleCounts(ctx context.Context, shots int, seed *uint64) (map[string]int, error) {
+	number, err := convert[uint64]("shots", shots)
+	if err != nil {
+		return nil, err
+	}
+	state, seed := s.handle, copySeed(seed)
+	return runInTurn(ctx, doNothing, func() (map[string]int, error) {
+		return readCounts(layer.StatevectorSampleCounts(state, number, seed))
+	})
+}
+
+// Measure measures some qubits, or every one if qubits is empty. It gives what they were, the first of them last, and
+// the state after that: the state it is called on stays as it is. The same seed gives the same value, and nil gives
+// another each time. It returns early as Simulate does.
+func (s *Statevector) Measure(ctx context.Context, qubits []int, seed *uint64) (string, *Statevector, error) {
+	state, qubits, seed := s.handle, slices.Clone(qubits), copySeed(seed)
+	measured, err := runInTurn(ctx, doNothing, func() (measuredState, error) {
+		return measure(state, qubits, seed)
+	})
+	return measured.value, measured.Statevector, err
+}
+
+// measuredState is what qubits were measured as, and the state after that.
+type measuredState struct {
+	*Statevector
+	value string
+}
+
+func measure(state *layer.Statevector, qubits []int, seed *uint64) (measuredState, error) {
+	measured, err := layer.StatevectorMeasure(state, qubits, seed)
+	if err != nil {
+		return measuredState{}, err
+	}
+	defer measured.Close()
+	value, err := layer.MeasuredStateGetValue(measured)
+	if err != nil {
+		return measuredState{}, err
+	}
+	after, err := layer.MeasuredStateGetStatevector(measured)
+	if err != nil {
+		return measuredState{}, err
+	}
+	return measuredState{&Statevector{after}, value}, nil
+}
+
+// copySeed copies a seed that a user may change while a call they have left goes on.
+func copySeed(seed *uint64) *uint64 {
+	if seed == nil {
+		return nil
+	}
+	copied := *seed
+	return &copied
+}
+
+func doNothing() {}

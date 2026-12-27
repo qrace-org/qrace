@@ -157,6 +157,7 @@ Console.WriteLine(state.ExpectationValue(observable));
 | | |
 |---|---|
 | `Simulator.GetStatevector(circuit)` | The [state](observables.md#from-a-state) a circuit that measures nothing leaves |
+| `Statevector.FromLabel(label)` | A [state](observables.md#from-a-label) with a letter a qubit, such as `+0` |
 | `state.Probabilities()` | An array of `double`, for a state of any size |
 | `state.Amplitudes()`, `state.Amplitude(index)` | An array of `System.Numerics.Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.ProbabilitiesDict()` | A dictionary of the values that can be measured, for 20 qubits at most |
