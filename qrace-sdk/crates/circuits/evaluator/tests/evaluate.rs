@@ -662,9 +662,10 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "array[int, 2] a; int b = a[{0, 1}];",
             "a set of the members of an array is not evaluated yet",
         ),
+        ("uint[64] n;", "a size here is 1 to 63, and this is 64"),
         (
-            "float x = real(5);",
-            "the function 'real' is not evaluated yet",
+            "int[64] n = 1; int[64] m = n[0:63];",
+            "more than 63 bits are not used as one number",
         ),
         (
             "qubit q; duration d = durationof({x q;});",
@@ -1356,6 +1357,56 @@ fn a_duration_is_given_to_an_input_in_seconds() {
         refusal.message,
         "the input 'wait' takes seconds, and is given -1"
     );
+}
+
+#[test]
+fn a_complex_number_is_computed_with_and_gives_its_parts() {
+    let program = "
+        qubit q;
+        complex[float[64]] a = 3 + 4im;
+        complex b = a * -1im;
+        b += 2;
+        const complex half = sqrt(complex(-0.25));
+        if (b == 6 - 3im && a != b) { rx(real(b)) q; ry(imag(b)) q; rz(imag(half)) q; }
+        rx(real(1im ** 2)) q;
+    ";
+
+    let gates = run(program);
+
+    assert_eq!(gates[..3], ["rx(6) 0", "ry(-3) 0", "rz(0.5) 0"]);
+    let Instruction::Gate(turn) = &evaluate_text(program).instructions[3] else {
+        panic!("a gate");
+    };
+    assert!((turn.params[0] + 1.0).abs() < 1e-15);
+}
+
+#[test]
+fn an_angle_is_kept_within_a_turn() {
+    let program = "
+        qubit q;
+        angle a = -pi / 2;
+        rx(a / pi) q;
+        a += pi;
+        rx(a / pi) q;
+        angle[2] quarters = 1.7;
+        rx(quarters / pi) q;
+        angle[2] tie = pi / 4;
+        rx(tie) q;
+        angle whole = 2 * pi;
+        rx(whole) q;
+        angle[4] pattern = pi;
+        if (pattern == pi) { x q; }
+    ";
+
+    let expected = [
+        "rx(1.5) 0",
+        "rx(0.5) 0",
+        "rx(0.5) 0",
+        "rx(0) 0",
+        "rx(0) 0",
+        "x 0",
+    ];
+    assert_eq!(run(program), expected);
 }
 
 /// How many branches are one inside the other.

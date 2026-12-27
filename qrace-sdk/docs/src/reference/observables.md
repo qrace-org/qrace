@@ -168,6 +168,8 @@ assert!((state.expectation_value(&energy)? + 2.0_f64.sqrt()).abs() < 1e-3); // t
   does.
 - **An angle may be any expression of parameters**: `rx(2 * a)`, `ctrl @ U(a, a, 0)`, `rz(sin(a * b))`, and one
   parameter in many gates.
+- **An angle with a size grows from the step it is at**: an `angle[20]` goes from step to step, and between two of them
+  nothing would grow. A program that compares such an angle of a parameter with its step has no gradient.
 - **The circuit is run once forward and once back**, on two states, however many parameters it has. 40 parameters on 20
   qubits take a quarter of a second.
 - **The program is worked out four times more for each parameter**, so a thousand parameters in a thousand gates take

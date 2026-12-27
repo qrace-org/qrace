@@ -32,15 +32,20 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
 - **Conditions are decided**: an `if`, a `while` and a `switch` on constants, variables and bits the program
   gave a value.
 - **A `box` is the statements in it.** Its duration, as in `box[100us] { x q; }`, is not kept.
-- **Values are worked out**: `int`, `uint`, `float`, `angle` and `bool`, their operators, casts, `pi`, `tau`,
+- **Values are worked out**: `int`, `uint`, `float`, `angle`, `complex` and `bool`, their operators, casts, `pi`, `tau`,
   `euler`, and the functions `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`,
-  `ceiling`, `mod` and `pow`. Two integers divide to an integer: `1 / 2` is 0. `popcount(x)`, `rotl(x, n)` and
-  `rotr(x, n)` are of bits and of integers with a size.
+  `ceiling`, `mod`, `pow`, `real` and `imag`. A `complex` has `+`, `-`, `*`, `/`, `**`, `exp` and `sqrt`. Two
+  integers divide to an integer: `1 / 2` is 0. `popcount(x)`, `rotl(x, n)` and `rotr(x, n)` are of bits and of
+  integers with a size.
 - **A sized integer wraps around** when it is given a value or changed: a `uint[4]` at 15 is 0 after `+= 1`,
   and an `int[8]` at 127 is -128. An expression is worked out in 64 bits whatever the sizes in it, so the sum
   of two `uint[8]` is past 255 until it is given to one. An `int` or a `uint` without a size is kept in 64
-  bits, and going past them is an error. A `float` or an `angle` of any size is a 64-bit float, and an angle
-  is not kept within a turn.
+  bits, and going past them is an error. An `int` has a size of 64 at most, and a `uint` or a `bit` one of 63. A
+  `float` of any size is a 64-bit float.
+- **An `angle` is kept from 0 up to a turn** when it is given a value or changed: `angle a = -pi / 2;` is `3 * pi / 2`.
+  One with a size is the nearest of as many steps as its bits count: an `angle[2]` is a number of quarter turns, and
+  the even one of two that are as near. An expression with it is worked out as a float, and so is the angle of a gate:
+  `rx(-a)` is not brought within a turn.
 - **Bits keep their lowest bits** of a change and of a number below zero: `bit[2] c = "11"; c <<= 1;` leaves
   `"10"`, and `c = -1;` leaves `"11"`, which is how `~` is kept. A number above what they hold is refused.
 - **Arrays keep their values**, over one dimension or more: `array[int, 2, 3] grid = {{1, 2, 3}, {4, 5, 6}};`. One
@@ -159,8 +164,7 @@ Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 
 - An alias (`let`) of the bits a block declares.
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
-- `complex` values, the functions `real` and `imag`, and a measurement given to what is no bit:
-  `int n = measure q;`.
+- A measurement given to what is no bit: `int n = measure q;`.
 - An `input` that is an array or a `complex`.
 
 An `extern` is refused as `Unsupported`: a program says how it is called, and not what it does.

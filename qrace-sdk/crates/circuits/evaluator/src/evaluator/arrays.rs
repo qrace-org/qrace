@@ -12,6 +12,7 @@
 
 //! Arrays: `array[int, 2, 2] name = {{1, 2}, {3, 4}};`
 
+use num_complex::Complex64;
 use rfqontrol_error::{Error, Result};
 use rfqontrol_qasm::ast::{
     self, AssignmentOperator, ClassicalType, Expression, ExpressionKind, Identifier, IndexElement,
@@ -24,7 +25,7 @@ use crate::evaluator::declarations::combine;
 use crate::evaluator::ranges::get_place;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
-use crate::values::{self, Value, ValueType};
+use crate::values::{Value, ValueType};
 
 /// The most values an array may have.
 const MAX_ARRAY_SIZE: usize = 1 << 16;
@@ -248,7 +249,7 @@ impl Evaluator<'_> {
         let given = self.get_value(value)?;
         let (value_type, array) = self.get_array(name)?;
         let new = combine(name, Some(array.values[place]), op, given, value_type)?;
-        values::fit(new, value_type).map_err(|fault| get_invalid(value.span, fault))
+        self.fit(value.span, new, value_type)
     }
 
     /// The sizes of an array as they are declared. All of its values are no more than an array
@@ -290,8 +291,7 @@ impl Evaluator<'_> {
         }
         let mut values = Vec::with_capacity(array.values.len());
         for value in array.values {
-            let fitted = values::fit(value, value_type);
-            values.push(fitted.map_err(|fault| get_invalid(expression.span, fault))?);
+            values.push(self.fit(expression.span, value, value_type)?);
         }
         Ok(values)
     }
@@ -313,8 +313,7 @@ impl Evaluator<'_> {
         for member in listed {
             if sizes_of_member.is_empty() {
                 let value = self.get_value(member)?;
-                let fitted = values::fit(value, value_type);
-                values.push(fitted.map_err(|fault| get_invalid(member.span, fault))?);
+                values.push(self.fit(member.span, value, value_type)?);
             } else {
                 values.extend(self.get_values_of_sizes(member, value_type, sizes_of_member)?);
             }
@@ -363,7 +362,8 @@ pub(super) fn describe_sizes(sizes: &[usize]) -> String {
 /// What a value of an array is before the program gives it one.
 fn get_empty_value(value_type: ValueType) -> Value {
     match value_type {
-        ValueType::Float => Value::Float(0.0),
+        ValueType::Float | ValueType::Angle { .. } => Value::Float(0.0),
+        ValueType::Complex => Value::Complex(Complex64::ZERO),
         ValueType::Boolean => Value::Boolean(false),
         ValueType::Duration => Value::Duration(0.0),
         ValueType::Integer { .. } | ValueType::UnsignedInteger { .. } | ValueType::Bits { .. } => {

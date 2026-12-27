@@ -12,17 +12,18 @@
 
 //! The classical values a program computes with, and what its operators make of them.
 //!
-//! Values are kept in 64 bits. An `int[8]` or a `uint[8]` wraps around as 8 bits do, and a
-//! float or an angle of any size is a 64-bit float.
+//! Values are kept in 64 bits. An `int[8]` or a `uint[8]` wraps around as 8 bits do. A float of
+//! any size is a 64-bit float, and an angle is one from 0 up to a turn.
 
 use std::cmp::Ordering;
 use std::f64::consts::{E, PI, TAU};
 
+use num_complex::Complex64;
 use rfqontrol_qasm::ast::{BinaryOperator, UnaryOperator};
 
-/// The most bits a sized integer or the bits of a block have: one less than a value is
-/// kept in, so that every such number is above zero.
-pub(crate) const MAX_BITS: u32 = 63;
+/// The most bits a `uint` or the bits of a block have: one less than a value is kept in, so that
+/// every such number is above zero.
+pub(crate) const MAX_UNSIGNED_BITS: u32 = 63;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Value {
@@ -31,6 +32,7 @@ pub(crate) enum Value {
     Boolean(bool),
     /// A length of time, in nanoseconds, in which 0.1us is as long as 100ns.
     Duration(f64),
+    Complex(Complex64),
 }
 
 /// The types a value can be declared as.
@@ -45,8 +47,13 @@ pub(crate) enum ValueType {
         bits: Option<u32>,
     },
     Float,
+    /// `angle`, or `angle[bits]`, a turn in as many steps as that many bits count.
+    Angle {
+        bits: Option<u32>,
+    },
     Boolean,
     Duration,
+    Complex,
     /// `bit` or `bit[count]` declared in a block: bits kept as one number, the first of them
     /// its lowest bit. They are no part of what the program measures out.
     Bits {
@@ -62,7 +69,7 @@ impl ValueType {
             ValueType::Integer { bits } | ValueType::UnsignedInteger { bits } => {
                 bits.map(|bits| bits as usize)
             }
-            ValueType::Float | ValueType::Boolean | ValueType::Duration => None,
+            _ => None,
         }
     }
 }
@@ -96,6 +103,12 @@ pub(crate) fn fit(value: Value, value_type: ValueType) -> Result<Value, Fault> {
         (ValueType::Bits { count }, Value::Integer(number)) => get_bits(number, count),
         (ValueType::Float, Value::Integer(number)) => Ok(Value::Float(number as f64)),
         (ValueType::Float, Value::Float(_)) => Ok(value),
+        (ValueType::Angle { bits }, Value::Integer(_) | Value::Float(_)) => {
+            Ok(Value::Float(wrap_angle(get_number(value)?, bits)))
+        }
+        (ValueType::Complex, Value::Integer(_) | Value::Float(_) | Value::Complex(_)) => {
+            Ok(Value::Complex(get_complex(value)?))
+        }
         (ValueType::Boolean, Value::Boolean(_)) => Ok(value),
         (ValueType::Duration, Value::Duration(_)) => Ok(value),
         _ => Err(format!(
@@ -131,6 +144,7 @@ pub(crate) fn apply_unary(op: UnaryOperator, value: Value) -> Result<Value, Faul
             .ok_or_else(get_overflow),
         (UnaryOperator::Negate, Value::Float(number)) => Ok(Value::Float(-number)),
         (UnaryOperator::Negate, Value::Duration(length)) => Ok(Value::Duration(-length)),
+        (UnaryOperator::Negate, Value::Complex(number)) => Ok(Value::Complex(-number)),
         (UnaryOperator::Not, _) => Ok(Value::Boolean(!is_true(value)?)),
         (UnaryOperator::BitNot, Value::Integer(number)) => Ok(Value::Integer(!number)),
         _ => Err(format!("this operator is not for {}", describe(value))),
@@ -195,6 +209,10 @@ pub(crate) fn call_function(name: &str, arguments: &[Value]) -> Result<Value, Fa
     match (name, arguments) {
         ("mod", &[lhs, rhs]) => calculate(BinaryOperator::Modulo, lhs, rhs),
         ("pow", &[lhs, rhs]) => calculate(BinaryOperator::Power, lhs, rhs),
+        ("real", &[argument]) => Ok(Value::Float(get_complex(argument)?.re)),
+        ("imag", &[argument]) => Ok(Value::Float(get_complex(argument)?.im)),
+        ("exp", &[Value::Complex(argument)]) => get_finite_complex(argument.exp()),
+        ("sqrt", &[Value::Complex(argument)]) => get_finite_complex(argument.sqrt()),
         (_, &[argument]) => call_float_function(name, get_number(argument)?),
         _ => Err(get_unknown_function(name, arguments.len())),
     }
@@ -214,7 +232,7 @@ pub(crate) fn is_true(value: Value) -> Result<bool, Fault> {
     match value {
         Value::Boolean(flag) => Ok(flag),
         Value::Integer(number) => Ok(number != 0),
-        Value::Float(_) | Value::Duration(_) => {
+        Value::Float(_) | Value::Duration(_) | Value::Complex(_) => {
             Err(format!("{} is neither true nor false", describe(value)))
         }
     }
@@ -225,11 +243,34 @@ pub(crate) fn get_number(value: Value) -> Result<f64, Fault> {
     match value {
         Value::Integer(number) => Ok(number as f64),
         Value::Float(number) => Ok(number),
-        Value::Boolean(_) | Value::Duration(_) => Err(format!(
+        Value::Boolean(_) | Value::Duration(_) | Value::Complex(_) => Err(format!(
             "{} is here where a number is needed",
             describe(value)
         )),
     }
+}
+
+/// A number as a complex one, which has no imaginary part if the number is not complex.
+fn get_complex(value: Value) -> Result<Complex64, Fault> {
+    match value {
+        Value::Complex(number) => Ok(number),
+        _ => Ok(Complex64::from(get_number(value)?)),
+    }
+}
+
+/// An angle from 0 up to a turn: the same direction with every whole turn left out. One of some
+/// bits is the nearest of as many steps as they count, and the even one of two as near.
+pub(crate) fn wrap_angle(angle: f64, bits: Option<u32>) -> f64 {
+    let wrapped = match bits {
+        Some(bits) if bits < f64::MANTISSA_DIGITS => {
+            let step = TAU / 2f64.powi(bits as i32);
+            (angle / step).round_ties_even() * step
+        }
+        _ => angle,
+    }
+    .rem_euclid(TAU);
+    // A little less than 0 is rounded to a whole turn, which is 0 again.
+    if wrapped >= TAU { 0.0 } else { wrapped }
 }
 
 /// A number as bits, if it is one that `count` bits can be. A number below zero is what `~`
@@ -254,7 +295,7 @@ fn wrap_signed(number: i64, bits: u32) -> i64 {
 /// What is left of a number in `bits` bits, none of them a sign.
 fn wrap_unsigned(number: i64, bits: u32) -> i64 {
     // The largest number there is, moved down until only `bits` ones are left.
-    let kept = i64::MAX >> (MAX_BITS - bits);
+    let kept = i64::MAX >> (MAX_UNSIGNED_BITS - bits);
     number & kept
 }
 
@@ -262,7 +303,7 @@ fn is_wrapping(value_type: ValueType) -> bool {
     match value_type {
         ValueType::Integer { bits } | ValueType::UnsignedInteger { bits } => bits.is_some(),
         ValueType::Bits { .. } => true,
-        ValueType::Float | ValueType::Boolean | ValueType::Duration => false,
+        _ => false,
     }
 }
 
@@ -330,6 +371,9 @@ fn calculate(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault>
     if matches!(lhs, Value::Duration(_)) || matches!(rhs, Value::Duration(_)) {
         return calculate_durations(op, lhs, rhs);
     }
+    if matches!(lhs, Value::Complex(_)) || matches!(rhs, Value::Complex(_)) {
+        return calculate_complex(op, get_complex(lhs)?, get_complex(rhs)?);
+    }
     calculate_floats(op, get_number(lhs)?, get_number(rhs)?)
 }
 
@@ -375,6 +419,19 @@ fn calculate_floats(op: BinaryOperator, lhs: f64, rhs: f64) -> Result<Value, Fau
     get_finite(result)
 }
 
+fn calculate_complex(op: BinaryOperator, lhs: Complex64, rhs: Complex64) -> Result<Value, Fault> {
+    let result = match op {
+        BinaryOperator::Add => lhs + rhs,
+        BinaryOperator::Subtract => lhs - rhs,
+        BinaryOperator::Multiply => lhs * rhs,
+        BinaryOperator::Divide if rhs == Complex64::ZERO => return Err(get_division_by_zero()),
+        BinaryOperator::Divide => lhs / rhs,
+        BinaryOperator::Power => lhs.powc(rhs),
+        _ => return Err("this operator is not for complex numbers".to_owned()),
+    };
+    get_finite_complex(result)
+}
+
 /// Durations are added and taken away, scaled by a number, and divided by one another to a
 /// number.
 fn calculate_durations(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
@@ -400,6 +457,9 @@ fn calculate_durations(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Val
 }
 
 fn compare(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
+    if matches!(lhs, Value::Complex(_)) || matches!(rhs, Value::Complex(_)) {
+        return compare_complex(op, get_complex(lhs)?, get_complex(rhs)?);
+    }
     let ordering = get_ordering(lhs, rhs)?;
     let is_so = match op {
         BinaryOperator::Greater => ordering == Ordering::Greater,
@@ -410,6 +470,15 @@ fn compare(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
         _ => ordering != Ordering::Equal,
     };
     Ok(Value::Boolean(is_so))
+}
+
+/// Complex numbers are the same or not, and none is less than another.
+fn compare_complex(op: BinaryOperator, lhs: Complex64, rhs: Complex64) -> Result<Value, Fault> {
+    match op {
+        BinaryOperator::Equal => Ok(Value::Boolean(lhs == rhs)),
+        BinaryOperator::NotEqual => Ok(Value::Boolean(lhs != rhs)),
+        _ => Err("a complex number is neither less nor greater than another".to_owned()),
+    }
 }
 
 fn get_ordering(lhs: Value, rhs: Value) -> Result<Ordering, Fault> {
@@ -481,12 +550,20 @@ fn get_finite(number: f64) -> Result<Value, Fault> {
     Ok(Value::Float(number))
 }
 
-fn describe(value: Value) -> &'static str {
+fn get_finite_complex(number: Complex64) -> Result<Value, Fault> {
+    if !number.is_finite() {
+        return Err("the result is not a number that can be written".to_owned());
+    }
+    Ok(Value::Complex(number))
+}
+
+pub(crate) fn describe(value: Value) -> &'static str {
     match value {
         Value::Integer(_) => "an integer",
         Value::Float(_) => "a float",
         Value::Boolean(_) => "a boolean",
         Value::Duration(_) => "a duration",
+        Value::Complex(_) => "a complex number",
     }
 }
 
@@ -495,6 +572,8 @@ fn get_type_name(value_type: ValueType) -> &'static str {
         ValueType::Integer { .. } => "an int",
         ValueType::UnsignedInteger { .. } => "a uint",
         ValueType::Float => "a float",
+        ValueType::Angle { .. } => "an angle",
+        ValueType::Complex => "a complex",
         ValueType::Boolean => "a bool",
         ValueType::Duration => "a duration",
         ValueType::Bits { .. } => "bits",

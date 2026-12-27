@@ -165,6 +165,18 @@ fn an_angle_at_the_end_of_its_circle_has_a_gradient() {
 }
 
 #[test]
+fn a_controlled_angle_has_no_gradient_where_its_circle_ends() {
+    // `crx(a)` just below a whole circle is not nearly `crx(0)`: it changes the sign of its control.
+    let program = "input angle a; qubit[2] q; crx(a) q[0], q[1];";
+    let circuit = QuantumCircuit::from_qasm(program).unwrap();
+    let operator = SparsePauliOp::from_list(&[("IX", 1.0)]).unwrap();
+
+    let refusal = get_gradient(&circuit, &[("a", 0.0)], &operator).unwrap_err();
+
+    assert!(refusal.message.contains("jumps"), "{}", refusal.message);
+}
+
+#[test]
 fn what_has_no_gradient_is_refused() {
     let half = 0.5;
     for (program, value, reason) in [
@@ -179,6 +191,16 @@ fn what_has_no_gradient_is_refused() {
             "jumps",
         ),
         ("input float a; qubit q; pow(a) @ x q;", 2.0, "comes, goes"),
+        (
+            "input angle[2] a; qubit q; if (a == pi / 2) { x q; }",
+            1.3,
+            "comes, goes",
+        ),
+        (
+            "input float a; if (a > 0.5) { angle[2] b = 1; } qubit q; rx(a) q;",
+            half,
+            "goes another way",
+        ),
         ("input float a; qubit q; rx(a) q;", 1e15, "at most"),
         ("input float a; qubit q; rx(a) q;", -1.1e6, "at most"),
         ("input float a; qubit q; rx(sqrt(a)) q;", 0.0, "jumps"),
@@ -200,6 +222,41 @@ fn what_has_no_gradient_is_refused() {
 
         assert_eq!(refusal.kind, ErrorKind::InvalidInput);
         assert!(refusal.message.contains(reason), "{}", refusal.message);
+    }
+}
+
+#[test]
+fn a_gradient_is_that_of_the_circuit_with_its_angles_rounded() {
+    let operator = SparsePauliOp::from_list(&[("Z", 1.0)]).unwrap();
+    let eighth = 3.0 * PI / 8.0;
+    for (program, turn) in [
+        ("input angle[20] a; qubit q; rx(a) q;", 1.3),
+        // 1.3 is rounded to three of sixteen steps.
+        ("input float a; angle[4] b = a; qubit q; rx(b) q;", eighth),
+        ("input float a; qubit q; rx(angle[4](a)) q;", eighth),
+        // 1.0 is rounded to a quarter of a turn.
+        (
+            "input float a; const angle[2] k = 1.0; qubit q; rx(a + k) q;",
+            1.3 + PI / 2.0,
+        ),
+        (
+            "input float a; angle[2] k = 1.0; qubit q; rx(k) q; rx(a) q;",
+            1.3 + PI / 2.0,
+        ),
+        (
+            "input float a; angle[2] k = 1.0; qubit q; if (k == pi / 2) { x q; } rx(a) q;",
+            1.3 + PI,
+        ),
+    ] {
+        let circuit = QuantumCircuit::from_qasm(program).unwrap();
+
+        let gradient = get_gradient(&circuit, &[("a", 1.3)], &operator).unwrap();
+
+        let slope = -turn.sin();
+        assert!(
+            (gradient[0] - slope).abs() < 1e-5,
+            "{program}: {gradient:?}"
+        );
     }
 }
 

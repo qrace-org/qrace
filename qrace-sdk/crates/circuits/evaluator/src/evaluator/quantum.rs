@@ -28,11 +28,11 @@ use crate::evaluator::{Definition, Evaluator, Flow, MAX_DEPTH, refuse};
 use crate::modifiers::{Modifier, count_controls, modify};
 use crate::scopes::{Binding, Members};
 use crate::standard_gates::{StandardGate, get_operation, get_standard_gate};
-use crate::values::{MAX_BITS, Value, ValueType};
+use crate::values::{self, MAX_UNSIGNED_BITS, Value, ValueType};
 
 const PHASE_NAME: &str = "gphase";
 /// The most bits that are read as one number.
-const MAX_BITS_IN_NUMBER: usize = MAX_BITS as usize;
+const MAX_BITS_IN_NUMBER: usize = MAX_UNSIGNED_BITS as usize;
 
 /// The qubits or bits an operand names: `q`, `q[0]` or `q[0:1]`.
 struct Selection {
@@ -668,8 +668,10 @@ pub(super) fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Res
     let number = match value {
         Value::Integer(number) => number,
         Value::Boolean(flag) => i64::from(flag),
-        Value::Float(_) => return Err(get_invalid(span, "a float is not given to bits")),
-        Value::Duration(_) => return Err(get_invalid(span, "a duration is not given to bits")),
+        Value::Float(_) | Value::Duration(_) | Value::Complex(_) => {
+            let message = format!("{} is not given to bits", values::describe(value));
+            return Err(get_invalid(span, message));
+        }
     };
     let fits = number < 0 || bit_count >= MAX_BITS_IN_NUMBER || number >> bit_count == 0;
     if !fits {

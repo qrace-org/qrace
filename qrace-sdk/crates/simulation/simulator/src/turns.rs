@@ -12,8 +12,11 @@
 
 //! The small turn that each gate of a program does more as one of its inputs grows.
 
+use std::f64::consts::PI;
+
 use alqontrol_evaluator::{
-    Evaluation, Gate, Instruction, Matrix, Operation, bind_inputs, evaluate, get_input_names,
+    Evaluation, Gate, Instruction, Matrix, Operation, Roundings, bind_inputs, evaluate_moved,
+    get_input_names,
 };
 use num_complex::Complex64;
 use rfqontrol_error::{Error, ErrorKind, Result};
@@ -88,11 +91,12 @@ pub(crate) fn get_axis_matrix(axis: Axis) -> Matrix {
 }
 
 /// For each instruction of a program, the inputs its gate turns with. `evaluation` is what the
-/// program comes to with `values`.
+/// program comes to with `values`, and `roundings` how it rounded its angles.
 pub(crate) fn list_changes(
     program: &Program,
     values: &[(&str, f64)],
     evaluation: &Evaluation,
+    roundings: &Roundings,
 ) -> Result<Vec<Vec<ParameterChange>>> {
     let instructions = &evaluation.instructions;
     let mut changes = vec![Vec::new(); instructions.len()];
@@ -100,6 +104,7 @@ pub(crate) fn list_changes(
         let input = Input {
             program,
             values,
+            roundings,
             name,
             value: get_input_value(values, name),
         };
@@ -118,6 +123,7 @@ pub(crate) fn list_changes(
 struct Input<'a> {
     program: &'a Program,
     values: &'a [(&'a str, f64)],
+    roundings: &'a Roundings,
     name: &'a str,
     value: f64,
 }
@@ -177,7 +183,8 @@ fn evaluate_at(input: &Input, value: f64, instructions: &[Instruction]) -> Resul
             *moved_value = value;
         }
     }
-    let evaluation = bind_inputs(input.program, &moved).and_then(|bound| evaluate(&bound));
+    let evaluation = bind_inputs(input.program, &moved)
+        .and_then(|bound| evaluate_moved(&bound, input.roundings));
     let evaluation = evaluation.map_err(|error| {
         let reason = format!("with a value close to it, {}", error.message);
         get_refusal(input, &reason)
@@ -252,10 +259,16 @@ fn get_speeds(angles: [f64; 4], distance: f64) -> Speeds {
 }
 
 /// The angles about [`Axis::ALL`] that a matrix turns a qubit by, as [`get_axis_matrix`] has them.
+/// The turn is a quarter of a circle at most: a longer one is a shorter one and half a circle of
+/// phase.
 fn get_turn_angles(matrix: &Matrix) -> [f64; 4] {
     // A phase multiplies the determinant by its square, and a turn leaves it at 1.
     let determinant = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0];
-    let phase = determinant.arg() / 2.0;
+    let mut phase = determinant.arg() / 2.0;
+    let trace = matrix[0][0] + matrix[1][1];
+    if (trace * Complex64::cis(-phase)).re < 0.0 {
+        phase += PI;
+    }
     // What is left is `cos(angle)·1 - i·sin(angle)·(x·X + y·Y + z·Z)`, where (x, y, z) is the
     // axis, of length 1. The sines are that `sin(angle)` times x, y and z.
     let [[a, b], [c, d]] = scale(matrix, -phase);

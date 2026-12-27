@@ -12,6 +12,7 @@
 
 //! The value of an expression.
 
+use num_complex::Complex64;
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
     ClassicalType, ClassicalTypeKind, Expression, ExpressionKind, Identifier, Span,
@@ -22,10 +23,7 @@ use crate::evaluator::arrays::get_name_and_indices;
 use crate::evaluator::timing::get_duration_literal;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
-use crate::values::{self, MAX_BITS, Value, ValueType};
-
-/// The functions of the language that are not worked out yet.
-const FUNCTIONS_NOT_EVALUATED: [&str; 2] = ["real", "imag"];
+use crate::values::{self, MAX_UNSIGNED_BITS, Value, ValueType};
 
 impl Evaluator<'_> {
     pub(super) fn get_value(&mut self, expression: &Expression) -> Result<Value> {
@@ -33,6 +31,9 @@ impl Evaluator<'_> {
         let computed = match &expression.kind {
             ExpressionKind::IntegerLiteral { value } => get_integer_literal(*value),
             ExpressionKind::FloatLiteral { value } => Ok(Value::Float(*value)),
+            ExpressionKind::ImaginaryLiteral { value } => {
+                Ok(Value::Complex(Complex64::new(0.0, *value)))
+            }
             ExpressionKind::BooleanLiteral { value } => Ok(Value::Boolean(*value)),
             ExpressionKind::Identifier { name } => return self.get_named_value(span, name),
             ExpressionKind::UnaryExpression { op, expression } => {
@@ -97,9 +98,6 @@ impl Evaluator<'_> {
                 }
             };
         }
-        if FUNCTIONS_NOT_EVALUATED.contains(&name.name.as_str()) {
-            return refuse(span, &format!("the function '{}'", name.name));
-        }
         if let Some(value) = self.call_bit_function(span, name, arguments)? {
             return Ok(value);
         }
@@ -152,17 +150,23 @@ impl Evaluator<'_> {
     ) -> Result<Option<ValueType>> {
         let value_type = match &classical_type.kind {
             ClassicalTypeKind::IntType { size } => ValueType::Integer {
-                bits: self.get_bit_count(size.as_deref())?,
+                bits: self.get_bit_count(size.as_deref(), i64::BITS)?,
             },
             ClassicalTypeKind::UintType { size } => ValueType::UnsignedInteger {
-                bits: self.get_bit_count(size.as_deref())?,
+                bits: self.get_bit_count(size.as_deref(), MAX_UNSIGNED_BITS)?,
             },
-            ClassicalTypeKind::BitType { size } => ValueType::Bits {
-                count: self.get_bit_count(size.as_deref())?.unwrap_or(1),
-            },
-            ClassicalTypeKind::FloatType { .. } | ClassicalTypeKind::AngleType { .. } => {
-                ValueType::Float
+            ClassicalTypeKind::BitType { size } => {
+                let count = self.get_bit_count(size.as_deref(), MAX_UNSIGNED_BITS)?;
+                ValueType::Bits {
+                    count: count.unwrap_or(1),
+                }
             }
+            ClassicalTypeKind::AngleType { size } => {
+                let bits = self.get_bit_count(size.as_deref(), u32::MAX)?;
+                ValueType::Angle { bits }
+            }
+            ClassicalTypeKind::FloatType { .. } => ValueType::Float,
+            ClassicalTypeKind::ComplexType { .. } => ValueType::Complex,
             ClassicalTypeKind::BoolType => ValueType::Boolean,
             ClassicalTypeKind::DurationType => ValueType::Duration,
             _ => return Ok(None),
@@ -170,16 +174,16 @@ impl Evaluator<'_> {
         Ok(Some(value_type))
     }
 
-    /// The size written in `int[size]`, `uint[size]` or `bit[size]`.
-    fn get_bit_count(&mut self, size: Option<&Expression>) -> Result<Option<u32>> {
+    /// The size written in `int[size]`, `uint[size]`, `bit[size]` or `angle[size]`.
+    fn get_bit_count(&mut self, size: Option<&Expression>, most: u32) -> Result<Option<u32>> {
         let Some(size) = size else {
             return Ok(None);
         };
         let number = self.get_integer(size)?;
         match u32::try_from(number) {
-            Ok(count) if (1..=MAX_BITS).contains(&count) => Ok(Some(count)),
+            Ok(count) if (1..=most).contains(&count) => Ok(Some(count)),
             _ => {
-                let message = format!("a size here is 1 to {MAX_BITS}, and this is {number}");
+                let message = format!("a size here is 1 to {most}, and this is {number}");
                 Err(get_unsupported(size.span, message))
             }
         }
@@ -191,7 +195,22 @@ impl Evaluator<'_> {
             return refuse(classical_type.span, "a cast to this type");
         };
         let value = self.get_value(argument)?;
+        if matches!(value_type, ValueType::Angle { .. }) {
+            return self.fit(argument.span, value, value_type);
+        }
         values::cast(value, value_type).map_err(|fault| get_invalid(argument.span, fault))
+    }
+
+    /// A value given to a variable of a type: `float x = 1;`. `span` is where it is given.
+    pub(super) fn fit(&mut self, span: Span, value: Value, value_type: ValueType) -> Result<Value> {
+        let fitted = values::fit(value, value_type).map_err(|fault| get_invalid(span, fault))?;
+        let (ValueType::Angle { bits: Some(_) }, Value::Float(rounded)) = (value_type, fitted)
+        else {
+            return Ok(fitted);
+        };
+        let given = values::get_number(value).map_err(|fault| get_invalid(span, fault))?;
+        let angle = self.rounding_mode.place(given, rounded);
+        Ok(Value::Float(values::wrap_angle(angle, None)))
     }
 
     /// `a[0][1]`: a value of an array. `c[0]` or `c[0:1]`: some of the bits of a register, as a

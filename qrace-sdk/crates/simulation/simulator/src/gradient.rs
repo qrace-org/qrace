@@ -18,7 +18,8 @@
 //! back one gate at a time, so the circuit is gone through once each way for all its parameters.
 
 use alqontrol_evaluator::{
-    Gate, Instruction, Operation, bind_inputs, evaluate, get_input_names, get_size,
+    Gate, Instruction, Operation, bind_inputs, evaluate_and_note_roundings, get_input_names,
+    get_size,
 };
 use alqontrol_observables::{SparsePauliOp, apply_operator};
 use rfqontrol_error::Result;
@@ -41,10 +42,10 @@ pub fn get_gradient(
     values: &[(&str, f64)],
     operator: &SparsePauliOp,
 ) -> Result<Vec<f64>> {
-    let evaluation = evaluate(&bind_inputs(program, values)?)?;
+    let (evaluation, roundings) = evaluate_and_note_roundings(&bind_inputs(program, values)?)?;
     check_has_state(&evaluation)?;
     check_is_on_qubits(operator, get_size(&evaluation.qregs))?;
-    let changes = list_changes(program, values, &evaluation)?;
+    let changes = list_changes(program, values, &evaluation, &roundings)?;
 
     let mut gradient = vec![0.0; get_input_names(program).len()];
     let mut state = shots::play_gates(&evaluation)?;

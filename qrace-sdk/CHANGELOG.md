@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `complex` values, `real`, `imag` and an `int[64]` are evaluated. They were refused.
 - `alqontrol`: an `input duration` is given its value, in seconds. It was refused.
 - `alqontrol`: an `end` in a subroutine ends the program. It was refused.
 - `alqontrol`: a `switch` on what is measured has as many cases as its bits have values. More than 20 were refused.
@@ -205,6 +206,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol`: an `angle` is kept from 0 up to a turn, and one with a size at a step of it, as OpenQASM says. It was a
+  float of any size, so that `a < pi` was true of an angle below 0.
+- `alqontrol`: a gradient where an `input angle` is 0 is refused if a gate jumps there, as `crx` does from a whole turn
+  to 0. It was given, as an angle went on below 0.
 - `alqontrol`: a program that includes `stdgates.inc` may not declare the name of one of its gates, as `int x;` does.
   Such a program was accepted here and refused by other tools.
 - `format_qasm` in every language, and `alq fmt`, keep the comments of a program, and a blank line where it has any. They

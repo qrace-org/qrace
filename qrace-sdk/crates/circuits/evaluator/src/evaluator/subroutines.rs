@@ -26,7 +26,7 @@ use crate::evaluator::declarations::get_library_gate_message;
 use crate::evaluator::quantum::get_operand;
 use crate::evaluator::{Evaluator, Flow, MAX_DEPTH, Subroutine, refuse};
 use crate::scopes::{Binding, Bindings, Members};
-use crate::values::{self, Value};
+use crate::values::Value;
 
 impl Evaluator<'_> {
     /// `def name(arguments) -> return_type { body }`
@@ -212,8 +212,7 @@ impl Evaluator<'_> {
             return refuse(argument.span, "an argument of this type");
         };
         let value = self.get_value(given)?;
-        let value =
-            values::fit(value, value_type).map_err(|fault| get_invalid(given.span, fault))?;
+        let value = self.fit(given.span, value, value_type)?;
         let binding = Binding::Variable {
             value_type,
             value: Some(value),
@@ -296,8 +295,7 @@ impl Evaluator<'_> {
         let Some(value_type) = self.get_value_type(return_type)? else {
             return refuse(return_type.span, "a subroutine that returns this type");
         };
-        let fitted =
-            values::fit(returned, value_type).map_err(|fault| get_invalid(name.span, fault))?;
+        let fitted = self.fit(name.span, returned, value_type)?;
         Ok(Some(fitted))
     }
 }

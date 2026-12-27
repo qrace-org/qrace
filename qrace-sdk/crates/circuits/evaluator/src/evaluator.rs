@@ -37,6 +37,7 @@ use rfqontrol_qasm::get_highest_hardware_qubit;
 use crate::device::Device;
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluation::{Evaluation, Instruction, Register, Registers};
+use crate::roundings::{RoundingMode, Roundings};
 use crate::scopes::Scopes;
 use crate::standard_gates::STANDARD_GATES;
 use crate::values::Value;
@@ -56,6 +57,32 @@ const STANDARD_LIBRARY: &str = "stdgates.inc";
 /// `Unsupported`: such a program is run with a [`Runner`].
 pub fn evaluate(program: &Program) -> Result<Evaluation> {
     evaluate_with_limits(program, Limits::default())
+}
+
+/// Does as [`evaluate`], and gives how the program rounded its angles too, for [`evaluate_moved`].
+pub fn evaluate_and_note_roundings(program: &Program) -> Result<(Evaluation, Roundings)> {
+    let mut evaluator = Evaluator::new(None);
+    evaluator.is_branching = true;
+    evaluator.rounding_mode = RoundingMode::Note(Roundings::default());
+    evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
+    evaluator.run_program(&program.statements)?;
+    let roundings = match std::mem::replace(&mut evaluator.rounding_mode, RoundingMode::Round) {
+        RoundingMode::Note(roundings) => roundings,
+        _ => Roundings::default(),
+    };
+    Ok((evaluator.into_evaluation(), roundings))
+}
+
+/// Does as [`evaluate`] for a program whose inputs moved a little since `earlier` was noted. An
+/// `angle[20]` moves with them from the step it was at, and does not wait for the next step.
+pub fn evaluate_moved(program: &Program, earlier: &Roundings) -> Result<Evaluation> {
+    let mut evaluator = Evaluator::new(None);
+    evaluator.is_branching = true;
+    evaluator.rounding_mode = RoundingMode::MoveFrom { earlier, next: 0 };
+    evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
+    evaluator.run_program(&program.statements)?;
+    evaluator.rounding_mode.check_went_the_same_way()?;
+    Ok(evaluator.into_evaluation())
 }
 
 /// Does as [`evaluate`] for a program of at most `max_instructions`, with as many places at most
@@ -178,6 +205,8 @@ struct Evaluator<'device> {
     is_run_needed: bool,
     /// Whether an `if` on what is measured is written down with both its sides.
     is_branching: bool,
+    /// What is done with an angle that is rounded to the steps its size gives it.
+    rounding_mode: RoundingMode<'device>,
     /// The bit that was read last with only a run to give it a value.
     unknown_clbit: Option<usize>,
     /// How many forks are open, one inside a side of the other.
@@ -278,6 +307,7 @@ impl<'device> Evaluator<'device> {
             first_clbit_value: Some(false),
             is_run_needed: false,
             is_branching: false,
+            rounding_mode: RoundingMode::Round,
             unknown_clbit: None,
             fork_depth: 0,
             forks: 0,

@@ -23,7 +23,7 @@ use crate::evaluator::branches::{Answer, MeasuredAnswer, Question};
 use crate::evaluator::ranges::Range;
 use crate::evaluator::{Evaluator, Flow, refuse};
 use crate::scopes::Binding;
-use crate::values::{self, Value, ValueType};
+use crate::values::{Value, ValueType};
 
 /// The values a `for` loop runs over: a range, or the members of a set.
 enum LoopValues {
@@ -238,8 +238,7 @@ impl Evaluator<'_> {
         value: Value,
         block: &[Statement],
     ) -> Result<Flow> {
-        let fitted =
-            values::fit(value, value_type).map_err(|fault| get_invalid(name.span, fault))?;
+        let fitted = self.fit(name.span, value, value_type)?;
         let variable = Binding::Variable {
             value_type,
             value: Some(fitted),

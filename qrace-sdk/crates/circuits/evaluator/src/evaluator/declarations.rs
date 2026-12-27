@@ -157,8 +157,7 @@ impl Evaluator<'_> {
         let given = self.get_value(value)?;
         let (value_type, old) = self.get_variable(name)?;
         let new = combine(name, old, op, given, value_type)?;
-        let fitted =
-            values::fit(new, value_type).map_err(|fault| get_invalid(value.span, fault))?;
+        let fitted = self.fit(value.span, new, value_type)?;
         self.set_variable(name, fitted);
         Ok(())
     }
@@ -300,7 +299,7 @@ impl Evaluator<'_> {
         match initial {
             ast::Value::Expression(expression) => {
                 let value = self.get_value(expression)?;
-                values::fit(value, value_type).map_err(|fault| get_invalid(expression.span, fault))
+                self.fit(expression.span, value, value_type)
             }
             ast::Value::Measurement(measurement) => {
                 let span = get_measurement_span(measurement);

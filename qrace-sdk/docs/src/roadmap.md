@@ -11,10 +11,10 @@ prototypes grow into is in [the design](./design.md).
 - An alias (`let`) of the bits a block declares.
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
   and the steps of a device are, which a circuit does not say.
-- `complex` values, the functions `real` and `imag`, and a measurement given to an integer.
+- A measurement given to an integer.
 - A parameter added to a circuit that is built: `rx(theta, 0)`.
-- An `angle` kept within a turn, integers of 64 bits and more that wrap, and the size of an integer carried
-  through an expression, which is now worked out in 64 bits and wraps when it is stored.
+- A `uint` of 64 bits and integers of more, and the size of an integer carried through an expression, which is now
+  worked out in 64 bits and wraps when it is stored.
 - An `input` as the size of a register, and one that is an array or a `complex`.
 - Hardware qubits found in the syntax tree: a program is now written out as text for the parser to find them
   in, each time it is evaluated.

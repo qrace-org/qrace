@@ -18,13 +18,13 @@ use rfqontrol_qasm::ast::{
     AssignmentOperator, Expression, Identifier, IndexElement, Operand, Span,
 };
 
-use crate::errors::get_invalid;
+use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluator::declarations::combine;
 use crate::evaluator::quantum::{get_bits_number, split_operand};
 use crate::evaluator::ranges::get_place;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
-use crate::values::{self, Value, ValueType, pick_bits};
+use crate::values::{self, MAX_UNSIGNED_BITS, Value, ValueType, pick_bits};
 
 /// Some bits of a variable, each by its place in it: 0 is the lowest.
 pub(super) struct VariableBits {
@@ -134,6 +134,10 @@ impl Evaluator<'_> {
             [index] => self.get_positions(name, index, size)?.0,
             _ => return refuse(name.span, "an index after an index"),
         };
+        if positions.len() > MAX_UNSIGNED_BITS as usize {
+            let message = format!("more than {MAX_UNSIGNED_BITS} bits are not used as one number");
+            return Err(get_unsupported(name.span, message));
+        }
         let mut places = Vec::with_capacity(positions.len());
         for position in positions {
             places.push(get_place(name, position, size)?);
