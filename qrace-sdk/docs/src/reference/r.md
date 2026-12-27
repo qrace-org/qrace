@@ -118,6 +118,7 @@ state$expectation_value(observable)
 | `state$amplitude(index)` | One amplitude, by the value of the qubits, from 0 |
 | `state$probabilities_dict()` | A vector with the values that can be measured as names, for 20 qubits at most |
 | `get_expectation_value(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `estimate_expectation_value(circuit, observable, shots = …, noise = …)` | What it is expected to measure [on noisy qubits](observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots |
 | `state$expectation_value(observable)`, `get_expectation_value_of_counts(counts, observable)` | What an observable is expected to measure |
 
 ### Gradients

@@ -16,6 +16,7 @@ import {
   AlqontrolError,
   QuantumCircuit,
   SparsePauliOp,
+  estimateExpectationValue,
   getExpectationValue,
   getExpectationValueOfCounts,
   getStatevector,
@@ -61,6 +62,19 @@ test('noise is in what is counted', async () => {
   const always = await simulate(circuit, { shots: 100, noise: { readout0As1: 1 } });
 
   assert.deepEqual(always.getCounts(), new Map([['1', 100]]));
+});
+
+test('an observable is estimated on noisy qubits', async () => {
+  const circuit = new QuantumCircuit(1);
+  circuit.h(0);
+  const observable = SparsePauliOp.fromList([['X', 1]]);
+
+  const value = await estimateExpectationValue(circuit, observable, {
+    shots: 10,
+    noise: { phaseFlip: 1 },
+  });
+
+  assert.ok(Math.abs(value + 1) < 1e-12);
 });
 
 test('what a simulation refuses is thrown by its promise', async () => {

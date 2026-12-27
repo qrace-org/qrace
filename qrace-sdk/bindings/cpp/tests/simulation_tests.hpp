@@ -163,6 +163,17 @@ inline std::vector<Test> simulation_tests() {
             require_near(1, get_expectation_value(circuit, observable));
             require_throws<Error>([&] { get_statevector(circuit); });
         }},
+        {"an observable is estimated on noisy qubits", [] {
+            QuantumCircuit circuit(1);
+            circuit.h(0);
+            NoiseModel noise;
+            noise.phase_flip = 1;
+            SimulationOptions options;
+            options.shots = 10;
+            options.noise = noise;
+
+            require_near(-1, estimate_expectation_value(circuit, SparsePauliOp::from_list({{"X", 1}}), options));
+        }},
         {"a gradient has a number a parameter, in the order of the circuit", [] {
             const auto circuit = QuantumCircuit::from_qasm(two_angles);
             const auto energy = SparsePauliOp::from_list({{"ZZ", 2}});

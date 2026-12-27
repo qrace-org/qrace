@@ -198,6 +198,7 @@ reads both libraries.
 | `alq_sparse_pauli_op_free(observable)` | Frees an observable. |
 | `alq_statevector_expectation_value(statevector, observable, &value)` | What a state is expected to measure of an observable. |
 | `alq_get_expectation_value(circuit, observable, &value)` | What a circuit is expected to measure of an observable, with no state asked for: also for a [Clifford circuit](./observables.md#from-a-circuit) on up to 10,000 qubits. |
+| `alq_estimate_expectation_value(circuit, observable, options, &value)` | What it is expected to measure [on noisy qubits](./observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots of the options, or of 1024 if they are null. |
 | `alq_get_expectation_value_of_counts(counts, observable, &value)` | The mean of an observable of `I` and `Z` over the shots that were counted. |
 | `alq_get_gradient(circuit, names, name_count, values, value_count, observable, &gradient)` | How fast the expected value of an observable grows with each parameter, as an `AlqGradient`: its [gradient](./observables.md#gradients), where the parameter `names[i]` is `values[i]`. |
 | `alq_gradient_get_values(gradient, &values, &value_count)` | The numbers of the gradient, in the order of the circuit's parameters. |

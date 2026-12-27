@@ -61,6 +61,26 @@ public static class Simulator
     }
 
     /// <summary>
+    /// Works out what an observable is expected to measure on noisy qubits: the mean of what the state of each
+    /// shot of the options is expected to, which is as close as the shots are many.
+    /// </summary>
+    /// <remarks>
+    /// The circuit may measure and reset as it goes, and what it leaves is then the state after that.
+    /// </remarks>
+    public static double EstimateExpectationValue(
+        QuantumCircuit circuit,
+        SparsePauliOp observable,
+        SimulationOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(circuit);
+        ArgumentNullException.ThrowIfNull(observable);
+        using var handleOfOptions = WriteOptions(options ?? new SimulationOptions());
+        using var copy = circuit.Copy();
+        using var copyOfObservable = AlqApi.SparsePauliOpCopy(observable.Handle);
+        return AlqApi.EstimateExpectationValue(copy.Handle, copyOfObservable, handleOfOptions);
+    }
+
+    /// <summary>
     /// Works out how fast the value of an observable that a circuit is expected to measure grows with each of
     /// its parameters, where they have these values: a number a parameter, in the order of
     /// <see cref="QuantumCircuit.Parameters"/>.

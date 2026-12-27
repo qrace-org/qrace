@@ -22,6 +22,7 @@ import {
 import { QuantumCircuit } from './circuit.js';
 import { writeCounts } from './counts.js';
 import { native } from './native.js';
+import { type SimulationOptions, writeOptions } from './simulation.js';
 
 /** A sum of Pauli strings, each times a number: what is asked of a state or of counts. */
 export class SparsePauliOp {
@@ -95,6 +96,24 @@ export async function getExpectationValue(
   const terms = checkInstance(observable, SparsePauliOp, 'observable').handle;
   using copyOfTerms = native.sparsePauliOpCopy(terms);
   return await native.getExpectationValue(copy.handle, copyOfTerms);
+}
+
+/**
+ * What an observable is expected to measure on noisy qubits: the mean of what the state of each
+ * shot is expected to, which is as close as the shots are many.
+ *
+ * The circuit may measure and reset as it goes, and what it leaves is then the state after that.
+ */
+export async function estimateExpectationValue(
+  circuit: QuantumCircuit,
+  observable: SparsePauliOp,
+  options: SimulationOptions = {},
+): Promise<number> {
+  using copy = checkInstance(circuit, QuantumCircuit, 'circuit').copy();
+  const terms = checkInstance(observable, SparsePauliOp, 'observable').handle;
+  using copyOfTerms = native.sparsePauliOpCopy(terms);
+  using handle = writeOptions(options);
+  return await native.estimateExpectationValue(copy.handle, copyOfTerms, handle);
 }
 
 /**

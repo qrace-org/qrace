@@ -67,6 +67,9 @@ internal static unsafe class Native
     internal static extern int alq_efficient_su2(nuint @num_qubits, int @entanglement, nuint @reps, nint* @circuit);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_estimate_expectation_value(nint @circuit, nint @observable, nint @options, double* @value);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void alq_fitted_circuit_free(nint @fitted);
 
     [DllImport(Library, ExactSpelling = true)]

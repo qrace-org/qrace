@@ -637,6 +637,40 @@
       ]
     },
     {
+      "name": "alq_estimate_expectation_value",
+      "docs": "Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the\nnoisy qubits of the options: the mean of what each of their shots leaves, which is as close as\nthey are many.\n\n`options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and\nwhat it leaves is then the state after that. The observable is on every qubit of the circuit.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSimulationOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "alq_fitted_circuit_free",
       "docs": "Frees a fitted circuit. Passing null does nothing.",
       "is_long": false,

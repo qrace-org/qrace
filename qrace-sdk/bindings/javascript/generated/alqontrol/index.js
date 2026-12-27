@@ -233,6 +233,14 @@ function efficientSu2(numQubits, entanglement, reps) {
   }
 }
 
+async function estimateExpectationValue(circuit, observable, options) {
+  try {
+    return await addon.alqEstimateExpectationValue(unwrap(circuit, AlqQuantumCircuit, 'circuit'), unwrap(observable, AlqSparsePauliOp, 'observable'), unwrap(options, AlqSimulationOptions, 'options'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function fittedCircuitGetCircuit(fitted) {
   try {
     return new AlqQuantumCircuit(addon.alqFittedCircuitGetCircuit(unwrap(fitted, AlqFittedCircuit, 'fitted')));
@@ -1043,6 +1051,7 @@ module.exports = {
   drawOptionsSetFold,
   drawSvg,
   efficientSu2,
+  estimateExpectationValue,
   fittedCircuitGetCircuit,
   fittedCircuitGetFinalLayout,
   fittedCircuitGetInitialLayout,

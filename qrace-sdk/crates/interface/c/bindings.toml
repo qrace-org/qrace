@@ -17,7 +17,14 @@ that they have been altered from the originals.
 
 # The functions that may take long, as they work on the state of every qubit or look for the
 # shortest of many circuits: a wrapper for a language with an event loop runs them off it.
-long = ["alq_simulate", "alq_get_statevector", "alq_get_expectation_value", "alq_get_gradient", "alq_transpile"]
+long = [
+  "alq_estimate_expectation_value",
+  "alq_get_expectation_value",
+  "alq_get_gradient",
+  "alq_get_statevector",
+  "alq_simulate",
+  "alq_transpile",
+]
 
 # What several threads may read at the same time. A circuit is not here, as a method may change it.
 shared = [

@@ -124,6 +124,17 @@ struct SimulationTests {
         await #expect(throws: AlqontrolError.self) { try await getStatevector(circuit) }
     }
 
+    @Test("An observable is estimated on noisy qubits")
+    func estimatesOnNoisyQubits() async throws {
+        var circuit = try QuantumCircuit(1)
+        try circuit.h(0)
+        let options = SimulationOptions(shots: 10, noise: NoiseModel(phaseFlip: 1))
+
+        let value = try await estimateExpectationValue(circuit, try SparsePauliOp([("X", 1)]), options: options)
+
+        #expect(isNear(value, -1))
+    }
+
     @Test("A gradient has a number a parameter, in the order of the circuit")
     func givesGradient() async throws {
         // Its state is expected to measure cos(a) * cos(b) of ZZ.

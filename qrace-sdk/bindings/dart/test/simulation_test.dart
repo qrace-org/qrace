@@ -112,6 +112,20 @@ Future<void> main() async {
     await Future.wait(closed);
   });
 
+  await test('An observable is estimated on noisy qubits', () async {
+    final circuit = QuantumCircuit(1)..h(0);
+    final observable = SparsePauliOp.fromList([('X', 1)]);
+
+    final value = await estimateExpectationValue(
+      circuit,
+      observable,
+      shots: 10,
+      noise: const NoiseModel(phaseFlip: 1),
+    );
+
+    expectNear(value, -1);
+  });
+
   await test('A state gives its amplitudes and probabilities', () async {
     final state = await getStatevector(QuantumCircuit(2)..x(0));
 

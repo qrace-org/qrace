@@ -221,6 +221,16 @@ alq_efficient_su2 <- function(num_qubits, entanglement, reps) {
   alq_check(.Call(C_alq_efficient_su2, num_qubits, entanglement, reps))
 }
 
+# Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+# noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+# they are many.
+#
+# `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+# what it leaves is then the state after that. The observable is on every qubit of the circuit.
+alq_estimate_expectation_value <- function(circuit, observable, options) {
+  alq_check(.Call(C_alq_estimate_expectation_value, circuit, observable, options))
+}
+
 # Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
 #
 # On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it

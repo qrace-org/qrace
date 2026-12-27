@@ -22,6 +22,7 @@ use crate::circuit::AlqQuantumCircuit;
 use crate::counts::AlqCounts;
 use crate::error::{AlqStatus, get_invalid, run};
 use crate::handles::{free, get, put, set};
+use crate::simulate::{AlqSimulationOptions, get_options};
 use crate::statevector::AlqStatevector;
 use crate::text::{get_c_string, get_texts};
 
@@ -221,6 +222,38 @@ pub unsafe extern "C" fn alq_get_expectation_value(
         // SAFETY: as the caller guarantees.
         let handle = unsafe { get(observable, "observable") }?;
         let mean = alqontrol::get_expectation_value(&circuit.circuit, &handle.operator)?;
+        // SAFETY: as the caller guarantees.
+        unsafe { set(value, "value", mean) }
+    })
+}
+
+/// Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+/// noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+/// they are many.
+///
+/// `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+/// what it leaves is then the state after that. The observable is on every qubit of the circuit.
+///
+/// # Safety
+///
+/// `circuit` must be a handle of a circuit, `observable` a handle of an observable, `options` null
+/// or a handle of simulation options, and `value` must point to memory a double can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_estimate_expectation_value(
+    circuit: *const AlqQuantumCircuit,
+    observable: *const AlqSparsePauliOp,
+    options: *const AlqSimulationOptions,
+    value: *mut f64,
+) -> AlqStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        let circuit = unsafe { get(circuit, "circuit") }?;
+        // SAFETY: as the caller guarantees.
+        let handle = unsafe { get(observable, "observable") }?;
+        // SAFETY: as the caller guarantees.
+        let options = unsafe { get_options(options) };
+        let mean =
+            alqontrol::estimate_expectation_value(&circuit.circuit, &handle.operator, &options)?;
         // SAFETY: as the caller guarantees.
         unsafe { set(value, "value", mean) }
     })

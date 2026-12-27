@@ -120,6 +120,26 @@ func GetExpectationValue(ctx context.Context, circuit *QuantumCircuit, observabl
 	})
 }
 
+// EstimateExpectationValue gives what an observable is expected to measure of the state a circuit leaves on the noisy
+// qubits of the options: the mean over their shots. The circuit may measure and reset as it goes. Options that are nil
+// are none. It returns early as Simulate does.
+func EstimateExpectationValue(
+	ctx context.Context,
+	circuit *QuantumCircuit,
+	observable *SparsePauliOp,
+	options *SimulationOptions,
+) (float64, error) {
+	handle, err := newSimulationOptions(options)
+	if err != nil {
+		return 0, err
+	}
+	defer handle.Close()
+	operator := observable.handle
+	return runLong(ctx, circuit, func(circuit *layer.QuantumCircuit) (float64, error) {
+		return layer.EstimateExpectationValue(circuit, operator, handle)
+	})
+}
+
 // GetGradient gives how fast the expected value of an observable grows with each parameter of a circuit: a number a
 // parameter, in the order of its Parameters. Every parameter is given a value. It returns early as Simulate does.
 func GetGradient(

@@ -161,6 +161,7 @@ Console.WriteLine(state.ExpectationValue(observable));
 | `state.Amplitudes()`, `state.Amplitude(index)` | An array of `System.Numerics.Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.ProbabilitiesDict()` | A dictionary of the values that can be measured, for 20 qubits at most |
 | `Simulator.GetExpectationValue(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `Simulator.EstimateExpectationValue(circuit, observable, options)` | What it is expected to measure [on noisy qubits](observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots |
 | `state.ExpectationValue(observable)`, `Counts.GetExpectationValue(counts, observable)` | What an observable is expected to measure |
 
 ### Gradients

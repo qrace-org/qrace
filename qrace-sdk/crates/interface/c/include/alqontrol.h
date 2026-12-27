@@ -839,6 +839,20 @@ AlqStatus alq_get_expectation_value(const struct AlqQuantumCircuit *circuit,
                                     const struct AlqSparsePauliOp *observable,
                                     double *value);
 
+// Writes to *value what an observable is expected to measure of the state a circuit leaves on the
+// noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+// they are many.
+//
+// options is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+// what it leaves is then the state after that. The observable is on every qubit of the circuit.
+//
+// circuit must be a handle of a circuit, observable a handle of an observable, options null
+// or a handle of simulation options, and value must point to memory a double can be written to.
+AlqStatus alq_estimate_expectation_value(const struct AlqQuantumCircuit *circuit,
+                                         const struct AlqSparsePauliOp *observable,
+                                         const struct AlqSimulationOptions *options,
+                                         double *value);
+
 // Writes to *value the mean of an observable over the shots that were counted.
 //
 // The observable is of I and Z only, since a count says what each qubit was and nothing of

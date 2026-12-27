@@ -252,7 +252,7 @@ unsafe fn change(
 /// # Safety
 ///
 /// `options` must be null or a handle of simulation options.
-unsafe fn get_options(options: *const AlqSimulationOptions) -> SimulationOptions {
+pub(crate) unsafe fn get_options(options: *const AlqSimulationOptions) -> SimulationOptions {
     // SAFETY: as the caller guarantees.
     match unsafe { options.as_ref() } {
         Some(options) => options.0.clone(),

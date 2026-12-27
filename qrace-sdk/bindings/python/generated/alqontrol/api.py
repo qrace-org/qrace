@@ -234,6 +234,20 @@ def efficient_su2(num_qubits: int, entanglement: Entanglement, reps: int) -> Qua
     return QuantumCircuit(circuit_native.value)
 
 
+def estimate_expectation_value(circuit: QuantumCircuit | None, observable: SparsePauliOp | None, options: SimulationOptions | None) -> float:
+    """Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+    noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+    they are many.
+
+    `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+    what it leaves is then the state after that. The observable is on every qubit of the circuit.
+    """
+    with runtime.use_handles((circuit, QuantumCircuit), (observable, SparsePauliOp), (options, SimulationOptions)) as (circuit_native, observable_native, options_native,):
+        value_native = ctypes.c_double()
+        check(native.alq_estimate_expectation_value(circuit_native, observable_native, options_native, ctypes.byref(value_native)))
+        return value_native.value
+
+
 def fitted_circuit_get_circuit(fitted: FittedCircuit | None) -> QuantumCircuit:
     """Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
 

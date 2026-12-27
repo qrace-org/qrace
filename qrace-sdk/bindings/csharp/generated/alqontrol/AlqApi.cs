@@ -216,6 +216,23 @@ public static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+    /// noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+    /// they are many.
+    ///
+    /// `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+    /// what it leaves is then the state after that. The observable is on every qubit of the circuit.
+    /// </summary>
+    public static double EstimateExpectationValue(AlqQuantumCircuit? circuit, AlqSparsePauliOp? observable, AlqSimulationOptions? options)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(circuit, observable, options);
+        double valueNative = default;
+        Check(Native.alq_estimate_expectation_value(uses.GetPointer(circuit), uses.GetPointer(observable), uses.GetPointer(options), &valueNative));
+        return valueNative;
+    }
+
+    /// <summary>
     /// Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
     ///
     /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it

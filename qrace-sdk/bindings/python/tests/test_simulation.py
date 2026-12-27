@@ -94,6 +94,15 @@ def test_a_circuit_may_be_changed_while_a_long_call_works_on_it():
     assert_may_be_changed(long_circuit, lambda: alqontrol.transpile(long_circuit, line, optimization_level=3))
 
 
+def test_an_observable_is_estimated_on_noisy_qubits():
+    circuit = QuantumCircuit(1).h(0)
+    observable = SparsePauliOp.from_list([("X", 1)])
+
+    value = alqontrol.estimate_expectation_value(circuit, observable, shots=10, noise=NoiseModel(phase_flip=1))
+
+    assert value == pytest.approx(-1)
+
+
 def test_a_state_gives_its_amplitudes_and_probabilities():
     state = alqontrol.get_statevector(QuantumCircuit(2).x(0))
 

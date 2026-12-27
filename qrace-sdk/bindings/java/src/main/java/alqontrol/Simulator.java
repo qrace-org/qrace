@@ -70,6 +70,25 @@ public final class Simulator {
     }
 
     /**
+     * Works out what an observable is expected to measure on noisy qubits: the mean of what the state of each
+     * shot of the options is expected to, which is as close as the shots are many.
+     *
+     * <p>The circuit may measure and reset as it goes, and what it leaves is then the state after that.
+     */
+    public static double estimateExpectationValue(
+        QuantumCircuit circuit, SparsePauliOp observable, SimulationOptions options) {
+        Objects.requireNonNull(circuit, "circuit");
+        Objects.requireNonNull(observable, "observable");
+        Objects.requireNonNull(options, "options");
+        try (QuantumCircuit copy = circuit.copy();
+            AlqSparsePauliOp copyOfObservable = AlqApi.sparsePauliOpCopy(observable.getHandle());
+            AlqSimulationOptions handleOfOptions = AlqApi.simulationOptionsNew()) {
+            writeOptions(options, handleOfOptions);
+            return AlqApi.estimateExpectationValue(copy.getHandle(), copyOfObservable, handleOfOptions);
+        }
+    }
+
+    /**
      * Works out how fast the value of an observable that a circuit is expected to measure grows with each of
      * its parameters, where they have these values: a number a parameter, in the order of
      * {@link QuantumCircuit#parameters}.

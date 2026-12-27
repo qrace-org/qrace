@@ -208,6 +208,18 @@ class SimulationTests {
     }
 
     @Test
+    void an_observable_is_estimated_on_noisy_qubits() {
+        SimulationOptions options =
+            new SimulationOptions().withShots(10).withNoise(new NoiseModel().withPhaseFlip(1));
+        try (QuantumCircuit circuit = new QuantumCircuit(1);
+            SparsePauliOp observable = SparsePauliOp.fromList(List.of(new PauliTerm("X", 1)))) {
+            circuit.h(0);
+
+            assertEquals(-1, Simulator.estimateExpectationValue(circuit, observable, options), 1e-12);
+        }
+    }
+
+    @Test
     void another_thread_can_use_what_an_expectation_value_is_worked_out_of() throws InterruptedException {
         List<PauliTerm> terms = List.of(new PauliTerm("Z".repeat(20), 1));
         try (QuantumCircuit circuit = Circuits.newLayers(20, 20);

@@ -45,15 +45,7 @@ simulate.alqontrol_quantum_circuit <- function(
   if (!missing(nsim) && !missing(shots)) {
     stop("`nsim` and `shots` are names of the same number: give one of them", call. = FALSE)
   }
-  options <- alq_simulation_options_new()
-  alq_simulation_options_set_shots(options, shots)
-  alq_simulation_options_set_seed(options, if (is.null(seed)) draw_seed() else seed)
-  if (!is.null(max_qubits)) {
-    alq_simulation_options_set_max_qubits(options, max_qubits)
-  }
-  if (!is.null(noise)) {
-    alq_simulation_options_set_noise(options, get_handle(noise, "noise_model", "noise"))
-  }
+  options <- write_simulation_options(shots, seed, max_qubits, noise)
   result <- alq_simulate(object[["handle"]], options)
   read <- list(
     counts = read_counts(alq_simulation_result_get_counts(result)),
@@ -74,6 +66,23 @@ get_expectation_value <- function(circuit, observable) {
   alq_get_expectation_value(circuit, get_handle(observable, "sparse_pauli_op", "observable"))
 }
 
+estimate_expectation_value <- function(
+  circuit,
+  observable,
+  shots = 1024,
+  seed = NULL,
+  max_qubits = NULL,
+  noise = NULL
+) {
+  circuit <- get_handle(circuit, "quantum_circuit", "circuit")
+  observable <- get_handle(observable, "sparse_pauli_op", "observable")
+  alq_estimate_expectation_value(
+    circuit,
+    observable,
+    write_simulation_options(shots, seed, max_qubits, noise)
+  )
+}
+
 get_gradient <- function(circuit, values, observable) {
   handle <- get_handle(circuit, "quantum_circuit", "circuit")
   observable <- get_handle(observable, "sparse_pauli_op", "observable")
@@ -81,6 +90,20 @@ get_gradient <- function(circuit, values, observable) {
   gradient <- alq_gradient_get_values(alq_get_gradient(handle, values$names, values$values, observable))
   names(gradient) <- circuit$parameters
   gradient
+}
+
+# Copies what is asked of a simulation into the library.
+write_simulation_options <- function(shots, seed, max_qubits, noise) {
+  options <- alq_simulation_options_new()
+  alq_simulation_options_set_shots(options, shots)
+  alq_simulation_options_set_seed(options, if (is.null(seed)) draw_seed() else seed)
+  if (!is.null(max_qubits)) {
+    alq_simulation_options_set_max_qubits(options, max_qubits)
+  }
+  if (!is.null(noise)) {
+    alq_simulation_options_set_noise(options, get_handle(noise, "noise_model", "noise"))
+  }
+  options
 }
 
 # Tells a noise model how a qubit loses its state as time passes.

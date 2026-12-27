@@ -219,6 +219,23 @@ module AlqontrolLayer
     end
   end
 
+  # Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+  # noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+  # they are many.
+  #
+  # `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+  # what it leaves is then the state after that. The observable is on every qubit of the circuit.
+  def self.estimate_expectation_value(circuit, observable, options)
+    call([check_handle(circuit, QuantumCircuit), check_handle(observable, SparsePauliOp), check_handle(options, SimulationOptions)]) do |arena|
+      circuit_native = (circuit&.address || 0)
+      observable_native = (observable&.address || 0)
+      options_native = (options&.address || 0)
+      value_native = arena.allocate(8)
+      check(Native::ESTIMATE_EXPECTATION_VALUE.call(circuit_native, observable_native, options_native, value_native))
+      read_numbers(value_native, 1, 8, 'd').first
+    end
+  end
+
   # Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
   #
   # On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it

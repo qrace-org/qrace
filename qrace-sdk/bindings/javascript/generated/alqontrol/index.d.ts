@@ -385,6 +385,16 @@ export declare function drawSvg(circuit: AlqQuantumCircuit | null, options: AlqS
 export declare function efficientSu2(numQubits: number, entanglement: AlqEntanglement, reps: number): AlqQuantumCircuit;
 
 /**
+ * Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+ * noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+ * they are many.
+ *
+ * `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+ * what it leaves is then the state after that. The observable is on every qubit of the circuit.
+ */
+export declare function estimateExpectationValue(circuit: AlqQuantumCircuit | null, observable: AlqSparsePauliOp | null, options: AlqSimulationOptions | null): Promise<number>;
+
+/**
  * Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
  *
  * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it

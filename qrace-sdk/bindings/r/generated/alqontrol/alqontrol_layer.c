@@ -851,6 +851,20 @@ static SEXP C_alq_efficient_su2(SEXP num_qubits_value, SEXP entanglement_value, 
     return result;
 }
 
+static SEXP C_alq_estimate_expectation_value(SEXP circuit_value, SEXP observable_value, SEXP options_value) {
+    AlqQuantumCircuit *circuit_native = read_handle(circuit_value, "circuit", "AlqQuantumCircuit");
+    AlqSparsePauliOp *observable_native = read_handle(observable_value, "observable", "AlqSparsePauliOp");
+    AlqSimulationOptions *options_native = read_handle(options_value, "options", "AlqSimulationOptions");
+    double value_native = 0;
+    AlqStatus status = alq_estimate_expectation_value(circuit_native, observable_native, options_native, &value_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(value_native));
+    UNPROTECT(1);
+    return result;
+}
+
 static SEXP C_alq_fitted_circuit_get_circuit(SEXP fitted_value) {
     AlqFittedCircuit *fitted_native = read_handle(fitted_value, "fitted", "AlqFittedCircuit");
     AlqQuantumCircuit *circuit_native = NULL;
@@ -2187,6 +2201,7 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_draw_options_set_fold", (DL_FUNC)&C_alq_draw_options_set_fold, 2},
     {"C_alq_draw_svg", (DL_FUNC)&C_alq_draw_svg, 2},
     {"C_alq_efficient_su2", (DL_FUNC)&C_alq_efficient_su2, 3},
+    {"C_alq_estimate_expectation_value", (DL_FUNC)&C_alq_estimate_expectation_value, 3},
     {"C_alq_fitted_circuit_get_circuit", (DL_FUNC)&C_alq_fitted_circuit_get_circuit, 1},
     {"C_alq_fitted_circuit_get_final_layout", (DL_FUNC)&C_alq_fitted_circuit_get_final_layout, 1},
     {"C_alq_fitted_circuit_get_initial_layout", (DL_FUNC)&C_alq_fitted_circuit_get_initial_layout, 1},

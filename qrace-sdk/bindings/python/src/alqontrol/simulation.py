@@ -97,15 +97,7 @@ def simulate(
             whose state takes 4 GiB.
         noise: what goes wrong with the qubits. Without it, gates and measurements are exact.
     """
-    options = api.simulation_options_new()
-    if shots is not None:
-        api.simulation_options_set_shots(options, shots)
-    if seed is not None:
-        api.simulation_options_set_seed(options, seed)
-    if max_qubits is not None:
-        api.simulation_options_set_max_qubits(options, max_qubits)
-    if noise is not None:
-        api.simulation_options_set_noise(options, _write_noise(noise))
+    options = _write_options(shots, seed, max_qubits, noise)
     with circuit.copy() as copy:
         result = api.simulate(copy._handle, options)
     return SimulationResult(
@@ -131,6 +123,33 @@ def get_expectation_value(circuit: QuantumCircuit, observable: SparsePauliOp) ->
         return api.get_expectation_value(copy._handle, observable._handle)
 
 
+def estimate_expectation_value(
+    circuit: QuantumCircuit,
+    observable: SparsePauliOp,
+    *,
+    shots: int | None = None,
+    seed: int | None = None,
+    max_qubits: int | None = None,
+    noise: NoiseModel | None = None,
+) -> float:
+    """Works out what an observable measures on noisy qubits: the mean of what the state of each shot is expected to.
+
+    It is as close as the shots are many. The circuit may measure and reset as it goes, and what it leaves is then the
+    state after that.
+
+    Args:
+        circuit: what is run.
+        observable: what is measured, on every qubit of the circuit.
+        shots: how many times the circuit is run: 1024 if left out.
+        seed: what the random numbers start from. The same one gives the same value.
+        max_qubits: the most qubits a circuit may have, unless its gates are Clifford gates alone: 28 if left out.
+        noise: what goes wrong with the qubits. Without it, gates and measurements are exact.
+    """
+    options = _write_options(shots, seed, max_qubits, noise)
+    with circuit.copy() as copy:
+        return api.estimate_expectation_value(copy._handle, observable._handle, options)
+
+
 def get_gradient(circuit: QuantumCircuit, values: Mapping[str, float], observable: SparsePauliOp) -> list[float]:
     """Works out how fast the value of an observable grows with each parameter of a circuit, where they have `values`.
 
@@ -141,6 +160,21 @@ def get_gradient(circuit: QuantumCircuit, values: Mapping[str, float], observabl
     with circuit.copy() as copy:
         gradient = api.get_gradient(copy._handle, names, numbers, observable._handle)
     return api.gradient_get_values(gradient).tolist()
+
+
+def _write_options(
+    shots: int | None, seed: int | None, max_qubits: int | None, noise: NoiseModel | None
+) -> api.SimulationOptions:
+    options = api.simulation_options_new()
+    if shots is not None:
+        api.simulation_options_set_shots(options, shots)
+    if seed is not None:
+        api.simulation_options_set_seed(options, seed)
+    if max_qubits is not None:
+        api.simulation_options_set_max_qubits(options, max_qubits)
+    if noise is not None:
+        api.simulation_options_set_noise(options, _write_noise(noise))
+    return options
 
 
 def _write_noise(noise: NoiseModel) -> api.NoiseModel:

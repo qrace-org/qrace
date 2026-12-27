@@ -113,6 +113,10 @@ alq_efficient_su2 = LIBRARY.alq_efficient_su2
 alq_efficient_su2.argtypes = [ctypes.c_size_t, ctypes.c_int32, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
 alq_efficient_su2.restype = ctypes.c_int32
 
+alq_estimate_expectation_value = LIBRARY.alq_estimate_expectation_value
+alq_estimate_expectation_value.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_double)]
+alq_estimate_expectation_value.restype = ctypes.c_int32
+
 alq_fitted_circuit_free = LIBRARY.alq_fitted_circuit_free
 alq_fitted_circuit_free.argtypes = [ctypes.c_void_p]
 alq_fitted_circuit_free.restype = None

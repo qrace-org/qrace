@@ -156,6 +156,18 @@ inline double get_expectation_value(const QuantumCircuit& circuit, const SparseP
     return generated::get_expectation_value(circuit.handle(), observable.handle());
 }
 
+/// Gives what an observable is expected to measure on the noisy qubits of the options: the mean of what the state of
+/// each shot is expected to, which is as close as the shots are many. The circuit may measure and reset as it goes,
+/// and what it leaves is then the state after that.
+inline double estimate_expectation_value(
+    const QuantumCircuit& circuit,
+    const SparsePauliOp& observable,
+    const SimulationOptions& options = {}
+) {
+    return generated::estimate_expectation_value(
+        circuit.handle(), observable.handle(), detail::write_options(options));
+}
+
 /// Gives how fast the expected value of an observable grows with each parameter of a circuit: a number a
 /// parameter, in the order of `circuit.parameters()`. Every parameter is given a value.
 inline std::vector<double> get_gradient(

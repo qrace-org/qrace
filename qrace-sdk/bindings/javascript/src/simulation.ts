@@ -86,7 +86,7 @@ export async function simulate(
 }
 
 /** Copies options into the library, for the caller to close. */
-function writeOptions(options: SimulationOptions): AlqSimulationOptions {
+export function writeOptions(options: SimulationOptions): AlqSimulationOptions {
   checkOptions(options, 'options', OPTION_NAMES);
   const handle = native.simulationOptionsNew();
   if (options.shots !== undefined) {

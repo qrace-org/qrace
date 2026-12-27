@@ -82,6 +82,15 @@ class SimulationTest < Minitest::Test
     assert_may_be_changed(long_circuit) { Alqontrol.transpile(long_circuit, line, optimization_level: 3) }
   end
 
+  def test_an_observable_is_estimated_on_noisy_qubits
+    circuit = Alqontrol::QuantumCircuit.new(1).h(0)
+    observable = Alqontrol::SparsePauliOp.from_list([['X', 1]])
+
+    value = Alqontrol.estimate_expectation_value(circuit, observable, shots: 10, noise: { phase_flip: 1 })
+
+    assert_in_delta(-1, value)
+  end
+
   def test_a_state_gives_its_amplitudes_and_probabilities
     state = Alqontrol.get_statevector(Alqontrol::QuantumCircuit.new(2).x(0))
 

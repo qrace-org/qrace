@@ -123,6 +123,11 @@ final efficientSu2 = library.lookupFunction<
   int Function(int, int, int, Pointer<Pointer<Void>>)
 >('alq_efficient_su2');
 
+final estimateExpectationValue = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Void>, Pointer<Double>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Void>, Pointer<Double>)
+>('alq_estimate_expectation_value');
+
 final fittedCircuitFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)

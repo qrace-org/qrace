@@ -163,6 +163,23 @@ public func getExpectationValue(_ circuit: QuantumCircuit, _ observable: SparseP
     }
 }
 
+/// Gives what an observable is expected to measure on the noisy qubits of the options: the mean of what the state of
+/// each shot is expected to, which is as close as the shots are many. The circuit may measure and reset as it goes, and
+/// what it leaves is then the state after that.
+public func estimateExpectationValue(
+    _ circuit: QuantumCircuit,
+    _ observable: SparsePauliOp,
+    options: SimulationOptions = SimulationOptions()
+) async throws -> Double {
+    try await Background.run {
+        try AlqontrolLayer.estimateExpectationValue(
+            circuit: circuit.handle,
+            observable: observable.handle,
+            options: try options.makeHandle()
+        )
+    }
+}
+
 /// Gives how fast the expected value of an observable grows with each parameter of a circuit: a number a parameter, in
 /// the order of its ``QuantumCircuit/parameters``. Every parameter is given a value.
 public func getGradient(

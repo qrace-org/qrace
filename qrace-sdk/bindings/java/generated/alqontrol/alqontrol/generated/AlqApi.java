@@ -238,6 +238,25 @@ public final class AlqApi {
     }
 
     /**
+     * Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+     * noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+     * they are many.
+     *
+     * `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+     * what it leaves is then the state after that. The observable is on every qubit of the circuit.
+     */
+    public static double estimateExpectationValue(AlqQuantumCircuit circuit, AlqSparsePauliOp observable, AlqSimulationOptions options) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit, observable, options)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment observableNative = uses.getPointer(observable);
+            MemorySegment optionsNative = uses.getPointer(options);
+            MemorySegment valueNative = arena.allocate(8L, 8L);
+            check(Native.alq_estimate_expectation_value(circuitNative, observableNative, optionsNative, valueNative));
+            return valueNative.get(JAVA_DOUBLE, 0);
+        }
+    }
+
+    /**
      * Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
      *
      * On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it

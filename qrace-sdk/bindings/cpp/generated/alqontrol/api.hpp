@@ -214,6 +214,25 @@ inline QuantumCircuit efficient_su2(std::size_t num_qubits, Entanglement entangl
     return QuantumCircuit(circuit_native);
 }
 
+/// Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+/// noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+/// they are many.
+///
+/// `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+/// what it leaves is then the state after that. The observable is on every qubit of the circuit.
+inline double estimate_expectation_value(
+    const QuantumCircuit& circuit,
+    const SparsePauliOp& observable,
+    const SimulationOptions& options
+) {
+    auto* circuit_native = circuit.get();
+    auto* observable_native = observable.get();
+    auto* options_native = options.get();
+    Native<double> value_native{};
+    check(::alq_estimate_expectation_value(circuit_native, observable_native, options_native, &value_native));
+    return from_native<double>(value_native);
+}
+
 /// Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
 ///
 /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it

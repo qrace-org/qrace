@@ -100,9 +100,10 @@ Future<void> main() async {
 Counts are a map, in the order of their keys. `drawHistogramSvg(counts, scale: 1, theme: Theme.light)` draws them as
 an SVG chart: those of a simulation, or any map of the same shape.
 
-`simulate`, `getStatevector`, `getExpectationValue`, `getGradient` and `transpile` may take long. Each gives a future and
-runs in an isolate of its own, so that other events go on meanwhile. It works on the circuit as it was when it was
-called, which may be changed or closed before it is done. A call cannot be stopped once it runs.
+`simulate`, `getStatevector`, `getExpectationValue`, `estimateExpectationValue`, `getGradient` and `transpile` may take
+long. Each gives a future and runs in an isolate of its own, so that other events go on meanwhile. It works on the
+circuit as it was when it was called, which may be changed or closed before it is done. A call cannot be stopped once it
+runs.
 
 ## States and observables
 
@@ -128,6 +129,7 @@ Future<void> main() async {
 | `state.amplitudes()`, `state.amplitude(index)` | A list of `Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilitiesDict()` | A map of the values that can be measured, for 20 qubits at most |
 | `getExpectationValue(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `estimateExpectationValue(circuit, observable, shots: …, noise: …)` | What it is expected to measure [on noisy qubits](observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots |
 | `state.expectationValue(observable)`, `getExpectationValueOfCounts(counts, observable)` | What an observable is expected to measure |
 
 ### Gradients

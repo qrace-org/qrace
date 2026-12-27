@@ -40,6 +40,7 @@ export type { FittedCircuit, TranspileOptions } from './transpile.js';
 export { getCountsOfShots, type MeasuredBits } from './measured.js';
 export {
   SparsePauliOp,
+  estimateExpectationValue,
   getExpectationValue,
   getExpectationValueOfCounts,
 } from './observables.js';

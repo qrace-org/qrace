@@ -315,6 +315,37 @@ int _efficientSu2(int numQubits, Entanglement entanglement, int reps) {
   }
 }
 
+/// Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+/// noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+/// they are many.
+///
+/// `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+/// what it leaves is then the state after that. The observable is on every qubit of the circuit.
+Future<double> estimateExpectationValue(
+  QuantumCircuit? circuit,
+  SparsePauliOp? observable,
+  SimulationOptions? options,
+) async {
+  final circuitAddress = getAddress(circuit);
+  final observableAddress = getAddress(observable);
+  final optionsAddress = getAddress(options);
+  return await runApart([circuit, observable, options], () => _estimateExpectationValue(circuitAddress, observableAddress, optionsAddress));
+}
+
+double _estimateExpectationValue(int circuitAddress, int observableAddress, int optionsAddress) {
+  final arena = Arena();
+  try {
+    final circuitNative = Pointer<Void>.fromAddress(circuitAddress);
+    final observableNative = Pointer<Void>.fromAddress(observableAddress);
+    final optionsNative = Pointer<Void>.fromAddress(optionsAddress);
+    final valueNative = arena<Double>();
+    check(native.estimateExpectationValue(circuitNative, observableNative, optionsNative, valueNative));
+    return valueNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
 ///
 /// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it

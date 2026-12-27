@@ -209,11 +209,11 @@ chart: those of a simulation, or any other.
 
 ### In a program that does other work
 
-`Simulate`, `GetStatevector`, `GetExpectationValue`, `GetGradient` and `Transpile` may take long, and take a
-`context.Context` first. Once it is done they return its error, and what was started goes on unseen until it is done, as
-the library cannot be stopped. As many run at once as `GOMAXPROCS` was when the program started, and the rest wait for
-their turn, so a program may ask for hundreds. A call that was left keeps its turn until it is done, so a program that
-tries again after a timeout may wait for the calls it left:
+`Simulate`, `GetStatevector`, `GetExpectationValue`, `EstimateExpectationValue`, `GetGradient` and `Transpile` may take
+long, and take a `context.Context` first. Once it is done they return its error, and what was started goes on unseen
+until it is done, as the library cannot be stopped. As many run at once as `GOMAXPROCS` was when the program started,
+and the rest wait for their turn, so a program may ask for hundreds. A call that was left keeps its turn until it is
+done, so a program that tries again after a timeout may wait for the calls it left:
 
 ```go
 package main
@@ -308,6 +308,7 @@ func main() {
 | `state.Amplitudes()`, `state.Amplitude(index)` | A `[]complex128`, which takes as much memory again as the state, and one of them |
 | `state.ProbabilitiesDict()` | A map of the values that can be measured, for 20 qubits at most |
 | `GetExpectationValue(ctx, circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `EstimateExpectationValue(ctx, circuit, observable, options)` | What it is expected to measure [on noisy qubits](observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots |
 | `state.ExpectationValue(observable)`, `GetExpectationValueOfCounts(counts, observable)` | What an observable is expected to measure |
 
 A state of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB. Go's garbage collector does not see them, so it may leave

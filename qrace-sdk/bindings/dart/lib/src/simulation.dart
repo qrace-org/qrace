@@ -93,17 +93,7 @@ Future<SimulationResult> simulate(
   int? maxQubits,
   NoiseModel? noise,
 }) async {
-  final options = layer.simulationOptionsNew();
-  layer.simulationOptionsSetShots(options, RangeError.checkNotNegative(shots, 'shots'));
-  if (seed != null) {
-    layer.simulationOptionsSetSeed(options, seed);
-  }
-  if (maxQubits != null) {
-    layer.simulationOptionsSetMaxQubits(options, maxQubits);
-  }
-  if (noise != null) {
-    layer.simulationOptionsSetNoise(options, _writeNoise(noise));
-  }
+  final options = _writeOptions(shots, seed, maxQubits, noise);
   return _readResult(await useCopy(circuit, (copy) => layer.simulate(copy, options)));
 }
 
@@ -119,6 +109,26 @@ Future<Statevector> getStatevector(QuantumCircuit circuit) async =>
 /// alone, as `h`, `s` and `cx` are.
 Future<double> getExpectationValue(QuantumCircuit circuit, SparsePauliOp observable) =>
     useCopy(circuit, (copy) => layer.getExpectationValue(copy, getObservableHandle(observable)));
+
+/// Works out what an observable is expected to measure on noisy qubits, off the event loop: the mean of what the
+/// state of each shot is expected to, which is as close as the [shots] are many.
+///
+/// The circuit may measure and reset as it goes, and what it leaves is then the state after that. The same [seed]
+/// gives the same value, and [maxQubits] is as [simulate] has it.
+Future<double> estimateExpectationValue(
+  QuantumCircuit circuit,
+  SparsePauliOp observable, {
+  int shots = 1024,
+  int? seed,
+  int? maxQubits,
+  NoiseModel? noise,
+}) async {
+  final options = _writeOptions(shots, seed, maxQubits, noise);
+  return useCopy(
+    circuit,
+    (copy) => layer.estimateExpectationValue(copy, getObservableHandle(observable), options),
+  );
+}
 
 /// Works out how fast the value of an observable that a circuit is expected to measure grows with each of its
 /// parameters, where they have these [values]: a number a parameter, in the order of `circuit.parameters`.
@@ -162,4 +172,19 @@ layer.NoiseModel _writeNoise(NoiseModel noise) {
     layer.noiseModelSetRelaxation(model, relaxation.t1, relaxation.t2, relaxation.gateSeconds);
   }
   return model;
+}
+
+layer.SimulationOptions _writeOptions(int shots, int? seed, int? maxQubits, NoiseModel? noise) {
+  final options = layer.simulationOptionsNew();
+  layer.simulationOptionsSetShots(options, RangeError.checkNotNegative(shots, 'shots'));
+  if (seed != null) {
+    layer.simulationOptionsSetSeed(options, seed);
+  }
+  if (maxQubits != null) {
+    layer.simulationOptionsSetMaxQubits(options, maxQubits);
+  }
+  if (noise != null) {
+    layer.simulationOptionsSetNoise(options, _writeNoise(noise));
+  }
+  return options;
 }

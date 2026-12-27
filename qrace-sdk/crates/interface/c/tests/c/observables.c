@@ -160,6 +160,32 @@ static void a_circuit_has_an_expectation_value_without_a_state(void) {
     alq_quantum_circuit_free(circuit);
 }
 
+static void an_observable_is_estimated_on_noisy_qubits(void) {
+    const char *label = "X";
+    double coefficient = 1.0;
+    double value = 0.0;
+    AlqQuantumCircuit *circuit = NULL;
+    AlqSparsePauliOp *observable = NULL;
+    AlqNoiseModel *noise = NULL;
+    AlqSimulationOptions *options = NULL;
+    CHECK(alq_quantum_circuit_from_qasm("qubit q; h q;", &circuit) == ALQ_OK);
+    CHECK(alq_sparse_pauli_op_from_list(&label, 1, &coefficient, 1, &observable) == ALQ_OK);
+    CHECK(alq_noise_model_new(&noise) == ALQ_OK);
+    CHECK(alq_noise_model_set_phase_flip(noise, 1.0) == ALQ_OK);
+    CHECK(alq_simulation_options_new(&options) == ALQ_OK);
+    CHECK(alq_simulation_options_set_shots(options, 10) == ALQ_OK);
+    CHECK(alq_simulation_options_set_noise(options, noise) == ALQ_OK);
+
+    CHECK(alq_estimate_expectation_value(circuit, observable, options, &value) == ALQ_OK);
+    CHECK(fabs(value + 1.0) < 1e-12);
+    CHECK(alq_estimate_expectation_value(circuit, observable, NULL, &value) == ALQ_OK);
+    CHECK(fabs(value - 1.0) < 1e-12);
+    alq_simulation_options_free(options);
+    alq_noise_model_free(noise);
+    alq_sparse_pauli_op_free(observable);
+    alq_quantum_circuit_free(circuit);
+}
+
 static void counts_from_elsewhere_have_an_expectation_value(void) {
     AlqSparsePauliOp *observable = new_observable("ZZ");
     AlqCounts *counts = NULL;
@@ -241,6 +267,7 @@ int main(void) {
     the_qubits_of_a_bell_pair_agree_in_z_and_in_x();
     the_last_letter_is_qubit_0();
     a_circuit_has_an_expectation_value_without_a_state();
+    an_observable_is_estimated_on_noisy_qubits();
     counts_from_elsewhere_have_an_expectation_value();
     a_key_given_twice_or_without_a_count_is_refused();
     an_observable_on_other_qubits_is_refused();

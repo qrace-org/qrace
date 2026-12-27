@@ -45,11 +45,7 @@ module Alqontrol
   # With `relaxation: { t1: 50e-6, t2: 70e-6, gate_seconds: 20e-9 }` a qubit also loses its state as time passes: `t1`
   # is how many seconds one at 1 takes to fall to 0, and `t2`, at most twice that, how many its phase takes to fade.
   def self.simulate(circuit, shots: nil, seed: nil, max_qubits: nil, noise: nil)
-    options = AlqontrolLayer.simulation_options_new
-    AlqontrolLayer.simulation_options_set_shots(options, shots) unless shots.nil?
-    AlqontrolLayer.simulation_options_set_seed(options, seed) unless seed.nil?
-    AlqontrolLayer.simulation_options_set_max_qubits(options, max_qubits) unless max_qubits.nil?
-    AlqontrolLayer.simulation_options_set_noise(options, write_noise(**noise)) unless noise.nil?
+    options = write_simulation_options(shots, seed, max_qubits, noise)
     use_copy(circuit) { |handle| SimulationResult.new(AlqontrolLayer.simulate(handle, options)) }
   end
 
@@ -67,6 +63,17 @@ module Alqontrol
     use_copy(circuit) { |handle| AlqontrolLayer.get_expectation_value(handle, observable.handle) }
   end
 
+  # Works out what an observable is expected to measure on noisy qubits: the mean of what the state of each shot is
+  # expected to, which is as close as the shots are many. The options are those of `simulate`.
+  #
+  # The circuit may measure and reset as it goes, and what it leaves is then the state after that.
+  def self.estimate_expectation_value(circuit, observable, shots: nil, seed: nil, max_qubits: nil, noise: nil)
+    options = write_simulation_options(shots, seed, max_qubits, noise)
+    use_copy(circuit) do |handle|
+      AlqontrolLayer.estimate_expectation_value(handle, observable.handle, options)
+    end
+  end
+
   # Works out how fast the value of an observable that a circuit is expected to measure grows with each of its
   # parameters, where they have these values: a number a parameter, in the order of `circuit.parameters`.
   #
@@ -77,6 +84,16 @@ module Alqontrol
       gradient = AlqontrolLayer.get_gradient(handle, names, values.values, observable.handle)
       AlqontrolLayer.gradient_get_values(gradient)
     end
+  end
+
+  # Copies what is asked of a simulation into the library.
+  def self.write_simulation_options(shots, seed, max_qubits, noise)
+    options = AlqontrolLayer.simulation_options_new
+    AlqontrolLayer.simulation_options_set_shots(options, shots) unless shots.nil?
+    AlqontrolLayer.simulation_options_set_seed(options, seed) unless seed.nil?
+    AlqontrolLayer.simulation_options_set_max_qubits(options, max_qubits) unless max_qubits.nil?
+    AlqontrolLayer.simulation_options_set_noise(options, write_noise(**noise)) unless noise.nil?
+    options
   end
 
   # Gives a block a copy of a circuit for a call that may take long. A circuit is used by one call at a time, so that

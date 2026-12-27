@@ -192,6 +192,19 @@ public class SimulationTests
     }
 
     [Fact]
+    public void An_observable_is_estimated_on_noisy_qubits()
+    {
+        using var circuit = new QuantumCircuit(1);
+        circuit.H(0);
+        using var observable = SparsePauliOp.FromList([("X", 1)]);
+        var options = new SimulationOptions { Shots = 10, Noise = new NoiseModel { PhaseFlip = 1 } };
+
+        var value = Simulator.EstimateExpectationValue(circuit, observable, options);
+
+        Assert.Equal(-1, value, tolerance: 1e-12);
+    }
+
+    [Fact]
     public async Task Another_thread_can_use_what_an_expectation_value_is_worked_out_of()
     {
         using var circuit = Circuits.NewLayers(20, 20);

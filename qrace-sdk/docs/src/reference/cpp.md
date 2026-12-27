@@ -150,8 +150,8 @@ that of a simulation, or any other. `HistogramOptions` has a `scale` and a `them
 
 ### In a program that does other work
 
-`simulate`, `get_statevector`, `get_expectation_value`, `get_gradient` and `transpile` may take long, and work until
-they are done. `std::async` puts one on another thread:
+`simulate`, `get_statevector`, `get_expectation_value`, `estimate_expectation_value`, `get_gradient` and `transpile` may
+take long, and work until they are done. `std::async` puts one on another thread:
 
 ```cpp
 #include <future>
@@ -202,6 +202,7 @@ int main() {
 | `state.amplitudes()`, `state.amplitude(index)` | A `std::vector<std::complex<double>>`, which takes as much memory again as the state, and one of them |
 | `state.probabilities_dict()` | A `std::map` of the values that can be measured, for 20 qubits at most |
 | `get_expectation_value(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `estimate_expectation_value(circuit, observable, options)` | What it is expected to measure [on noisy qubits](observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots |
 | `state.expectation_value(observable)`, `get_expectation_value_of_counts(counts, observable)` | What an observable is expected to measure |
 
 ### Gradients

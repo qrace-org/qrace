@@ -103,13 +103,14 @@ Where alqontrol departs:
 - **The parameters of an ansatz are `theta_0`, `beta_0` and `gamma_0`**, as an input of a program is named, where
   Qiskit's are `θ[0]`.
 - **What may take long gives a promise in JavaScript**: `simulate`, `getStatevector`, `getExpectationValue`,
-  `getGradient` and `transpile`. Each works on the circuit as it was when it was called. The ready-made circuits are the
-  exception: the call itself makes them, though a large one takes seconds.
+  `estimateExpectationValue`, `getGradient` and `transpile`. Each works on the circuit as it was when it was called. The
+  ready-made circuits are the exception: the call itself makes them, though a large one takes seconds.
 - **C# and Java have no function outside a class**, so each is in one named for its topic. In C# they are
-  `Simulator.Simulate`, `Simulator.GetStatevector`, `Simulator.GetExpectationValue`, `Simulator.GetGradient`,
-  `Transpiler.Transpile`, `Algorithms.Qft`, `Qasm.Format`, `Counts.FromShots` and `Counts.GetExpectationValue`, and in
-  Java the same with a small first letter. None in C# has an `Async` form, which [.NET's guidance][tap] keeps for what
-  waits, not for what computes: `Task.Run` puts a call on another thread, as `CompletableFuture` does in Java.
+  `Simulator.Simulate`, `Simulator.GetStatevector`, `Simulator.GetExpectationValue`,
+  `Simulator.EstimateExpectationValue`, `Simulator.GetGradient`, `Transpiler.Transpile`, `Algorithms.Qft`, `Qasm.Format`,
+  `Counts.FromShots` and `Counts.GetExpectationValue`, and in Java the same with a small first letter. None in C# has an
+  `Async` form, which [.NET's guidance][tap] keeps for what waits, not for what computes: `Task.Run` puts a call on
+  another thread, as `CompletableFuture` does in Java.
 - **Swift has initializers where others have `from_qasm`**: `QuantumCircuit(qasm:)`, `QuantumCircuit(contentsOfFile:)`,
   `SparsePauliOp([("ZZ", 1)])` and `Target(deviceConfig:)`. A circuit is a value, so it has no `copy`: `var other =
   circuit` is one. What may take long is `async`, the same functions as in JavaScript, and runs on a thread of its own.

@@ -131,6 +131,14 @@ test("A circuit of 500 qubits has an expectation value though no state", {
   get_error(get_statevector(circuit))
 })
 
+test("An observable is estimated on noisy qubits", {
+  noise <- noise_model(phase_flip = 1)
+
+  value <- estimate_expectation_value(quantum_circuit(1)$h(0), sparse_pauli_op(c(X = 1)), shots = 10, noise = noise)
+
+  stopifnot(is_near(value, -1))
+})
+
 test("A gradient has a number a parameter, by its name", {
   # Its state is expected to measure cos(a) * cos(b) of ZZ.
   circuit <- quantum_circuit_from_qasm("input float a; input float b; qubit[2] q; rx(a) q[0]; ry(b) q[1];")

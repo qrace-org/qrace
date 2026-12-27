@@ -125,10 +125,10 @@ Counts are a `[String: Int]`, which has no order: `sorted(by: <)` puts them in t
 
 ### In a program that does other work
 
-`simulate`, `getStatevector`, `getExpectationValue`, `getGradient` and `transpile` may take long. They are `async`, and
-work on threads of their own, so that no other task waits for one. As many run at once as the machine has cores, and the
-rest wait for their turn, so a program may ask for hundreds. In a container that may use fewer cores, it is still the
-number the machine has:
+`simulate`, `getStatevector`, `getExpectationValue`, `estimateExpectationValue`, `getGradient` and `transpile` may take
+long. They are `async`, and work on threads of their own, so that no other task waits for one. As many run at once as
+the machine has cores, and the rest wait for their turn, so a program may ask for hundreds. In a container that may use
+fewer cores, it is still the number the machine has:
 
 ```swift
 import Alqontrol
@@ -181,6 +181,7 @@ print(try state.expectationValue(observable))
 | `state.amplitudes()`, `state.amplitude(index)` | A `[Complex]`, which takes as much memory again as the state, and one of them. A `Complex` has a `real` and an `imaginary` part |
 | `state.probabilitiesDict()` | A dictionary of the values that can be measured, for 20 qubits at most |
 | `getExpectationValue(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `estimateExpectationValue(circuit, observable, options: …)` | What it is expected to measure [on noisy qubits](observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots |
 | `state.expectationValue(observable)`, `getExpectationValueOfCounts(counts, observable)` | What an observable is expected to measure |
 
 A state is freed when nothing uses it any more. One of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB.

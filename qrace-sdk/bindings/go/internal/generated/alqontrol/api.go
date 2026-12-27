@@ -269,6 +269,28 @@ func EfficientSu2(numQubits int, entanglement Entanglement, reps int) (circuit *
 	return newQuantumCircuit(circuitNative), nil
 }
 
+// Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the
+// noisy qubits of the options: the mean of what each of their shots leaves, which is as close as
+// they are many.
+//
+// `options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and
+// what it leaves is then the state after that. The observable is on every qubit of the circuit.
+func EstimateExpectationValue(circuit *QuantumCircuit, observable *SparsePauliOp, options *SimulationOptions) (value float64, err error) {
+	call := newCall((*handle)(circuit), (*handle)(observable), (*handle)(options))
+	defer call.end()
+	circuitNative := circuit.native()
+	observableNative := observable.native()
+	optionsNative := options.native()
+	var valueNative C.double
+	err = call.run(func() int32 {
+		return int32(C.alq_estimate_expectation_value(circuitNative, observableNative, optionsNative, &valueNative))
+	})
+	if err != nil {
+		return
+	}
+	return float64(valueNative), nil
+}
+
 // Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.
 //
 // On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it

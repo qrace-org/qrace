@@ -217,6 +217,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_estimate_expectation_value_handle = find("alq_estimate_expectation_value", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+
+    static int alq_estimate_expectation_value(MemorySegment circuit, MemorySegment observable, MemorySegment options, MemorySegment value) {
+        try {
+            return (int) alq_estimate_expectation_value_handle.invokeExact(circuit, observable, options, value);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_fitted_circuit_free_handle = find("alq_fitted_circuit_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void alq_fitted_circuit_free(MemorySegment fitted) {

@@ -88,10 +88,10 @@ puts result.get_counts['00']
 Counts are a Hash, in the order of their keys. `Alqontrol.draw_histogram_svg(counts, scale: 1, theme: :light)` draws them
 as an SVG chart: those of a simulation, or any Hash of the same shape.
 
-`simulate`, `get_statevector`, `get_expectation_value`, `get_gradient` and `transpile` may take long. Other threads run
-meanwhile, and may use the circuit, the observable and the target the call was given: it works on the circuit as it was.
-A call cannot be stopped once it runs. What interrupts a thread, such as Ctrl-C, `Timeout.timeout` or `Thread#kill`, does
-so once the call is done.
+`simulate`, `get_statevector`, `get_expectation_value`, `estimate_expectation_value`, `get_gradient` and `transpile` may
+take long. Other threads run meanwhile, and may use the circuit, the observable and the target the call was given: it
+works on the circuit as it was. A call cannot be stopped once it runs. What interrupts a thread, such as Ctrl-C,
+`Timeout.timeout` or `Thread#kill`, does so once the call is done.
 
 ## States and observables
 
@@ -113,6 +113,7 @@ p state.expectation_value(observable)
 | `state.amplitudes`, `state.amplitude(index)` | An array of `Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilities_dict` | A Hash of the values that can be measured, for 20 qubits at most |
 | `Alqontrol.get_expectation_value(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `Alqontrol.estimate_expectation_value(circuit, observable, shots: …, noise: …)` | What it is expected to measure [on noisy qubits](observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots |
 | `state.expectation_value(observable)`, `Alqontrol.get_expectation_value_of_counts(counts, observable)` | What an observable is expected to measure |
 
 ### Gradients

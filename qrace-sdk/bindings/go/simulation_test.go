@@ -124,6 +124,17 @@ func TestACircuitOf500QubitsHasAnExpectationValueThoughNoState(t *testing.T) {
 	RequireRefused(t, err, alqontrol.Unsupported, "qubits")
 }
 
+func TestAnObservableIsEstimatedOnNoisyQubits(t *testing.T) {
+	circuit := Must(alqontrol.NewQuantumCircuit(1, 0))
+	circuit.H(0)
+	observable := Must(alqontrol.NewSparsePauliOp([]string{"X"}, []float64{1}))
+	options := &alqontrol.SimulationOptions{Shots: 10, Noise: &alqontrol.NoiseModel{PhaseFlip: 1}}
+
+	value := Must(alqontrol.EstimateExpectationValue(t.Context(), circuit, observable, options))
+
+	RequireEqual(t, IsNear(value, -1), true)
+}
+
 func TestAGradientIsInTheOrderOfTheParametersOfTheCircuit(t *testing.T) {
 	// Its state is expected to measure cos(a) * cos(b) of ZZ.
 	program := "input float b; input float a; qubit[2] q; rx(a) q[0]; ry(b) q[1];"

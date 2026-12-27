@@ -39,8 +39,9 @@ npm pack
 
 ## What gives a promise
 
-`simulate`, `getStatevector`, `getExpectationValue`, `getGradient` and `transpile` may take long, so each gives a
-promise and runs on another thread: a server goes on answering meanwhile. Everything else gives its result at once.
+`simulate`, `getStatevector`, `getExpectationValue`, `estimateExpectationValue`, `getGradient` and `transpile` may take
+long, so each gives a promise and runs on another thread: a server goes on answering meanwhile. Everything else gives
+its result at once.
 
 They run on the threads Node keeps for work of this kind, which reading a file uses too: there are 4, or as many as
 the environment variable `UV_THREADPOOL_SIZE` says when Node starts. While as many simulations run, a file read
@@ -123,6 +124,7 @@ console.log(state.expectationValue(observable));
 | `state.amplitudes()`, `state.amplitude(index)` | An array of `{ re, im }`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilitiesDict()` | A `Map` of the values that can be measured, for 20 qubits at most |
 | `getExpectationValue(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `estimateExpectationValue(circuit, observable, options)` | What it is expected to measure [on noisy qubits](observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots |
 | `state.expectationValue(observable)`, `getExpectationValueOfCounts(counts, observable)` | What an observable is expected to measure |
 
 ### Gradients

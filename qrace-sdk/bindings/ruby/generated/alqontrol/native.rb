@@ -103,6 +103,12 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    ESTIMATE_EXPECTATION_VALUE = Fiddle::Function.new(
+      LIBRARY['alq_estimate_expectation_value'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     FITTED_CIRCUIT_FREE = Fiddle::Function.new(
       LIBRARY['alq_fitted_circuit_free'],
       [Fiddle::TYPE_VOIDP],

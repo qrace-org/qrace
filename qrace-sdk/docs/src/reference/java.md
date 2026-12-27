@@ -170,6 +170,7 @@ try (QuantumCircuit circuit = new QuantumCircuit(2); SparsePauliOp observable = 
 | `state.amplitudes()`, `state.amplitude(index)` | A list of `Complex`, for 20 qubits at most, and one of them, for a state of any size |
 | `state.probabilitiesDict()` | A map of the values that can be measured, for 20 qubits at most |
 | `Simulator.getExpectationValue(circuit, observable)` | What an observable is expected to measure of a circuit, with no state asked for: also of a [Clifford circuit](observables.md#from-a-circuit) on up to 10,000 qubits |
+| `Simulator.estimateExpectationValue(circuit, observable, options)` | What it is expected to measure [on noisy qubits](observables.md#on-noisy-qubits), or after what the circuit measures: the mean over the shots |
 | `state.expectationValue(observable)`, `Counts.getExpectationValue(counts, observable)` | What an observable is expected to measure |
 
 ### Gradients

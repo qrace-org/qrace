@@ -542,6 +542,7 @@ mod library {
         pub fn alq_draw_options_set_fold(options: *mut c_void, fold: i32) -> i32;
         pub fn alq_draw_svg(circuit: *mut c_void, options: *mut c_void, svg: *mut *mut c_char) -> i32;
         pub fn alq_efficient_su2(num_qubits: usize, entanglement: i32, reps: usize, circuit: *mut *mut c_void) -> i32;
+        pub fn alq_estimate_expectation_value(circuit: *mut c_void, observable: *mut c_void, options: *mut c_void, value: *mut f64) -> i32;
         pub fn alq_fitted_circuit_free(fitted: *mut c_void);
         pub fn alq_fitted_circuit_get_circuit(fitted: *mut c_void, circuit: *mut *mut c_void) -> i32;
         pub fn alq_fitted_circuit_get_final_layout(fitted: *mut c_void, qubits: *mut *const usize, qubit_count: *mut usize) -> i32;
@@ -1135,6 +1136,27 @@ fn call_alq_efficient_su2(num_qubits: f64, entanglement: f64, reps: f64) -> Resu
     check(status)?;
     let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
     Ok(circuit_read)
+}
+
+#[napi(js_name = "alqEstimateExpectationValue")]
+pub fn alq_estimate_expectation_value(circuit: Option<&NativeHandle>, observable: Option<&NativeHandle>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<f64>> {
+    let circuit = share(circuit);
+    let observable = share(observable);
+    let options = share(options);
+    LongCall::start(move || call_alq_estimate_expectation_value(circuit, observable, options, true))
+}
+
+fn call_alq_estimate_expectation_value(circuit: Option<Arc<Handle>>, observable: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&circuit, "AlqQuantumCircuit"), (&observable, "AlqSparsePauliOp"), (&options, "AlqSimulationOptions")], is_waiting)?;
+    let circuit_native = holds.get_pointer(&circuit);
+    let observable_native = holds.get_pointer(&observable);
+    let options_native = holds.get_pointer(&options);
+    let mut value_native: f64 = 0.0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_estimate_expectation_value(circuit_native, observable_native, options_native, &mut value_native) };
+    check(status)?;
+    let value_read = value_native;
+    Ok(value_read)
 }
 
 #[napi(js_name = "alqFittedCircuitGetCircuit")]
