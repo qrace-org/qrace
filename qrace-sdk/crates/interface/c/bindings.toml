@@ -36,6 +36,7 @@ shared = [
 [errors]
 cpp = "alqontrol/error.hpp#alqontrol::detail::LibraryError"
 csharp = "Alqontrol.AlqontrolException"
+dart = "../../errors.dart#makeLibraryError"
 java = "alqontrol.AlqontrolException"
 javascript = "../../dist/errors.js#LibraryError"
 ruby = "Alqontrol::Error"

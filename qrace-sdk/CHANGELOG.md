@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/dart`: the generated low layer of Dart, over `dart:ffi`. A Dart program had to declare each function of
+  the C ABI itself.
 - `bindings/ruby`: a package for Ruby 3.2 or later, which builds, draws, simulates and fits circuits with Qiskit's
   names. Ruby had only the generated layer, which is the C ABI as it is.
 - `bindings/ruby`: the generated low layer of Ruby, over fiddle. A Ruby program had to declare each function of the C

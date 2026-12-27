@@ -15,7 +15,7 @@
   "error_classes": {
     "cpp": "alqontrol/error.hpp#alqontrol::detail::LibraryError",
     "csharp": "Alqontrol.AlqontrolException",
-    "dart": null,
+    "dart": "../../errors.dart#makeLibraryError",
     "java": "alqontrol.AlqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
     "r": null,
