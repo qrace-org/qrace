@@ -1,0 +1,243 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Generated from the abi.json of alqontrol by rfqontrol-bindgen. Do not edit.
+
+import CAlqontrol
+
+extension AlqontrolLayer {
+    /// A count for each key, in the order of the keys as text: how many shots measured each value
+    /// of the bits, or how many of each operation a circuit has.
+    final class Counts {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_counts_free(pointer)
+        }
+    }
+
+    /// How a circuit is drawn.
+    ///
+    /// Each option is set by a function of its own, so that an option added later is one more
+    /// function, and a caller of the ones there are is not changed.
+    final class DrawOptions {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_draw_options_free(pointer)
+        }
+    }
+
+    /// A circuit fitted to a device, and where its qubits are.
+    final class FittedCircuit {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_fitted_circuit_free(pointer)
+        }
+    }
+
+    /// How fast the value of an observable grows with each parameter of a circuit: a number a
+    /// parameter.
+    final class Gradient {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_gradient_free(pointer)
+        }
+    }
+
+    /// How counts are drawn as SVG. Each option is set by a function of its own.
+    final class HistogramOptions {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_histogram_options_free(pointer)
+        }
+    }
+
+    /// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
+    final class LatexOptions {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_latex_options_free(pointer)
+        }
+    }
+
+    /// What each bit of a circuit was measured as in every shot, by the name of the bit.
+    final class MeasuredBits {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_measured_bits_free(pointer)
+        }
+    }
+
+    /// How noisy the qubits of a simulation are. Each kind of noise is set by a function of its
+    /// own.
+    ///
+    /// A chance is from 0 to 1. What is set is checked when a circuit is simulated with it.
+    final class NoiseModel {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_noise_model_free(pointer)
+        }
+    }
+
+    /// A quantum circuit: an OpenQASM 3 program, and what is added to it.
+    ///
+    /// A qubit is the number of its place among the qubits of the circuit, from 0, and a bit that
+    /// of its place among the bits.
+    final class QuantumCircuit {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_quantum_circuit_free(pointer)
+        }
+    }
+
+    /// What is asked of a simulation.
+    ///
+    /// Each option is set by a function of its own, so that an option added later is one more
+    /// function, and a caller of the ones there are is not changed.
+    final class SimulationOptions {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_simulation_options_free(pointer)
+        }
+    }
+
+    /// What a simulation gives: its counts, and the shots and the seed it ran with.
+    final class SimulationResult {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_simulation_result_free(pointer)
+        }
+    }
+
+    /// A sum of Pauli strings, each with a number: `ZZ + 0.5 * XI`.
+    ///
+    /// A string has a letter a qubit, `I`, `X`, `Y` or `Z`, with qubit 0 last, as the bits of a
+    /// count's key are and as Qiskit writes one.
+    final class SparsePauliOp {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_sparse_pauli_op_free(pointer)
+        }
+    }
+
+    /// The state of the qubits of a circuit: an amplitude for each value they can have.
+    final class Statevector {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_statevector_free(pointer)
+        }
+    }
+
+    /// How a circuit is drawn as SVG. Each option is set by a function of its own.
+    final class SvgOptions {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_svg_options_free(pointer)
+        }
+    }
+
+    /// A device, as the transpiler sees it.
+    final class Target {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_target_free(pointer)
+        }
+    }
+
+    /// How a circuit is fitted to a device. Each option is set by a function of its own.
+    final class TranspileOptions {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_transpile_options_free(pointer)
+        }
+    }
+
+}

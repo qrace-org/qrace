@@ -20,7 +20,7 @@
     "javascript": "../../dist/errors.js#LibraryError",
     "r": null,
     "ruby": null,
-    "swift": null
+    "swift": "LibraryFailure"
   },
   "free_text": "alq_free_string",
   "constants": [],

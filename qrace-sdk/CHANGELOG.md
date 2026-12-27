@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/swift`: the generated low layer of Swift, for a package to be compiled over it. Swift had only the C ABI,
+  whose memory a program frees by hand.
 - `bindings/cpp`: a package for C++17, which builds, draws, simulates and fits circuits with Qiskit's names, and frees
   what it takes by itself. A C++ program had to call the C ABI and free each handle.
 - `bindings/cpp`: the generated low layer of C++, as headers for C++17. C++ had only the C ABI, whose memory a program
