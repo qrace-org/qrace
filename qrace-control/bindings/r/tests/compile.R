@@ -136,6 +136,17 @@ test("A text in another encoding reaches the library as UTF-8", {
   stopifnot(is_rfqontrol_error(error, "invalid_input"), error$line == 2, error$column == 1)
 })
 
+test("A date, or another value with a class, is no input", {
+  program <- "input int value; qubit q; if (value == 3) x q;"
+  long_integer <- structure(3, class = "integer64")
+
+  for (value in list(as.Date("1970-01-04"), as.difftime(3, units = "hours"), factor("3"), long_integer)) {
+    error <- get_error(compile_two_qubits(program, inputs = list(value = value)))
+
+    stopifnot(grepl("the input `value` must be of numbers", conditionMessage(error)))
+  }
+})
+
 test("What cannot be used is refused", {
   stopifnot(is_rfqontrol_error(get_error(compile_two_qubits(one, max_operations = 1)), "unsupported"))
   get_error(compile_two_qubits(one, repetitions = -1))

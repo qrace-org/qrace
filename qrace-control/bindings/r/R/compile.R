@@ -60,6 +60,10 @@ get_names <- function(values, argument) {
 
 # Gives the value of an `input` to the library. R has an array column by column, and OpenQASM row by row.
 add_input <- function(options, name, value) {
+  # `as.vector` would make a date the number of its days.
+  if (is.object(value)) {
+    stop("the input `", name, "` must be of numbers or truth values with no class", call. = FALSE)
+  }
   dimensions <- dim(value)
   if (is.null(dimensions) && length(value) != 1) {
     dimensions <- length(value)

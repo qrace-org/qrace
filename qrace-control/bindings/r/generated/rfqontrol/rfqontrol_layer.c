@@ -44,6 +44,10 @@ static inline SEXP get_only_or_null(SEXP value, const char *name) {
 }
 
 static inline double read_number(SEXP value, R_xlen_t index, const char *name) {
+    // A date is a number of R's with a class, and so are others that do not mean the number they hold.
+    if (Rf_isObject(value)) {
+        Rf_error("`%s` must be a number with no class", name);
+    }
     if (Rf_isReal(value) && !R_IsNA(REAL(value)[index])) {
         return REAL(value)[index];
     }

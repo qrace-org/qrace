@@ -36,6 +36,17 @@ test("A handle of another kind is refused", {
   get_error(layer$rfq_device_config_to_json(NULL))
 })
 
+test("A date, a factor or a number of a class is no number", {
+  options <- layer$rfq_conversion_options_new()
+  long_integer <- structure(1, class = "integer64")
+
+  for (value in list(as.Date("2026-01-01"), factor("1"), long_integer, Sys.time())) {
+    error <- get_error(layer$rfq_conversion_options_set_time_step(options, value))
+
+    stopifnot(grepl("must be a number", conditionMessage(error)))
+  }
+})
+
 test("A handle that a session saved is refused in the next", {
   file <- tempfile()
   saveRDS(layer$rfq_conversion_options_new(), file)
