@@ -38,6 +38,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqNoiseModel extends AlqHandle {
     AlqNoiseModel(MemorySegment pointer) {
-        super(pointer, Native::alq_noise_model_free);
+        super(pointer, Native::alq_noise_model_free, false);
     }
 }

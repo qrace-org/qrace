@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqHistogramOptions extends AlqHandle {
     AlqHistogramOptions(MemorySegment pointer) {
-        super(pointer, Native::alq_histogram_options_free);
+        super(pointer, Native::alq_histogram_options_free, false);
     }
 }

@@ -38,6 +38,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqQuantumCircuit extends AlqHandle {
     AlqQuantumCircuit(MemorySegment pointer) {
-        super(pointer, Native::alq_quantum_circuit_free);
+        super(pointer, Native::alq_quantum_circuit_free, false);
     }
 }

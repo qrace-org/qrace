@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqStatevector extends AlqHandle {
     AlqStatevector(MemorySegment pointer) {
-        super(pointer, Native::alq_statevector_free);
+        super(pointer, Native::alq_statevector_free, true);
     }
 }

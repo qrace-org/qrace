@@ -36,6 +36,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqCounts extends AlqHandle {
     AlqCounts(MemorySegment pointer) {
-        super(pointer, Native::alq_counts_free);
+        super(pointer, Native::alq_counts_free, true);
     }
 }

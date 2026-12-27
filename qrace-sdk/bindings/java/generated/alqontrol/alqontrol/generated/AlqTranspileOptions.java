@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqTranspileOptions extends AlqHandle {
     AlqTranspileOptions(MemorySegment pointer) {
-        super(pointer, Native::alq_transpile_options_free);
+        super(pointer, Native::alq_transpile_options_free, false);
     }
 }

@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqSvgOptions extends AlqHandle {
     AlqSvgOptions(MemorySegment pointer) {
-        super(pointer, Native::alq_svg_options_free);
+        super(pointer, Native::alq_svg_options_free, false);
     }
 }

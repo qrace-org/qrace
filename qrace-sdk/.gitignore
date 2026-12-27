@@ -15,6 +15,10 @@
 /bindings/dart/lib/src/native/
 /bindings/dart/packages/
 /bindings/dart/pubspec.lock
+/bindings/go/internal/native/*.dylib
+/bindings/go/internal/native/*.h
+/bindings/go/internal/native/*.so
+/bindings/go/packages/
 /bindings/csharp/*/bin/
 /bindings/csharp/*/obj/
 /bindings/csharp/packages/

@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   read, looped over or given values. Both were refused.
 - `alqontrol`: durations are compared, divided by one another, kept in arrays, looped over, and given to and returned
   from subroutines. A program that did was refused.
+- `bindings/go`: the generated low layer of Go, over cgo, for a package to be built on. A Go program had to call the C
+  ABI and free each handle.
 - `bindings/python`: a package for Python 3.10 or later, which builds, draws, simulates and fits circuits with Qiskit's
   names, and needs no Qiskit. Python had only the generated layer, which is the C ABI as it is.
 - `bindings/python`: the generated low layer of Python, over ctypes. A Python program had to declare each function of
@@ -186,6 +188,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `bindings/csharp`, `bindings/java`: several threads may read one state, observable or target at the same time, as the
+  generated layer of `bindings/javascript` allows too. A call on one waited until the one before was done.
 - `bindings/swift`: as many long calls run at once as there are cores, and the rest wait for their turn, or until
   their task is cancelled. Each ran at once: 400 states of 17 qubits took 265 threads and 618 MB.
 - `alqontrol`: it is built with a later rfqontrol, whose generator of wrappers writes an array of structs so that Swift

@@ -27,7 +27,7 @@ using System.Runtime.InteropServices;
 public sealed class AlqCounts : AlqHandle
 {
     internal AlqCounts(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -46,7 +46,7 @@ public sealed class AlqCounts : AlqHandle
 public sealed class AlqDrawOptions : AlqHandle
 {
     internal AlqDrawOptions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -62,7 +62,7 @@ public sealed class AlqDrawOptions : AlqHandle
 public sealed class AlqFittedCircuit : AlqHandle
 {
     internal AlqFittedCircuit(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -79,7 +79,7 @@ public sealed class AlqFittedCircuit : AlqHandle
 public sealed class AlqGradient : AlqHandle
 {
     internal AlqGradient(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -95,7 +95,7 @@ public sealed class AlqGradient : AlqHandle
 public sealed class AlqHistogramOptions : AlqHandle
 {
     internal AlqHistogramOptions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -111,7 +111,7 @@ public sealed class AlqHistogramOptions : AlqHandle
 public sealed class AlqLatexOptions : AlqHandle
 {
     internal AlqLatexOptions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -127,7 +127,7 @@ public sealed class AlqLatexOptions : AlqHandle
 public sealed class AlqMeasuredBits : AlqHandle
 {
     internal AlqMeasuredBits(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -146,7 +146,7 @@ public sealed class AlqMeasuredBits : AlqHandle
 public sealed class AlqNoiseModel : AlqHandle
 {
     internal AlqNoiseModel(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -165,7 +165,7 @@ public sealed class AlqNoiseModel : AlqHandle
 public sealed class AlqQuantumCircuit : AlqHandle
 {
     internal AlqQuantumCircuit(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -184,7 +184,7 @@ public sealed class AlqQuantumCircuit : AlqHandle
 public sealed class AlqSimulationOptions : AlqHandle
 {
     internal AlqSimulationOptions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -200,7 +200,7 @@ public sealed class AlqSimulationOptions : AlqHandle
 public sealed class AlqSimulationResult : AlqHandle
 {
     internal AlqSimulationResult(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -219,7 +219,7 @@ public sealed class AlqSimulationResult : AlqHandle
 public sealed class AlqSparsePauliOp : AlqHandle
 {
     internal AlqSparsePauliOp(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -235,7 +235,7 @@ public sealed class AlqSparsePauliOp : AlqHandle
 public sealed class AlqStatevector : AlqHandle
 {
     internal AlqStatevector(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -251,7 +251,7 @@ public sealed class AlqStatevector : AlqHandle
 public sealed class AlqSvgOptions : AlqHandle
 {
     internal AlqSvgOptions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 
@@ -267,7 +267,7 @@ public sealed class AlqSvgOptions : AlqHandle
 public sealed class AlqTarget : AlqHandle
 {
     internal AlqTarget(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: true)
     {
     }
 
@@ -283,7 +283,7 @@ public sealed class AlqTarget : AlqHandle
 public sealed class AlqTranspileOptions : AlqHandle
 {
     internal AlqTranspileOptions(nint pointer)
-        : base(pointer)
+        : base(pointer, isShared: false)
     {
     }
 

@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqTarget extends AlqHandle {
     AlqTarget(MemorySegment pointer) {
-        super(pointer, Native::alq_target_free);
+        super(pointer, Native::alq_target_free, true);
     }
 }

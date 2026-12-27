@@ -38,6 +38,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqSparsePauliOp extends AlqHandle {
     AlqSparsePauliOp(MemorySegment pointer) {
-        super(pointer, Native::alq_sparse_pauli_op_free);
+        super(pointer, Native::alq_sparse_pauli_op_free, true);
     }
 }

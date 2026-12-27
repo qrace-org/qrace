@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqMeasuredBits extends AlqHandle {
     AlqMeasuredBits(MemorySegment pointer) {
-        super(pointer, Native::alq_measured_bits_free);
+        super(pointer, Native::alq_measured_bits_free, false);
     }
 }

@@ -16,6 +16,7 @@
     "cpp": "alqontrol/error.hpp#alqontrol::detail::LibraryError",
     "csharp": "Alqontrol.AlqontrolException",
     "dart": "../../errors.dart#makeLibraryError",
+    "go": "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/failure",
     "java": "alqontrol.AlqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
     "python": "..errors#make_library_error",

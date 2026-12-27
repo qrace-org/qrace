@@ -28,10 +28,12 @@ const UPDATE_COMMAND: &str =
 /// What the name of every function of the C ABI starts with.
 const PREFIX: &str = "alq_";
 /// The languages with a wrapper, each with its folder below `bindings/`.
-const WRAPPERS: [(Language, &str); 9] = [
+const WRAPPERS: [(Language, &str); 10] = [
     (Language::Cpp, "cpp"),
     (Language::CSharp, "csharp"),
     (Language::Dart, "dart"),
+    // A package of Go below a folder of this name is for the module alone.
+    (Language::Go, "go/internal"),
     (Language::Java, "java"),
     (Language::JavaScript, "javascript"),
     (Language::Python, "python"),

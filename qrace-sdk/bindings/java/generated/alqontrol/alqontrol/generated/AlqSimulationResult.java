@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqSimulationResult extends AlqHandle {
     AlqSimulationResult(MemorySegment pointer) {
-        super(pointer, Native::alq_simulation_result_free);
+        super(pointer, Native::alq_simulation_result_free, true);
     }
 }

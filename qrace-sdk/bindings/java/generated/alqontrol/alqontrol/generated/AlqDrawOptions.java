@@ -38,6 +38,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqDrawOptions extends AlqHandle {
     AlqDrawOptions(MemorySegment pointer) {
-        super(pointer, Native::alq_draw_options_free);
+        super(pointer, Native::alq_draw_options_free, false);
     }
 }

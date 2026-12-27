@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqLatexOptions extends AlqHandle {
     AlqLatexOptions(MemorySegment pointer) {
-        super(pointer, Native::alq_latex_options_free);
+        super(pointer, Native::alq_latex_options_free, false);
     }
 }

@@ -36,6 +36,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqGradient extends AlqHandle {
     AlqGradient(MemorySegment pointer) {
-        super(pointer, Native::alq_gradient_free);
+        super(pointer, Native::alq_gradient_free, true);
     }
 }

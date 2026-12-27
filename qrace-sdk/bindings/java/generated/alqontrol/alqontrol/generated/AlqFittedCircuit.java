@@ -35,6 +35,6 @@ import java.lang.invoke.MethodHandle;
  */
 public final class AlqFittedCircuit extends AlqHandle {
     AlqFittedCircuit(MemorySegment pointer) {
-        super(pointer, Native::alq_fitted_circuit_free);
+        super(pointer, Native::alq_fitted_circuit_free, true);
     }
 }
