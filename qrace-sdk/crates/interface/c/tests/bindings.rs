@@ -28,12 +28,13 @@ const UPDATE_COMMAND: &str =
 /// What the name of every function of the C ABI starts with.
 const PREFIX: &str = "alq_";
 /// The languages with a wrapper, each with its folder below `bindings/`.
-const WRAPPERS: [(Language, &str); 8] = [
+const WRAPPERS: [(Language, &str); 9] = [
     (Language::Cpp, "cpp"),
     (Language::CSharp, "csharp"),
     (Language::Dart, "dart"),
     (Language::Java, "java"),
     (Language::JavaScript, "javascript"),
+    (Language::Python, "python"),
     (Language::R, "r"),
     (Language::Ruby, "ruby"),
     (Language::Swift, "swift"),

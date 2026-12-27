@@ -18,6 +18,7 @@
     "dart": "../../errors.dart#makeLibraryError",
     "java": "alqontrol.AlqontrolException",
     "javascript": "../../dist/errors.js#LibraryError",
+    "python": "..errors#make_library_error",
     "r": "library_failure",
     "ruby": "Alqontrol::Error",
     "swift": "LibraryFailure"

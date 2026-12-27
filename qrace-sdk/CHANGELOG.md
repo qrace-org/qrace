@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `bindings/python`: the generated low layer of Python, over ctypes. A Python program had to declare each function of
+  the C ABI itself.
 - `bindings/r`: a package for R 4.3 or later on Linux, which builds, draws, simulates and fits circuits with Qiskit's
   names. R had only the generated layer, which is the C ABI as it is.
 - `bindings/r`: the generated low layer of R, for a package to be compiled with. R calls C only through functions made
