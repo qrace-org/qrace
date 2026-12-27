@@ -29,9 +29,17 @@ namespace detail {
 template <typename T, typename... Others>
 inline constexpr bool is_any_of = (std::is_same_v<T, Others> || ...);
 
+/// Whether a type is one of characters. C++ has had `char8_t` since C++20.
+template <typename T>
+inline constexpr bool is_character = is_any_of<T, char, wchar_t, char16_t, char32_t>;
+#ifdef __cpp_char8_t
+template <>
+inline constexpr bool is_character<char8_t> = true;
+#endif
+
 /// Whether a type is one of whole numbers. C++ counts `bool` and the characters as such, and `'1'` is 49.
 template <typename T>
-inline constexpr bool is_whole = std::is_integral_v<T> && !is_any_of<T, bool, char, wchar_t, char16_t, char32_t>;
+inline constexpr bool is_whole = std::is_integral_v<T> && !std::is_same_v<T, bool> && !is_character<T>;
 
 }  // namespace detail
 

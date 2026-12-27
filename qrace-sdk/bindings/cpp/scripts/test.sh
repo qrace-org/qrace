@@ -30,13 +30,15 @@ export PKG_CONFIG_PATH="$work_dir/package/lib/pkgconfig"
 unset LD_LIBRARY_PATH
 flags=$(pkg-config --cflags --libs alqontrol)
 
-# Compiles source files, with every warning an error, to a program in the work folder:
+standard=c++17
+
+# Compiles source files for the standard, with every warning an error, to a program in the work folder:
 # compile <program> <source>...
 compile() {
     program=$1
     shift
     # shellcheck disable=SC2086
-    "${CXX:-c++}" -std=c++17 -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror \
+    "${CXX:-c++}" "-std=$standard" -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror \
         "$@" -o "$work_dir/$program" $flags -pthread
 }
 
@@ -45,19 +47,23 @@ compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
 "$work_dir/tests" "$repository_dir"
 
 echo "What is to be refused by the compiler:"
-printf '#include <alqontrol.hpp>\nint main() { alqontrol::QuantumCircuit circuit(1); circuit.%s; }\n' \
-    'rz(0.5, 0)' > "$work_dir/right.cpp"
-compile right "$work_dir/right.cpp"
-for call in 'rz(0, 0.5)' 'h(true)' "h('1')" "h(L'1')" 'barrier(std::string("01"))' 'power(0.5)' \
-    'measure(0.5, 0)' 'append("rz", {0}, {0.5})'; do
+# C++20 has a character type that C++17 does not.
+for standard in c++17 c++20; do
     printf '#include <alqontrol.hpp>\nint main() { alqontrol::QuantumCircuit circuit(1); circuit.%s; }\n' \
-        "$call" > "$work_dir/wrong.cpp"
-    if compile wrong "$work_dir/wrong.cpp" 2> /dev/null; then
-        echo "circuit.$call compiles" >&2
-        exit 1
-    fi
-    echo "ok      circuit.$call"
+        'rz(0.5, 0)' > "$work_dir/right.cpp"
+    compile right "$work_dir/right.cpp"
+    for call in 'rz(0, 0.5)' 'h(true)' "h('1')" "h(L'1')" "h(u8'1')" 'barrier(std::string("01"))' 'power(0.5)' \
+        'measure(0.5, 0)' 'append("rz", {0}, {0.5})'; do
+        printf '#include <alqontrol.hpp>\nint main() { alqontrol::QuantumCircuit circuit(1); circuit.%s; }\n' \
+            "$call" > "$work_dir/wrong.cpp"
+        if compile wrong "$work_dir/wrong.cpp" 2> /dev/null; then
+            echo "circuit.$call compiles in $standard" >&2
+            exit 1
+        fi
+        echo "ok      $standard: circuit.$call"
+    done
 done
+standard=c++17
 
 echo "The example:"
 compile bell "$cpp_dir/examples/bell.cpp"
