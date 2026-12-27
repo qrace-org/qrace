@@ -78,6 +78,8 @@ bindings/ruby/scripts/test.sh
 bindings/swift/scripts/test.sh
 ```
 
+GitLab CI runs them all, each in the small image its language publishes.
+
 What the nodes calibrate is guarded by snapshots: the tests that tune each test chip to a pi pulse, and a
 coupler to a benchmarked CZ, on the twin, check the device state they leave against
 `crates/tuner/tests/data/snapshots/`, and fail when it differs. On the platform a snapshot was taken on

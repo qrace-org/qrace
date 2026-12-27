@@ -20,7 +20,7 @@ checks:
     - rustup component add rustfmt clippy
     - !reference [.rfqontrol-over-https, before_script]
   script:
-    - missing=$(git ls-files '*.rs' '*.py' '*.sh' '*.c' '*.h' | xargs grep -L "$LICENSE_HEADER" || true)
+    - missing=$(git ls-files '*.rs' '*.py' '*.sh' '*.c' '*.h' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' '*.gemspec' '*.dart' '*.R' '*.Rd' '*.go' | xargs grep -L "$LICENSE_HEADER" || true)
     - test -z "$missing" || { echo "No licence header in $missing"; exit 1; }
     - cargo fmt --check
     - cargo clippy --all-targets -- -D warnings
@@ -39,6 +39,66 @@ tests:
   script:
     - echo "$(nproc) cores"
     - scripts/test.sh "$TESTS"
+
+# The tests of a wrapper, in the image its language publishes, which lacks Rust and may lack a C compiler.
+.wrapper:
+  stage: check
+  timeout: 90m
+  needs: []
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends build-essential ca-certificates curl git pkg-config
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
+    - export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+    - !reference [.rfqontrol-over-https, before_script]
+
+wrapper:
+  extends: .wrapper
+  image: $IMAGE
+  variables:
+    DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+    GRADLE_OPTS: -Dorg.gradle.daemon=false
+  parallel:
+    matrix:
+      - WRAPPER: cpp
+        IMAGE: buildpack-deps:bookworm
+      - WRAPPER: csharp
+        IMAGE: mcr.microsoft.com/dotnet/sdk:8.0.428-jammy
+      - WRAPPER: dart
+        IMAGE: dart:3.14.5
+      - WRAPPER: java
+        IMAGE: eclipse-temurin:25.0.5_8-jdk-jammy
+      - WRAPPER: javascript
+        IMAGE: node:26.15.1-bookworm
+      - WRAPPER: r
+        IMAGE: rocker/r-ver:4.3.3
+      - WRAPPER: ruby
+        IMAGE: ruby:3.2-bookworm
+      - WRAPPER: swift
+        IMAGE: swift:6.4.4-jammy
+  script:
+    - bindings/$WRAPPER/scripts/test.sh
+
+python wrapper:
+  extends: .wrapper
+  image: ghcr.io/astral-sh/uv:0.14.0-debian
+  variables:
+    UV_PYTHON: "3.12"
+  script:
+    - cd bindings/python
+    - uv run pytest
+    - uvx ruff check .
+    - uvx ruff format --check .
+
+go wrapper:
+  extends: .wrapper
+  image: golang:1.27.5-bookworm
+  script:
+    - cargo build --release -p rfqontrol-tuner-ffi --features twin
+    - cd bindings/go
+    - test -z "$(gofmt -l .)"
+    - go vet ./...
+    - go test -race ./...
 
 # The jobs below make a release, on a tag v<version>.
 .release-tags:
