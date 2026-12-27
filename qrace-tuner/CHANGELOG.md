@@ -28,9 +28,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - rfqontrol at 0f17fad, which places `stretch` outside a `box` and reads `get_phase` after device gates
   when it compiles, arms a cluster without starting it, and whose twin folds shots whose drive lines'
   phases differ.
-- rfqontrol at 8d20110, which says what a program is refused for in typed details, lets a device
+- rfqontrol at e720042, which says what a program is refused for in typed details, lets a device
   configuration say how a program's gates and frames run, lists what a program declares, and bounds how
-  deep a program nests and how long converting it takes.
+  deep a program nests and how long converting it takes. Its generator writes the wrappers of other languages.
 - The C ABI's session is opened with a handle, `rfq_tuner_session_config_new` and a function for each option, in place
   of the struct `RfqTunerSessionConfig`: a field added to it broke the programs built before.
 - A tune in the C ABI is gone through event by event, with `rfq_tuner_start_tune` or `rfq_tuner_start_nodes` and
