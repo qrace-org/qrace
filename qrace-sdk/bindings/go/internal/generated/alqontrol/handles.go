@@ -122,6 +122,25 @@ func newHistogramOptions(pointer *C.AlqHistogramOptions) *HistogramOptions {
 	return (*HistogramOptions)(newHandle("HistogramOptions", false, unsafe.Pointer(pointer), free))
 }
 
+// The instructions of a circuit, or of one side of an `if`, in the order they are done.
+type Instructions handle
+
+// Close frees it, or has the last call that uses it free it. It is freed too once nothing refers to it.
+func (value *Instructions) Close() {
+	(*handle)(value).close()
+}
+
+func (value *Instructions) native() *C.AlqInstructions {
+	return (*C.AlqInstructions)((*handle)(value).get())
+}
+
+func newInstructions(pointer *C.AlqInstructions) *Instructions {
+	free := func(pointer unsafe.Pointer) {
+		C.alq_instructions_free((*C.AlqInstructions)(pointer))
+	}
+	return (*Instructions)(newHandle("Instructions", false, unsafe.Pointer(pointer), free))
+}
+
 // How a circuit is drawn as LaTeX. Each option is set by a function of its own.
 type LatexOptions handle
 

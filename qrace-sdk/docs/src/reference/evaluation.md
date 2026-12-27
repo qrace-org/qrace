@@ -102,7 +102,9 @@ then changes those, the one written nearest the gate first: `ctrl @ inv @ s a, b
 A phase of the whole state under a control is a phase gate: `ctrl @ gphase(a) q;` is `p(a) q;`.
 
 A gate is named for what it became, as Qiskit names it: `sdg` for the inverse of `s`, `rx(-a)` for that of
-`rx(a)`, `U_dg` for that of `U`, `x^0.5` for a power, and `cx` for a controlled `x`.
+`rx(a)`, `U_dg` for that of `U`, with the angles of `U`, `x^0.5` for a power, and `cx` for a controlled `x`. The name
+that an instruction gives, `name()`, ends in the number its controls are to make where some are open, the first the
+lowest bit: `cx_o0` for `negctrl @ x`, and `ccx_o1` where the first is to be 1 and the second 0.
 
 ## Instructions
 
@@ -121,12 +123,24 @@ An `Evaluation` has the registers of the program, `qregs` and `cregs`, and its `
 
 A gate is applied where its `controls` are 1 and its `open_controls` are 0.
 
+Whatever an instruction is, it says as much of itself:
+
+| Method | Gives |
+|---|---|
+| `name()` | The name of a gate, or `gphase`, `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else` |
+| `params()` | The angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 a bit is set to |
+| `qubits()` | The qubits it is on: the controls of a gate and then its targets |
+| `clbits()` | The bits it writes, after those that an `if` reads |
+
+The qubits and bits of an `if_else` are those of its two blocks, and one may be there twice.
+
 ## What depends on a measurement
 
 An `if` or a `switch` on bits that were measured, as `if (c) { x q; }`, comes to a `Branch`:
 
 - Its `condition` has the bits it reads, `clbits`, and whether it holds for each value they can have, `holds`:
-  `c == 2` on two bits is `[false, false, true, false]`. It reads 10 measured bits at most.
+  `c == 2` on two bits is `[false, false, true, false]`, and `values()` lists the 2 alone. It reads 10 measured bits at
+  most.
 - Its `if_block` and `else_block` are the instructions of its sides, which may have branches of their own.
 - A `switch` is a branch for each case that a measured value leads to, each in the `else_block` of the one before. One
   of more than 8 such cases is a branch on whether the value is in the first half of them, with each half in a side.

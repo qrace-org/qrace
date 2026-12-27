@@ -85,6 +85,19 @@ extension AlqontrolLayer {
         }
     }
 
+    /// The instructions of a circuit, or of one side of an `if`, in the order they are done.
+    final class Instructions {
+        let pointer: OpaquePointer?
+
+        init(_ pointer: OpaquePointer?) {
+            self.pointer = pointer
+        }
+
+        deinit {
+            alq_instructions_free(pointer)
+        }
+    }
+
     /// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
     final class LatexOptions {
         let pointer: OpaquePointer?

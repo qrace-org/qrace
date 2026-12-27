@@ -57,6 +57,13 @@ final class HistogramOptions extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('alq_histogram_options_free'));
 }
 
+/// The instructions of a circuit, or of one side of an `if`, in the order they are done.
+final class Instructions extends NativeHandle {
+  Instructions(int address) : super(address, _finalizer, native.instructionsFree, isShared: false);
+
+  static final _finalizer = NativeFinalizer(library.lookup('alq_instructions_free'));
+}
+
 /// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
 final class LatexOptions extends NativeHandle {
   LatexOptions(int address) : super(address, _finalizer, native.latexOptionsFree, isShared: false);

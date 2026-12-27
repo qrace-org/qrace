@@ -110,7 +110,8 @@ reads both libraries.
   free it. It is valid until its handle is freed, and is left as it was on a failure.
 - **A struct points into its handle.** The name of an `AlqRegister` is the circuit's, the key of an `AlqCount`
   the counts', the label of an `AlqPauliTerm` the observable's, the amplitudes and the probabilities the
-  state's, and the values the gradient's: each is valid until its handle is freed.
+  state's, the values the gradient's, and the qubits of an instruction the instructions': each is valid until its
+  handle is freed.
 - **An enum is given as one of its values.** C takes any number for an `AlqTheme` or an `AlqEntanglement`, and
   the library does not check it: what another number does is undefined.
 - **Null is an error, not a crash**, and so is text that is not UTF-8: both give `ALQ_INVALID_INPUT`. Text ends
@@ -140,6 +141,12 @@ reads both libraries.
 | `alq_quantum_circuit_delay(circuit, duration, qubits, qubit_count, unit)` | Makes qubits wait, or all of them if there are none. The unit is `ns`, `us`, `ms` or `s`. |
 | `alq_quantum_circuit_depth(circuit, &depth)`, `alq_quantum_circuit_size(circuit, &size)` | How many steps the circuit takes if operations on different qubits are done at once, and how many gates, measurements, resets and delays it has. |
 | `alq_quantum_circuit_count_ops(circuit, &counts)` | How many of each operation the circuit has, by name, as an `AlqCounts` to free with `alq_counts_free`. |
+| `alq_quantum_circuit_get_instructions(circuit, &instructions)`, `alq_instructions_free(instructions)` | What the circuit [comes to](./evaluation.md#instructions), as an `AlqInstructions`: its loops are run and its definitions opened. |
+| `alq_instructions_get_count(instructions, &count)`, `alq_instructions_get_name(instructions, index, &name)` | How many instructions there are, and what the one at an index is called: `cx`, `measure`, `delay`, or a [name](./evaluation.md#modifiers) that modifiers make, as `cx_o0`. |
+| `alq_instructions_get_params(instructions, index, &params, &param_count)` | Its angles in radians, or the seconds of a delay. |
+| `alq_instructions_get_qubits(instructions, index, &qubits, &qubit_count)`, `alq_instructions_get_clbits(instructions, index, &clbits, &clbit_count)` | The qubits it is on, the controls first, and the bits it writes. |
+| `alq_instructions_get_condition_clbits(instructions, index, &clbits, &clbit_count)`, `alq_instructions_get_condition_values(instructions, index, &values, &value_count)` | The bits an `if_else` is decided by, and the numbers they make that its first block is done for, the first bit the lowest. |
+| `alq_instructions_get_if_block(instructions, index, &block)`, `alq_instructions_get_else_block(instructions, index, &block)` | The two blocks of an `if_else`, each an `AlqInstructions` of its own. |
 | `alq_quantum_circuit_num_qubits(circuit, &num_qubits)`, `alq_quantum_circuit_num_clbits(circuit, &num_clbits)` | How many qubits, and bits, the circuit has. |
 | `alq_quantum_circuit_get_qreg_count(circuit, &count)`, `alq_quantum_circuit_get_qreg(circuit, index, &qreg)` | The quantum registers, in the order of their qubits, as `AlqRegister`s: a `name`, a `size`, and `is_indexed`, which is false for one declared without a size, as `qubit q;`. |
 | `alq_quantum_circuit_get_creg_count(circuit, &count)`, `alq_quantum_circuit_get_creg(circuit, index, &creg)` | The classical registers, in the order of their bits. |

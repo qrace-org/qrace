@@ -66,6 +66,7 @@ static void a_null_circuit_is_refused_by_every_function(void) {
     const char *name = NULL;
     AlqQuantumCircuit *made = NULL;
     AlqCounts *ops = NULL;
+    AlqInstructions *instructions = NULL;
 
     CHECK(is_refused_as_null(alq_quantum_circuit_add_quantum_register(NULL, 1, "a"), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_add_classical_register(NULL, 1, "a"), "circuit"));
@@ -78,6 +79,10 @@ static void a_null_circuit_is_refused_by_every_function(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_depth(NULL, &number), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_size(NULL, &number), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_count_ops(NULL, &ops), "circuit"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_instructions(NULL, &instructions), "circuit"));
+    CHECK(is_refused_as_null(alq_instructions_get_count(NULL, &number), "instructions"));
+    CHECK(is_refused_as_null(alq_instructions_get_name(NULL, 0, &name), "instructions"));
+    alq_instructions_free(NULL);
     CHECK(is_refused_as_null(alq_quantum_circuit_num_qubits(NULL, &number), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_num_clbits(NULL, &number), "circuit"));
     CHECK(is_refused_as_null(alq_quantum_circuit_get_qreg_count(NULL, &number), "circuit"));
@@ -141,6 +146,7 @@ static void what_is_read_of_a_circuit_is_not_written_to_null(void) {
     CHECK(is_refused_as_null(alq_quantum_circuit_depth(circuit, NULL), "depth"));
     CHECK(is_refused_as_null(alq_quantum_circuit_size(circuit, NULL), "size"));
     CHECK(is_refused_as_null(alq_quantum_circuit_count_ops(circuit, NULL), "counts"));
+    CHECK(is_refused_as_null(alq_quantum_circuit_get_instructions(circuit, NULL), "instructions"));
     alq_quantum_circuit_free(circuit);
 }
 

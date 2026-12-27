@@ -223,6 +223,56 @@ final histogramOptionsSetTheme = library.lookupFunction<
   int Function(Pointer<Void>, int)
 >('alq_histogram_options_set_theme');
 
+final instructionsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_instructions_free');
+
+final instructionsGetClbits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Size>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Size>>, Pointer<Size>)
+>('alq_instructions_get_clbits');
+
+final instructionsGetConditionClbits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Size>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Size>>, Pointer<Size>)
+>('alq_instructions_get_condition_clbits');
+
+final instructionsGetConditionValues = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Uint64>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Uint64>>, Pointer<Size>)
+>('alq_instructions_get_condition_values');
+
+final instructionsGetCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_instructions_get_count');
+
+final instructionsGetElseBlock = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('alq_instructions_get_else_block');
+
+final instructionsGetIfBlock = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('alq_instructions_get_if_block');
+
+final instructionsGetName = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Char>>)
+>('alq_instructions_get_name');
+
+final instructionsGetParams = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Double>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Double>>, Pointer<Size>)
+>('alq_instructions_get_params');
+
+final instructionsGetQubits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Size>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Size>>, Pointer<Size>)
+>('alq_instructions_get_qubits');
+
 final lastErrorColumn = library.lookupFunction<
   Uint32 Function(),
   int Function()
@@ -452,6 +502,11 @@ final quantumCircuitGetCregCount = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Size>),
   int Function(Pointer<Void>, Pointer<Size>)
 >('alq_quantum_circuit_get_creg_count');
+
+final quantumCircuitGetInstructions = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_get_instructions');
 
 final quantumCircuitGetParameter = library.lookupFunction<
   Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Char>>),

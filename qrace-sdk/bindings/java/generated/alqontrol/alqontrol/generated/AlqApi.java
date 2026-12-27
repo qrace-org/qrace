@@ -523,6 +523,172 @@ public final class AlqApi {
     }
 
     /**
+     * Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
+     * many there are. Those an `if_else` reads come before them, and one may come twice.
+     *
+     * The array is the instructions', valid until they are freed.
+     */
+    public static long[] instructionsGetClbits(AlqInstructions instructions, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
+            MemorySegment clbitsNative = arena.allocate(8L, 8L);
+            MemorySegment clbitCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_instructions_get_clbits(instructionsNative, index, clbitsNative, clbitCountNative));
+            long[] clbitsNativeRead = new long[Memory.count(clbitsNative.get(ADDRESS, 0), clbitCountNative.get(JAVA_LONG, 0))];
+            MemorySegment clbitsNativeReadView = Memory.view(clbitsNative.get(ADDRESS, 0), clbitsNativeRead.length * 8L);
+            for (int i = 0; i < clbitsNativeRead.length; i++) {
+                clbitsNativeRead[i] = clbitsNativeReadView.get(JAVA_LONG, i * 8L);
+            }
+            return clbitsNativeRead;
+        }
+    }
+
+    /**
+     * Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`
+     * how many there are: none for any other instruction.
+     *
+     * The array is the instructions', valid until they are freed.
+     */
+    public static long[] instructionsGetConditionClbits(AlqInstructions instructions, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
+            MemorySegment clbitsNative = arena.allocate(8L, 8L);
+            MemorySegment clbitCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_instructions_get_condition_clbits(instructionsNative, index, clbitsNative, clbitCountNative));
+            long[] clbitsNativeRead = new long[Memory.count(clbitsNative.get(ADDRESS, 0), clbitCountNative.get(JAVA_LONG, 0))];
+            MemorySegment clbitsNativeReadView = Memory.view(clbitsNative.get(ADDRESS, 0), clbitsNativeRead.length * 8L);
+            for (int i = 0; i < clbitsNativeRead.length; i++) {
+                clbitsNativeRead[i] = clbitsNativeReadView.get(JAVA_LONG, i * 8L);
+            }
+            return clbitsNativeRead;
+        }
+    }
+
+    /**
+     * Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to
+     * `*value_count` how many there are. The first of the bits that decide is the lowest bit of a
+     * number. For any other number the `else` is done.
+     *
+     * The array is the instructions', valid until they are freed.
+     */
+    public static long[] instructionsGetConditionValues(AlqInstructions instructions, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
+            MemorySegment valuesNative = arena.allocate(8L, 8L);
+            MemorySegment valueCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_instructions_get_condition_values(instructionsNative, index, valuesNative, valueCountNative));
+            long[] valuesNativeRead = new long[Memory.count(valuesNative.get(ADDRESS, 0), valueCountNative.get(JAVA_LONG, 0))];
+            MemorySegment valuesNativeReadView = Memory.view(valuesNative.get(ADDRESS, 0), valuesNativeRead.length * 8L);
+            for (int i = 0; i < valuesNativeRead.length; i++) {
+                valuesNativeRead[i] = valuesNativeReadView.get(JAVA_LONG, i * 8L);
+            }
+            return valuesNativeRead;
+        }
+    }
+
+    /**
+     * Writes to `*count` how many instructions there are.
+     */
+    public static long instructionsGetCount(AlqInstructions instructions) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
+            MemorySegment countNative = arena.allocate(8L, 8L);
+            check(Native.alq_instructions_get_count(instructionsNative, countNative));
+            return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
+     * without an `else`, or for one that is no `if_else`.
+     *
+     * On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+     * is null.
+     */
+    public static AlqInstructions instructionsGetElseBlock(AlqInstructions instructions, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
+            MemorySegment blockNative = arena.allocate(8L, 8L);
+            check(Native.alq_instructions_get_else_block(instructionsNative, index, blockNative));
+            return new AlqInstructions(blockNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
+     * no `if_else`.
+     *
+     * On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+     * is null.
+     */
+    public static AlqInstructions instructionsGetIfBlock(AlqInstructions instructions, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
+            MemorySegment blockNative = arena.allocate(8L, 8L);
+            check(Native.alq_instructions_get_if_block(instructionsNative, index, blockNative));
+            return new AlqInstructions(blockNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,
+     * `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.
+     *
+     * It is zero-terminated text the instructions own, valid until they are freed.
+     */
+    public static String instructionsGetName(AlqInstructions instructions, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
+            MemorySegment nameNative = arena.allocate(8L, 8L);
+            check(Native.alq_instructions_get_name(instructionsNative, index, nameNative));
+            return Memory.readText(nameNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many
+     * there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+     * `set_bit` gives a bit.
+     *
+     * The array is the instructions', valid until they are freed.
+     */
+    public static double[] instructionsGetParams(AlqInstructions instructions, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
+            MemorySegment paramsNative = arena.allocate(8L, 8L);
+            MemorySegment paramCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_instructions_get_params(instructionsNative, index, paramsNative, paramCountNative));
+            double[] paramsNativeRead = new double[Memory.count(paramsNative.get(ADDRESS, 0), paramCountNative.get(JAVA_LONG, 0))];
+            MemorySegment paramsNativeReadView = Memory.view(paramsNative.get(ADDRESS, 0), paramsNativeRead.length * 8L);
+            for (int i = 0; i < paramsNativeRead.length; i++) {
+                paramsNativeRead[i] = paramsNativeReadView.get(JAVA_DOUBLE, i * 8L);
+            }
+            return paramsNativeRead;
+        }
+    }
+
+    /**
+     * Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how
+     * many there are. The controls of a gate come first, and one of an `if_else` may come twice.
+     *
+     * The array is the instructions', valid until they are freed.
+     */
+    public static long[] instructionsGetQubits(AlqInstructions instructions, long index) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(instructions)) {
+            MemorySegment instructionsNative = uses.getPointer(instructions);
+            MemorySegment qubitsNative = arena.allocate(8L, 8L);
+            MemorySegment qubitCountNative = arena.allocate(8L, 8L);
+            check(Native.alq_instructions_get_qubits(instructionsNative, index, qubitsNative, qubitCountNative));
+            long[] qubitsNativeRead = new long[Memory.count(qubitsNative.get(ADDRESS, 0), qubitCountNative.get(JAVA_LONG, 0))];
+            MemorySegment qubitsNativeReadView = Memory.view(qubitsNative.get(ADDRESS, 0), qubitsNativeRead.length * 8L);
+            for (int i = 0; i < qubitsNativeRead.length; i++) {
+                qubitsNativeRead[i] = qubitsNativeReadView.get(JAVA_LONG, i * 8L);
+            }
+            return qubitsNativeRead;
+        }
+    }
+
+    /**
      * Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
      *
      * On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -1120,6 +1286,23 @@ public final class AlqApi {
             MemorySegment countNative = arena.allocate(8L, 8L);
             check(Native.alq_quantum_circuit_get_creg_count(circuitNative, countNative));
             return countNative.get(JAVA_LONG, 0);
+        }
+    }
+
+    /**
+     * Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+     * the gates of `stdgates.inc`, and its angles are worked out.
+     *
+     * On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
+     * null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
+     * anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+     */
+    public static AlqInstructions quantumCircuitGetInstructions(AlqQuantumCircuit circuit) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(circuit)) {
+            MemorySegment circuitNative = uses.getPointer(circuit);
+            MemorySegment instructionsNative = arena.allocate(8L, 8L);
+            check(Native.alq_quantum_circuit_get_instructions(circuitNative, instructionsNative));
+            return new AlqInstructions(instructionsNative.get(ADDRESS, 0));
         }
     }
 

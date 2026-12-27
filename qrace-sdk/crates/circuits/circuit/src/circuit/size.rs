@@ -22,12 +22,6 @@ use rfqontrol_error::Result;
 
 use crate::circuit::QuantumCircuit;
 
-const MEASURE: &str = "measure";
-const RESET: &str = "reset";
-const BARRIER: &str = "barrier";
-const DELAY: &str = "delay";
-const BRANCH: &str = "if_else";
-
 impl QuantumCircuit {
     /// How many steps the circuit takes if operations on different qubits are done at once:
     /// the longest row of operations that each wait for the one before. A barrier is no step.
@@ -40,8 +34,8 @@ impl QuantumCircuit {
             if !is_step(instruction) {
                 continue;
             }
-            let (mut wires, clbits) = get_wires(instruction);
-            wires.extend(clbits.iter().map(|clbit| num_qubits + clbit));
+            let mut wires = instruction.qubits();
+            wires.extend(instruction.clbits().iter().map(|clbit| num_qubits + clbit));
             let step = get_highest(&step_counts, &wires) + 1;
             for wire in wires {
                 step_counts[wire] = step;
@@ -64,8 +58,8 @@ impl QuantumCircuit {
         let evaluation = self.evaluate()?;
         let mut counts = BTreeMap::new();
         for instruction in &evaluation.instructions {
-            if let Some(name) = get_name(instruction) {
-                *counts.entry(name.to_owned()).or_insert(0) += 1;
+            if is_operation(instruction) {
+                *counts.entry(instruction.name()).or_insert(0) += 1;
             }
         }
         Ok(counts)
@@ -81,58 +75,16 @@ fn get_highest(step_counts: &[usize], wires: &[usize]) -> usize {
     highest
 }
 
-/// Whether an instruction is a step of a circuit: a barrier, a phase of the whole state, and a
-/// bit the program sets are not.
+/// Whether an instruction is a step of a circuit. A barrier is an operation, and no step.
 fn is_step(instruction: &Instruction) -> bool {
+    is_operation(instruction) && !matches!(instruction, Instruction::Barrier { .. })
+}
+
+/// Whether an instruction is counted among the operations: a phase of the whole state, and a bit
+/// the program sets, are not.
+fn is_operation(instruction: &Instruction) -> bool {
     !matches!(
         instruction,
-        Instruction::Barrier { .. }
-            | Instruction::GlobalPhase { .. }
-            | Instruction::SetClbit { .. }
+        Instruction::GlobalPhase { .. } | Instruction::SetClbit { .. }
     )
-}
-
-/// The qubits an instruction is on, and the bits it reads or writes. One may be in them twice.
-pub(super) fn get_wires(instruction: &Instruction) -> (Vec<usize>, Vec<usize>) {
-    match instruction {
-        Instruction::Gate(gate) => {
-            let qubits = [
-                gate.controls.as_slice(),
-                gate.open_controls.as_slice(),
-                gate.targets.as_slice(),
-            ]
-            .concat();
-            (qubits, Vec::new())
-        }
-        Instruction::Measure { qubit, clbit } => (vec![*qubit], clbit.iter().copied().collect()),
-        Instruction::Reset { qubit } => (vec![*qubit], Vec::new()),
-        Instruction::Barrier { qubits } | Instruction::Delay { qubits, .. } => {
-            (qubits.clone(), Vec::new())
-        }
-        Instruction::GlobalPhase { .. } => (Vec::new(), Vec::new()),
-        Instruction::SetClbit { clbit, .. } => (Vec::new(), vec![*clbit]),
-        Instruction::Branch(branch) => {
-            let mut qubits = Vec::new();
-            let mut clbits = branch.condition.clbits.clone();
-            for inner in branch.if_block.iter().chain(&branch.else_block) {
-                let (inner_qubits, inner_clbits) = get_wires(inner);
-                qubits.extend(inner_qubits);
-                clbits.extend(inner_clbits);
-            }
-            (qubits, clbits)
-        }
-    }
-}
-
-/// The name an operation is counted under. None for what is counted under no name.
-fn get_name(instruction: &Instruction) -> Option<&str> {
-    match instruction {
-        Instruction::Gate(gate) => Some(&gate.name),
-        Instruction::Measure { .. } => Some(MEASURE),
-        Instruction::Reset { .. } => Some(RESET),
-        Instruction::Barrier { .. } => Some(BARRIER),
-        Instruction::Delay { .. } => Some(DELAY),
-        Instruction::Branch(_) => Some(BRANCH),
-        Instruction::GlobalPhase { .. } | Instruction::SetClbit { .. } => None,
-    }
 }

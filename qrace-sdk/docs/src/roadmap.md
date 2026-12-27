@@ -20,7 +20,6 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 3: JavaScript, C# and Java
 
-- The C ABI for the instructions a program comes to, which `QuantumCircuit::evaluate` gives in Rust.
 - A way to ask the loaded library its version, added to the generator and to both C ABIs together: a wrapper
   has the version as a constant, and the C ABI has no function for it.
 - The generator of wrappers, in rfqontrol's repository, and one image with every language's tools.

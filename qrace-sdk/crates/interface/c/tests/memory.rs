@@ -83,6 +83,7 @@ fn use_the_library() {
     make_ready_made_circuits();
     fit_a_circuit();
     count_the_shots_of_a_device();
+    read_the_instructions_of_a_circuit();
 }
 
 fn format_a_program() {
@@ -548,6 +549,26 @@ fn count_the_shots_of_a_device() {
         );
         alq_counts_free(counts);
         alq_measured_bits_free(measured);
+        alq_quantum_circuit_free(circuit);
+    }
+}
+
+fn read_the_instructions_of_a_circuit() {
+    let program = c"qubit q; bit c; c = measure q; if (c) { U(1, 2, 3) q; }";
+    let mut circuit = ptr::null_mut();
+    let mut instructions = ptr::null_mut();
+    let mut block = ptr::null_mut();
+    // SAFETY: the text is zero-terminated, each pointer can be written to, and each handle is
+    // freed once.
+    unsafe {
+        alq_quantum_circuit_from_qasm(program.as_ptr(), &mut circuit);
+        alq_quantum_circuit_get_instructions(circuit, &mut instructions);
+        assert_eq!(
+            alq_instructions_get_if_block(instructions, 1, &mut block),
+            AlqStatus::ALQ_OK
+        );
+        alq_instructions_free(block);
+        alq_instructions_free(instructions);
         alq_quantum_circuit_free(circuit);
     }
 }

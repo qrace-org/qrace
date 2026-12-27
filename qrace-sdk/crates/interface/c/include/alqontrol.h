@@ -88,6 +88,9 @@ typedef struct AlqGradient AlqGradient;
 // How counts are drawn as SVG. Each option is set by a function of its own.
 typedef struct AlqHistogramOptions AlqHistogramOptions;
 
+// The instructions of a circuit, or of one side of an if, in the order they are done.
+typedef struct AlqInstructions AlqInstructions;
+
 // How a circuit is drawn as LaTeX. Each option is set by a function of its own.
 typedef struct AlqLatexOptions AlqLatexOptions;
 
@@ -659,6 +662,126 @@ AlqStatus alq_gradient_get_values(const struct AlqGradient *gradient,
 //
 // gradient must be null or a handle of a gradient that was not freed before.
 void alq_gradient_free(struct AlqGradient *gradient);
+
+// Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+// the gates of stdgates.inc, and its angles are worked out.
+//
+// On success *instructions is a handle to free with alq_instructions_free; on failure it is
+// null. A circuit with parameters that have no value is ALQ_INVALID_INPUT, and one that decides
+// anything but an if or a switch by what it measures is ALQ_UNSUPPORTED.
+//
+// circuit must be a handle of a circuit, and instructions must point to memory a pointer can be
+// written to.
+AlqStatus alq_quantum_circuit_get_instructions(const struct AlqQuantumCircuit *circuit,
+                                               struct AlqInstructions **instructions);
+
+// Writes to *count how many instructions there are.
+//
+// instructions must be a handle of instructions, and count must point to memory a size_t can
+// be written to.
+AlqStatus alq_instructions_get_count(const struct AlqInstructions *instructions, size_t *count);
+
+// Writes to *name what the instruction at index is called: the name of a gate, or gphase,
+// measure, reset, barrier, delay, set_bit or if_else.
+//
+// It is zero-terminated text the instructions own, valid until they are freed.
+//
+// instructions must be a handle of instructions, and name must point to memory a pointer can be
+// written to.
+AlqStatus alq_instructions_get_name(const struct AlqInstructions *instructions,
+                                    size_t index,
+                                    const char **name);
+
+// Writes to *params the numbers of the instruction at index, and to *param_count how many
+// there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+// set_bit gives a bit.
+//
+// The array is the instructions', valid until they are freed.
+//
+// instructions must be a handle of instructions, params must point to memory a pointer can be
+// written to, and param_count to memory a size_t can be written to.
+AlqStatus alq_instructions_get_params(const struct AlqInstructions *instructions,
+                                      size_t index,
+                                      const double **params,
+                                      size_t *param_count);
+
+// Writes to *qubits the qubits that the instruction at index is on, and to *qubit_count how
+// many there are. The controls of a gate come first, and one of an if_else may come twice.
+//
+// The array is the instructions', valid until they are freed.
+//
+// instructions must be a handle of instructions, qubits must point to memory a pointer can be
+// written to, and qubit_count to memory a size_t can be written to.
+AlqStatus alq_instructions_get_qubits(const struct AlqInstructions *instructions,
+                                      size_t index,
+                                      const size_t **qubits,
+                                      size_t *qubit_count);
+
+// Writes to *clbits the bits that the instruction at index writes, and to *clbit_count how
+// many there are. Those an if_else reads come before them, and one may come twice.
+//
+// The array is the instructions', valid until they are freed.
+//
+// instructions must be a handle of instructions, clbits must point to memory a pointer can be
+// written to, and clbit_count to memory a size_t can be written to.
+AlqStatus alq_instructions_get_clbits(const struct AlqInstructions *instructions,
+                                      size_t index,
+                                      const size_t **clbits,
+                                      size_t *clbit_count);
+
+// Writes to *clbits the bits that the if_else at index is decided by, and to *clbit_count
+// how many there are: none for any other instruction.
+//
+// The array is the instructions', valid until they are freed.
+//
+// instructions must be a handle of instructions, clbits must point to memory a pointer can be
+// written to, and clbit_count to memory a size_t can be written to.
+AlqStatus alq_instructions_get_condition_clbits(const struct AlqInstructions *instructions,
+                                                size_t index,
+                                                const size_t **clbits,
+                                                size_t *clbit_count);
+
+// Writes to *values the numbers for which the if_else at index does its first block, and to
+// *value_count how many there are. The first of the bits that decide is the lowest bit of a
+// number. For any other number the else is done.
+//
+// The array is the instructions', valid until they are freed.
+//
+// instructions must be a handle of instructions, values must point to memory a pointer can be
+// written to, and value_count to memory a size_t can be written to.
+AlqStatus alq_instructions_get_condition_values(const struct AlqInstructions *instructions,
+                                                size_t index,
+                                                const uint64_t **values,
+                                                size_t *value_count);
+
+// Gives what the if_else at index does if its condition holds: no instructions for one that is
+// no if_else.
+//
+// On success *block is a handle of its own, to free with alq_instructions_free; on failure it
+// is null.
+//
+// instructions must be a handle of instructions, and block must point to memory a pointer can be
+// written to.
+AlqStatus alq_instructions_get_if_block(const struct AlqInstructions *instructions,
+                                        size_t index,
+                                        struct AlqInstructions **block);
+
+// Gives what the if_else at index does if its condition does not hold: no instructions for one
+// without an else, or for one that is no if_else.
+//
+// On success *block is a handle of its own, to free with alq_instructions_free; on failure it
+// is null.
+//
+// instructions must be a handle of instructions, and block must point to memory a pointer can be
+// written to.
+AlqStatus alq_instructions_get_else_block(const struct AlqInstructions *instructions,
+                                          size_t index,
+                                          struct AlqInstructions **block);
+
+// Frees instructions. Passing null does nothing.
+//
+// instructions must be null or a handle of instructions that was not freed before.
+void alq_instructions_free(struct AlqInstructions *instructions);
 
 // Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 //

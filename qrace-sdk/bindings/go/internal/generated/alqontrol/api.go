@@ -577,6 +577,182 @@ func HistogramOptionsSetTheme(options *HistogramOptions, theme Theme) (err error
 	return err
 }
 
+// Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
+// many there are. Those an `if_else` reads come before them, and one may come twice.
+//
+// The array is the instructions', valid until they are freed.
+func InstructionsGetClbits(instructions *Instructions, index_ int) (clbits []int, err error) {
+	call := newCall((*handle)(instructions))
+	defer call.end()
+	instructionsNative := instructions.native()
+	indexNative := call.size("index", index_)
+	var clbitsNative *C.size_t
+	var clbitCountNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.alq_instructions_get_clbits(instructionsNative, indexNative, &clbitsNative, &clbitCountNative))
+	})
+	if err != nil {
+		return
+	}
+	return readAll(clbitsNative, clbitCountNative, func(item C.size_t) int { return int(item) }), nil
+}
+
+// Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`
+// how many there are: none for any other instruction.
+//
+// The array is the instructions', valid until they are freed.
+func InstructionsGetConditionClbits(instructions *Instructions, index_ int) (clbits []int, err error) {
+	call := newCall((*handle)(instructions))
+	defer call.end()
+	instructionsNative := instructions.native()
+	indexNative := call.size("index", index_)
+	var clbitsNative *C.size_t
+	var clbitCountNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.alq_instructions_get_condition_clbits(instructionsNative, indexNative, &clbitsNative, &clbitCountNative))
+	})
+	if err != nil {
+		return
+	}
+	return readAll(clbitsNative, clbitCountNative, func(item C.size_t) int { return int(item) }), nil
+}
+
+// Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to
+// `*value_count` how many there are. The first of the bits that decide is the lowest bit of a
+// number. For any other number the `else` is done.
+//
+// The array is the instructions', valid until they are freed.
+func InstructionsGetConditionValues(instructions *Instructions, index_ int) (values []uint64, err error) {
+	call := newCall((*handle)(instructions))
+	defer call.end()
+	instructionsNative := instructions.native()
+	indexNative := call.size("index", index_)
+	var valuesNative *C.uint64_t
+	var valueCountNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.alq_instructions_get_condition_values(instructionsNative, indexNative, &valuesNative, &valueCountNative))
+	})
+	if err != nil {
+		return
+	}
+	return readAll(valuesNative, valueCountNative, func(item C.uint64_t) uint64 { return uint64(item) }), nil
+}
+
+// Writes to `*count` how many instructions there are.
+func InstructionsGetCount(instructions *Instructions) (count int, err error) {
+	call := newCall((*handle)(instructions))
+	defer call.end()
+	instructionsNative := instructions.native()
+	var countNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.alq_instructions_get_count(instructionsNative, &countNative))
+	})
+	if err != nil {
+		return
+	}
+	return int(countNative), nil
+}
+
+// Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
+// without an `else`, or for one that is no `if_else`.
+//
+// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+// is null.
+func InstructionsGetElseBlock(instructions *Instructions, index_ int) (block *Instructions, err error) {
+	call := newCall((*handle)(instructions))
+	defer call.end()
+	instructionsNative := instructions.native()
+	indexNative := call.size("index", index_)
+	var blockNative *C.AlqInstructions
+	err = call.run(func() int32 {
+		return int32(C.alq_instructions_get_else_block(instructionsNative, indexNative, &blockNative))
+	})
+	if err != nil {
+		return
+	}
+	return newInstructions(blockNative), nil
+}
+
+// Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
+// no `if_else`.
+//
+// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+// is null.
+func InstructionsGetIfBlock(instructions *Instructions, index_ int) (block *Instructions, err error) {
+	call := newCall((*handle)(instructions))
+	defer call.end()
+	instructionsNative := instructions.native()
+	indexNative := call.size("index", index_)
+	var blockNative *C.AlqInstructions
+	err = call.run(func() int32 {
+		return int32(C.alq_instructions_get_if_block(instructionsNative, indexNative, &blockNative))
+	})
+	if err != nil {
+		return
+	}
+	return newInstructions(blockNative), nil
+}
+
+// Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,
+// `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.
+//
+// It is zero-terminated text the instructions own, valid until they are freed.
+func InstructionsGetName(instructions *Instructions, index_ int) (name *string, err error) {
+	call := newCall((*handle)(instructions))
+	defer call.end()
+	instructionsNative := instructions.native()
+	indexNative := call.size("index", index_)
+	var nameNative *C.char
+	err = call.run(func() int32 {
+		return int32(C.alq_instructions_get_name(instructionsNative, indexNative, &nameNative))
+	})
+	if err != nil {
+		return
+	}
+	return readText(nameNative), nil
+}
+
+// Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many
+// there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+// `set_bit` gives a bit.
+//
+// The array is the instructions', valid until they are freed.
+func InstructionsGetParams(instructions *Instructions, index_ int) (params []float64, err error) {
+	call := newCall((*handle)(instructions))
+	defer call.end()
+	instructionsNative := instructions.native()
+	indexNative := call.size("index", index_)
+	var paramsNative *C.double
+	var paramCountNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.alq_instructions_get_params(instructionsNative, indexNative, &paramsNative, &paramCountNative))
+	})
+	if err != nil {
+		return
+	}
+	return readAll(paramsNative, paramCountNative, func(item C.double) float64 { return float64(item) }), nil
+}
+
+// Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how
+// many there are. The controls of a gate come first, and one of an `if_else` may come twice.
+//
+// The array is the instructions', valid until they are freed.
+func InstructionsGetQubits(instructions *Instructions, index_ int) (qubits []int, err error) {
+	call := newCall((*handle)(instructions))
+	defer call.end()
+	instructionsNative := instructions.native()
+	indexNative := call.size("index", index_)
+	var qubitsNative *C.size_t
+	var qubitCountNative C.size_t
+	err = call.run(func() int32 {
+		return int32(C.alq_instructions_get_qubits(instructionsNative, indexNative, &qubitsNative, &qubitCountNative))
+	})
+	if err != nil {
+		return
+	}
+	return readAll(qubitsNative, qubitCountNative, func(item C.size_t) int { return int(item) }), nil
+}
+
 // Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 //
 // On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -1248,6 +1424,26 @@ func QuantumCircuitGetCregCount(circuit *QuantumCircuit) (count int, err error) 
 		return
 	}
 	return int(countNative), nil
+}
+
+// Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+// the gates of `stdgates.inc`, and its angles are worked out.
+//
+// On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
+// null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
+// anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+func QuantumCircuitGetInstructions(circuit *QuantumCircuit) (instructions *Instructions, err error) {
+	call := newCall((*handle)(circuit))
+	defer call.end()
+	circuitNative := circuit.native()
+	var instructionsNative *C.AlqInstructions
+	err = call.run(func() int32 {
+		return int32(C.alq_quantum_circuit_get_instructions(circuitNative, &instructionsNative))
+	})
+	if err != nil {
+		return
+	}
+	return newInstructions(instructionsNative), nil
 }
 
 // Writes to `*name` the name of the parameter at `index`, from 0. The parameters are in the

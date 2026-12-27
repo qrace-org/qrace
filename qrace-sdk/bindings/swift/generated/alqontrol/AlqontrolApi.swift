@@ -438,6 +438,128 @@ extension AlqontrolLayer {
         try check(alq_histogram_options_set_theme(optionsNative, themeNative))
     }
 
+    /// Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
+    /// many there are. Those an `if_else` reads come before them, and one may come twice.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    static func instructionsGetClbits(instructions: Instructions?, index: Int) throws -> [Int] {
+        defer { withExtendedLifetime(instructions) {} }
+        let instructionsNative = instructions?.pointer
+        let indexNative = index
+        var clbitsNative: UnsafePointer<Int>?
+        var clbitCountNative = 0
+        try check(alq_instructions_get_clbits(instructionsNative, indexNative, &clbitsNative, &clbitCountNative))
+        return readArray(clbitsNative, clbitCountNative)
+    }
+
+    /// Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`
+    /// how many there are: none for any other instruction.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    static func instructionsGetConditionClbits(instructions: Instructions?, index: Int) throws -> [Int] {
+        defer { withExtendedLifetime(instructions) {} }
+        let instructionsNative = instructions?.pointer
+        let indexNative = index
+        var clbitsNative: UnsafePointer<Int>?
+        var clbitCountNative = 0
+        try check(alq_instructions_get_condition_clbits(instructionsNative, indexNative, &clbitsNative, &clbitCountNative))
+        return readArray(clbitsNative, clbitCountNative)
+    }
+
+    /// Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to
+    /// `*value_count` how many there are. The first of the bits that decide is the lowest bit of a
+    /// number. For any other number the `else` is done.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    static func instructionsGetConditionValues(instructions: Instructions?, index: Int) throws -> [UInt64] {
+        defer { withExtendedLifetime(instructions) {} }
+        let instructionsNative = instructions?.pointer
+        let indexNative = index
+        var valuesNative: UnsafePointer<UInt64>?
+        var valueCountNative = 0
+        try check(alq_instructions_get_condition_values(instructionsNative, indexNative, &valuesNative, &valueCountNative))
+        return readArray(valuesNative, valueCountNative)
+    }
+
+    /// Writes to `*count` how many instructions there are.
+    static func instructionsGetCount(instructions: Instructions?) throws -> Int {
+        defer { withExtendedLifetime(instructions) {} }
+        let instructionsNative = instructions?.pointer
+        var countNative = Int()
+        try check(alq_instructions_get_count(instructionsNative, &countNative))
+        return countNative
+    }
+
+    /// Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
+    /// without an `else`, or for one that is no `if_else`.
+    ///
+    /// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+    /// is null.
+    static func instructionsGetElseBlock(instructions: Instructions?, index: Int) throws -> Instructions {
+        defer { withExtendedLifetime(instructions) {} }
+        let instructionsNative = instructions?.pointer
+        let indexNative = index
+        var blockNative: OpaquePointer?
+        try check(alq_instructions_get_else_block(instructionsNative, indexNative, &blockNative))
+        return Instructions(blockNative)
+    }
+
+    /// Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
+    /// no `if_else`.
+    ///
+    /// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+    /// is null.
+    static func instructionsGetIfBlock(instructions: Instructions?, index: Int) throws -> Instructions {
+        defer { withExtendedLifetime(instructions) {} }
+        let instructionsNative = instructions?.pointer
+        let indexNative = index
+        var blockNative: OpaquePointer?
+        try check(alq_instructions_get_if_block(instructionsNative, indexNative, &blockNative))
+        return Instructions(blockNative)
+    }
+
+    /// Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,
+    /// `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.
+    ///
+    /// It is zero-terminated text the instructions own, valid until they are freed.
+    static func instructionsGetName(instructions: Instructions?, index: Int) throws -> String? {
+        defer { withExtendedLifetime(instructions) {} }
+        let instructionsNative = instructions?.pointer
+        let indexNative = index
+        var nameNative: UnsafePointer<CChar>?
+        try check(alq_instructions_get_name(instructionsNative, indexNative, &nameNative))
+        return readText(nameNative)
+    }
+
+    /// Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many
+    /// there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+    /// `set_bit` gives a bit.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    static func instructionsGetParams(instructions: Instructions?, index: Int) throws -> [Double] {
+        defer { withExtendedLifetime(instructions) {} }
+        let instructionsNative = instructions?.pointer
+        let indexNative = index
+        var paramsNative: UnsafePointer<Double>?
+        var paramCountNative = 0
+        try check(alq_instructions_get_params(instructionsNative, indexNative, &paramsNative, &paramCountNative))
+        return readArray(paramsNative, paramCountNative)
+    }
+
+    /// Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how
+    /// many there are. The controls of a gate come first, and one of an `if_else` may come twice.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    static func instructionsGetQubits(instructions: Instructions?, index: Int) throws -> [Int] {
+        defer { withExtendedLifetime(instructions) {} }
+        let instructionsNative = instructions?.pointer
+        let indexNative = index
+        var qubitsNative: UnsafePointer<Int>?
+        var qubitCountNative = 0
+        try check(alq_instructions_get_qubits(instructionsNative, indexNative, &qubitsNative, &qubitCountNative))
+        return readArray(qubitsNative, qubitCountNative)
+    }
+
     /// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
     ///
     /// On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -948,6 +1070,20 @@ extension AlqontrolLayer {
         var countNative = Int()
         try check(alq_quantum_circuit_get_creg_count(circuitNative, &countNative))
         return countNative
+    }
+
+    /// Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+    /// the gates of `stdgates.inc`, and its angles are worked out.
+    ///
+    /// On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
+    /// null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
+    /// anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+    static func quantumCircuitGetInstructions(circuit: QuantumCircuit?) throws -> Instructions {
+        defer { withExtendedLifetime(circuit) {} }
+        let circuitNative = circuit?.pointer
+        var instructionsNative: OpaquePointer?
+        try check(alq_quantum_circuit_get_instructions(circuitNative, &instructionsNative))
+        return Instructions(instructionsNative)
     }
 
     /// Writes to `*name` the name of the parameter at `index`, from 0. The parameters are in the

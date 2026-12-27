@@ -106,6 +106,22 @@ internal sealed class AlqHistogramOptions : AlqHandle
 }
 
 /// <summary>
+/// The instructions of a circuit, or of one side of an `if`, in the order they are done.
+/// </summary>
+internal sealed class AlqInstructions : AlqHandle
+{
+    internal AlqInstructions(nint pointer)
+        : base(pointer, isShared: false)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.alq_instructions_free(pointer);
+    }
+}
+
+/// <summary>
 /// How a circuit is drawn as LaTeX. Each option is set by a function of its own.
 /// </summary>
 internal sealed class AlqLatexOptions : AlqHandle

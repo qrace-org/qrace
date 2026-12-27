@@ -562,6 +562,16 @@ mod library {
         pub fn alq_histogram_options_new(options: *mut *mut c_void) -> i32;
         pub fn alq_histogram_options_set_scale(options: *mut c_void, scale: f64) -> i32;
         pub fn alq_histogram_options_set_theme(options: *mut c_void, theme: i32) -> i32;
+        pub fn alq_instructions_free(instructions: *mut c_void);
+        pub fn alq_instructions_get_clbits(instructions: *mut c_void, index: usize, clbits: *mut *const usize, clbit_count: *mut usize) -> i32;
+        pub fn alq_instructions_get_condition_clbits(instructions: *mut c_void, index: usize, clbits: *mut *const usize, clbit_count: *mut usize) -> i32;
+        pub fn alq_instructions_get_condition_values(instructions: *mut c_void, index: usize, values: *mut *const u64, value_count: *mut usize) -> i32;
+        pub fn alq_instructions_get_count(instructions: *mut c_void, count: *mut usize) -> i32;
+        pub fn alq_instructions_get_else_block(instructions: *mut c_void, index: usize, block: *mut *mut c_void) -> i32;
+        pub fn alq_instructions_get_if_block(instructions: *mut c_void, index: usize, block: *mut *mut c_void) -> i32;
+        pub fn alq_instructions_get_name(instructions: *mut c_void, index: usize, name: *mut *const c_char) -> i32;
+        pub fn alq_instructions_get_params(instructions: *mut c_void, index: usize, params: *mut *const f64, param_count: *mut usize) -> i32;
+        pub fn alq_instructions_get_qubits(instructions: *mut c_void, index: usize, qubits: *mut *const usize, qubit_count: *mut usize) -> i32;
         pub fn alq_last_error_column() -> u32;
         pub fn alq_last_error_line() -> u32;
         pub fn alq_last_error_message() -> *const c_char;
@@ -608,6 +618,7 @@ mod library {
         pub fn alq_quantum_circuit_from_qasm_file(path: *const c_char, circuit: *mut *mut c_void) -> i32;
         pub fn alq_quantum_circuit_get_creg(circuit: *mut c_void, index: usize, creg: *mut AlqRegisterNative) -> i32;
         pub fn alq_quantum_circuit_get_creg_count(circuit: *mut c_void, count: *mut usize) -> i32;
+        pub fn alq_quantum_circuit_get_instructions(circuit: *mut c_void, instructions: *mut *mut c_void) -> i32;
         pub fn alq_quantum_circuit_get_parameter(circuit: *mut c_void, index: usize, name: *mut *const c_char) -> i32;
         pub fn alq_quantum_circuit_get_parameter_count(circuit: *mut c_void, count: *mut usize) -> i32;
         pub fn alq_quantum_circuit_get_qreg(circuit: *mut c_void, index: usize, qreg: *mut AlqRegisterNative) -> i32;
@@ -1462,6 +1473,198 @@ fn call_alq_histogram_options_set_theme(options: Option<Arc<Handle>>, theme: f64
     Ok(())
 }
 
+#[napi(js_name = "alqInstructionsGetClbits")]
+pub fn alq_instructions_get_clbits(instructions: Option<&NativeHandle>, index: f64) -> Result<Vec<f64>> {
+    let instructions = share(instructions);
+    call_alq_instructions_get_clbits(instructions, index, false)
+}
+
+fn call_alq_instructions_get_clbits(instructions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Vec<f64>> {
+    let holds = Holds::new(&[(&instructions, "AlqInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
+    let index_native = to_usize("index", index)?;
+    let mut clbits_native: *const usize = ptr::null();
+    let mut clbit_count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_instructions_get_clbits(instructions_native, index_native, &mut clbits_native, &mut clbit_count_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let clbits_read_native = unsafe { read_array(clbits_native, clbit_count_native) };
+    let mut clbits_read = Vec::new();
+    for item in &clbits_read_native {
+        let read = from_usize(*item);
+        clbits_read.push(read);
+    }
+    Ok(clbits_read)
+}
+
+#[napi(js_name = "alqInstructionsGetConditionClbits")]
+pub fn alq_instructions_get_condition_clbits(instructions: Option<&NativeHandle>, index: f64) -> Result<Vec<f64>> {
+    let instructions = share(instructions);
+    call_alq_instructions_get_condition_clbits(instructions, index, false)
+}
+
+fn call_alq_instructions_get_condition_clbits(instructions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Vec<f64>> {
+    let holds = Holds::new(&[(&instructions, "AlqInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
+    let index_native = to_usize("index", index)?;
+    let mut clbits_native: *const usize = ptr::null();
+    let mut clbit_count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_instructions_get_condition_clbits(instructions_native, index_native, &mut clbits_native, &mut clbit_count_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let clbits_read_native = unsafe { read_array(clbits_native, clbit_count_native) };
+    let mut clbits_read = Vec::new();
+    for item in &clbits_read_native {
+        let read = from_usize(*item);
+        clbits_read.push(read);
+    }
+    Ok(clbits_read)
+}
+
+#[napi(js_name = "alqInstructionsGetConditionValues")]
+pub fn alq_instructions_get_condition_values(instructions: Option<&NativeHandle>, index: f64) -> Result<Vec<BigInt>> {
+    let instructions = share(instructions);
+    call_alq_instructions_get_condition_values(instructions, index, false)
+}
+
+fn call_alq_instructions_get_condition_values(instructions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Vec<BigInt>> {
+    let holds = Holds::new(&[(&instructions, "AlqInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
+    let index_native = to_usize("index", index)?;
+    let mut values_native: *const u64 = ptr::null();
+    let mut value_count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_instructions_get_condition_values(instructions_native, index_native, &mut values_native, &mut value_count_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let values_read_native = unsafe { read_array(values_native, value_count_native) };
+    let mut values_read = Vec::new();
+    for item in &values_read_native {
+        let read = BigInt::from(*item);
+        values_read.push(read);
+    }
+    Ok(values_read)
+}
+
+#[napi(js_name = "alqInstructionsGetCount")]
+pub fn alq_instructions_get_count(instructions: Option<&NativeHandle>) -> Result<f64> {
+    let instructions = share(instructions);
+    call_alq_instructions_get_count(instructions, false)
+}
+
+fn call_alq_instructions_get_count(instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&instructions, "AlqInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
+    let mut count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_instructions_get_count(instructions_native, &mut count_native) };
+    check(status)?;
+    let count_read = from_usize(count_native);
+    Ok(count_read)
+}
+
+#[napi(js_name = "alqInstructionsGetElseBlock")]
+pub fn alq_instructions_get_else_block(instructions: Option<&NativeHandle>, index: f64) -> Result<NativeHandle> {
+    let instructions = share(instructions);
+    call_alq_instructions_get_else_block(instructions, index, false)
+}
+
+fn call_alq_instructions_get_else_block(instructions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&instructions, "AlqInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
+    let index_native = to_usize("index", index)?;
+    let mut block_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_instructions_get_else_block(instructions_native, index_native, &mut block_native) };
+    check(status)?;
+    let block_read = make_handle(block_native, library::alq_instructions_free, "AlqInstructions", false);
+    Ok(block_read)
+}
+
+#[napi(js_name = "alqInstructionsGetIfBlock")]
+pub fn alq_instructions_get_if_block(instructions: Option<&NativeHandle>, index: f64) -> Result<NativeHandle> {
+    let instructions = share(instructions);
+    call_alq_instructions_get_if_block(instructions, index, false)
+}
+
+fn call_alq_instructions_get_if_block(instructions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&instructions, "AlqInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
+    let index_native = to_usize("index", index)?;
+    let mut block_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_instructions_get_if_block(instructions_native, index_native, &mut block_native) };
+    check(status)?;
+    let block_read = make_handle(block_native, library::alq_instructions_free, "AlqInstructions", false);
+    Ok(block_read)
+}
+
+#[napi(js_name = "alqInstructionsGetName")]
+pub fn alq_instructions_get_name(instructions: Option<&NativeHandle>, index: f64) -> Result<Option<String>> {
+    let instructions = share(instructions);
+    call_alq_instructions_get_name(instructions, index, false)
+}
+
+fn call_alq_instructions_get_name(instructions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Option<String>> {
+    let holds = Holds::new(&[(&instructions, "AlqInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
+    let index_native = to_usize("index", index)?;
+    let mut name_native: *const c_char = ptr::null();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_instructions_get_name(instructions_native, index_native, &mut name_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let name_read = unsafe { read_text(name_native) };
+    Ok(name_read)
+}
+
+#[napi(js_name = "alqInstructionsGetParams")]
+pub fn alq_instructions_get_params(instructions: Option<&NativeHandle>, index: f64) -> Result<Floats> {
+    let instructions = share(instructions);
+    call_alq_instructions_get_params(instructions, index, false)
+}
+
+fn call_alq_instructions_get_params(instructions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Floats> {
+    let holds = Holds::new(&[(&instructions, "AlqInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
+    let index_native = to_usize("index", index)?;
+    let mut params_native: *const f64 = ptr::null();
+    let mut param_count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_instructions_get_params(instructions_native, index_native, &mut params_native, &mut param_count_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let params_read = Floats(unsafe { read_array(params_native, param_count_native) });
+    Ok(params_read)
+}
+
+#[napi(js_name = "alqInstructionsGetQubits")]
+pub fn alq_instructions_get_qubits(instructions: Option<&NativeHandle>, index: f64) -> Result<Vec<f64>> {
+    let instructions = share(instructions);
+    call_alq_instructions_get_qubits(instructions, index, false)
+}
+
+fn call_alq_instructions_get_qubits(instructions: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<Vec<f64>> {
+    let holds = Holds::new(&[(&instructions, "AlqInstructions")], is_waiting)?;
+    let instructions_native = holds.get_pointer(&instructions);
+    let index_native = to_usize("index", index)?;
+    let mut qubits_native: *const usize = ptr::null();
+    let mut qubit_count_native: usize = 0;
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_instructions_get_qubits(instructions_native, index_native, &mut qubits_native, &mut qubit_count_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let qubits_read_native = unsafe { read_array(qubits_native, qubit_count_native) };
+    let mut qubits_read = Vec::new();
+    for item in &qubits_read_native {
+        let read = from_usize(*item);
+        qubits_read.push(read);
+    }
+    Ok(qubits_read)
+}
+
 #[napi(js_name = "alqLatexOptionsNew")]
 pub fn alq_latex_options_new() -> Result<NativeHandle> {
     call_alq_latex_options_new()
@@ -2173,6 +2376,23 @@ fn call_alq_quantum_circuit_get_creg_count(circuit: Option<Arc<Handle>>, is_wait
     check(status)?;
     let count_read = from_usize(count_native);
     Ok(count_read)
+}
+
+#[napi(js_name = "alqQuantumCircuitGetInstructions")]
+pub fn alq_quantum_circuit_get_instructions(circuit: Option<&NativeHandle>) -> Result<NativeHandle> {
+    let circuit = share(circuit);
+    call_alq_quantum_circuit_get_instructions(circuit, false)
+}
+
+fn call_alq_quantum_circuit_get_instructions(circuit: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&circuit, "AlqQuantumCircuit")], is_waiting)?;
+    let circuit_native = holds.get_pointer(&circuit);
+    let mut instructions_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::alq_quantum_circuit_get_instructions(circuit_native, &mut instructions_native) };
+    check(status)?;
+    let instructions_read = make_handle(instructions_native, library::alq_instructions_free, "AlqInstructions", false);
+    Ok(instructions_read)
 }
 
 #[napi(js_name = "alqQuantumCircuitGetParameter")]

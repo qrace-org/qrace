@@ -61,6 +61,13 @@ class HistogramOptions(NativeHandle):
     IS_SHARED = False
 
 
+class Instructions(NativeHandle):
+    """The instructions of a circuit, or of one side of an `if`, in the order they are done."""
+
+    FREE = native.alq_instructions_free
+    IS_SHARED = False
+
+
 class LatexOptions(NativeHandle):
     """How a circuit is drawn as LaTeX. Each option is set by a function of its own."""
 

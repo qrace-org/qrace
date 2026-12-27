@@ -473,6 +473,152 @@ internal static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
+    /// many there are. Those an `if_else` reads come before them, and one may come twice.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    /// </summary>
+    public static nuint[] InstructionsGetClbits(AlqInstructions? instructions, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(instructions);
+        nuint* clbitsNative = null;
+        nuint clbitCountNative = 0;
+        Check(Native.alq_instructions_get_clbits(uses.GetPointer(instructions), index, &clbitsNative, &clbitCountNative));
+        var clbitsNativeRead = Arena.ReadArray(clbitsNative, clbitCountNative);
+        return clbitsNativeRead;
+    }
+
+    /// <summary>
+    /// Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`
+    /// how many there are: none for any other instruction.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    /// </summary>
+    public static nuint[] InstructionsGetConditionClbits(AlqInstructions? instructions, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(instructions);
+        nuint* clbitsNative = null;
+        nuint clbitCountNative = 0;
+        Check(Native.alq_instructions_get_condition_clbits(uses.GetPointer(instructions), index, &clbitsNative, &clbitCountNative));
+        var clbitsNativeRead = Arena.ReadArray(clbitsNative, clbitCountNative);
+        return clbitsNativeRead;
+    }
+
+    /// <summary>
+    /// Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to
+    /// `*value_count` how many there are. The first of the bits that decide is the lowest bit of a
+    /// number. For any other number the `else` is done.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    /// </summary>
+    public static ulong[] InstructionsGetConditionValues(AlqInstructions? instructions, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(instructions);
+        ulong* valuesNative = null;
+        nuint valueCountNative = 0;
+        Check(Native.alq_instructions_get_condition_values(uses.GetPointer(instructions), index, &valuesNative, &valueCountNative));
+        var valuesNativeRead = Arena.ReadArray(valuesNative, valueCountNative);
+        return valuesNativeRead;
+    }
+
+    /// <summary>
+    /// Writes to `*count` how many instructions there are.
+    /// </summary>
+    public static nuint InstructionsGetCount(AlqInstructions? instructions)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(instructions);
+        nuint countNative = default;
+        Check(Native.alq_instructions_get_count(uses.GetPointer(instructions), &countNative));
+        return countNative;
+    }
+
+    /// <summary>
+    /// Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
+    /// without an `else`, or for one that is no `if_else`.
+    ///
+    /// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+    /// is null.
+    /// </summary>
+    public static AlqInstructions InstructionsGetElseBlock(AlqInstructions? instructions, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(instructions);
+        nint blockNative = default;
+        Check(Native.alq_instructions_get_else_block(uses.GetPointer(instructions), index, &blockNative));
+        return new AlqInstructions(blockNative);
+    }
+
+    /// <summary>
+    /// Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
+    /// no `if_else`.
+    ///
+    /// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+    /// is null.
+    /// </summary>
+    public static AlqInstructions InstructionsGetIfBlock(AlqInstructions? instructions, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(instructions);
+        nint blockNative = default;
+        Check(Native.alq_instructions_get_if_block(uses.GetPointer(instructions), index, &blockNative));
+        return new AlqInstructions(blockNative);
+    }
+
+    /// <summary>
+    /// Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,
+    /// `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.
+    ///
+    /// It is zero-terminated text the instructions own, valid until they are freed.
+    /// </summary>
+    public static string? InstructionsGetName(AlqInstructions? instructions, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(instructions);
+        byte* nameNative = null;
+        Check(Native.alq_instructions_get_name(uses.GetPointer(instructions), index, &nameNative));
+        return Arena.ReadText(nameNative);
+    }
+
+    /// <summary>
+    /// Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many
+    /// there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+    /// `set_bit` gives a bit.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    /// </summary>
+    public static double[] InstructionsGetParams(AlqInstructions? instructions, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(instructions);
+        double* paramsNative = null;
+        nuint paramCountNative = 0;
+        Check(Native.alq_instructions_get_params(uses.GetPointer(instructions), index, &paramsNative, &paramCountNative));
+        var paramsNativeRead = Arena.ReadArray(paramsNative, paramCountNative);
+        return paramsNativeRead;
+    }
+
+    /// <summary>
+    /// Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how
+    /// many there are. The controls of a gate come first, and one of an `if_else` may come twice.
+    ///
+    /// The array is the instructions', valid until they are freed.
+    /// </summary>
+    public static nuint[] InstructionsGetQubits(AlqInstructions? instructions, nuint index)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(instructions);
+        nuint* qubitsNative = null;
+        nuint qubitCountNative = 0;
+        Check(Native.alq_instructions_get_qubits(uses.GetPointer(instructions), index, &qubitsNative, &qubitCountNative));
+        var qubitsNativeRead = Arena.ReadArray(qubitsNative, qubitCountNative);
+        return qubitsNativeRead;
+    }
+
+    /// <summary>
     /// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
     ///
     /// On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -1034,6 +1180,23 @@ internal static unsafe class AlqApi
         nuint countNative = default;
         Check(Native.alq_quantum_circuit_get_creg_count(uses.GetPointer(circuit), &countNative));
         return countNative;
+    }
+
+    /// <summary>
+    /// Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+    /// the gates of `stdgates.inc`, and its angles are worked out.
+    ///
+    /// On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
+    /// null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
+    /// anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+    /// </summary>
+    public static AlqInstructions QuantumCircuitGetInstructions(AlqQuantumCircuit? circuit)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(circuit);
+        nint instructionsNative = default;
+        Check(Native.alq_quantum_circuit_get_instructions(uses.GetPointer(circuit), &instructionsNative));
+        return new AlqInstructions(instructionsNative);
     }
 
     /// <summary>

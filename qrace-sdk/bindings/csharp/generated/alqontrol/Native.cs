@@ -127,6 +127,36 @@ internal static unsafe class Native
     internal static extern int alq_histogram_options_set_theme(nint @options, int @theme);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern void alq_instructions_free(nint @instructions);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_instructions_get_clbits(nint @instructions, nuint @index, nuint** @clbits, nuint* @clbit_count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_instructions_get_condition_clbits(nint @instructions, nuint @index, nuint** @clbits, nuint* @clbit_count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_instructions_get_condition_values(nint @instructions, nuint @index, ulong** @values, nuint* @value_count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_instructions_get_count(nint @instructions, nuint* @count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_instructions_get_else_block(nint @instructions, nuint @index, nint* @block);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_instructions_get_if_block(nint @instructions, nuint @index, nint* @block);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_instructions_get_name(nint @instructions, nuint @index, byte** @name);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_instructions_get_params(nint @instructions, nuint @index, double** @params, nuint* @param_count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_instructions_get_qubits(nint @instructions, nuint @index, nuint** @qubits, nuint* @qubit_count);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern uint alq_last_error_column();
 
     [DllImport(Library, ExactSpelling = true)]
@@ -263,6 +293,9 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_quantum_circuit_get_creg_count(nint @circuit, nuint* @count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int alq_quantum_circuit_get_instructions(nint @circuit, nint* @instructions);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_quantum_circuit_get_parameter(nint @circuit, nuint @index, byte** @name);

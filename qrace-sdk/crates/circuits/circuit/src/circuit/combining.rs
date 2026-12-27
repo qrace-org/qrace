@@ -16,7 +16,6 @@ use alqontrol_evaluator::{Evaluation, Register, evaluate_after_another, get_stan
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::StatementKind;
 
-use super::size::get_wires;
 use super::{QuantumCircuit, check_fits, get_invalid, get_operand, get_register};
 use crate::rewriting::{add_controls, get_inverse, place};
 use crate::writing::{HARDWARE_QUBIT, get_statements};
@@ -160,8 +159,7 @@ impl QuantumCircuit {
 fn count_operands(evaluation: &Evaluation) -> usize {
     let mut count = 0;
     for instruction in &evaluation.instructions {
-        let (qubits, _) = get_wires(instruction);
-        count += qubits.len();
+        count += instruction.qubits().len();
     }
     count
 }

@@ -428,6 +428,130 @@ inline void histogram_options_set_theme(const HistogramOptions& options, Theme t
     check(::alq_histogram_options_set_theme(options_native, theme_native));
 }
 
+/// Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
+/// many there are. Those an `if_else` reads come before them, and one may come twice.
+///
+/// The array is the instructions', valid until they are freed.
+inline std::vector<std::size_t> instructions_get_clbits(const Instructions& instructions, std::size_t index) {
+    Arena arena;
+    auto* instructions_native = instructions.get();
+    const auto index_native = to_native(index, arena);
+    const Native<std::size_t>* clbits_native = nullptr;
+    std::size_t clbit_count_native = 0;
+    check(::alq_instructions_get_clbits(instructions_native, index_native, &clbits_native, &clbit_count_native));
+    return read_array<std::size_t>(clbits_native, clbit_count_native);
+}
+
+/// Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`
+/// how many there are: none for any other instruction.
+///
+/// The array is the instructions', valid until they are freed.
+inline std::vector<std::size_t> instructions_get_condition_clbits(const Instructions& instructions, std::size_t index) {
+    Arena arena;
+    auto* instructions_native = instructions.get();
+    const auto index_native = to_native(index, arena);
+    const Native<std::size_t>* clbits_native = nullptr;
+    std::size_t clbit_count_native = 0;
+    check(::alq_instructions_get_condition_clbits(instructions_native, index_native, &clbits_native, &clbit_count_native));
+    return read_array<std::size_t>(clbits_native, clbit_count_native);
+}
+
+/// Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to
+/// `*value_count` how many there are. The first of the bits that decide is the lowest bit of a
+/// number. For any other number the `else` is done.
+///
+/// The array is the instructions', valid until they are freed.
+inline std::vector<std::uint64_t> instructions_get_condition_values(
+    const Instructions& instructions,
+    std::size_t index
+) {
+    Arena arena;
+    auto* instructions_native = instructions.get();
+    const auto index_native = to_native(index, arena);
+    const Native<std::uint64_t>* values_native = nullptr;
+    std::size_t value_count_native = 0;
+    check(::alq_instructions_get_condition_values(instructions_native, index_native, &values_native, &value_count_native));
+    return read_array<std::uint64_t>(values_native, value_count_native);
+}
+
+/// Writes to `*count` how many instructions there are.
+inline std::size_t instructions_get_count(const Instructions& instructions) {
+    auto* instructions_native = instructions.get();
+    Native<std::size_t> count_native{};
+    check(::alq_instructions_get_count(instructions_native, &count_native));
+    return from_native<std::size_t>(count_native);
+}
+
+/// Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
+/// without an `else`, or for one that is no `if_else`.
+///
+/// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+/// is null.
+inline Instructions instructions_get_else_block(const Instructions& instructions, std::size_t index) {
+    Arena arena;
+    auto* instructions_native = instructions.get();
+    const auto index_native = to_native(index, arena);
+    ::AlqInstructions* block_native = nullptr;
+    check(::alq_instructions_get_else_block(instructions_native, index_native, &block_native));
+    return Instructions(block_native);
+}
+
+/// Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
+/// no `if_else`.
+///
+/// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+/// is null.
+inline Instructions instructions_get_if_block(const Instructions& instructions, std::size_t index) {
+    Arena arena;
+    auto* instructions_native = instructions.get();
+    const auto index_native = to_native(index, arena);
+    ::AlqInstructions* block_native = nullptr;
+    check(::alq_instructions_get_if_block(instructions_native, index_native, &block_native));
+    return Instructions(block_native);
+}
+
+/// Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,
+/// `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.
+///
+/// It is zero-terminated text the instructions own, valid until they are freed.
+inline std::optional<std::string> instructions_get_name(const Instructions& instructions, std::size_t index) {
+    Arena arena;
+    auto* instructions_native = instructions.get();
+    const auto index_native = to_native(index, arena);
+    Native<std::optional<std::string>> name_native{};
+    check(::alq_instructions_get_name(instructions_native, index_native, &name_native));
+    return from_native<std::optional<std::string>>(name_native);
+}
+
+/// Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many
+/// there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+/// `set_bit` gives a bit.
+///
+/// The array is the instructions', valid until they are freed.
+inline std::vector<double> instructions_get_params(const Instructions& instructions, std::size_t index) {
+    Arena arena;
+    auto* instructions_native = instructions.get();
+    const auto index_native = to_native(index, arena);
+    const Native<double>* params_native = nullptr;
+    std::size_t param_count_native = 0;
+    check(::alq_instructions_get_params(instructions_native, index_native, &params_native, &param_count_native));
+    return read_array<double>(params_native, param_count_native);
+}
+
+/// Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how
+/// many there are. The controls of a gate come first, and one of an `if_else` may come twice.
+///
+/// The array is the instructions', valid until they are freed.
+inline std::vector<std::size_t> instructions_get_qubits(const Instructions& instructions, std::size_t index) {
+    Arena arena;
+    auto* instructions_native = instructions.get();
+    const auto index_native = to_native(index, arena);
+    const Native<std::size_t>* qubits_native = nullptr;
+    std::size_t qubit_count_native = 0;
+    check(::alq_instructions_get_qubits(instructions_native, index_native, &qubits_native, &qubit_count_native));
+    return read_array<std::size_t>(qubits_native, qubit_count_native);
+}
+
 /// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 ///
 /// On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -937,6 +1061,19 @@ inline std::size_t quantum_circuit_get_creg_count(const QuantumCircuit& circuit)
     Native<std::size_t> count_native{};
     check(::alq_quantum_circuit_get_creg_count(circuit_native, &count_native));
     return from_native<std::size_t>(count_native);
+}
+
+/// Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+/// the gates of `stdgates.inc`, and its angles are worked out.
+///
+/// On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
+/// null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
+/// anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+inline Instructions quantum_circuit_get_instructions(const QuantumCircuit& circuit) {
+    auto* circuit_native = circuit.get();
+    ::AlqInstructions* instructions_native = nullptr;
+    check(::alq_quantum_circuit_get_instructions(circuit_native, &instructions_native));
+    return Instructions(instructions_native);
 }
 
 /// Writes to `*name` the name of the parameter at `index`, from 0. The parameters are in the

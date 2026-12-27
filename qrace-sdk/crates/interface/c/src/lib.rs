@@ -29,6 +29,7 @@ mod draw;
 mod error;
 mod gradient;
 mod handles;
+mod instructions;
 mod latex;
 mod measured;
 mod noise;
@@ -51,6 +52,13 @@ pub use counts::*;
 pub use draw::*;
 pub use error::{AlqStatus, alq_last_error_column, alq_last_error_line, alq_last_error_message};
 pub use gradient::*;
+pub use instructions::{
+    AlqInstructions, alq_instructions_free, alq_instructions_get_clbits,
+    alq_instructions_get_condition_clbits, alq_instructions_get_condition_values,
+    alq_instructions_get_count, alq_instructions_get_else_block, alq_instructions_get_if_block,
+    alq_instructions_get_name, alq_instructions_get_params, alq_instructions_get_qubits,
+    alq_quantum_circuit_get_instructions,
+};
 pub use latex::*;
 pub use measured::*;
 pub use noise::*;

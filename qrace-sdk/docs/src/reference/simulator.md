@@ -127,6 +127,7 @@ let noise = NoiseModel {
 - **`gate` is the name of a gate as it is played**, such as `cx` or `rz`: a gate the program defines is
   [opened](evaluation.md#what-is-done-to-get-there) before. Without one, the noise is for every gate, and for a qubit
   that waits or is read. A name that no gate of the circuit has is no error.
+  With open controls it has the same name: `cx` is for `negctrl @ x` too, which `count_ops` calls `cx_o0`.
 - **It is all the noise they have.** What the model says for the others is not for them, and of several that fit the
   last counts. An error on a pair is that of the gate or of the pair, and not of one of its qubits.
 - **A qubit that the circuit has not** may be named: the noise of a device is for a circuit on some of it.

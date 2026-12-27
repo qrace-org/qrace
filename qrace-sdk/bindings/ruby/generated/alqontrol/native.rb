@@ -223,6 +223,66 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    INSTRUCTIONS_FREE = Fiddle::Function.new(
+      LIBRARY['alq_instructions_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    INSTRUCTIONS_GET_CLBITS = Fiddle::Function.new(
+      LIBRARY['alq_instructions_get_clbits'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    INSTRUCTIONS_GET_CONDITION_CLBITS = Fiddle::Function.new(
+      LIBRARY['alq_instructions_get_condition_clbits'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    INSTRUCTIONS_GET_CONDITION_VALUES = Fiddle::Function.new(
+      LIBRARY['alq_instructions_get_condition_values'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    INSTRUCTIONS_GET_COUNT = Fiddle::Function.new(
+      LIBRARY['alq_instructions_get_count'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    INSTRUCTIONS_GET_ELSE_BLOCK = Fiddle::Function.new(
+      LIBRARY['alq_instructions_get_else_block'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    INSTRUCTIONS_GET_IF_BLOCK = Fiddle::Function.new(
+      LIBRARY['alq_instructions_get_if_block'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    INSTRUCTIONS_GET_NAME = Fiddle::Function.new(
+      LIBRARY['alq_instructions_get_name'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    INSTRUCTIONS_GET_PARAMS = Fiddle::Function.new(
+      LIBRARY['alq_instructions_get_params'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    INSTRUCTIONS_GET_QUBITS = Fiddle::Function.new(
+      LIBRARY['alq_instructions_get_qubits'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     LAST_ERROR_COLUMN = Fiddle::Function.new(
       LIBRARY['alq_last_error_column'],
       [],
@@ -495,6 +555,12 @@ module AlqontrolLayer
 
     QUANTUM_CIRCUIT_GET_CREG_COUNT = Fiddle::Function.new(
       LIBRARY['alq_quantum_circuit_get_creg_count'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    QUANTUM_CIRCUIT_GET_INSTRUCTIONS = Fiddle::Function.new(
+      LIBRARY['alq_quantum_circuit_get_instructions'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )

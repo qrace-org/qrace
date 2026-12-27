@@ -457,6 +457,126 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_instructions_free_handle = find("alq_instructions_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void alq_instructions_free(MemorySegment instructions) {
+        try {
+            alq_instructions_free_handle.invokeExact(instructions);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_instructions_get_clbits_handle = find("alq_instructions_get_clbits", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS));
+
+    static int alq_instructions_get_clbits(MemorySegment instructions, long index, MemorySegment clbits, MemorySegment clbitCount) {
+        try {
+            return (int) alq_instructions_get_clbits_handle.invokeExact(instructions, index, clbits, clbitCount);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_instructions_get_condition_clbits_handle = find("alq_instructions_get_condition_clbits", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS));
+
+    static int alq_instructions_get_condition_clbits(MemorySegment instructions, long index, MemorySegment clbits, MemorySegment clbitCount) {
+        try {
+            return (int) alq_instructions_get_condition_clbits_handle.invokeExact(instructions, index, clbits, clbitCount);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_instructions_get_condition_values_handle = find("alq_instructions_get_condition_values", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS));
+
+    static int alq_instructions_get_condition_values(MemorySegment instructions, long index, MemorySegment values, MemorySegment valueCount) {
+        try {
+            return (int) alq_instructions_get_condition_values_handle.invokeExact(instructions, index, values, valueCount);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_instructions_get_count_handle = find("alq_instructions_get_count", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int alq_instructions_get_count(MemorySegment instructions, MemorySegment count) {
+        try {
+            return (int) alq_instructions_get_count_handle.invokeExact(instructions, count);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_instructions_get_else_block_handle = find("alq_instructions_get_else_block", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int alq_instructions_get_else_block(MemorySegment instructions, long index, MemorySegment block) {
+        try {
+            return (int) alq_instructions_get_else_block_handle.invokeExact(instructions, index, block);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_instructions_get_if_block_handle = find("alq_instructions_get_if_block", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int alq_instructions_get_if_block(MemorySegment instructions, long index, MemorySegment block) {
+        try {
+            return (int) alq_instructions_get_if_block_handle.invokeExact(instructions, index, block);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_instructions_get_name_handle = find("alq_instructions_get_name", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS));
+
+    static int alq_instructions_get_name(MemorySegment instructions, long index, MemorySegment name) {
+        try {
+            return (int) alq_instructions_get_name_handle.invokeExact(instructions, index, name);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_instructions_get_params_handle = find("alq_instructions_get_params", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS));
+
+    static int alq_instructions_get_params(MemorySegment instructions, long index, MemorySegment params, MemorySegment paramCount) {
+        try {
+            return (int) alq_instructions_get_params_handle.invokeExact(instructions, index, params, paramCount);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_instructions_get_qubits_handle = find("alq_instructions_get_qubits", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS));
+
+    static int alq_instructions_get_qubits(MemorySegment instructions, long index, MemorySegment qubits, MemorySegment qubitCount) {
+        try {
+            return (int) alq_instructions_get_qubits_handle.invokeExact(instructions, index, qubits, qubitCount);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_last_error_column_handle = find("alq_last_error_column", FunctionDescriptor.of(JAVA_INT));
 
     static int alq_last_error_column() {
@@ -1002,6 +1122,18 @@ final class Native {
     static int alq_quantum_circuit_get_creg_count(MemorySegment circuit, MemorySegment count) {
         try {
             return (int) alq_quantum_circuit_get_creg_count_handle.invokeExact(circuit, count);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle alq_quantum_circuit_get_instructions_handle = find("alq_quantum_circuit_get_instructions", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int alq_quantum_circuit_get_instructions(MemorySegment circuit, MemorySegment instructions) {
+        try {
+            return (int) alq_quantum_circuit_get_instructions_handle.invokeExact(circuit, instructions);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

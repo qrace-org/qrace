@@ -47,6 +47,52 @@ fn a_gate_is_on_the_qubits_it_names() {
 }
 
 #[test]
+fn an_instruction_says_its_name_its_numbers_its_qubits_and_its_bits() {
+    let evaluation = evaluate_text(
+        "qubit[3] q; bit[2] c; negctrl @ rx(0.5) q[2], q[0]; negctrl @ ctrl @ x q[0], q[1], q[2];
+        gphase(pi); barrier q[0], q[1];
+        c[1] = measure q[1]; delay[2s] q[0]; if (c[1]) { x q[2]; c[0] = 1; } else { reset q[0]; }",
+    );
+
+    let mut found = Vec::new();
+    for instruction in &evaluation.instructions {
+        found.push((
+            instruction.name(),
+            instruction.params(),
+            instruction.qubits(),
+            instruction.clbits(),
+        ));
+    }
+
+    let expected = [
+        ("crx_o0", vec![0.5], vec![2, 0], vec![]),
+        // The closed control comes first, so the two are to make the number 1.
+        ("ccx_o1", vec![], vec![1, 0, 2], vec![]),
+        ("gphase", vec![PI], vec![], vec![]),
+        ("barrier", vec![], vec![0, 1], vec![]),
+        ("measure", vec![], vec![1], vec![1]),
+        ("delay", vec![2.0], vec![0], vec![]),
+        ("if_else", vec![], vec![2, 0], vec![1, 0]),
+    ];
+    let expected = expected.map(|(name, params, qubits, clbits)| {
+        let name: String = name.to_owned();
+        (name, params, qubits, clbits)
+    });
+    assert_eq!(found, expected);
+}
+
+#[test]
+fn a_condition_lists_the_numbers_it_holds_for() {
+    let evaluation = evaluate_text("qubit[2] q; bit[2] c; c = measure q; if (c != 1) { x q[0]; }");
+
+    let Some(Instruction::Branch(branch)) = evaluation.instructions.last() else {
+        panic!("{:?}", evaluation.instructions);
+    };
+    assert_eq!(branch.condition.clbits, [0, 1]);
+    assert_eq!(branch.condition.values(), [0, 2, 3]);
+}
+
+#[test]
 fn qubits_and_bits_are_numbered_in_the_order_they_are_declared() {
     let evaluation = evaluate_text("qubit a; bit[2] c; qubit[2] q; bit d; x q[1]; x a;");
 

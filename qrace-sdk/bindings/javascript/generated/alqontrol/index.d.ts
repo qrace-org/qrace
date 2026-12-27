@@ -131,6 +131,13 @@ export declare class AlqHistogramOptions extends AlqHandle {
 }
 
 /**
+ * The instructions of a circuit, or of one side of an `if`, in the order they are done.
+ */
+export declare class AlqInstructions extends AlqHandle {
+  private readonly type: 'AlqInstructions';
+}
+
+/**
  * How a circuit is drawn as LaTeX. Each option is set by a function of its own.
  */
 export declare class AlqLatexOptions extends AlqHandle {
@@ -532,6 +539,79 @@ export declare function histogramOptionsSetScale(options: AlqHistogramOptions | 
 export declare function histogramOptionsSetTheme(options: AlqHistogramOptions | null, theme: AlqTheme): void;
 
 /**
+ * Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
+ * many there are. Those an `if_else` reads come before them, and one may come twice.
+ *
+ * The array is the instructions', valid until they are freed.
+ */
+export declare function instructionsGetClbits(instructions: AlqInstructions | null, index: number): number[];
+
+/**
+ * Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`
+ * how many there are: none for any other instruction.
+ *
+ * The array is the instructions', valid until they are freed.
+ */
+export declare function instructionsGetConditionClbits(instructions: AlqInstructions | null, index: number): number[];
+
+/**
+ * Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to
+ * `*value_count` how many there are. The first of the bits that decide is the lowest bit of a
+ * number. For any other number the `else` is done.
+ *
+ * The array is the instructions', valid until they are freed.
+ */
+export declare function instructionsGetConditionValues(instructions: AlqInstructions | null, index: number): bigint[];
+
+/**
+ * Writes to `*count` how many instructions there are.
+ */
+export declare function instructionsGetCount(instructions: AlqInstructions | null): number;
+
+/**
+ * Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
+ * without an `else`, or for one that is no `if_else`.
+ *
+ * On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+ * is null.
+ */
+export declare function instructionsGetElseBlock(instructions: AlqInstructions | null, index: number): AlqInstructions;
+
+/**
+ * Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
+ * no `if_else`.
+ *
+ * On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+ * is null.
+ */
+export declare function instructionsGetIfBlock(instructions: AlqInstructions | null, index: number): AlqInstructions;
+
+/**
+ * Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,
+ * `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.
+ *
+ * It is zero-terminated text the instructions own, valid until they are freed.
+ */
+export declare function instructionsGetName(instructions: AlqInstructions | null, index: number): string | null;
+
+/**
+ * Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many
+ * there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+ * `set_bit` gives a bit.
+ *
+ * The array is the instructions', valid until they are freed.
+ */
+export declare function instructionsGetParams(instructions: AlqInstructions | null, index: number): Float64Array;
+
+/**
+ * Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how
+ * many there are. The controls of a gate come first, and one of an `if_else` may come twice.
+ *
+ * The array is the instructions', valid until they are freed.
+ */
+export declare function instructionsGetQubits(instructions: AlqInstructions | null, index: number): number[];
+
+/**
  * Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
  *
  * On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -841,6 +921,16 @@ export declare function quantumCircuitGetCreg(circuit: AlqQuantumCircuit | null,
  * Writes to `*count` how many classical registers the circuit has.
  */
 export declare function quantumCircuitGetCregCount(circuit: AlqQuantumCircuit | null): number;
+
+/**
+ * Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+ * the gates of `stdgates.inc`, and its angles are worked out.
+ *
+ * On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
+ * null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
+ * anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+ */
+export declare function quantumCircuitGetInstructions(circuit: AlqQuantumCircuit | null): AlqInstructions;
 
 /**
  * Writes to `*name` the name of the parameter at `index`, from 0. The parameters are in the

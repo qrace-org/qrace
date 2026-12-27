@@ -115,6 +115,8 @@ class AlqGradient extends AlqHandle {}
 
 class AlqHistogramOptions extends AlqHandle {}
 
+class AlqInstructions extends AlqHandle {}
+
 class AlqLatexOptions extends AlqHandle {}
 
 class AlqMeasuredBits extends AlqHandle {}
@@ -358,6 +360,78 @@ function histogramOptionsSetScale(options, scale) {
 function histogramOptionsSetTheme(options, theme) {
   try {
     return addon.alqHistogramOptionsSetTheme(unwrap(options, AlqHistogramOptions, 'options'), theme);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function instructionsGetClbits(instructions, index) {
+  try {
+    return addon.alqInstructionsGetClbits(unwrap(instructions, AlqInstructions, 'instructions'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function instructionsGetConditionClbits(instructions, index) {
+  try {
+    return addon.alqInstructionsGetConditionClbits(unwrap(instructions, AlqInstructions, 'instructions'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function instructionsGetConditionValues(instructions, index) {
+  try {
+    return addon.alqInstructionsGetConditionValues(unwrap(instructions, AlqInstructions, 'instructions'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function instructionsGetCount(instructions) {
+  try {
+    return addon.alqInstructionsGetCount(unwrap(instructions, AlqInstructions, 'instructions'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function instructionsGetElseBlock(instructions, index) {
+  try {
+    return new AlqInstructions(addon.alqInstructionsGetElseBlock(unwrap(instructions, AlqInstructions, 'instructions'), index));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function instructionsGetIfBlock(instructions, index) {
+  try {
+    return new AlqInstructions(addon.alqInstructionsGetIfBlock(unwrap(instructions, AlqInstructions, 'instructions'), index));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function instructionsGetName(instructions, index) {
+  try {
+    return addon.alqInstructionsGetName(unwrap(instructions, AlqInstructions, 'instructions'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function instructionsGetParams(instructions, index) {
+  try {
+    return addon.alqInstructionsGetParams(unwrap(instructions, AlqInstructions, 'instructions'), index);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function instructionsGetQubits(instructions, index) {
+  try {
+    return addon.alqInstructionsGetQubits(unwrap(instructions, AlqInstructions, 'instructions'), index);
   } catch (error) {
     throw convert(error);
   }
@@ -662,6 +736,14 @@ function quantumCircuitGetCreg(circuit, index) {
 function quantumCircuitGetCregCount(circuit) {
   try {
     return addon.alqQuantumCircuitGetCregCount(unwrap(circuit, AlqQuantumCircuit, 'circuit'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function quantumCircuitGetInstructions(circuit) {
+  try {
+    return new AlqInstructions(addon.alqQuantumCircuitGetInstructions(unwrap(circuit, AlqQuantumCircuit, 'circuit')));
   } catch (error) {
     throw convert(error);
   }
@@ -1102,6 +1184,7 @@ module.exports = {
   AlqFittedCircuit,
   AlqGradient,
   AlqHistogramOptions,
+  AlqInstructions,
   AlqLatexOptions,
   AlqMeasuredBits,
   AlqMeasuredState,
@@ -1142,6 +1225,15 @@ module.exports = {
   histogramOptionsNew,
   histogramOptionsSetScale,
   histogramOptionsSetTheme,
+  instructionsGetClbits,
+  instructionsGetConditionClbits,
+  instructionsGetConditionValues,
+  instructionsGetCount,
+  instructionsGetElseBlock,
+  instructionsGetIfBlock,
+  instructionsGetName,
+  instructionsGetParams,
+  instructionsGetQubits,
   latexOptionsNew,
   latexOptionsSetFold,
   measuredBitsNew,
@@ -1180,6 +1272,7 @@ module.exports = {
   quantumCircuitFromQasmFile,
   quantumCircuitGetCreg,
   quantumCircuitGetCregCount,
+  quantumCircuitGetInstructions,
   quantumCircuitGetParameter,
   quantumCircuitGetParameterCount,
   quantumCircuitGetQreg,

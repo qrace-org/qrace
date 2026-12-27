@@ -453,6 +453,137 @@ module AlqontrolLayer
     end
   end
 
+  # Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
+  # many there are. Those an `if_else` reads come before them, and one may come twice.
+  #
+  # The array is the instructions', valid until they are freed.
+  def self.instructions_get_clbits(instructions, index)
+    call([check_handle(instructions, Instructions)]) do |arena|
+      instructions_native = (instructions&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      clbits_native = arena.allocate(8)
+      clbit_count_native = arena.allocate(8)
+      check(Native::INSTRUCTIONS_GET_CLBITS.call(instructions_native, index_native, clbits_native, clbit_count_native))
+      read_numbers(read_numbers(clbits_native, 1, 8, 'J').first, read_numbers(clbit_count_native, 1, 8, 'J').first, 8, 'J')
+    end
+  end
+
+  # Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`
+  # how many there are: none for any other instruction.
+  #
+  # The array is the instructions', valid until they are freed.
+  def self.instructions_get_condition_clbits(instructions, index)
+    call([check_handle(instructions, Instructions)]) do |arena|
+      instructions_native = (instructions&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      clbits_native = arena.allocate(8)
+      clbit_count_native = arena.allocate(8)
+      check(Native::INSTRUCTIONS_GET_CONDITION_CLBITS.call(instructions_native, index_native, clbits_native, clbit_count_native))
+      read_numbers(read_numbers(clbits_native, 1, 8, 'J').first, read_numbers(clbit_count_native, 1, 8, 'J').first, 8, 'J')
+    end
+  end
+
+  # Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to
+  # `*value_count` how many there are. The first of the bits that decide is the lowest bit of a
+  # number. For any other number the `else` is done.
+  #
+  # The array is the instructions', valid until they are freed.
+  def self.instructions_get_condition_values(instructions, index)
+    call([check_handle(instructions, Instructions)]) do |arena|
+      instructions_native = (instructions&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      values_native = arena.allocate(8)
+      value_count_native = arena.allocate(8)
+      check(Native::INSTRUCTIONS_GET_CONDITION_VALUES.call(instructions_native, index_native, values_native, value_count_native))
+      read_numbers(read_numbers(values_native, 1, 8, 'J').first, read_numbers(value_count_native, 1, 8, 'J').first, 8, 'Q')
+    end
+  end
+
+  # Writes to `*count` how many instructions there are.
+  def self.instructions_get_count(instructions)
+    call([check_handle(instructions, Instructions)]) do |arena|
+      instructions_native = (instructions&.address || 0)
+      count_native = arena.allocate(8)
+      check(Native::INSTRUCTIONS_GET_COUNT.call(instructions_native, count_native))
+      read_numbers(count_native, 1, 8, 'J').first
+    end
+  end
+
+  # Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
+  # without an `else`, or for one that is no `if_else`.
+  #
+  # On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+  # is null.
+  def self.instructions_get_else_block(instructions, index)
+    call([check_handle(instructions, Instructions)]) do |arena|
+      instructions_native = (instructions&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      block_native = arena.allocate(8)
+      check(Native::INSTRUCTIONS_GET_ELSE_BLOCK.call(instructions_native, index_native, block_native))
+      Instructions.new(read_numbers(block_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
+  # no `if_else`.
+  #
+  # On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+  # is null.
+  def self.instructions_get_if_block(instructions, index)
+    call([check_handle(instructions, Instructions)]) do |arena|
+      instructions_native = (instructions&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      block_native = arena.allocate(8)
+      check(Native::INSTRUCTIONS_GET_IF_BLOCK.call(instructions_native, index_native, block_native))
+      Instructions.new(read_numbers(block_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,
+  # `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.
+  #
+  # It is zero-terminated text the instructions own, valid until they are freed.
+  def self.instructions_get_name(instructions, index)
+    call([check_handle(instructions, Instructions)]) do |arena|
+      instructions_native = (instructions&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      name_native = arena.allocate(8)
+      check(Native::INSTRUCTIONS_GET_NAME.call(instructions_native, index_native, name_native))
+      read_text(read_numbers(name_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many
+  # there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+  # `set_bit` gives a bit.
+  #
+  # The array is the instructions', valid until they are freed.
+  def self.instructions_get_params(instructions, index)
+    call([check_handle(instructions, Instructions)]) do |arena|
+      instructions_native = (instructions&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      params_native = arena.allocate(8)
+      param_count_native = arena.allocate(8)
+      check(Native::INSTRUCTIONS_GET_PARAMS.call(instructions_native, index_native, params_native, param_count_native))
+      read_numbers(read_numbers(params_native, 1, 8, 'J').first, read_numbers(param_count_native, 1, 8, 'J').first, 8, 'd')
+    end
+  end
+
+  # Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how
+  # many there are. The controls of a gate come first, and one of an `if_else` may come twice.
+  #
+  # The array is the instructions', valid until they are freed.
+  def self.instructions_get_qubits(instructions, index)
+    call([check_handle(instructions, Instructions)]) do |arena|
+      instructions_native = (instructions&.address || 0)
+      index_native = check_range(index, 0, 0xFFFF_FFFF_FFFF_FFFF, 'index')
+      qubits_native = arena.allocate(8)
+      qubit_count_native = arena.allocate(8)
+      check(Native::INSTRUCTIONS_GET_QUBITS.call(instructions_native, index_native, qubits_native, qubit_count_native))
+      read_numbers(read_numbers(qubits_native, 1, 8, 'J').first, read_numbers(qubit_count_native, 1, 8, 'J').first, 8, 'J')
+    end
+  end
+
   # Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
   #
   # On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -984,6 +1115,21 @@ module AlqontrolLayer
       count_native = arena.allocate(8)
       check(Native::QUANTUM_CIRCUIT_GET_CREG_COUNT.call(circuit_native, count_native))
       read_numbers(count_native, 1, 8, 'J').first
+    end
+  end
+
+  # Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+  # the gates of `stdgates.inc`, and its angles are worked out.
+  #
+  # On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
+  # null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
+  # anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+  def self.quantum_circuit_get_instructions(circuit)
+    call([check_handle(circuit, QuantumCircuit)]) do |arena|
+      circuit_native = (circuit&.address || 0)
+      instructions_native = arena.allocate(8)
+      check(Native::QUANTUM_CIRCUIT_GET_INSTRUCTIONS.call(circuit_native, instructions_native))
+      Instructions.new(read_numbers(instructions_native, 1, 8, 'J').first)
     end
   end
 

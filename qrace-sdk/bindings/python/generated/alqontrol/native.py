@@ -193,6 +193,46 @@ alq_histogram_options_set_theme = LIBRARY.alq_histogram_options_set_theme
 alq_histogram_options_set_theme.argtypes = [ctypes.c_void_p, ctypes.c_int32]
 alq_histogram_options_set_theme.restype = ctypes.c_int32
 
+alq_instructions_free = LIBRARY.alq_instructions_free
+alq_instructions_free.argtypes = [ctypes.c_void_p]
+alq_instructions_free.restype = None
+
+alq_instructions_get_clbits = LIBRARY.alq_instructions_get_clbits
+alq_instructions_get_clbits.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.POINTER(ctypes.c_size_t)), ctypes.POINTER(ctypes.c_size_t)]
+alq_instructions_get_clbits.restype = ctypes.c_int32
+
+alq_instructions_get_condition_clbits = LIBRARY.alq_instructions_get_condition_clbits
+alq_instructions_get_condition_clbits.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.POINTER(ctypes.c_size_t)), ctypes.POINTER(ctypes.c_size_t)]
+alq_instructions_get_condition_clbits.restype = ctypes.c_int32
+
+alq_instructions_get_condition_values = LIBRARY.alq_instructions_get_condition_values
+alq_instructions_get_condition_values.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.POINTER(ctypes.c_uint64)), ctypes.POINTER(ctypes.c_size_t)]
+alq_instructions_get_condition_values.restype = ctypes.c_int32
+
+alq_instructions_get_count = LIBRARY.alq_instructions_get_count
+alq_instructions_get_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
+alq_instructions_get_count.restype = ctypes.c_int32
+
+alq_instructions_get_else_block = LIBRARY.alq_instructions_get_else_block
+alq_instructions_get_else_block.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
+alq_instructions_get_else_block.restype = ctypes.c_int32
+
+alq_instructions_get_if_block = LIBRARY.alq_instructions_get_if_block
+alq_instructions_get_if_block.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_void_p)]
+alq_instructions_get_if_block.restype = ctypes.c_int32
+
+alq_instructions_get_name = LIBRARY.alq_instructions_get_name
+alq_instructions_get_name.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_char_p)]
+alq_instructions_get_name.restype = ctypes.c_int32
+
+alq_instructions_get_params = LIBRARY.alq_instructions_get_params
+alq_instructions_get_params.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.POINTER(ctypes.c_double)), ctypes.POINTER(ctypes.c_size_t)]
+alq_instructions_get_params.restype = ctypes.c_int32
+
+alq_instructions_get_qubits = LIBRARY.alq_instructions_get_qubits
+alq_instructions_get_qubits.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.POINTER(ctypes.c_size_t)), ctypes.POINTER(ctypes.c_size_t)]
+alq_instructions_get_qubits.restype = ctypes.c_int32
+
 alq_last_error_column = LIBRARY.alq_last_error_column
 alq_last_error_column.argtypes = []
 alq_last_error_column.restype = ctypes.c_uint32
@@ -376,6 +416,10 @@ alq_quantum_circuit_get_creg.restype = ctypes.c_int32
 alq_quantum_circuit_get_creg_count = LIBRARY.alq_quantum_circuit_get_creg_count
 alq_quantum_circuit_get_creg_count.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_size_t)]
 alq_quantum_circuit_get_creg_count.restype = ctypes.c_int32
+
+alq_quantum_circuit_get_instructions = LIBRARY.alq_quantum_circuit_get_instructions
+alq_quantum_circuit_get_instructions.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+alq_quantum_circuit_get_instructions.restype = ctypes.c_int32
 
 alq_quantum_circuit_get_parameter = LIBRARY.alq_quantum_circuit_get_parameter
 alq_quantum_circuit_get_parameter.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_char_p)]

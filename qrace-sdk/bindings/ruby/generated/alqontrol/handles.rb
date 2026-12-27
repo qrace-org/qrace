@@ -56,6 +56,13 @@ module AlqontrolLayer
     IS_SHARED = false
   end
 
+  # The instructions of a circuit, or of one side of an `if`, in the order they are done.
+  class Instructions < NativeHandle
+    FREE = Native::INSTRUCTIONS_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = false
+  end
+
   # How a circuit is drawn as LaTeX. Each option is set by a function of its own.
   class LatexOptions < NativeHandle
     FREE = Native::LATEX_OPTIONS_FREE

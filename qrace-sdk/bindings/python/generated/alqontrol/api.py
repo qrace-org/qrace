@@ -31,6 +31,7 @@ from .handles import DrawOptions as DrawOptions
 from .handles import FittedCircuit as FittedCircuit
 from .handles import Gradient as Gradient
 from .handles import HistogramOptions as HistogramOptions
+from .handles import Instructions as Instructions
 from .handles import LatexOptions as LatexOptions
 from .handles import MeasuredBits as MeasuredBits
 from .handles import MeasuredState as MeasuredState
@@ -441,6 +442,127 @@ def histogram_options_set_theme(options: HistogramOptions | None, theme: Theme) 
     with runtime.use_handles((options, HistogramOptions)) as (options_native,):
         theme_native = runtime.get_number(theme, Theme, "theme")
         check(native.alq_histogram_options_set_theme(options_native, theme_native))
+
+
+def instructions_get_clbits(instructions: Instructions | None, index: int) -> list[int]:
+    """Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
+    many there are. Those an `if_else` reads come before them, and one may come twice.
+
+    The array is the instructions', valid until they are freed.
+    """
+    with runtime.use_handles((instructions, Instructions)) as (instructions_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        clbits_native = ctypes.POINTER(ctypes.c_size_t)()
+        clbit_count_native = ctypes.c_size_t()
+        check(native.alq_instructions_get_clbits(instructions_native, index_native, ctypes.byref(clbits_native), ctypes.byref(clbit_count_native)))
+        return runtime.read_array(clbits_native, clbit_count_native.value)
+
+
+def instructions_get_condition_clbits(instructions: Instructions | None, index: int) -> list[int]:
+    """Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`
+    how many there are: none for any other instruction.
+
+    The array is the instructions', valid until they are freed.
+    """
+    with runtime.use_handles((instructions, Instructions)) as (instructions_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        clbits_native = ctypes.POINTER(ctypes.c_size_t)()
+        clbit_count_native = ctypes.c_size_t()
+        check(native.alq_instructions_get_condition_clbits(instructions_native, index_native, ctypes.byref(clbits_native), ctypes.byref(clbit_count_native)))
+        return runtime.read_array(clbits_native, clbit_count_native.value)
+
+
+def instructions_get_condition_values(instructions: Instructions | None, index: int) -> list[int]:
+    """Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to
+    `*value_count` how many there are. The first of the bits that decide is the lowest bit of a
+    number. For any other number the `else` is done.
+
+    The array is the instructions', valid until they are freed.
+    """
+    with runtime.use_handles((instructions, Instructions)) as (instructions_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        values_native = ctypes.POINTER(ctypes.c_uint64)()
+        value_count_native = ctypes.c_size_t()
+        check(native.alq_instructions_get_condition_values(instructions_native, index_native, ctypes.byref(values_native), ctypes.byref(value_count_native)))
+        return runtime.read_array(values_native, value_count_native.value)
+
+
+def instructions_get_count(instructions: Instructions | None) -> int:
+    """Writes to `*count` how many instructions there are."""
+    with runtime.use_handles((instructions, Instructions)) as (instructions_native,):
+        count_native = ctypes.c_size_t()
+        check(native.alq_instructions_get_count(instructions_native, ctypes.byref(count_native)))
+        return count_native.value
+
+
+def instructions_get_else_block(instructions: Instructions | None, index: int) -> Instructions:
+    """Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
+    without an `else`, or for one that is no `if_else`.
+
+    On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+    is null.
+    """
+    with runtime.use_handles((instructions, Instructions)) as (instructions_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        block_native = ctypes.c_void_p()
+        check(native.alq_instructions_get_else_block(instructions_native, index_native, ctypes.byref(block_native)))
+        return Instructions(block_native.value)
+
+
+def instructions_get_if_block(instructions: Instructions | None, index: int) -> Instructions:
+    """Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
+    no `if_else`.
+
+    On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+    is null.
+    """
+    with runtime.use_handles((instructions, Instructions)) as (instructions_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        block_native = ctypes.c_void_p()
+        check(native.alq_instructions_get_if_block(instructions_native, index_native, ctypes.byref(block_native)))
+        return Instructions(block_native.value)
+
+
+def instructions_get_name(instructions: Instructions | None, index: int) -> str | None:
+    """Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,
+    `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.
+
+    It is zero-terminated text the instructions own, valid until they are freed.
+    """
+    with runtime.use_handles((instructions, Instructions)) as (instructions_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        name_native = ctypes.c_char_p()
+        check(native.alq_instructions_get_name(instructions_native, index_native, ctypes.byref(name_native)))
+        return runtime.read_text(name_native.value)
+
+
+def instructions_get_params(instructions: Instructions | None, index: int) -> array.array[float]:
+    """Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many
+    there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+    `set_bit` gives a bit.
+
+    The array is the instructions', valid until they are freed.
+    """
+    with runtime.use_handles((instructions, Instructions)) as (instructions_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        params_native = ctypes.POINTER(ctypes.c_double)()
+        param_count_native = ctypes.c_size_t()
+        check(native.alq_instructions_get_params(instructions_native, index_native, ctypes.byref(params_native), ctypes.byref(param_count_native)))
+        return runtime.read_numbers(params_native, param_count_native.value)
+
+
+def instructions_get_qubits(instructions: Instructions | None, index: int) -> list[int]:
+    """Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how
+    many there are. The controls of a gate come first, and one of an `if_else` may come twice.
+
+    The array is the instructions', valid until they are freed.
+    """
+    with runtime.use_handles((instructions, Instructions)) as (instructions_native,):
+        index_native = runtime.check_integer(index, 0, 0xFFFF_FFFF_FFFF_FFFF, "index")
+        qubits_native = ctypes.POINTER(ctypes.c_size_t)()
+        qubit_count_native = ctypes.c_size_t()
+        check(native.alq_instructions_get_qubits(instructions_native, index_native, ctypes.byref(qubits_native), ctypes.byref(qubit_count_native)))
+        return runtime.read_array(qubits_native, qubit_count_native.value)
 
 
 def latex_options_new() -> LatexOptions:
@@ -910,6 +1032,20 @@ def quantum_circuit_get_creg_count(circuit: QuantumCircuit | None) -> int:
         count_native = ctypes.c_size_t()
         check(native.alq_quantum_circuit_get_creg_count(circuit_native, ctypes.byref(count_native)))
         return count_native.value
+
+
+def quantum_circuit_get_instructions(circuit: QuantumCircuit | None) -> Instructions:
+    """Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+    the gates of `stdgates.inc`, and its angles are worked out.
+
+    On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
+    null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
+    anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+    """
+    with runtime.use_handles((circuit, QuantumCircuit)) as (circuit_native,):
+        instructions_native = ctypes.c_void_p()
+        check(native.alq_quantum_circuit_get_instructions(circuit_native, ctypes.byref(instructions_native)))
+        return Instructions(instructions_native.value)
 
 
 def quantum_circuit_get_parameter(circuit: QuantumCircuit | None, index: int) -> str | None:

@@ -70,6 +70,15 @@ struct FreeHistogramOptions {
 /// How counts are drawn as SVG. Each option is set by a function of its own.
 using HistogramOptions = std::unique_ptr<::AlqHistogramOptions, FreeHistogramOptions>;
 
+struct FreeInstructions {
+    void operator()(::AlqInstructions* pointer) const {
+        ::alq_instructions_free(pointer);
+    }
+};
+
+/// The instructions of a circuit, or of one side of an `if`, in the order they are done.
+using Instructions = std::unique_ptr<::AlqInstructions, FreeInstructions>;
+
 struct FreeLatexOptions {
     void operator()(::AlqLatexOptions* pointer) const {
         ::alq_latex_options_free(pointer);

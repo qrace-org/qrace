@@ -227,6 +227,7 @@ static inline const AlqComplex *read_AlqComplex_array(SEXP array, const char *na
 static inline const AlqCoupling *read_AlqCoupling_array(SEXP array, const char *name);
 static inline SEXP make_size_array(const size_t *values, size_t count);
 static inline SEXP make_double_array(const double *values, size_t count);
+static inline SEXP make_uint64_array(const uint64_t *values, size_t count);
 static inline SEXP make_AlqComplex_array(const AlqComplex *values, size_t count);
 static inline AlqComplex read_AlqComplex(SEXP list, const char *name);
 static inline SEXP make_AlqComplex(const AlqComplex *native);
@@ -323,6 +324,18 @@ static inline SEXP make_double_array(const double *values, size_t count) {
     SEXP array = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)count));
     for (R_xlen_t index = 0; index < (R_xlen_t)count; index++) {
         REAL(array)[index] = values[index];
+    }
+    UNPROTECT(1);
+    return array;
+}
+
+static inline SEXP make_uint64_array(const uint64_t *values, size_t count) {
+    if (values == NULL) {
+        count = 0;
+    }
+    SEXP array = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)count));
+    for (R_xlen_t index = 0; index < (R_xlen_t)count; index++) {
+        REAL(array)[index] = get_exact((double)values[index]);
     }
     UNPROTECT(1);
     return array;
@@ -508,6 +521,20 @@ static SEXP C_alq_histogram_options_free(SEXP handle) {
         Rf_error("it must be a handle of the type AlqHistogramOptions");
     }
     free_AlqHistogramOptions(handle);
+    return R_NilValue;
+}
+
+static void free_AlqInstructions(SEXP owner) {
+    AlqInstructions *content = (AlqInstructions *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    alq_instructions_free(content);
+}
+
+static SEXP C_alq_instructions_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("AlqInstructions")) {
+        Rf_error("it must be a handle of the type AlqInstructions");
+    }
+    free_AlqInstructions(handle);
     return R_NilValue;
 }
 
@@ -1095,6 +1122,133 @@ static SEXP C_alq_histogram_options_set_theme(SEXP options_value, SEXP theme_val
     return R_NilValue;
 }
 
+static SEXP C_alq_instructions_get_clbits(SEXP instructions_value, SEXP index_value) {
+    AlqInstructions *instructions_native = read_handle(instructions_value, "instructions", "AlqInstructions");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    const size_t *clbits_native = NULL;
+    size_t clbit_count_native = 0;
+    AlqStatus status = alq_instructions_get_clbits(instructions_native, index_native, &clbits_native, &clbit_count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_size_array(clbits_native, clbit_count_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_instructions_get_condition_clbits(SEXP instructions_value, SEXP index_value) {
+    AlqInstructions *instructions_native = read_handle(instructions_value, "instructions", "AlqInstructions");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    const size_t *clbits_native = NULL;
+    size_t clbit_count_native = 0;
+    AlqStatus status = alq_instructions_get_condition_clbits(instructions_native, index_native, &clbits_native, &clbit_count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_size_array(clbits_native, clbit_count_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_instructions_get_condition_values(SEXP instructions_value, SEXP index_value) {
+    AlqInstructions *instructions_native = read_handle(instructions_value, "instructions", "AlqInstructions");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    const uint64_t *values_native = NULL;
+    size_t value_count_native = 0;
+    AlqStatus status = alq_instructions_get_condition_values(instructions_native, index_native, &values_native, &value_count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_uint64_array(values_native, value_count_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_instructions_get_count(SEXP instructions_value) {
+    AlqInstructions *instructions_native = read_handle(instructions_value, "instructions", "AlqInstructions");
+    size_t count_native = 0;
+    AlqStatus status = alq_instructions_get_count(instructions_native, &count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)count_native)));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_instructions_get_else_block(SEXP instructions_value, SEXP index_value) {
+    AlqInstructions *instructions_native = read_handle(instructions_value, "instructions", "AlqInstructions");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    AlqInstructions *block_native = NULL;
+    SEXP block_owner = PROTECT(make_owner("AlqInstructions", free_AlqInstructions));
+    AlqStatus status = alq_instructions_get_else_block(instructions_native, index_native, &block_native);
+    R_SetExternalPtrAddr(block_owner, block_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(block_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_instructions_get_if_block(SEXP instructions_value, SEXP index_value) {
+    AlqInstructions *instructions_native = read_handle(instructions_value, "instructions", "AlqInstructions");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    AlqInstructions *block_native = NULL;
+    SEXP block_owner = PROTECT(make_owner("AlqInstructions", free_AlqInstructions));
+    AlqStatus status = alq_instructions_get_if_block(instructions_native, index_native, &block_native);
+    R_SetExternalPtrAddr(block_owner, block_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(block_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_alq_instructions_get_name(SEXP instructions_value, SEXP index_value) {
+    AlqInstructions *instructions_native = read_handle(instructions_value, "instructions", "AlqInstructions");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    const char *name_native = NULL;
+    AlqStatus status = alq_instructions_get_name(instructions_native, index_native, &name_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(name_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_instructions_get_params(SEXP instructions_value, SEXP index_value) {
+    AlqInstructions *instructions_native = read_handle(instructions_value, "instructions", "AlqInstructions");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    const double *params_native = NULL;
+    size_t param_count_native = 0;
+    AlqStatus status = alq_instructions_get_params(instructions_native, index_native, &params_native, &param_count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_double_array(params_native, param_count_native));
+    UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_instructions_get_qubits(SEXP instructions_value, SEXP index_value) {
+    AlqInstructions *instructions_native = read_handle(instructions_value, "instructions", "AlqInstructions");
+    size_t index_native = (size_t)read_whole(get_only(index_value, "index"), 0, "index", 0, MAX_WHOLE);
+    const size_t *qubits_native = NULL;
+    size_t qubit_count_native = 0;
+    AlqStatus status = alq_instructions_get_qubits(instructions_native, index_native, &qubits_native, &qubit_count_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_size_array(qubits_native, qubit_count_native));
+    UNPROTECT(1);
+    return result;
+}
+
 static SEXP C_alq_latex_options_new(void) {
     AlqLatexOptions *options_native = NULL;
     SEXP options_owner = PROTECT(make_owner("AlqLatexOptions", free_AlqLatexOptions));
@@ -1613,6 +1767,21 @@ static SEXP C_alq_quantum_circuit_get_creg_count(SEXP circuit_value) {
     }
     SEXP result = PROTECT(Rf_ScalarReal(get_exact((double)count_native)));
     UNPROTECT(1);
+    return result;
+}
+
+static SEXP C_alq_quantum_circuit_get_instructions(SEXP circuit_value) {
+    AlqQuantumCircuit *circuit_native = read_handle(circuit_value, "circuit", "AlqQuantumCircuit");
+    AlqInstructions *instructions_native = NULL;
+    SEXP instructions_owner = PROTECT(make_owner("AlqInstructions", free_AlqInstructions));
+    AlqStatus status = alq_quantum_circuit_get_instructions(circuit_native, &instructions_native);
+    R_SetExternalPtrAddr(instructions_owner, instructions_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(instructions_owner);
+    UNPROTECT(2);
     return result;
 }
 
@@ -2330,6 +2499,7 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_fitted_circuit_free", (DL_FUNC)&C_alq_fitted_circuit_free, 1},
     {"C_alq_gradient_free", (DL_FUNC)&C_alq_gradient_free, 1},
     {"C_alq_histogram_options_free", (DL_FUNC)&C_alq_histogram_options_free, 1},
+    {"C_alq_instructions_free", (DL_FUNC)&C_alq_instructions_free, 1},
     {"C_alq_latex_options_free", (DL_FUNC)&C_alq_latex_options_free, 1},
     {"C_alq_measured_bits_free", (DL_FUNC)&C_alq_measured_bits_free, 1},
     {"C_alq_measured_state_free", (DL_FUNC)&C_alq_measured_state_free, 1},
@@ -2370,6 +2540,15 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_histogram_options_new", (DL_FUNC)&C_alq_histogram_options_new, 0},
     {"C_alq_histogram_options_set_scale", (DL_FUNC)&C_alq_histogram_options_set_scale, 2},
     {"C_alq_histogram_options_set_theme", (DL_FUNC)&C_alq_histogram_options_set_theme, 2},
+    {"C_alq_instructions_get_clbits", (DL_FUNC)&C_alq_instructions_get_clbits, 2},
+    {"C_alq_instructions_get_condition_clbits", (DL_FUNC)&C_alq_instructions_get_condition_clbits, 2},
+    {"C_alq_instructions_get_condition_values", (DL_FUNC)&C_alq_instructions_get_condition_values, 2},
+    {"C_alq_instructions_get_count", (DL_FUNC)&C_alq_instructions_get_count, 1},
+    {"C_alq_instructions_get_else_block", (DL_FUNC)&C_alq_instructions_get_else_block, 2},
+    {"C_alq_instructions_get_if_block", (DL_FUNC)&C_alq_instructions_get_if_block, 2},
+    {"C_alq_instructions_get_name", (DL_FUNC)&C_alq_instructions_get_name, 2},
+    {"C_alq_instructions_get_params", (DL_FUNC)&C_alq_instructions_get_params, 2},
+    {"C_alq_instructions_get_qubits", (DL_FUNC)&C_alq_instructions_get_qubits, 2},
     {"C_alq_latex_options_new", (DL_FUNC)&C_alq_latex_options_new, 0},
     {"C_alq_latex_options_set_fold", (DL_FUNC)&C_alq_latex_options_set_fold, 2},
     {"C_alq_measured_bits_new", (DL_FUNC)&C_alq_measured_bits_new, 0},
@@ -2408,6 +2587,7 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_quantum_circuit_from_qasm_file", (DL_FUNC)&C_alq_quantum_circuit_from_qasm_file, 1},
     {"C_alq_quantum_circuit_get_creg", (DL_FUNC)&C_alq_quantum_circuit_get_creg, 2},
     {"C_alq_quantum_circuit_get_creg_count", (DL_FUNC)&C_alq_quantum_circuit_get_creg_count, 1},
+    {"C_alq_quantum_circuit_get_instructions", (DL_FUNC)&C_alq_quantum_circuit_get_instructions, 1},
     {"C_alq_quantum_circuit_get_parameter", (DL_FUNC)&C_alq_quantum_circuit_get_parameter, 2},
     {"C_alq_quantum_circuit_get_parameter_count", (DL_FUNC)&C_alq_quantum_circuit_get_parameter_count, 1},
     {"C_alq_quantum_circuit_get_qreg", (DL_FUNC)&C_alq_quantum_circuit_get_qreg, 2},

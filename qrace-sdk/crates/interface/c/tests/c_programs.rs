@@ -84,6 +84,11 @@ fn a_circuit_waits_and_says_how_large_it_is() {
 }
 
 #[test]
+fn a_circuit_says_what_each_of_its_instructions_is() {
+    run_program("instructions");
+}
+
+#[test]
 fn a_circuit_is_drawn_folded_or_not() {
     run_program("draw");
 }

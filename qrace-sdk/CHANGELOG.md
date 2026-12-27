@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: the instructions a circuit comes to, `alq_quantum_circuit_get_instructions`, each with its name,
+  angles, qubits and bits. A program in another language than Rust could only read the text of a circuit.
+- `Instruction` has `name`, `params`, `qubits` and `clbits`. Each kind of instruction had to be told apart for them.
 - `alqontrol`: `append_expressions` adds a gate with parameters in its angles, `2 * theta`. A circuit had parameters
   only if it was read from a program.
 - Every language: an angle may be the text of an expression with parameters in it, `"2 * theta"`: `rx` takes it, or
@@ -215,6 +218,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `count_ops` counts a gate with open controls by a name of its own, as Qiskit does: `cx_o0` for `negctrl @ x`. It was
+  counted as a `cx`.
 - C#: the generated layer, `Alqontrol.Generated`, is internal. A program could build on it, and break when it changed.
 - `alqontrol`: `NoiseModel` is cloned and no longer copied, since it has a list.
 - `alqontrol`: an `angle` is kept from 0 up to a turn, and one with a size at a step of it, as OpenQASM says. It was a

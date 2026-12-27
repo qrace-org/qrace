@@ -678,6 +678,209 @@ void _histogramOptionsSetTheme(int optionsAddress, Theme theme) {
   check(native.histogramOptionsSetTheme(optionsNative, themeNative));
 }
 
+/// Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how
+/// many there are. Those an `if_else` reads come before them, and one may come twice.
+///
+/// The array is the instructions', valid until they are freed.
+List<int> instructionsGetClbits(Instructions? instructions, int index_) {
+  final instructionsAddress = getAddress(instructions);
+  return runNow([instructions], () => _instructionsGetClbits(instructionsAddress, index_));
+}
+
+List<int> _instructionsGetClbits(int instructionsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final instructionsNative = Pointer<Void>.fromAddress(instructionsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final clbitsNative = arena<Pointer<Size>>();
+    final clbitCountNative = arena<Size>();
+    check(native.instructionsGetClbits(instructionsNative, indexNative, clbitsNative, clbitCountNative));
+    return readArray(clbitsNative.value, clbitCountNative.value, (index) => clbitsNative.value[index]);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`
+/// how many there are: none for any other instruction.
+///
+/// The array is the instructions', valid until they are freed.
+List<int> instructionsGetConditionClbits(Instructions? instructions, int index_) {
+  final instructionsAddress = getAddress(instructions);
+  return runNow([instructions], () => _instructionsGetConditionClbits(instructionsAddress, index_));
+}
+
+List<int> _instructionsGetConditionClbits(int instructionsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final instructionsNative = Pointer<Void>.fromAddress(instructionsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final clbitsNative = arena<Pointer<Size>>();
+    final clbitCountNative = arena<Size>();
+    check(native.instructionsGetConditionClbits(instructionsNative, indexNative, clbitsNative, clbitCountNative));
+    return readArray(clbitsNative.value, clbitCountNative.value, (index) => clbitsNative.value[index]);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to
+/// `*value_count` how many there are. The first of the bits that decide is the lowest bit of a
+/// number. For any other number the `else` is done.
+///
+/// The array is the instructions', valid until they are freed.
+List<int> instructionsGetConditionValues(Instructions? instructions, int index_) {
+  final instructionsAddress = getAddress(instructions);
+  return runNow([instructions], () => _instructionsGetConditionValues(instructionsAddress, index_));
+}
+
+List<int> _instructionsGetConditionValues(int instructionsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final instructionsNative = Pointer<Void>.fromAddress(instructionsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final valuesNative = arena<Pointer<Uint64>>();
+    final valueCountNative = arena<Size>();
+    check(native.instructionsGetConditionValues(instructionsNative, indexNative, valuesNative, valueCountNative));
+    return readArray(valuesNative.value, valueCountNative.value, (index) => valuesNative.value[index]);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*count` how many instructions there are.
+int instructionsGetCount(Instructions? instructions) {
+  final instructionsAddress = getAddress(instructions);
+  return runNow([instructions], () => _instructionsGetCount(instructionsAddress));
+}
+
+int _instructionsGetCount(int instructionsAddress) {
+  final arena = Arena();
+  try {
+    final instructionsNative = Pointer<Void>.fromAddress(instructionsAddress);
+    final countNative = arena<Size>();
+    check(native.instructionsGetCount(instructionsNative, countNative));
+    return countNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one
+/// without an `else`, or for one that is no `if_else`.
+///
+/// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+/// is null.
+Instructions instructionsGetElseBlock(Instructions? instructions, int index_) {
+  final instructionsAddress = getAddress(instructions);
+  return Instructions(runNow([instructions], () => _instructionsGetElseBlock(instructionsAddress, index_)));
+}
+
+int _instructionsGetElseBlock(int instructionsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final instructionsNative = Pointer<Void>.fromAddress(instructionsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final blockNative = arena<Pointer<Void>>();
+    check(native.instructionsGetElseBlock(instructionsNative, indexNative, blockNative));
+    return blockNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is
+/// no `if_else`.
+///
+/// On success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it
+/// is null.
+Instructions instructionsGetIfBlock(Instructions? instructions, int index_) {
+  final instructionsAddress = getAddress(instructions);
+  return Instructions(runNow([instructions], () => _instructionsGetIfBlock(instructionsAddress, index_)));
+}
+
+int _instructionsGetIfBlock(int instructionsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final instructionsNative = Pointer<Void>.fromAddress(instructionsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final blockNative = arena<Pointer<Void>>();
+    check(native.instructionsGetIfBlock(instructionsNative, indexNative, blockNative));
+    return blockNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,
+/// `measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.
+///
+/// It is zero-terminated text the instructions own, valid until they are freed.
+String? instructionsGetName(Instructions? instructions, int index_) {
+  final instructionsAddress = getAddress(instructions);
+  return runNow([instructions], () => _instructionsGetName(instructionsAddress, index_));
+}
+
+String? _instructionsGetName(int instructionsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final instructionsNative = Pointer<Void>.fromAddress(instructionsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final nameNative = arena<Pointer<Char>>();
+    check(native.instructionsGetName(instructionsNative, indexNative, nameNative));
+    return readText(nameNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many
+/// there are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that
+/// `set_bit` gives a bit.
+///
+/// The array is the instructions', valid until they are freed.
+List<double> instructionsGetParams(Instructions? instructions, int index_) {
+  final instructionsAddress = getAddress(instructions);
+  return runNow([instructions], () => _instructionsGetParams(instructionsAddress, index_));
+}
+
+List<double> _instructionsGetParams(int instructionsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final instructionsNative = Pointer<Void>.fromAddress(instructionsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final paramsNative = arena<Pointer<Double>>();
+    final paramCountNative = arena<Size>();
+    check(native.instructionsGetParams(instructionsNative, indexNative, paramsNative, paramCountNative));
+    return readArray(paramsNative.value, paramCountNative.value, (index) => paramsNative.value[index]);
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how
+/// many there are. The controls of a gate come first, and one of an `if_else` may come twice.
+///
+/// The array is the instructions', valid until they are freed.
+List<int> instructionsGetQubits(Instructions? instructions, int index_) {
+  final instructionsAddress = getAddress(instructions);
+  return runNow([instructions], () => _instructionsGetQubits(instructionsAddress, index_));
+}
+
+List<int> _instructionsGetQubits(int instructionsAddress, int index_) {
+  final arena = Arena();
+  try {
+    final instructionsNative = Pointer<Void>.fromAddress(instructionsAddress);
+    final indexNative = checkRange(index_, 0, maxSize, 'index');
+    final qubitsNative = arena<Pointer<Size>>();
+    final qubitCountNative = arena<Size>();
+    check(native.instructionsGetQubits(instructionsNative, indexNative, qubitsNative, qubitCountNative));
+    return readArray(qubitsNative.value, qubitCountNative.value, (index) => qubitsNative.value[index]);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.
 ///
 /// On success `*options` is a handle to free with `alq_latex_options_free`; on failure it is
@@ -1461,6 +1664,29 @@ int _quantumCircuitGetCregCount(int circuitAddress) {
     final countNative = arena<Size>();
     check(native.quantumCircuitGetCregCount(circuitNative, countNative));
     return countNative.value;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to
+/// the gates of `stdgates.inc`, and its angles are worked out.
+///
+/// On success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is
+/// null. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides
+/// anything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.
+Instructions quantumCircuitGetInstructions(QuantumCircuit? circuit) {
+  final circuitAddress = getAddress(circuit);
+  return Instructions(runNow([circuit], () => _quantumCircuitGetInstructions(circuitAddress)));
+}
+
+int _quantumCircuitGetInstructions(int circuitAddress) {
+  final arena = Arena();
+  try {
+    final circuitNative = Pointer<Void>.fromAddress(circuitAddress);
+    final instructionsNative = arena<Pointer<Void>>();
+    check(native.quantumCircuitGetInstructions(circuitNative, instructionsNative));
+    return instructionsNative.value.address;
   } finally {
     arena.freeAll();
   }

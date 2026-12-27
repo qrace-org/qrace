@@ -75,6 +75,74 @@ pub enum Instruction {
     Branch(Branch),
 }
 
+impl Instruction {
+    /// What it is called: the name of a gate in the program, or `gphase`, `measure`, `reset`,
+    /// `barrier`, `delay`, `set_bit` or `if_else`. A gate with open controls ends in what its
+    /// controls are to be, as Qiskit writes it: `cx_o0` for an `x` where the first qubit is 0.
+    pub fn name(&self) -> String {
+        let name = match self {
+            Self::Gate(gate) => return get_name_with_controls(gate),
+            Self::GlobalPhase { .. } => "gphase",
+            Self::Measure { .. } => "measure",
+            Self::Reset { .. } => "reset",
+            Self::Barrier { .. } => "barrier",
+            Self::Delay { .. } => "delay",
+            Self::SetClbit { .. } => "set_bit",
+            Self::Branch(_) => "if_else",
+        };
+        name.to_owned()
+    }
+
+    /// The angles of a gate or a phase, in radians, the seconds of a delay, or the 0 or 1 a bit is
+    /// set to.
+    pub fn params(&self) -> Vec<f64> {
+        match self {
+            Self::Gate(gate) => gate.params.clone(),
+            Self::GlobalPhase { angle } => vec![*angle],
+            Self::Delay { seconds, .. } => vec![*seconds],
+            Self::SetClbit { value, .. } => vec![f64::from(u8::from(*value))],
+            Self::Measure { .. } | Self::Reset { .. } | Self::Barrier { .. } | Self::Branch(_) => {
+                Vec::new()
+            }
+        }
+    }
+
+    /// The qubits it is on, the controls of a gate first. One may be in those of a branch twice.
+    pub fn qubits(&self) -> Vec<usize> {
+        match self {
+            Self::Gate(gate) => [
+                gate.controls.as_slice(),
+                gate.open_controls.as_slice(),
+                gate.targets.as_slice(),
+            ]
+            .concat(),
+            Self::Measure { qubit, .. } | Self::Reset { qubit } => vec![*qubit],
+            Self::Barrier { qubits } | Self::Delay { qubits, .. } => qubits.clone(),
+            Self::GlobalPhase { .. } | Self::SetClbit { .. } => Vec::new(),
+            Self::Branch(branch) => branch.instructions().flat_map(Self::qubits).collect(),
+        }
+    }
+
+    /// The bits it writes, and those a branch reads before them. One may be in those of a branch
+    /// twice.
+    pub fn clbits(&self) -> Vec<usize> {
+        match self {
+            Self::Measure { clbit, .. } => clbit.iter().copied().collect(),
+            Self::SetClbit { clbit, .. } => vec![*clbit],
+            Self::Branch(branch) => {
+                let mut clbits = branch.condition.clbits.clone();
+                clbits.extend(branch.instructions().flat_map(Self::clbits));
+                clbits
+            }
+            Self::Gate(_)
+            | Self::GlobalPhase { .. }
+            | Self::Reset { .. }
+            | Self::Barrier { .. }
+            | Self::Delay { .. } => Vec::new(),
+        }
+    }
+}
+
 /// An `if` on bits that were measured, and its `else`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Branch {
@@ -85,6 +153,14 @@ pub struct Branch {
     pub else_block: Vec<Instruction>,
 }
 
+impl Branch {
+    /// The instructions of its two blocks, one after the other.
+    // `impl Iterator` is what a generator is in Python: it gives them one at a time.
+    fn instructions(&self) -> impl Iterator<Item = &Instruction> {
+        self.if_block.iter().chain(&self.else_block)
+    }
+}
+
 /// What an `if` asks of bits: whether it holds for each value they can have.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Condition {
@@ -92,6 +168,18 @@ pub struct Condition {
     pub clbits: Vec<usize>,
     /// Whether it holds, by the number the bits make, the first of them its lowest bit.
     pub holds: Vec<bool>,
+}
+
+impl Condition {
+    /// The numbers that the bits make and it holds for, the first bit the lowest of each.
+    pub fn values(&self) -> Vec<u64> {
+        let numbers = 0..;
+        let pairs = numbers.zip(&self.holds);
+        pairs
+            .filter(|(_, holds)| **holds)
+            .map(|(value, _)| value)
+            .collect()
+    }
 }
 
 /// A gate of `stdgates.inc`, or `U`, on qubits.
@@ -139,4 +227,17 @@ pub fn get_names(registers: &[Register]) -> Vec<String> {
         }
     }
     names
+}
+
+/// The name of a gate, with the number its controls make when it is applied, if some are open. The
+/// first control is the lowest bit, and those that are to be 1 come first.
+fn get_name_with_controls(gate: &Gate) -> String {
+    if gate.open_controls.is_empty() {
+        return gate.name.clone();
+    }
+    let closed_count = u32::try_from(gate.controls.len()).unwrap_or(u32::MAX);
+    let number = 1u128
+        .checked_shl(closed_count)
+        .map_or(u128::MAX, |power| power - 1);
+    format!("{}_o{number}", gate.name)
 }
