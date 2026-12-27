@@ -18,6 +18,9 @@
 
 set -eu
 
+# The oldest glibc that the packages say they work with.
+GLIBC_VERSION=2.35
+
 crate=$1
 library_file=$2
 repository_dir=$(cd "$(dirname "$0")/../.." && pwd)
@@ -50,6 +53,22 @@ export CARGO_ENCODED_RUSTFLAGS="${given_flags:+$given_flags$separator}\
 cargo rustc --release --locked --package "$crate" --lib --crate-type cdylib \
     --manifest-path "$repository_dir/Cargo.toml" -- "$@"
 mkdir -p "$(dirname "$library_file")"
+built_file="${CARGO_TARGET_DIR:-$repository_dir/target}/release/$built_name"
+
+# A library built on a later Linux may need a later glibc than the packages say they do.
+if [ "$(uname -s)" = Linux ]; then
+    glibc_version=$(objdump -T "$built_file" | grep -o 'GLIBC_[0-9.]*' | cut -d_ -f2 | sort -V | tail -1)
+    if [ -z "$glibc_version" ]; then
+        echo "objdump does not say which glibc $built_name needs" >&2
+        exit 1
+    fi
+    newest_version=$(printf '%s\n' "$glibc_version" "$GLIBC_VERSION" | sort -V | tail -1)
+    if [ "$newest_version" != "$GLIBC_VERSION" ]; then
+        echo "$built_name needs glibc $glibc_version, and the packages are for $GLIBC_VERSION" >&2
+        exit 1
+    fi
+fi
+
 # macOS kills a program that loads a library written over one it knew: it is a new file each time.
 rm -f "$library_file"
-cp "${CARGO_TARGET_DIR:-$repository_dir/target}/release/$built_name" "$library_file"
+cp "$built_file" "$library_file"
