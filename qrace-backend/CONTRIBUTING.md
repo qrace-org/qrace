@@ -119,9 +119,8 @@ the reference data the crates share.
   `BCC_PERF_BASELINE` names, before the change, and compare after it. Or compare with a commit
   in one go: `./dev/compare_performance.sh origin/main` builds both and measures them in turn.
 
-CI (GitLab, mirrored by GitHub Actions) checks the formatting, runs clippy and the tests on
-every push, and builds the packages on every `v*` tag. GitLab's job `performance`, started by
-hand, compares a branch with the commit it left `main` at.
+CI runs the tests that a change can break, as [the page for all components](../CONTRIBUTING.md#tests) says. Its job
+`performance`, started by hand, compares a branch with the commit it left `main` at.
 
 ## Where to start
 

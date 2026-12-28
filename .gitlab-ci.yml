@@ -1,0 +1,62 @@
+# Runs the tests that a change can break: `tools/affected` writes them as a pipeline, which the job
+# `tests` starts. Everything runs at night, on a tag, and when a pipeline is started by hand.
+
+stages: [plan, test]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH || $CI_COMMIT_TAG
+
+plan:
+  stage: plan
+  image: rust:1-trixie
+  variables:
+    # The commits back to where a branch left main.
+    GIT_DEPTH: 0
+  script:
+    - curl --proto '=https' --tlsv1.2 -LsSf https://astral.sh/uv/0.14.0/install.sh | sh
+    - export PATH="$HOME/.local/bin:$PATH"
+    - git fetch --quiet origin "$CI_DEFAULT_BRANCH"
+    - |
+      case "$CI_PIPELINE_SOURCE:$CI_COMMIT_TAG:$CI_COMMIT_BRANCH" in
+        schedule:* | web:* | *:v*:*) choice="--everything" ;;
+        # A push to main is compared with what main was before it.
+        push::"$CI_DEFAULT_BRANCH") choice="--since $CI_COMMIT_BEFORE_SHA" ;;
+        *) choice="--since FETCH_HEAD" ;;
+      esac
+    # The first push of a branch has no commit before it.
+    - case "$choice" in *0000000000*) choice="--everything" ;; esac
+    - uv run --project tools tools/affected $choice
+    - uv run --project tools tools/affected $choice --gitlab > tests.yml
+    - uv run --project tools tools/check_boundaries.py
+    - uv run --project tools tools/check_licences.py
+  artifacts:
+    paths: [tests.yml]
+
+tests:
+  stage: test
+  trigger:
+    include:
+      - artifact: tests.yml
+        job: plan
+    strategy: depend
+
+# Starts by hand: the speed and memory of the branch's backend against those of where it left main.
+performance:
+  stage: test
+  image: rust:1-trixie
+  timeout: 3h
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends cmake >/dev/null
+    - git fetch --quiet origin "$CI_DEFAULT_BRANCH"
+    - qrace-backend/dev/compare_performance.sh "$(git merge-base FETCH_HEAD HEAD)"
+  rules:
+    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true

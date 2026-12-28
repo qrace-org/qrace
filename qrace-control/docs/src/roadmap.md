@@ -78,14 +78,7 @@ Answers these prototypes wait on. None is a prototype.
   transmon. Needed by prototype 20.
 - Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. For now a program
   sets its rack itself, as `examples/run_two_qubits` does. Needed by prototype 20.
-- Whether the twin's files stay exactly tergite-twin's, so one chip file serves both.
-- How `rfqontrol-tuner`, `alqontrol` and `tergite-backend-rs` depend on rfqontrol before it is published. Each has a
-  git dependency on one commit, and not on the same one.
-- The Go module path. It is `github.com/chalmersnextlabs/rfqontrol/bindings/go`, a guess until the GitHub remote
-  exists.
 - How a user of Go gets the library, which the module links from `target/release` today.
-- The GitHub remote. The documentation workflow has never run, and its mdBook 0.5.4 is newer than the 0.4.52
-  the site was built with locally.
 
 ## Later
 

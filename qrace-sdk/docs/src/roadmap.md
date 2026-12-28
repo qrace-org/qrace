@@ -49,8 +49,6 @@ R, Swift, Dart and Ruby. No package is published.
 
 ## Open questions
 
-- How alqontrol depends on rfqontrol before either is published. A git dependency on one commit is assumed, as
-  rfqontrol-tuner has.
 - Whether Dart and Swift packages are built for phones in prototype 7, or after it: the library has to be built
   for iOS and Android first.
 - Windows. Nothing is built for it or tested on it.

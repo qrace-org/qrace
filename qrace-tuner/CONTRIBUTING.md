@@ -48,40 +48,15 @@ source does not say is in `crates/interface/c/bindings.toml`, as which calls tak
 
 The C ABI's tests build `examples/tune.c` with `cc`.
 
-rfqontrol is a git dependency on one commit of CNL's GitLab, fetched over SSH with your own keys
-(`.cargo/config.toml` has Cargo use the `git` command). The tests that run nodes start rfqontrol's twin
-in the test process, on free local ports.
+The tests that run nodes start rfqontrol's twin in the test process, on free local ports.
 
-The Python and Go wrappers have their own tests, which start the twin themselves. A change to the C ABI or
-to a wrapper runs them, with [uv](https://docs.astral.sh/uv/) and Go:
-
-```shell
-cd bindings/python && uv run pytest && uvx ruff check . && uvx ruff format --check .
-cargo build --release -p rfqontrol-tuner-ffi --features twin
-cd bindings/go && go vet ./... && go test -race ./...
-```
-
-`uv run` builds the extension module with maturin; the Go packages link `target/release`'s shared library.
-
-The packages of the other languages are tested as a program has them, on the twin of rfqontrol's own package for the
-same language, which their scripts build. A change to the C ABI or to one of them passes its tests, with that
-language's own tools:
+The packages are tested as a program has them, on the twin of rfqontrol's own package for the same language, which their
+scripts build. Each language has one script for all its tests, which also checks its
+[minimal backend](./examples/minimal-backend/README.md):
 
 ```shell
-bindings/cpp/scripts/test.sh
-bindings/csharp/scripts/test.sh
-bindings/dart/scripts/test.sh
-bindings/java/scripts/test.sh
-bindings/javascript/scripts/test.sh
-bindings/r/scripts/test.sh
-bindings/ruby/scripts/test.sh
-bindings/swift/scripts/test.sh
-bindings/go/scripts/test-backend.sh
+../tools/toolchains/image.sh run bindings/java/scripts/check.sh
 ```
-
-Each also checks its language's [minimal backend](./examples/minimal-backend/README.md), with Python 3.
-
-GitLab CI runs them all, each in the small image its language publishes.
 
 What the nodes calibrate is guarded by snapshots: the tests that tune each test chip to a pi pulse, and a
 coupler to a benchmarked CZ, on the twin, check the device state they leave against
@@ -292,45 +267,3 @@ A rewrite for readability keeps behaviour and speed: the snapshots and the perfo
 - Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires. A release sets the version in
   the workspace `Cargo.toml` and in each wrapper's manifest, updates `Cargo.lock`, states the version of rfqontrol
   it is built on, and dates the `[Unreleased]` section.
-
-### Releases
-
-1. Set the version in the workspace's `Cargo.toml`, and update `Cargo.lock`.
-2. Turn the changelog's `[Unreleased]` section into `## [X.Y.Z] - <date>`, under a new, empty `[Unreleased]`.
-3. Commit to `main`, tag it and push both to GitLab:
-
-   ```shell
-   git tag -a vX.Y.Z -m "rfqontrol-tuner X.Y.Z"
-   git push gitlab main vX.Y.Z
-   ```
-
-The tag's pipeline fails if the tag is not `v` followed by the version in `Cargo.toml`. It publishes, to the
-project's package registry and as a GitLab release of the tag, the tuner's wheel for Linux x86_64, the wheel of
-the rfqontrol commit it is pinned to, and the C library with its header
-(`rfqontrol-tuner-X.Y.Z-x86_64-linux.tar.gz`). The release's notes are the version's changelog section.
-
-The build reads rfqontrol with the job's token, so rfqontrol's job token allowlist (Settings > CI/CD > Job token
-permissions) must include this project.
-
-Pushing the tag to GitHub builds the same for Linux x86_64 and macOS arm64, and attaches it to a GitHub release.
-It needs the repository secret `RFQONTROL_DEPLOY_TOKEN`: a deploy token of rfqontrol on CNL's GitLab, with the
-username `rfqontrol-tuner` and the scope `read_repository`.
-
-Install the tuner's wheel together with rfqontrol's from the same release (`A.B.C` is rfqontrol's version), so
-that pip does not look for `rfqontrol` elsewhere:
-
-```shell
-pip install \
-    https://gitlab.quantum.chalmersnextlabs.se/api/v4/projects/ch-ahindura%2Frfqontrol-tuner/packages/generic/rfqontrol-tuner/X.Y.Z/rfqontrol-A.B.C-cp310-abi3-manylinux_2_28_x86_64.whl \
-    https://gitlab.quantum.chalmersnextlabs.se/api/v4/projects/ch-ahindura%2Frfqontrol-tuner/packages/generic/rfqontrol-tuner/X.Y.Z/rfqontrol_tuner-X.Y.Z-cp310-abi3-manylinux_2_28_x86_64.whl
-```
-
-A private project needs a token with the `read_api` scope. Download with it, then install the files:
-
-```shell
-curl --fail --location --header "PRIVATE-TOKEN: $GITLAB_TOKEN" --remote-name \
-    https://gitlab.quantum.chalmersnextlabs.se/api/v4/projects/ch-ahindura%2Frfqontrol-tuner/packages/generic/rfqontrol-tuner/X.Y.Z/rfqontrol-A.B.C-cp310-abi3-manylinux_2_28_x86_64.whl
-curl --fail --location --header "PRIVATE-TOKEN: $GITLAB_TOKEN" --remote-name \
-    https://gitlab.quantum.chalmersnextlabs.se/api/v4/projects/ch-ahindura%2Frfqontrol-tuner/packages/generic/rfqontrol-tuner/X.Y.Z/rfqontrol_tuner-X.Y.Z-cp310-abi3-manylinux_2_28_x86_64.whl
-pip install ./*.whl
-```

@@ -135,9 +135,4 @@ pkg/build.sh
 BCC_ENV_FILE="$PWD/.env" build/bcc/bcc start
 ```
 
-CI builds both packages on every `v*` tag, installs each, smoke-tests a device on clusters
-and simulated ones, and attaches them to the release. GitHub's builds read rfqontrol and
-rfqontrol-tuner with the `RFQONTROL_DEPLOY_TOKEN` and `RFQONTROL_TUNER_DEPLOY_TOKEN` secrets,
-deploy tokens of their projects with the `read_repository` scope and the username
-`tergite-backend`; GitLab's, with their job token, which each project's CI/CD settings must
-allow. The macOS runner gets Rust through rustup the first time, in its home folder.
+Then install the package, and try it with `pkg/smoke-test.sh`.

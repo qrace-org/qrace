@@ -39,31 +39,12 @@ cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulat
 (cd bindings/go && gofmt -l . && go vet ./... && go test -race ./...)
 ```
 
-On your machine, the wrappers in other languages are built and tested in one image, so that nothing but
-Docker is installed for them. `tools/toolchains/Dockerfile` holds the compiler and package tool of each
-language at one version, for linux/amd64 and linux/arm64: Rust, Node with TypeScript, .NET, a JDK, Go, Python
-with uv, R, Dart, Ruby, Swift and a C++ compiler. Build the image once, and again after its Dockerfile
-changes; then run any command in it, at the root of the repository:
+The other languages are tested in one image, which `../tools/toolchains/image.sh` builds and runs, as
+[the page for all components](../CONTRIBUTING.md#tests) says. Each has one script for all its tests:
 
 ```shell
-tools/toolchains/image.sh build
-tools/toolchains/image.sh run toolchain-versions
-tools/toolchains/image.sh run cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
-tools/toolchains/image.sh run bindings/cpp/scripts/test.sh
-tools/toolchains/image.sh run sh -c 'cd bindings/csharp && scripts/build-libraries.sh && dotnet test tests'
-tools/toolchains/image.sh run sh -c 'cd bindings/java && scripts/build-libraries.sh && ./gradlew test'
-tools/toolchains/image.sh run bindings/swift/scripts/test.sh
-tools/toolchains/image.sh run bindings/r/scripts/test.sh
-tools/toolchains/image.sh run bindings/dart/scripts/test.sh
-tools/toolchains/image.sh run bindings/ruby/scripts/test.sh
-tools/toolchains/image.sh run sh -c 'cd bindings/javascript && npm ci && npm run build && npm test'
+../tools/toolchains/image.sh run bindings/cpp/scripts/check.sh
 ```
-
-A command runs as you, with the repository mounted. Cargo builds into `target/toolchains` there, apart from
-what your machine built, and a language that loads a library finds those of the release build.
-
-GitLab CI does not use this image. It tests each wrapper in the small image that its language publishes, in a
-job named after it: `.gitlab-ci.yml` has their versions.
 
 What rfqontrol sends to an instrument is guarded by a snapshot: each circuit of tergite-backend's corpus
 (`tests/reference/backend_corpus`) compiles to the instructions it compiled to before, or is refused with
@@ -355,36 +336,3 @@ A rewrite for readability keeps behaviour and speed: the snapshots and the perfo
 - Versions are `{year}.{month}.{patch}`, with no leading zeros, as Cargo requires. A release sets the version in
   the workspace `Cargo.toml` and in each wrapper's manifest, updates `Cargo.lock`, states the supported firmware
   range, and dates the `[Unreleased]` section.
-
-### Releases
-
-1. Set the version in the workspace's `Cargo.toml` (`[workspace.package]` and `[workspace.dependencies]`), and
-   update `Cargo.lock`.
-2. Turn the changelog's `[Unreleased]` section into `## [X.Y.Z] - <date>`, under a new, empty `[Unreleased]`.
-3. Commit to `main`, tag it and push both to GitLab:
-
-   ```shell
-   git tag -a vX.Y.Z -m "rfqontrol X.Y.Z"
-   git push gitlab main vX.Y.Z
-   ```
-
-The tag's pipeline fails if the tag is not `v` followed by the version in `Cargo.toml`. It publishes, to the
-project's package registry and as a GitLab release of the tag, the wheel for Linux x86_64, the source
-distribution, and the C libraries with their headers (`rfqontrol-X.Y.Z-x86_64-linux.tar.gz`). The release's
-notes are the version's changelog section.
-
-Pushing the tag to GitHub builds the same for Linux x86_64 and macOS arm64, and attaches it to a GitHub release.
-
-Install the wheel by its URL:
-
-```shell
-pip install https://gitlab.quantum.chalmersnextlabs.se/api/v4/projects/ch-ahindura%2Frfqontrol/packages/generic/rfqontrol/X.Y.Z/rfqontrol-X.Y.Z-cp310-abi3-manylinux_2_28_x86_64.whl
-```
-
-A private project needs a token with the `read_api` scope. Download with it, then install the files:
-
-```shell
-curl --fail --location --header "PRIVATE-TOKEN: $GITLAB_TOKEN" --remote-name \
-    https://gitlab.quantum.chalmersnextlabs.se/api/v4/projects/ch-ahindura%2Frfqontrol/packages/generic/rfqontrol/X.Y.Z/rfqontrol-X.Y.Z-cp310-abi3-manylinux_2_28_x86_64.whl
-pip install ./*.whl
-```

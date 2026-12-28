@@ -1,0 +1,71 @@
+# Contributing to qrace
+
+**This project does not accept pull requests from the general public yet. Its core developers develop it.**
+
+[Chalmers Next Labs AB](https://chalmersnextlabs.se) manages and maintains it on behalf of all contributors. Write to
+contact@quantum.chalmersnextlabs.se.
+
+Each component has a page of its own, for what differs there: [the control library's](./qrace-control/CONTRIBUTING.md),
+[the tuner's](./qrace-tuner/CONTRIBUTING.md), [the backend's](./qrace-backend/CONTRIBUTING.md) and
+[the SDK's](./qrace-sdk/CONTRIBUTING.md).
+
+## Layout
+
+| Folder | What is in it |
+| --- | --- |
+| `qrace-control` | The control library: compiles OpenQASM 3 and plays it on instruments. The twin, a simulated chip |
+| `qrace-tuner` | The tuner: calibrates qubits and couplers through the control library |
+| `qrace-backend` | The backend: takes jobs over HTTP and runs them on a chip |
+| `qrace-sdk` | The SDK: builds, draws, simulates and sends circuits |
+| `tools` | What checks all of them |
+
+## The components stay apart
+
+Each is a Cargo workspace with a `Cargo.lock` of its own, and could be moved out tomorrow. One uses another only as a
+dependency that its `Cargo.toml` or `pyproject.toml` names, and through its public API. No source, script or test
+names a path into another's folder. These are the dependencies there may be:
+
+| Component | May depend on |
+| --- | --- |
+| `qrace-control` | none |
+| `qrace-tuner` | `qrace-control` |
+| `qrace-backend` | `qrace-control`, `qrace-tuner` |
+| `qrace-sdk` | `qrace-control` |
+
+The backend and the SDK meet over HTTP only. `uv run --project tools tools/check_boundaries.py` checks all this.
+
+## Tests
+
+One command finds what a change can break and runs only that:
+
+```shell
+uv run --project tools tools/affected                     # what differs from main, and what tests that needs
+uv run --project tools tools/affected --run               # runs its Rust tests
+uv run --project tools tools/affected --run --languages   # and those of the other languages
+```
+
+- A crate's tests run when its code changes, or the code of a crate it is built on, in any component.
+- A test program that changes runs alone.
+- All ten languages of a component run when its C functions change. When only the Rust behind them does, Python runs.
+- Everything runs each night, and with `--everything`.
+
+GitLab runs the same: `tools/affected` writes its pipeline.
+
+Rust, [uv](https://docs.astral.sh/uv/) and Docker are all it takes. The backend's HDF5 also needs CMake. The other
+languages are in one image, built once:
+
+```shell
+tools/toolchains/image.sh build
+tools/toolchains/image.sh run toolchain-versions
+```
+
+`image.sh run` runs a command in the folder it is called from. Each language of a component has one script that checks
+all of it:
+
+```shell
+cd qrace-sdk
+../tools/toolchains/image.sh run bindings/ruby/scripts/check.sh
+```
+
+Finished libraries are in the `target` folder of a component, or in `target/toolchains` when the image builds them.
+What Cargo makes on the way is in `target/build`, shared by all.

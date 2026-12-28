@@ -51,7 +51,7 @@ npm ci
 npm run build
 npm test
 npm run test:package   # the example, run from the package installed apart from the checkout
-npm run test:twin      # circuits on rfqontrol's twin, with its package at the commit in Cargo.toml
+npm run test:twin      # circuits on rfqontrol's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/csharp` passes those of the C# package, with the .NET 8 SDK:
@@ -63,7 +63,7 @@ dotnet format src --verify-no-changes
 dotnet format tests --verify-no-changes
 dotnet test tests
 scripts/test-package.sh   # the example, run from the package installed in a new project
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/java` passes those of the Java package, with a JDK of version 22 or later:
@@ -73,7 +73,7 @@ cd bindings/java
 scripts/build-library.sh
 ./gradlew test
 scripts/test-package.sh   # the example, run from the package installed in a new project
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/cpp` passes those of the C++ package, with a compiler for C++17 and pkg-config:
@@ -81,7 +81,7 @@ A change to the C ABI or to `bindings/cpp` passes those of the C++ package, with
 ```shell
 cd bindings/cpp
 scripts/test.sh           # builds the package, and runs the tests and the examples with it, unpacked
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/swift` passes those of the Swift package, with Swift 6:
@@ -90,7 +90,7 @@ A change to the C ABI or to `bindings/swift` passes those of the Swift package, 
 cd bindings/swift
 scripts/test.sh           # builds the library, and runs the tests
 scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/python` passes those of the Python package, with [uv](https://docs.astral.sh/uv/):
@@ -99,7 +99,7 @@ A change to the C ABI or to `bindings/python` passes those of the Python package
 cd bindings/python
 scripts/test.sh           # builds the library, checks the code and its types, and runs the tests
 scripts/test-package.sh   # the examples, with the wheel installed in a new environment
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the wheel of rfqontrol at the commit in Cargo.toml
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its wheel
 ```
 
 A change to the C ABI or to `bindings/ruby` passes those of the Ruby package, with Ruby 3.2 or later and minitest:
@@ -108,7 +108,7 @@ A change to the C ABI or to `bindings/ruby` passes those of the Ruby package, wi
 cd bindings/ruby
 scripts/test.sh           # builds the library, and runs the tests
 scripts/test-package.sh   # installs the gem, and runs the examples with it
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the gem of rfqontrol at the commit in Cargo.toml
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its gem
 ```
 
 A change to the C ABI or to `bindings/dart` passes those of the Dart package, with Dart 3.8 or later:
@@ -117,7 +117,7 @@ A change to the C ABI or to `bindings/dart` passes those of the Dart package, wi
 cd bindings/dart
 scripts/test.sh           # builds the library, checks the code, and runs the tests
 scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/r` passes those of the R package, with R 4.3 or later, on Linux:
@@ -126,7 +126,7 @@ A change to the C ABI or to `bindings/r` passes those of the R package, with R 4
 cd bindings/r
 scripts/test.sh           # builds the package, installs it, and runs the tests
 scripts/test-package.sh   # the examples, with the package installed as a user does, and R's own check
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
 ```
 
 A change to the C ABI or to `bindings/go` passes those of the Go package, with Go 1.24 or later and a C compiler:
@@ -135,7 +135,7 @@ A change to the C ABI or to `bindings/go` passes those of the Go package, with G
 cd bindings/go
 scripts/test.sh           # builds the library, checks the code, and runs the tests
 scripts/test-package.sh   # the examples, run from the package unpacked beside a new program
-scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml
+scripts/test-on-twin.sh   # circuits on rfqontrol's twin, with its package
 ```
 
 The simulator is compared with Qiskit on the fixtures in `crates/simulation/simulator/tests/fixtures`: circuits that

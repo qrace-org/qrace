@@ -38,8 +38,6 @@ A chip is tuned from rough values to a CZ. This is the first release meant for u
 
 Answers these prototypes wait on. None is a prototype.
 
-- How GitHub's CI fetches rfqontrol: it is a git dependency on one commit of CNL's GitLab, which needs a deploy token
-  there. GitLab's own CI fetches it with the token of its job.
 - Who writes the seed file tergite-backend takes: this library, or its caller from `results.json`, which
   keeps tergite-tuner's shape, `inv_cm_opt` included.
 - Whether a dataset must stay readable by tergite-autocalibration's tools, which read HDF5. Datasets are
