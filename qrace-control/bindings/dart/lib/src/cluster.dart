@@ -11,10 +11,17 @@
 // that they have been altered from the originals.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'configuration.dart';
 import 'generated/rfqontrol/api.dart' as layer;
+import 'generated/rfqontrol/enums.dart';
+import 'generated/rfqontrol/handles.dart' as handles;
+import 'generated/rfqontrol/structs.dart' as structs;
 import 'results.dart';
+import 'sequence.dart';
+
+part 'sequencers.dart';
 
 const _defaultTimeout = Duration(seconds: 10);
 

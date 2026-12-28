@@ -13,6 +13,7 @@
 import 'configuration.dart';
 import 'generated/rfqontrol/api.dart' as layer;
 import 'input.dart';
+import 'schedule.dart';
 
 /// A program as instructions, for every cluster it runs on.
 final class CompiledInstructions {
@@ -43,7 +44,7 @@ Future<CompiledInstructions> compile(
   double? timeStep,
   int? maxOperations,
 }) async {
-  final options = _makeOptions(inputs, includes, timeStep, maxOperations);
+  final options = makeOptions(inputs, includes, timeStep, maxOperations);
   final compiled = await layer.compile(
     program,
     getDeviceHandle(device),
@@ -54,8 +55,17 @@ Future<CompiledInstructions> compile(
   return CompiledInstructions._(_readClusters(compiled), _readGeneric(compiled));
 }
 
+/// Compiles a timed schedule for the clusters of a hardware configuration, as [compile] does a program.
+Future<CompiledInstructions> compileTimedSchedule(
+  TimedSchedule schedule, {
+  required HardwareConfig hardware,
+}) async {
+  final compiled = await layer.qbloxCompile(getTimedScheduleHandle(schedule), getHardwareHandle(hardware));
+  return CompiledInstructions._(_readClusters(compiled), _readGeneric(compiled));
+}
+
 /// Copies the options of a compilation into the library.
-layer.ConversionOptions _makeOptions(
+layer.ConversionOptions makeOptions(
   Map<String, Object> inputs,
   Map<String, String> includes,
   double? timeStep,

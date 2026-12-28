@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 import 'generated/rfqontrol/api.dart' as layer;
+import 'generated/rfqontrol/structs.dart' as structs;
 
 /// What one acquisition measured.
 final class AcquisitionResult {
@@ -93,6 +94,53 @@ Map<String, AcquisitionResult> readResults(layer.Results results) {
     read[result.label!] = readResult(result);
   }
   return read;
+}
+
+/// Makes what the library has for the results of a run.
+List<structs.AcquisitionResult> writeResults(Map<String, AcquisitionResult> results) {
+  return [for (final MapEntry(key: label, value: result) in results.entries) _writeResult(label, result)];
+}
+
+structs.AcquisitionResult _writeResult(String label, AcquisitionResult result) {
+  var kind = layer.ValuesKind.iq;
+  var values = const <double>[];
+  var imaginary = const <double>[];
+  var counts = const <int>[];
+  var occurrences = const <int>[];
+  var traceEnds = const <int>[];
+  switch (result.values) {
+    case Thresholded(:final bits):
+      (kind, values) = (layer.ValuesKind.thresholded, bits);
+    case IqPoints(:final points):
+      values = [for (final point in points) point.i];
+      imaginary = [for (final point in points) point.q];
+    case TriggerCounts(counts: final found):
+      (kind, values) = (layer.ValuesKind.counts, found);
+    case TriggerDistribution(occurrences: final found):
+      kind = layer.ValuesKind.distribution;
+      counts = [...found.keys];
+      occurrences = [...found.values];
+    case TriggerTimes(:final times):
+      (kind, values) = (layer.ValuesKind.times, times);
+    case TimeTraces(:final windows):
+      kind = layer.ValuesKind.timeTraces;
+      values = [for (final window in windows) ...window];
+      var end = 0;
+      traceEnds = [for (final window in windows) end += window.length];
+  }
+  // The library takes as many imaginary parts as values, or none.
+  return structs.AcquisitionResult(
+    label: label,
+    protocol: result.protocol,
+    binMode: result.binMode,
+    repetitions: result.repetitions,
+    kind: kind,
+    values: values,
+    imaginary: imaginary.isEmpty ? List.filled(values.length, 0) : imaginary,
+    counts: counts,
+    occurrences: occurrences,
+    traceEnds: traceEnds,
+  );
 }
 
 /// Makes a result of what the library has for one.

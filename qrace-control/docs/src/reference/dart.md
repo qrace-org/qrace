@@ -1,8 +1,8 @@
 # Dart
 
 The package is in `bindings/dart`, for Dart 3.8 or later. It is written by hand over the [generated low
-layer](./bindgen.md#dart) of the [C ABI](./c-abi.md). It compiles a program, runs it on a cluster and starts a
-[twin](./twin.md); what it does not have yet is on the [roadmap](../roadmap.md#wrappers-in-other-languages).
+layer](./bindgen.md#dart) of the [C ABI](./c-abi.md). It compiles programs and schedules,
+runs them on a cluster, sets an SPI rack and starts a [twin](./twin.md). The examples are in `bindings/dart/example`.
 
 ```dart
 import 'dart:io';
@@ -128,13 +128,93 @@ The results are by the label of an acquisition, `c` for a bit and `c[0]` for one
 
 A value that nothing was acquired for is NaN. See [Results](./qblox-compiler.md#results).
 
+## Outputs
+
+| Dart | Gives, in a `Future` |
+| --- | --- |
+| `computeOutputs(program, results, repetitions, ...)` | The `output` variables of a program from the results of a run of it, each an `OutputResult` by its name: `kind`, `width`, `shape` and `values`. It takes `inputs`, `includes`, `timeStep` and `device`, as the program was compiled with. |
+| `joinBits(results, register)` | One number for each repetition, whose bit `k` is what `register[k]` was measured as. |
+
+## Schedules
+
+A schedule is built of [operations](./schedule.md), or read from a file, placed in time with the device configuration
+and compiled for the clusters:
+
+```dart
+import 'package:rfqontrol/rfqontrol.dart';
+
+Future<void> main() async {
+  final builder = ScheduleBuilder(name: 'excite', repetitions: 100)
+    ..add(Operation.reset(qubits: ['q0']))
+    ..add(Operation.x(qubit: 'q0'))
+    ..add(Operation.measure(qubits: ['q0']));
+
+  final timed = await compileToDevice(builder.build(), DeviceConfig.fromFile('device.json'));
+  final compiled = await compileTimedSchedule(timed, hardware: HardwareConfig.fromFile('hardware.json'));
+  print(compiled.clusters.keys);
+}
+```
+
+| Dart | Gives |
+| --- | --- |
+| `Operation.x(qubit:)`, `Operation.squarePulse(...)`, ... | Each operation, under Python's name in camel case and its fields as named arguments. `LoopOperation` is `Operation.loop`, `SteppedOperation` `Operation.stepped`, `ConditionalOperation` `Operation.conditional`, and a schedule done as one operation `Operation.schedule`. |
+| `ScheduleBuilder(name:, repetitions:, clocks:, duration:)` | `add(operation, label:, relTime:, refOp:, refPt:, refPtNew:, timingConstraints:)` places one; `build()` gives the `Schedule`. |
+| `TimingConstraint(...)` | When an operation starts relative to another, from and to a `ReferencePoint`. |
+| `Schedule`, `TimedSchedule` | Read with `fromFile(path)` or `fromJson(text)`, and written with `toJson()`. |
+| `compileToDevice(schedule, device)` | The `TimedSchedule` of a schedule, in a `Future`. |
+| `compileTimedSchedule(timed, hardware:)` | `CompiledInstructions`, as `compile` gives them, in a `Future`. |
+
+## Sequencers
+
+A `Cluster` also runs its sequencers one by one, under Python's names in camel case: `uploadSequence(slot, sequencer,
+sequence)`, `armSequencer`, `startSequencer`, `stopSequencer`, `startAllSequencers`, `stopAllSequencers`, `arm`,
+`getSequencerStatus`, `waitForSequencer(slot, sequencer, timeout:)`, `getAcquisitions`, `deleteAcquisitionData`,
+`storeScopeAcquisition` and `checkErrorQueue`. A `Sequence` has a `program` in Q1ASM and, by name, its `waveforms`,
+`weights` and `acquisitions`; `Sequence.fromFile(path)` reads one of [`qblox-instruments`' sequence files](./qblox-cluster.md).
+
+The settings are read and set with `setReferenceSource`, `setModuleParameter` and `getModuleParameter`,
+`getSequencerConfig` and `updateSequencerConfig(slot, sequencer, {pointer: value})`, `getScopeConfig` and
+`updateScopeConfig`, `getIoChannelConfig`, `updateIoChannelConfig` and `getIoChannelScopeData`, and `getChannelMap`,
+`setChannelMap`, `getAcquisitionChannelMap` and `setAcquisitionChannelMap`.
+
+## SPI racks
+
+```dart
+import 'package:rfqontrol/rfqontrol.dart';
+
+Future<void> main() async {
+  final twin = await Twin.start(Chip.fromFile('chip.toml'), Wiring.fromFile('wiring.toml'));
+  // In the laboratory this is a serial port, such as `/dev/ttyACM0`.
+  final rack = await SpiRack.connect(twin.rackAddresses['spi']!);
+  await rack.addSpiModule(4, SpiModuleType.s4g);
+  await rack.setRamp(4, 1, (rate: 10e-3, maxStep: 0.1e-3));
+  await rack.setCurrent(4, 1, 1.5e-3);
+  print(await rack.getCurrent(4, 1));
+  await rack.close();
+  await twin.stop();
+}
+```
+
+| Dart | Gives, in a `Future` |
+| --- | --- |
+| `SpiRack.connect(port, timeout:)` | A `SpiRack`, closed with `close()`. |
+| `getFirmwareVersion()`, `getTemperature()`, `getBatteryVoltages()` | What the controller reports. |
+| `addSpiModule(address, type)`, `getModules()` | The modules of the rack, `SpiModuleType.s4g` or `d5a`, by address. |
+| `setCurrent`, `getCurrent`, `setVoltage`, `getVoltage`, `setDacsZero` | The outputs, in amperes and volts. |
+| `setSpan`, `getSpan`, `getStepsize` | The `Span` of a DAC, such as `Span.rangeMaxBi`. |
+| `setRamp`, `getRamp`, `clearRamp` | The `Ramp` of a DAC, a record of `rate` and `maxStep`. |
+| `isRamping`, `stopRamp()` | Answered at once: they stop a ramp on its way. |
+
+The calls of a [rack](./spi-rack.md) are done one after the other, off the event loop.
+
 ## The twin
 
 | Dart | Gives |
 | --- | --- |
 | `Chip`, `Wiring` | What the [twin](./twin.md) plays. Each is made with `fromFile(path)`, for `.toml` too, `fromToml(text)` or `fromJson(text)`, and has `toJson()`. |
-| `Twin.start(chip, wiring, ...)` | A `Twin`, in a `Future`. It may be told the name of the `cluster` in the wiring, the `port`, the `seed` of the noise and `modules`, a `ModuleType` by slot. |
-| `clusterAddress`, `rackAddresses` | Where the cluster listens, and where each SPI rack does, by name. |
+| `Chip(transmons:, resonators:, ...)`, `Wiring(drives:, feedlines:, ...)` | The same made of values: `Transmon`, `Resonator` and `Coupler`, and `Connector`, `Feedline`, `FluxLine`, `BiasLine` and `Crosstalk`. |
+| `Twin.start(chip, wiring, ...)` | A `Twin`, in a `Future`. It may be told the name of the `cluster` in the wiring, the `port`, the `seed` of the noise, `idn`, `modules`, a `ModuleType` by slot, and the `otherClusters` of the wiring, each an `OtherCluster` by name. |
+| `clusterAddress`, `rackAddresses`, `otherClusterAddresses` | Where the cluster listens, and where each SPI rack and further cluster does, by name. |
 | `stop()` | Nothing, in a `Future`. Stops it: its instruments take no more connections. |
 
 A twin that nothing holds any more is stopped too, so keep it for as long as a cluster is connected to it, as by

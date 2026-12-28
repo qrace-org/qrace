@@ -11,12 +11,14 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 #
-# Builds the libraries, checks the code of the package and runs its tests.
+# Builds the libraries and the emulator, checks the code of the package and runs its tests.
 
 set -eu
 
 cd "$(dirname "$0")/.."
 scripts/build-libraries.sh
+# The tests of sequencers and SPI racks run it.
+cargo build --release --locked --package rfqontrol-emulator --manifest-path ../../Cargo.toml
 dart pub get --offline
 dart analyze --fatal-infos
 dart format --output none --set-exit-if-changed lib/*.dart lib/src/*.dart example test

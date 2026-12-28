@@ -13,10 +13,31 @@
 import 'document.dart';
 import 'generated/rfqontrol/enums.dart' show Format;
 import 'generated/rfqontrol_twin/api.dart' as layer;
+import 'twin_values.dart';
 
 /// The chip a twin plays: its transmons, resonators and couplers.
 final class Chip {
   Chip._(this._handle);
+
+  /// Makes a chip of values, its parts by name.
+  factory Chip({
+    required Map<String, Transmon> transmons,
+    required Map<String, Resonator> resonators,
+    Map<String, Coupler> couplers = const {},
+    bool staticZz = true,
+    int? noiseSeed,
+    int? fluxPhaseBins,
+  }) {
+    final values = makeChipValues(
+      transmons,
+      resonators,
+      couplers,
+      staticZz: staticZz,
+      noiseSeed: noiseSeed,
+      fluxPhaseBins: fluxPhaseBins,
+    );
+    return Chip._(layer.chipNew(values));
+  }
 
   /// Reads a file whose name ends in `.toml`, `.json`, `.yaml` or `.yml`.
   factory Chip.fromFile(String path) => Chip._read(readDocument(path));
@@ -38,6 +59,19 @@ final class Chip {
 /// What each line of a chip is wired to.
 final class Wiring {
   Wiring._(this._handle);
+
+  /// Makes a wiring of values: [drives] by transmon, [fluxes] and [biases] by coupler.
+  factory Wiring({
+    required Map<String, Connector> drives,
+    required List<Feedline> feedlines,
+    Map<String, FluxLine> fluxes = const {},
+    Map<String, BiasLine> biases = const {},
+    List<Crosstalk> crosstalk = const [],
+    List<String> synq = const [],
+  }) {
+    final values = makeWiringValues(drives, feedlines, fluxes, biases, crosstalk, synq);
+    return Wiring._(layer.wiringNew(values));
+  }
 
   /// Reads a file whose name ends in `.toml`, `.json`, `.yaml` or `.yml`.
   factory Wiring.fromFile(String path) => Wiring._read(readDocument(path));
