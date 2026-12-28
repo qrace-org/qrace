@@ -33,16 +33,20 @@ public:
             throw std::runtime_error("the emulator could not be started");
         }
         process_ = static_cast<pid_t>(std::atol(read_line().c_str()));
-        const std::string said = read_line();
-        address_ = said.substr(said.rfind(' ') + 1);
+        try {
+            const std::string said = read_line();
+            address_ = said.substr(said.rfind(' ') + 1);
+        } catch (...) {
+            stop();
+            throw;
+        }
     }
 
     Emulator(const Emulator&) = delete;
     Emulator& operator=(const Emulator&) = delete;
 
     ~Emulator() {
-        ::kill(process_, SIGKILL);
-        ::pclose(output_);
+        stop();
     }
 
     const std::string& address() const {
@@ -50,6 +54,11 @@ public:
     }
 
 private:
+    void stop() {
+        ::kill(process_, SIGKILL);
+        ::pclose(output_);
+    }
+
     static std::string get_binary() {
         const std::string this_file = __FILE__;
         const std::string folder = this_file.substr(0, this_file.rfind('/'));
