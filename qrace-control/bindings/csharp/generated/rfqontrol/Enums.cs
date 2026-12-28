@@ -23,7 +23,7 @@ using System.Runtime.InteropServices;
 /// <summary>
 /// How an acquisition was made.
 /// </summary>
-public enum RfqAcquisitionProtocol
+internal enum RfqAcquisitionProtocol
 {
     SsbIntegrationComplex = 0,
     NumericalSeparatedWeightedIntegration = 1,
@@ -38,7 +38,7 @@ public enum RfqAcquisitionProtocol
 /// <summary>
 /// What repeating the schedule did to an acquisition.
 /// </summary>
-public enum RfqBinMode
+internal enum RfqBinMode
 {
     Average = 0,
     Append = 1,
@@ -48,7 +48,7 @@ public enum RfqBinMode
 /// <summary>
 /// How the text of a document is written. Defined alike in `rfqontrol_twin.h`.
 /// </summary>
-public enum RfqFormat
+internal enum RfqFormat
 {
     Json = 0,
     Yaml = 1,
@@ -58,7 +58,7 @@ public enum RfqFormat
 /// <summary>
 /// A gate that is no more than its qubits, for `rfq_operation_gate`.
 /// </summary>
-public enum RfqGate
+internal enum RfqGate
 {
     /// <summary>
     /// On one qubit, as each up to `RFQ_GATE_T_DAGGER`.
@@ -92,7 +92,7 @@ public enum RfqGate
 /// How a numerical pulse's samples become samples on the instrument's time grid. 0 is
 /// `RFQ_INTERPOLATION_LINEAR`.
 /// </summary>
-public enum RfqInterpolation
+internal enum RfqInterpolation
 {
     Linear = 1,
     Nearest = 2,
@@ -105,7 +105,7 @@ public enum RfqInterpolation
 /// <summary>
 /// How a loop is run. 0 is the default, which writes it out unless it is told otherwise.
 /// </summary>
-public enum RfqLoopStrategy
+internal enum RfqLoopStrategy
 {
     /// <summary>
     /// The instrument runs the loop: its program has the body once.
@@ -120,7 +120,7 @@ public enum RfqLoopStrategy
 /// <summary>
 /// A setting of a module that is one number. The index says which output, input or oscillator.
 /// </summary>
-public enum RfqModuleParameter
+internal enum RfqModuleParameter
 {
     /// <summary>
     /// Decibels, a whole even number. RF modules only.
@@ -160,7 +160,7 @@ public enum RfqModuleParameter
 /// <summary>
 /// The type an `output` is declared with, or the type of its elements.
 /// </summary>
-public enum RfqOutputType
+internal enum RfqOutputType
 {
     Bool = 0,
     Int = 1,
@@ -176,7 +176,7 @@ public enum RfqOutputType
 /// <summary>
 /// What a device override is.
 /// </summary>
-public enum RfqOverrideKind
+internal enum RfqOverrideKind
 {
     /// <summary>
     /// `number`.
@@ -195,7 +195,7 @@ public enum RfqOverrideKind
 /// <summary>
 /// A point of an operation that another is placed against. 0 is the default.
 /// </summary>
-public enum RfqReferencePoint
+internal enum RfqReferencePoint
 {
     Start = 1,
     Center = 2,
@@ -205,7 +205,7 @@ public enum RfqReferencePoint
 /// <summary>
 /// Where a sequencer is in a run.
 /// </summary>
-public enum RfqSequencerStates
+internal enum RfqSequencerStates
 {
     Idle = 0,
     Armed = 1,
@@ -220,7 +220,7 @@ public enum RfqSequencerStates
 /// <summary>
 /// How bad a sequencer's flags are.
 /// </summary>
-public enum RfqSequencerStatuses
+internal enum RfqSequencerStatuses
 {
     Okay = 0,
     Warning = 1,
@@ -231,7 +231,7 @@ public enum RfqSequencerStatuses
 /// The range of a DAC. Its 18 bits are spread over the span, so a narrower span has finer
 /// steps.
 /// </summary>
-public enum RfqSpan
+internal enum RfqSpan
 {
     /// <summary>
     /// 0 to 50 mA, on an S4g.
@@ -270,7 +270,7 @@ public enum RfqSpan
 /// <summary>
 /// The type of a module of an SPI rack.
 /// </summary>
-public enum RfqSpiModuleType
+internal enum RfqSpiModuleType
 {
     /// <summary>
     /// Four current sources.
@@ -285,7 +285,7 @@ public enum RfqSpiModuleType
 /// <summary>
 /// What a call came to. Anything but `RFQ_OK` is a failure.
 /// </summary>
-public enum RfqStatus
+internal enum RfqStatus
 {
     Ok = 0,
     /// <summary>
@@ -325,7 +325,7 @@ public enum RfqStatus
 /// <summary>
 /// What the time of a time tag is counted from. 0 is `RFQ_TIME_REF_START`.
 /// </summary>
-public enum RfqTimeRef
+internal enum RfqTimeRef
 {
     Start = 1,
     End = 2,
@@ -340,7 +340,7 @@ public enum RfqTimeRef
 /// <summary>
 /// The trigger of a window whose time a time tag is. 0 is `RFQ_TIME_SOURCE_FIRST`.
 /// </summary>
-public enum RfqTimeSource
+internal enum RfqTimeSource
 {
     First = 1,
     Second = 2,
@@ -351,7 +351,7 @@ public enum RfqTimeSource
 /// The counts of triggers a thresholded count is 1 for. 0 is
 /// `RFQ_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO`.
 /// </summary>
-public enum RfqTriggerCondition
+internal enum RfqTriggerCondition
 {
     LessThan = 1,
     GreaterThanEqualTo = 2,
@@ -361,7 +361,7 @@ public enum RfqTriggerCondition
 /// Which of the measurements a conditional operation is on came to 1 for it to be done. 0 is
 /// `RFQ_TRIGGER_OPERATOR_OR`.
 /// </summary>
-public enum RfqTriggerOperator
+internal enum RfqTriggerOperator
 {
     Or = 1,
     Nor = 2,
@@ -374,7 +374,7 @@ public enum RfqTriggerOperator
 /// <summary>
 /// Which arrays of an `RfqAcquisitionResult` hold its values.
 /// </summary>
-public enum RfqValuesKind
+internal enum RfqValuesKind
 {
     /// <summary>
     /// Points in the IQ plane: `values` is I and `imaginary` is Q.

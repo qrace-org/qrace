@@ -24,6 +24,9 @@
     "ruby": "Rfqontrol::Error",
     "swift": "LibraryFailure"
   },
+  "internal": [
+    "csharp"
+  ],
   "free_text": "rfq_free_string",
   "constants": [
     {

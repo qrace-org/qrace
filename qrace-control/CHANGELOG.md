@@ -190,6 +190,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- C#: the generated layers, `Rfqontrol.Generated` and `RfqontrolTwin.Generated`, are internal. A program could build on
+  them, and break when they changed.
 - The C ABI lets several threads read one device configuration, hardware configuration, cluster instructions, chip or
   wiring at the same time. Before, its reference asked for one thread at a time, though nothing changes them.
 - The crates are grouped by what they are for: `crates/interface` (the Rust API and the C ABI),

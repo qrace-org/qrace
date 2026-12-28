@@ -3,6 +3,7 @@
 The package is in `bindings/csharp`, for .NET 8 or later. It is written by hand over the
 [generated low layer](./bindgen.md#c-1) of the [C ABI](./c-abi.md). It compiles a program, runs it on a cluster and
 starts a [twin](./twin.md); what it does not have yet is on the [roadmap](../roadmap.md#wrappers-in-other-languages).
+The layer is `internal`: a program sees the types of `Rfqontrol` and none of it.
 
 ```csharp
 using Rfqontrol;

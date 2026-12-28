@@ -48,8 +48,8 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 [Java](reference/java.md), [Swift](reference/swift.md), [R](reference/r.md), [Dart](reference/dart.md) and
 [Ruby](reference/ruby.md) have a wrapper over it, which compiles a program, runs it on a cluster and starts a twin.
 
-- Hide the generated layer of the C# package, and of the Java package where it is not used as a module: every class
-  of it is public, though no user is meant to call one.
+- Hide the generated layer of the Java package where it is not used as a module: every class of it is public, though
+  no user is meant to call one.
 - In all eight, what the Python wrapper has besides: schedules built in code, sequencers run one by one, SPI racks,
   the outputs of a program and the bits of a register joined, a chip made of values, and a twin of
   several clusters.

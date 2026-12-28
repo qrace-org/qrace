@@ -24,6 +24,9 @@
     "ruby": "Rfqontrol::Error",
     "swift": "TwinLibraryFailure"
   },
+  "internal": [
+    "csharp"
+  ],
   "free_text": "rfq_twin_free_string",
   "constants": [],
   "enums": [

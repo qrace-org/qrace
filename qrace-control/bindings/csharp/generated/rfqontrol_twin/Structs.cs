@@ -23,7 +23,7 @@ using System.Runtime.InteropServices;
 /// <summary>
 /// Where a twin's instruments listen, which a program connects to as to real instruments.
 /// </summary>
-public sealed record RfqTwinAddresses
+internal sealed record RfqTwinAddresses
 {
     /// <summary>
     /// The cluster's, as `HOST:PORT`.
@@ -65,7 +65,7 @@ public sealed record RfqTwinAddresses
 /// <summary>
 /// A coupler's DC bias: an output of a module of an SPI rack.
 /// </summary>
-public sealed record RfqTwinBiasLine
+internal sealed record RfqTwinBiasLine
 {
     public string? Coupler { get; init; }
 
@@ -122,7 +122,7 @@ public sealed record RfqTwinBiasLine
 /// A chip: each array holds its count of values, and is null if that is 0. A number that may be
 /// left out is null if it is.
 /// </summary>
-public sealed record RfqTwinChipValues
+internal sealed record RfqTwinChipValues
 {
     public RfqTwinTransmon[] Transmons { get; init; } = [];
 
@@ -211,7 +211,7 @@ public sealed record RfqTwinChipValues
 /// <summary>
 /// A further cluster of a twin of several. Zeros and nulls but for `name` are the defaults.
 /// </summary>
-public sealed record RfqTwinCluster
+internal sealed record RfqTwinCluster
 {
     /// <summary>
     /// The name the wiring gives it.
@@ -248,7 +248,7 @@ public sealed record RfqTwinCluster
 /// <summary>
 /// Where a further cluster of a twin of several listens.
 /// </summary>
-public sealed record RfqTwinClusterAddress
+internal sealed record RfqTwinClusterAddress
 {
     public string? Name { get; init; }
 
@@ -272,7 +272,7 @@ public sealed record RfqTwinClusterAddress
 /// <summary>
 /// An RF output or input of a module of a cluster, and the gain of the cable on it.
 /// </summary>
-public sealed record RfqTwinConnector
+internal sealed record RfqTwinConnector
 {
     /// <summary>
     /// The name of the cluster.
@@ -320,7 +320,7 @@ public sealed record RfqTwinConnector
 /// <summary>
 /// A flux-tunable coupler, by its name. A number that may be left out is null if it is.
 /// </summary>
-public sealed record RfqTwinCoupler
+internal sealed record RfqTwinCoupler
 {
     public string? Name { get; init; }
 
@@ -452,7 +452,7 @@ public sealed record RfqTwinCoupler
 /// <summary>
 /// What a transmon's drive line plays that also reaches another transmon.
 /// </summary>
-public sealed record RfqTwinCrosstalk
+internal sealed record RfqTwinCrosstalk
 {
     /// <summary>
     /// The transmon whose drive line it is.
@@ -503,7 +503,7 @@ public sealed record RfqTwinCrosstalk
 /// <summary>
 /// The drive line of a transmon.
 /// </summary>
-public sealed record RfqTwinDrive
+internal sealed record RfqTwinDrive
 {
     public string? Transmon { get; init; }
 
@@ -532,7 +532,7 @@ public sealed record RfqTwinDrive
 /// <summary>
 /// A readout feedline: the resonators hanging on it, and where it meets the cluster.
 /// </summary>
-public sealed record RfqTwinFeedline
+internal sealed record RfqTwinFeedline
 {
     /// <summary>
     /// The names of the `transmon_count` transmons whose resonators hang on it.
@@ -594,7 +594,7 @@ public sealed record RfqTwinFeedline
 /// <summary>
 /// A coupler's flux line.
 /// </summary>
-public sealed record RfqTwinFluxLine
+internal sealed record RfqTwinFluxLine
 {
     public string? Coupler { get; init; }
 
@@ -632,7 +632,7 @@ public sealed record RfqTwinFluxLine
 /// <summary>
 /// A module of a twin's cluster, in a slot.
 /// </summary>
-public sealed record RfqTwinModule
+internal sealed record RfqTwinModule
 {
     public uint Slot { get; init; }
 
@@ -651,7 +651,7 @@ public sealed record RfqTwinModule
 /// <summary>
 /// How a twin is started. Zeros and nulls are the defaults.
 /// </summary>
-public sealed record RfqTwinOptions
+internal sealed record RfqTwinOptions
 {
     /// <summary>
     /// The name the wiring gives the cluster; `cluster` if null.
@@ -713,7 +713,7 @@ public sealed record RfqTwinOptions
 /// <summary>
 /// Where an SPI rack of a twin listens.
 /// </summary>
-public sealed record RfqTwinRack
+internal sealed record RfqTwinRack
 {
     public string? Name { get; init; }
 
@@ -737,7 +737,7 @@ public sealed record RfqTwinRack
 /// <summary>
 /// A transmon's readout resonator, by the name of its transmon.
 /// </summary>
-public sealed record RfqTwinResonator
+internal sealed record RfqTwinResonator
 {
     public string? Name { get; init; }
 
@@ -803,7 +803,7 @@ public sealed record RfqTwinResonator
 /// <summary>
 /// A fixed-frequency transmon of a chip, by its name.
 /// </summary>
-public sealed record RfqTwinTransmon
+internal sealed record RfqTwinTransmon
 {
     public string? Name { get; init; }
 
@@ -888,7 +888,7 @@ public sealed record RfqTwinTransmon
 /// <summary>
 /// A wiring: each array holds its count of values, and is null if that is 0.
 /// </summary>
-public sealed record RfqTwinWiringValues
+internal sealed record RfqTwinWiringValues
 {
     public RfqTwinDrive[] Drives { get; init; } = [];
 

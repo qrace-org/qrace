@@ -23,7 +23,7 @@ using System.Runtime.InteropServices;
 /// <summary>
 /// A running twin: its cluster and SPI racks, until `rfq_twin_stop`.
 /// </summary>
-public sealed class RfqTwin : RfqTwinHandle
+internal sealed class RfqTwin : RfqTwinHandle
 {
     internal RfqTwin(nint pointer)
         : base(pointer, isShared: false)
@@ -39,7 +39,7 @@ public sealed class RfqTwin : RfqTwinHandle
 /// <summary>
 /// A chip, checked: each value in its range, and its names matching.
 /// </summary>
-public sealed class RfqTwinChip : RfqTwinHandle
+internal sealed class RfqTwinChip : RfqTwinHandle
 {
     internal RfqTwinChip(nint pointer)
         : base(pointer, isShared: true)
@@ -56,7 +56,7 @@ public sealed class RfqTwinChip : RfqTwinHandle
 /// How the instruments are wired to a chip, checked as far as it can be without the chip and the
 /// cluster, which starting a twin checks.
 /// </summary>
-public sealed class RfqTwinWiring : RfqTwinHandle
+internal sealed class RfqTwinWiring : RfqTwinHandle
 {
     internal RfqTwinWiring(nint pointer)
         : base(pointer, isShared: true)

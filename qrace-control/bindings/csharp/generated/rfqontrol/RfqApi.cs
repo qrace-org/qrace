@@ -21,7 +21,7 @@ using System;
 using System.Runtime.InteropServices;
 
 /// <summary>The functions of rfqontrol_ffi, version 2026.12.0.</summary>
-public static unsafe class RfqApi
+internal static unsafe class RfqApi
 {
     /// <summary>The version of the library this was generated from.</summary>
     public const string Version = "2026.12.0";
@@ -1904,10 +1904,10 @@ public static unsafe class RfqApi
 }
 
 /// <summary>What <see cref="RfqApi.CompiledInstructionsGetGeneric"/> returns.</summary>
-public sealed record RfqCompiledInstructionsGetGenericResult(string? Name, double Value);
+internal sealed record RfqCompiledInstructionsGetGenericResult(string? Name, double Value);
 
 /// <summary>What <see cref="RfqApi.SpiRackGetBatteryVoltages"/> returns.</summary>
-public sealed record RfqSpiRackGetBatteryVoltagesResult(double Positive, double Negative);
+internal sealed record RfqSpiRackGetBatteryVoltagesResult(double Positive, double Negative);
 
 /// <summary>What <see cref="RfqApi.SpiRackGetRamp"/> returns.</summary>
-public sealed record RfqSpiRackGetRampResult(double Rate, double MaxStep);
+internal sealed record RfqSpiRackGetRampResult(double Rate, double MaxStep);

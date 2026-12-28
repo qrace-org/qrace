@@ -21,7 +21,7 @@ using System;
 using System.Runtime.InteropServices;
 
 /// <summary>The functions of rfqontrol_twin_ffi, version 2026.12.0.</summary>
-public static unsafe class RfqTwinApi
+internal static unsafe class RfqTwinApi
 {
     /// <summary>The version of the library this was generated from.</summary>
     public const string Version = "2026.12.0";

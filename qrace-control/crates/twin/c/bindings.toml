@@ -22,6 +22,8 @@ long = ["rfq_twin_start"]
 # What several threads may read at the same time, as src/lib.rs checks.
 shared = ["RfqTwinChip", "RfqTwinWiring"]
 
+internal = ["csharp"]
+
 # The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
 [errors]
 cpp = "rfqontrol/error.hpp#rfqontrol::detail::TwinLibraryError"

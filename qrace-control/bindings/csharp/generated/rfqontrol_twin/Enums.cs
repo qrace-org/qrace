@@ -23,7 +23,7 @@ using System.Runtime.InteropServices;
 /// <summary>
 /// How the text of a chip or a wiring is written. Defined alike in `rfqontrol.h`.
 /// </summary>
-public enum RfqFormat
+internal enum RfqFormat
 {
     Json = 0,
     Yaml = 1,
@@ -33,7 +33,7 @@ public enum RfqFormat
 /// <summary>
 /// The type of a module of a twin's cluster.
 /// </summary>
-public enum RfqTwinModuleType
+internal enum RfqTwinModuleType
 {
     Qcm = 0,
     QcmRf = 1,
@@ -45,7 +45,7 @@ public enum RfqTwinModuleType
 /// <summary>
 /// Where a drive's carrier goes by a positive phase shift.
 /// </summary>
-public enum RfqTwinPhaseDirection
+internal enum RfqTwinPhaseDirection
 {
     /// <summary>
     /// Behind, as the `Rz` of `qblox-scheduler` needs. It is the default.
@@ -60,7 +60,7 @@ public enum RfqTwinPhaseDirection
 /// <summary>
 /// What a call came to. Anything but `RFQ_TWIN_OK` is a failure.
 /// </summary>
-public enum RfqTwinStatus
+internal enum RfqTwinStatus
 {
     Ok = 0,
     /// <summary>

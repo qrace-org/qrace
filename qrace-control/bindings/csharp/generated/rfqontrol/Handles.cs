@@ -23,7 +23,7 @@ using System.Runtime.InteropServices;
 /// <summary>
 /// What a sequencer acquired, by name, from `rfq_qblox_get_acquisitions`.
 /// </summary>
-public sealed class RfqAcquisitions : RfqHandle
+internal sealed class RfqAcquisitions : RfqHandle
 {
     internal RfqAcquisitions(nint pointer)
         : base(pointer, isShared: false)
@@ -39,7 +39,7 @@ public sealed class RfqAcquisitions : RfqHandle
 /// <summary>
 /// A channel map a cluster answered with, from `rfq_qblox_get_channel_map`.
 /// </summary>
-public sealed class RfqChannels : RfqHandle
+internal sealed class RfqChannels : RfqHandle
 {
     internal RfqChannels(nint pointer)
         : base(pointer, isShared: false)
@@ -55,7 +55,7 @@ public sealed class RfqChannels : RfqHandle
 /// <summary>
 /// What one cluster runs.
 /// </summary>
-public sealed class RfqClusterInstructions : RfqHandle
+internal sealed class RfqClusterInstructions : RfqHandle
 {
     internal RfqClusterInstructions(nint pointer)
         : base(pointer, isShared: true)
@@ -71,7 +71,7 @@ public sealed class RfqClusterInstructions : RfqHandle
 /// <summary>
 /// The instructions of each cluster, by name, and the settings of the instruments outside them.
 /// </summary>
-public sealed class RfqCompiledInstructions : RfqHandle
+internal sealed class RfqCompiledInstructions : RfqHandle
 {
     internal RfqCompiledInstructions(nint pointer)
         : base(pointer, isShared: false)
@@ -88,7 +88,7 @@ public sealed class RfqCompiledInstructions : RfqHandle
 /// What an OpenQASM 3 program is given when it is converted: the values of its inputs, the files
 /// it includes, how long `1dt` is and the device whose gates are timed.
 /// </summary>
-public sealed class RfqConversionOptions : RfqHandle
+internal sealed class RfqConversionOptions : RfqHandle
 {
     internal RfqConversionOptions(nint pointer)
         : base(pointer, isShared: false)
@@ -104,7 +104,7 @@ public sealed class RfqConversionOptions : RfqHandle
 /// <summary>
 /// A qblox-scheduler device configuration, checked.
 /// </summary>
-public sealed class RfqDeviceConfig : RfqHandle
+internal sealed class RfqDeviceConfig : RfqHandle
 {
     internal RfqDeviceConfig(nint pointer)
         : base(pointer, isShared: true)
@@ -120,7 +120,7 @@ public sealed class RfqDeviceConfig : RfqHandle
 /// <summary>
 /// A qblox-scheduler hardware configuration, checked.
 /// </summary>
-public sealed class RfqHardwareConfig : RfqHandle
+internal sealed class RfqHardwareConfig : RfqHandle
 {
     internal RfqHardwareConfig(nint pointer)
         : base(pointer, isShared: true)
@@ -136,7 +136,7 @@ public sealed class RfqHardwareConfig : RfqHandle
 /// <summary>
 /// The numbers `rfq_qblox_join_bits` made.
 /// </summary>
-public sealed class RfqNumbers : RfqHandle
+internal sealed class RfqNumbers : RfqHandle
 {
     internal RfqNumbers(nint pointer)
         : base(pointer, isShared: false)
@@ -152,7 +152,7 @@ public sealed class RfqNumbers : RfqHandle
 /// <summary>
 /// An operation of a schedule, checked.
 /// </summary>
-public sealed class RfqOperation : RfqHandle
+internal sealed class RfqOperation : RfqHandle
 {
     internal RfqOperation(nint pointer)
         : base(pointer, isShared: false)
@@ -168,7 +168,7 @@ public sealed class RfqOperation : RfqHandle
 /// <summary>
 /// The outputs of a program, by name, from `rfq_compute_outputs`.
 /// </summary>
-public sealed class RfqOutputs : RfqHandle
+internal sealed class RfqOutputs : RfqHandle
 {
     internal RfqOutputs(nint pointer)
         : base(pointer, isShared: false)
@@ -184,7 +184,7 @@ public sealed class RfqOutputs : RfqHandle
 /// <summary>
 /// An open connection to a Qblox cluster. Use it from one thread at a time.
 /// </summary>
-public sealed class RfqQbloxCluster : RfqHandle
+internal sealed class RfqQbloxCluster : RfqHandle
 {
     internal RfqQbloxCluster(nint pointer)
         : base(pointer, isShared: false)
@@ -201,7 +201,7 @@ public sealed class RfqQbloxCluster : RfqHandle
 /// What stops the ramps of an SPI rack, and tells whether one is under way. It may be used
 /// from any thread, also while another uses the rack, and after the rack is closed.
 /// </summary>
-public sealed class RfqRampControl : RfqHandle
+internal sealed class RfqRampControl : RfqHandle
 {
     internal RfqRampControl(nint pointer)
         : base(pointer, isShared: false)
@@ -217,7 +217,7 @@ public sealed class RfqRampControl : RfqHandle
 /// <summary>
 /// What a run measured, by acquisition label, from `rfq_qblox_get_results`.
 /// </summary>
-public sealed class RfqResults : RfqHandle
+internal sealed class RfqResults : RfqHandle
 {
     internal RfqResults(nint pointer)
         : base(pointer, isShared: false)
@@ -233,7 +233,7 @@ public sealed class RfqResults : RfqHandle
 /// <summary>
 /// A schedule of gates and pulse-level operations, checked.
 /// </summary>
-public sealed class RfqSchedule : RfqHandle
+internal sealed class RfqSchedule : RfqHandle
 {
     internal RfqSchedule(nint pointer)
         : base(pointer, isShared: false)
@@ -249,7 +249,7 @@ public sealed class RfqSchedule : RfqHandle
 /// <summary>
 /// A schedule being built: operations are added to it one by one.
 /// </summary>
-public sealed class RfqScheduleBuilder : RfqHandle
+internal sealed class RfqScheduleBuilder : RfqHandle
 {
     internal RfqScheduleBuilder(nint pointer)
         : base(pointer, isShared: false)
@@ -265,7 +265,7 @@ public sealed class RfqScheduleBuilder : RfqHandle
 /// <summary>
 /// What one sequencer runs, checked.
 /// </summary>
-public sealed class RfqSequence : RfqHandle
+internal sealed class RfqSequence : RfqHandle
 {
     internal RfqSequence(nint pointer)
         : base(pointer, isShared: false)
@@ -281,7 +281,7 @@ public sealed class RfqSequence : RfqHandle
 /// <summary>
 /// What a sequencer answered, from `rfq_qblox_get_sequencer_status`.
 /// </summary>
-public sealed class RfqSequencerReport : RfqHandle
+internal sealed class RfqSequencerReport : RfqHandle
 {
     internal RfqSequencerReport(nint pointer)
         : base(pointer, isShared: false)
@@ -297,7 +297,7 @@ public sealed class RfqSequencerReport : RfqHandle
 /// <summary>
 /// An open connection to an SPI rack. It is used by one thread at a time.
 /// </summary>
-public sealed class RfqSpiRack : RfqHandle
+internal sealed class RfqSpiRack : RfqHandle
 {
     internal RfqSpiRack(nint pointer)
         : base(pointer, isShared: false)
@@ -313,7 +313,7 @@ public sealed class RfqSpiRack : RfqHandle
 /// <summary>
 /// A schedule whose operations each have a time, checked.
 /// </summary>
-public sealed class RfqTimedSchedule : RfqHandle
+internal sealed class RfqTimedSchedule : RfqHandle
 {
     internal RfqTimedSchedule(nint pointer)
         : base(pointer, isShared: false)

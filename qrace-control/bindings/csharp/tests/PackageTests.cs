@@ -18,6 +18,15 @@ namespace Rfqontrol.Tests;
 public class PackageTests
 {
     [Fact]
+    public void No_type_of_the_generated_layers_is_public()
+    {
+        var generatedTypes = typeof(Cluster).Assembly.GetExportedTypes()
+            .Where(type => type.Namespace is not null && type.Namespace.EndsWith(".Generated", StringComparison.Ordinal));
+
+        Assert.Empty(generatedTypes);
+    }
+
+    [Fact]
     public void Nothing_in_the_package_says_in_which_folders_it_was_built()
     {
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

@@ -25,7 +25,7 @@ using System.Runtime.InteropServices;
 /// into an `RfqAcquisitions`, and valid until that is freed; an empty array is null, with a length
 /// of 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.
 /// </summary>
-public sealed record RfqAcquisition
+internal sealed record RfqAcquisition
 {
     /// <summary>
     /// Zero-terminated.
@@ -78,7 +78,7 @@ public sealed record RfqAcquisition
 /// that is freed; those of arrays a kind of values does not use are null, with a length of 0. A
 /// value nothing was acquired for is NaN.
 /// </summary>
-public sealed record RfqAcquisitionResult
+internal sealed record RfqAcquisitionResult
 {
     /// <summary>
     /// The acquisition label, zero-terminated.
@@ -173,7 +173,7 @@ public sealed record RfqAcquisitionResult
 /// <summary>
 /// Room for what a program acquires, by name.
 /// </summary>
-public sealed record RfqAcquisitionSpec
+internal sealed record RfqAcquisitionSpec
 {
     /// <summary>
     /// Zero-terminated.
@@ -202,7 +202,7 @@ public sealed record RfqAcquisitionSpec
 /// The outputs, or the inputs, a sequencer's paths are connected to: those of path 0 (I) and
 /// those of path 1 (Q). A list of none may be null, with a length of 0.
 /// </summary>
-public sealed record RfqChannelMap
+internal sealed record RfqChannelMap
 {
     public uint[] Path0 { get; init; } = [];
 
@@ -235,7 +235,7 @@ public sealed record RfqChannelMap
 /// <summary>
 /// A complex number.
 /// </summary>
-public sealed record RfqComplex
+internal sealed record RfqComplex
 {
     public double Re { get; init; }
 
@@ -255,7 +255,7 @@ public sealed record RfqComplex
 /// A value that replaces the device configuration's for one gate, by qblox-scheduler's name,
 /// such as `amp180`. `kind`, an `RfqOverrideKind`, says which of the values it is.
 /// </summary>
-public sealed record RfqDeviceOverride
+internal sealed record RfqDeviceOverride
 {
     /// <summary>
     /// Zero-terminated.
@@ -289,7 +289,7 @@ public sealed record RfqDeviceOverride
 /// <summary>
 /// A cluster's answer to `*IDN?`. Its strings are the cluster handle's, valid until it is closed.
 /// </summary>
-public sealed record RfqIdentity
+internal sealed record RfqIdentity
 {
     public string? Manufacturer { get; init; }
 
@@ -335,7 +335,7 @@ public sealed record RfqIdentity
 /// <summary>
 /// A module in one of a cluster's slots.
 /// </summary>
-public sealed record RfqModule
+internal sealed record RfqModule
 {
     public uint Slot { get; init; }
 
@@ -364,7 +364,7 @@ public sealed record RfqModule
 /// What one `output` is in each repetition. Its pointers are into an `RfqOutputs`, and valid
 /// until that is freed.
 /// </summary>
-public sealed record RfqOutput
+internal sealed record RfqOutput
 {
     /// <summary>
     /// The name of the variable, zero-terminated.
@@ -421,7 +421,7 @@ public sealed record RfqOutput
 /// labelled `ref_op` to its own point `ref_pt_new`. All zero and null, it starts when the one
 /// before it ends, or at the start of the schedule for the first.
 /// </summary>
-public sealed record RfqPlacement
+internal sealed record RfqPlacement
 {
     /// <summary>
     /// The name others refer to it by, or null.
@@ -461,7 +461,7 @@ public sealed record RfqPlacement
 /// <summary>
 /// The raw input of one path: samples between -1 and 1, averaged over `avg_cnt` traces.
 /// </summary>
-public sealed record RfqScopePath
+internal sealed record RfqScopePath
 {
     public double[] Data { get; init; } = [];
 
@@ -487,7 +487,7 @@ public sealed record RfqScopePath
 /// A sequencer's status. Its pointers are into an `RfqSequencerReport`, and valid until that is
 /// freed; a list of no flags is null, with a count of 0.
 /// </summary>
-public sealed record RfqSequencerStatus
+internal sealed record RfqSequencerStatus
 {
     public RfqSequencerStatuses Status { get; init; }
 
@@ -534,7 +534,7 @@ public sealed record RfqSequencerStatus
 /// <summary>
 /// A module that was added to an SPI rack, at its address.
 /// </summary>
-public sealed record RfqSpiModule
+internal sealed record RfqSpiModule
 {
     public byte Address { get; init; }
 
@@ -556,7 +556,7 @@ public sealed record RfqSpiModule
 /// The modules that were added to an SPI rack: the first `count` of `modules`, in the order of
 /// their addresses.
 /// </summary>
-public sealed record RfqSpiModules
+internal sealed record RfqSpiModules
 {
     public RfqSpiModule[] Modules { get; init; } = [];
 
@@ -580,7 +580,7 @@ public sealed record RfqSpiModules
 /// `ref_schedulable`, or from the start of the schedule if it is null. The operation starts at
 /// the latest of its places.
 /// </summary>
-public sealed record RfqTimingConstraint
+internal sealed record RfqTimingConstraint
 {
     public double RelTime { get; init; }
 
@@ -605,7 +605,7 @@ public sealed record RfqTimingConstraint
 /// <summary>
 /// A waveform or a weight of a sequence, by name.
 /// </summary>
-public sealed record RfqWaveform
+internal sealed record RfqWaveform
 {
     /// <summary>
     /// Zero-terminated.
