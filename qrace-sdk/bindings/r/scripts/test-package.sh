@@ -36,6 +36,11 @@ Rscript "$r_dir/examples/bell.R" > output.txt
 diff "$r_dir/examples/bell.txt" output.txt
 echo "ok"
 
+if ! tar -xzOf "$archive" alqontrol/DESCRIPTION | grep -q "^Packaged: [^;]*; alqontrol$"; then
+    echo "The package names who built it" >&2
+    exit 1
+fi
+
 echo "R's own check:"
 R CMD check --no-manual "$archive" > check.txt || { cat check.txt >&2; exit 1; }
 # It takes a warning for no failure, such as a function with no page in the manual.

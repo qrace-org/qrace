@@ -266,6 +266,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `bindings/r`: the package names nobody but its authors. It had the login name of whoever built it.
 - `bindings/cpp`, `bindings/dart`, `bindings/go`, `bindings/swift`: an archive packed on macOS has the files of the
   package alone. On Linux, a file `._name` came out of it beside each of them.
 - `bindings/cpp`, `bindings/dart`, `bindings/swift`: the archive of the package names no user or group. It had the login
