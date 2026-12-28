@@ -1,0 +1,22 @@
+{
+ "description": "Two operations placed against each other.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_circular_reference",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a",
+    "ref_op": "b"
+   },
+   {
+    "name": "Y",
+    "qubit": "q0",
+    "label": "b",
+    "ref_op": "a"
+   }
+  ]
+ }
+}

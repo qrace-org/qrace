@@ -1,0 +1,26 @@
+{
+ "description": "H is a Z and a Y90 at the same instant.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "hadamard",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "H",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   }
+  ]
+ }
+}

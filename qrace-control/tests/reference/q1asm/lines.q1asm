@@ -1,0 +1,368 @@
+//// uppercase mnemonic
+MOVE 1,R0
+stop
+//// lowercase register
+move 1,r0
+stop
+//// hex literal
+move 0x10,R0
+stop
+//// binary literal
+move 0b11,R0
+stop
+//// negative and plus
+move -1,R0
+move +1,R1
+stop
+//// spaces around comma and tabs
+move 1 , R0
+	move	2,R1
+stop
+//// label alone on a line
+a:
+nop
+jmp @a
+//// label without space
+a:nop
+jmp @a
+//// label chars
+a_1: nop
+_b: nop
+c2: nop
+jmp @a_1
+//// label starting with digit
+1a: nop
+jmp @1a
+//// label with dash
+a-b: nop
+stop
+//// forward reference
+jmp @end
+nop
+end: stop
+//// label as wait argument
+a: nop
+wait @a
+stop
+//// float
+wait 4.0
+stop
+//// missing comma
+move 1 R0
+stop
+//// trailing comma
+move 1,R0,
+stop
+//// comment styles
+# full line
+nop # trailing
+nop ; semicolon
+stop
+//// slash comment
+nop // slashes
+stop
+//// empty program
+//// only comments
+# nothing
+
+//// no stop
+nop
+//// crlf!
+nop\r\nstop\r\n
+//// two statements on a line
+nop nop
+stop
+//// label named like an instruction
+stop: nop
+jmp @stop
+//// unused duplicate labels far apart
+a: nop
+nop
+a: stop
+//// register as label
+jmp @R1
+stop
+//// label used with at missing
+a: nop
+jmp a
+//// other mnemonics
+cmp R1,2
+jae 3
+jb 3
+jnz 0
+jz 0
+jne 0
+je 0
+stop
+//// stop_stat
+stop_stat_imm 1
+stop_stat_reg R1
+//// big immediates
+move 4294967295,R0
+move -2147483648,R0
+move 0xFFFFFFFF,R0
+stop
+//// label on line with comment only
+a: # here
+nop
+jmp @a
+//// colon in comment
+nop # a: b
+stop
+//// leading zeros and underscore
+move 007,R0
+move 1_000,R0
+stop
+//// octal looking
+move 010,R0
+move 0XFF,R1
+move -0x1,R2
+move -1,R3
+stop
+//// minus space
+move - 1,R0
+//// negative into unsigned
+wait -1
+//// phases
+fly 1
+wait 99999999
+jmp @nowhere
+//// range and label
+wait 99999999
+jmp @nowhere
+//// label at end
+jmp @end
+end:
+//// label at end with stop before
+nop
+jmp @end
+stop
+end:
+//// empty label
+: nop
+//// label with space before colon
+a : nop
+jmp @a
+//// two labels
+a: b: nop
+jmp @b
+//// two labels on separate lines
+a:
+b:
+nop
+jmp @a
+jmp @b
+//// underscore label
+_: nop
+jmp @_
+//// space in register
+move 1,R 1
+//// label after expansion
+move 3,R0
+a: nop
+loop R0,@a
+b: nop
+jmp @b
+//// label with dot and dollar
+a.b: nop
+//// uppercase label
+Loop_1: nop
+jmp @Loop_1
+//// at with space
+a: nop
+jmp @ a
+//// label reference to register field
+a: nop
+move @a,R0
+wait_sync @a
+//// immediate too wide hex
+move 0x1FFFFFFFF,R0
+//// register R063
+move 1,R063
+move 1,R0x1
+//// indentation and blank lines
+
+    nop
+
+stop
+//// non ascii!
+nop # caf\xc3\xa9
+stop
+//// very long label
+abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz0123456789: nop
+jmp @abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz0123456789
+//// comma only
+nop ,
+//// args for no-arg instruction
+nop 1
+//// extra arg
+wait 1,2
+//// jump out of program
+jmp 100
+stop
+//// duplicate label and range
+a: wait 99999999
+a: nop
+//// semicolon glued
+wait 4;5
+//// slashes glued
+wait 4//5
+//// hash glued
+wait 4#5
+//// single slash
+nop / x
+//// semicolon then text
+nop ;x y z
+//// missing args
+wait
+//// missing args with trailing space
+wait   
+//// label as register operand
+a: nop
+move 1,@a
+//// number then letter
+wait 1x
+//// bare R
+move 1,R
+//// R minus
+move 1,R-1
+//// bare 0x
+wait 0x
+//// bad octal
+wait 08
+//// double minus
+move --1,R0
+//// empty arg between commas
+move 1,,R0
+//// leading comma
+move ,1,R0
+//// only label and comment chars
+a: ; x
+jmp @a
+//// tab between
+wait	4
+//// no space before args
+wait4
+//// hex register
+move 1,R0x10
+//// label reference undefined then defined twice
+jmp @a
+a: nop
+a: nop
+//// label same as register name
+R1: nop
+jmp @R1
+//// at alone
+jmp @
+//// label digits after
+a1b2: nop
+jmp @a1b2
+//// signature with label and register
+a: nop
+play @a,R1,4
+//// mnemonic with trailing colon space
+nop :
+//// colon inside args
+wait 4:
+//// uppercase hex digits and big negative
+move 0xABCDEF,R0
+move -2147483649,R0
+//// percent and quotes
+nop % x
+nop "x"
+//// three errors of parse kind
+fly
+wait 1,2
+wait R
+//// a line that starts with punctuation is not read
+; nop
+! nop
+$x
+- 1
+@a
+nop
+//// a line that starts with a non-ascii character is not read!
+\xc3\xa9 nop
+nop
+//// punctuation written onto an instruction ends it
+nop;
+nop; wait 4
+wait 4
+nop!x
+//// punctuation after an instruction ends it
+nop ;wait 4
+nop . x
+//// a dollar is no argument
+nop $
+//// a dollar and a name are a symbol
+wait $g
+//// a dollar and a number are no symbol
+wait $4
+//// a symbol written onto an instruction
+mo$ve 1
+//// a bracket is no argument
+nop [
+//// a bracket written onto an instruction
+nop]
+//// a full stop written onto an instruction
+nop.x y
+//// what follows a label and is no instruction
+a: 0
+//// two colons after a label
+a:: nop
+//// a full stop after a label
+a:.nop
+//// a colon after a comma
+move 1,:R0
+//// a colon after a space is a label
+move :1,R0
+//// a lone carriage return ends a line!
+nop\rnop
+//// a vertical tab is a space!
+move\x0b1,R0\x0b
+//// a null ends an instruction!
+nop\x00
+//// two wrong registers of one instruction
+set_awg_gain R65,R100
+//// two wrong values of a compare and its jump
+jge R1000,5,R64
+//// a number beyond 64 bits
+move 9223372036854775808,R0
+//// a negative number beyond 64 bits
+move -9223372036854775809,R0
+//// a label found earlier in the line
+wait @a
+//// an argument found earlier in the line
+l70000: wait 70000
+//// a form error marked from the first argument found
+l0: cmp 0,5
+//// a form error of one argument
+test R06# x, y: z
+//// a form error of arguments to the end of the line
+wait 4,4,  # c
+//// a word that is no argument
+move 1,nop
+//// a word that is a number of hexadecimal letters
+move 1,af
+//// another letter for a register
+move 1,x1
+//// a register of a wrong number
+move 1,x1y
+//// a register written onto
+move 1,R0@
+//// two at signs
+jmp @@a
+a:
+//// a wrong digit of a negative number
+wait -453029923-
+//// a hexadecimal number with no digit
+wait 0xg
+//// spurious characters marked to the end of the line
+move 1 R0, R1 # c
+//// a label given twice is marked by its name
+loop: nop
+loop: nop
+//// a tab is four spaces in the log!
+a:\twait 70000  
+//// a line that starts with a colon
+:x

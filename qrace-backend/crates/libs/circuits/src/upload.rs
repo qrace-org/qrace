@@ -1,0 +1,153 @@
+// This code is part of Tergite
+//
+// (C) Copyright Chalmers Next Labs AB 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE.txt file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The check of an uploaded job's circuits, which the API makes before it takes the job
+
+use bcc_config::device_parameters::BackendConfig;
+use serde_json::{Value, json};
+
+use crate::circuit::CircuitJobParams;
+use crate::limits::{check_pulse_limits, get_calibrated_frame_frequencies};
+use crate::reading::{ReadCircuit, ReadingContext};
+use crate::refusal::{CircuitError, Refusal};
+
+/// Why an uploaded job is not taken
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum UploadError {
+    /// a circuit the device does not take: 422
+    #[error("{message}")]
+    InvalidCircuit {
+        message: String,
+        circuit_index: usize,
+        line: Option<u32>,
+        column: Option<u32>,
+    },
+    /// pulse-level content in a job whose project may not send it: 403
+    #[error("the job's project may not send pulse-level jobs")]
+    PulseNotAllowed,
+    /// a pulse-level block beyond the device's limits: 400
+    #[error("{0}")]
+    PulseLimit(String),
+    /// an error the Python backend answers with 500 "Unexpected server error"
+    #[error("{0}")]
+    Internal(String),
+}
+
+impl UploadError {
+    /// The response's status code
+    pub fn status(&self) -> u16 {
+        match self {
+            Self::InvalidCircuit { .. } => 422,
+            Self::PulseNotAllowed => 403,
+            Self::PulseLimit(_) => 400,
+            Self::Internal(_) => 500,
+        }
+    }
+
+    /// The `detail` of the response's body
+    pub fn detail(&self) -> Value {
+        match self {
+            Self::InvalidCircuit {
+                message,
+                circuit_index,
+                line,
+                column,
+            } => json!({
+                "message": message,
+                "circuit_index": circuit_index,
+                "line": line,
+                "column": column,
+            }),
+            Self::Internal(_) => "Unexpected server error".into(),
+            other => other.to_string().into(),
+        }
+    }
+}
+
+/// Refuses a job whose circuits the device does not take, as for their gates, qubits or
+/// couplers, or a pulse-level job its project may not send or beyond the device's limits; what
+/// the calibration holds, as which qubits are calibrated, is left to the job's preprocessing, as
+/// the device may be recalibrated before it runs
+///
+/// This needs the stack of a [`CircuitPool`](crate::CircuitPool) thread.
+pub fn check_upload(
+    config: &BackendConfig,
+    params: &CircuitJobParams,
+    is_pulse_allowed: bool,
+) -> Result<(), UploadError> {
+    let circuits = read_circuits(config, params)?;
+    if circuits.iter().all(|circuit| circuit.pulses.is_none()) {
+        return Ok(());
+    }
+    if !is_pulse_allowed {
+        return Err(UploadError::PulseNotAllowed);
+    }
+    check_uploaded_limits(config, params.shots, &circuits)?;
+    refuse_unrunnable(circuits)
+}
+
+/// Reads each circuit for the device, refusing the first it does not take
+fn read_circuits(
+    config: &BackendConfig,
+    params: &CircuitJobParams,
+) -> Result<Vec<ReadCircuit>, UploadError> {
+    let reading = ReadingContext::new(config);
+    let mut circuits = Vec::with_capacity(params.circuits.len());
+    for (index, circuit) in params.circuits.iter().enumerate() {
+        let read = reading.read(circuit).map_err(|error| match error {
+            CircuitError::Unsupported(refusal) => refuse_circuit(index, refusal),
+            CircuitError::Internal(message) => UploadError::Internal(message),
+        })?;
+        circuits.push(read);
+    }
+    Ok(circuits)
+}
+
+/// The error of the job's circuit at the index
+fn refuse_circuit(circuit_index: usize, refusal: Refusal) -> UploadError {
+    UploadError::InvalidCircuit {
+        message: refusal.message,
+        circuit_index,
+        line: refusal.line,
+        column: refusal.column,
+    }
+}
+
+/// Refuses a pulse-level job beyond the device's limits
+fn check_uploaded_limits(
+    config: &BackendConfig,
+    shots: u64,
+    circuits: &[ReadCircuit],
+) -> Result<(), UploadError> {
+    let frequencies = get_calibrated_frame_frequencies(config)
+        .map_err(|error| UploadError::Internal(error.to_string()))?;
+    check_pulse_limits(
+        circuits.iter().map(|circuit| circuit.pulses.as_ref()),
+        shots,
+        config.pulse_limits.as_ref(),
+        &frequencies,
+    )
+    .map_err(|error| match error {
+        CircuitError::Unsupported(refusal) => UploadError::PulseLimit(refusal.message),
+        CircuitError::Internal(message) => UploadError::Internal(message),
+    })
+}
+
+/// Refuses the first circuit that the limits let through and cannot run all the same
+fn refuse_unrunnable(circuits: Vec<ReadCircuit>) -> Result<(), UploadError> {
+    for (index, circuit) in circuits.into_iter().enumerate() {
+        if let Some(message) = circuit.refusal {
+            return Err(refuse_circuit(index, Refusal::new(message)));
+        }
+    }
+    Ok(())
+}

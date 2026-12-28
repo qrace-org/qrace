@@ -1,0 +1,44 @@
+# rfqontrol for Dart
+
+OpenQASM 3 programs compiled for Qblox clusters and run on them, in Dart 3.8 or later, with no Python. A twin of a chip
+stands in where there is no hardware.
+
+> Nothing is published yet: build the package here.
+
+```dart
+import 'dart:io';
+
+import 'package:rfqontrol/rfqontrol.dart';
+
+Future<void> main() async {
+  final device = DeviceConfig.fromFile('device.json');
+  final hardware = HardwareConfig.fromFile('hardware.json');
+  final program = File('bell.qasm').readAsStringSync();
+  final compiled = await compile(program, device: device, hardware: hardware, repetitions: 100);
+
+  final twin = await Twin.start(Chip.fromFile('chip.toml'), Wiring.fromFile('wiring.toml'));
+  final cluster = await Cluster.connect(twin.clusterAddress);
+  final results = await cluster.run(compiled.clusters['cluster']!);
+  if (results['c[0]']!.values case Thresholded(:final bits)) {
+    print(bits); // a 0 or a 1 for each repetition
+  }
+  await cluster.close();
+  await twin.stop();
+}
+```
+
+The files are in `crates/twin/twin/examples/data` of rfqontrol's repository. It runs on Linux with glibc 2.35 or later
+(x86_64 or arm64). The reference, `docs/src/reference/dart.md`, has the rest.
+
+| Folder | What it is |
+| --- | --- |
+| `lib/`, `example/` | The package, written by hand over the low layers |
+| `generated/` | The low layers of the library and of its twin, from the wrapper generator. Do not edit them: change the generator. `lib/src/generated` is a link to it |
+| `lib/src/native/` | The libraries built for each system, by `scripts/build-libraries.sh` |
+
+Build and test it here, with Dart, or at the root of the repository in the toolchain image:
+
+```sh
+scripts/test.sh
+scripts/test-package.sh
+```

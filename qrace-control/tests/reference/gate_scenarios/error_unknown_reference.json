@@ -1,0 +1,20 @@
+{
+ "description": "An operation placed against a label that is not there.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_unknown_reference",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a"
+   },
+   {
+    "name": "Y",
+    "qubit": "q0",
+    "ref_op": "zzz"
+   }
+  ]
+ }
+}

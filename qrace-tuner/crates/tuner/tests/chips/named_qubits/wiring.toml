@@ -1,0 +1,16 @@
+[drives.zeta]
+component = "cluster0"
+slot = 2
+index = 0
+
+[drives.QB12]
+component = "cluster0"
+slot = 2
+index = 1
+
+[[feedlines]]
+transmons = ["zeta", "QB12"]
+source = { component = "cluster0", slot = 4, index = 0, gain = -20 }
+sink = { component = "cluster0", slot = 4, index = 0 }
+delay = 100
+noise = 1e-3

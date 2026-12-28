@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="289.8" height="258" viewBox="0 0 289.8 258" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
+<rect width="289.8" height="258" fill="#ffffff"/>
+<line x1="37.8" y1="229" x2="277.8" y2="229" stroke="#c2c2c2" stroke-width="1"/>
+<text x="31.8" y="232.85" font-size="11" fill="#666666" text-anchor="end">0</text>
+<line x1="37.8" y1="189.4" x2="277.8" y2="189.4" stroke="#e7e7e7" stroke-width="1"/>
+<text x="31.8" y="193.25" font-size="11" fill="#666666" text-anchor="end">100</text>
+<line x1="37.8" y1="149.79" x2="277.8" y2="149.79" stroke="#e7e7e7" stroke-width="1"/>
+<text x="31.8" y="153.64" font-size="11" fill="#666666" text-anchor="end">200</text>
+<line x1="37.8" y1="110.19" x2="277.8" y2="110.19" stroke="#e7e7e7" stroke-width="1"/>
+<text x="31.8" y="114.04" font-size="11" fill="#666666" text-anchor="end">300</text>
+<line x1="37.8" y1="70.58" x2="277.8" y2="70.58" stroke="#e7e7e7" stroke-width="1"/>
+<text x="31.8" y="74.43" font-size="11" fill="#666666" text-anchor="end">400</text>
+<line x1="37.8" y1="30.98" x2="277.8" y2="30.98" stroke="#e7e7e7" stroke-width="1"/>
+<text x="31.8" y="34.83" font-size="11" fill="#666666" text-anchor="end">500</text>
+<path d="M 49.8 229 L 49.8 35.77 Q 49.8 31.77 53.8 31.77 L 69.8 31.77 Q 73.8 31.77 73.8 35.77 L 73.8 229 Z" fill="#257de0"><title>000: 498</title></path>
+<path d="M 97.8 229 L 97.8 228.25 Q 97.8 224.25 101.8 224.25 L 117.8 224.25 Q 121.8 224.25 121.8 228.25 L 121.8 229 Z" fill="#257de0"><title>001: 12</title></path>
+<path d="M 193.8 229 L 193.8 229 Q 193.8 225.44 197.36 225.44 L 214.24 225.44 Q 217.8 225.44 217.8 229 L 217.8 229 Z" fill="#257de0"><title>110: 9</title></path>
+<path d="M 241.8 229 L 241.8 33 Q 241.8 29 245.8 29 L 261.8 29 Q 265.8 29 265.8 33 L 265.8 229 Z" fill="#257de0"><title>111: 505</title></path>
+<text x="61.8" y="24.12" font-size="11" fill="#191919" text-anchor="middle">498</text>
+<text x="109.8" y="216.6" font-size="11" fill="#191919" text-anchor="middle">12</text>
+<text x="157.8" y="221.35" font-size="11" fill="#191919" text-anchor="middle">0</text>
+<text x="205.8" y="217.79" font-size="11" fill="#191919" text-anchor="middle">9</text>
+<text x="253.8" y="21.35" font-size="11" fill="#191919" text-anchor="middle">505</text>
+<text x="61.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">000</text>
+<text x="109.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">001</text>
+<text x="157.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">011</text>
+<text x="205.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">110</text>
+<text x="253.8" y="244.35" font-size="11" fill="#666666" text-anchor="middle">111</text>
+</svg>

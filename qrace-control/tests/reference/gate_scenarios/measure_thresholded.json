@@ -1,0 +1,29 @@
+{
+ "description": "Thresholded integration, with the device's rotation and threshold.",
+ "device": "one_qubit",
+ "device_changes": {
+  "q0": {
+   "measure": {
+    "acq_rotation": 20.0,
+    "acq_threshold": -0.1
+   }
+  }
+ },
+ "schedule": {
+  "name": "measure_thresholded",
+  "repetitions": 8,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "ThresholdedIQIntegration"
+   }
+  ]
+ }
+}

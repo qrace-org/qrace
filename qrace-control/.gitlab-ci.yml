@@ -1,0 +1,206 @@
+stages: [check, build, release]
+
+variables:
+  CARGO_TERM_COLOR: always
+  LICENSE_HEADER: "This code is part of rfqontrol"
+
+checks:
+  stage: check
+  image: rust:latest
+  before_script:
+    - rustup component add rustfmt clippy
+  script:
+    - missing=$(git ls-files '*.rs' '*.py' '*.pyi' '*.go' '*.sh' | xargs grep -L "$LICENSE_HEADER" || true)
+    - test -z "$missing" || { echo "No licence header in $missing"; exit 1; }
+    - cargo fmt --check
+    - cargo clippy --all-targets -- -D warnings
+    - cargo test
+
+# The tests of a wrapper, in the image its language publishes, and those of the package that is
+# made of it. The images are those of alqontrol's jobs. What they lack is Rust and a C compiler.
+.wrapper:
+  stage: check
+  needs: []
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends build-essential ca-certificates curl git pkg-config
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
+    - export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+
+python wrapper:
+  extends: .wrapper
+  image: ghcr.io/astral-sh/uv:0.14.0-debian
+  variables:
+    UV_PYTHON: "3.12"
+  script:
+    - cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulator
+    - cd bindings/python
+    - uv run pytest
+
+go wrapper:
+  extends: .wrapper
+  image: golang:1.27.5-bookworm
+  script:
+    - cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi -p rfqontrol-emulator
+    - cd bindings/go
+    - test -z "$(gofmt -l .)"
+    - go vet ./...
+    - go test -race ./...
+
+javascript wrapper:
+  extends: .wrapper
+  image: node:26.15.1-bookworm
+  script:
+    - cd bindings/javascript
+    - npm ci
+    - npm run build
+    - npm test
+    - npm run test:package
+
+csharp wrapper:
+  extends: .wrapper
+  image: mcr.microsoft.com/dotnet/sdk:8.0.428-jammy
+  variables:
+    DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  script:
+    - cd bindings/csharp
+    - scripts/build-libraries.sh
+    - dotnet test tests
+    - scripts/test-package.sh
+
+java wrapper:
+  extends: .wrapper
+  image: eclipse-temurin:25.0.5_8-jdk-jammy
+  variables:
+    GRADLE_OPTS: -Dorg.gradle.daemon=false
+  script:
+    - cd bindings/java
+    - scripts/build-libraries.sh
+    - ./gradlew test
+    - scripts/test-package.sh
+
+cpp wrapper:
+  extends: .wrapper
+  image: buildpack-deps:bookworm
+  script:
+    - bindings/cpp/scripts/test.sh
+
+swift wrapper:
+  extends: .wrapper
+  image: swift:6.4.4-jammy
+  script:
+    - bindings/swift/scripts/test.sh
+    - bindings/swift/scripts/test-package.sh
+
+r wrapper:
+  extends: .wrapper
+  image: rocker/r-ver:4.3.3
+  script:
+    - bindings/r/scripts/test.sh
+    - bindings/r/scripts/test-package.sh
+
+dart wrapper:
+  extends: .wrapper
+  image: dart:3.14.5
+  script:
+    - bindings/dart/scripts/test.sh
+    - bindings/dart/scripts/test-package.sh
+
+ruby wrapper:
+  extends: .wrapper
+  image: ruby:3.2-bookworm
+  script:
+    - bindings/ruby/scripts/test.sh
+    - bindings/ruby/scripts/test-package.sh
+
+# The jobs below make a release, on a tag v<version>.
+.release-tags:
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/
+
+version:
+  extends: .release-tags
+  stage: check
+  image: alpine:latest
+  script:
+    - version=$(sed -n '/^\[workspace.package\]/,/^\[workspace.dependencies\]/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+    - test "$CI_COMMIT_TAG" = "v$version" || { echo "Tag $CI_COMMIT_TAG, but Cargo.toml has version $version"; exit 1; }
+    - echo "RELEASE_VERSION=$version" > version.env
+  artifacts:
+    reports:
+      dotenv: version.env
+
+# Built on manylinux_2_28, so that they load on any Linux with glibc 2.28 or later.
+.manylinux:
+  extends: .release-tags
+  stage: build
+  image: quay.io/pypa/manylinux_2_28_x86_64
+  before_script:
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+    - . "$HOME/.cargo/env"
+
+wheel:
+  extends: .manylinux
+  script:
+    - python=/opt/python/cp312-cp312/bin/python
+    - $python -m pip install 'maturin>=1.9,<2'
+    - $python -m maturin build --release --compatibility manylinux_2_28
+      --interpreter /opt/python/cp310-cp310/bin/python --manifest-path bindings/python/Cargo.toml --out dist
+    - $python -m maturin sdist --manifest-path bindings/python/Cargo.toml --out dist
+  artifacts:
+    paths: [dist/]
+
+c-libraries:
+  extends: .manylinux
+  script:
+    - cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
+    - folder="rfqontrol-${RELEASE_VERSION}-x86_64-linux"
+    - mkdir -p "$folder/lib" "$folder/include" dist
+    - cp target/release/librfqontrol_ffi.so target/release/librfqontrol_ffi.a target/release/librfqontrol_twin_ffi.so target/release/librfqontrol_twin_ffi.a "$folder/lib/"
+    - cp crates/interface/c/include/rfqontrol.h crates/twin/c/include/rfqontrol_twin.h "$folder/include/"
+    - cp LICENSE NOTICE README.md CHANGELOG.md "$folder/"
+    - bindings/scripts/pack-folder.sh "$folder" "dist/$folder.tar.gz"
+  artifacts:
+    paths: [dist/]
+
+release:
+  extends: .release-tags
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs: [version, wheel, c-libraries]
+  variables:
+    PACKAGE_URL: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/rfqontrol"
+  before_script:
+    - apk add --no-cache curl
+  script:
+    # the files the release links to, below
+    - test -f "dist/rfqontrol-${RELEASE_VERSION}-cp310-abi3-manylinux_2_28_x86_64.whl"
+    - test -f "dist/rfqontrol-${RELEASE_VERSION}.tar.gz"
+    - test -f "dist/rfqontrol-${RELEASE_VERSION}-x86_64-linux.tar.gz"
+    - |
+      for file in dist/*; do
+        curl --fail-with-body --header "JOB-TOKEN: $CI_JOB_TOKEN" --upload-file "$file" \
+          "$PACKAGE_URL/$RELEASE_VERSION/${file##*/}"
+      done
+    # the version's section of the changelog, or the tag's message without one
+    - |
+      awk -v heading="## [$RELEASE_VERSION]" '
+        index($0, heading) == 1 { is_found = 1; next }
+        is_found && /^## \[/ { exit }
+        is_found { print }' CHANGELOG.md > release_notes.md
+    - grep -q . release_notes.md || echo "${CI_COMMIT_TAG_MESSAGE:-Release $CI_COMMIT_TAG}" > release_notes.md
+  release:
+    tag_name: "$CI_COMMIT_TAG"
+    name: "$CI_COMMIT_TAG"
+    description: release_notes.md
+    assets:
+      links:
+        - name: "Python wheel (Linux x86_64)"
+          url: "${PACKAGE_URL}/${RELEASE_VERSION}/rfqontrol-${RELEASE_VERSION}-cp310-abi3-manylinux_2_28_x86_64.whl"
+          link_type: package
+        - name: "Python source distribution"
+          url: "${PACKAGE_URL}/${RELEASE_VERSION}/rfqontrol-${RELEASE_VERSION}.tar.gz"
+          link_type: package
+        - name: "C libraries and headers (Linux x86_64)"
+          url: "${PACKAGE_URL}/${RELEASE_VERSION}/rfqontrol-${RELEASE_VERSION}-x86_64-linux.tar.gz"
+          link_type: package

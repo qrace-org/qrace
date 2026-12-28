@@ -1,0 +1,17 @@
+{
+ "description": "A Measure with a protocol the measurement does not have.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_unsupported_protocol",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "TriggerCount"
+   }
+  ]
+ }
+}

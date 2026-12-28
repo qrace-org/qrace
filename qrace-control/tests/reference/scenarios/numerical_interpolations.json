@@ -1,0 +1,207 @@
+{
+  "timed_schedule": {
+    "name": "numerical_interpolations",
+    "repetitions": 4,
+    "clocks": {},
+    "operations": [
+      {
+        "time": 0.0,
+        "name": "NumericalPulse",
+        "samples": [
+          0.1,
+          0.5,
+          -0.2,
+          0.3,
+          0.6,
+          0.0
+        ],
+        "t_samples": [
+          0,
+          6e-09,
+          1.5e-08,
+          1.8e-08,
+          3e-08,
+          4.2e-08
+        ],
+        "interpolation": "linear",
+        "port": "q0:fl",
+        "clock": "cl0.baseband"
+      },
+      {
+        "time": 1e-07,
+        "name": "NumericalPulse",
+        "samples": [
+          0.1,
+          0.5,
+          -0.2,
+          0.3,
+          0.6,
+          0.0
+        ],
+        "t_samples": [
+          0,
+          6e-09,
+          1.5e-08,
+          1.8e-08,
+          3e-08,
+          4.2e-08
+        ],
+        "interpolation": "slinear",
+        "port": "q0:fl",
+        "clock": "cl0.baseband"
+      },
+      {
+        "time": 2e-07,
+        "name": "NumericalPulse",
+        "samples": [
+          0.1,
+          0.5,
+          -0.2,
+          0.3,
+          0.6,
+          0.0
+        ],
+        "t_samples": [
+          0,
+          6e-09,
+          1.5e-08,
+          1.8e-08,
+          3e-08,
+          4.2e-08
+        ],
+        "interpolation": "nearest",
+        "port": "q0:fl",
+        "clock": "cl0.baseband"
+      },
+      {
+        "time": 3e-07,
+        "name": "NumericalPulse",
+        "samples": [
+          0.1,
+          0.5,
+          -0.2,
+          0.3,
+          0.6,
+          0.0
+        ],
+        "t_samples": [
+          0,
+          6e-09,
+          1.5e-08,
+          1.8e-08,
+          3e-08,
+          4.2e-08
+        ],
+        "interpolation": "zero",
+        "port": "q0:fl",
+        "clock": "cl0.baseband"
+      },
+      {
+        "time": 4e-07,
+        "name": "NumericalPulse",
+        "samples": [
+          0.1,
+          0.5,
+          -0.2,
+          0.3,
+          0.6,
+          0.0
+        ],
+        "t_samples": [
+          0,
+          6e-09,
+          1.5e-08,
+          1.8e-08,
+          3e-08,
+          4.2e-08
+        ],
+        "interpolation": "quadratic",
+        "port": "q0:fl",
+        "clock": "cl0.baseband"
+      },
+      {
+        "time": 5e-07,
+        "name": "NumericalPulse",
+        "samples": [
+          0.1,
+          0.5,
+          -0.2,
+          0.3,
+          0.6,
+          0.0
+        ],
+        "t_samples": [
+          0,
+          6e-09,
+          1.5e-08,
+          1.8e-08,
+          3e-08,
+          4.2e-08
+        ],
+        "interpolation": "cubic",
+        "port": "q0:fl",
+        "clock": "cl0.baseband"
+      },
+      {
+        "time": 6e-07,
+        "name": "NumericalPulse",
+        "samples": [
+          [
+            0.1,
+            0.3
+          ],
+          [
+            0.5,
+            -0.2
+          ],
+          [
+            0.2,
+            0.1
+          ],
+          [
+            0.0,
+            0.4
+          ],
+          [
+            0.3,
+            0.0
+          ]
+        ],
+        "t_samples": [
+          0,
+          5e-09,
+          9e-09,
+          1.6e-08,
+          2.3e-08
+        ],
+        "interpolation": "cubic",
+        "port": "q0:fl",
+        "clock": "cl0.baseband"
+      }
+    ]
+  },
+  "hardware_config": {
+    "config_type": "QbloxHardwareCompilationConfig",
+    "version": "0.2",
+    "hardware_description": {
+      "cluster0": {
+        "instrument_type": "Cluster",
+        "ref": "internal",
+        "modules": {
+          "2": {
+            "instrument_type": "QCM"
+          }
+        }
+      }
+    },
+    "hardware_options": {},
+    "connectivity": {
+      "graph": [
+        [
+          "cluster0.module2.complex_output_0",
+          "q0:fl"
+        ]
+      ]
+    }
+  }
+}

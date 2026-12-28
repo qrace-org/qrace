@@ -1,0 +1,6211 @@
+{
+  "name": "rfqontrol",
+  "library": "rfqontrol_ffi",
+  "package": "rfqontrol-ffi",
+  "version": "2026.12.0",
+  "prefix": "rfq_",
+  "header": "This code is part of rfqontrol.\n\n(C) Copyright Chalmers Next Labs 2026\n\nThis code is licensed under the Apache License, Version 2.0. You may\nobtain a copy of this license in the LICENSE file in the root directory\nof this source tree or at http://www.apache.org/licenses/LICENSE-2.0.\n\nAny modifications or derivative works of this code must retain this\ncopyright notice, and modified files need to carry a notice indicating\nthat they have been altered from the originals.",
+  "status": "RfqStatus",
+  "errors": {
+    "message": "rfq_last_error_message",
+    "detail": "rfq_last_error_detail",
+    "line": "rfq_last_error_line",
+    "column": "rfq_last_error_column"
+  },
+  "error_classes": {
+    "cpp": "rfqontrol/error.hpp#rfqontrol::detail::LibraryError",
+    "csharp": "Rfqontrol.RfqontrolException",
+    "dart": "../../errors.dart#makeLibraryError",
+    "go": null,
+    "java": "rfqontrol.RfqontrolException",
+    "javascript": "../../dist/errors.js#LibraryError",
+    "python": null,
+    "r": "library_failure",
+    "ruby": "Rfqontrol::Error",
+    "swift": "LibraryFailure"
+  },
+  "internal": [
+    "csharp",
+    "java"
+  ],
+  "free_text": "rfq_free_string",
+  "constants": [
+    {
+      "name": "RFQ_SPI_MAX_MODULES",
+      "docs": "The most modules an SPI rack holds: they are at the addresses 1 to 15.",
+      "value": 15
+    }
+  ],
+  "enums": [
+    {
+      "name": "RfqAcquisitionProtocol",
+      "docs": "How an acquisition was made.",
+      "variants": [
+        {
+          "name": "RFQ_SSB_INTEGRATION_COMPLEX",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_NUMERICAL_SEPARATED_WEIGHTED_INTEGRATION",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_THRESHOLDED_IQ_INTEGRATION",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_TRACE",
+          "docs": "",
+          "value": 3
+        },
+        {
+          "name": "RFQ_TRIGGER_COUNT",
+          "docs": "",
+          "value": 4
+        },
+        {
+          "name": "RFQ_THRESHOLDED_TRIGGER_COUNT",
+          "docs": "",
+          "value": 5
+        },
+        {
+          "name": "RFQ_TIMETAG",
+          "docs": "",
+          "value": 6
+        },
+        {
+          "name": "RFQ_TIMETAG_TRACE",
+          "docs": "",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "RfqBinMode",
+      "docs": "What repeating the schedule did to an acquisition.",
+      "variants": [
+        {
+          "name": "RFQ_BIN_MODE_AVERAGE",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_BIN_MODE_APPEND",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_BIN_MODE_DISTRIBUTION",
+          "docs": "",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "RfqFormat",
+      "docs": "How the text of a document is written. Defined alike in `rfqontrol_twin.h`.",
+      "variants": [
+        {
+          "name": "RFQ_FORMAT_JSON",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_FORMAT_YAML",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_FORMAT_TOML",
+          "docs": "",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "RfqGate",
+      "docs": "A gate that is no more than its qubits, for `rfq_operation_gate`.",
+      "variants": [
+        {
+          "name": "RFQ_GATE_X",
+          "docs": "On one qubit, as each up to `RFQ_GATE_T_DAGGER`.",
+          "value": 1
+        },
+        {
+          "name": "RFQ_GATE_Y",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_GATE_X90",
+          "docs": "",
+          "value": 3
+        },
+        {
+          "name": "RFQ_GATE_Y90",
+          "docs": "",
+          "value": 4
+        },
+        {
+          "name": "RFQ_GATE_Z",
+          "docs": "",
+          "value": 5
+        },
+        {
+          "name": "RFQ_GATE_Z90",
+          "docs": "",
+          "value": 6
+        },
+        {
+          "name": "RFQ_GATE_S",
+          "docs": "",
+          "value": 7
+        },
+        {
+          "name": "RFQ_GATE_S_DAGGER",
+          "docs": "",
+          "value": 8
+        },
+        {
+          "name": "RFQ_GATE_T",
+          "docs": "",
+          "value": 9
+        },
+        {
+          "name": "RFQ_GATE_T_DAGGER",
+          "docs": "",
+          "value": 10
+        },
+        {
+          "name": "RFQ_GATE_H",
+          "docs": "On one qubit or more, as `RFQ_GATE_RESET`.",
+          "value": 11
+        },
+        {
+          "name": "RFQ_GATE_RESET",
+          "docs": "Waits for the qubits to relax.",
+          "value": 12
+        },
+        {
+          "name": "RFQ_GATE_CZ",
+          "docs": "On a control and a target qubit, in that order, as `RFQ_GATE_CNOT`.",
+          "value": 13
+        },
+        {
+          "name": "RFQ_GATE_CNOT",
+          "docs": "",
+          "value": 14
+        }
+      ]
+    },
+    {
+      "name": "RfqInterpolation",
+      "docs": "How a numerical pulse's samples become samples on the instrument's time grid. 0 is\n`RFQ_INTERPOLATION_LINEAR`.",
+      "variants": [
+        {
+          "name": "RFQ_INTERPOLATION_LINEAR",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_INTERPOLATION_NEAREST",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_INTERPOLATION_ZERO",
+          "docs": "",
+          "value": 3
+        },
+        {
+          "name": "RFQ_INTERPOLATION_SLINEAR",
+          "docs": "",
+          "value": 4
+        },
+        {
+          "name": "RFQ_INTERPOLATION_QUADRATIC",
+          "docs": "",
+          "value": 5
+        },
+        {
+          "name": "RFQ_INTERPOLATION_CUBIC",
+          "docs": "",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "name": "RfqLoopStrategy",
+      "docs": "How a loop is run. 0 is the default, which writes it out unless it is told otherwise.",
+      "variants": [
+        {
+          "name": "RFQ_LOOP_STRATEGY_REALTIME",
+          "docs": "The instrument runs the loop: its program has the body once.",
+          "value": 1
+        },
+        {
+          "name": "RFQ_LOOP_STRATEGY_UNROLLED",
+          "docs": "The body is written out in the timed schedule, pass after pass.",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "RfqModuleParameter",
+      "docs": "A setting of a module that is one number. The index says which output, input or oscillator.",
+      "variants": [
+        {
+          "name": "RFQ_OUTPUT_ATTENUATION",
+          "docs": "Decibels, a whole even number. RF modules only.",
+          "value": 1
+        },
+        {
+          "name": "RFQ_INPUT_ATTENUATION",
+          "docs": "Decibels, a whole even number. RF readout modules only.",
+          "value": 2
+        },
+        {
+          "name": "RFQ_INPUT_GAIN",
+          "docs": "Decibels, a whole number. Baseband readout modules only.",
+          "value": 3
+        },
+        {
+          "name": "RFQ_DAC_OFFSET",
+          "docs": "Volts, on a baseband module's output.",
+          "value": 4
+        },
+        {
+          "name": "RFQ_OUTPUT_AMPLIFIER_OFFSET",
+          "docs": "Millivolts, on one path of an RF module's output: index 0 and 1 are output 0.",
+          "value": 5
+        },
+        {
+          "name": "RFQ_INPUT_OFFSET",
+          "docs": "Volts, on a readout module's input.",
+          "value": 6
+        },
+        {
+          "name": "RFQ_LO_FREQUENCY",
+          "docs": "Hertz, a whole number. RF modules only. A control module has oscillator 0 for output 0\nand 1 for output 1; a readout module has only oscillator 1.",
+          "value": 7
+        },
+        {
+          "name": "RFQ_LO_ENABLED",
+          "docs": "1 if the local oscillator is on, else 0. RF modules only.",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "name": "RfqOutputType",
+      "docs": "The type an `output` is declared with, or the type of its elements.",
+      "variants": [
+        {
+          "name": "RFQ_OUTPUT_BOOL",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_OUTPUT_INT",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_OUTPUT_UINT",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_OUTPUT_FLOAT",
+          "docs": "",
+          "value": 3
+        },
+        {
+          "name": "RFQ_OUTPUT_ANGLE",
+          "docs": "In radians.",
+          "value": 4
+        },
+        {
+          "name": "RFQ_OUTPUT_BIT",
+          "docs": "",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "name": "RfqOverrideKind",
+      "docs": "What a device override is.",
+      "variants": [
+        {
+          "name": "RFQ_OVERRIDE_NUMBER",
+          "docs": "`number`.",
+          "value": 1
+        },
+        {
+          "name": "RFQ_OVERRIDE_TEXT",
+          "docs": "`text`.",
+          "value": 2
+        },
+        {
+          "name": "RFQ_OVERRIDE_FLAG",
+          "docs": "`flag`.",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "RfqReferencePoint",
+      "docs": "A point of an operation that another is placed against. 0 is the default.",
+      "variants": [
+        {
+          "name": "RFQ_REFERENCE_POINT_START",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_REFERENCE_POINT_CENTER",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_REFERENCE_POINT_END",
+          "docs": "",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "RfqSequencerStates",
+      "docs": "Where a sequencer is in a run.",
+      "variants": [
+        {
+          "name": "RFQ_SEQUENCER_STATE_IDLE",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_SEQUENCER_STATE_ARMED",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_SEQUENCER_STATE_RUNNING",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_SEQUENCER_STATE_Q1_STOPPED",
+          "docs": "The program has ended; the real-time part is still finishing.",
+          "value": 3
+        },
+        {
+          "name": "RFQ_SEQUENCER_STATE_STOPPED",
+          "docs": "",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "name": "RfqSequencerStatuses",
+      "docs": "How bad a sequencer's flags are.",
+      "variants": [
+        {
+          "name": "RFQ_SEQUENCER_STATUS_OKAY",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_SEQUENCER_STATUS_WARNING",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_SEQUENCER_STATUS_ERROR",
+          "docs": "",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "RfqSpan",
+      "docs": "The range of a DAC. Its 18 bits are spread over the span, so a narrower span has finer\nsteps.",
+      "variants": [
+        {
+          "name": "RFQ_SPAN_MAX_UNI",
+          "docs": "0 to 50 mA, on an S4g.",
+          "value": 0
+        },
+        {
+          "name": "RFQ_SPAN_MAX_BI",
+          "docs": "-50 to 50 mA, on an S4g.",
+          "value": 1
+        },
+        {
+          "name": "RFQ_SPAN_MIN_BI",
+          "docs": "-25 to 25 mA, on an S4g.",
+          "value": 2
+        },
+        {
+          "name": "RFQ_SPAN_4V_UNI",
+          "docs": "0 to 4 V, on a D5a.",
+          "value": 3
+        },
+        {
+          "name": "RFQ_SPAN_4V_BI",
+          "docs": "-4 to 4 V, on a D5a.",
+          "value": 4
+        },
+        {
+          "name": "RFQ_SPAN_8V_UNI",
+          "docs": "0 to 8 V, on a D5a.",
+          "value": 5
+        },
+        {
+          "name": "RFQ_SPAN_8V_BI",
+          "docs": "-8 to 8 V, on a D5a.",
+          "value": 6
+        },
+        {
+          "name": "RFQ_SPAN_2V_BI",
+          "docs": "-2 to 2 V, on a D5a.",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "RfqSpiModuleType",
+      "docs": "The type of a module of an SPI rack.",
+      "variants": [
+        {
+          "name": "RFQ_SPI_S4G",
+          "docs": "Four current sources.",
+          "value": 0
+        },
+        {
+          "name": "RFQ_SPI_D5A",
+          "docs": "Sixteen voltage sources.",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "name": "RfqStatus",
+      "docs": "What a call came to. Anything but `RFQ_OK` is a failure.",
+      "variants": [
+        {
+          "name": "RFQ_OK",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "RFQ_CONNECTION_ERROR",
+          "docs": "The instrument could not be reached, or the connection broke.",
+          "value": 1
+        },
+        {
+          "name": "RFQ_TIMEOUT",
+          "docs": "The instrument did not answer in time.",
+          "value": 2
+        },
+        {
+          "name": "RFQ_PROTOCOL_ERROR",
+          "docs": "The instrument answered with something its protocol does not allow.",
+          "value": 3
+        },
+        {
+          "name": "RFQ_INSTRUMENT_ERROR",
+          "docs": "The instrument reported an error of its own.",
+          "value": 4
+        },
+        {
+          "name": "RFQ_UNSUPPORTED",
+          "docs": "The instrument, or something asked of it, is not supported.",
+          "value": 5
+        },
+        {
+          "name": "RFQ_INVALID_INPUT",
+          "docs": "The caller passed a value that cannot be used.",
+          "value": 6
+        },
+        {
+          "name": "RFQ_INTERNAL_ERROR",
+          "docs": "A fault in rfqontrol itself.",
+          "value": 7
+        },
+        {
+          "name": "RFQ_STOPPED",
+          "docs": "The caller stopped what was being done before it was done.",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "name": "RfqTimeRef",
+      "docs": "What the time of a time tag is counted from. 0 is `RFQ_TIME_REF_START`.",
+      "variants": [
+        {
+          "name": "RFQ_TIME_REF_START",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_TIME_REF_END",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_TIME_REF_FIRST",
+          "docs": "",
+          "value": 3
+        },
+        {
+          "name": "RFQ_TIME_REF_TIMESTAMP",
+          "docs": "",
+          "value": 4
+        },
+        {
+          "name": "RFQ_TIME_REF_PORT",
+          "docs": "The first trigger on `time_ref_port`.",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "name": "RfqTimeSource",
+      "docs": "The trigger of a window whose time a time tag is. 0 is `RFQ_TIME_SOURCE_FIRST`.",
+      "variants": [
+        {
+          "name": "RFQ_TIME_SOURCE_FIRST",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_TIME_SOURCE_SECOND",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_TIME_SOURCE_LAST",
+          "docs": "",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "RfqTriggerCondition",
+      "docs": "The counts of triggers a thresholded count is 1 for. 0 is\n`RFQ_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO`.",
+      "variants": [
+        {
+          "name": "RFQ_TRIGGER_CONDITION_LESS_THAN",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_TRIGGER_CONDITION_GREATER_THAN_EQUAL_TO",
+          "docs": "",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "name": "RfqTriggerOperator",
+      "docs": "Which of the measurements a conditional operation is on came to 1 for it to be done. 0 is\n`RFQ_TRIGGER_OPERATOR_OR`.",
+      "variants": [
+        {
+          "name": "RFQ_TRIGGER_OPERATOR_OR",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "RFQ_TRIGGER_OPERATOR_NOR",
+          "docs": "",
+          "value": 2
+        },
+        {
+          "name": "RFQ_TRIGGER_OPERATOR_AND",
+          "docs": "",
+          "value": 3
+        },
+        {
+          "name": "RFQ_TRIGGER_OPERATOR_NAND",
+          "docs": "",
+          "value": 4
+        },
+        {
+          "name": "RFQ_TRIGGER_OPERATOR_XOR",
+          "docs": "",
+          "value": 5
+        },
+        {
+          "name": "RFQ_TRIGGER_OPERATOR_XNOR",
+          "docs": "",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "name": "RfqValuesKind",
+      "docs": "Which arrays of an `RfqAcquisitionResult` hold its values.",
+      "variants": [
+        {
+          "name": "RFQ_VALUES_IQ",
+          "docs": "Points in the IQ plane: `values` is I and `imaginary` is Q.",
+          "value": 0
+        },
+        {
+          "name": "RFQ_VALUES_THRESHOLDED",
+          "docs": "0 or 1 per value, or the fraction that were 1: `values`.",
+          "value": 1
+        },
+        {
+          "name": "RFQ_VALUES_COUNTS",
+          "docs": "Counts of triggers: `values`.",
+          "value": 2
+        },
+        {
+          "name": "RFQ_VALUES_DISTRIBUTION",
+          "docs": "How many repetitions had each count of triggers: `counts` and `occurrences`.",
+          "value": 3
+        },
+        {
+          "name": "RFQ_VALUES_TIMES",
+          "docs": "Times of time tags, in nanoseconds: `values`.",
+          "value": 4
+        },
+        {
+          "name": "RFQ_VALUES_TIME_TRACES",
+          "docs": "The times of the triggers of each window, in nanoseconds, one after the other in\n`values`: window `k` ends before `trace_ends[k]`.",
+          "value": 5
+        }
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "name": "RfqAcquisition",
+      "docs": "One named acquisition of a sequencer, in the layout qblox-instruments returns. Its pointers are\ninto an `RfqAcquisitions`, and valid until that is freed; an empty array is null, with a length\nof 0. A bin nothing was acquired into is NaN, with an `avg_cnt` of 0.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "Zero-terminated.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "scope_path0",
+          "docs": "",
+          "type": {
+            "struct": "RfqScopePath"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "scope_path1",
+          "docs": "",
+          "type": {
+            "struct": "RfqScopePath"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "integration_path0",
+          "docs": "The integrated input of each path, one value per bin.",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "integration_path0_length"
+            }
+          }
+        },
+        {
+          "name": "integration_path0_length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "integration_path1",
+          "docs": "",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "integration_path1_length"
+            }
+          }
+        },
+        {
+          "name": "integration_path1_length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "threshold",
+          "docs": "",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "threshold_length"
+            }
+          }
+        },
+        {
+          "name": "threshold_length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "avg_cnt",
+          "docs": "",
+          "type": "u32",
+          "pass": {
+            "array": {
+              "length": "avg_cnt_length"
+            }
+          }
+        },
+        {
+          "name": "avg_cnt_length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "RfqAcquisitionResult",
+      "docs": "What one acquisition label measured. Its pointers are into an `RfqResults`, and valid until\nthat is freed; those of arrays a kind of values does not use are null, with a length of 0. A\nvalue nothing was acquired for is NaN.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "label",
+          "docs": "The acquisition label, zero-terminated.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "protocol",
+          "docs": "",
+          "type": {
+            "enum": "RfqAcquisitionProtocol"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "bin_mode",
+          "docs": "",
+          "type": {
+            "enum": "RfqBinMode"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "repetitions",
+          "docs": "How many repetitions the values hold: 1 if they were averaged into one.",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "kind",
+          "docs": "",
+          "type": {
+            "enum": "RfqValuesKind"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "docs": "The values, or the I of points in the IQ plane.",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "imaginary",
+          "docs": "The Q of points in the IQ plane, as many as `values`.",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "counts",
+          "docs": "Of a distribution: each count of triggers, and how many repetitions had it.",
+          "type": "u32",
+          "pass": {
+            "array": {
+              "length": "distribution_length"
+            }
+          }
+        },
+        {
+          "name": "occurrences",
+          "docs": "",
+          "type": "u32",
+          "pass": {
+            "array": {
+              "length": "distribution_length"
+            }
+          }
+        },
+        {
+          "name": "distribution_length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "trace_ends",
+          "docs": "Of time traces: where each window's times end in `values`.",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "trace_count"
+            }
+          }
+        },
+        {
+          "name": "trace_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "RfqAcquisitionSpec",
+      "docs": "Room for what a program acquires, by name.",
+      "is_input": true,
+      "is_output": false,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "Zero-terminated.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "num_bins",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "docs": "The number the program refers to it by, or null for the cluster to pick one.",
+          "type": "u32",
+          "pass": "optional"
+        }
+      ]
+    },
+    {
+      "name": "RfqChannelMap",
+      "docs": "The outputs, or the inputs, a sequencer's paths are connected to: those of path 0 (I) and\nthose of path 1 (Q). A list of none may be null, with a length of 0.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "path0",
+          "docs": "",
+          "type": "u32",
+          "pass": {
+            "array": {
+              "length": "path0_length"
+            }
+          }
+        },
+        {
+          "name": "path0_length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "path1",
+          "docs": "",
+          "type": "u32",
+          "pass": {
+            "array": {
+              "length": "path1_length"
+            }
+          }
+        },
+        {
+          "name": "path1_length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "RfqComplex",
+      "docs": "A complex number.",
+      "is_input": true,
+      "is_output": false,
+      "fields": [
+        {
+          "name": "re",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "im",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqDeviceOverride",
+      "docs": "A value that replaces the device configuration's for one gate, by qblox-scheduler's name,\nsuch as `amp180`. `kind`, an `RfqOverrideKind`, says which of the values it is.",
+      "is_input": true,
+      "is_output": false,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "Zero-terminated.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "kind",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "number",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "text",
+          "docs": "Zero-terminated, or null if `kind` is not `RFQ_OVERRIDE_TEXT`.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "flag",
+          "docs": "",
+          "type": "bool",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqIdentity",
+      "docs": "A cluster's answer to `*IDN?`. Its strings are the cluster handle's, valid until it is closed.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "manufacturer",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "model",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "serial",
+          "docs": "Null if the cluster did not report it.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "firmware_version",
+          "docs": "Null if the cluster did not report it.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "scpi_major",
+          "docs": "The version of the SCPI command set the firmware speaks.",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "scpi_minor",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqModule",
+      "docs": "A module in one of a cluster's slots.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "slot",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "model",
+          "docs": "As the cluster names it, e.g. `cluster_qcm`; the cluster handle's, valid until it is closed.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "is_rf",
+          "docs": "",
+          "type": "bool",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqOutput",
+      "docs": "What one `output` is in each repetition. Its pointers are into an `RfqOutputs`, and valid\nuntil that is freed.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "The name of the variable, zero-terminated.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "output_type",
+          "docs": "",
+          "type": {
+            "enum": "RfqOutputType"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "width",
+          "docs": "The width in bits an int or a uint is declared with; 0 if none.",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "shape",
+          "docs": "None for one value; the size of a register of bits, or the dimensions of an array.",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "dimension_count"
+            }
+          }
+        },
+        {
+          "name": "dimension_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "length",
+          "docs": "How many values there are: the repetitions times the elements of the shape.",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "bools",
+          "docs": "The values repetition by repetition, elements in the order of their indexes, the last\nchanging first. One of these is set, by the type: `bools` for bool and bit, `integers`\nfor int and uint, `floats` for float and angle. The others are null.",
+          "type": "bool",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "integers",
+          "docs": "",
+          "type": "i64",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "floats",
+          "docs": "",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "RfqPlacement",
+      "docs": "Where an operation goes: `rel_time` seconds from the point `ref_pt` of the operation\nlabelled `ref_op` to its own point `ref_pt_new`. All zero and null, it starts when the one\nbefore it ends, or at the start of the schedule for the first.",
+      "is_input": true,
+      "is_output": false,
+      "fields": [
+        {
+          "name": "label",
+          "docs": "The name others refer to it by, or null.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "rel_time",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "ref_op",
+          "docs": "The label of the operation it is placed against, or null for the one before it.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "ref_pt",
+          "docs": "An `RfqReferencePoint`, or 0 for the end.",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "ref_pt_new",
+          "docs": "An `RfqReferencePoint`, or 0 for the start.",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqScopePath",
+      "docs": "The raw input of one path: samples between -1 and 1, averaged over `avg_cnt` traces.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "data",
+          "docs": "",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "is_out_of_range",
+          "docs": "",
+          "type": "bool",
+          "pass": "value"
+        },
+        {
+          "name": "avg_cnt",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqSequencerStatus",
+      "docs": "A sequencer's status. Its pointers are into an `RfqSequencerReport`, and valid until that is\nfreed; a list of no flags is null, with a count of 0.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "status",
+          "docs": "",
+          "type": {
+            "enum": "RfqSequencerStatuses"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "state",
+          "docs": "",
+          "type": {
+            "enum": "RfqSequencerStates"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "exit_code",
+          "docs": "Zero on firmware that reports none.",
+          "type": "i32",
+          "pass": "value"
+        },
+        {
+          "name": "info_flags",
+          "docs": "",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "info_flag_count"
+            }
+          }
+        },
+        {
+          "name": "info_flag_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "warn_flags",
+          "docs": "",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "warn_flag_count"
+            }
+          }
+        },
+        {
+          "name": "warn_flag_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "err_flags",
+          "docs": "",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "err_flag_count"
+            }
+          }
+        },
+        {
+          "name": "err_flag_count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "log",
+          "docs": "Zero-terminated, and empty if there is nothing in it.",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqSpiModule",
+      "docs": "A module that was added to an SPI rack, at its address.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "address",
+          "docs": "",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "module_type",
+          "docs": "",
+          "type": {
+            "enum": "RfqSpiModuleType"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqSpiModules",
+      "docs": "The modules that were added to an SPI rack: the first `count` of `modules`, in the order of\ntheir addresses.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "count",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "modules",
+          "docs": "",
+          "type": {
+            "struct": "RfqSpiModule"
+          },
+          "pass": {
+            "fixed_array": {
+              "size": 15,
+              "length": "count"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "RfqTimingConstraint",
+      "docs": "One more place an operation may go: as `RfqPlacement`, from the operation labelled\n`ref_schedulable`, or from the start of the schedule if it is null. The operation starts at\nthe latest of its places.",
+      "is_input": true,
+      "is_output": false,
+      "fields": [
+        {
+          "name": "rel_time",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "ref_schedulable",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "ref_pt",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "ref_pt_new",
+          "docs": "",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "RfqWaveform",
+      "docs": "A waveform or a weight of a sequence, by name.",
+      "is_input": true,
+      "is_output": false,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "Zero-terminated.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "data",
+          "docs": "The samples, each between -1 and 1; null if `length` is 0.",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "length",
+          "docs": "",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "index",
+          "docs": "The number the program refers to it by, or null for the cluster to pick one.",
+          "type": "u32",
+          "pass": "optional"
+        }
+      ]
+    }
+  ],
+  "handles": [
+    {
+      "name": "RfqAcquisitions",
+      "docs": "What a sequencer acquired, by name, from `rfq_qblox_get_acquisitions`.",
+      "free": "rfq_acquisitions_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqChannels",
+      "docs": "A channel map a cluster answered with, from `rfq_qblox_get_channel_map`.",
+      "free": "rfq_channels_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqClusterInstructions",
+      "docs": "What one cluster runs.",
+      "free": "rfq_cluster_instructions_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqCompiledInstructions",
+      "docs": "The instructions of each cluster, by name, and the settings of the instruments outside them.",
+      "free": "rfq_compiled_instructions_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqConversionOptions",
+      "docs": "What an OpenQASM 3 program is given when it is converted: the values of its inputs, the files\nit includes, how long `1dt` is and the device whose gates are timed.",
+      "free": "rfq_conversion_options_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqDeviceConfig",
+      "docs": "A qblox-scheduler device configuration, checked.",
+      "free": "rfq_device_config_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqHardwareConfig",
+      "docs": "A qblox-scheduler hardware configuration, checked.",
+      "free": "rfq_hardware_config_free",
+      "is_shared": true
+    },
+    {
+      "name": "RfqNumbers",
+      "docs": "The numbers `rfq_qblox_join_bits` made.",
+      "free": "rfq_numbers_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqOperation",
+      "docs": "An operation of a schedule, checked.",
+      "free": "rfq_operation_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqOutputs",
+      "docs": "The outputs of a program, by name, from `rfq_compute_outputs`.",
+      "free": "rfq_outputs_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqQbloxCluster",
+      "docs": "An open connection to a Qblox cluster. Use it from one thread at a time.",
+      "free": "rfq_qblox_close",
+      "is_shared": false
+    },
+    {
+      "name": "RfqRampControl",
+      "docs": "What stops the ramps of an SPI rack, and tells whether one is under way. It may be used\nfrom any thread, also while another uses the rack, and after the rack is closed.",
+      "free": "rfq_ramp_control_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqResults",
+      "docs": "What a run measured, by acquisition label, from `rfq_qblox_get_results`.",
+      "free": "rfq_results_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqSchedule",
+      "docs": "A schedule of gates and pulse-level operations, checked.",
+      "free": "rfq_schedule_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqScheduleBuilder",
+      "docs": "A schedule being built: operations are added to it one by one.",
+      "free": "rfq_schedule_builder_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqSequence",
+      "docs": "What one sequencer runs, checked.",
+      "free": "rfq_sequence_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqSequencerReport",
+      "docs": "What a sequencer answered, from `rfq_qblox_get_sequencer_status`.",
+      "free": "rfq_sequencer_report_free",
+      "is_shared": false
+    },
+    {
+      "name": "RfqSpiRack",
+      "docs": "An open connection to an SPI rack. It is used by one thread at a time.",
+      "free": "rfq_spi_rack_close",
+      "is_shared": false
+    },
+    {
+      "name": "RfqTimedSchedule",
+      "docs": "A schedule whose operations each have a time, checked.",
+      "free": "rfq_timed_schedule_free",
+      "is_shared": false
+    }
+  ],
+  "functions": [
+    {
+      "name": "rfq_acquisitions_free",
+      "docs": "Frees acquisitions. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "acquisitions",
+          "type": {
+            "handle": "RfqAcquisitions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_acquisitions_get",
+      "docs": "Writes to `*acquisition` the acquisition at `index`, from 0, in the order of the names as\nstrings. Its pointers are valid until the acquisitions are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "acquisitions",
+          "type": {
+            "handle": "RfqAcquisitions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "acquisition",
+          "type": {
+            "struct": "RfqAcquisition"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_acquisitions_get_count",
+      "docs": "Writes to `*count` how many acquisitions there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "acquisitions",
+          "type": {
+            "handle": "RfqAcquisitions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_channels_free",
+      "docs": "Frees a channel map. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "channels",
+          "type": {
+            "handle": "RfqChannels"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_channels_get",
+      "docs": "Writes to `*map` the channel map a handle holds. Its pointers are valid until the handle is\nfreed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "channels",
+          "type": {
+            "handle": "RfqChannels"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "map",
+          "type": {
+            "struct": "RfqChannelMap"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_cluster_instructions_free",
+      "docs": "Frees a cluster's instructions. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "RfqClusterInstructions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_cluster_instructions_read",
+      "docs": "Reads one cluster's instructions from JSON, as `rfq_cluster_instructions_to_json` writes them.\nAn attribute they do not have, or one of the wrong type, is `RFQ_INVALID_INPUT`. Free them with\n`rfq_cluster_instructions_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "RfqClusterInstructions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_cluster_instructions_to_json",
+      "docs": "Writes one cluster's instructions to `*json`. Free it with `rfq_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "RfqClusterInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compile",
+      "docs": "Compiles an OpenQASM 3 program to instructions, to be run `repetitions` times.\n\n`options` is null, or as for `rfq_convert_to_schedule`. On success `*compiled` is a handle to\nfree with `rfq_compiled_instructions_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qasm",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "device",
+          "type": {
+            "handle": "RfqDeviceConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "hardware",
+          "type": {
+            "handle": "RfqHardwareConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "repetitions",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "compiled",
+          "type": {
+            "handle": "RfqCompiledInstructions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compile_to_device",
+      "docs": "Compiles a schedule of gates and pulse-level operations to a timed schedule, which\n`rfq_qblox_compile` takes.\n\nOn success `*timed` is a handle to free with `rfq_timed_schedule_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "device",
+          "type": {
+            "handle": "RfqDeviceConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "timed",
+          "type": {
+            "handle": "RfqTimedSchedule"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compiled_instructions_free",
+      "docs": "Frees compiled instructions. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "compiled",
+          "type": {
+            "handle": "RfqCompiledInstructions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compiled_instructions_get_cluster",
+      "docs": "Writes to `*instructions` a handle of the instructions of the cluster `name`, which\n`rfq_qblox_prepare` takes. Free it with `rfq_cluster_instructions_free`. Fails with\n`RFQ_INVALID_INPUT`, and writes null, if no such cluster was compiled for.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "compiled",
+          "type": {
+            "handle": "RfqCompiledInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "RfqClusterInstructions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compiled_instructions_get_generic",
+      "docs": "Writes the setting at `index`, from 0, of the local oscillators outside the clusters: to\n`*name` what is set, `lo0.frequency`, in hertz, or `lo0.power`, and to `*value` what to set it\nto. The string is valid until the instructions are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "compiled",
+          "type": {
+            "handle": "RfqCompiledInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "out"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compiled_instructions_get_generic_count",
+      "docs": "Writes to `*count` how many settings there are of the local oscillators outside the clusters.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "compiled",
+          "type": {
+            "handle": "RfqCompiledInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compiled_instructions_get_name",
+      "docs": "Writes to `*name` the name of the cluster at `index`, from 0, which\n`rfq_compiled_instructions_get_cluster` takes. The string is valid until the instructions are\nfreed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "compiled",
+          "type": {
+            "handle": "RfqCompiledInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compiled_instructions_get_name_count",
+      "docs": "Writes to `*count` how many clusters were compiled for.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "compiled",
+          "type": {
+            "handle": "RfqCompiledInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compiled_instructions_to_json",
+      "docs": "Writes compiled instructions to `*json`: an object from cluster name to that cluster's\ninstructions, and beside them, under `generic`, what to set the local oscillators outside the\nclusters to, if any. Free it with `rfq_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "compiled",
+          "type": {
+            "handle": "RfqCompiledInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_compute_outputs",
+      "docs": "Works out the `output` variables of an OpenQASM 3 program from what a run of it measured.\n\n`results` are `count` acquisition labels and what they measured, as `rfq_results_get` writes\nthem, of all the clusters that ran the program; `repetitions` is what it was compiled for,\nand `options` is null or those it was compiled with. On success `*outputs` is a handle to\nfree with `rfq_outputs_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qasm",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "results",
+          "type": {
+            "struct": "RfqAcquisitionResult"
+          },
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "repetitions",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "outputs",
+          "type": {
+            "handle": "RfqOutputs"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_add_bools",
+      "docs": "Gives an `input` of the program that is a `bool`, or an array of them.\n\nWith no dimensions, `dimension_count` 0, the input is the one value of `values`. Else it is an\narray of those dimensions, each at least 1, whose values are given one after the other, the\nlast dimension varying fastest, and `count` of them is the product of the dimensions. A name\nthat was given before is `RFQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": "bool",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "dimensions",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "dimension_count"
+            }
+          }
+        },
+        {
+          "name": "dimension_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_add_floats",
+      "docs": "Gives an `input` of the program that is a number, a duration in seconds among them, or an\narray of them, as `rfq_conversion_options_add_bools` does a `bool`. A value that is not finite\nis `RFQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "dimensions",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "dimension_count"
+            }
+          }
+        },
+        {
+          "name": "dimension_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_add_include",
+      "docs": "Gives the text of a file the program includes, by the name it is included as. A name that was\ngiven before is `RFQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_add_integers",
+      "docs": "Gives an `input` of the program that is a whole number, or an array of them, as\n`rfq_conversion_options_add_bools` does a `bool`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": "i64",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "dimensions",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "dimension_count"
+            }
+          }
+        },
+        {
+          "name": "dimension_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_free",
+      "docs": "Frees conversion options. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_new",
+      "docs": "Makes conversion options with nothing in them, to be given what a program takes with the\nfunctions below. On success `*options` is a handle to free with `rfq_conversion_options_free`;\non failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_set_device",
+      "docs": "Gives the device the program is for, which says how long its gates take: a `durationof` or a\n`stretch` of them needs it, to be converted or to have its outputs worked out. `rfq_compile`\nuses the device it compiles for, whatever is given here. The options keep a copy.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "device",
+          "type": {
+            "handle": "RfqDeviceConfig"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_set_loop_strategy",
+      "docs": "Says how a `for` over a range is converted whose passes differ only in what a loop of the\ninstrument can step: `strategy` is an `RfqLoopStrategy`. It is such a loop unless the\nstrategy is `RFQ_LOOP_STRATEGY_UNROLLED`, which writes every loop out, pass after pass.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "strategy",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_set_max_operations",
+      "docs": "Sets the most operations the schedule may have; a program that needs more is\n`RFQ_STATUS_UNSUPPORTED`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "max_operations",
+          "type": "u64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_conversion_options_set_time_step",
+      "docs": "Says how long `1dt` is, in seconds. What is not above 0 is refused by what converts with the\noptions.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "time_step",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_convert_to_schedule",
+      "docs": "Converts an OpenQASM 3 program to a schedule of gates that is run once, which\n`rfq_compile_to_device` takes.\n\n`options` is null, or the values of the program's inputs and the files it includes. On success\n`*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qasm",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_device_config_free",
+      "docs": "Frees a device configuration. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqDeviceConfig"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_device_config_read",
+      "docs": "Reads a device configuration from JSON or YAML text, as `rfq_hardware_config_read` reads a\nhardware configuration. Free it with `rfq_device_config_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqDeviceConfig"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_device_config_to_json",
+      "docs": "Writes a device configuration to `*json`. Free it with `rfq_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqDeviceConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_free_string",
+      "docs": "Frees a string this library returned. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "owned_text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_get_version",
+      "docs": "Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be\nanother than the one a program was compiled with. Free it with `rfq_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "version",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_hardware_config_free",
+      "docs": "Frees a hardware configuration. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqHardwareConfig"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_hardware_config_read",
+      "docs": "Reads a hardware configuration from JSON or YAML text.\n\nOn success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is\nnull. A configuration with an attribute it should not have, one of the wrong type or one out of\nits range is `RFQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqHardwareConfig"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_hardware_config_to_json",
+      "docs": "Writes a hardware configuration to `*json`. Free it with `rfq_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "RfqHardwareConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_last_error_column",
+      "docs": "The column of the program text that the last failure on the calling thread is at, from 1\nand in characters, or 0 as `rfq_last_error_line` is.",
+      "is_long": false,
+      "returns": {
+        "value": "u32"
+      },
+      "parameters": []
+    },
+    {
+      "name": "rfq_last_error_detail",
+      "docs": "What the last failure on the calling thread refuses a program for, in parts, as a JSON\nobject with its `kind` and fields, or null if it has none.\n\nThe library owns the string, as that of `rfq_last_error_message`.",
+      "is_long": false,
+      "returns": {
+        "value": "text"
+      },
+      "parameters": []
+    },
+    {
+      "name": "rfq_last_error_line",
+      "docs": "The line of the program text that the last failure on the calling thread is in, from 1.\n\n0 if the failure is not at a place in a program: only parsing and converting one give a\nplace.",
+      "is_long": false,
+      "returns": {
+        "value": "u32"
+      },
+      "parameters": []
+    },
+    {
+      "name": "rfq_last_error_message",
+      "docs": "The message of the last failure on the calling thread, or an empty string.\n\nThe library owns the string: do not free it. It is valid until the calling thread next\ncalls a function of this library. Never null.",
+      "is_long": false,
+      "returns": {
+        "value": "text"
+      },
+      "parameters": []
+    },
+    {
+      "name": "rfq_numbers_free",
+      "docs": "Frees numbers. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "numbers",
+          "type": {
+            "handle": "RfqNumbers"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_numbers_get",
+      "docs": "Writes to `*values` the numbers, and to `*length` how many there are. The array is valid until\nthe numbers are freed, and null if there are none.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "numbers",
+          "type": {
+            "handle": "RfqNumbers"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": "u64",
+          "pass": {
+            "out_array": {
+              "length": "length"
+            }
+          }
+        },
+        {
+          "name": "length",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_conditional",
+      "docs": "Makes an operation that does `body` only if the measurements with the `labels`, one at least,\ncame to 1 as `operator`, an `RfqTriggerOperator`, says: with one label, if its last\nmeasurement came to 1. The body is copied.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "body",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "labels",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "label_count"
+            }
+          }
+        },
+        {
+          "name": "label_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "operator",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_conditional_reset",
+      "docs": "Makes a measurement of a qubit that, if it is found in 1, turns it to 0 with an `X`.\n`acq_label` and `average_segment_repetitions` are as for `rfq_operation_measure`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qubit",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "average_segment_repetitions",
+          "type": "bool",
+          "pass": "optional"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_drag_pulse",
+      "docs": "Makes a Gaussian with its derivative on the other quadrature. `sigma` is an eighth of the\nduration if it is null. The clock is not optional.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "amplitude",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "beta",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "sigma",
+          "type": "f64",
+          "pass": "optional"
+        },
+        {
+          "name": "phase",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_free",
+      "docs": "Frees an operation. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_gate",
+      "docs": "Makes a gate that is no more than its qubits: `qubits` are one for\na gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and\none or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device\nconfiguration for this gate.\n\nOn success `*operation` is a handle to free with `rfq_operation_free`; on failure it is null.\nEach function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value\nthe operation cannot have.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "gate",
+          "type": {
+            "enum": "RfqGate"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "overrides",
+          "type": {
+            "struct": "RfqDeviceOverride"
+          },
+          "pass": {
+            "array": {
+              "length": "override_count"
+            }
+          }
+        },
+        {
+          "name": "override_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_gauss_pulse",
+      "docs": "Makes a Gaussian. `sigma` is an eighth of the duration if it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "amplitude",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "sigma",
+          "type": "f64",
+          "pass": "optional"
+        },
+        {
+          "name": "phase",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_idle_pulse",
+      "docs": "Makes nothing, for `duration` seconds.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_iq_integration",
+      "docs": "Makes an integration of the input against weights: real ones for each path, spread evenly\nover `duration`, or a square window if they are null. A null `duration` is a nanosecond per\nweight. Its repetitions are averaged unless `average_segment_repetitions` points to false.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "optional"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "weights_a",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "weights_count"
+            }
+          }
+        },
+        {
+          "name": "weights_b",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "weights_count"
+            }
+          }
+        },
+        {
+          "name": "weights_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "average_segment_repetitions",
+          "type": "bool",
+          "pass": "optional"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_loop",
+      "docs": "Makes an operation that does `body` `repetitions` times, one after the other, as `strategy`,\nan `RfqLoopStrategy`, says. The body is copied.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "body",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "repetitions",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "strategy",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_marker_pulse",
+      "docs": "Makes a digital output high for a while.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "fine_start_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "fine_end_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_measure",
+      "docs": "Makes a measurement of qubits. The result is returned under `acq_label`, the device's if it is\nnull, by the protocol `acq_protocol`, such as `ThresholdedAcquisition`, `SSBIntegrationComplex`\nif it is null. Its repetitions are averaged unless `average_segment_repetitions` points to\nfalse. `feedback_trigger_label` is the name its result is sent under to a conditional\noperation, or null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qubits",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "acq_protocol",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "average_segment_repetitions",
+          "type": "bool",
+          "pass": "optional"
+        },
+        {
+          "name": "feedback_trigger_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "overrides",
+          "type": {
+            "struct": "RfqDeviceOverride"
+          },
+          "pass": {
+            "array": {
+              "length": "override_count"
+            }
+          }
+        },
+        {
+          "name": "override_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_numerical_pulse",
+      "docs": "Makes a pulse of `count` samples, each at its time in `t_samples` from the start of the\npulse, interpolated onto the instrument's time grid as `interpolation`, an\n`RfqInterpolation`, says. `amplitude` scales them; null is 1.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "samples",
+          "type": {
+            "struct": "RfqComplex"
+          },
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "t_samples",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "amplitude",
+          "type": {
+            "struct": "RfqComplex"
+          },
+          "pass": "optional"
+        },
+        {
+          "name": "interpolation",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "phase",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_ramp_pulse",
+      "docs": "Makes a line from zero to the amplitude.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "amplitude",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "phase",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_read_clock_phase",
+      "docs": "Makes a reading of the phase a clock has by then, under a name.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "reading",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_reset_clock_phase",
+      "docs": "Makes a reset of the phase of a clock to 0.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_rxy",
+      "docs": "Makes a rotation by `theta` about the axis in the equator at the angle `phi` from x.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "theta",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "phi",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "qubit",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "overrides",
+          "type": {
+            "struct": "RfqDeviceOverride"
+          },
+          "pass": {
+            "array": {
+              "length": "override_count"
+            }
+          }
+        },
+        {
+          "name": "override_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_rz",
+      "docs": "Makes a rotation by `theta` about z.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "theta",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "qubit",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "overrides",
+          "type": {
+            "struct": "RfqDeviceOverride"
+          },
+          "pass": {
+            "array": {
+              "length": "override_count"
+            }
+          }
+        },
+        {
+          "name": "override_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_schedule",
+      "docs": "Makes a schedule an operation of another, done as one. It is copied.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_set_clock_frequency",
+      "docs": "Makes a setting of the frequency of a clock; a null `frequency` returns it to its own.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "frequency",
+          "type": "f64",
+          "pass": "optional"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_set_clock_phase",
+      "docs": "Makes a setting of the phase of a clock, whatever it was shifted by before.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "phase",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_set_clock_phase_by_readings",
+      "docs": "Makes a setting of the phase of a clock to `phase` degrees and each of the `count`\nreadings times its factor.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "phase",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "names",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "factors",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_shift_clock_phase",
+      "docs": "Makes a shift of the phase of a clock.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "phase_shift",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_shift_clock_phase_by_readings",
+      "docs": "Makes a shift of the phase of a clock by `phase_shift` degrees and by each of the `count`\nreadings times its factor.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "phase_shift",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "names",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "factors",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_soft_square_pulse",
+      "docs": "Makes a square with Hann-shaped edges.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "amplitude",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "phase",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_square_pulse",
+      "docs": "Makes a pulse of a constant amplitude. A null `clock` is `cl0.baseband`, as for each pulse\nthat has a default clock.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "amplitude",
+          "type": {
+            "struct": "RfqComplex"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "phase",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_stepped",
+      "docs": "Makes a pulse of which a parameter steps each pass of the loop it is in: what `operation`\nis given in the first pass, and `step` more in each pass after it. The parameter is the\namplitude of a pulse, the frequency of a `SetClockFrequency` in Hz, the shift of a\n`ShiftClockPhase` in degrees, or the duration of an `IdlePulse` in seconds. `operation` is\ncopied.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "step",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "stepped",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_stretch_delay",
+      "docs": "Makes a wait of `duration` seconds and of each of the `count` stretches times its factor,\nwhich compiling for a device solves.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "names",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "factors",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_synchronize",
+      "docs": "Makes a point where lines meet, which the lines with a stretch end at.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_thresholded_iq_integration",
+      "docs": "Makes an integration of the input whose result, rotated by `acq_rotation` degrees, is\ncompared with `acq_threshold`. `feedback_trigger_label` is the name the result is sent under\nto a conditional operation, or null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "acq_rotation",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "acq_threshold",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "average_segment_repetitions",
+          "type": "bool",
+          "pass": "optional"
+        },
+        {
+          "name": "feedback_trigger_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_thresholded_trigger_count",
+      "docs": "Makes a count of the triggers on an input compared with `threshold`: 1 for the counts\n`feedback_trigger_condition`, an `RfqTriggerCondition`, names.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "threshold",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "feedback_trigger_condition",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "average_segment_repetitions",
+          "type": "bool",
+          "pass": "optional"
+        },
+        {
+          "name": "feedback_trigger_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_timestamp",
+      "docs": "Makes the mark of the instant that time tags with `RFQ_TIME_REF_TIMESTAMP` are counted from.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_timetag",
+      "docs": "Makes a record of the time of one trigger on an input: the one `time_source`, an\n`RfqTimeSource`, names, counted from what `time_ref`, an `RfqTimeRef`, names. A null clock is\n`digital`, as for each operation on a digital port. `time_ref_port` is the port whose first\ntrigger the time is counted from with `RFQ_TIME_REF_PORT`, and null otherwise.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "average_segment_repetitions",
+          "type": "bool",
+          "pass": "optional"
+        },
+        {
+          "name": "time_source",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "time_ref",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "time_ref_port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "fine_start_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "fine_end_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_timetag_trace",
+      "docs": "Makes a record of the times of all the triggers on an input, as `rfq_operation_timetag`\ncounts them.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "time_ref",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "time_ref_port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "fine_start_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "fine_end_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_trace",
+      "docs": "Makes a recording of the raw input.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_trigger_count",
+      "docs": "Makes a count of the triggers on an input. The window opens `fine_start_delay` seconds after\nthe operation starts and closes `fine_end_delay` seconds after it ends, finer than a\nnanosecond.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "average_segment_repetitions",
+          "type": "bool",
+          "pass": "optional"
+        },
+        {
+          "name": "fine_start_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "fine_end_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_trigger_count_distribution",
+      "docs": "Makes a count of the triggers on an input that keeps how many repetitions had each count.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "acq_label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "fine_start_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "fine_end_delay",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_operation_voltage_offset",
+      "docs": "Makes a constant output level, which holds until it is set again.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "offset_path_i",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "offset_path_q",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_outputs_free",
+      "docs": "Frees outputs. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "outputs",
+          "type": {
+            "handle": "RfqOutputs"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_outputs_get",
+      "docs": "Writes to `*output` the output at `index`, from 0; they are in the order of their names as\nstrings. Its pointers are valid until the outputs are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "outputs",
+          "type": {
+            "handle": "RfqOutputs"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "output",
+          "type": {
+            "struct": "RfqOutput"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_outputs_get_count",
+      "docs": "Writes to `*count` how many outputs there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "outputs",
+          "type": {
+            "handle": "RfqOutputs"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qasm_inspect",
+      "docs": "Reads what a program, and the files it includes, declare, without converting it.\n\n`options` is null, or gives the files the program includes. `*json` becomes an object of\n`qubit_registers` and `bit_registers` (each `name`, `size`, `is_global`),\n`highest_hardware_qubit` (a number or null), `calibrations` (`name`, `qubits`,\n`argument_count`, `has_result`), `externs` (`name`, `argument_count`) and `frames` (names).\nFree it with\n`rfq_free_string`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qasm",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "RfqConversionOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qasm_parse",
+      "docs": "Parses an OpenQASM 3 program.\n\n`*json` becomes the syntax tree, in the shape of the Python package `openqasm3`: each node\nan object with its type under `node`. Free it with `rfq_free_string`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qasm",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_arm",
+      "docs": "Arms the sequencers of prepared instructions, to be started by\n`rfq_qblox_start_all_sequencers`. Anything still running on the cluster is stopped first,\nand what the sequencers acquired before is cleared. Clusters joined by SYNQ play together\nwhen each is armed before any is started.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "RfqClusterInstructions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_arm_sequencer",
+      "docs": "Readies a sequencer to start. What it acquired before is kept until `delete_acquisition_data`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_check_error_queue",
+      "docs": "Empties the cluster's error queue. Fails with `RFQ_INSTRUMENT_ERROR` if it held anything.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_close",
+      "docs": "Closes a connection and frees its handle. Passing null does nothing.",
+      "is_long": true,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_compile",
+      "docs": "Compiles a timed schedule for the Qblox clusters of a hardware configuration.\n\nOn success `*compiled` is a handle to free with `rfq_compiled_instructions_free`; on failure it\nis null. `rfq_compiled_instructions_get_cluster` gives the instructions of each cluster.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqTimedSchedule"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "hardware",
+          "type": {
+            "handle": "RfqHardwareConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "compiled",
+          "type": {
+            "handle": "RfqCompiledInstructions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_connect",
+      "docs": "Connects to the cluster at `address`: a host, or a `host:port` (the port defaults to 5025).\n\n`timeout_ms` bounds the connection attempt and every later exchange with the cluster.\nOn success `*cluster` is a handle to close with `rfq_qblox_close`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "address",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "timeout_ms",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_delete_acquisition_data",
+      "docs": "Clears what a sequencer acquired, keeping its acquisitions.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_acquisition_channel_map",
+      "docs": "Writes to `*channels` the inputs a sequencer's acquisition paths are connected to, as\n`rfq_qblox_get_channel_map` does for outputs. Readout modules only.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "channels",
+          "type": {
+            "handle": "RfqChannels"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_acquisitions",
+      "docs": "Writes to `*acquisitions` a handle of everything a sequencer acquired, by acquisition name,\nwhich `rfq_acquisitions_get_count` and `rfq_acquisitions_get` read as arrays. Free it with\n`rfq_acquisitions_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "acquisitions",
+          "type": {
+            "handle": "RfqAcquisitions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_channel_map",
+      "docs": "Writes to `*channels` a handle of the outputs a sequencer's paths are connected to, which\n`rfq_channels_get` reads. Free it with `rfq_channels_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "channels",
+          "type": {
+            "handle": "RfqChannels"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_identity",
+      "docs": "Writes to `*identity` what the cluster said it is when it was connected to. Its strings are\nvalid until the cluster is closed.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "identity",
+          "type": {
+            "struct": "RfqIdentity"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_io_channel_config",
+      "docs": "Writes to `*json` the configuration of a channel of a QTM. Free it with `rfq_free_string`.\nFails with `RFQ_INVALID_INPUT` on a module that is not a QTM.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "channel",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_io_channel_scope_data",
+      "docs": "Writes to `*json` what the scope of a channel of a QTM recorded since it was last read: a\nJSON list of its level each nanosecond, or of `[kind, time]` for each event, as the\nchannel's `scope_mode` says. Free it with `rfq_free_string`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "channel",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_module",
+      "docs": "Writes to `*module` the module at `index`, from 0, in the order of the slots. Its strings are\nvalid until the cluster is closed.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": {
+            "struct": "RfqModule"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_module_count",
+      "docs": "Writes to `*count` how many modules were in the cluster when it was connected to.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_module_parameter",
+      "docs": "Writes a setting of a module to `*value`. The parameters are those of\n`rfq_qblox_set_module_parameter`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "parameter",
+          "type": {
+            "enum": "RfqModuleParameter"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_results",
+      "docs": "Writes to `*results` a handle of what a run of the instructions measured, by acquisition\nlabel, which `rfq_results_get_count` and `rfq_results_get` read as arrays. Call it after\n`rfq_qblox_wait_done`. Free it with `rfq_results_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "RfqClusterInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "results",
+          "type": {
+            "handle": "RfqResults"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_scope_config",
+      "docs": "Writes to `*json` the configuration of a readout module's scope, which records raw input.\nFree it with `rfq_free_string`. Fails with `RFQ_INVALID_INPUT` on a module that does not\nacquire.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_sequencer_config",
+      "docs": "Writes the whole configuration of a sequencer to `*json`, as the cluster keeps it. Free it\nwith `rfq_free_string`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_get_sequencer_status",
+      "docs": "Writes to `*report` a handle of a sequencer's status, state and flags, which\n`rfq_sequencer_report_get` reads. Free it with `rfq_sequencer_report_free`; on failure it is\nnull.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "report",
+          "type": {
+            "handle": "RfqSequencerReport"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_join_bits",
+      "docs": "Joins the bits of a register into one number for each repetition: bit `k` of the number is\nwhat `register[k]` was measured as.\n\n`results` are `count` acquisition labels and what they measured, as `rfq_results_get` writes\nthem; arrays a kind of values does not use may be null. `register` is the name of a register of\nbits, or of one bit. On success `*numbers` is a handle, which `rfq_numbers_get` reads, to free\nwith `rfq_numbers_free`; on failure it is null. A result whose enums are none of theirs, whose\nkind of values its protocol and bin mode do not have, or whose label is given twice is\n`RFQ_INVALID_INPUT`, as is what is not a bit of the register.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "results",
+          "type": {
+            "struct": "RfqAcquisitionResult"
+          },
+          "pass": {
+            "array": {
+              "length": "count"
+            }
+          }
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "register",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "numbers",
+          "type": {
+            "handle": "RfqNumbers"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_prepare",
+      "docs": "Sets the cluster up to run one cluster's instructions: its settings, and each sequencer's\nprogram, waveforms, weights and acquisitions.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "RfqClusterInstructions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_set_acquisition_channel_map",
+      "docs": "Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "map",
+          "type": {
+            "struct": "RfqChannelMap"
+          },
+          "pass": "required"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_set_channel_map",
+      "docs": "Connects a sequencer's paths to the module's outputs; a map of two empty lists disconnects it.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "map",
+          "type": {
+            "struct": "RfqChannelMap"
+          },
+          "pass": "required"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_set_module_parameter",
+      "docs": "Sets a setting of a module that is one number. `index` says which output, input or oscillator\nof the module.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "parameter",
+          "type": {
+            "enum": "RfqModuleParameter"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_set_reference_source",
+      "docs": "Takes the 10 MHz reference from the cluster's own clock, or from its reference input.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "is_internal",
+          "type": "bool",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_start",
+      "docs": "Starts the sequencers of prepared instructions together: `rfq_qblox_arm`, then\n`rfq_qblox_start_all_sequencers`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "RfqClusterInstructions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_start_all_sequencers",
+      "docs": "Starts every armed sequencer of every module together.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_start_sequencer",
+      "docs": "Starts an armed sequencer.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_stop_all_sequencers",
+      "docs": "Stops every sequencer of every module, armed ones included.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_stop_sequencer",
+      "docs": "Stops a sequencer.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_store_scope_acquisition",
+      "docs": "Moves the trace the module's scope recorded into the acquisition `name` of a sequencer, where\n`rfq_qblox_get_acquisitions` finds it.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_update_io_channel_config",
+      "docs": "Sets some values of the configuration of a channel of a QTM and leaves the rest as it is.\n`changes_json` is a JSON object from the name of a value, such as `out_mode`, to what to\nset it to. Fails with `RFQ_INVALID_INPUT` if the configuration has no such value.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "channel",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "changes_json",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_update_scope_config",
+      "docs": "Sets some values of a scope's configuration, as `rfq_qblox_update_sequencer_config` does\nfor a sequencer.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "changes_json",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_update_sequencer_config",
+      "docs": "Sets some values of a sequencer's configuration and leaves the rest as it is.\n\n`changes_json` is an object: each key is a JSON pointer into the configuration, such as\n`/awg/0/nco/freq_hz`, and its value is what to put there. Fails with `RFQ_INVALID_INPUT` if\nthe configuration has no such value.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "changes_json",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_upload_sequence",
+      "docs": "Replaces the sequence of a sequencer.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequence",
+          "type": {
+            "handle": "RfqSequence"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_wait_done",
+      "docs": "Waits until every sequencer of the instructions has stopped. Fails with `RFQ_TIMEOUT`\nif one is still running after `timeout_ms`, and with `RFQ_INSTRUMENT_ERROR` if one stopped\non an error.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "RfqClusterInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "timeout_ms",
+          "type": "u32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_qblox_wait_for_sequencer",
+      "docs": "Waits until a sequencer is no longer running, then writes its status to `*report` as\n`rfq_qblox_get_sequencer_status` does. Fails with `RFQ_TIMEOUT` if it is still running after\n`timeout_ms`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cluster",
+          "type": {
+            "handle": "RfqQbloxCluster"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "slot",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "sequencer",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "timeout_ms",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "report",
+          "type": {
+            "handle": "RfqSequencerReport"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_ramp_control_free",
+      "docs": "Frees a handle from `rfq_spi_rack_get_ramp_control`. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "control",
+          "type": {
+            "handle": "RfqRampControl"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_ramp_control_is_ramping",
+      "docs": "Writes to `*is_ramping` whether a call that ramps is under way on the rack: a set of a DAC\nthat has a ramp, or `rfq_spi_rack_set_dacs_zero`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "control",
+          "type": {
+            "handle": "RfqRampControl"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "is_ramping",
+          "type": "bool",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_ramp_control_stop",
+      "docs": "Stops the ramp that is under way on the rack, if one is: its DAC stays at the step it is\non, and the call that ramps returns `RFQ_STOPPED`. `rfq_spi_rack_set_dacs_zero` is stopped\nas a whole. Does nothing if no ramp is under way.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "control",
+          "type": {
+            "handle": "RfqRampControl"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_results_free",
+      "docs": "Frees results. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "results",
+          "type": {
+            "handle": "RfqResults"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_results_get",
+      "docs": "Writes to `*result` what the acquisition label at `index`, from 0, measured; the labels are\nin their order as strings. Its pointers are valid until the results are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "results",
+          "type": {
+            "handle": "RfqResults"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "result",
+          "type": {
+            "struct": "RfqAcquisitionResult"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_results_get_count",
+      "docs": "Writes to `*count` how many acquisition labels the results hold.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "results",
+          "type": {
+            "handle": "RfqResults"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_builder_add",
+      "docs": "Adds an operation where `placement` says, or, if it is null, where the one before it ends.\n`constraints` are more places it may go. The operation is copied. The placement is checked\nhere: a label another operation has is `RFQ_INVALID_INPUT`. That each label it is placed\nagainst is one an operation has is checked when the schedule is built.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "builder",
+          "type": {
+            "handle": "RfqScheduleBuilder"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "operation",
+          "type": {
+            "handle": "RfqOperation"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "placement",
+          "type": {
+            "struct": "RfqPlacement"
+          },
+          "pass": "optional"
+        },
+        {
+          "name": "constraints",
+          "type": {
+            "struct": "RfqTimingConstraint"
+          },
+          "pass": {
+            "array": {
+              "length": "constraint_count"
+            }
+          }
+        },
+        {
+          "name": "constraint_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_builder_build",
+      "docs": "Writes to `*schedule` the schedule of the operations added so far, checked. The builder is\nleft as it is, to add to and build again.\n\nOn success `*schedule` is a handle to free with `rfq_schedule_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "builder",
+          "type": {
+            "handle": "RfqScheduleBuilder"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_builder_free",
+      "docs": "Frees a builder. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "builder",
+          "type": {
+            "handle": "RfqScheduleBuilder"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_builder_new",
+      "docs": "Starts a schedule called `name`, which may be null for none, run `repetitions` times.\n\nOn success `*builder` is a handle to free with `rfq_schedule_builder_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "repetitions",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "builder",
+          "type": {
+            "handle": "RfqScheduleBuilder"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_builder_set_clock",
+      "docs": "Gives a clock the frequency the schedule runs it at, in hertz, in place of the device\nconfiguration's.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "builder",
+          "type": {
+            "handle": "RfqScheduleBuilder"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "clock",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "frequency",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_builder_set_duration",
+      "docs": "Gives the schedule a length, in seconds: its operations end within it, and what follows it\nwaits for all of it.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "builder",
+          "type": {
+            "handle": "RfqScheduleBuilder"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_free",
+      "docs": "Frees a schedule. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_read",
+      "docs": "Reads a schedule of gates and pulse-level operations from JSON: `name`, `repetitions`,\n`clocks` and `operations`. Free it with `rfq_schedule_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_to_json",
+      "docs": "Writes a schedule to `*json`. Free it with `rfq_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_schedule_with_repetitions",
+      "docs": "Makes a copy of a schedule that is run `repetitions` times, at least once. On success\n`*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "repetitions",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "repeated",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_sequence_free",
+      "docs": "Frees a sequence. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "sequence",
+          "type": {
+            "handle": "RfqSequence"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_sequence_new",
+      "docs": "Makes a sequence of a Q1ASM program, its waveforms, its weights and its acquisitions, which\n`rfq_qblox_upload_sequence` takes. All of them are copied. An array with a count of 0 may be\nnull.\n\nOn success `*sequence` is a handle to free with `rfq_sequence_free`; on failure it is null. A\nprogram that is not ASCII or too long, a name a cluster cannot hold or that is given twice, and\na sample outside -1 to 1 are `RFQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "program",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "waveforms",
+          "type": {
+            "struct": "RfqWaveform"
+          },
+          "pass": {
+            "array": {
+              "length": "waveform_count"
+            }
+          }
+        },
+        {
+          "name": "waveform_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "weights",
+          "type": {
+            "struct": "RfqWaveform"
+          },
+          "pass": {
+            "array": {
+              "length": "weight_count"
+            }
+          }
+        },
+        {
+          "name": "weight_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "acquisitions",
+          "type": {
+            "struct": "RfqAcquisitionSpec"
+          },
+          "pass": {
+            "array": {
+              "length": "acquisition_count"
+            }
+          }
+        },
+        {
+          "name": "acquisition_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "sequence",
+          "type": {
+            "handle": "RfqSequence"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_sequence_read",
+      "docs": "Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:\n`program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left\nout; one that is `null` counts as left out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that\nis given twice and a list where an object belongs are refused. Free it with\n`rfq_sequence_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "sequence",
+          "type": {
+            "handle": "RfqSequence"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_sequencer_report_free",
+      "docs": "Frees a sequencer's report. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "report",
+          "type": {
+            "handle": "RfqSequencerReport"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_sequencer_report_get",
+      "docs": "Writes to `*status` the status a report holds. Its pointers are valid until the report is\nfreed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "report",
+          "type": {
+            "handle": "RfqSequencerReport"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "status",
+          "type": {
+            "struct": "RfqSequencerStatus"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_add_spi_module",
+      "docs": "Says that the module at `address`, 1 to 15, is of `module_type`, and reads its DACs.\nNothing they output changes. A module is added before its DACs are used.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "address",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "module_type",
+          "type": {
+            "enum": "RfqSpiModuleType"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_clear_ramp",
+      "docs": "Makes a DAC go to each new value at once, which is how a DAC starts.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_close",
+      "docs": "Closes a connection and frees its handle. What the rack outputs stays as it is. Passing\nnull does nothing.",
+      "is_long": true,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_connect",
+      "docs": "Opens the serial port of an SPI rack's controller, such as `/dev/ttyACM0` or `COM4`, and\nunlocks the rack. A port that starts with `socket://`, as `socket://127.0.0.1:5026` does, is\nthe TCP socket of an emulated rack.\n\n`timeout_ms` is how long the rack has to answer anything asked of it. On success `*rack` is a\nhandle to close with `rfq_spi_rack_close`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "port",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "timeout_ms",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_battery_voltages",
+      "docs": "Writes the positive and the negative battery voltage, in volts, to `*positive` and\n`*negative`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "positive",
+          "type": "f64",
+          "pass": "out"
+        },
+        {
+          "name": "negative",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_current",
+      "docs": "Writes the current, in amperes, that a DAC of an S4g outputs to `*current`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "current",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_firmware_version",
+      "docs": "Writes the firmware version of the controller to `*text`, as plain text. Free it with\n`rfq_free_string`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "text",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_modules",
+      "docs": "Writes the modules that were added to `*modules`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "modules",
+          "type": {
+            "struct": "RfqSpiModules"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_ramp",
+      "docs": "Writes the ramp of a DAC to `*rate` and `*max_step`; both are 0 for a DAC with no ramp.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "rate",
+          "type": "f64",
+          "pass": "out"
+        },
+        {
+          "name": "max_step",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_ramp_control",
+      "docs": "Writes a handle to what stops the ramps of a rack to `*control`. Free it with\n`rfq_ramp_control_free`; on failure it is null.\n\nAsk for it before a ramp starts: the rack is used by one thread at a time, and a ramp\nholds it until it is done. The control is then used from another thread.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "control",
+          "type": {
+            "handle": "RfqRampControl"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_span",
+      "docs": "Writes the span of a DAC to `*span`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "span",
+          "type": {
+            "enum": "RfqSpan"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_stepsize",
+      "docs": "Writes the smallest change a DAC makes in its span, in amperes or volts, to `*stepsize`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "stepsize",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_temperature",
+      "docs": "Writes the temperature of the controller, in degrees Celsius, to `*temperature`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "temperature",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_get_voltage",
+      "docs": "Writes the voltage, in volts, that a DAC of a D5a outputs to `*voltage`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "voltage",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_set_current",
+      "docs": "Sets the current, in amperes, that DAC `dac` of the S4g at address `module` outputs. It\nmust be within the span of the DAC. If the DAC has a ramp, this returns when the ramp is\ndone.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "current",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_set_dacs_zero",
+      "docs": "Sets every DAC of every module that was added to 0, each by its ramp if it has one.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_set_ramp",
+      "docs": "Makes a DAC go to each new value in steps of at most `max_step`, in amperes or volts, at\n`rate`, in amperes or volts a second. Both are above 0. A rate that takes more than a day\nto cross the widest span of the module is taken for a mistake, and refused.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "rate",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "max_step",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_set_span",
+      "docs": "Changes the span of a DAC to `span`, keeping what it outputs. Fails if the span does not\nhold that.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "span",
+          "type": {
+            "enum": "RfqSpan"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_spi_rack_set_voltage",
+      "docs": "Sets the voltage, in volts, that DAC `dac` of the D5a at address `module` outputs. It must\nbe within the span of the DAC. If the DAC has a ramp, this returns when the ramp is done.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "rack",
+          "type": {
+            "handle": "RfqSpiRack"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "module",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "dac",
+          "type": "u8",
+          "pass": "value"
+        },
+        {
+          "name": "voltage",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_timed_schedule_free",
+      "docs": "Frees a timed schedule. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqTimedSchedule"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "rfq_timed_schedule_read",
+      "docs": "Reads a timed schedule from JSON. Free it with `rfq_timed_schedule_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "RfqFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqTimedSchedule"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "rfq_timed_schedule_to_json",
+      "docs": "Writes a timed schedule to `*json`. Free it with `rfq_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqTimedSchedule"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    }
+  ]
+}

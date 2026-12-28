@@ -1,0 +1,86 @@
+{
+ "description": "Acquisitions that count triggers and record their times, which a device compiles as they are.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "triggers",
+  "repetitions": 3,
+  "clocks": {
+   "qe0.ge0": 470000000000000.0
+  },
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "TriggerCount",
+    "port": "qe0:optical_readout",
+    "clock": "qe0.ge0",
+    "duration": 1e-06,
+    "acq_label": "counts"
+   },
+   {
+    "name": "TriggerCount",
+    "port": "qe0:optical_readout",
+    "clock": "qe0.ge0",
+    "duration": 1e-06,
+    "acq_label": "shots",
+    "average_segment_repetitions": false,
+    "fine_start_delay": 1e-09,
+    "fine_end_delay": 2.5e-09,
+    "rel_time": 1e-07
+   },
+   {
+    "name": "TriggerCountDistribution",
+    "port": "qe0:optical_readout",
+    "clock": "qe0.ge0",
+    "duration": 5e-07,
+    "acq_label": "spread"
+   },
+   {
+    "name": "ThresholdedTriggerCount",
+    "port": "qe0:optical_readout",
+    "clock": "qe0.ge0",
+    "duration": 5e-07,
+    "threshold": 3,
+    "acq_label": "bright"
+   },
+   {
+    "name": "ThresholdedTriggerCount",
+    "port": "qe0:optical_readout",
+    "clock": "qe0.ge0",
+    "duration": 5e-07,
+    "threshold": 2,
+    "feedback_trigger_condition": "less_than",
+    "acq_label": "dark",
+    "average_segment_repetitions": false
+   },
+   {
+    "name": "Timetag",
+    "port": "d0:in",
+    "duration": 1e-06,
+    "acq_label": "tag"
+   },
+   {
+    "name": "Timetag",
+    "port": "d0:in",
+    "duration": 1e-06,
+    "acq_label": "late",
+    "time_source": "last",
+    "time_ref": "port",
+    "time_ref_port": "d1:in",
+    "fine_start_delay": 5e-10,
+    "average_segment_repetitions": false
+   },
+   {
+    "name": "TimetagTrace",
+    "port": "d0:in",
+    "duration": 2e-06,
+    "acq_label": "tags",
+    "time_ref": "first",
+    "ref_pt": "start",
+    "rel_time": 1e-08
+   }
+  ]
+ }
+}

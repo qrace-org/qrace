@@ -1,0 +1,353 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Ready-made circuits: the parts that quantum algorithms are put together from.
+
+use std::ffi::c_char;
+
+use alqontrol::{Complex64, Entanglement};
+
+use crate::arrays::get_array;
+use crate::circuit::AlqQuantumCircuit;
+use crate::error::{AlqStatus, run};
+use crate::handles::{get, put, set};
+use crate::observables::AlqSparsePauliOp;
+use crate::statevector::AlqComplex;
+use crate::text::get_texts;
+
+/// Which qubits a layer of an ansatz ties together, each pair with a `cx`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(non_camel_case_types, clippy::upper_case_acronyms)]
+pub enum AlqEntanglement {
+    /// Each qubit with the next, the last pair first. It gives the same as
+    /// `ALQ_ENTANGLEMENT_FULL`, with fewer gates.
+    ALQ_ENTANGLEMENT_REVERSE_LINEAR = 0,
+    /// Each qubit with the next, the first pair first.
+    ALQ_ENTANGLEMENT_LINEAR = 1,
+    /// The last qubit with the first, and then as `ALQ_ENTANGLEMENT_LINEAR`.
+    ALQ_ENTANGLEMENT_CIRCULAR = 2,
+    /// Each qubit with every one after it.
+    ALQ_ENTANGLEMENT_FULL = 3,
+}
+
+/// Makes the Fourier transform of a state of `num_qubits` qubits: the amplitude of each number
+/// `y` becomes the sum of `e^(2πi·x·y/N)/√N` times the amplitude of `x`, over all `N` numbers
+/// `x`. Its inverse undoes it. More than 1024 qubits are `ALQ_UNSUPPORTED`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `circuit` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_qft(
+    num_qubits: usize,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            AlqQuantumCircuit::new(alqontrol::qft(num_qubits)?)
+        })
+    }
+}
+
+/// Makes the circuit that estimates the phase of `unitary`, on qubits in a state that it turns
+/// by a part `φ` of a whole turn and changes in no other way.
+///
+/// The first `num_evaluation_qubits` qubits are measured afterwards: the number they make,
+/// divided by `2^num_evaluation_qubits`, is `φ`, or most likely one of the two nearest to it.
+/// The qubits of `unitary` follow them. More than 30 evaluation qubits are `ALQ_INVALID_INPUT`,
+/// and so is a `unitary` that is not of gates only. More than 900,000 gates of it are
+/// `ALQ_UNSUPPORTED`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `unitary` must be a handle of a circuit, and `circuit` must point to memory a pointer can be
+/// written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_phase_estimation(
+    num_evaluation_qubits: usize,
+    unitary: *const AlqQuantumCircuit,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            let unitary = get(unitary, "unitary")?;
+            let estimation = alqontrol::phase_estimation(num_evaluation_qubits, &unitary.circuit)?;
+            AlqQuantumCircuit::new(estimation)
+        })
+    }
+}
+
+/// Makes the circuit that turns the sign of the amplitude of each marked value, and of no
+/// other: what `alq_grover_operator` looks for. A value is written as a key of counts is, qubit
+/// 0 last: `011`. More than 400,000 digits together are `ALQ_UNSUPPORTED`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `marked_states` must point to `marked_state_count` pointers to zero-terminated text, and
+/// `circuit` to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_grover_oracle(
+    marked_states: *const *const c_char,
+    marked_state_count: usize,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            let marked_states = get_texts(marked_states, marked_state_count, "marked_states")?;
+            AlqQuantumCircuit::new(alqontrol::grover_oracle(&marked_states)?)
+        })
+    }
+}
+
+/// Makes one step of a search: `oracle`, and then what turns the state about the one the search
+/// starts from. That is what `state_preparation` makes of qubits at 0, or every value alike if
+/// it is null.
+///
+/// The search is the start, and then this step as many times as `alq_optimal_num_iterations`
+/// says. A circuit that is not of gates only is `ALQ_INVALID_INPUT`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `oracle` must be a handle of a circuit, `state_preparation` null or a handle of one, and
+/// `circuit` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_grover_operator(
+    oracle: *const AlqQuantumCircuit,
+    state_preparation: *const AlqQuantumCircuit,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            let oracle = get(oracle, "oracle")?;
+            let start = state_preparation.as_ref().map(|handle| &handle.circuit);
+            AlqQuantumCircuit::new(alqontrol::grover_operator(&oracle.circuit, start)?)
+        })
+    }
+}
+
+/// Writes to `*num_iterations` how many steps of a search make a marked value most likely to be
+/// measured, where `num_solutions` of the values of `num_qubits` qubits are marked and the
+/// search starts from every value alike. More steps than this make it less likely again.
+///
+/// More than 52 qubits are `ALQ_UNSUPPORTED`.
+///
+/// # Safety
+///
+/// `num_iterations` must point to memory a `uint32_t` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_optimal_num_iterations(
+    num_solutions: u64,
+    num_qubits: usize,
+    num_iterations: *mut u32,
+) -> AlqStatus {
+    run(|| {
+        let steps = alqontrol::optimal_num_iterations(num_solutions, num_qubits)?;
+        // SAFETY: as the caller guarantees.
+        unsafe { set(num_iterations, "num_iterations", steps) }
+    })
+}
+
+/// Makes an ansatz of `ry` on each qubit, `reps` times followed by a layer of `cx` and `ry`
+/// again. It has real amplitudes only.
+///
+/// Its parameters are `theta_0`, `theta_1` and on, in the order of the gates: `reps + 1` for
+/// each qubit. An ansatz of more than 100,000 gates is `ALQ_UNSUPPORTED`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `entanglement` must be one of `AlqEntanglement`, and `circuit` must point to memory a
+/// pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_real_amplitudes(
+    num_qubits: usize,
+    entanglement: AlqEntanglement,
+    reps: usize,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            let entanglement = get_entanglement(entanglement);
+            let ansatz = alqontrol::real_amplitudes(num_qubits, entanglement, reps)?;
+            AlqQuantumCircuit::new(ansatz)
+        })
+    }
+}
+
+/// Makes an ansatz as `alq_real_amplitudes` does, with an `rz` on each qubit after each layer
+/// of `ry`: `2 * (reps + 1)` parameters for each qubit.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `entanglement` must be one of `AlqEntanglement`, and `circuit` must point to memory a
+/// pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_efficient_su2(
+    num_qubits: usize,
+    entanglement: AlqEntanglement,
+    reps: usize,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            let entanglement = get_entanglement(entanglement);
+            let ansatz = alqontrol::efficient_su2(num_qubits, entanglement, reps)?;
+            AlqQuantumCircuit::new(ansatz)
+        })
+    }
+}
+
+/// Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`
+/// times the evolution under the cost, `e^(-i·gamma·C)`, and an `rx(2·beta)` on each qubit.
+///
+/// Its parameters are `beta_0`, `beta_1` and on, and then `gamma_0` and on. The strings of a
+/// cost that do not commute are done one after the other. An ansatz of more than 100,000 gates
+/// is `ALQ_UNSUPPORTED`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `cost_operator` must be a handle of an observable, and `circuit` must point to memory a
+/// pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_qaoa_ansatz(
+    cost_operator: *const AlqSparsePauliOp,
+    reps: usize,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            let cost_operator = get(cost_operator, "cost_operator")?;
+            AlqQuantumCircuit::new(alqontrol::qaoa_ansatz(&cost_operator.operator, reps)?)
+        })
+    }
+}
+
+/// Makes the circuit that adds a number to another: `b` becomes `a + b`, and `a` stays. Its
+/// inverse subtracts.
+///
+/// The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+/// `carry`, one qubit that is flipped where the sum is too large for `b`, and `helper`, one
+/// qubit that has to be 0 and is 0 again after. More than 10,000 qubits a number are
+/// `ALQ_UNSUPPORTED`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `circuit` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_adder(
+    num_state_qubits: usize,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            AlqQuantumCircuit::new(alqontrol::adder(num_state_qubits)?)
+        })
+    }
+}
+
+/// Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`
+/// stay.
+///
+/// The registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then
+/// `product`, twice as long, and `helper`, one qubit. The last two have to be 0, and `helper`
+/// is 0 again after. More than 128 qubits a number are `ALQ_UNSUPPORTED`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `circuit` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_multiplier(
+    num_state_qubits: usize,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            AlqQuantumCircuit::new(alqontrol::multiplier(num_state_qubits)?)
+        })
+    }
+}
+
+/// Makes the circuit that gives qubits at 0 a state. `amplitudes` has an amplitude for each
+/// value of the qubits, as `alq_statevector_get_amplitudes` gives them.
+///
+/// The squares of their sizes add up to 1, or they are `ALQ_INVALID_INPUT`. A state of more
+/// than 16 qubits is `ALQ_UNSUPPORTED`.
+///
+/// On success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is
+/// null.
+///
+/// # Safety
+///
+/// `amplitudes` must point to `amplitude_count` numbers, and `circuit` to memory a pointer can
+/// be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_prepare_state(
+    amplitudes: *const AlqComplex,
+    amplitude_count: usize,
+    circuit: *mut *mut AlqQuantumCircuit,
+) -> AlqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(circuit, "circuit", || {
+            let mut state = Vec::new();
+            for amplitude in get_array(amplitudes, amplitude_count, "amplitudes")? {
+                state.push(Complex64::new(amplitude.re, amplitude.im));
+            }
+            AlqQuantumCircuit::new(alqontrol::prepare_state(&state)?)
+        })
+    }
+}
+
+fn get_entanglement(entanglement: AlqEntanglement) -> Entanglement {
+    match entanglement {
+        AlqEntanglement::ALQ_ENTANGLEMENT_REVERSE_LINEAR => Entanglement::ReverseLinear,
+        AlqEntanglement::ALQ_ENTANGLEMENT_LINEAR => Entanglement::Linear,
+        AlqEntanglement::ALQ_ENTANGLEMENT_CIRCULAR => Entanglement::Circular,
+        AlqEntanglement::ALQ_ENTANGLEMENT_FULL => Entanglement::Full,
+    }
+}

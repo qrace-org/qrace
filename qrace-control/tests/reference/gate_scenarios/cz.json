@@ -1,0 +1,53 @@
+{
+ "description": "A CZ either way round over one edge, with and without values of its own.",
+ "device": "two_qubits",
+ "schedule": {
+  "name": "cz",
+  "repetitions": 5,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "CZ",
+    "qC": "q0",
+    "qT": "q1"
+   },
+   {
+    "name": "CZ",
+    "qC": "q1",
+    "qT": "q0"
+   },
+   {
+    "name": "CZ",
+    "qC": "q0",
+    "qT": "q1",
+    "device_overrides": {
+     "square_amp": 0.2,
+     "square_duration": 6e-08,
+     "virt_z_parent_qubit_phase": 45,
+     "virt_z_child_qubit_phase": -30.5
+    }
+   },
+   {
+    "name": "CZ",
+    "qC": "q0",
+    "qT": "q1",
+    "device_overrides": {
+     "square_port": "q1:fl",
+     "square_clock": "q1.01",
+     "virt_z_parent_qubit_clock": "q0.ro",
+     "virt_z_child_qubit_clock": "q1.ro"
+    }
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0",
+     "q1"
+    ]
+   }
+  ]
+ }
+}

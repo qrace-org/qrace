@@ -1,0 +1,8 @@
+prefix=${pcfiledir}/../..
+libdir=${prefix}/lib
+
+Name: rfqontrol-twin
+Description: A twin of a chip and its instruments, for rfqontrol without hardware
+Version: @version@
+Requires: rfqontrol
+Libs: -L${libdir} -lrfqontrol_twin_ffi

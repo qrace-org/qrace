@@ -1,0 +1,39 @@
+# rfqontrol for Ruby
+
+OpenQASM 3 programs compiled for Qblox clusters and run on them, in Ruby 3.2 or later, with no Python. A twin of a chip
+stands in where there is no hardware.
+
+> Nothing is published yet: build the gem here.
+
+```ruby
+require 'rfqontrol'
+
+device = Rfqontrol::DeviceConfig.from_file('device.json')
+hardware = Rfqontrol::HardwareConfig.from_file('hardware.json')
+compiled = Rfqontrol.compile(File.read('bell.qasm'), device: device, hardware: hardware, repetitions: 100)
+
+chip = Rfqontrol::Chip.from_file('chip.toml')
+wiring = Rfqontrol::Wiring.from_file('wiring.toml')
+Rfqontrol::Twin.start(chip, wiring) do |twin|
+  Rfqontrol::Cluster.connect(twin.cluster_address) do |cluster|
+    results = cluster.run(compiled.clusters['cluster'])
+    p results['c[0]'].values.bits # a 0 or a 1 for each repetition
+  end
+end
+```
+
+The files are in `crates/twin/twin/examples/data` of rfqontrol's repository. It runs on Linux with glibc 2.35 or later
+(x86_64 or arm64). The reference, `docs/src/reference/ruby.md`, has the rest.
+
+| Folder | What it is |
+| --- | --- |
+| `lib/`, `examples/` | The gem, written by hand over the low layers |
+| `generated/` | The low layers of the library and of its twin, from the wrapper generator. Do not edit them: change the generator |
+| `native/` | The libraries built for each system, by `scripts/build-libraries.sh` |
+
+Build and test it here, with Ruby and minitest, or at the root of the repository in the toolchain image:
+
+```sh
+scripts/test.sh
+scripts/test-package.sh
+```

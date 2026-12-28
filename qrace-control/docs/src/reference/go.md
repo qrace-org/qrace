@@ -1,0 +1,429 @@
+# Go
+
+The Go wrapper is in `bindings/go`. It binds the [C ABI](./c-abi.md) with cgo.
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/qblox"
+)
+
+func main() {
+	cluster, err := qblox.Connect("192.168.0.2", 10*time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer cluster.Close()
+
+	index := uint32(0)
+	sequence, err := qblox.NewSequence(
+		"play 0, 0, 4\nstop",
+		map[string]qblox.Waveform{"block": {Data: []float64{0.5, 0.5, 0.5, 0.5}, Index: &index}},
+		nil, // weights
+		nil, // acquisitions
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := cluster.UploadSequence(2, 0, sequence); err != nil { // slot 2, sequencer 0
+		log.Fatal(err)
+	}
+	if err := cluster.ArmSequencer(2, 0); err != nil {
+		log.Fatal(err)
+	}
+	if err := cluster.StartSequencer(2, 0); err != nil {
+		log.Fatal(err)
+	}
+	status, err := cluster.WaitForSequencer(2, 0, 10*time.Second)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(status.State)
+}
+```
+
+## Build
+
+The wrapper links the static library in `target/release`, so build that first. It needs a Rust
+toolchain, Go 1.24 or later and a C compiler. Package `twin` links the shared library of the twin,
+which a program then finds in `target/release`:
+
+```sh
+cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
+cd bindings/go
+go run ./examples/run_sequence <address> <slot> <sequencer> <sequence file>
+```
+
+The module path, `github.com/chalmersnextlabs/rfqontrol/bindings/go`, is provisional. Until the
+module is published, use it from another module with a `replace` directive that points at the
+checkout:
+
+```
+require github.com/chalmersnextlabs/rfqontrol/bindings/go v0.0.0
+
+replace github.com/chalmersnextlabs/rfqontrol/bindings/go => /path/to/rfqontrol/bindings/go
+```
+
+## The API
+
+Package `qblox` has the calls of the [Rust API](./qblox-cluster.md#the-api) as methods of
+`*qblox.Cluster`: `Connect`, `Close`, `GetIdentity`, `GetModules`, `UploadSequence`,
+`ArmSequencer`, `StartSequencer`, `StopSequencer`, `StartAllSequencers`, `StopAllSequencers`,
+`GetSequencerStatus`, `WaitForSequencer`, `GetAcquisitions`, `DeleteAcquisitionData`,
+`StoreScopeAcquisition`, `CheckErrorQueue`, `Prepare`, `Start`, `WaitDone` and `GetResults`, and the settings:
+`SetReferenceSource`, `SetModuleParameter`, `GetModuleParameter`, `GetSequencerConfig`,
+`UpdateSequencerConfig`, `GetChannelMap`, `SetChannelMap`, `GetAcquisitionChannelMap`,
+`SetAcquisitionChannelMap`, `GetScopeConfig`, `UpdateScopeConfig`, and for a channel of a
+[QTM](./qblox-compiler.md#the-qtm) `GetIOChannelConfig`, `UpdateIOChannelConfig` and
+`GetIOChannelScopeData`. `qblox.Compile` is a function.
+`calibrate_lo` and `calibrate_sidebands` are of Rust alone: `Prepare` calibrates the mixers that the
+[hardware configuration](./qblox-compiler.md#automatic-mixer-calibration) asks for.
+
+```go
+err := cluster.SetModuleParameter(4, qblox.InputGain, 0, 6)
+err = cluster.UpdateSequencerConfig(2, 0, map[string]any{"/awg/0/nco/freq_hz": 50e6})
+err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
+```
+
+| Type | Fields |
+| --- | --- |
+| `Identity` | `Manufacturer`, `Model`, `Serial`, `FirmwareVersion`, `ScpiVersion` (`Major`, `Minor`) |
+| `Module` | `Slot`, `Model`, `IsRF`; `GetModules` returns them by slot |
+| `Sequence` | Made by `NewSequence(program, waveforms, weights, acquisitions)`, which checks it; the zero value is refused. `ReadSequence(path)` and `ParseSequence(text, rfqontrol.JSON)` read a sequence file of `qblox-instruments` as the library does: a misspelled key and a name given twice are refused |
+| `SequenceView` | `Program`, `Waveforms`, `Weights`, `Acquisitions`: what compiled instructions hold, and the layout of a sequence file |
+| `Waveform` | `Data`, `Index` |
+| `AcquisitionSpec` | `NumBins`, `Index` |
+| `SequencerStatus` | `Status`, `State`, `ExitCode`, `InfoFlags`, `WarnFlags`, `ErrFlags`, `Log` |
+| `ModuleParameter` | An enum: `OutputAttenuation`, `InputAttenuation`, `InputGain`, `DacOffset`, `OutputAmplifierOffset`, `InputOffset`, `LoFrequency`, `LoEnabled` |
+| `ChannelMap` | Two lists of channels: those of path 0, then those of path 1 |
+| `Acquisition` | `Index`, `Acquisition.Scope.Path0` and `.Path1` (`Data`, `IsOutOfRange`, `AvgCnt`), `Acquisition.Bins` (`Integration.Path0` and `.Path1`, `Threshold`, `AvgCnt`) |
+
+- `SequencerStatus.Status` is a `qblox.SequencerStatuses` (`StatusOkay`, `StatusWarning`, `StatusError`) and `.State` a `qblox.SequencerStates` (`StateIdle`, `StateArmed`, `StateRunning`, `StateQ1Stopped`, `StateStopped`).
+- In an acquisition, a bin nothing was acquired into is NaN.
+- The statuses, identity, modules, acquisitions, channel maps and results cross from the library as values and arrays. Only `GetSequencerConfig`, `GetScopeConfig`, `GetIOChannelConfig`, their `Update...` methods, `GetIOChannelScopeData` and `qasm.Parse` cross as JSON: they have no fixed shape.
+- `Waveform.Index` and `AcquisitionSpec.Index` are pointers; nil lets the cluster pick.
+
+## Run a program
+
+`qblox.CompileProgram(program, deviceConfig, hardwareConfig, repetitions)` compiles an
+[OpenQASM 3](./openqasm.md) program (text, as it is written) for the clusters of a hardware
+configuration. The configurations are a `schedule.DeviceConfig` and a `qblox.HardwareConfig`; see
+[Configurations and schedules](#configurations-and-schedules).
+
+```go
+device, err := schedule.ReadDeviceConfig("device.yaml")
+if err != nil {
+	return err
+}
+hardware, err := qblox.ReadHardwareConfig("hardware.yaml")
+if err != nil {
+	return err
+}
+compiled, err := qblox.CompileProgram(string(program), device, hardware, 1024)
+if err != nil {
+	return err
+}
+instructions := compiled.Clusters["cluster0"] // by cluster name
+// Prepare, Start and WaitDone as below.
+results, err := cluster.GetResults(instructions)
+bits := results["c"].Thresholded // 0 or 1 for every repetition
+```
+
+For a register, `bit[2] c;`, the results are `c[0]` and `c[1]`, and `qblox.JoinBits(results, "c")`
+is one `uint64` for each repetition, with `c[0]` as its lowest bit: see
+[the bits of a register](./qblox-compiler.md#the-bits-of-a-register).
+
+`qblox.ComputeOutputs(program, results, 1024, qasm.Options{})` is a map by name of an `Output` for
+each [`output`](./openqasm.md#outputs) of the program: `Type`, `Width`, `Shape`, and its values,
+repetition by repetition, in `Bools`, `Ints` or `Floats`.
+
+`qblox.CompileProgramWith` and `qasm.ConvertToScheduleWith` also take a `qasm.Options`: the values
+of the program's [inputs](./openqasm.md#inputs), the text of the
+[files it includes](./openqasm.md#included-files) and the length of
+[`dt`](./openqasm.md#the-unit-dt).
+
+```go
+options := qasm.Options{
+	Inputs:   map[string]qasm.Input{"theta": qasm.Float(0.5), "count": qasm.Int(3)},
+	Includes: map[string]string{"mygates.inc": string(gates)},
+	TimeStep: 1e-9, // how long 1dt is, in seconds; 0 for none
+}
+compiled, err := qblox.CompileProgramWith(string(program), device, hardware, 1024, options)
+```
+
+An input is made with `qasm.Bool`, `qasm.Int` or `qasm.Float` (a duration is a number of seconds),
+and an array with `qasm.Bools`, `qasm.Ints` or `qasm.Floats`, given its values with the last
+dimension varying fastest, and its dimensions if it has more than one:
+`"places": qasm.Ints([]int64{0, 1, 3, 2}, 2, 2)`. The zero `qasm.Input` holds none, and is refused.
+
+In the package `github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm`, `qasm.Parse(program)`
+returns the [syntax tree](./openqasm.md#the-syntax-tree), as JSON text, and
+`qasm.ConvertToSchedule(program)` the [`schedule.Schedule`](./schedule.md) the program is, to be run
+once: `Repetitions` of the options, or `schedule.WithRepetitions(n)`, says how many times it is
+run otherwise.
+`examples/run_program` runs a program file and counts what each bit measured, and
+`examples/run_two_qubits` first sets the flux biases on an SPI rack.
+
+## Set an SPI rack
+
+The package `github.com/chalmersnextlabs/rfqontrol/bindings/go/spirack` sets and reads the currents
+and voltages of a [Qblox SPI rack](./spi-rack.md).
+
+```go
+rack, err := spirack.Connect("/dev/ttyACM0", time.Second)
+if err != nil {
+	return err
+}
+defer rack.Close()
+if err := rack.AddSpiModule(2, spirack.S4g); err != nil { // the module at address 2 is an S4g
+	return err
+}
+if err := rack.SetCurrent(2, 0, 1.5e-3); err != nil { // module 2, dac 0, in amperes
+	return err
+}
+current, err := rack.GetCurrent(2, 0)
+```
+
+Its methods are those of the Rust `SpiRack`. A module's type is a `spirack.ModuleType`, `S4g` or
+`D5a`, a span a `spirack.Span`, such as `spirack.RangeMaxBi`, and a ramp a `*spirack.Ramp`, nil for none. A `SpiRack` is safe for use by
+several goroutines, whose calls are made one at a time: a ramp makes the others wait, `Close`
+among them. `Connect` takes the serial port of the rack, or the `socket://host:port` of an
+[emulated one](./spi-rack.md#the-emulator).
+`rack.StopRamp()` [stops the ramp](./spi-rack.md#stopping-a-ramp) that is under way, and
+`rack.IsRamping()` says whether one is; neither waits. The call that ramps then fails with
+`rfqontrol.Stopped`, and the DAC stays at the step it is on:
+
+```go
+interrupt := make(chan os.Signal, 1)
+signal.Notify(interrupt, os.Interrupt)
+go func() {
+	<-interrupt
+	rack.StopRamp()
+}()
+err := rack.SetCurrent(2, 0, 10e-3)
+if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Stopped}) {
+	// Stopped part of the way: read where with rack.GetCurrent(2, 0).
+}
+```
+`examples/set_spi_rack` sets one DAC and reads it back.
+
+## Configurations and schedules
+
+A hardware configuration, a device configuration, a schedule and a timed schedule are types of their
+own, not strings: `qblox.HardwareConfig`, `schedule.DeviceConfig`, `schedule.Schedule` and
+`schedule.TimedSchedule`. Each is read by `Parse...(text, format)`, with `format` one of
+`rfqontrol.JSON`, `rfqontrol.YAML` and `rfqontrol.TOML` (JSON, or JSON and YAML for the two
+configurations) or `Read...(path)` (by the file's extension: `.json`, and `.yaml` or `.yml` for the
+configurations). `schedule.NewDeviceConfig(name, schedule.ALAP)` makes a device configuration of no
+qubits, as a converted program's needs, and a `schedule.Builder` builds a schedule in code. The library reads and checks it once, there, and holds it: an attribute it does not have,
+one of the wrong type or one out of its range is an `rfqontrol.InvalidInput`, so none that is wrong
+exists to be compiled, and compiling does not read it again. It cannot change, `JSON()` gives its
+JSON, and it is written and read with `encoding/json`, read being checked too. The library's copy is
+freed once nothing refers to it. Its zero value is not a document, and is refused where one is
+wanted. They are the formats of
+qblox-scheduler, which has hundreds of attributes, so each holds what it read and is not a struct for
+every attribute. What stays loose is the instrument's own open-ended JSON: the sequencer, scope and
+IO channel configurations and their changes, which are `map[string]any`, and the syntax tree of
+`qasm.Parse`.
+
+## Build a schedule
+
+A schedule is built in code with a `schedule.Builder` and the operation structs of the `schedule`
+package, which are qblox-scheduler's: the gates (`X`, `Rxy`, `CZ`, `Measure`, `Reset`, ...), the
+pulse-level operations (`SquarePulse`, `DRAGPulse`, `NumericalPulse`, `SetClockFrequency`,
+`ThresholdedIQIntegration`, `Timetag`, ...), `LoopOperation` and `ConditionalOperation`. The library
+checks each when it is added, or when `schedule.NewOperation` makes an `Operation` of it to add to
+several schedules, and the schedule when it is built: a value an operation cannot have is an
+`rfqontrol.InvalidInput`. Text that is optional is none when it is empty, a pointer that is nil is
+qblox-scheduler's default, and an enum that is 0 is its default; text that is required, such as a
+port, is refused when it is empty, so that a field left out is never taken for a value.
+
+```go
+builder, err := schedule.NewBuilder("ramsey", 1024)
+if err != nil {
+	return err
+}
+steps := []struct {
+	spec      schedule.Spec
+	placement schedule.Placement
+}{
+	{schedule.Reset{Qubits: []string{"q0"}}, schedule.Placement{}},
+	{schedule.H{Qubits: []string{"q0"}}, schedule.Placement{Label: "h"}},
+	{schedule.SquarePulse{Amplitude: 0.25, Duration: 20e-9, Port: "q0:mw"},
+		schedule.Placement{RelTime: 40e-9, RefOp: "h", RefPt: schedule.End}},
+	{schedule.LoopOperation{Body: schedule.X{Qubit: "q0"}, Repetitions: 4}, schedule.Placement{}},
+	{schedule.Measure{Qubits: []string{"q0"}, AcqLabel: "m0"}, schedule.Placement{}},
+}
+for _, step := range steps {
+	if err := builder.AddAt(step.spec, step.placement); err != nil {
+		return err
+	}
+}
+ramsey, err := builder.Build() // a schedule.Schedule
+```
+
+`Add(spec)` places an operation where the one before it ends, and `AddAt(spec, placement)` where a
+`Placement` says; a label another operation has is refused there. `SetClock` and `SetDuration` set
+the schedule's clocks and length. An operation may also be a `Schedule`, done as one, and the body of
+a loop or a conditional operation is any of them. `Build` checks that each label an operation is
+placed against is one an operation has; the builder can be added to and built again, and is safe for
+use by several goroutines.
+
+## Compile a schedule
+
+`qblox.Compile(timed, hardwareConfig)` compiles a [timed schedule](./timed-schedule.md), a
+`schedule.TimedSchedule`, for the clusters of a
+[hardware configuration](./qblox-compiler.md#hardware-configuration), a `qblox.HardwareConfig`.
+
+```go
+timed, err := schedule.ReadTimedSchedule("schedule.json")
+if err != nil {
+	return err
+}
+hardwareConfig, err := qblox.ReadHardwareConfig("hardware.yaml")
+if err != nil {
+	return err
+}
+compiled, err := qblox.Compile(timed, hardwareConfig)
+if err != nil {
+	return err
+}
+instructions := compiled.Clusters["cluster0"] // by cluster name
+// compiled.Generic is what to set the local oscillators outside the clusters to, if any.
+
+if err := cluster.Prepare(instructions); err != nil { // settings, programs, waveforms
+	return err
+}
+if err := cluster.Start(instructions); err != nil { // all sequencers together
+	return err
+}
+if err := cluster.WaitDone(instructions, 10*time.Second); err != nil {
+	return err
+}
+results, err := cluster.GetResults(instructions) // by acquisition label
+```
+
+A `ClusterInstructions` is held by the library, as a configuration is, and the run calls pass it
+to the library as it is: nothing is written or read on the way. `View()` shows what it holds as
+the types below, read from the library once, the first time it is asked for, and shared by every
+copy: to change instructions, change a view and make new ones of it with
+`qblox.NewClusterInstructions(view)`, which the library checks. `ParseClusterInstructions(text,
+rfqontrol.JSON)` and `ReadClusterInstructions(path)` read them back. Results come from the library
+as arrays, not as JSON.
+
+| Type | Fields |
+| --- | --- |
+| `ClusterView` | `Repetitions`, `Settings.ReferenceSource`, `Modules` by slot |
+| `ModuleInstructions` | `InstrumentType`, `Settings`, `Sequencers` by index |
+| `ModuleSettings` | `OffsetCh0PathI` and the other three, `In0Gain`, `In1Gain`, `Lo0Freq`, `Lo1Freq`, `Out0Att`, `Out1Att`, `In0Att`, `Out0LoFreqCalTypeDefault`, `Out1LoFreqCalTypeDefault` |
+| `SequencerInstructions` | `Settings`, `Sequence`, `AcqHardwareMapping` |
+| `SequencerSettings` | `Port`, `Clock`, `ChannelName`, `ModulationFreq`, `IntegrationLengthAcq` and the rest of [the settings](./qblox-compiler.md#compiled-instructions); `Timetag` (`*TimetagSettings`) on a QTM |
+| `TimetagSettings` | `AnalogThreshold`, `TimeSource`, `TimeRef`, `TimeRefChannel`, `ScopeTraceType`, `TraceAcqDuration` and the addresses and thresholds a count is played on with |
+| `AcquisitionMapping` | `AcqLabel`, `Protocol`, `QbloxAcqIndex`, `BinMode`, `QbloxAcqBin`, `BinsPerRepetition`, `CountThreshold` |
+| `AcquisitionResult` | `Protocol`, `BinMode`, `Repetitions`, `IQ` (`[]complex128`), `Thresholded` (`[]float64`), `Counts` (`[]float64`), `Distribution` (`*CountDistribution`), `Times` (`[]float64`), `TimeTraces` (`[][]float64`): see [Results](./qblox-compiler.md#results) |
+| `CountDistribution` | `Counts`, `Occurrences` (`[]uint32`) |
+
+A result has one of the six: `Thresholded` for a thresholded acquisition, `Counts` for a
+`TriggerCount`, `Distribution` if `BinMode` is `qblox.BinModeDistribution`, `Times` for a
+`Timetag`, `TimeTraces` for a `TimetagTrace`, and `IQ` for any other; the rest are nil. The
+protocols are the constants `qblox.SSBIntegrationComplex`,
+`qblox.NumericalSeparatedWeightedIntegration`, `qblox.ThresholdedIQIntegration`, `qblox.Trace`,
+`qblox.TriggerCount`, `qblox.ThresholdedTriggerCount`, `qblox.Timetag` and `qblox.TimetagTrace`.
+
+A setting that is a nil pointer is left as it is on the instrument. The types are written and
+read as JSON with `encoding/json`, in the layout the other languages use; reading refuses an
+attribute they do not have. A field that takes one of a few names is a type with a constant for
+each, named as in rfqontrol: `ReferenceSource` (`ReferenceInternal`, `ReferenceExternal`),
+`ModuleType` (`ModuleQCM`, `ModuleQRM`, `ModuleQCMRF`, `ModuleQRMRF`, `ModuleQRC`, `ModuleQTM`,
+`ModuleQSM`), `LoCalibration`, `SidebandCalibration`, `AcquisitionProtocol`, `BinMode`
+(`BinModeAverage`, `BinModeAppend`, `BinModeDistribution`), `TriggerCondition`, `TimeSource`,
+`TimeRef` and `ScopeTraceType`. `NewClusterInstructions` refuses a view that holds a value that is
+none of the constants.
+
+`schedule.CompileToDevice(schedule, deviceConfig)`, in the package
+`github.com/chalmersnextlabs/rfqontrol/bindings/go/schedule`, compiles a [`Schedule`](./schedule.md) of
+gates to a `TimedSchedule` with a [`DeviceConfig`](./device-configuration.md), which `qblox.Compile`
+takes.
+
+```go
+gates, err := schedule.ReadSchedule("gates.json")
+if err != nil {
+	return err
+}
+device, err := schedule.ReadDeviceConfig("device.yaml")
+if err != nil {
+	return err
+}
+timed, err := schedule.CompileToDevice(gates, device)
+if err != nil {
+	return err
+}
+compiled, err := qblox.Compile(timed, hardware)
+```
+
+`examples/run_schedule` compiles and runs a schedule file and prints what it measured. With a device
+configuration as its last argument, the schedule is one of gates.
+
+## Start a twin
+
+Package `twin` starts the [twin](./twin.md), a chip behind an emulated cluster and SPI racks, for
+tests:
+
+```go
+import "github.com/chalmersnextlabs/rfqontrol/bindings/go/twin"
+
+chip, err := twin.ReadChip("chip.toml") // or ParseChip(text, rfqontrol.TOML), or a twin.Chip of its own
+if err != nil {
+	return err
+}
+wiring, err := twin.ReadWiring("wiring.toml")
+if err != nil {
+	return err
+}
+seed := uint64(7)
+started, err := twin.Start(chip, wiring, twin.Options{Seed: &seed})
+if err != nil {
+	return err
+}
+defer started.Stop()
+addresses, err := started.Addresses() // addresses.Cluster, addresses.Racks["spi"]
+```
+
+`twin.Chip` and `twin.Wiring` are structs of the attributes of the [twin](./twin.md)'s chip and
+wiring, with `Transmon`, `Resonator`, `Coupler`, `Connector`, `Feedline`, `FluxLine` and `BiasLine`
+in them. `ReadChip`, `ParseChip`, `ReadWiring` and `ParseWiring` check what they read, and refuse an
+attribute that the structs do not have; `Validate` checks a struct that was made in code, and `Start`
+does so too. A field left at 0 where 0 means it was not given is refused, not taken as 0: a
+resonator's `DispersiveShift`, a coupler's `Anharmonicity`, `Couplings` and `FluxPerAmplitude`,
+and a connector's `Slot` and `Component`. `Options` has `Cluster`, `Port`, `Seed`, `Modules` (a `twin.ModuleType` by slot) and
+`IDN`, each optional. A twin that is refused is an error of the kind `InvalidInput`, and
+one whose instrument cannot listen, as on a port in use, of the kind `Connection`. A twin that is not
+stopped is stopped once nothing refers to it. A program finds the shared library where it was built,
+in `target/release`: build it again after moving the checkout.
+
+## Errors
+
+Every failure is an `*rfqontrol.Error` with a `Kind` and a `Message`, and with the `Line` and
+the `Column` of a program it is at, from 1, or 0. Package `rfqontrol` is the module's root:
+
+```go
+import rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
+
+var rfqError *rfqontrol.Error
+if errors.As(err, &rfqError) && rfqError.Kind == rfqontrol.Timeout {
+	// ...
+}
+// Or, to match on the kind alone:
+if errors.Is(err, &rfqontrol.Error{Kind: rfqontrol.Timeout}) {
+	// ...
+}
+```
+
+The kinds are `Connection`, `Timeout`, `Protocol`, `Instrument`, `Unsupported`, `InvalidInput`,
+`Internal` and `Stopped`. A refusal of a program may also have a
+[`Detail`](./errors.md). Goroutines may share a `Cluster`; their calls run one at a time.

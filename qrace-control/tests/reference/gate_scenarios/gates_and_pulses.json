@@ -1,0 +1,61 @@
+{
+ "description": "Gates next to pulse-level operations.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "gates_and_pulses",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Reset",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "X90",
+    "qubit": "q0"
+   },
+   {
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 1e-07,
+    "port": "q0:fl"
+   },
+   {
+    "name": "IdlePulse",
+    "duration": 5e-08
+   },
+   {
+    "name": "ShiftClockPhase",
+    "phase_shift": 25.0,
+    "clock": "q0.01"
+   },
+   {
+    "name": "DRAGPulse",
+    "amplitude": 0.3,
+    "beta": 2e-10,
+    "phase": 10.0,
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "name": "Rz",
+    "theta": 90,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": 90,
+    "phi": 0,
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   }
+  ]
+ }
+}

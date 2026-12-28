@@ -1,0 +1,74 @@
+{
+ "description": "Time tags of a digital input of a QTM, a bin for each: counted from a Timestamp, with fine delays, and a threshold for the input.",
+ "timed_schedule": {
+  "name": "timetag_acquisitions",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "Timestamp",
+    "port": "qe0:in"
+   },
+   {
+    "time": 1e-07,
+    "name": "Timetag",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "acq_label": "t",
+    "average_segment_repetitions": false,
+    "time_ref": "timestamp",
+    "fine_start_delay": 1e-09,
+    "fine_end_delay": 1e-09
+   },
+   {
+    "time": 1.5e-06,
+    "name": "Timetag",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "acq_label": "t",
+    "average_segment_repetitions": false,
+    "time_ref": "timestamp",
+    "fine_end_delay": 2e-09
+   },
+   {
+    "time": 3e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "digitization_thresholds": {
+    "qe0:in-digital": {
+     "analog_threshold": 0.5
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_input_4",
+     "qe0:in"
+    ]
+   ]
+  }
+ }
+}

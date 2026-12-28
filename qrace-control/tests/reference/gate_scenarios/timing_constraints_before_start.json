@@ -1,0 +1,35 @@
+{
+ "description": "A constraint with no reference is against the start, before any shift.",
+ "device": "two_qubits",
+ "schedule": {
+  "name": "timing_constraints_before_start",
+  "repetitions": 5,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a"
+   },
+   {
+    "name": "Y",
+    "qubit": "q0",
+    "label": "b",
+    "ref_op": "a",
+    "ref_pt": "start",
+    "rel_time": -1e-07,
+    "timing_constraints": [
+     {
+      "rel_time": -6e-08
+     }
+    ]
+   },
+   {
+    "name": "X90",
+    "qubit": "q1",
+    "ref_op": "a",
+    "ref_pt": "start",
+    "rel_time": -2e-07
+   }
+  ]
+ }
+}

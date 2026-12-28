@@ -1,0 +1,12 @@
+[package]
+name = "rfqontrol-timeouts"
+description = "Timeouts of a connection that hold though signals interrupt a wait"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[lints]
+workspace = true

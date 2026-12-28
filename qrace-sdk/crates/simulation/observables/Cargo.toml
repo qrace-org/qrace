@@ -1,0 +1,13 @@
+[package]
+name = "alqontrol-observables"
+description = "Pauli operators, and what a state or the counts of a circuit are expected to measure of one"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+num-complex.workspace = true
+rfqontrol-error.workspace = true
+
+[lints]
+workspace = true

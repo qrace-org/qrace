@@ -1,0 +1,23 @@
+[package]
+name = "rfqontrol"
+description = "Turns OpenQASM 3 programs into instructions for radio frequency controllers, and runs them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rfqontrol-error.workspace = true
+rfqontrol-gates.workspace = true
+rfqontrol-qasm.workspace = true
+rfqontrol-qblox.workspace = true
+rfqontrol-schedule.workspace = true
+rfqontrol-spirack.workspace = true
+
+[dev-dependencies]
+num-complex.workspace = true
+rfqontrol-emulator.workspace = true
+rfqontrol-twin.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

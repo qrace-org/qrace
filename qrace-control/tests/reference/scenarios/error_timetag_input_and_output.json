@@ -1,0 +1,47 @@
+{
+ "description": "A port wired to an input and an output of a QTM.",
+ "timed_schedule": {
+  "name": "error_timetag_input_and_output",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "MarkerPulse",
+    "duration": 2e-08,
+    "port": "qe0:switch"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_output_0",
+     "qe0:switch"
+    ],
+    [
+     "cluster0.module5.digital_input_1",
+     "qe0:switch"
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,126 @@
+{
+  "description": "All eight channels of a QTM in one schedule: four outputs and four inputs.",
+  "timed_schedule": {
+    "name": "timetag_all_channels",
+    "repetitions": 3,
+    "clocks": {},
+    "operations": [
+      {
+        "time": 0.0,
+        "name": "MarkerPulse",
+        "duration": 1e-07,
+        "port": "qe0:switch"
+      },
+      {
+        "time": 1e-07,
+        "name": "MarkerPulse",
+        "duration": 1e-07,
+        "port": "qe1:switch"
+      },
+      {
+        "time": 2e-07,
+        "name": "MarkerPulse",
+        "duration": 1e-07,
+        "port": "qe2:switch"
+      },
+      {
+        "time": 3e-07,
+        "name": "MarkerPulse",
+        "duration": 1e-07,
+        "port": "qe3:switch"
+      },
+      {
+        "time": 0,
+        "name": "TriggerCount",
+        "duration": 1e-06,
+        "port": "qe4:in",
+        "clock": "digital",
+        "acq_label": "c4"
+      },
+      {
+        "time": 0,
+        "name": "TriggerCount",
+        "duration": 1e-06,
+        "port": "qe5:in",
+        "clock": "digital",
+        "acq_label": "c5"
+      },
+      {
+        "time": 0,
+        "name": "TriggerCount",
+        "duration": 1e-06,
+        "port": "qe6:in",
+        "clock": "digital",
+        "acq_label": "c6"
+      },
+      {
+        "time": 0,
+        "name": "TriggerCount",
+        "duration": 1e-06,
+        "port": "qe7:in",
+        "clock": "digital",
+        "acq_label": "c7"
+      },
+      {
+        "time": 3e-06,
+        "name": "IdlePulse",
+        "duration": 4e-09
+      }
+    ]
+  },
+  "hardware_config": {
+    "config_type": "QbloxHardwareCompilationConfig",
+    "version": "0.2",
+    "hardware_description": {
+      "cluster0": {
+        "instrument_type": "Cluster",
+        "ref": "internal",
+        "modules": {
+          "2": {
+            "instrument_type": "QCM"
+          },
+          "5": {
+            "instrument_type": "QTM"
+          }
+        }
+      }
+    },
+    "hardware_options": {},
+    "connectivity": {
+      "graph": [
+        [
+          "cluster0.module5.digital_output_0",
+          "qe0:switch"
+        ],
+        [
+          "cluster0.module5.digital_output_1",
+          "qe1:switch"
+        ],
+        [
+          "cluster0.module5.digital_output_2",
+          "qe2:switch"
+        ],
+        [
+          "cluster0.module5.digital_output_3",
+          "qe3:switch"
+        ],
+        [
+          "cluster0.module5.digital_input_4",
+          "qe4:in"
+        ],
+        [
+          "cluster0.module5.digital_input_5",
+          "qe5:in"
+        ],
+        [
+          "cluster0.module5.digital_input_6",
+          "qe6:in"
+        ],
+        [
+          "cluster0.module5.digital_input_7",
+          "qe7:in"
+        ]
+      ]
+    }
+  }
+}

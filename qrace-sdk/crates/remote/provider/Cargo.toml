@@ -1,0 +1,22 @@
+[package]
+name = "alqontrol-provider"
+description = "Sends circuits as jobs to the backends of a Tergite server, and reads what they measured"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+alqontrol-circuit.workspace = true
+alqontrol-evaluator.workspace = true
+alqontrol-simulator.workspace = true
+alqontrol-transpiler.workspace = true
+aws-lc-rs.workspace = true
+base64.workspace = true
+rfqontrol-error.workspace = true
+rustls-pki-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true

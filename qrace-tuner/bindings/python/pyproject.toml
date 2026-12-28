@@ -1,0 +1,45 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "rfqontrol-tuner"
+description = "Tunes superconducting qubits through rfqontrol"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+dynamic = ["version"]
+dependencies = ["numpy>=1.24", "rfqontrol"]
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+# rfqontrol's Python package, at the commit the Rust crates are built with (the root Cargo.toml),
+# until it is published: a session takes its hardware configuration, and tests use its twin.
+[tool.uv.sources]
+rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "78cc79b9708605f3f412ae37669fb42f65ab49c6", subdirectory = "bindings/python" }
+
+[tool.maturin]
+module-name = "rfqontrol_tuner._native"
+python-source = "python"
+
+# Rebuild the extension when Rust sources change, not only when this file does.
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
+    { file = "src/**/*.rs" },
+    { file = "../../Cargo.lock" },
+    { file = "../../crates/**/*.rs" },
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

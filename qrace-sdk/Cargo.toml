@@ -1,0 +1,64 @@
+[workspace]
+resolver = "2"
+members = ["crates/*/*", "bindings/javascript/generated/*/addon"]
+
+[workspace.package]
+version = "2026.12.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+alqontrol = { path = "crates/interface/rust", version = "2026.12.0" }
+alqontrol-algorithms = { path = "crates/circuits/algorithms", version = "2026.12.0" }
+alqontrol-circuit = { path = "crates/circuits/circuit", version = "2026.12.0" }
+alqontrol-diagram = { path = "crates/drawing/diagram", version = "2026.12.0" }
+alqontrol-evaluator = { path = "crates/circuits/evaluator", version = "2026.12.0" }
+# The C ABI, which the generated addon for JavaScript links.
+alqontrol-ffi = { path = "crates/interface/c", version = "2026.12.0" }
+alqontrol-observables = { path = "crates/simulation/observables", version = "2026.12.0" }
+alqontrol-provider = { path = "crates/remote/provider", version = "2026.12.0" }
+alqontrol-simulator = { path = "crates/simulation/simulator", version = "2026.12.0" }
+# Tests only.
+alqontrol-stand-in = { path = "crates/remote/stand-in", version = "2026.12.0" }
+alqontrol-transpiler = { path = "crates/compiler/transpiler", version = "2026.12.0" }
+# One commit of rfqontrol, until it is published.
+rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+rfqontrol-error = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+rfqontrol-gates = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+rfqontrol-qasm = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+rfqontrol-emulator = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+# Signs requests, and is what rustls encrypts them with already.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "ring-io"] }
+base64 = "0.23"
+cbindgen = { version = "0.29", default-features = false }
+rfqontrol-schedule = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+# The generator of wrappers, which only a test uses.
+rfqontrol-bindgen = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+clap = { version = "4", features = ["derive"] }
+# Node-API, with the BigInt of its version 6: the generated addon for JavaScript.
+napi = { version = "3", features = ["napi6"] }
+napi-build = "2"
+napi-derive = "3"
+num-complex = "0.4"
+rustls-pki-types = { version = "1.16", features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# HTTP, with the certificates the operating system trusts.
+ureq = { version = "3.6", default-features = false, features = ["rustls", "platform-verifier", "json"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# The twin computes every sample of a run: unoptimized, a test on it takes minutes.
+[profile.dev.package.rfqontrol-emulator]
+opt-level = 3
+
+[profile.dev.package.rfqontrol-twin]
+opt-level = 3
+
+[profile.dev.package.num-complex]
+opt-level = 3

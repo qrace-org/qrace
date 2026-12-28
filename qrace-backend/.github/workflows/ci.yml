@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+
+concurrency:
+  # cancel any previous run on this branch or tag that is still in progress
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy && rustup default stable
+      # HDF5 is built from its source, with cmake
+      - name: Install cmake
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+      - name: Check and test
+        env:
+          # lets git, and so cargo, read rfqontrol and rfqontrol-tuner on Next Labs' GitLab,
+          # each with a deploy token of that project whose username is tergite-backend
+          GIT_CONFIG_COUNT: 2
+          GIT_CONFIG_KEY_0: "url.https://tergite-backend:${{ secrets.RFQONTROL_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git.insteadOf"
+          GIT_CONFIG_VALUE_0: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git"
+          GIT_CONFIG_KEY_1: "url.https://tergite-backend:${{ secrets.RFQONTROL_TUNER_DEPLOY_TOKEN }}@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git.insteadOf"
+          GIT_CONFIG_VALUE_1: "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol-tuner.git"
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+
+  upstream:
+    name: Update upstream
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'push' && vars.SHOULD_PUSH_UPSTREAM == 'true' }}
+    needs: [ tests ]
+    steps:
+      - name: Checkout the commit
+        uses: actions/checkout@v4
+
+      - name: Push upstream
+        run: |
+          git config user.email ${{ secrets.UPSTREAM_USER }}
+          git pull -r ${{ secrets.UPSTREAM_REPO }} ${{ github.ref_name }} || echo "${{ github.ref_name }} does not exist"
+          git push ${{ secrets.UPSTREAM_REPO }} ${{ github.ref_name }} || echo "${{ github.ref_name }} already exists"

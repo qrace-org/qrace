@@ -1,0 +1,21 @@
+[package]
+name = "rfqontrol-spirack"
+description = "Qblox SPI rack support for rfqontrol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rfqontrol-error.workspace = true
+rfqontrol-timeouts.workspace = true
+serial2.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+
+[dev-dependencies]
+rfqontrol-emulator.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

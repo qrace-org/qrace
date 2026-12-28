@@ -1,0 +1,805 @@
+{
+ "reference": "openpulse 1.0.1, openqasm3 1.0.2",
+ "cases": [
+  {
+   "name": "no_semicolon",
+   "program": "x q\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "two_semicolons",
+   "program": "x q;;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_gate_on_a_number",
+   "program": "x 1;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_unclosed_scope",
+   "program": "{ x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_stray_closing_brace",
+   "program": "x q; }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_unclosed_parenthesis",
+   "program": "a = (b + c;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_operator_without_a_right_side",
+   "program": "a = b + ;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "two_operators",
+   "program": "a = b * / c;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_unknown_character",
+   "program": "a = b ? c;\n",
+   "error": "QASM3ParsingError: L1:C6: token recognition error at: '?'"
+  },
+  {
+   "name": "a_string_that_is_not_bits",
+   "program": "a = \"abc\";\n",
+   "error": "QASM3ParsingError: L1:C4: token recognition error at: '\"a'"
+  },
+  {
+   "name": "an_empty_string_of_bits",
+   "program": "a = \"\";\n",
+   "error": "QASM3ParsingError: L1:C4: token recognition error at: '\"\"'"
+  },
+  {
+   "name": "an_unterminated_comment",
+   "program": "x q; /* no end\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "version_2",
+   "program": "OPENQASM 2.0;\nqreg q[1];\n",
+   "error": "QASM3ParsingError: program reports being unsupported version '2.0'"
+  },
+  {
+   "name": "version_3_2",
+   "program": "OPENQASM 3.2;\n",
+   "error": "QASM3ParsingError: program reports being unsupported version '3.2'"
+  },
+  {
+   "name": "version_with_three_parts",
+   "program": "OPENQASM 3.1.2;\n",
+   "error": "QASM3ParsingError: version can only be `<major>` or `<major>.<minor>`, but got '3.1.2'"
+  },
+  {
+   "name": "version_without_a_semicolon",
+   "program": "OPENQASM 3\nx q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "version_after_a_statement",
+   "program": "x q;\nOPENQASM 3;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "version_that_is_not_a_number",
+   "program": "OPENQASM three;\n",
+   "error": "QASM3ParsingError: L1:C9: token recognition error at: 't'"
+  },
+  {
+   "name": "an_empty_include",
+   "program": "include \"\";\n",
+   "error": "QASM3ParsingError: L1:C8: token recognition error at: '\"\"'"
+  },
+  {
+   "name": "an_include_without_quotes",
+   "program": "include stdgates;\n",
+   "error": "QASM3ParsingError: L1:C8: token recognition error at: 's'"
+  },
+  {
+   "name": "an_include_over_two_lines",
+   "program": "include \"std\ngates.inc\";\n",
+   "error": "QASM3ParsingError: L1:C8: token recognition error at: '\"std\\n'"
+  },
+  {
+   "name": "an_include_in_a_block",
+   "program": "if (a) { include \"a.inc\"; }\n",
+   "error": "QASM3ParsingError: L1:C9: 'include' statements must be global"
+  },
+  {
+   "name": "an_empty_pragma",
+   "program": "pragma\nx q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_pragma_in_a_block",
+   "program": "if (a) { pragma here\n}\n",
+   "error": "QASM3ParsingError: L1:C9: pragmas must be global"
+  },
+  {
+   "name": "a_pragma_in_a_gate",
+   "program": "gate g q { pragma here\n}\n",
+   "error": "QASM3ParsingError: L1:C11: pragmas must be global"
+  },
+  {
+   "name": "an_annotation_without_a_statement",
+   "program": "@alone\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_annotation_before_a_scope",
+   "program": "@a\n{ x q; }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_annotation_before_a_pragma",
+   "program": "@a\npragma b\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_modifier_without_a_space",
+   "program": "inv @x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_modifier_without_at",
+   "program": "inv x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "pow_without_an_argument",
+   "program": "pow @ x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "inv_with_an_argument",
+   "program": "inv(1) @ x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "gphase_without_an_argument",
+   "program": "gphase q;\n",
+   "error": "QASM3ParsingError: L1:C0: 'gphase' takes exactly one argument, but received []"
+  },
+  {
+   "name": "gphase_with_two_arguments",
+   "program": "gphase(1, 2);\n",
+   "error": "QASM3ParsingError: L1:C0: 'gphase' takes exactly one argument, but received [IntegerLiteral(span=Span(start_line=1, start_column=7, end_line=1, end_column=7), value=1), IntegerLiteral(span=Span(start_line=1, start_column=10, end_line=1, end_column=10), value=2)]"
+  },
+  {
+   "name": "gphase_with_a_duration",
+   "program": "gphase[10ns](1) q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_modified_call_that_measures",
+   "program": "inv @ mz q -> c;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_timed_call_that_measures",
+   "program": "mz[10ns] q -> c;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "measure_without_a_qubit",
+   "program": "measure;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "measure_two_qubits",
+   "program": "measure a, b;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "measure_into_a_number",
+   "program": "measure q -> 1;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "measure_in_a_gate",
+   "program": "gate g q { measure q; }\n",
+   "error": "QASM3ParsingError: L1:C11: cannot have a non-unitary 'measure' instruction in a gate"
+  },
+  {
+   "name": "measure_assigned_in_a_gate",
+   "program": "gate g q { c = measure q; }\n",
+   "error": "QASM3ParsingError: L1:C11: cannot assign to classical parameters in a gate"
+  },
+  {
+   "name": "a_call_that_measures_in_a_gate",
+   "program": "gate g q { mz q -> c; }\n",
+   "error": "QASM3ParsingError: L1:C11: cannot have a non-unitary 'measure' instruction in a gate"
+  },
+  {
+   "name": "reset_in_a_gate",
+   "program": "gate g q { reset q; }\n",
+   "error": "QASM3ParsingError: L1:C11: cannot have a non-unitary 'reset' instruction in a gate"
+  },
+  {
+   "name": "reset_without_a_qubit",
+   "program": "reset;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "reset_two_qubits",
+   "program": "reset a, b;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_assignment_in_a_gate",
+   "program": "gate g q { a = 1; }\n",
+   "error": "QASM3ParsingError: L1:C11: cannot assign to classical parameters in a gate"
+  },
+  {
+   "name": "a_declaration_in_a_gate",
+   "program": "gate g q { int a; }\n",
+   "error": "QASM3ParsingError: L1:C11: cannot declare classical variables in a gate"
+  },
+  {
+   "name": "a_gate_in_a_block",
+   "program": "if (a) { gate g q { } }\n",
+   "error": "QASM3ParsingError: L1:C9: gate definitions must be global"
+  },
+  {
+   "name": "a_gate_in_a_gate",
+   "program": "gate g q { gate h r { } }\n",
+   "error": "QASM3ParsingError: L1:C11: gate definitions must be global"
+  },
+  {
+   "name": "a_gate_without_qubits_defined",
+   "program": "gate g { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_gate_without_a_body",
+   "program": "gate g q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_gate_with_a_typed_parameter",
+   "program": "gate g(int a) q { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_subroutine_in_a_block",
+   "program": "while (a) { def f() { } }\n",
+   "error": "QASM3ParsingError: L1:C12: subroutine definitions must be global"
+  },
+  {
+   "name": "a_subroutine_without_parentheses",
+   "program": "def f { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_subroutine_with_an_untyped_argument",
+   "program": "def f(a) { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_subroutine_returning_an_array",
+   "program": "def f() -> array[int, 2] { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "return_outside_a_subroutine",
+   "program": "return 1;\n",
+   "error": "QASM3ParsingError: L1:C0: 'return' statement outside subroutine"
+  },
+  {
+   "name": "return_in_a_gate",
+   "program": "gate g q { return; }\n",
+   "error": "QASM3ParsingError: L1:C11: 'return' statement outside subroutine"
+  },
+  {
+   "name": "break_outside_a_loop",
+   "program": "break;\n",
+   "error": "QASM3ParsingError: L1:C0: 'break' statement outside loop"
+  },
+  {
+   "name": "continue_outside_a_loop",
+   "program": "if (a) { continue; }\n",
+   "error": "QASM3ParsingError: L1:C9: 'continue' statement outside loop"
+  },
+  {
+   "name": "break_in_a_subroutine_called_from_a_loop",
+   "program": "def f() { break; }\n",
+   "error": "QASM3ParsingError: L1:C10: 'break' statement outside loop"
+  },
+  {
+   "name": "an_extern_in_a_block",
+   "program": "{ if (a) { extern f(); } }\n",
+   "error": "QASM3ParsingError: L1:C11: extern declarations must be global"
+  },
+  {
+   "name": "an_extern_with_named_arguments",
+   "program": "extern f(int a);\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "qubits_in_a_block",
+   "program": "if (a) { qubit q; }\n",
+   "error": "QASM3ParsingError: L1:C9: qubit declarations must be global"
+  },
+  {
+   "name": "qubits_in_a_subroutine",
+   "program": "def f() { qubit q; }\n",
+   "error": "QASM3ParsingError: L1:C10: qubit declarations must be global"
+  },
+  {
+   "name": "a_qreg_in_a_loop",
+   "program": "for int i in [0:1] { qreg q[2]; }\n",
+   "error": "QASM3ParsingError: L1:C21: qubit declarations must be global"
+  },
+  {
+   "name": "input_in_a_block",
+   "program": "if (a) { input int b; }\n",
+   "error": "QASM3ParsingError: L1:C9: 'input' declarations must be global"
+  },
+  {
+   "name": "output_in_a_subroutine",
+   "program": "def f() { output int b; }\n",
+   "error": "QASM3ParsingError: L1:C10: 'output' declarations must be global"
+  },
+  {
+   "name": "an_array_in_a_block",
+   "program": "if (a) { array[int, 2] b; }\n",
+   "error": "QASM3ParsingError: L1:C9: arrays can only be declared globally"
+  },
+  {
+   "name": "an_array_in_a_subroutine",
+   "program": "def f() { array[int, 2] b; }\n",
+   "error": "QASM3ParsingError: L1:C10: arrays can only be declared globally"
+  },
+  {
+   "name": "an_array_of_stretches",
+   "program": "array[stretch, 2] a;\n",
+   "error": "QASM3ParsingError: L1:C6: invalid scalar type for array"
+  },
+  {
+   "name": "an_array_of_arrays",
+   "program": "array[array[int, 2], 2] a;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_array_with_a_negative_size",
+   "program": "array[int, -1] a;\n",
+   "error": "QASM3ParsingError: L1:C11: all array dimensions must be non-negative"
+  },
+  {
+   "name": "an_array_without_a_size",
+   "program": "array[int] a;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_int_of_no_bits",
+   "program": "int[0] a;\n",
+   "error": "QASM3ParsingError: L1:C3: int size must be positive"
+  },
+  {
+   "name": "an_int_of_negative_bits",
+   "program": "int[-8] a;\n",
+   "error": "QASM3ParsingError: L1:C3: int size must be positive"
+  },
+  {
+   "name": "a_uint_of_no_bits",
+   "program": "uint[0] a;\n",
+   "error": "QASM3ParsingError: L1:C4: uint size must be positive"
+  },
+  {
+   "name": "an_angle_of_no_bits",
+   "program": "angle[0] a;\n",
+   "error": "QASM3ParsingError: L1:C5: angle size must be positive"
+  },
+  {
+   "name": "a_qreg_of_no_qubits",
+   "program": "qreg q[0];\n",
+   "error": "QASM3ParsingError: L1:C6: qreg size must be positive"
+  },
+  {
+   "name": "a_creg_of_negative_bits",
+   "program": "creg c[-1];\n",
+   "error": "QASM3ParsingError: L1:C6: creg size must be positive"
+  },
+  {
+   "name": "a_complex_of_ints",
+   "program": "complex[int] a;\n",
+   "error": "QASM3ParsingError: L1:C8: invalid type of complex components"
+  },
+  {
+   "name": "a_complex_of_complex",
+   "program": "complex[complex[float]] a;\n",
+   "error": "QASM3ParsingError: L1:C8: invalid type of complex components"
+  },
+  {
+   "name": "a_bool_with_a_size",
+   "program": "bool[2] a;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_constant_without_a_value",
+   "program": "const int a;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_constant_array",
+   "program": "const array[int, 2] a = {1, 2};\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_input_with_a_value",
+   "program": "input int a = 1;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_declaration_without_a_name",
+   "program": "int = 1;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_keyword_as_a_name",
+   "program": "int measure = 1;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "im_as_a_name",
+   "program": "int im = 1;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "sizeof_without_arguments",
+   "program": "a = sizeof();\n",
+   "error": "QASM3ParsingError: L1:C4: 'sizeof' needs either one or two arguments"
+  },
+  {
+   "name": "sizeof_with_three_arguments",
+   "program": "a = sizeof(b, 1, 2);\n",
+   "error": "QASM3ParsingError: L1:C4: 'sizeof' needs either one or two arguments"
+  },
+  {
+   "name": "a_cast_without_a_value",
+   "program": "a = int();\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_range_with_four_parts",
+   "program": "a[0:1:2:3];\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_empty_index",
+   "program": "a[];\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_empty_set",
+   "program": "a[{}];\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_set_and_an_index",
+   "program": "a[{0}, 1];\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_range_as_a_value",
+   "program": "a = 0:1;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_array_literal_as_an_operand",
+   "program": "a = {1, 2} + 1;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_array_literal_assigned",
+   "program": "a = {1, 2};\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_concatenation_outside_an_alias",
+   "program": "a = b ++ c;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_alias_without_a_value",
+   "program": "let a;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_for_without_a_type",
+   "program": "for i in [0:1] x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_for_over_an_empty_set",
+   "program": "for int i in {} x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_for_over_an_empty_range",
+   "program": "for int i in [] x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_while_without_parentheses",
+   "program": "while a { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_if_without_a_body",
+   "program": "if (a)\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_else_alone",
+   "program": "else x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_case_after_the_default",
+   "program": "switch (a) { default { } case 1 { } }\n",
+   "error": "QASM3ParsingError: L1:C25: 'case' statement after 'default'"
+  },
+  {
+   "name": "two_defaults",
+   "program": "switch (a) { default { } default { } }\n",
+   "error": "QASM3ParsingError: L1:C25: multiple 'default' cases"
+  },
+  {
+   "name": "a_case_without_values",
+   "program": "switch (a) { case { } }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_case_without_braces",
+   "program": "switch (a) { case 1 x q; }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_switch_with_a_statement",
+   "program": "switch (a) { x q; }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_box_without_braces",
+   "program": "box x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_delay_without_a_duration",
+   "program": "delay q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_durationof_without_braces",
+   "program": "a = durationof(x q;);\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_cal_without_braces",
+   "program": "cal x;\n",
+   "error": "QASM3ParsingError: L1:C4: token recognition error at: 'x'"
+  },
+  {
+   "name": "an_unclosed_cal",
+   "program": "cal { a { b }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_defcal_without_qubits",
+   "program": "defcal x { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_defcal_without_a_body",
+   "program": "defcal x $0;\n",
+   "error": "QASM3ParsingError: L1:C11: token recognition error at: ';'"
+  },
+  {
+   "name": "a_defcal_with_a_duration_argument",
+   "program": "defcal x(10ns) $0 { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_defcal_on_an_indexed_qubit",
+   "program": "defcal x q[0] { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_defcalgrammar_in_a_block",
+   "program": "if (a) { defcalgrammar \"openpulse\"; }\n",
+   "error": "QASM3ParsingError: L1:C9: 'defcalgrammar' statements must be global"
+  },
+  {
+   "name": "a_hardware_qubit_without_a_number",
+   "program": "x $q;\n",
+   "error": "QASM3ParsingError: L1:C2: token recognition error at: '$q'"
+  },
+  {
+   "name": "a_number_with_two_underscores",
+   "program": "a = 1__0;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_number_ending_in_an_underscore",
+   "program": "a = 1_;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_exponent_without_digits",
+   "program": "a = 1e;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_unit_glued_to_a_name",
+   "program": "delay[2 sx] q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_dot_between_names",
+   "program": "a = b.c;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_compound_tilde",
+   "program": "a ~= 1;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_assignment_to_a_call",
+   "program": "f(1) = 2;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_assignment_to_a_number",
+   "program": "1 = a;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_statement_after_a_modifier",
+   "program": "ctrl @ if (a) x q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_call_on_a_call",
+   "program": "a = f(1)(2);\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_duration_before_the_arguments",
+   "program": "rx[10ns](pi) q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_defcal_of_a_timed_delay",
+   "program": "defcal delay[d] $0 { }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "keywords_as_gates",
+   "program": "measure(1) q;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_type_alone",
+   "program": "int;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "void_as_a_type",
+   "program": "void a;\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_question_in_a_comment_is_fine_but_not_after",
+   "program": "x q; // ?\n?\n",
+   "error": "QASM3ParsingError: L2:C0: token recognition error at: '?'"
+  },
+  {
+   "name": "an_extern_port",
+   "program": "cal { extern port d0; }\n",
+   "error": "OpenPulseParsingError: Unexpected token 'port' at line 1, column 8."
+  },
+  {
+   "name": "a_variable_named_frame_in_a_cal",
+   "program": "cal { int frame = 1; }\n",
+   "error": "OpenPulseParsingError: Unexpected token 'frame' at line 1, column 5."
+  },
+  {
+   "name": "an_assignment_to_frame",
+   "program": "cal { frame = 1; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '=' at line 1, column 7."
+  },
+  {
+   "name": "an_argument_named_frame",
+   "program": "cal { play(frame, 1); }\n",
+   "error": "OpenPulseParsingError: Unexpected token ',' at line 1, column 11."
+  },
+  {
+   "name": "a_return_in_a_cal",
+   "program": "cal { return; }\n",
+   "error": "QASM3ParsingError: L1:C1: 'return' statement outside subroutine or defcal"
+  },
+  {
+   "name": "a_continue_in_a_cal",
+   "program": "cal { continue; }\n",
+   "error": "QASM3ParsingError: L1:C1: 'continue' statement outside loop"
+  },
+  {
+   "name": "a_break_in_a_defcal",
+   "program": "defcal x $0 { break; }\n",
+   "error": "QASM3ParsingError: L1:C1: 'break' statement outside loop"
+  },
+  {
+   "name": "a_frame_with_a_size",
+   "program": "cal { frame[2] f; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '[' at line 1, column 6."
+  },
+  {
+   "name": "an_array_of_frames",
+   "program": "cal { array[frame, 2] f; }\n",
+   "error": "QASM3ParsingError: L1:C7: invalid scalar type for array"
+  },
+  {
+   "name": "a_sizeof_a_type",
+   "program": "cal { sizeof(frame); }\n",
+   "error": "OpenPulseParsingError: Unexpected token ')' at line 1, column 13."
+  },
+  {
+   "name": "an_attribute_of_a_frame",
+   "program": "cal { f.phase = 1; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '.' at line 1, column 2."
+  },
+  {
+   "name": "a_call_without_a_semicolon",
+   "program": "cal { play(f, w) }\n",
+   "error": "OpenPulseParsingError: Unexpected token '<EOF>' at line 1, column 12."
+  },
+  {
+   "name": "a_pragma_in_a_block_of_a_cal",
+   "program": "cal { if (x) { pragma y\n } }\n",
+   "error": "QASM3ParsingError: L1:C10: pragmas must be global"
+  },
+  {
+   "name": "a_cal_in_a_block_of_a_cal",
+   "program": "cal { a; if (x) { cal { } } c; }\n",
+   "error": "AttributeError: 'NoneType' object has no attribute 'annotations'"
+  },
+  {
+   "name": "words_in_a_cal",
+   "program": "cal { anything { nested { deep } } goes ; here }\n",
+   "error": "OpenPulseParsingError: Unexpected token '{' at line 1, column 10."
+  },
+  {
+   "name": "a_gate_definition_in_a_block_of_a_cal",
+   "program": "cal { if (x) { gate g q { } } }\n",
+   "error": "QASM3ParsingError: L1:C10: gate definitions must be global"
+  },
+  {
+   "name": "an_unclosed_block_in_a_defcal",
+   "program": "defcal x $0 { if (x) { a; }\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "a_closing_brace_in_a_comment_of_a_cal",
+   "program": "cal {\n    // a comment with a } brace\n    port p;\n}\n",
+   "error": "QASM3ParsingError: parse failed"
+  },
+  {
+   "name": "an_empty_list_in_a_cal",
+   "program": "cal { waveform w = {}; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '}' at line 1, column 15."
+  },
+  {
+   "name": "an_empty_list_in_a_list_in_a_defcal",
+   "program": "defcal x $0 { waveform w = {{}}; }\n",
+   "error": "OpenPulseParsingError: Unexpected token '}' at line 1, column 16."
+  }
+ ]
+}

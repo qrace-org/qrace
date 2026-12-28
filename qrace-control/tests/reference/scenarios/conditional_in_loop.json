@@ -1,0 +1,137 @@
+{
+ "description": "A result acquired and played on in each pass of a loop that the instrument runs, and of a loop in a loop.",
+ "each_pass_has_a_bin": true,
+ "timed_schedule": {
+  "name": "conditional_in_loop",
+  "repetitions": 2,
+  "clocks": {
+   "q0.ro": 30000000.0,
+   "q0.01": 50000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "LoopOperation",
+    "repetitions": 3,
+    "pass_duration": 2e-06,
+    "operations": [
+     {
+      "time": 0,
+      "name": "ThresholdedIQIntegration",
+      "duration": 3e-07,
+      "acq_label": "q0",
+      "port": "q0:res",
+      "clock": "q0.ro",
+      "feedback_trigger_label": "q0"
+     },
+     {
+      "time": 8e-07,
+      "name": "ConditionalOperation",
+      "feedback_trigger_label": "q0",
+      "duration": 2.4e-08,
+      "operations": [
+       {
+        "time": 8e-07,
+        "name": "SquarePulse",
+        "amplitude": 0.3,
+        "duration": 2e-08,
+        "port": "q0:mw",
+        "clock": "q0.01"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "time": 6e-06,
+    "name": "LoopOperation",
+    "repetitions": 2,
+    "pass_duration": 6e-06,
+    "operations": [
+     {
+      "time": 6e-06,
+      "name": "LoopOperation",
+      "repetitions": 3,
+      "pass_duration": 2e-06,
+      "operations": [
+       {
+        "time": 6e-06,
+        "name": "ThresholdedIQIntegration",
+        "duration": 3e-07,
+        "acq_label": "q0",
+        "port": "q0:res",
+        "clock": "q0.ro",
+        "feedback_trigger_label": "q0"
+       },
+       {
+        "time": 6.8e-06,
+        "name": "ConditionalOperation",
+        "feedback_trigger_label": "q0",
+        "duration": 2.4e-08,
+        "operations": [
+         {
+          "time": 6.8e-06,
+          "name": "SquarePulse",
+          "amplitude": 0.3,
+          "duration": 2e-08,
+          "port": "q0:mw",
+          "clock": "q0.01"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "time": 1.8e-05,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:res-q0.ro": {
+     "interm_freq": 30000000.0
+    },
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ]
+   ]
+  }
+ }
+}

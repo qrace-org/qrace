@@ -1,0 +1,216 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "description": "Gates next to pulse-level operations.",
+ "device": {
+  "name": "one_qubit",
+  "elements": {
+   "q0": {
+    "name": "q0",
+    "element_type": "BasicTransmonElement",
+    "reset": {
+     "name": "reset",
+     "duration": 0.0002
+    },
+    "rxy": {
+     "name": "rxy",
+     "amp180": 0.1,
+     "beta": 1.25e-10,
+     "duration": 4e-08
+    },
+    "measure": {
+     "name": "measure",
+     "pulse_type": "SquarePulse",
+     "pulse_amp": 0.05,
+     "pulse_duration": 2e-06,
+     "acq_label": 0,
+     "acq_delay": 2e-07,
+     "integration_time": 1.9e-06,
+     "reset_clock_phase": true,
+     "acq_weights_a": {
+      "data": "",
+      "shape": [
+       0
+      ],
+      "dtype": "float64"
+     },
+     "acq_weights_b": {
+      "data": "",
+      "shape": [
+       0
+      ],
+      "dtype": "float64"
+     },
+     "acq_weight_type": "SSB",
+     "acq_rotation": 0.0,
+     "acq_threshold": 0.0
+    },
+    "ports": {
+     "name": "ports",
+     "microwave": "q0:mw",
+     "flux": "q0:fl",
+     "readout": "q0:res"
+    },
+    "clock_freqs": {
+     "name": "clock_freqs",
+     "f01": 5100000000.0,
+     "f12": null,
+     "readout": 7600000000.0
+    }
+   }
+  },
+  "edges": {},
+  "cfg_sched_repetitions": 1024,
+  "keep_original_schedule": true,
+  "hardware_config": null,
+  "scheduling_strategy": "asap"
+ },
+ "schedule": {
+  "name": "gates_and_pulses",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Reset",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "X90",
+    "qubit": "q0"
+   },
+   {
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 1e-07,
+    "port": "q0:fl"
+   },
+   {
+    "name": "IdlePulse",
+    "duration": 5e-08
+   },
+   {
+    "name": "ShiftClockPhase",
+    "phase_shift": 25.0,
+    "clock": "q0.01"
+   },
+   {
+    "name": "DRAGPulse",
+    "amplitude": 0.3,
+    "beta": 2e-10,
+    "phase": 10.0,
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "name": "Rz",
+    "theta": 90,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": 90,
+    "phi": 0,
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   }
+  ]
+ },
+ "timed_schedule": {
+  "name": "gates_and_pulses",
+  "repetitions": 1,
+  "clocks": {
+   "q0.01": 5100000000.0,
+   "q0.ro": 7600000000.0
+  },
+  "operations": [
+   {
+    "time": 0.0,
+    "name": "IdlePulse",
+    "duration": 0.0002
+   },
+   {
+    "time": 0.0002,
+    "name": "DRAGPulse",
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "q0.01",
+    "phase": 0.0,
+    "amplitude": 0.05,
+    "beta": 1.25e-10
+   },
+   {
+    "time": 0.00020004000000000002,
+    "name": "SquarePulse",
+    "duration": 1e-07,
+    "port": "q0:fl",
+    "clock": "cl0.baseband",
+    "amplitude": 0.2
+   },
+   {
+    "time": 0.00020014000000000002,
+    "name": "IdlePulse",
+    "duration": 5e-08
+   },
+   {
+    "time": 0.00020019000000000002,
+    "name": "ShiftClockPhase",
+    "phase_shift": 25.0,
+    "clock": "q0.01"
+   },
+   {
+    "time": 0.00020019000000000002,
+    "name": "DRAGPulse",
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01",
+    "phase": 10.0,
+    "amplitude": 0.3,
+    "beta": 2e-10
+   },
+   {
+    "time": 0.00020021,
+    "name": "ShiftClockPhase",
+    "phase_shift": -90.0,
+    "clock": "q0.01"
+   },
+   {
+    "time": 0.00020021,
+    "name": "DRAGPulse",
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "q0.01",
+    "phase": 0.0,
+    "amplitude": 0.05,
+    "beta": 1.25e-10
+   },
+   {
+    "time": 0.00020025000000000002,
+    "name": "ResetClockPhase",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 0.00020025000000000002,
+    "name": "SquarePulse",
+    "duration": 2e-06,
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "amplitude": 0.05
+   },
+   {
+    "time": 0.00020045000000000002,
+    "name": "IQIntegration",
+    "port": "q0:res",
+    "clock": "q0.ro",
+    "duration": 1.9e-06,
+    "acq_label": "0",
+    "average_segment_repetitions": true
+   }
+  ]
+ }
+}

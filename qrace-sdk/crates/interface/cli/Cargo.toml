@@ -1,0 +1,17 @@
+[package]
+name = "alqontrol-cli"
+description = "The alq command: draws, runs and formats an OpenQASM 3 program"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "alq"
+path = "src/main.rs"
+
+[dependencies]
+alqontrol.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true

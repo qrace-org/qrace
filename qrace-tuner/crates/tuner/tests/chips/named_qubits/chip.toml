@@ -1,0 +1,34 @@
+# two_transmons with its qubits named in another way: neither q and a number, nor in the order of their
+# names. Its noise is another's.
+noise_seed = 13
+
+[transmons.zeta]
+frequency = 4.8e9
+anharmonicity = -230e6
+rabi_frequency = 60e6
+t1 = 60e-6
+t2 = 50e-6
+
+[resonators.zeta]
+frequency = 6.5e9
+dispersive_shift = -1e6
+bare_frequency = 6.502e9
+# At the chip, after the feedline's -20 dB: 0.5 of full scale, which punchout sweeps up to.
+critical_amplitude = 0.05
+internal_quality = 1e6
+coupling_quality = 2e4
+
+[transmons.QB12]
+frequency = 5.1e9
+anharmonicity = -220e6
+rabi_frequency = 50e6
+t1 = 45e-6
+t2 = 40e-6
+
+[resonators.QB12]
+frequency = 6.81e9
+dispersive_shift = -0.8e6
+bare_frequency = 6.812e9
+critical_amplitude = 0.1
+internal_quality = 5e5
+coupling_quality = 3e4

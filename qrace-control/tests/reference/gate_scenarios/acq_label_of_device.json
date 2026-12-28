@@ -1,0 +1,30 @@
+{
+ "description": "The device's label is 7; one Measure has its own.",
+ "device": "one_qubit",
+ "device_changes": {
+  "q0": {
+   "measure": {
+    "acq_label": 7
+   }
+  }
+ },
+ "schedule": {
+  "name": "acq_label_of_device",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_label": "q0"
+   }
+  ]
+ }
+}

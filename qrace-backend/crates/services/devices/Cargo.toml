@@ -1,0 +1,23 @@
+[package]
+name = "bcc-devices"
+description = "The devices of the Backend Control Computer: what each publishes, and its switch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bcc-circuits.workspace = true
+bcc-config.workspace = true
+bcc-db.workspace = true
+bcc-executor.workspace = true
+bcc-mss.workspace = true
+bcc-results.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing = "0.1"
+
+[lints]
+workspace = true

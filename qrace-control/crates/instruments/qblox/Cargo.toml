@@ -1,0 +1,17 @@
+[package]
+name = "rfqontrol-qblox"
+description = "Qblox cluster support for rfqontrol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+rfqontrol-error.workspace = true
+rfqontrol-schedule.workspace = true
+rfqontrol-timeouts.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+yaml_serde.workspace = true
+
+[lints]
+workspace = true

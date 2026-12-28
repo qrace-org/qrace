@@ -1,0 +1,62 @@
+{
+ "description": "A schedule inside a schedule, twice, with a gap at its start.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "nested_schedule",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X90",
+    "qubit": "q0"
+   },
+   {
+    "name": "Schedule",
+    "schedule": {
+     "name": "inner",
+     "operations": [
+      {
+       "name": "X",
+       "qubit": "q0",
+       "rel_time": 3e-08
+      },
+      {
+       "name": "Y",
+       "qubit": "q0"
+      }
+     ]
+    },
+    "rel_time": 1e-08
+   },
+   {
+    "name": "Schedule",
+    "schedule": {
+     "name": "inner",
+     "operations": [
+      {
+       "name": "X",
+       "qubit": "q0",
+       "rel_time": 3e-08
+      },
+      {
+       "name": "Y",
+       "qubit": "q0"
+      }
+     ]
+    },
+    "label": "second"
+   },
+   {
+    "name": "Y90",
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "ref_op": "second",
+    "ref_pt": "center"
+   }
+  ]
+ }
+}

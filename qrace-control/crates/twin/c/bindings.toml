@@ -1,0 +1,40 @@
+# What the wrapper generator cannot read from the source of rfqontrol-twin-ffi.
+# See docs/src/reference/bindgen.md.
+
+# What every generated file starts with.
+header = """
+This code is part of rfqontrol.
+
+(C) Copyright Chalmers Next Labs 2026
+
+This code is licensed under the Apache License, Version 2.0. You may
+obtain a copy of this license in the LICENSE file in the root directory
+of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+
+Any modifications or derivative works of this code must retain this
+copyright notice, and modified files need to carry a notice indicating
+that they have been altered from the originals.
+"""
+
+# Starting a twin opens ports and starts threads.
+long = ["rfq_twin_start"]
+
+# What several threads may read at the same time, as src/lib.rs checks.
+shared = ["RfqTwinChip", "RfqTwinWiring"]
+
+internal = ["csharp", "java"]
+
+[required]
+rfq_twin_chip_new = ["values"]
+rfq_twin_wiring_new = ["values"]
+
+# The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
+[errors]
+cpp = "rfqontrol/error.hpp#rfqontrol::detail::TwinLibraryError"
+csharp = "Rfqontrol.RfqontrolException"
+dart = "../../errors.dart#makeTwinLibraryError"
+java = "rfqontrol.RfqontrolException"
+javascript = "../../dist/errors.js#TwinLibraryError"
+r = "twin_library_failure"
+ruby = "Rfqontrol::Error"
+swift = "TwinLibraryFailure"

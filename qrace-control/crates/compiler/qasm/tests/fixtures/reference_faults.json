@@ -1,0 +1,50 @@
+{
+ "reference": "openpulse 1.0.1, openqasm3 1.0.2",
+ "cases": [
+  {
+   "name": "an_empty_program",
+   "program": "",
+   "error": "AttributeError: 'NoneType' object has no attribute 'line'"
+  },
+  {
+   "name": "only_a_comment",
+   "program": "// nothing here\n",
+   "error": "AttributeError: 'NoneType' object has no attribute 'line'"
+  },
+  {
+   "name": "only_blank_lines",
+   "program": "\n\n",
+   "error": "AttributeError: 'NoneType' object has no attribute 'line'"
+  },
+  {
+   "name": "a_creg_argument_with_a_size",
+   "program": "def f(creg c[2]) { }\n",
+   "error": "AttributeError: 'IntegerLiteral' object has no attribute 'symbol'"
+  },
+  {
+   "name": "a_creg_argument_of_a_defcal",
+   "program": "defcal f(creg c[2]) $0 { }\n",
+   "error": "AttributeError: 'IntegerLiteral' object has no attribute 'symbol'"
+  },
+  {
+   "name": "an_assignment_in_a_cal",
+   "program": "cal { b = 1; }\n",
+   "error": "AttributeError: 'AssignmentStatementContext' object has no attribute 'quantumCallExpression'"
+  },
+  {
+   "name": "a_compound_assignment_in_a_cal",
+   "program": "cal { b += 1; }\n",
+   "error": "AttributeError: 'AssignmentStatementContext' object has no attribute 'quantumCallExpression'"
+  },
+  {
+   "name": "an_assignment_to_an_element_in_a_cal",
+   "program": "cal { b[0] = 1; }\n",
+   "error": "AttributeError: 'AssignmentStatementContext' object has no attribute 'quantumCallExpression'"
+  },
+  {
+   "name": "an_assignment_of_a_frame_in_a_defcal",
+   "program": "defcal x $0 { f = newframe(p, 5e9, 0.0); }\n",
+   "error": "AttributeError: 'AssignmentStatementContext' object has no attribute 'quantumCallExpression'"
+  }
+ ]
+}

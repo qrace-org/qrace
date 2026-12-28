@@ -1,0 +1,32 @@
+{
+ "description": "Reset, X, Y, X90 and Y90, one after the other.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "named_rotations",
+  "repetitions": 100,
+  "operations": [
+   {
+    "name": "Reset",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "Y",
+    "qubit": "q0"
+   },
+   {
+    "name": "X90",
+    "qubit": "q0"
+   },
+   {
+    "name": "Y90",
+    "qubit": "q0"
+   }
+  ]
+ }
+}

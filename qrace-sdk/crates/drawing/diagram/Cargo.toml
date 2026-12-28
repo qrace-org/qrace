@@ -1,0 +1,15 @@
+[package]
+name = "alqontrol-diagram"
+description = "Draws what an OpenQASM 3 program comes to as a circuit diagram in text and SVG, and counts as an SVG chart"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+alqontrol-evaluator.workspace = true
+
+[dev-dependencies]
+rfqontrol-qasm.workspace = true
+
+[lints]
+workspace = true

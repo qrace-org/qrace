@@ -1,0 +1,4740 @@
+{
+  "name": "alqontrol",
+  "library": "alqontrol_ffi",
+  "package": "alqontrol-ffi",
+  "version": "2026.12.0",
+  "prefix": "alq_",
+  "header": "This code is part of alqontrol.\n\n(C) Copyright Chalmers Next Labs 2026\n\nThis code is licensed under the Apache License, Version 2.0. You may\nobtain a copy of this license in the LICENSE file in the root directory\nof this source tree or at http://www.apache.org/licenses/LICENSE-2.0.\n\nAny modifications or derivative works of this code must retain this\ncopyright notice, and modified files need to carry a notice indicating\nthat they have been altered from the originals.",
+  "status": "AlqStatus",
+  "errors": {
+    "message": "alq_last_error_message",
+    "detail": null,
+    "line": "alq_last_error_line",
+    "column": "alq_last_error_column"
+  },
+  "error_classes": {
+    "cpp": "alqontrol/error.hpp#alqontrol::detail::LibraryError",
+    "csharp": "Alqontrol.AlqontrolException",
+    "dart": "../../errors.dart#makeLibraryError",
+    "go": "github.com/chalmersnextlabs/alqontrol/bindings/go/internal/failure",
+    "java": "alqontrol.AlqontrolException",
+    "javascript": "../../dist/errors.js#LibraryError",
+    "python": "..errors#make_library_error",
+    "r": "library_failure",
+    "ruby": "Alqontrol::Error",
+    "swift": "LibraryFailure"
+  },
+  "internal": [
+    "csharp"
+  ],
+  "free_text": "alq_free_string",
+  "constants": [],
+  "enums": [
+    {
+      "name": "AlqEntanglement",
+      "docs": "Which qubits a layer of an ansatz ties together, each pair with a `cx`.",
+      "variants": [
+        {
+          "name": "ALQ_ENTANGLEMENT_REVERSE_LINEAR",
+          "docs": "Each qubit with the next, the last pair first. It gives the same as\n`ALQ_ENTANGLEMENT_FULL`, with fewer gates.",
+          "value": 0
+        },
+        {
+          "name": "ALQ_ENTANGLEMENT_LINEAR",
+          "docs": "Each qubit with the next, the first pair first.",
+          "value": 1
+        },
+        {
+          "name": "ALQ_ENTANGLEMENT_CIRCULAR",
+          "docs": "The last qubit with the first, and then as `ALQ_ENTANGLEMENT_LINEAR`.",
+          "value": 2
+        },
+        {
+          "name": "ALQ_ENTANGLEMENT_FULL",
+          "docs": "Each qubit with every one after it.",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "name": "AlqJobStatus",
+      "docs": "How far a job is.",
+      "variants": [
+        {
+          "name": "ALQ_JOB_QUEUED",
+          "docs": "It waits for its turn.",
+          "value": 0
+        },
+        {
+          "name": "ALQ_JOB_RUNNING",
+          "docs": "",
+          "value": 1
+        },
+        {
+          "name": "ALQ_JOB_DONE",
+          "docs": "It ran, and what it measured can be read.",
+          "value": 2
+        },
+        {
+          "name": "ALQ_JOB_CANCELLED",
+          "docs": "",
+          "value": 3
+        },
+        {
+          "name": "ALQ_JOB_FAILED",
+          "docs": "",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "name": "AlqStatus",
+      "docs": "What a call came to. Anything but `ALQ_OK` is a failure.\n\nThe numbers are those of rfqontrol's `RfqStatus`, which has more of them: alqontrol has no\ninstrument to fail.",
+      "variants": [
+        {
+          "name": "ALQ_OK",
+          "docs": "",
+          "value": 0
+        },
+        {
+          "name": "ALQ_CONNECTION_ERROR",
+          "docs": "A server could not be reached, or the connection broke.",
+          "value": 1
+        },
+        {
+          "name": "ALQ_TIMEOUT",
+          "docs": "A server did not answer in time.",
+          "value": 2
+        },
+        {
+          "name": "ALQ_BACKEND_ERROR",
+          "docs": "A server or a quantum computer reported a failure of its own, such as a job that failed.",
+          "value": 4
+        },
+        {
+          "name": "ALQ_UNSUPPORTED",
+          "docs": "What is asked is not supported: a statement that is not simulated yet, or a circuit of\nmore qubits than fit in memory.",
+          "value": 5
+        },
+        {
+          "name": "ALQ_INVALID_INPUT",
+          "docs": "The caller passed a value that cannot be used.",
+          "value": 6
+        },
+        {
+          "name": "ALQ_INTERNAL_ERROR",
+          "docs": "A fault in alqontrol itself.",
+          "value": 7
+        }
+      ]
+    },
+    {
+      "name": "AlqTheme",
+      "docs": "The page a drawing is made for.",
+      "variants": [
+        {
+          "name": "ALQ_THEME_LIGHT",
+          "docs": "Dark lines on white.",
+          "value": 0
+        },
+        {
+          "name": "ALQ_THEME_DARK",
+          "docs": "Light lines on near black.",
+          "value": 1
+        }
+      ]
+    }
+  ],
+  "structs": [
+    {
+      "name": "AlqBackendInfo",
+      "docs": "What a server says of a quantum computer.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "Zero-terminated text the backend owns, valid until it is freed, as are the two below.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "version",
+          "docs": "",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "description",
+          "docs": "What its owners say of it, or empty text.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "num_qubits",
+          "docs": "",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "is_online",
+          "docs": "",
+          "type": "bool",
+          "pass": "value"
+        },
+        {
+          "name": "is_simulator",
+          "docs": "",
+          "type": "bool",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "AlqComplex",
+      "docs": "A complex number: a real and an imaginary part.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "re",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "im",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "AlqCount",
+      "docs": "One key and its count: a value of the bits and how many shots measured it, or the name of\nan operation and how many of it a circuit has.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "key",
+          "docs": "A value of the bits is written as Qiskit writes it: a character a bit, the first bit of\na register last, and the registers apart by a space, the first register last.\nZero-terminated text the counts own, valid until the counts are freed.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "docs": "",
+          "type": "u64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "AlqCoupling",
+      "docs": "Two qubits of a device that a gate can be on, whichever is the first.",
+      "is_input": true,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "qubit1",
+          "docs": "",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "qubit2",
+          "docs": "",
+          "type": "usize",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "AlqPauliTerm",
+      "docs": "One Pauli string of an observable, and the number it is multiplied by.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "label",
+          "docs": "Zero-terminated text the observable owns, valid until the observable is freed.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "coefficient",
+          "docs": "",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "AlqRegister",
+      "docs": "Qubits or bits declared under one name.",
+      "is_input": false,
+      "is_output": true,
+      "fields": [
+        {
+          "name": "name",
+          "docs": "Zero-terminated text the circuit owns, valid until the circuit is freed.",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "size",
+          "docs": "",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "is_indexed",
+          "docs": "Whether it is declared with a size, as `qubit[2] q;`, so that its members are `q[0]` and\n`q[1]`. One declared without, as `qubit q;`, is `q`.",
+          "type": "bool",
+          "pass": "value"
+        }
+      ]
+    }
+  ],
+  "handles": [
+    {
+      "name": "AlqBackend",
+      "docs": "A quantum computer that a server knows.",
+      "free": "alq_backend_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqBackends",
+      "docs": "The quantum computers a server knew when it was asked.",
+      "free": "alq_backends_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqCircuits",
+      "docs": "Circuits to be sent as one job.",
+      "free": "alq_circuits_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqCounts",
+      "docs": "A count for each key, in the order of the keys as text: how many shots measured each value\nof the bits, or how many of each operation a circuit has.",
+      "free": "alq_counts_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqDrawOptions",
+      "docs": "How a circuit is drawn.\n\nEach option is set by a function of its own, so that an option added later is one more\nfunction, and a caller of the ones there are is not changed.",
+      "free": "alq_draw_options_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqFittedCircuit",
+      "docs": "A circuit fitted to a device, and where its qubits are.",
+      "free": "alq_fitted_circuit_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqGradient",
+      "docs": "How fast the value of an observable grows with each parameter of a circuit: a number a\nparameter.",
+      "free": "alq_gradient_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqHistogramOptions",
+      "docs": "How counts are drawn as SVG. Each option is set by a function of its own.",
+      "free": "alq_histogram_options_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqInstructions",
+      "docs": "The instructions of a circuit, or of one side of an `if`, in the order they are done.",
+      "free": "alq_instructions_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqJob",
+      "docs": "Circuits that were sent to a quantum computer.",
+      "free": "alq_job_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqJobResult",
+      "docs": "What the circuits of a job measured.",
+      "free": "alq_job_result_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqLatexOptions",
+      "docs": "How a circuit is drawn as LaTeX. Each option is set by a function of its own.",
+      "free": "alq_latex_options_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqMeasuredBits",
+      "docs": "What each bit of a circuit was measured as in every shot, by the name of the bit.",
+      "free": "alq_measured_bits_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqMeasuredState",
+      "docs": "What some qubits of a state were measured as, and the state after that.",
+      "free": "alq_measured_state_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqNoiseModel",
+      "docs": "How noisy the qubits of a simulation are. Each kind of noise is set by a function of its\nown.\n\nA chance is from 0 to 1. What is set is checked when a circuit is simulated with it.",
+      "free": "alq_noise_model_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqProvider",
+      "docs": "A server that knows some quantum computers, and the token or the key it is asked with.",
+      "free": "alq_provider_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqQuantumCircuit",
+      "docs": "A quantum circuit: an OpenQASM 3 program, and what is added to it.\n\nA qubit is the number of its place among the qubits of the circuit, from 0, and a bit that\nof its place among the bits.",
+      "free": "alq_quantum_circuit_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqRunOptions",
+      "docs": "How the circuits of a job are run.",
+      "free": "alq_run_options_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqSimulationOptions",
+      "docs": "What is asked of a simulation.\n\nEach option is set by a function of its own, so that an option added later is one more\nfunction, and a caller of the ones there are is not changed.",
+      "free": "alq_simulation_options_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqSimulationResult",
+      "docs": "What a simulation gives: its counts, and the shots and the seed it ran with.",
+      "free": "alq_simulation_result_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqSparsePauliOp",
+      "docs": "A sum of Pauli strings, each with a number: `ZZ + 0.5 * XI`.\n\nA string has a letter a qubit, `I`, `X`, `Y` or `Z`, with qubit 0 last, as the bits of a\ncount's key are and as Qiskit writes one.",
+      "free": "alq_sparse_pauli_op_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqStatevector",
+      "docs": "The state of the qubits of a circuit: an amplitude for each value they can have.",
+      "free": "alq_statevector_free",
+      "is_shared": true,
+      "memory": "alq_statevector_get_memory_size"
+    },
+    {
+      "name": "AlqSvgOptions",
+      "docs": "How a circuit is drawn as SVG. Each option is set by a function of its own.",
+      "free": "alq_svg_options_free",
+      "is_shared": false
+    },
+    {
+      "name": "AlqTarget",
+      "docs": "A device, as the transpiler sees it.",
+      "free": "alq_target_free",
+      "is_shared": true
+    },
+    {
+      "name": "AlqTranspileOptions",
+      "docs": "How a circuit is fitted to a device. Each option is set by a function of its own.",
+      "free": "alq_transpile_options_free",
+      "is_shared": false
+    }
+  ],
+  "functions": [
+    {
+      "name": "alq_adder",
+      "docs": "Makes the circuit that adds a number to another: `b` becomes `a + b`, and `a` stays. Its\ninverse subtracts.\n\nThe registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then\n`carry`, one qubit that is flipped where the sum is too large for `b`, and `helper`, one\nqubit that has to be 0 and is 0 again after. More than 10,000 qubits a number are\n`ALQ_UNSUPPORTED`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "num_state_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backend_free",
+      "docs": "Frees a backend. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_backend_get_info",
+      "docs": "Writes to `*info` what the server said of the backend when it was asked for it.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "info",
+          "type": {
+            "struct": "AlqBackendInfo"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backend_get_target",
+      "docs": "Asks the server for the gates of the backend and the qubits it couples, as its latest\ncalibration has them: what to transpile a circuit to before it is run.\n\nOn success `*target` is a handle to free with `alq_target_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backend_run",
+      "docs": "Sends circuits to be run, as one job, without waiting for it. `options` may be null for the\ndefault ones.\n\nQubit 0 of a circuit is qubit 0 of the backend, which refuses a gate on two qubits that it does\nnot couple: a circuit of several qubits is best transpiled to `alq_backend_get_target` first.\n\nOn success `*job` is a handle to free with `alq_job_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "circuits",
+          "type": {
+            "handle": "AlqCircuits"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqRunOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backends_free",
+      "docs": "Frees backends. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "backends",
+          "type": {
+            "handle": "AlqBackends"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_backends_get_backend",
+      "docs": "Gives the backend at `index`, from 0, as a handle of its own.\n\nOn success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backends",
+          "type": {
+            "handle": "AlqBackends"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_backends_get_count",
+      "docs": "Writes to `*count` how many backends there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "backends",
+          "type": {
+            "handle": "AlqBackends"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_circuits_add",
+      "docs": "Adds a copy of a circuit to the end of the list.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuits",
+          "type": {
+            "handle": "AlqCircuits"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_circuits_free",
+      "docs": "Frees a list of circuits, and not the circuits it was given. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "circuits",
+          "type": {
+            "handle": "AlqCircuits"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_circuits_new",
+      "docs": "Makes a list of circuits, empty, to be sent as one job.\n\nOn success `*circuits` is a handle to free with `alq_circuits_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuits",
+          "type": {
+            "handle": "AlqCircuits"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_convert_qasm2",
+      "docs": "Writes an OpenQASM 2 program as OpenQASM 3, each statement on the line it was on: the version\nbecomes 3.0, and `qelib1.inc` becomes `stdgates.inc` with definitions of the gates that file\nlacks and the program uses.\n\nOn success `*converted` is text to free with `alq_free_string`; on failure it is null. A\nprogram that does not say it is OpenQASM 2 is `ALQ_INVALID_INPUT`, and one with an `opaque`\ngate `ALQ_UNSUPPORTED`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qasm",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "converted",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_counts_free",
+      "docs": "Frees counts. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_counts_from_list",
+      "docs": "Makes counts of keys from elsewhere, as those a device measured: `values[i]` is the count of\n`keys[i]`. They are drawn and asked of an observable as those of a simulation are.\n\nOn success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. Keys\nand values that are not as many are `ALQ_INVALID_INPUT`, and so is a key given twice.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "keys",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "key_count"
+            }
+          }
+        },
+        {
+          "name": "key_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "values",
+          "type": "u64",
+          "pass": {
+            "array": {
+              "length": "value_count"
+            }
+          }
+        },
+        {
+          "name": "value_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_counts_get",
+      "docs": "Writes to `*entry` the key at `index`, from 0, and its count. The keys are in their order\nas text: `00` before `01`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "entry",
+          "type": {
+            "struct": "AlqCount"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_counts_get_count",
+      "docs": "Writes to `*count` how many keys the counts have: how many values of the bits were\nmeasured, or how many operations of different names a circuit has.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_draw",
+      "docs": "Draws a circuit as text for a terminal, as Qiskit draws one: a line a qubit, a double line\na register of bits. Each line ends with a line break.\n\n`options` is null, or how to draw it. On success `*drawing` is text to free with\n`alq_free_string`; on failure it is null. An `if` on what is measured is drawn\nwith both its sides.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqDrawOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "drawing",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_draw_histogram_svg",
+      "docs": "Draws counts as the text of an SVG file: a bar for each key in the order of the keys, as\nhigh as its count. It is one `<svg>` element that needs no other file.\n\n`options` is null, or how to draw it. On success `*svg` is text to free with\n`alq_free_string`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqHistogramOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "svg",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_draw_latex",
+      "docs": "Draws a circuit as the text of a LaTeX file, for a paper, with in each column what `alq_draw`\nhas in it. It uses the package quantikz, of version 1 or later.\n\n`options` is null, or how to draw it. On success `*latex` is text to free with\n`alq_free_string`; on failure it is null. An `if` on what is measured is drawn with both its\nsides.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqLatexOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "latex",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_draw_options_free",
+      "docs": "Frees draw options. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqDrawOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_draw_options_new",
+      "docs": "Makes the options a drawing has unless told otherwise: lines of at most 80 characters.\n\nOn success `*options` is a handle to free with `alq_draw_options_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqDrawOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_draw_options_set_fold",
+      "docs": "Sets the most characters a line has: a longer drawing goes on below, marked with `»` and\n`«`. A `fold` of -1 is for lines as long as the circuit.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqDrawOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "fold",
+          "type": "i32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_draw_svg",
+      "docs": "Draws a circuit as the text of an SVG file, for a page: one `<svg>` element that needs no\nother file, with in each column what `alq_draw` has in it.\n\n`options` is null, or how to draw it. On success `*svg` is text to free with\n`alq_free_string`; on failure it is null. An `if` on what is measured is drawn\nwith both its sides.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSvgOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "svg",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_efficient_su2",
+      "docs": "Makes an ansatz as `alq_real_amplitudes` does, with an `rz` on each qubit after each layer\nof `ry`: `2 * (reps + 1)` parameters for each qubit.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "num_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "entanglement",
+          "type": {
+            "enum": "AlqEntanglement"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "reps",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_estimate_expectation_value",
+      "docs": "Writes to `*value` what an observable is expected to measure of the state a circuit leaves on the\nnoisy qubits of the options: the mean of what each of their shots leaves, which is as close as\nthey are many.\n\n`options` is null, or what is asked of the run. The circuit may measure and reset as it goes, and\nwhat it leaves is then the state after that. The observable is on every qubit of the circuit.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSimulationOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_fitted_circuit_free",
+      "docs": "Frees a fitted circuit. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "fitted",
+          "type": {
+            "handle": "AlqFittedCircuit"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_fitted_circuit_get_circuit",
+      "docs": "Gives the circuit on the qubits of the device, which it names as hardware qubits: `$3`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it\nis null. It may outlive the fitted circuit.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "fitted",
+          "type": {
+            "handle": "AlqFittedCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_fitted_circuit_get_final_layout",
+      "docs": "Writes to `*qubits` the qubit of the device that each qubit of the circuit is on at the end,\nand to `*qubit_count` how many there are. The array is the fitted circuit's, and valid until it\nis freed. On a failure neither is written.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "fitted",
+          "type": {
+            "handle": "AlqFittedCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "out_array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_fitted_circuit_get_initial_layout",
+      "docs": "Writes to `*qubits` the qubit of the device that each qubit of the circuit starts on, and to\n`*qubit_count` how many there are. The array is the fitted circuit's, and valid until it is\nfreed. On a failure neither is written.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "fitted",
+          "type": {
+            "handle": "AlqFittedCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "out_array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_format_qasm",
+      "docs": "Writes a program the one way the library writes OpenQASM 3: a statement a line, blocks\nindented by four spaces. Comments are kept. An OpenQASM 2 program is written as\nOpenQASM 3.\n\nOn success `*formatted` is text to free with `alq_free_string`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qasm",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "formatted",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_free_string",
+      "docs": "Frees text this library gave through a `char **` argument. Passing null does nothing. A\nname given through a `const char **` is not freed: it belongs to the handle it is of.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "owned_text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_get_counts_of_shots",
+      "docs": "Counts what the bits of a circuit were at the end of each shot, under the keys a simulation\ncounts them under. The circuit is the one that ran: that of a fitted circuit.\n\nOn success `*counts` is a handle to free with `alq_counts_free`; on failure it is null. A bit\nthat is measured into and has no values, or not as many as the others, is\n`ALQ_INVALID_INPUT`. A circuit that measures into a bit, or sets one, in an `if` on what it\nmeasures is `ALQ_UNSUPPORTED`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredBits"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_get_expectation_value",
+      "docs": "Writes to `*value` what an observable is expected to measure of the state a circuit leaves: its\nmean over many shots, exactly.\n\nThe circuit is one that `alq_get_statevector` takes, or one of Clifford gates alone, as `h`, `s`\nand `cx` are, on up to 10,000 qubits. The observable is on every qubit of the circuit.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_get_expectation_value_of_counts",
+      "docs": "Writes to `*value` the mean of an observable over the shots that were counted.\n\nThe observable is of `I` and `Z` only, since a count says what each qubit was and nothing of\nits phase: one with an `X` or a `Y` is `ALQ_INVALID_INPUT`. The last character of a key is\nthe bit of qubit 0, so qubit `i` is to be measured into bit `i`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_get_gradient",
+      "docs": "Works out how fast the value of an observable that a circuit is expected to measure grows with\neach of its parameters, where the parameter `names[i]` has the value `values[i]`. Every\nparameter is given one.\n\nThe circuit is one that `alq_get_statevector` takes, whose gates change smoothly with its\nparameters: any other is `ALQ_INVALID_INPUT`. It is run once forward and once back, whatever\nthe number of its parameters. On success `*gradient` is a handle to free with\n`alq_gradient_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "names",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "name_count"
+            }
+          }
+        },
+        {
+          "name": "name_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "values",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "value_count"
+            }
+          }
+        },
+        {
+          "name": "value_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "gradient",
+          "type": {
+            "handle": "AlqGradient"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_get_statevector",
+      "docs": "Gives the state a circuit leaves that neither measures nor resets a qubit it has used.\n\nOn success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is\nnull. Any other circuit is `ALQ_INVALID_INPUT`, since it leaves a different\nstate from shot to shot, and one of more than 28 qubits is `ALQ_UNSUPPORTED`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_get_version",
+      "docs": "The version of the library that is loaded, as `2026.12.0`. It may be another than the one a\nprogram was compiled with.\n\nOn success `*version` is text to free with `alq_free_string`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "version",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_gradient_free",
+      "docs": "Frees a gradient. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "gradient",
+          "type": {
+            "handle": "AlqGradient"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_gradient_get_values",
+      "docs": "Writes to `*values` the numbers of a gradient, in the order of the circuit's parameters, and to\n`*value_count` how many there are. The array is the gradient's, and valid until the gradient is\nfreed. On a failure neither is written.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "gradient",
+          "type": {
+            "handle": "AlqGradient"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": "f64",
+          "pass": {
+            "out_array": {
+              "length": "value_count"
+            }
+          }
+        },
+        {
+          "name": "value_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_grover_operator",
+      "docs": "Makes one step of a search: `oracle`, and then what turns the state about the one the search\nstarts from. That is what `state_preparation` makes of qubits at 0, or every value alike if\nit is null.\n\nThe search is the start, and then this step as many times as `alq_optimal_num_iterations`\nsays. A circuit that is not of gates only is `ALQ_INVALID_INPUT`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "oracle",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "state_preparation",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_grover_oracle",
+      "docs": "Makes the circuit that turns the sign of the amplitude of each marked value, and of no\nother: what `alq_grover_operator` looks for. A value is written as a key of counts is, qubit\n0 last: `011`. More than 400,000 digits together are `ALQ_UNSUPPORTED`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "marked_states",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "marked_state_count"
+            }
+          }
+        },
+        {
+          "name": "marked_state_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_histogram_options_free",
+      "docs": "Frees histogram options. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqHistogramOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_histogram_options_new",
+      "docs": "Makes the options a histogram has unless told otherwise: its own size, for a light page.\n\nOn success `*options` is a handle to free with `alq_histogram_options_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqHistogramOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_histogram_options_set_scale",
+      "docs": "Sets how many times its own size the chart is shown at: 2 for twice as large. A scale that\nis not above 0, or is above 1000, is refused.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqHistogramOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "scale",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_histogram_options_set_theme",
+      "docs": "Sets whether the chart is for a light page or a dark one.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqHistogramOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "theme",
+          "type": {
+            "enum": "AlqTheme"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_free",
+      "docs": "Frees instructions. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_get_clbits",
+      "docs": "Writes to `*clbits` the bits that the instruction at `index` writes, and to `*clbit_count` how\nmany there are. Those an `if_else` reads come before them, and one may come twice.\n\nThe array is the instructions', valid until they are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "clbits",
+          "type": "usize",
+          "pass": {
+            "out_array": {
+              "length": "clbit_count"
+            }
+          }
+        },
+        {
+          "name": "clbit_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_get_condition_clbits",
+      "docs": "Writes to `*clbits` the bits that the `if_else` at `index` is decided by, and to `*clbit_count`\nhow many there are: none for any other instruction.\n\nThe array is the instructions', valid until they are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "clbits",
+          "type": "usize",
+          "pass": {
+            "out_array": {
+              "length": "clbit_count"
+            }
+          }
+        },
+        {
+          "name": "clbit_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_get_condition_values",
+      "docs": "Writes to `*values` the numbers for which the `if_else` at `index` does its first block, and to\n`*value_count` how many there are. The first of the bits that decide is the lowest bit of a\nnumber. For any other number the `else` is done.\n\nThe array is the instructions', valid until they are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": "u64",
+          "pass": {
+            "out_array": {
+              "length": "value_count"
+            }
+          }
+        },
+        {
+          "name": "value_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_get_count",
+      "docs": "Writes to `*count` how many instructions there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_get_else_block",
+      "docs": "Gives what the `if_else` at `index` does if its condition does not hold: no instructions for one\nwithout an `else`, or for one that is no `if_else`.\n\nOn success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "block",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_get_if_block",
+      "docs": "Gives what the `if_else` at `index` does if its condition holds: no instructions for one that is\nno `if_else`.\n\nOn success `*block` is a handle of its own, to free with `alq_instructions_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "block",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_get_name",
+      "docs": "Writes to `*name` what the instruction at `index` is called: the name of a gate, or `gphase`,\n`measure`, `reset`, `barrier`, `delay`, `set_bit` or `if_else`.\n\nIt is zero-terminated text the instructions own, valid until they are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_get_params",
+      "docs": "Writes to `*params` the numbers of the instruction at `index`, and to `*param_count` how many\nthere are: the angles of a gate or a phase in radians, the seconds of a delay, or the 0 or 1 that\n`set_bit` gives a bit.\n\nThe array is the instructions', valid until they are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "params",
+          "type": "f64",
+          "pass": {
+            "out_array": {
+              "length": "param_count"
+            }
+          }
+        },
+        {
+          "name": "param_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_instructions_get_qubits",
+      "docs": "Writes to `*qubits` the qubits that the instruction at `index` is on, and to `*qubit_count` how\nmany there are. The controls of a gate come first, and one of an `if_else` may come twice.\n\nThe array is the instructions', valid until they are freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "out_array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_cancel",
+      "docs": "Asks the backend to cancel the job. At a frontend, only the program that sent a job can.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_free",
+      "docs": "Frees a job, which goes on running. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_get_id",
+      "docs": "Writes to `*job_id` the id that the server knows the job by, for `alq_provider_get_job`.\n\nIt is zero-terminated text the job owns: do not free it. It is valid until the job is freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "job_id",
+          "type": "text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_get_result",
+      "docs": "Waits until the job has ended, and gives what its circuits measured. A job that failed or was\ncancelled is refused with the reason.\n\nOn success `*result` is a handle to free with `alq_job_result_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_get_status",
+      "docs": "Asks the server how far the job is, and writes it to `*job_status`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "job_status",
+          "type": {
+            "enum": "AlqJobStatus"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_result_free",
+      "docs": "Frees the result of a job. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_result_get_circuit_count",
+      "docs": "Writes to `*count` how many circuits the job had.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_result_get_counts",
+      "docs": "Gives how many shots gave each value of the bits of the circuit at `index`, from 0.\n\nOn success `*counts` is a handle to free with `alq_counts_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_result_get_shots",
+      "docs": "Writes to `*shots` how many times each circuit was run.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqJobResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "shots",
+          "type": "u64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_job_wait",
+      "docs": "Waits until the job has ended, or for `timeout` seconds, and writes to `*job_status` how far it\nis then. A job that has not ended is no failure: it may be waited for again.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "timeout",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "job_status",
+          "type": {
+            "enum": "AlqJobStatus"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_last_error_column",
+      "docs": "The column of the program that the last failure on the calling thread is at, from 1 and in\ncharacters, or 0 as `alq_last_error_line` is.",
+      "is_long": false,
+      "returns": {
+        "value": "u32"
+      },
+      "parameters": []
+    },
+    {
+      "name": "alq_last_error_line",
+      "docs": "The line of the program that the last failure on the calling thread is in, from 1, or 0 if\nthe failure is not at a place in a program.",
+      "is_long": false,
+      "returns": {
+        "value": "u32"
+      },
+      "parameters": []
+    },
+    {
+      "name": "alq_last_error_message",
+      "docs": "The message of the last failure on the calling thread, or an empty string if it has had\nnone: the kind of the failure, its line and column if it is in a program, and what is wrong.\n\nThe library owns the string: do not free it. It is valid until the next call of the calling\nthread that fails. Never null.",
+      "is_long": false,
+      "returns": {
+        "value": "text"
+      },
+      "parameters": []
+    },
+    {
+      "name": "alq_latex_options_free",
+      "docs": "Frees LaTeX options. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqLatexOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_latex_options_new",
+      "docs": "Makes the options a LaTeX drawing has unless told otherwise: rows of at most 25 columns.\n\nOn success `*options` is a handle to free with `alq_latex_options_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqLatexOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_latex_options_set_fold",
+      "docs": "Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,\nmarked with `…`. A `fold` of -1 is for one row as long as the circuit.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqLatexOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "fold",
+          "type": "i32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_measured_bits_free",
+      "docs": "Frees measured bits. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredBits"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_measured_bits_new",
+      "docs": "Makes measured bits with no bit in them.\n\nOn success `*measured` is a handle to free with `alq_measured_bits_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredBits"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_measured_bits_set",
+      "docs": "Sets what a bit was measured as: under its name, `c[0]`, a 0 or a 1 for every measurement into\nit, shot by shot, as rfqontrol gives it. The bits take a copy.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredBits"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "values",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "value_count"
+            }
+          }
+        },
+        {
+          "name": "value_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "alq_measured_state_free",
+      "docs": "Frees a measured state. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredState"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_measured_state_get_statevector",
+      "docs": "Gives the state after the measurement, as one of its own.\n\nOn success `*statevector` is a handle to free with `alq_statevector_free`, which may outlive the\nmeasured state; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredState"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_measured_state_get_value",
+      "docs": "Gives what the qubits were, as text to free with `alq_free_string`: the first that was measured is\nthe last character. On failure `*value` is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredState"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_multiplier",
+      "docs": "Makes the circuit that multiplies two numbers: `product` becomes `a * b`, and `a` and `b`\nstay.\n\nThe registers are `a` and `b`, of `num_state_qubits` each with the lowest bit first, then\n`product`, twice as long, and `helper`, one qubit. The last two have to be 0, and `helper`\nis 0 again after. More than 128 qubits a number are `ALQ_UNSUPPORTED`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "num_state_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_add_local",
+      "docs": "Gives some gates or qubits noise of their own, in place of that of the model. Of several that fit,\nthe one added last counts.\n\n`gate` is the name of the gates it is for, such as `cx`, or null for every gate and for qubits\nthat wait or are read. It is for every qubit if `qubit_count` is 0, for that qubit if it is 1, and\nfor the gates on exactly those qubits if it is more. The model takes a copy of `local`, which has\nno local noise of its own.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "gate",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "local",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_free",
+      "docs": "Frees a noise model. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_new",
+      "docs": "Makes a noise model without noise, to set the noise of.\n\nOn success `*noise` is a handle to free with `alq_noise_model_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_set_bit_flip",
+      "docs": "Sets the chance that a gate flips a qubit it is on: an X after it.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "chance",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_set_depolarizing",
+      "docs": "Sets the chance that a gate on one qubit is followed by an X, a Y or a Z, each as likely.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "chance",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_set_depolarizing_pair",
+      "docs": "Sets the chance that a gate on two qubits is followed by an error on the pair: an X, a Y, a Z or\nnothing on each, and not nothing on both. Each of these 15 is as likely.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "chance",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_set_depolarizing_two_qubit",
+      "docs": "Sets the same chance as `alq_noise_model_set_depolarizing` for a gate on two qubits or more,\nfor each of its qubits.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "chance",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_set_phase_flip",
+      "docs": "Sets the chance that a gate flips the phase of a qubit it is on: a Z after it.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "chance",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_set_readout_0_as_1",
+      "docs": "Sets the chance that a qubit at 0 is read as 1.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "chance",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_set_readout_1_as_0",
+      "docs": "Sets the chance that a qubit at 1 is read as 0.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "chance",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_noise_model_set_relaxation",
+      "docs": "Sets how a qubit loses its state as time passes, during a `delay` and during each gate. All\nthree times are in seconds.\n\n`t1` is how long a qubit at 1 takes to have fallen to 0 with a chance of 63%, `t2` how long\nthe phase between 0 and 1 takes to fade to 37%, at most twice `t1`, and `gate_seconds` how\nlong a gate lasts, 0 for gates that take no time. A qubit keeps its state unless this is set.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "t1",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "t2",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "gate_seconds",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_optimal_num_iterations",
+      "docs": "Writes to `*num_iterations` how many steps of a search make a marked value most likely to be\nmeasured, where `num_solutions` of the values of `num_qubits` qubits are marked and the\nsearch starts from every value alike. More steps than this make it less likely again.\n\nMore than 52 qubits are `ALQ_UNSUPPORTED`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "num_solutions",
+          "type": "u64",
+          "pass": "value"
+        },
+        {
+          "name": "num_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "num_iterations",
+          "type": "u32",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_phase_estimation",
+      "docs": "Makes the circuit that estimates the phase of `unitary`, on qubits in a state that it turns\nby a part `φ` of a whole turn and changes in no other way.\n\nThe first `num_evaluation_qubits` qubits are measured afterwards: the number they make,\ndivided by `2^num_evaluation_qubits`, is `φ`, or most likely one of the two nearest to it.\nThe qubits of `unitary` follow them. More than 30 evaluation qubits are `ALQ_INVALID_INPUT`,\nand so is a `unitary` that is not of gates only. More than 900,000 gates of it are\n`ALQ_UNSUPPORTED`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "num_evaluation_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "unitary",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_prepare_state",
+      "docs": "Makes the circuit that gives qubits at 0 a state. `amplitudes` has an amplitude for each\nvalue of the qubits, as `alq_statevector_get_amplitudes` gives them.\n\nThe squares of their sizes add up to 1, or they are `ALQ_INVALID_INPUT`. A state of more\nthan 16 qubits is `ALQ_UNSUPPORTED`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "amplitudes",
+          "type": {
+            "struct": "AlqComplex"
+          },
+          "pass": {
+            "array": {
+              "length": "amplitude_count"
+            }
+          }
+        },
+        {
+          "name": "amplitude_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_free",
+      "docs": "Frees a provider. What it gave stays as it is. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_get_backend",
+      "docs": "Asks the server for the quantum computer of a name.\n\nOn success `*backend` is a handle to free with `alq_backend_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "backend",
+          "type": {
+            "handle": "AlqBackend"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_get_backends",
+      "docs": "Asks the server for the quantum computers it knows, those that are offline too.\n\nOn success `*backends` is a handle to free with `alq_backends_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "backends",
+          "type": {
+            "handle": "AlqBackends"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_get_for_user",
+      "docs": "Gives the same backend as a provider for one of the client's own users: the jobs that it sends and\nfinds are that user's alone. It is for a program that sends jobs for others, as a frontend does.\n`provider` must have been made with a key.\n\nOn success `*user_provider` is a handle to free with `alq_provider_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "user",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "user_provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_get_job",
+      "docs": "Asks the server for a job that was sent before, by its id, from this program or another. The\nbits of its counts are in one register, unless the server has kept the circuits.\n\nOn success `*job` is a handle to free with `alq_job_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "job_id",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "job",
+          "type": {
+            "handle": "AlqJob"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_new",
+      "docs": "Makes a provider of the server at `url`, such as `https://api.example.com` or\n`http://localhost:8002`. `token` is the app token of an account on it, or null for a server\nthat asks for none. Nothing is sent yet.\n\nOn success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "url",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "token",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_provider_new_with_key",
+      "docs": "Makes a provider of the backend at `url`, such as `http://192.168.1.20:8000`, with no frontend\nin between. The admin of the backend must have registered the public key of `client`; `key_file`\nis the path of the PEM file of its private key: RSA, of 3072 to 4096 bits, without a password,\nthat not every user of this computer can read. The key signs each request and is never sent.\nNothing is sent yet.\n\nOn success `*provider` is a handle to free with `alq_provider_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "url",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "client",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "key_file",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "provider",
+          "type": {
+            "handle": "AlqProvider"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_qaoa_ansatz",
+      "docs": "Makes the ansatz of QAOA for a cost to make the least: every value alike, and then `reps`\ntimes the evolution under the cost, `e^(-i·gamma·C)`, and an `rx(2·beta)` on each qubit.\n\nIts parameters are `beta_0`, `beta_1` and on, and then `gamma_0` and on. The strings of a\ncost that do not commute are done one after the other. An ansatz of more than 100,000 gates\nis `ALQ_UNSUPPORTED`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "cost_operator",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "reps",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_qft",
+      "docs": "Makes the Fourier transform of a state of `num_qubits` qubits: the amplitude of each number\n`y` becomes the sum of `e^(2πi·x·y/N)/√N` times the amplitude of `x`, over all `N` numbers\n`x`. Its inverse undoes it. More than 1024 qubits are `ALQ_UNSUPPORTED`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "num_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_add_classical_register",
+      "docs": "Adds `size` bits under a name. They are numbered after the bits there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "size",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_add_quantum_register",
+      "docs": "Adds `size` qubits under a name. They are numbered after the qubits there are.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "size",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_append",
+      "docs": "Applies a gate by its name: `U`, a gate of `stdgates.inc`, or one the program defines. It is\nwhat the `h`, `cx` and `rz` of a wrapper call.\n\n`params` are the angles of the gate, in radians, and `qubits` what it is on, in Qiskit's\norder: controls before targets. `rz` is `(\"rz\", &phi, 1, &qubit, 1)`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "params",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "param_count"
+            }
+          }
+        },
+        {
+          "name": "param_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_append_expressions",
+      "docs": "Applies a gate by its name, with angles written as OpenQASM 3 writes them: `theta`, or\n`2 * theta + pi / 2`.\n\nA name in `params` that the program does not have is a new parameter of the circuit, for\n`alq_quantum_circuit_assign_parameters` to give a value.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "params",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "param_count"
+            }
+          }
+        },
+        {
+          "name": "param_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_assign_parameters",
+      "docs": "Makes the circuit with parameters given values: `values[i]` is for the parameter\n`names[i]`. The parameters it is not given stay parameters, and `circuit` is not changed.\n\nAn integer is given as a whole number, and a `bool` or a `bit` as 0 or 1. On success\n`*assigned` is a handle to free with `alq_quantum_circuit_free`; on failure it is null. A\nname that is no parameter of the circuit is `ALQ_INVALID_INPUT`, and so are names and values\nthat are not as many.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "names",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "name_count"
+            }
+          }
+        },
+        {
+          "name": "name_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "values",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "value_count"
+            }
+          }
+        },
+        {
+          "name": "value_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "assigned",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_barrier",
+      "docs": "Keeps what is before it on these qubits apart from what is after it, in a drawing and when\ngates are merged. With no qubits, `qubit_count` 0, it is on all of them.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_compose",
+      "docs": "Makes a circuit with another after it: qubit `n` of `other` is `qubits[n]` of `circuit`, and\nbit `n` is `clbits[n]`. With no qubits given they are the first of `circuit`, and so with the\nbits.\n\n`circuit` keeps its program and its parameters. `other` is written as the instructions it\ncomes to, so its parameters need values. On success `*composed` is a handle to free with\n`alq_quantum_circuit_free`; on failure it is null. A `circuit` that defines a gate of\n`stdgates.inc` itself is `ALQ_UNSUPPORTED`, and one with an `end` is `ALQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "other",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "clbits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "clbit_count"
+            }
+          }
+        },
+        {
+          "name": "clbit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "composed",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_control",
+      "docs": "Makes the circuit that does what another does where `num_ctrl_qubits` more qubits are all 1.\nThey are its first qubits, in a register `control`. A circuit that measures, resets, sets a\nbit or has an `if` or a `switch` on a bit is `ALQ_INVALID_INPUT`.\n\nOn success `*controlled` is a handle to free with `alq_quantum_circuit_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "num_ctrl_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "controlled",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_copy",
+      "docs": "Makes a circuit that is the same as another, and apart from it: a change to one is no change\nto the other. One may then be simulated on a thread while the other is added to.\n\nOn success `*copy` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "copy",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_count_ops",
+      "docs": "Gives how many of each operation the circuit has, by name: 1 for the key `cx`, 2 for\n`measure`. A barrier is counted too. The circuit is evaluated for it.\n\nOn success `*counts` is a handle to read as the counts of a simulation are and to free with\n`alq_counts_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_delay",
+      "docs": "Makes these qubits wait for a duration in a unit: `ns`, `us`, `ms` or `s`. With no qubits,\n`qubit_count` 0, all of them wait. A duration below 0, or one that is no number, is refused.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "duration",
+          "type": "f64",
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_depth",
+      "docs": "Writes to `*depth` how many steps the circuit takes if operations on different qubits are\ndone at once: the longest row of operations that each wait for the one before. A barrier is\nno step.\n\nThe circuit is evaluated for it, so a circuit that cannot be is refused as it is when it is\ndrawn.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "depth",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_free",
+      "docs": "Frees a circuit. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_from_qasm",
+      "docs": "Reads the circuit an OpenQASM 3 program is. All of the program is kept. An OpenQASM 2 program\nis read too, converted first as `alq_convert_qasm2` converts one.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "qasm",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_from_qasm_file",
+      "docs": "Reads the circuit of an OpenQASM 3 program in a file. A file the program includes is read\nfrom beside it, and its statements are part of the circuit.\n\n`path` is where the file is, as UTF-8 text. On success `*circuit` is a handle to free with\n`alq_quantum_circuit_free`; on failure it is null. A mistake in an included file is at the\nline and column of the `include`, and its message names the file and the place in it. A\nprogram that holds a zero byte, where a text of C ends, is refused.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "path",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_get_creg",
+      "docs": "Writes to `*creg` the classical register at `index`, from 0. The registers are in the order\nof their bits.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "creg",
+          "type": {
+            "struct": "AlqRegister"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_get_creg_count",
+      "docs": "Writes to `*count` how many classical registers the circuit has.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_get_instructions",
+      "docs": "Gives the instructions a circuit comes to: its loops are run, its definitions are opened down to\nthe gates of `stdgates.inc`, and its angles are worked out.\n\nOn success `*instructions` is a handle to free with `alq_instructions_free`; on failure it is\nnull. A circuit with parameters that have no value is `ALQ_INVALID_INPUT`, and one that decides\nanything but an `if` or a `switch` by what it measures is `ALQ_UNSUPPORTED`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "instructions",
+          "type": {
+            "handle": "AlqInstructions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_get_parameter",
+      "docs": "Writes to `*name` the name of the parameter at `index`, from 0. The parameters are in the\norder the program declares them.\n\nThe name is zero-terminated text the circuit owns: do not free it. It is valid until the\ncircuit is freed.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_get_parameter_count",
+      "docs": "Writes to `*count` how many parameters the circuit has: the inputs of its program that are\nyet to be given a value, as `input float theta;`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_get_qreg",
+      "docs": "Writes to `*qreg` the quantum register at `index`, from 0. The registers are in the order\nof their qubits: those of a program that names hardware qubits come first, `$0` and up.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "qreg",
+          "type": {
+            "struct": "AlqRegister"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_get_qreg_count",
+      "docs": "Writes to `*count` how many quantum registers the circuit has.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_inverse",
+      "docs": "Makes the circuit that undoes another: the inverse of each gate, the last first. A circuit that\nmeasures, resets, sets a bit or has an `if` or a `switch` on a bit is `ALQ_INVALID_INPUT`.\n\nOn success `*inverse` is a handle to free with `alq_quantum_circuit_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "inverse",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_measure",
+      "docs": "Measures a qubit into a bit.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubit",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "clbit",
+          "type": "usize",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_measure_all",
+      "docs": "Measures every qubit into a new register of bits, `meas`, after a barrier.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_new",
+      "docs": "Makes a circuit of `num_qubits` qubits in a register `q` and `num_clbits` bits in a register\n`c`, with the gates of `stdgates.inc`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull. More than 65536 qubits, or as many bits, is `ALQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "num_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "num_clbits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_num_clbits",
+      "docs": "Writes to `*num_clbits` how many bits the circuit has.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "num_clbits",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_num_qubits",
+      "docs": "Writes to `*num_qubits` how many qubits the circuit has.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "num_qubits",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_power",
+      "docs": "Makes the circuit that does another `exponent` times, or its inverse if that is below 0. One of\nmore than 1,000,000 instructions is `ALQ_UNSUPPORTED`.\n\nOn success `*power` is a handle to free with `alq_quantum_circuit_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "exponent",
+          "type": "i32",
+          "pass": "value"
+        },
+        {
+          "name": "power",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_reset",
+      "docs": "Puts a qubit back to 0.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubit",
+          "type": "usize",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_size",
+      "docs": "Writes to `*size` how many operations the circuit has: its gates, measurements, resets and\ndelays. The circuit is evaluated for it.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "size",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_quantum_circuit_to_qasm",
+      "docs": "Writes the circuit as the text of an OpenQASM 3 program.\n\nOn success `*qasm` is text to free with `alq_free_string`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qasm",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_real_amplitudes",
+      "docs": "Makes an ansatz of `ry` on each qubit, `reps` times followed by a layer of `cx` and `ry`\nagain. It has real amplitudes only.\n\nIts parameters are `theta_0`, `theta_1` and on, in the order of the gates: `reps + 1` for\neach qubit. An ansatz of more than 100,000 gates is `ALQ_UNSUPPORTED`.\n\nOn success `*circuit` is a handle to free with `alq_quantum_circuit_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "num_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "entanglement",
+          "type": {
+            "enum": "AlqEntanglement"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "reps",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_run_options_free",
+      "docs": "Frees the options of a job. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqRunOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_run_options_new",
+      "docs": "Makes the options of a job: 1024 shots.\n\nOn success `*options` is a handle to free with `alq_run_options_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqRunOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_run_options_set_shots",
+      "docs": "Sets how many times each circuit is run.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqRunOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "shots",
+          "type": "u64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulate",
+      "docs": "Runs a circuit shot by shot, with the noise of the options if they have any, and counts what\nits bits measured.\n\n`options` is null, or what is asked of the run. On success `*result` is a handle to free\nwith `alq_simulation_result_free`; on failure it is null. A circuit of more qubits than the\noptions allow is `ALQ_UNSUPPORTED`, and noise whose chances are not from 0 to 1, or whose\ntimes are not possible, is `ALQ_INVALID_INPUT`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSimulationOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqSimulationResult"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_options_free",
+      "docs": "Frees simulation options. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSimulationOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_options_new",
+      "docs": "Makes the options a simulation has unless told otherwise: 1024 shots, a seed of its own for\neach run, at most 28 qubits, and no noise.\n\nOn success `*options` is a handle to free with `alq_simulation_options_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSimulationOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_options_set_max_qubits",
+      "docs": "Sets the most qubits a circuit may use, unless its gates are Clifford gates alone. A state\ntakes 16 bytes times 2 to the power of its qubits, so each qubit more doubles it: the 28 it\nis unless set are 4 GiB.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSimulationOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "max_qubits",
+          "type": "usize",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_options_set_noise",
+      "docs": "Sets how noisy the qubits are. The options take a copy, so the noise model may be changed or\nfreed after. Gates are exact unless this is set.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSimulationOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "noise",
+          "type": {
+            "handle": "AlqNoiseModel"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_options_set_seed",
+      "docs": "Sets what the random numbers start from: the same seed gives the same counts. Options whose\nseed is not set give each run a seed of its own, which its result names.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSimulationOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "seed",
+          "type": "u64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_options_set_shots",
+      "docs": "Sets how many times the circuit is run. A simulation with no shots is refused.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSimulationOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "shots",
+          "type": "u64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_result_free",
+      "docs": "Frees a simulation result. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqSimulationResult"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_result_get_counts",
+      "docs": "Gives how many shots measured each value of the bits, as counts of their own.\n\nOn success `*counts` is a handle to free with `alq_counts_free`, which may outlive the\nresult; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqSimulationResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_result_get_seed",
+      "docs": "Writes to `*seed` the seed the run used: given again, it gives the same counts again.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqSimulationResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "seed",
+          "type": "u64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_simulation_result_get_shots",
+      "docs": "Writes to `*shots` how many times the circuit was run.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "result",
+          "type": {
+            "handle": "AlqSimulationResult"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "shots",
+          "type": "u64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_sparse_pauli_op_copy",
+      "docs": "Makes an observable that is the same as another, and apart from it: a gradient or an\nexpectation value may be worked out with one on a thread while the other is used, or freed.\n\nOn success `*copy` is a handle to free with `alq_sparse_pauli_op_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "copy",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_sparse_pauli_op_free",
+      "docs": "Frees an observable. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_sparse_pauli_op_from_list",
+      "docs": "Makes the sum of some Pauli strings: `labels[i]` is multiplied by `coefficients[i]`.\n\nThe strings are as long as one another, of 1 to 10,000 letters. On success `*observable` is a\nhandle to free with `alq_sparse_pauli_op_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "labels",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "label_count"
+            }
+          }
+        },
+        {
+          "name": "label_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "coefficients",
+          "type": "f64",
+          "pass": {
+            "array": {
+              "length": "coefficient_count"
+            }
+          }
+        },
+        {
+          "name": "coefficient_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_sparse_pauli_op_get_term",
+      "docs": "Writes to `*term` the Pauli string at `index`, from 0, and its number. They are in the order\nthey were given in.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "term",
+          "type": {
+            "struct": "AlqPauliTerm"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_sparse_pauli_op_get_term_count",
+      "docs": "Writes to `*count` how many Pauli strings the observable is the sum of.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_sparse_pauli_op_num_qubits",
+      "docs": "Writes to `*num_qubits` how many qubits the observable is on: how many letters each of its\nstrings has.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "num_qubits",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_evolve",
+      "docs": "Gives the state that the gates of a circuit leave of a state, which stays as it is.\n\nOn success `*evolved` is a handle to free with `alq_statevector_free`; on failure it is null. The\ncircuit is on as many qubits as the state, and one that measures or resets a qubit is\n`ALQ_INVALID_INPUT`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "evolved",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_expectation_value",
+      "docs": "Writes to `*value` what a state is expected to measure of an observable: its mean over many\nshots. An observable that is not on as many qubits as the state is `ALQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "observable",
+          "type": {
+            "handle": "AlqSparsePauliOp"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "value",
+          "type": "f64",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_free",
+      "docs": "Frees a state. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_from_label",
+      "docs": "Makes a state with a letter a qubit, qubit 0 last: `0`, `1`, `+` for `h` of a 0, `-` for `h` of\na 1, and `r` and `l` for those with an `s` after the `h`.\n\nOn success `*statevector` is a handle to free with `alq_statevector_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "label",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_get_amplitude",
+      "docs": "Writes to `*amplitude` one amplitude of the state: the one at `index` of the array\n`alq_statevector_get_amplitudes` gives.\n\nAn index past the last amplitude is `ALQ_INVALID_INPUT`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "amplitude",
+          "type": {
+            "struct": "AlqComplex"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_get_amplitudes",
+      "docs": "Writes to `*amplitudes` the amplitudes of the state, and to `*amplitude_count` how many\nthere are: 2 to the power of the qubits.\n\nThe amplitude at an index is that of the value of the qubits whose number the index is,\nwhere bit `q` of the number is qubit `q`. The array is the state's, and valid until the\nstate is freed. On a failure neither is written.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "amplitudes",
+          "type": {
+            "struct": "AlqComplex"
+          },
+          "pass": {
+            "out_array": {
+              "length": "amplitude_count"
+            }
+          }
+        },
+        {
+          "name": "amplitude_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_get_memory_size",
+      "docs": "Gives how many bytes the amplitudes of the state take, or 0 if it is null.\n\nIt is for a language whose garbage collector has to be told what a handle holds.",
+      "is_long": false,
+      "returns": {
+        "value": "usize"
+      },
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_get_probabilities",
+      "docs": "Writes to `*probabilities` how likely each value of the qubits is to be measured, and to\n`*probabilities_count` how many there are: 2 to the power of the qubits.\n\nThe probability at an index is that of the value whose number the index is, as with\n`alq_statevector_get_amplitudes`. The array is the state's, and valid until the state is\nfreed. The first call works it out, and takes half as much memory again as the state does.\nOn a failure neither is written.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "probabilities",
+          "type": "f64",
+          "pass": {
+            "out_array": {
+              "length": "probabilities_count"
+            }
+          }
+        },
+        {
+          "name": "probabilities_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_measure",
+      "docs": "Measures some qubits of a state, which stays as it is, or every one if `qubit_count` is 0.\n\n`seed` is null, or what the random numbers start from. On success `*measured` is a handle to free\nwith `alq_measured_state_free`, which says what the qubits were and gives the state after that; on\nfailure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "seed",
+          "type": "u64",
+          "pass": "optional"
+        },
+        {
+          "name": "measured",
+          "type": {
+            "handle": "AlqMeasuredState"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_num_qubits",
+      "docs": "Writes to `*num_qubits` how many qubits the state is of.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "num_qubits",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_sample_counts",
+      "docs": "Measures every qubit of `shots` copies of a state, and counts what they were.\n\n`seed` is null, or what the random numbers start from: the same one gives the same counts. On\nsuccess `*counts` is a handle to free with `alq_counts_free`; on failure it is null.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "shots",
+          "type": "u64",
+          "pass": "value"
+        },
+        {
+          "name": "seed",
+          "type": "u64",
+          "pass": "optional"
+        },
+        {
+          "name": "counts",
+          "type": {
+            "handle": "AlqCounts"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_svg_options_free",
+      "docs": "Frees SVG options. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSvgOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_svg_options_new",
+      "docs": "Makes the options an SVG drawing has unless told otherwise: rows of at most 25 columns, in\nits own size, for a light page.\n\nOn success `*options` is a handle to free with `alq_svg_options_free`; on failure it is\nnull.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSvgOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_svg_options_set_fold",
+      "docs": "Sets the most columns of the circuit a row has: a longer drawing goes on in a row below,\nmarked with `»` and `«`. A `fold` of -1 is for one row as long as the circuit.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSvgOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "fold",
+          "type": "i32",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_svg_options_set_scale",
+      "docs": "Sets how many times its own size the drawing is shown at: 2 for twice as large. A scale\nthat is not above 0, or is above 1000, is refused.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSvgOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "scale",
+          "type": "f64",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_svg_options_set_theme",
+      "docs": "Sets whether the drawing is for a light page or a dark one.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqSvgOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "theme",
+          "type": {
+            "enum": "AlqTheme"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_target_copy",
+      "docs": "Makes a device that is the same as another, and apart from it: a circuit may be fitted to one\non a thread while the other is used, or freed.\n\nOn success `*copy` is a handle to free with `alq_target_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "copy",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_target_free",
+      "docs": "Frees a target. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_target_from_device_config",
+      "docs": "Makes the device a device configuration of rfqontrol describes, from the text of its JSON or\nYAML file. Qubits and couplings that are not calibrated are left out.\n\nOn success `*target` is a handle to free with `alq_target_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_target_get_coupling",
+      "docs": "Writes to `*coupling` the coupling at an index.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "index",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "coupling",
+          "type": {
+            "struct": "AlqCoupling"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_target_get_coupling_count",
+      "docs": "Writes to `*count` how many couplings the device has.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "count",
+          "type": "usize",
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_target_get_qubits",
+      "docs": "Writes to `*qubits` the numbers of the device's qubits, and to `*qubit_count` how many there\nare. The array is the target's, and valid until the target is freed. On a failure neither is\nwritten.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "out_array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_target_new",
+      "docs": "Makes a device of `num_qubits` qubits, counted from 0, with these couplings and gates. A gate\nhas its name in `stdgates.inc`, or is `U`. More than 2048 qubits are `ALQ_UNSUPPORTED`.\n\nOn success `*target` is a handle to free with `alq_target_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "num_qubits",
+          "type": "usize",
+          "pass": "value"
+        },
+        {
+          "name": "couplings",
+          "type": {
+            "struct": "AlqCoupling"
+          },
+          "pass": {
+            "array": {
+              "length": "coupling_count"
+            }
+          }
+        },
+        {
+          "name": "coupling_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "basis_gates",
+          "type": "text",
+          "pass": {
+            "array": {
+              "length": "basis_gate_count"
+            }
+          }
+        },
+        {
+          "name": "basis_gate_count",
+          "type": "usize",
+          "pass": "length"
+        },
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_transpile",
+      "docs": "Fits a circuit to a device: gives one that does the same, but for a phase of the whole state,\nwith the gates of the device only, on qubits it couples.\n\n`options` is null, or how it is fitted. On success `*fitted` is a handle to free with\n`alq_fitted_circuit_free`; on failure it is null. A circuit the device has no room for is\n`ALQ_INVALID_INPUT`.",
+      "is_long": true,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "circuit",
+          "type": {
+            "handle": "AlqQuantumCircuit"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "target",
+          "type": {
+            "handle": "AlqTarget"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqTranspileOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "fitted",
+          "type": {
+            "handle": "AlqFittedCircuit"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_transpile_options_free",
+      "docs": "Frees transpile options. Passing null does nothing.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqTranspileOptions"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_transpile_options_new",
+      "docs": "Makes the options a circuit is fitted with unless told otherwise: optimization level 2, a\nlayout that is chosen, and a reset of the qubits it uses at its start.\n\nOn success `*options` is a handle to free with `alq_transpile_options_free`; on failure it\nis null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqTranspileOptions"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "alq_transpile_options_set_initial_layout",
+      "docs": "Sets the qubit of the device that each qubit of the circuit starts on. The options take a copy.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqTranspileOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "qubits",
+          "type": "usize",
+          "pass": {
+            "array": {
+              "length": "qubit_count"
+            }
+          }
+        },
+        {
+          "name": "qubit_count",
+          "type": "usize",
+          "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "alq_transpile_options_set_optimization_level",
+      "docs": "Sets how much is done to make the circuit short, from 0 to 3. `alq_transpile` refuses another\nlevel.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqTranspileOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "level",
+          "type": "u8",
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "alq_transpile_options_set_should_reset_qubits",
+      "docs": "Sets whether the circuit starts by resetting the qubits it uses. A device starts a shot with\nthem as its last one left them.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "options",
+          "type": {
+            "handle": "AlqTranspileOptions"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "should_reset_qubits",
+          "type": "bool",
+          "pass": "value"
+        }
+      ]
+    }
+  ]
+}

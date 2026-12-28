@@ -1,0 +1,70 @@
+{
+ "description": "Rxy with angles outside ]-180, 180] and [0, 360[.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "rxy_angles",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Rxy",
+    "theta": 90,
+    "phi": 0,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": 45,
+    "phi": 30,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": 270,
+    "phi": 0,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": -180,
+    "phi": 450,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": 360,
+    "phi": 0,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": -90,
+    "phi": -90,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": 12.5,
+    "phi": 359.9999999999,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": 540,
+    "phi": 720,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": 180.000000004,
+    "phi": 0,
+    "qubit": "q0"
+   },
+   {
+    "name": "Rxy",
+    "theta": 0.123456789123,
+    "phi": 10,
+    "qubit": "q0"
+   }
+  ]
+ }
+}

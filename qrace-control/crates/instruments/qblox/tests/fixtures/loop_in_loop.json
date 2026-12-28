@@ -1,0 +1,714 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "loop_in_loop",
+  "repetitions": 2,
+  "clocks": {
+   "q0.01": 50000000.0,
+   "q0.ro": 30000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "LoopOperation",
+    "repetitions": 3,
+    "pass_duration": 5e-07,
+    "operations": [
+     {
+      "time": 0,
+      "name": "SquarePulse",
+      "amplitude": 0.2,
+      "duration": 2e-08,
+      "port": "q0:mw",
+      "clock": "q0.01"
+     },
+     {
+      "time": 4e-08,
+      "name": "LoopOperation",
+      "repetitions": 4,
+      "pass_duration": 6e-08,
+      "operations": [
+       {
+        "time": 4e-08,
+        "name": "GaussPulse",
+        "amplitude": 0.3,
+        "duration": 4e-08,
+        "port": "q0:mw",
+        "clock": "q0.01"
+       },
+       {
+        "time": 8e-08,
+        "name": "ShiftClockPhase",
+        "phase_shift": 30,
+        "clock": "q0.01"
+       }
+      ]
+     },
+     {
+      "time": 2.8e-07,
+      "name": "SquarePulse",
+      "amplitude": 0.1,
+      "duration": 2e-07,
+      "port": "q0:res",
+      "clock": "q0.ro"
+     },
+     {
+      "time": 3e-07,
+      "name": "RampPulse",
+      "amplitude": 0.4,
+      "duration": 1e-07,
+      "port": "q0:mw",
+      "clock": "q0.01"
+     }
+    ]
+   },
+   {
+    "time": 1.5e-06,
+    "name": "GaussPulse",
+    "amplitude": 0.3,
+    "duration": 4e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   },
+   {
+    "time": 2e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0,
+     "lo_freq": null
+    },
+    "q0:res-q0.ro": {
+     "interm_freq": 30000000.0,
+     "lo_freq": null
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ]
+   ]
+  }
+ },
+ "compiled_instructions": {
+  "cluster0": {
+   "settings": {
+    "reference_source": "internal",
+    "sync_on_external_trigger": null
+   },
+   "cluster0_module2": {
+    "sequencers": {
+     "seq0": {
+      "sync_en": true,
+      "channel_name": "complex_output_0",
+      "channel_name_measure": null,
+      "connected_output_indices": [
+       0,
+       1
+      ],
+      "connected_input_indices": [],
+      "sequence": {
+       "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 2,R0 # iterator for loop with label loop3\nloop3:   \n reset_ph  \n upd_param 4 \n move 3,R2 # iterator for loop with label loop8\nloop8:   \n set_awg_gain 6554,0 # setting gain for SquarePulse\n play 0,0,40 # play SquarePulse (20 ns)\n move 4,R3 # iterator for loop with label loop12\nloop12:   \n set_awg_gain 9825,0 # setting gain for GaussPulse\n play 1,1,40 # play GaussPulse (40 ns)\n set_ph_delta 83333333 # increment nco phase\n upd_param 20 \n loop R3,@loop12 \n wait 20 # auto generated wait (20 ns)\n set_awg_gain 12976,0 # setting gain for RampPulse\n play 2,2,200 # play RampPulse (100 ns)\n loop R2,@loop8 \n set_awg_gain 9825,0 # setting gain for GaussPulse\n play 1,1,504 # play GaussPulse (40 ns)\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
+       "waveforms": {
+        "0": {
+         "data": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+         ],
+         "index": 0
+        },
+        "1": {
+         "data": [
+          -0.0001982757018520877,
+          0.00019827570185208565,
+          0.0010007121684926326,
+          0.002556447088155848,
+          0.005445296158744254,
+          0.010581010386123182,
+          0.01931777081176339,
+          0.03353171582533737,
+          0.05563081672384894,
+          0.08843517682255925,
+          0.13487362366535668,
+          0.1974704432111291,
+          0.2776518319775251,
+          0.37497756655306297,
+          0.4864782240388489,
+          0.6063205795701018,
+          0.7260028232688699,
+          0.8351822593044049,
+          0.9230752968631896,
+          0.9801881010331164,
+          1.0,
+          0.9801881010331164,
+          0.92307529686319,
+          0.8351822593044049,
+          0.7260028232688699,
+          0.6063205795701023,
+          0.4864782240388489,
+          0.37497756655306297,
+          0.2776518319775252,
+          0.1974704432111291,
+          0.13487362366535688,
+          0.08843517682255929,
+          0.055630816723848855,
+          0.03353171582533742,
+          0.01931777081176339,
+          0.010581010386123182,
+          0.00544529615874427,
+          0.002556447088155848,
+          0.00100071216849263,
+          0.00019827570185208763
+         ],
+         "index": 1
+        },
+        "2": {
+         "data": [
+          0.0,
+          0.010101010101010104,
+          0.020202020202020207,
+          0.030303030303030307,
+          0.040404040404040414,
+          0.05050505050505051,
+          0.060606060606060615,
+          0.07070707070707072,
+          0.08080808080808083,
+          0.09090909090909091,
+          0.10101010101010102,
+          0.11111111111111112,
+          0.12121212121212123,
+          0.13131313131313133,
+          0.14141414141414144,
+          0.15151515151515152,
+          0.16161616161616166,
+          0.1717171717171717,
+          0.18181818181818182,
+          0.19191919191919193,
+          0.20202020202020204,
+          0.21212121212121213,
+          0.22222222222222224,
+          0.23232323232323235,
+          0.24242424242424246,
+          0.25252525252525254,
+          0.26262626262626265,
+          0.27272727272727276,
+          0.2828282828282829,
+          0.292929292929293,
+          0.30303030303030304,
+          0.31313131313131315,
+          0.3232323232323233,
+          0.3333333333333333,
+          0.3434343434343434,
+          0.35353535353535354,
+          0.36363636363636365,
+          0.37373737373737376,
+          0.38383838383838387,
+          0.3939393939393939,
+          0.4040404040404041,
+          0.4141414141414142,
+          0.42424242424242425,
+          0.43434343434343436,
+          0.4444444444444445,
+          0.4545454545454546,
+          0.4646464646464647,
+          0.47474747474747475,
+          0.4848484848484849,
+          0.49494949494949503,
+          0.5050505050505051,
+          0.5151515151515151,
+          0.5252525252525253,
+          0.5353535353535354,
+          0.5454545454545455,
+          0.5555555555555556,
+          0.5656565656565657,
+          0.5757575757575758,
+          0.585858585858586,
+          0.595959595959596,
+          0.6060606060606061,
+          0.6161616161616162,
+          0.6262626262626263,
+          0.6363636363636364,
+          0.6464646464646466,
+          0.6565656565656566,
+          0.6666666666666666,
+          0.6767676767676769,
+          0.6868686868686869,
+          0.696969696969697,
+          0.7070707070707071,
+          0.7171717171717172,
+          0.7272727272727273,
+          0.7373737373737375,
+          0.7474747474747475,
+          0.7575757575757577,
+          0.7676767676767677,
+          0.7777777777777779,
+          0.7878787878787878,
+          0.7979797979797981,
+          0.8080808080808082,
+          0.8181818181818181,
+          0.8282828282828284,
+          0.8383838383838386,
+          0.8484848484848485,
+          0.8585858585858586,
+          0.8686868686868687,
+          0.8787878787878788,
+          0.888888888888889,
+          0.898989898989899,
+          0.9090909090909092,
+          0.9191919191919192,
+          0.9292929292929294,
+          0.9393939393939394,
+          0.9494949494949495,
+          0.9595959595959597,
+          0.9696969696969698,
+          0.9797979797979798,
+          0.9898989898989901,
+          1.0
+         ],
+         "index": 2
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "nco_en": true,
+      "init_offset_awg_path_I": 0.0,
+      "init_offset_awg_path_Q": 0.0,
+      "init_gain_awg_path_I": 1.0,
+      "init_gain_awg_path_Q": 1.0,
+      "real_mode_enabled": false,
+      "modulation_freq": 50000000.0,
+      "mixer_corr_phase_offset_degree": null,
+      "mixer_corr_gain_ratio": null,
+      "auto_sideband_cal": "off",
+      "integration_length_acq": null,
+      "thresholded_acq_threshold": null,
+      "thresholded_acq_rotation": null,
+      "ttl_acq_input_select": null,
+      "ttl_acq_threshold": null,
+      "ttl_acq_auto_bin_incr_en": null,
+      "nco_prop_delay_comp": null
+     }
+    },
+    "settings": {
+     "offset_ch0_path_I": null,
+     "offset_ch0_path_Q": null,
+     "offset_ch1_path_I": null,
+     "offset_ch1_path_Q": null,
+     "out0_lo_freq_cal_type_default": "off",
+     "out1_lo_freq_cal_type_default": "off",
+     "in0_gain": null,
+     "in1_gain": null,
+     "distortion_corrections": [
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      }
+     ],
+     "net_zero_pulse_settings": {}
+    },
+    "repetitions": 1
+   },
+   "cluster0_module4": {
+    "acq_hardware_mapping": {
+     "seq0": {
+      "non_binned": {},
+      "binned": [],
+      "timetagtrace": null
+     }
+    },
+    "sequencers": {
+     "seq0": {
+      "sync_en": true,
+      "channel_name": "complex_output_0",
+      "channel_name_measure": [
+       "complex_input_0"
+      ],
+      "connected_output_indices": [
+       0,
+       1
+      ],
+      "connected_input_indices": [
+       0,
+       1
+      ],
+      "sequence": {
+       "program": " set_mrk 0 # set markers to 0 (init)\n wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 2,R0 # iterator for loop with label loop3\nloop3:   \n reset_ph  \n upd_param 4 \n move 3,R2 # iterator for loop with label loop8\nloop8:   \n wait 280 # auto generated wait (280 ns)\n set_awg_offs 3277,0 # setting offset for VoltageOffset\n upd_param 196 \n set_awg_offs 0,0 # setting offset for VoltageOffset\n set_awg_gain 3277,0 # setting gain for SquarePulse\n play 0,0,24 # play SquarePulse (4 ns)\n loop R2,@loop8 \n wait 504 # auto generated wait (504 ns)\n add R1,1,R1 \n loop R0,@loop3 \n stop  \n",
+       "waveforms": {
+        "0": {
+         "data": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+         ],
+         "index": 0
+        }
+       },
+       "weights": {},
+       "acquisitions": {}
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "nco_en": true,
+      "init_offset_awg_path_I": 0.0,
+      "init_offset_awg_path_Q": 0.0,
+      "init_gain_awg_path_I": 1.0,
+      "init_gain_awg_path_Q": 1.0,
+      "real_mode_enabled": false,
+      "modulation_freq": 30000000.0,
+      "mixer_corr_phase_offset_degree": null,
+      "mixer_corr_gain_ratio": null,
+      "auto_sideband_cal": "off",
+      "integration_length_acq": null,
+      "thresholded_acq_threshold": null,
+      "thresholded_acq_rotation": null,
+      "ttl_acq_input_select": null,
+      "ttl_acq_threshold": null,
+      "ttl_acq_auto_bin_incr_en": null,
+      "nco_prop_delay_comp": null
+     }
+    },
+    "settings": {
+     "offset_ch0_path_I": null,
+     "offset_ch0_path_Q": null,
+     "offset_ch1_path_I": null,
+     "offset_ch1_path_Q": null,
+     "out0_lo_freq_cal_type_default": "off",
+     "out1_lo_freq_cal_type_default": "off",
+     "in0_gain": null,
+     "in1_gain": null,
+     "distortion_corrections": [
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      },
+      {
+       "exp0": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp1": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp2": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "exp3": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "fir": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       },
+       "ihp": {
+        "config": "bypassed",
+        "marker_delay": "bypassed",
+        "coeffs": null
+       }
+      }
+     ],
+     "net_zero_pulse_settings": {},
+     "lo0_freq": null,
+     "lo1_freq": null,
+     "lo2_freq": null,
+     "lo3_freq": null,
+     "lo4_freq": null,
+     "lo5_freq": null,
+     "out0_att": null,
+     "out1_att": null,
+     "out2_att": null,
+     "out3_att": null,
+     "out4_att": null,
+     "out5_att": null,
+     "in0_att": null,
+     "in1_att": null
+    },
+    "repetitions": 1
+   },
+   "acq_labels_data": {},
+   "repetitions": 1
+  }
+ }
+}

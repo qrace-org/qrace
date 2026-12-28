@@ -1,0 +1,9 @@
+measure,value
+corpus parse ms,23.709
+corpus convert ms,36.342
+corpus compile to device ms,24.778
+corpus Qblox compile ms,197.597
+corpus memory MiB,73.406
+twin 20 CZs first run s,10.967
+twin 20 CZs second run s,0.592
+twin memory MiB,74.219

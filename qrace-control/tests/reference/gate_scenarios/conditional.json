@@ -1,0 +1,86 @@
+{
+ "description": "Operations done only if a measurement came to 1, and a conditional reset.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "conditional",
+  "repetitions": 16,
+  "operations": [
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "ThresholdedIQIntegration",
+    "feedback_trigger_label": "q0",
+    "acq_label": "first",
+    "average_segment_repetitions": false
+   },
+   {
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "q0",
+    "body": {
+     "name": "X",
+     "qubit": "q0"
+    },
+    "rel_time": 3.64e-07
+   },
+   {
+    "name": "X90",
+    "qubit": "q0"
+   },
+   {
+    "name": "ConditionalReset",
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_protocol": "ThresholdedIQIntegration",
+    "feedback_trigger_label": "again",
+    "acq_label": "second"
+   },
+   {
+    "name": "ConditionalOperation",
+    "feedback_trigger_label": "again",
+    "rel_time": 4e-07,
+    "body": {
+     "name": "Schedule",
+     "schedule": {
+      "name": "body",
+      "operations": [
+       {
+        "name": "Y90",
+        "qubit": "q0"
+       },
+       {
+        "name": "IdlePulse",
+        "duration": 2e-08
+       },
+       {
+        "name": "Rz",
+        "theta": 30,
+        "qubit": "q0"
+       },
+       {
+        "name": "SquarePulse",
+        "amplitude": 0.1,
+        "duration": 4e-08,
+        "port": "q0:fl",
+        "ref_pt": "start"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_label": "last"
+   }
+  ]
+ }
+}

@@ -1,0 +1,17 @@
+\documentclass[border=4pt, varwidth=\maxdimen]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{quantikz2}
+\tikzset{
+  barrier/.style={draw=none, inner xsep=2pt, path picture={
+    \draw[dashed] (path picture bounding box.north) -- (path picture bounding box.south);
+  }},
+  bit number/.style={pos=1, above right, font=\scriptsize},
+}
+\begin{document}
+\begin{quantikz}
+\lstick{$\text{$\psi$}$} &  & \gate{H} &  &  &  &  &  & \\
+\lstick{$\text{my\_reg}_{0}$} &  & \gate{R_x(\pi )} & \meter{}\wire[d][2]["0"{bit number}]{c} &  & \gate[1]{\text{If my\_bits[0] ++ my\_bits[1] != 3}}\wire[d][2]{c} & \gate{X} & \gate[1]{\text{End}} & \\
+\lstick{$\text{my\_reg}_{1}$} &  & \gate{{X}^{0.5}} &  & \meter{}\wire[d][1]["1"{bit number}]{c} &  &  &  & \\
+\lstick{$\text{my\_bits}$}\setwiretype{c} & \qwbundle{3} &  &  &  & \control{} &  &  &
+\end{quantikz}
+\end{document}

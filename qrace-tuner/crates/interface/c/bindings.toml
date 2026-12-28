@@ -1,0 +1,66 @@
+# What the wrapper generator of rfqontrol cannot read from the source of rfqontrol-tuner-ffi.
+# See docs/src/reference/bindgen.md in rfqontrol.
+
+# What every generated file starts with.
+header = """
+This code is part of rfqontrol-tuner.
+
+(C) Copyright Chalmers Next Labs 2026
+
+This code is licensed under the Apache License, Version 2.0. You may
+obtain a copy of this license in the LICENSE file in the root directory
+of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+
+Any modifications or derivative works of this code must retain this
+copyright notice, and modified files need to carry a notice indicating
+that they have been altered from the originals.
+"""
+
+# The library has the twin only with its feature: a wrapper's user starts that of rfqontrol's own package.
+skip = ["rfq_tuner_twin_*", "RfqTunerTwin*", "RfqTunerModule*", "RfqTunerRack"]
+
+# The functions that talk to an instrument, wait for the session, or read or analyse data: they may take long, so a
+# wrapper for a language with an event loop runs them off it.
+long = [
+  "rfq_tuner_open",
+  "rfq_tuner_run_node",
+  "rfq_tuner_start_*",
+  "rfq_tuner_tune_advance",
+  "rfq_tuner_tune_end",
+  "rfq_tuner_get_device_*",
+  "rfq_tuner_dataset_read",
+  "rfq_tuner_analyse",
+]
+
+# A session waits for itself, and is stopped from another thread than its call's. The others cannot be changed.
+shared = [
+  "RfqTunerDataset",
+  "RfqTunerDeviceConfig",
+  "RfqTunerDeviceState",
+  "RfqTunerFits",
+  "RfqTunerHardwareConfig",
+  "RfqTunerNodeConfig",
+  "RfqTunerRun",
+  "RfqTunerSession",
+  "RfqTunerSpiConfig",
+]
+
+# The length of each array that is not named `<array>_count` or `<array>_length`.
+[arrays]
+RfqTunerAxis = { values = "length" }
+RfqTunerVariable = { axes = "axis_count", real = "length", imaginary = "length" }
+
+# `rfq_tuner_stop`, which stops a tune of a session, has the shape of one that frees it.
+[free]
+RfqTunerSession = "rfq_tuner_close"
+
+# The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
+[errors]
+cpp = "rfqontrol_tuner/error.hpp#rfqontrol_tuner::detail::LibraryError"
+csharp = "RfqontrolTuner.RfqontrolTunerException"
+java = "rfqontrol.tuner.RfqontrolTunerException"
+javascript = "../../dist/errors.js#LibraryError"
+ruby = "RfqontrolTuner::Error"
+dart = "../../errors.dart#makeLibraryError"
+r = "library_failure"
+swift = "LibraryFailure"

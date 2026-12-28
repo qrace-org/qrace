@@ -1,0 +1,2162 @@
+{
+ "reference": "openpulse 1.0.1, openqasm3 1.0.2",
+ "cases": [
+  {
+   "name": "decimal",
+   "program": "x = 0; y = 123; z = 1_000_000;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 29
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 5
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "x"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 0
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 7,
+       "end_line": 1,
+       "end_column": 14
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 7,
+        "end_line": 1,
+        "end_column": 7
+       },
+       "name": "y"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 11,
+        "end_line": 1,
+        "end_column": 11
+       },
+       "value": 123
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 16,
+       "end_line": 1,
+       "end_column": 29
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 16,
+        "end_line": 1,
+        "end_column": 16
+       },
+       "name": "z"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 20,
+        "end_line": 1,
+        "end_column": 20
+       },
+       "value": 1000000
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "with_a_base",
+   "program": "a = 0b1010; b = 0B1_1; c = 0o17; d = 0xFF; e = 0Xab_cd; f = 0b0;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 63
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 10
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 10
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 12,
+       "end_line": 1,
+       "end_column": 21
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 12,
+        "end_line": 1,
+        "end_column": 12
+       },
+       "name": "b"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 16,
+        "end_line": 1,
+        "end_column": 16
+       },
+       "value": 3
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 23,
+       "end_line": 1,
+       "end_column": 31
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 23,
+        "end_line": 1,
+        "end_column": 23
+       },
+       "name": "c"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 27,
+        "end_line": 1,
+        "end_column": 27
+       },
+       "value": 15
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 33,
+       "end_line": 1,
+       "end_column": 41
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 33,
+        "end_line": 1,
+        "end_column": 33
+       },
+       "name": "d"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 37,
+        "end_line": 1,
+        "end_column": 37
+       },
+       "value": 255
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 43,
+       "end_line": 1,
+       "end_column": 54
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 43,
+        "end_line": 1,
+        "end_column": 43
+       },
+       "name": "e"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 47,
+        "end_line": 1,
+        "end_column": 47
+       },
+       "value": 43981
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 56,
+       "end_line": 1,
+       "end_column": 63
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 56,
+        "end_line": 1,
+        "end_column": 56
+       },
+       "name": "f"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 60,
+        "end_line": 1,
+        "end_column": 60
+       },
+       "value": 0
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "floats",
+   "program": "a = 1.; b = .5; c = 1.5; d = 1e3; e = 1E-3; f = 1.5e+3; g = .5e3; h = 1_0.2_5; i = 1.e2; j = 0.0;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 96
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 6
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 1.0
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 8,
+       "end_line": 1,
+       "end_column": 14
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 8,
+        "end_line": 1,
+        "end_column": 8
+       },
+       "name": "b"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 12,
+        "end_line": 1,
+        "end_column": 12
+       },
+       "value": 0.5
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 16,
+       "end_line": 1,
+       "end_column": 23
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 16,
+        "end_line": 1,
+        "end_column": 16
+       },
+       "name": "c"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 20,
+        "end_line": 1,
+        "end_column": 20
+       },
+       "value": 1.5
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 25,
+       "end_line": 1,
+       "end_column": 32
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 25,
+        "end_line": 1,
+        "end_column": 25
+       },
+       "name": "d"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 29,
+        "end_line": 1,
+        "end_column": 29
+       },
+       "value": 1000.0
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 34,
+       "end_line": 1,
+       "end_column": 42
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 34,
+        "end_line": 1,
+        "end_column": 34
+       },
+       "name": "e"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 38,
+        "end_line": 1,
+        "end_column": 38
+       },
+       "value": 0.001
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 44,
+       "end_line": 1,
+       "end_column": 54
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 44,
+        "end_line": 1,
+        "end_column": 44
+       },
+       "name": "f"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 48,
+        "end_line": 1,
+        "end_column": 48
+       },
+       "value": 1500.0
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 56,
+       "end_line": 1,
+       "end_column": 64
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 56,
+        "end_line": 1,
+        "end_column": 56
+       },
+       "name": "g"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 60,
+        "end_line": 1,
+        "end_column": 60
+       },
+       "value": 500.0
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 66,
+       "end_line": 1,
+       "end_column": 77
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 66,
+        "end_line": 1,
+        "end_column": 66
+       },
+       "name": "h"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 70,
+        "end_line": 1,
+        "end_column": 70
+       },
+       "value": 10.25
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 79,
+       "end_line": 1,
+       "end_column": 87
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 79,
+        "end_line": 1,
+        "end_column": 79
+       },
+       "name": "i"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 83,
+        "end_line": 1,
+        "end_column": 83
+       },
+       "value": 100.0
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 89,
+       "end_line": 1,
+       "end_column": 96
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 89,
+        "end_line": 1,
+        "end_column": 89
+       },
+       "name": "j"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "FloatLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 93,
+        "end_line": 1,
+        "end_column": 93
+       },
+       "value": 0.0
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "imaginary",
+   "program": "a = 2im; b = 2.5im; c = 3 im; d = 1e3im; e = .5 \tim;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 51
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 7
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "ImaginaryLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 2.0
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 9,
+       "end_line": 1,
+       "end_column": 18
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 9,
+        "end_line": 1,
+        "end_column": 9
+       },
+       "name": "b"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "ImaginaryLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 13,
+        "end_line": 1,
+        "end_column": 13
+       },
+       "value": 2.5
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 20,
+       "end_line": 1,
+       "end_column": 28
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 20,
+        "end_line": 1,
+        "end_column": 20
+       },
+       "name": "c"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "ImaginaryLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 24,
+        "end_line": 1,
+        "end_column": 24
+       },
+       "value": 3.0
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 30,
+       "end_line": 1,
+       "end_column": 39
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 30,
+        "end_line": 1,
+        "end_column": 30
+       },
+       "name": "d"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "ImaginaryLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 34,
+        "end_line": 1,
+        "end_column": 34
+       },
+       "value": 1000.0
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 41,
+       "end_line": 1,
+       "end_column": 51
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 41,
+        "end_line": 1,
+        "end_column": 41
+       },
+       "name": "e"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "ImaginaryLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 45,
+        "end_line": 1,
+        "end_column": 45
+       },
+       "value": 0.5
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "booleans",
+   "program": "a = true; b = false;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 19
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 8
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "BooleanLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": true
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 10,
+       "end_line": 1,
+       "end_column": 19
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 10,
+        "end_line": 1,
+        "end_column": 10
+       },
+       "name": "b"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "BooleanLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 14,
+        "end_line": 1,
+        "end_column": 14
+       },
+       "value": false
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "bitstrings",
+   "program": "bit[4] a = \"0110\"; bit[8] b = \"1010_0101\"; bit c = \"1\"; d = \"0000\";\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 66
+    },
+    "statements": [
+     {
+      "node": "ClassicalDeclaration",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 17
+      },
+      "annotations": [],
+      "type": {
+       "node": "BitType",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 5
+       },
+       "size": {
+        "node": "IntegerLiteral",
+        "span": {
+         "start_line": 1,
+         "start_column": 3,
+         "end_line": 1,
+         "end_column": 5
+        },
+        "value": 4
+       }
+      },
+      "identifier": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 7,
+        "end_line": 1,
+        "end_column": 7
+       },
+       "name": "a"
+      },
+      "init_expression": {
+       "node": "BitstringLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 11,
+        "end_line": 1,
+        "end_column": 11
+       },
+       "value": 6,
+       "width": 4
+      }
+     },
+     {
+      "node": "ClassicalDeclaration",
+      "span": {
+       "start_line": 1,
+       "start_column": 19,
+       "end_line": 1,
+       "end_column": 41
+      },
+      "annotations": [],
+      "type": {
+       "node": "BitType",
+       "span": {
+        "start_line": 1,
+        "start_column": 19,
+        "end_line": 1,
+        "end_column": 24
+       },
+       "size": {
+        "node": "IntegerLiteral",
+        "span": {
+         "start_line": 1,
+         "start_column": 22,
+         "end_line": 1,
+         "end_column": 24
+        },
+        "value": 8
+       }
+      },
+      "identifier": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 26,
+        "end_line": 1,
+        "end_column": 26
+       },
+       "name": "b"
+      },
+      "init_expression": {
+       "node": "BitstringLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 30,
+        "end_line": 1,
+        "end_column": 30
+       },
+       "value": 165,
+       "width": 8
+      }
+     },
+     {
+      "node": "ClassicalDeclaration",
+      "span": {
+       "start_line": 1,
+       "start_column": 43,
+       "end_line": 1,
+       "end_column": 54
+      },
+      "annotations": [],
+      "type": {
+       "node": "BitType",
+       "span": {
+        "start_line": 1,
+        "start_column": 43,
+        "end_line": 1,
+        "end_column": 43
+       },
+       "size": null
+      },
+      "identifier": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 47,
+        "end_line": 1,
+        "end_column": 47
+       },
+       "name": "c"
+      },
+      "init_expression": {
+       "node": "BitstringLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 51,
+        "end_line": 1,
+        "end_column": 51
+       },
+       "value": 1,
+       "width": 1
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 56,
+       "end_line": 1,
+       "end_column": 66
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 56,
+        "end_line": 1,
+        "end_column": 56
+       },
+       "name": "d"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "BitstringLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 60,
+        "end_line": 1,
+        "end_column": 60
+       },
+       "value": 0,
+       "width": 4
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "durations",
+   "program": "a = 10ns; b = 1.5us; c = 2µs; d = 3ms; e = 4s; f = 100dt; g = 10 ns; h = .5 ms; i = 1e3 dt; j = 1_0ns;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 101
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 8
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 10.0,
+       "unit": "ns"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 10,
+       "end_line": 1,
+       "end_column": 19
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 10,
+        "end_line": 1,
+        "end_column": 10
+       },
+       "name": "b"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 14,
+        "end_line": 1,
+        "end_column": 14
+       },
+       "value": 1.5,
+       "unit": "us"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 21,
+       "end_line": 1,
+       "end_column": 28
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 21,
+        "end_line": 1,
+        "end_column": 21
+       },
+       "name": "c"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 25,
+        "end_line": 1,
+        "end_column": 25
+       },
+       "value": 2.0,
+       "unit": "us"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 30,
+       "end_line": 1,
+       "end_column": 37
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 30,
+        "end_line": 1,
+        "end_column": 30
+       },
+       "name": "d"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 34,
+        "end_line": 1,
+        "end_column": 34
+       },
+       "value": 3.0,
+       "unit": "ms"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 39,
+       "end_line": 1,
+       "end_column": 45
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 39,
+        "end_line": 1,
+        "end_column": 39
+       },
+       "name": "e"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 43,
+        "end_line": 1,
+        "end_column": 43
+       },
+       "value": 4.0,
+       "unit": "s"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 47,
+       "end_line": 1,
+       "end_column": 56
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 47,
+        "end_line": 1,
+        "end_column": 47
+       },
+       "name": "f"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 51,
+        "end_line": 1,
+        "end_column": 51
+       },
+       "value": 100.0,
+       "unit": "dt"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 58,
+       "end_line": 1,
+       "end_column": 67
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 58,
+        "end_line": 1,
+        "end_column": 58
+       },
+       "name": "g"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 62,
+        "end_line": 1,
+        "end_column": 62
+       },
+       "value": 10.0,
+       "unit": "ns"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 69,
+       "end_line": 1,
+       "end_column": 78
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 69,
+        "end_line": 1,
+        "end_column": 69
+       },
+       "name": "h"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 73,
+        "end_line": 1,
+        "end_column": 73
+       },
+       "value": 0.5,
+       "unit": "ms"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 80,
+       "end_line": 1,
+       "end_column": 90
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 80,
+        "end_line": 1,
+        "end_column": 80
+       },
+       "name": "i"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 84,
+        "end_line": 1,
+        "end_column": 84
+       },
+       "value": 1000.0,
+       "unit": "dt"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 92,
+       "end_line": 1,
+       "end_column": 101
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 92,
+        "end_line": 1,
+        "end_column": 92
+       },
+       "name": "j"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 96,
+        "end_line": 1,
+        "end_column": 96
+       },
+       "value": 10.0,
+       "unit": "ns"
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "hardware_qubits",
+   "program": "x $0; cx $1, $23; $4;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 20
+    },
+    "statements": [
+     {
+      "node": "QuantumGate",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 4
+      },
+      "annotations": [],
+      "modifiers": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "x"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 2,
+         "end_line": 1,
+         "end_column": 2
+        },
+        "name": "$0"
+       }
+      ],
+      "duration": null
+     },
+     {
+      "node": "QuantumGate",
+      "span": {
+       "start_line": 1,
+       "start_column": 6,
+       "end_line": 1,
+       "end_column": 16
+      },
+      "annotations": [],
+      "modifiers": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 6,
+        "end_line": 1,
+        "end_column": 7
+       },
+       "name": "cx"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 9,
+         "end_line": 1,
+         "end_column": 9
+        },
+        "name": "$1"
+       },
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 13,
+         "end_line": 1,
+         "end_column": 13
+        },
+        "name": "$23"
+       }
+      ],
+      "duration": null
+     },
+     {
+      "node": "ExpressionStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 18,
+       "end_line": 1,
+       "end_column": 20
+      },
+      "annotations": [],
+      "expression": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 18,
+        "end_line": 1,
+        "end_column": 18
+       },
+       "name": "$4"
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "names",
+   "program": "π = 1; _a = 2; a_1 = 3; Ünïcödé = 4; __ = 5; trueish = 6; integer = 7; ims = 8;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 78
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 5
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "π"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 1
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 7,
+       "end_line": 1,
+       "end_column": 13
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 7,
+        "end_line": 1,
+        "end_column": 7
+       },
+       "name": "_a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 12,
+        "end_line": 1,
+        "end_column": 12
+       },
+       "value": 2
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 15,
+       "end_line": 1,
+       "end_column": 22
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 15,
+        "end_line": 1,
+        "end_column": 15
+       },
+       "name": "a_1"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 21,
+        "end_line": 1,
+        "end_column": 21
+       },
+       "value": 3
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 24,
+       "end_line": 1,
+       "end_column": 35
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 24,
+        "end_line": 1,
+        "end_column": 24
+       },
+       "name": "Ünïcödé"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 34,
+        "end_line": 1,
+        "end_column": 34
+       },
+       "value": 4
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 37,
+       "end_line": 1,
+       "end_column": 43
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 37,
+        "end_line": 1,
+        "end_column": 37
+       },
+       "name": "__"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 42,
+        "end_line": 1,
+        "end_column": 42
+       },
+       "value": 5
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 45,
+       "end_line": 1,
+       "end_column": 56
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 45,
+        "end_line": 1,
+        "end_column": 45
+       },
+       "name": "trueish"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 55,
+        "end_line": 1,
+        "end_column": 55
+       },
+       "value": 6
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 58,
+       "end_line": 1,
+       "end_column": 69
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 58,
+        "end_line": 1,
+        "end_column": 58
+       },
+       "name": "integer"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 68,
+        "end_line": 1,
+        "end_column": 68
+       },
+       "value": 7
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 71,
+       "end_line": 1,
+       "end_column": 78
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 71,
+        "end_line": 1,
+        "end_column": 71
+       },
+       "name": "ims"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 77,
+        "end_line": 1,
+        "end_column": 77
+       },
+       "value": 8
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_number_before_a_name",
+   "program": "a = 1 s;\nb = 2 dt;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 2,
+     "end_column": 8
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 7
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 1.0,
+       "unit": "s"
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 2,
+       "start_column": 0,
+       "end_line": 2,
+       "end_column": 8
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 2,
+        "start_column": 0,
+        "end_line": 2,
+        "end_column": 0
+       },
+       "name": "b"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "DurationLiteral",
+       "span": {
+        "start_line": 2,
+        "start_column": 4,
+        "end_line": 2,
+        "end_column": 4
+       },
+       "value": 2.0,
+       "unit": "dt"
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "the_largest_integer",
+   "program": "a = 18446744073709551615; b = 0xFFFFFFFFFFFFFFFF;\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 48
+    },
+    "statements": [
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 24
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 0
+       },
+       "name": "a"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 4,
+        "end_line": 1,
+        "end_column": 4
+       },
+       "value": 18446744073709551615
+      }
+     },
+     {
+      "node": "ClassicalAssignment",
+      "span": {
+       "start_line": 1,
+       "start_column": 26,
+       "end_line": 1,
+       "end_column": 48
+      },
+      "annotations": [],
+      "lvalue": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 26,
+        "end_line": 1,
+        "end_column": 26
+       },
+       "name": "b"
+      },
+      "op": "=",
+      "rvalue": {
+       "node": "IntegerLiteral",
+       "span": {
+        "start_line": 1,
+        "start_column": 30,
+        "end_line": 1,
+        "end_column": 30
+       },
+       "value": 18446744073709551615
+      }
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_range_of_numbers",
+   "program": "a[0:1]; b[1:2:10]; c[1.5:2.5];\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 29
+    },
+    "statements": [
+     {
+      "node": "ExpressionStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 6
+      },
+      "annotations": [],
+      "expression": {
+       "node": "IndexExpression",
+       "span": {
+        "start_line": 1,
+        "start_column": 0,
+        "end_line": 1,
+        "end_column": 5
+       },
+       "collection": {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 0,
+         "end_line": 1,
+         "end_column": 0
+        },
+        "name": "a"
+       },
+       "index": [
+        {
+         "node": "RangeDefinition",
+         "span": {
+          "start_line": 1,
+          "start_column": 2,
+          "end_line": 1,
+          "end_column": 4
+         },
+         "start": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 1,
+           "start_column": 2,
+           "end_line": 1,
+           "end_column": 2
+          },
+          "value": 0
+         },
+         "end": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 1,
+           "start_column": 4,
+           "end_line": 1,
+           "end_column": 4
+          },
+          "value": 1
+         },
+         "step": null
+        }
+       ]
+      }
+     },
+     {
+      "node": "ExpressionStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 8,
+       "end_line": 1,
+       "end_column": 17
+      },
+      "annotations": [],
+      "expression": {
+       "node": "IndexExpression",
+       "span": {
+        "start_line": 1,
+        "start_column": 8,
+        "end_line": 1,
+        "end_column": 16
+       },
+       "collection": {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 8,
+         "end_line": 1,
+         "end_column": 8
+        },
+        "name": "b"
+       },
+       "index": [
+        {
+         "node": "RangeDefinition",
+         "span": {
+          "start_line": 1,
+          "start_column": 10,
+          "end_line": 1,
+          "end_column": 14
+         },
+         "start": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 1,
+           "start_column": 10,
+           "end_line": 1,
+           "end_column": 10
+          },
+          "value": 1
+         },
+         "end": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 1,
+           "start_column": 14,
+           "end_line": 1,
+           "end_column": 14
+          },
+          "value": 10
+         },
+         "step": {
+          "node": "IntegerLiteral",
+          "span": {
+           "start_line": 1,
+           "start_column": 12,
+           "end_line": 1,
+           "end_column": 12
+          },
+          "value": 2
+         }
+        }
+       ]
+      }
+     },
+     {
+      "node": "ExpressionStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 19,
+       "end_line": 1,
+       "end_column": 29
+      },
+      "annotations": [],
+      "expression": {
+       "node": "IndexExpression",
+       "span": {
+        "start_line": 1,
+        "start_column": 19,
+        "end_line": 1,
+        "end_column": 28
+       },
+       "collection": {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 19,
+         "end_line": 1,
+         "end_column": 19
+        },
+        "name": "c"
+       },
+       "index": [
+        {
+         "node": "RangeDefinition",
+         "span": {
+          "start_line": 1,
+          "start_column": 21,
+          "end_line": 1,
+          "end_column": 25
+         },
+         "start": {
+          "node": "FloatLiteral",
+          "span": {
+           "start_line": 1,
+           "start_column": 21,
+           "end_line": 1,
+           "end_column": 21
+          },
+          "value": 1.5
+         },
+         "end": {
+          "node": "FloatLiteral",
+          "span": {
+           "start_line": 1,
+           "start_column": 25,
+           "end_line": 1,
+           "end_column": 25
+          },
+          "value": 2.5
+         },
+         "step": null
+        }
+       ]
+      }
+     }
+    ],
+    "version": null
+   }
+  }
+ ]
+}

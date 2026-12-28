@@ -1,0 +1,14 @@
+{
+ "description": "A qubit the device does not have.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_unknown_element",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q9"
+   }
+  ]
+ }
+}

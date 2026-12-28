@@ -1,0 +1,560 @@
+{
+ "reference": "openpulse 1.0.1, openqasm3 1.0.2",
+ "cases": [
+  {
+   "name": "a_block_on_its_own",
+   "program": "cal { a; { b; } c; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 19
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 19
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_gate_definition",
+   "program": "cal { a; gate g q { } c; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 25
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 25
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_measurement_with_an_arrow",
+   "program": "cal { a; measure $0 -> c; c; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 29
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 29
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_measurement_alone",
+   "program": "defcal x $0 { a; measure $0; c; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 32
+    },
+    "statements": [
+     {
+      "node": "CalibrationDefinition",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 32
+      },
+      "annotations": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 7,
+        "end_line": 1,
+        "end_column": 7
+       },
+       "name": "x"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 9,
+         "end_line": 1,
+         "end_column": 9
+        },
+        "name": "$0"
+       }
+      ],
+      "return_type": null,
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 14,
+         "end_line": 1,
+         "end_column": 15
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 14,
+          "end_line": 1,
+          "end_column": 14
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_creg",
+   "program": "cal { a; creg c[2]; d; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 23
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 23
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_qreg",
+   "program": "cal { a; qreg q[2]; d; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 23
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 23
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_defcalgrammar",
+   "program": "cal { a; defcalgrammar \"openpulse\"; c; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 39
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 39
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_cal_in_a_cal",
+   "program": "cal { a; cal { } c; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 20
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 20
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_defcal_in_a_cal",
+   "program": "cal { a; defcal x $0 { } c; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 28
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 28
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_cal_in_a_defcal",
+   "program": "defcal x $0 { cal { } }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 22
+    },
+    "statements": [
+     {
+      "node": "CalibrationDefinition",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 22
+      },
+      "annotations": [],
+      "name": {
+       "node": "Identifier",
+       "span": {
+        "start_line": 1,
+        "start_column": 7,
+        "end_line": 1,
+        "end_column": 7
+       },
+       "name": "x"
+      },
+      "arguments": [],
+      "qubits": [
+       {
+        "node": "Identifier",
+        "span": {
+         "start_line": 1,
+         "start_column": 9,
+         "end_line": 1,
+         "end_column": 9
+        },
+        "name": "$0"
+       }
+      ],
+      "return_type": null,
+      "body": []
+     }
+    ],
+    "version": null
+   }
+  },
+  {
+   "name": "a_version",
+   "program": "cal { a; OPENQASM 3; c; }\n",
+   "tree": {
+    "node": "Program",
+    "span": {
+     "start_line": 1,
+     "start_column": 0,
+     "end_line": 1,
+     "end_column": 24
+    },
+    "statements": [
+     {
+      "node": "CalibrationStatement",
+      "span": {
+       "start_line": 1,
+       "start_column": 0,
+       "end_line": 1,
+       "end_column": 24
+      },
+      "annotations": [],
+      "body": [
+       {
+        "node": "ExpressionStatement",
+        "span": {
+         "start_line": 1,
+         "start_column": 6,
+         "end_line": 1,
+         "end_column": 7
+        },
+        "annotations": [],
+        "expression": {
+         "node": "Identifier",
+         "span": {
+          "start_line": 1,
+          "start_column": 6,
+          "end_line": 1,
+          "end_column": 6
+         },
+         "name": "a"
+        }
+       }
+      ]
+     }
+    ],
+    "version": null
+   }
+  }
+ ]
+}

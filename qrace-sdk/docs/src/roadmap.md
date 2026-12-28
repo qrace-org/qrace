@@ -1,0 +1,69 @@
+# Roadmap
+
+What is left to do. Development is a series of prototypes, each more capable than the last. A prototype is
+working software: it runs end to end, has automated tests, is shown working, and is reviewed before the next.
+
+The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
+prototypes grow into is in [the design](./design.md).
+
+## Where it stands
+
+Prototypes 1, 4 and 5 are finished, and the others but for what is listed here. A circuit is built, drawn, simulated,
+fitted to a device and sent to a backend as a job, from Rust, C, Python, JavaScript and TypeScript, Java, C#, C++, Go,
+R, Swift, Dart and Ruby. No package is published.
+
+## Prototype 2: the whole language
+
+- An alias (`let`) that joins bits a block declares with bits declared outside every block.
+- Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
+  and the steps of a device are, which a circuit does not say.
+- Integers of more than 64 bits.
+
+## Prototype 3: JavaScript, C# and Java
+
+- The packages built in CI on all three systems: the jobs are there, and need runners for Linux on arm64 and for
+  macOS.
+- The packages on Linux with musl, as Alpine has.
+
+## Prototype 6: a public release
+
+- Package names, registries and signed releases.
+- A place for the documentation site, which the checks build and nothing publishes.
+
+## Prototype 7: more languages
+
+- The Ruby and Dart packages on macOS, whose scripts build them there and which no test has run on.
+- The R package on macOS, which it is not built for.
+- The Dart package in a Flutter app, whose build has to bundle the library: none has been tried.
+- The C++, Swift, Python, Ruby, Dart, R and Go packages built in CI on all their systems: the jobs are there, and need
+  what those of prototype 3 do, and Swift 6 on the Mac.
+- The Go package fetched by its address: the module has to have the library in it, which a repository does not.
+- The Swift package named by an address and a version: a package so named may not have the unsafe flags that say where
+  its library is, so it is only taken from a folder.
+
+## Sending jobs
+
+- A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.
+- Every language's package downloads the result of a finished job twice.
+- Go's calls take no `context`, but for the two that wait for a job.
+
+## Open questions
+
+- How alqontrol depends on rfqontrol before either is published. A git dependency on one commit is assumed, as
+  rfqontrol-tuner has.
+- Whether Dart and Swift packages are built for phones in prototype 7, or after it: the library has to be built
+  for iOS and Android first.
+- Windows. Nothing is built for it or tested on it.
+
+## Later
+
+- A build for the browser, and a page to try circuits on.
+- A language server for OpenQASM 3, for editors.
+- Drawings in notebooks.
+- An SVG drawing with a colour for each kind of gate, and a fold by the width of a page.
+- Several runs side by side in one histogram, and probabilities in place of counts.
+- PHP, MATLAB, Perl, Fortran, Julia and OCaml, each when someone needs it.
+- Simulators on a GPU, and by tensor networks.
+- Jobs on the servers of others than tergite.
+- Error mitigation.
+- QIR.

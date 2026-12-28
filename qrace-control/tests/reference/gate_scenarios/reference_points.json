@@ -1,0 +1,70 @@
+{
+ "description": "Operations placed against the start, center and end of others, by label.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "reference_points",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "SquarePulse",
+    "amplitude": 0.1,
+    "duration": 1e-07,
+    "port": "q0:mw",
+    "clock": "q0.01",
+    "label": "sq"
+   },
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a",
+    "rel_time": 2e-08,
+    "ref_op": "sq",
+    "ref_pt": "start",
+    "ref_pt_new": "center"
+   },
+   {
+    "name": "Y90",
+    "qubit": "q0",
+    "label": "b",
+    "rel_time": -1e-08,
+    "ref_op": "sq",
+    "ref_pt": "end",
+    "ref_pt_new": "end"
+   },
+   {
+    "name": "X90",
+    "qubit": "q0",
+    "label": "c",
+    "ref_op": "a",
+    "ref_pt": "center",
+    "ref_pt_new": "start"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "label": "m",
+    "rel_time": 3e-08,
+    "ref_op": "b",
+    "ref_pt": "end"
+   },
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "late",
+    "rel_time": 1e-06,
+    "ref_op": "sq",
+    "ref_pt": "start"
+   },
+   {
+    "name": "Y",
+    "qubit": "q0",
+    "label": "early",
+    "ref_op": "late",
+    "ref_pt": "start",
+    "ref_pt_new": "end"
+   }
+  ]
+ }
+}

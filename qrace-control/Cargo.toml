@@ -1,0 +1,69 @@
+[workspace]
+resolver = "2"
+members = ["crates/*/*", "bindings/python", "bindings/javascript/generated/*/addon"]
+
+[workspace.package]
+version = "2026.12.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+rfqontrol-error = { path = "crates/libs/error", version = "2026.12.0" }
+rfqontrol-gates = { path = "crates/libs/gates", version = "2026.12.0" }
+rfqontrol-timeouts = { path = "crates/libs/timeouts", version = "2026.12.0" }
+rfqontrol-qasm = { path = "crates/compiler/qasm", version = "2026.12.0" }
+rfqontrol-schedule = { path = "crates/compiler/schedule", version = "2026.12.0" }
+rfqontrol-qblox = { path = "crates/instruments/qblox", version = "2026.12.0" }
+rfqontrol-spirack = { path = "crates/instruments/spirack", version = "2026.12.0" }
+rfqontrol-emulator = { path = "crates/twin/emulator", version = "2026.12.0" }
+rfqontrol-twin = { path = "crates/twin/twin", version = "2026.12.0" }
+rfqontrol = { path = "crates/interface/rust", version = "2026.12.0" }
+# The C ABIs, which the generated addons for JavaScript link.
+rfqontrol-ffi = { path = "crates/interface/c", version = "2026.12.0" }
+rfqontrol-twin-ffi = { path = "crates/twin/c", version = "2026.12.0" }
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
+pyo3-build-config = "0.30"
+pythonize = "0.30"
+cbindgen = { version = "0.29", default-features = false }
+clap = { version = "4", features = ["derive"] }
+nalgebra = "0.34"
+# Node-API, with the BigInt of its version 6: the generated addons for JavaScript.
+napi = { version = "3", features = ["napi6"] }
+napi-build = "2"
+napi-derive = "3"
+num-complex = "0.4"
+rand = { version = "0.9", features = ["small_rng"] }
+rustix = { version = "1", features = ["event", "fs", "pty", "termios"] }
+serial2 = "0.2"
+serde = { version = "1", features = ["derive"] }
+# Numbers are read back exactly as written: waveforms cross the C ABI as JSON.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# The whole of Rust's grammar: the wrapper generator reads the source of a C ABI.
+syn = { version = "2", features = ["full"] }
+toml = "0.9"
+yaml_serde = "0.10"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# The rows and columns of a matrix are read by their numbers, as they are written on paper.
+needless_range_loop = "allow"
+
+# The emulated instruments and the twin compute every sample of a run: their tests take minutes
+# unoptimized.
+[profile.dev.package.rfqontrol-emulator]
+opt-level = 3
+
+[profile.dev.package.rfqontrol-twin]
+opt-level = 3
+
+[profile.dev.package.nalgebra]
+opt-level = 3
+
+[profile.dev.package.num-complex]
+opt-level = 3
+
+[profile.dev.package.rand]
+opt-level = 3

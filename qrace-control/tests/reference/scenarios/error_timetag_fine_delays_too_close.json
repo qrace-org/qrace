@@ -1,0 +1,50 @@
+{
+ "description": "Two marker pulses of a QTM whose edges with fine delays are less than 7 ns apart.",
+ "timed_schedule": {
+  "name": "error_timetag_fine_delays_too_close",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "MarkerPulse",
+    "duration": 2e-08,
+    "port": "qe0:switch",
+    "fine_end_delay": 5e-10
+   },
+   {
+    "time": 2.4e-08,
+    "name": "MarkerPulse",
+    "duration": 2e-08,
+    "port": "qe0:switch"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_output_0",
+     "qe0:switch"
+    ]
+   ]
+  }
+ }
+}

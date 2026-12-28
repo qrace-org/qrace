@@ -1,0 +1,68 @@
+{
+ "description": "Counts of triggers on a digital input of a QTM, a bin for each, with fine delays.",
+ "timed_schedule": {
+  "name": "timetag_counts",
+  "repetitions": 3,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "TriggerCount",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "clock": "digital",
+    "acq_label": "c",
+    "average_segment_repetitions": false
+   },
+   {
+    "time": 1.3e-06,
+    "name": "TriggerCount",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "clock": "digital",
+    "acq_label": "c",
+    "average_segment_repetitions": false,
+    "fine_start_delay": 5e-10,
+    "fine_end_delay": 1.5e-09
+   },
+   {
+    "time": 3e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "digitization_thresholds": {
+    "qe0:in-digital": {
+     "analog_threshold": 0.8
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_input_4",
+     "qe0:in"
+    ]
+   ]
+  }
+ }
+}

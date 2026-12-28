@@ -1,0 +1,118 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "timetag_trace",
+  "repetitions": 1,
+  "clocks": {},
+  "operations": [
+   {
+    "time": 0,
+    "name": "Trace",
+    "duration": 1e-06,
+    "port": "qe0:in",
+    "clock": "digital",
+    "acq_label": "tr"
+   },
+   {
+    "time": 2e-06,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "5": {
+      "instrument_type": "QTM"
+     }
+    }
+   }
+  },
+  "hardware_options": {},
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module5.digital_input_4",
+     "qe0:in"
+    ]
+   ]
+  }
+ },
+ "compiled_instructions": {
+  "cluster0": {
+   "settings": {
+    "reference_source": "internal",
+    "sync_on_external_trigger": null
+   },
+   "cluster0_module5": {
+    "acq_hardware_mapping": {
+     "seq4": {
+      "non_binned": {
+       "tr": 0
+      },
+      "binned": [],
+      "timetagtrace": null
+     }
+    },
+    "sequencers": {
+     "seq4": {
+      "sync_en": true,
+      "channel_name": "digital_input_4",
+      "channel_name_measure": null,
+      "connected_output_indices": [],
+      "connected_input_indices": [
+       4
+      ],
+      "sequence": {
+       "program": " wait_sync 4 \n upd_param 8 \n move 0,R1 # Initialize sweep var\n move 1,R0 # iterator for loop with label loop2\nloop2:   \n wait 4 # auto generated wait (4 ns)\n set_scope_en 1 \n acquire_timetags 0,0,1,0,996 # Enable timetag acquisition of acq_label:tr, bin_mode:average\n acquire_timetags 0,0,0,0,4 # Disable timetag acquisition of acq_label:tr, bin_mode:average\n set_scope_en 0 \n wait 1004 # auto generated wait (1004 ns)\n loop R0,@loop2 \n stop  \n",
+       "waveforms": {},
+       "weights": {},
+       "acquisitions": {
+        "0": {
+         "num_bins": 1,
+         "index": 0
+        }
+       }
+      },
+      "seq_fn": null,
+      "thresholded_acq_trigger_write_en": null,
+      "thresholded_acq_trigger_write_address": null,
+      "thresholded_acq_trigger_write_invert": false,
+      "thresholded_acq_trigger_read_settings": {},
+      "analog_threshold": null,
+      "time_source": null,
+      "time_ref": null,
+      "time_ref_channel": null,
+      "scope_trace_type": "scope",
+      "trace_acq_duration": 1000,
+      "thresholded_acq_trigger_write_address_low": 0,
+      "thresholded_acq_trigger_write_address_mid": 0,
+      "thresholded_acq_trigger_write_address_high": 0,
+      "thresholded_acq_trigger_write_address_invalid": 0,
+      "thresholded_acq_trigger_write_threshold_low": null,
+      "thresholded_acq_trigger_write_threshold_high": null
+     }
+    },
+    "settings": {},
+    "repetitions": 1
+   },
+   "acq_labels_data": {
+    "tr": {
+     "protocol": "Trace",
+     "bin_mode": "average",
+     "coords": {}
+    }
+   },
+   "repetitions": 1
+  }
+ }
+}

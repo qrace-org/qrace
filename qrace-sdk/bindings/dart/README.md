@@ -1,0 +1,38 @@
+# alqontrol for Dart
+
+Quantum circuits on OpenQASM 3: built with Qiskit's names, drawn, simulated and fitted to a device, in Dart 3.8 or
+later.
+
+> Nothing is published yet: build the package here.
+
+```dart
+import 'package:alqontrol/alqontrol.dart';
+
+Future<void> main() async {
+  final circuit = QuantumCircuit(2)
+    ..h(0)
+    ..cx(0, 1)
+    ..measureAll();
+  print(circuit.draw());
+
+  final result = await simulate(circuit, shots: 1000);
+  print(result.getCounts());
+}
+```
+
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64). The reference,
+`docs/src/reference/dart.md`, has the rest.
+
+| Folder | What it is |
+| --- | --- |
+| `lib/`, `example/` | The package, written by hand over the low layer |
+| `generated/` | The low layer, from rfqontrol's wrapper generator. Do not edit it: change the C ABI, or the generator. `lib/src/generated` is a link to it |
+| `lib/src/native/` | The library built for each system, by `scripts/build-library.sh` |
+
+Build and test it here, with Rust and Dart:
+
+```sh
+scripts/test.sh
+scripts/test-package.sh
+scripts/test-on-twin.sh
+```

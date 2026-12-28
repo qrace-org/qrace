@@ -1,0 +1,18 @@
+[package]
+name = "rfqontrol-schedule"
+description = "Schedules of gates, pulses and acquisitions, as rfqontrol passes them between its stages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+num-complex.workspace = true
+rfqontrol-error.workspace = true
+rfqontrol-gates.workspace = true
+rfqontrol-qasm.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+yaml_serde.workspace = true
+
+[lints]
+workspace = true

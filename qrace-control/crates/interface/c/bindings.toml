@@ -1,0 +1,73 @@
+# What the wrapper generator cannot read from the source of rfqontrol-ffi.
+# See docs/src/reference/bindgen.md.
+
+# What every generated file starts with.
+header = """
+This code is part of rfqontrol.
+
+(C) Copyright Chalmers Next Labs 2026
+
+This code is licensed under the Apache License, Version 2.0. You may
+obtain a copy of this license in the LICENSE file in the root directory
+of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+
+Any modifications or derivative works of this code must retain this
+copyright notice, and modified files need to carry a notice indicating
+that they have been altered from the originals.
+"""
+
+# The functions that talk to an instrument, parse or compile: they may take long, so a wrapper
+# for a language with an event loop runs them off it.
+long = [
+  "rfq_qblox_*",
+  "rfq_spi_rack_*",
+  "rfq_qasm_*",
+  "rfq_convert_to_schedule",
+  "rfq_compile",
+  "rfq_compile_to_device",
+  "rfq_compute_outputs",
+]
+
+# What several threads may read at the same time, as src/documents.rs checks.
+shared = ["RfqClusterInstructions", "RfqDeviceConfig", "RfqHardwareConfig"]
+
+internal = ["csharp", "java"]
+
+# The length of each array that is not named `<array>_count` or `<array>_length`.
+[arrays]
+rfq_compute_outputs = { results = "count" }
+rfq_conversion_options_add_bools = { values = "count" }
+rfq_conversion_options_add_floats = { values = "count" }
+rfq_conversion_options_add_integers = { values = "count" }
+rfq_numbers_get = { values = "length" }
+rfq_operation_iq_integration = { weights_a = "weights_count", weights_b = "weights_count" }
+rfq_operation_numerical_pulse = { samples = "count", t_samples = "count" }
+rfq_operation_set_clock_phase_by_readings = { names = "count", factors = "count" }
+rfq_operation_shift_clock_phase_by_readings = { names = "count", factors = "count" }
+rfq_operation_stretch_delay = { names = "count", factors = "count" }
+rfq_qblox_join_bits = { results = "count" }
+RfqAcquisitionResult = { values = "length", imaginary = "length", counts = "distribution_length", occurrences = "distribution_length", trace_ends = "trace_count" }
+RfqOutput = { shape = "dimension_count", bools = "length", integers = "length", floats = "length" }
+RfqScopePath = { data = "length" }
+RfqSpiModules = { modules = "count" }
+RfqWaveform = { data = "length" }
+
+# By function or struct: what is one value, though it is a pointer and what is beside it is named
+# as a length. The index of an acquisition is one number that may be left out.
+[values]
+RfqAcquisitionSpec = ["index"]
+
+[required]
+rfq_qblox_set_acquisition_channel_map = ["map"]
+rfq_qblox_set_channel_map = ["map"]
+
+# The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
+[errors]
+cpp = "rfqontrol/error.hpp#rfqontrol::detail::LibraryError"
+csharp = "Rfqontrol.RfqontrolException"
+dart = "../../errors.dart#makeLibraryError"
+java = "rfqontrol.RfqontrolException"
+javascript = "../../dist/errors.js#LibraryError"
+r = "library_failure"
+ruby = "Rfqontrol::Error"
+swift = "LibraryFailure"

@@ -1,0 +1,8 @@
+prefix=${pcfiledir}/../..
+libdir=${prefix}/lib
+
+Name: rfqontrol-tuner
+Description: Superconducting qubits tuned up through rfqontrol
+Version: @version@
+Cflags: -I${prefix}/include
+Libs: -L${libdir} -Wl,-rpath,${libdir} -lrfqontrol_tuner_ffi

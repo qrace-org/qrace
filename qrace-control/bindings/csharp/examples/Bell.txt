@@ -1,0 +1,2 @@
+c[0] was 1 in 88 of 200 runs
+c[1] was 1 in 93 of 200 runs

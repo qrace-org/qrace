@@ -1,0 +1,24 @@
+[package]
+name = "bcc-recalibration"
+description = "The recalibrations of the Backend Control Computer's devices"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+bcc-circuits.workspace = true
+bcc-config.workspace = true
+bcc-db.workspace = true
+bcc-devices.workspace = true
+bcc-executor.workspace = true
+bcc-scheduler.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[lints]
+workspace = true

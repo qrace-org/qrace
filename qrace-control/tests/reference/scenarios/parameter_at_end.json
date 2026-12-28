@@ -1,0 +1,80 @@
+{
+  "timed_schedule": {
+    "name": "parameter_at_end",
+    "repetitions": 2,
+    "clocks": {
+      "q0.01": 50000000.0,
+      "q0.ro": 30000000.0
+    },
+    "operations": [
+      {
+        "time": 0,
+        "name": "GaussPulse",
+        "amplitude": 0.5,
+        "duration": 2e-08,
+        "port": "q0:mw",
+        "clock": "q0.01"
+      },
+      {
+        "time": 2e-08,
+        "name": "ShiftClockPhase",
+        "phase_shift": 90,
+        "clock": "q0.01"
+      },
+      {
+        "time": 2e-08,
+        "name": "VoltageOffset",
+        "offset_path_I": 0.1,
+        "offset_path_Q": 0.2,
+        "port": "q0:mw",
+        "clock": "q0.01"
+      }
+    ]
+  },
+  "hardware_config": {
+    "config_type": "QbloxHardwareCompilationConfig",
+    "version": "0.2",
+    "hardware_description": {
+      "cluster0": {
+        "instrument_type": "Cluster",
+        "ref": "internal",
+        "modules": {
+          "2": {
+            "instrument_type": "QCM"
+          },
+          "4": {
+            "instrument_type": "QRM"
+          }
+        }
+      }
+    },
+    "hardware_options": {
+      "modulation_frequencies": {
+        "q0:mw-q0.01": {
+          "interm_freq": 50000000.0,
+          "lo_freq": null
+        },
+        "q0:res-q0.ro": {
+          "interm_freq": 30000000.0,
+          "lo_freq": null
+        }
+      }
+    },
+    "connectivity": {
+      "graph": [
+        [
+          "cluster0.module2.complex_output_0",
+          "q0:mw"
+        ],
+        [
+          "cluster0.module4.complex_output_0",
+          "q0:res"
+        ],
+        [
+          "cluster0.module4.complex_input_0",
+          "q0:res"
+        ]
+      ]
+    }
+  }
+}

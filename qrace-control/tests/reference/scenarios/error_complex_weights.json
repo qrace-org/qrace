@@ -1,0 +1,183 @@
+{
+ "timed_schedule": {
+  "name": "error_complex_weights",
+  "repetitions": 1,
+  "clocks": {
+   "q0.01": 50000000.0,
+   "q0.ro": 30000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "IdlePulse",
+    "duration": 1e-06
+   },
+   {
+    "time": 1e-06,
+    "name": "SquarePulse",
+    "amplitude": 0.2,
+    "duration": 1e-06,
+    "port": "q0:res",
+    "clock": "q0.ro"
+   },
+   {
+    "time": 1.1e-06,
+    "name": "IQIntegration",
+    "duration": 2e-08,
+    "acq_label": "m0",
+    "weights_a": [
+     0.0,
+     0.05,
+     0.1,
+     0.15000000000000002,
+     0.2,
+     0.25,
+     0.30000000000000004,
+     0.35000000000000003,
+     0.4,
+     0.45,
+     0.5,
+     0.55,
+     0.6000000000000001,
+     0.65,
+     0.7000000000000001,
+     0.75,
+     0.8,
+     0.8500000000000001,
+     0.9,
+     0.9500000000000001
+    ],
+    "weights_b": [
+     [
+      0.0,
+      1.0
+     ],
+     [
+      0.0,
+      0.95
+     ],
+     [
+      0.0,
+      0.9
+     ],
+     [
+      0.0,
+      0.85
+     ],
+     [
+      0.0,
+      0.8
+     ],
+     [
+      0.0,
+      0.75
+     ],
+     [
+      0.0,
+      0.7
+     ],
+     [
+      0.0,
+      0.6499999999999999
+     ],
+     [
+      0.0,
+      0.6
+     ],
+     [
+      0.0,
+      0.55
+     ],
+     [
+      0.0,
+      0.5
+     ],
+     [
+      0.0,
+      0.44999999999999996
+     ],
+     [
+      0.0,
+      0.3999999999999999
+     ],
+     [
+      0.0,
+      0.35
+     ],
+     [
+      0.0,
+      0.29999999999999993
+     ],
+     [
+      0.0,
+      0.25
+     ],
+     [
+      0.0,
+      0.19999999999999996
+     ],
+     [
+      0.0,
+      0.1499999999999999
+     ],
+     [
+      0.0,
+      0.09999999999999998
+     ],
+     [
+      0.0,
+      0.04999999999999993
+     ]
+    ],
+    "port": "q0:res",
+    "clock": "q0.ro"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM"
+     },
+     "4": {
+      "instrument_type": "QRM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0,
+     "lo_freq": null
+    },
+    "q0:res-q0.ro": {
+     "interm_freq": 30000000.0,
+     "lo_freq": null
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ],
+    [
+     "cluster0.module4.complex_output_0",
+     "q0:res"
+    ],
+    [
+     "cluster0.module4.complex_input_0",
+     "q0:res"
+    ]
+   ]
+  }
+ }
+}

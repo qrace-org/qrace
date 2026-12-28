@@ -1,0 +1,26 @@
+Template: @PACKAGE@/name
+Type: string
+Default: @DEFAULT_NAME@
+Description: Name of a backend instance to create now:
+ Its DEFAULT_PREFIX, which names /etc/bcc/<name>, /var/lib/bcc/<name>, the
+ @BINARY@@<name> service and the backend in MSS. Leave it empty to create
+ none; `sudo @BINARY@-provision <name>` creates one at any time.
+
+Template: @PACKAGE@/device
+Type: select
+Choices: cluster, sim_1q, sim_2q
+Default: cluster
+Description: Device of the instance:
+ cluster runs a device on Qblox clusters; sim_1q and sim_2q simulate one
+ transmon, or two and their coupler, on a chip behind dummy clusters.
+
+Template: @PACKAGE@/port
+Type: string
+Default: @DEFAULT_PORT@
+Description: Port the instance serves on:
+ Each instance on this machine needs its own.
+
+Template: @PACKAGE@/mss_url
+Type: string
+Default: http://localhost:8002
+Description: URL of MSS:

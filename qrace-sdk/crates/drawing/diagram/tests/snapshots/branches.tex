@@ -1,0 +1,18 @@
+\documentclass[border=4pt, varwidth=\maxdimen]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{quantikz2}
+\tikzset{
+  barrier/.style={draw=none, inner xsep=2pt, path picture={
+    \draw[dashed] (path picture bounding box.north) -- (path picture bounding box.south);
+  }},
+  bit number/.style={pos=1, above right, font=\scriptsize},
+}
+\begin{document}
+\begin{quantikz}
+\lstick{$q_{0}$} &  & \meter{}\wire[d][3]["0"{bit number}]{c} &  &  & \gate[3]{\text{If c[1] ++ d == 3}} & \gate{X} & \gate[3]{\text{If c != 0}} & \control{}\wire[d][2]{q} & \gate[3]{\text{End}} & \gate[3]{\text{Else}} &  & \gate[3]{\text{End}} & \\
+\lstick{$q_{1}$} &  &  & \meter{}\wire[d][2]["1"{bit number}]{c} &  &  &  &  &  &  &  & \gate{\ket{0}} &  & \\
+\lstick{$q_{2}$} &  &  &  & \meter{}\wire[d][2]["0"{bit number}]{c} & \wire[d][2]{c} &  & \wire[d][1]{c} & \targ{} &  &  &  &  & \\
+\lstick{$c$}\setwiretype{c} & \qwbundle{2} &  &  &  & \control{} &  & \control{} &  &  &  &  &  & \\
+\lstick{$d$}\setwiretype{c} & \qwbundle{1} &  &  &  & \control{} &  &  &  &  &  &  &  &
+\end{quantikz}
+\end{document}

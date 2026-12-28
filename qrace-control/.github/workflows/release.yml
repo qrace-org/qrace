@@ -1,0 +1,138 @@
+name: Release
+
+# On a tag v<version>: the checks, then the wheels and the C libraries of Linux x86_64 and macOS
+# arm64, attached to a GitHub release of the tag.
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version=$(sed -n '/^\[workspace.package\]/,/^\[workspace.dependencies\]/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "Tag $GITHUB_REF_NAME, but Cargo.toml has version $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  wheels:
+    needs: checks
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: x86_64-linux
+            interpreter: python3.10
+          - os: macos-14
+            platform: aarch64-macos
+            interpreter: python3
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          manylinux: "2_28"
+          args: >-
+            --release --out dist --manifest-path bindings/python/Cargo.toml
+            --interpreter ${{ matrix.interpreter }}
+      - name: Source distribution
+        if: runner.os == 'Linux'
+        uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist --manifest-path bindings/python/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.platform }}
+          path: dist/*
+
+  c-libraries:
+    needs: [version, checks]
+    strategy:
+      matrix:
+        include:
+          # manylinux_2_28, so that the libraries load on any Linux with glibc 2.28 or later
+          - os: ubuntu-latest
+            container: quay.io/pypa/manylinux_2_28_x86_64
+            platform: x86_64-linux
+            shared: so
+          - os: macos-14
+            container: ""
+            platform: aarch64-macos
+            shared: dylib
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release -p rfqontrol-ffi -p rfqontrol-twin-ffi
+      - name: Package
+        env:
+          NAME: rfqontrol-${{ needs.version.outputs.version }}-${{ matrix.platform }}
+          SHARED: ${{ matrix.shared }}
+        run: |
+          folder=$NAME
+          mkdir -p "$folder/lib" "$folder/include" dist
+          cp target/release/librfqontrol_ffi."$SHARED" target/release/librfqontrol_ffi.a target/release/librfqontrol_twin_ffi."$SHARED" target/release/librfqontrol_twin_ffi.a "$folder/lib/"
+          cp crates/interface/c/include/rfqontrol.h crates/twin/c/include/rfqontrol_twin.h "$folder/include/"
+          cp LICENSE NOTICE README.md CHANGELOG.md "$folder/"
+      - name: Name the macOS libraries by the run path, not by where they were built
+        if: runner.os == 'macOS'
+        env:
+          folder: rfqontrol-${{ needs.version.outputs.version }}-${{ matrix.platform }}
+        run: |
+          install_name_tool -id @rpath/librfqontrol_ffi.dylib "$folder/lib/librfqontrol_ffi.dylib"
+          install_name_tool -id @rpath/librfqontrol_twin_ffi.dylib "$folder/lib/librfqontrol_twin_ffi.dylib"
+      - name: Compress
+        env:
+          NAME: rfqontrol-${{ needs.version.outputs.version }}-${{ matrix.platform }}
+        run: bindings/scripts/pack-folder.sh "$NAME" "dist/$NAME.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c-libraries-${{ matrix.platform }}
+          path: dist/*
+
+  release:
+    needs: [version, wheels, c-libraries]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # the version's section of the changelog, or the tag's message without one
+          awk -v heading="## [$VERSION]" '
+            index($0, heading) == 1 { is_found = 1; next }
+            is_found && /^## \[/ { exit }
+            is_found { print }' CHANGELOG.md > release_notes.md
+          if ! grep -q . release_notes.md; then
+            # checkout leaves the tag without its annotation
+            git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+            git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > release_notes.md
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file release_notes.md

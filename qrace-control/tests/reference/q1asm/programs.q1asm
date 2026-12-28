@@ -1,0 +1,104 @@
+//// a loop over shots
+      move 10, R0  # shots
+start: play 0,1,4
+      loop R0, @start
+      stop
+//// an averaged readout
+        set_mrk 3
+        wait_sync 4
+        upd_param 4
+        move 1024,R0
+start:  reset_ph
+        upd_param 4
+        set_awg_gain 8191,0
+        play 0,1,4
+        wait 96
+        acquire 0,0,4
+        wait 1996
+        loop R0,@start
+        stop
+//// a sweep of a register
+        move 0,R1
+        move 100,R0
+next:   set_freq R1
+        upd_param 8
+        acquire 0,R1,4
+        add R1,40,R1
+        nop
+        jlt R1,4000,@next
+        loop R0,@next
+        stop
+//// conditional playback
+        set_latch_en 1,4
+        latch_rst 4
+        acquire 0,0,4
+        wait 364
+        set_cond 1,1,0,20
+        play 0,1,20
+        set_cond 0,0,0,4
+        stop
+//// a time tag window
+        set_time_ref
+        acquire_timetags 0,0,1,0,4
+        wait 1000
+        acquire_timetags 0,0,0,0,4
+        set_digital 1,1,0
+        upd_thres 0,5,4
+        stop
+//// jumps of every kind
+top:    cmp R0,5
+        ja @top
+        jae @top
+        jb @top
+        jbe @top
+        jg @top
+        jge @top
+        jl @top
+        jle @top
+        jno @top
+        jns @top
+        jnz @top
+        jo @top
+        js @top
+        jz @top
+        test R0,R1
+        jge R0,3,@top
+        jlt R0,3,@top
+        jmp @top
+//// wrong in each pass
+fly 1
+wait 99999999
+jmp @nowhere
+//// wrong in the last two passes
+wait 99999999
+jmp @nowhere
+//// wrong in the last pass only
+wait 99999999
+wait R99
+play 1024,0,4
+set_awg_gain 32768,0
+set_awg_gain 0,-32769
+stop
+//// a label too far to jump to [x16383]
+nop
+jmp @e
+e:
+//// as long as a sequencer holds [x16384]
+nop
+//// one longer than a sequencer holds [x16385]
+nop
+//// too long, and a value out of range [x16385]
+nop
+wait 70000
+//// labels given twice, and labels that are missing
+jmp @y
+b:
+b:
+a:
+a: nop
+jmp @x
+b:
+//// too long, and a value out of range in the first instruction too many [x16384]
+nop
+wait 70000
+wait 70001

@@ -1,0 +1,70 @@
+# This code is part of rfqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+useDynLib(rfqontrol, .registration = TRUE)
+
+export(read_device_config, parse_device_config)
+export(read_hardware_config, parse_hardware_config)
+export(read_chip, parse_chip)
+export(read_wiring, parse_wiring)
+export(parse_cluster_instructions)
+export(to_json)
+export(compile_program, convert_to_schedule, schedule_with_repetitions)
+export(cluster_connect, cluster_identity, cluster_modules)
+export(cluster_prepare, cluster_start, cluster_wait, cluster_results, cluster_run)
+export(twin_start)
+export(operation_x, operation_y, operation_x90, operation_y90, operation_z, operation_z90, operation_s)
+export(operation_s_dagger, operation_t, operation_t_dagger, operation_h, operation_reset, operation_cz)
+export(operation_cnot, operation_rxy, operation_rz, operation_measure, operation_conditional_reset)
+export(operation_idle_pulse, operation_square_pulse, operation_drag_pulse, operation_gauss_pulse)
+export(operation_ramp_pulse, operation_soft_square_pulse, operation_numerical_pulse)
+export(operation_voltage_offset, operation_shift_clock_phase, operation_set_clock_phase)
+export(operation_reset_clock_phase, operation_set_clock_frequency, operation_read_clock_phase)
+export(operation_shift_clock_phase_by_readings, operation_set_clock_phase_by_readings)
+export(operation_stretch_delay, operation_synchronize, operation_iq_integration)
+export(operation_thresholded_iq_integration, operation_trace, operation_trigger_count)
+export(operation_trigger_count_distribution, operation_thresholded_trigger_count, operation_timetag)
+export(operation_timetag_trace, operation_marker_pulse, operation_timestamp, operation_loop)
+export(operation_stepped, operation_conditional)
+export(read_schedule, parse_schedule, read_timed_schedule, parse_timed_schedule, schedule_builder)
+export(schedule_add, schedule_build, timing_constraint, compile_to_device, compile_timed_schedule)
+export(compute_outputs, join_bits)
+export(read_sequence, parse_sequence)
+export(waveform, acquisition_spec, q1_sequence, cluster_check_error_queue, cluster_upload_sequence)
+export(cluster_arm_sequencer, cluster_start_sequencer, cluster_stop_sequencer, cluster_start_all_sequencers)
+export(cluster_stop_all_sequencers, cluster_arm, cluster_sequencer_status, cluster_wait_for_sequencer)
+export(cluster_acquisitions, cluster_delete_acquisition_data, cluster_store_scope_acquisition)
+export(cluster_set_reference_source, cluster_set_module_parameter, cluster_module_parameter)
+export(cluster_sequencer_config, cluster_update_sequencer_config, cluster_scope_config)
+export(cluster_update_scope_config, cluster_io_channel_config, cluster_update_io_channel_config)
+export(cluster_io_channel_scope_data, cluster_channel_map, cluster_set_channel_map)
+export(cluster_acquisition_channel_map, cluster_set_acquisition_channel_map)
+export(spi_rack_connect, spi_rack_firmware_version, spi_rack_temperature, spi_rack_battery_voltages)
+export(spi_rack_add_module, spi_rack_modules, spi_rack_set_current, spi_rack_current, spi_rack_set_voltage)
+export(spi_rack_voltage, spi_rack_set_span, spi_rack_span, spi_rack_stepsize, spi_rack_set_ramp)
+export(spi_rack_clear_ramp, spi_rack_ramp, spi_rack_set_dacs_zero)
+export(transmon, resonator, coupler, connector, feedline, flux_line, bias_line, crosstalk, other_cluster)
+export(chip, wiring)
+export(acquisition_result)
+
+S3method(to_json, rfqontrol_device_config)
+S3method(to_json, rfqontrol_hardware_config)
+S3method(to_json, rfqontrol_cluster_instructions)
+S3method(to_json, rfqontrol_chip)
+S3method(to_json, rfqontrol_wiring)
+S3method(to_json, rfqontrol_schedule)
+S3method(to_json, rfqontrol_timed_schedule)
+S3method(close, rfqontrol_cluster)
+S3method(close, rfqontrol_spi_rack)
+S3method(close, rfqontrol_twin)
+S3method(print, rfqontrol_object)
+S3method(print, rfqontrol_result)

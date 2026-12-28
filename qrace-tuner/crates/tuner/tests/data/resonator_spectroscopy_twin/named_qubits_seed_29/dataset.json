@@ -1,0 +1,39 @@
+{
+  "attributes": {
+    "elements": [
+      "zeta",
+      "QB12"
+    ],
+    "name": "resonator_spectroscopy_1"
+  },
+  "axes": {
+    "ro_frequenciesQB12": {
+      "attributes": {
+        "qubit": "QB12"
+      }
+    },
+    "ro_frequencieszeta": {
+      "attributes": {
+        "qubit": "zeta"
+      }
+    }
+  },
+  "variables": {
+    "yQB12": {
+      "axes": [
+        "ro_frequenciesQB12"
+      ],
+      "attributes": {
+        "qubit": "QB12"
+      }
+    },
+    "yzeta": {
+      "axes": [
+        "ro_frequencieszeta"
+      ],
+      "attributes": {
+        "qubit": "zeta"
+      }
+    }
+  }
+}

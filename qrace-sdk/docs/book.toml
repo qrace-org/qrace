@@ -1,0 +1,39 @@
+[book]
+title = "alqontrol"
+language = "en"
+src = "src"
+
+[build]
+build-dir = "book"
+
+[output.html]
+additional-js = ["site/languages.js"]
+additional-css = ["site/languages.css"]
+
+# README and CONTRIBUTING are included from the root, where they link into docs/src.
+[output.html.redirect]
+"/docs/src/getting-started.html" = "../../getting-started.html"
+"/docs/src/tutorial.html" = "../../tutorial.html"
+"/docs/src/running-on-a-backend.html" = "../../running-on-a-backend.html"
+"/docs/src/running-on-hardware.html" = "../../running-on-hardware.html"
+"/docs/src/design.html" = "../../design.html"
+"/docs/src/roadmap.html" = "../../roadmap.html"
+"/docs/src/reference/circuit.html" = "../../../reference/circuit.html"
+"/docs/src/reference/algorithms.html" = "../../../reference/algorithms.html"
+"/docs/src/reference/evaluation.html" = "../../../reference/evaluation.html"
+"/docs/src/reference/simulator.html" = "../../../reference/simulator.html"
+"/docs/src/reference/observables.html" = "../../../reference/observables.html"
+"/docs/src/reference/transpiler.html" = "../../../reference/transpiler.html"
+"/docs/src/reference/drawing.html" = "../../../reference/drawing.html"
+"/docs/src/reference/cli.html" = "../../../reference/cli.html"
+"/docs/src/reference/c.html" = "../../../reference/c.html"
+"/docs/src/reference/javascript.html" = "../../../reference/javascript.html"
+"/docs/src/reference/csharp.html" = "../../../reference/csharp.html"
+"/docs/src/reference/java.html" = "../../../reference/java.html"
+"/docs/src/reference/cpp.html" = "../../../reference/cpp.html"
+"/docs/src/reference/swift.html" = "../../../reference/swift.html"
+"/docs/src/reference/python.html" = "../../../reference/python.html"
+"/docs/src/reference/ruby.html" = "../../../reference/ruby.html"
+"/docs/src/reference/dart.html" = "../../../reference/dart.html"
+"/docs/src/reference/r.html" = "../../../reference/r.html"
+"/docs/src/reference/go.html" = "../../../reference/go.html"

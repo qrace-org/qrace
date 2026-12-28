@@ -1,0 +1,32 @@
+[package]
+name = "rfqontrol-tuner-ffi"
+description = "The C ABI of rfqontrol-tuner"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[features]
+# rfqontrol's twin, which a caller tunes as a chip: for the Python and Go wrappers' tests and examples.
+twin = ["dep:rfqontrol-twin"]
+
+[dependencies]
+rfqontrol.workspace = true
+rfqontrol-tuner.workspace = true
+rfqontrol-twin = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+cbindgen.workspace = true
+rfqontrol-bindgen.workspace = true
+rfqontrol-twin.workspace = true
+tempfile.workspace = true
+
+# Not the workspace's lints: a C ABI is unsafe code, each block of it documented.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"

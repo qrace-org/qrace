@@ -1,0 +1,35 @@
+{
+ "description": "A clock with two frequencies in two schedules.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_two_frequencies",
+  "repetitions": 1,
+  "clocks": {
+   "extra": 2000000000.0
+  },
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "Schedule",
+    "schedule": {
+     "name": "inner",
+     "clocks": {
+      "extra": 3000000000.0
+     },
+     "operations": [
+      {
+       "name": "SquarePulse",
+       "amplitude": 0.3,
+       "duration": 6e-08,
+       "port": "q0:mw",
+       "clock": "extra"
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

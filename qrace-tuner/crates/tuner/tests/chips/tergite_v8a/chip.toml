@@ -1,0 +1,60 @@
+# Two transmons as tergite-tuner's configurations describe its chip (V8a, q06 and q07): their frequencies,
+# readout and pulses are its. What its configurations do not say, as the coherence times and the drive's
+# strength, is chosen so that the numbers tergite-tuner fixes in its nodes hold.
+noise_seed = 11
+# The parked coupler's static ZZ is left out: with it, the twin plays the two transmons together, far slower,
+# for each test that drives them at once. The coupler's current still moves each.
+static_zz = false
+
+[transmons.q06]
+frequency = 4.6362e9
+anharmonicity = -128.6e6
+rabi_frequency = 115e6
+t1 = 80e-6
+t2 = 60e-6
+
+[resonators.q06]
+frequency = 6.8323e9
+dispersive_shift = -0.6e6
+bare_frequency = 6.8343e9
+critical_amplitude = 0.3
+internal_quality = 5e5
+coupling_quality = 2.5e4
+
+[transmons.q07]
+frequency = 5.0655e9
+anharmonicity = -247.2e6
+rabi_frequency = 90e6
+t1 = 70e-6
+t2 = 90e-6
+
+[resonators.q07]
+frequency = 7.0805e9
+dispersive_shift = -0.7e6
+bare_frequency = 7.0825e9
+critical_amplitude = 0.3
+internal_quality = 5e5
+coupling_quality = 3e4
+
+# A coupler built from Chalmers' papers, which mixes their devices: a transmon of a symmetric SQUID, its top
+# above the resonators, so that it crosses them, as in Kosen et al., arXiv:2112.02717 and 2403.00285, whose
+# measured tops are 6.5 to 7.9 GHz; parked off its top, 0.25 flux quanta, about 1 GHz above the qubits, as
+# the papers park theirs at 0.23 to 0.34, where its flux line moves it at the CZ's frequency. The couplings,
+# 77 and 80 MHz, are of 2503.08645, whose coupler is below its resonators; 2112.02717's are 27 and 30 MHz.
+# The anharmonicity is 2112.02717's simulated one. The papers give no direct coupling between the qubits, and
+# none is given. 3.3 mA a flux quantum is near 2403.00285's 3 mA, and the flux line's 0.25 flux quanta at
+# full scale is chosen. With these the pair has about -144 kHz of ZZ at the park, and its CZ, |11>-|20> of
+# q07 from tergite-tuner's frequencies, is at 182 MHz. Parked at 0 A, as tergite-tuner parks it, at 6.13 GHz,
+# it crosses q07 at 0.30 mA and q06 at 0.39 mA, and the resonators at -0.30 and -1.37 mA (q06's) and -0.47
+# and -1.20 mA (q07's).
+[couplers.q06_q07]
+transmons = ["q06", "q07"]
+max_frequency = 7.3e9
+anharmonicity = -75e6
+# A coupler's T1 and T2 of tens of microseconds, so that what leaks into it decays between shots, as on a chip.
+t1 = 20e-6
+t2 = 20e-6
+couplings = [77e6, 80e6]
+flux_offset = 0.25
+flux_per_current = 300.0
+flux_per_amplitude = 0.25

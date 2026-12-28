@@ -1,0 +1,15 @@
+{
+ "description": "A CZ on a qubit and itself has no edge.",
+ "device": "two_qubits",
+ "schedule": {
+  "name": "error_cz_no_edge",
+  "repetitions": 5,
+  "operations": [
+   {
+    "name": "CZ",
+    "qC": "q0",
+    "qT": "q0"
+   }
+  ]
+ }
+}

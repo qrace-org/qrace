@@ -1,0 +1,46 @@
+{
+ "description": "Measures under the device's label and under one of their own.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "measure_labels",
+  "repetitions": 5,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_label": "b"
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ],
+    "acq_label": 3
+   },
+   {
+    "name": "Measure",
+    "qubits": [
+     "q0"
+    ]
+   }
+  ]
+ }
+}

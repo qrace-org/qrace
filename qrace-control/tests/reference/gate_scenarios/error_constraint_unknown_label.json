@@ -1,0 +1,20 @@
+{
+ "description": "A constraint against a label no operation has.",
+ "device": "two_qubits",
+ "schedule": {
+  "name": "error_constraint_unknown_label",
+  "repetitions": 5,
+  "operations": [
+   {
+    "name": "X",
+    "qubit": "q0",
+    "label": "a",
+    "timing_constraints": [
+     {
+      "ref_schedulable": "z"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,19 @@
+\documentclass[border=4pt, varwidth=\maxdimen]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{quantikz2}
+\tikzset{
+  barrier/.style={draw=none, inner xsep=2pt, path picture={
+    \draw[dashed] (path picture bounding box.north) -- (path picture bounding box.south);
+  }},
+  bit number/.style={pos=1, above right, font=\scriptsize},
+}
+\begin{document}
+\begin{quantikz}
+\lstick{$\text{\$0}$} &  &  & \targ{}\wire[d][4]{q} & \gategroup[1, style=barrier]{} &  & \\
+\lstick{$\text{\$1}$} &  & \gate{X} &  &  &  & \\
+\lstick{$a$} &  &  &  & \gate{X} & \meter{}\wire[d][3]["0"{bit number}]{c} & \\
+\lstick{$r_{0}$} &  &  &  & \gategroup[1, style=barrier]{} &  & \\
+\lstick{$r_{1}$} &  &  & \control{} &  &  & \\
+\lstick{$\text{flag}$}\setwiretype{c} & \qwbundle{1} &  &  &  &  &
+\end{quantikz}
+\end{document}

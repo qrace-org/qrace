@@ -1,0 +1,27 @@
+[package]
+name = "alqontrol-ffi"
+description = "The C ABI of alqontrol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The shared and the static library are what other languages load. The Rust library is for
+# the tests of this crate.
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+alqontrol.workspace = true
+
+[dev-dependencies]
+alqontrol-stand-in.workspace = true
+cbindgen.workspace = true
+rfqontrol-bindgen.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+# The one crate where unsafe code is allowed: pointers cross the boundary here.
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"

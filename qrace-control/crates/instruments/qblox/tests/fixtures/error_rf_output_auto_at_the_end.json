@@ -1,0 +1,57 @@
+{
+ "reference": "qblox-scheduler 1.1.1",
+ "timed_schedule": {
+  "name": "error_rf_output_auto_at_the_end",
+  "repetitions": 4,
+  "clocks": {
+   "q0.01": 5000000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "IdlePulse",
+    "duration": 4e-09
+   },
+   {
+    "time": 1e-07,
+    "name": "SquarePulse",
+    "amplitude": 0.4,
+    "duration": 2e-08,
+    "port": "q0:mw",
+    "clock": "q0.01"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "2": {
+      "instrument_type": "QCM_RF",
+      "rf_output_on": "auto"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:mw-q0.01": {
+     "interm_freq": 50000000.0
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module2.complex_output_0",
+     "q0:mw"
+    ]
+   ]
+  }
+ },
+ "error": "RuntimeError: no space to insert RF switch toggle in schedule: 4.0 ns required afterwards, but schedulable is last operation. Please add additional idle time at the end of the schedule, by adding e.g. an `IdlePulse` to the schedule."
+}

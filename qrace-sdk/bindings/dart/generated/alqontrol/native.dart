@@ -1,0 +1,982 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+//
+// Generated from the abi.json of alqontrol by rfqontrol-bindgen. Do not edit.
+
+/// What the library has, as C sees it.
+library;
+
+import 'dart:ffi';
+
+import 'runtime.dart' show library;
+
+final class BackendInfo extends Struct {
+  external Pointer<Char> name;
+  external Pointer<Char> version_;
+  external Pointer<Char> description;
+  @Size()
+  external int numQubits;
+  @Bool()
+  external bool isOnline;
+  @Bool()
+  external bool isSimulator;
+}
+
+final class Complex extends Struct {
+  @Double()
+  external double re;
+  @Double()
+  external double im;
+}
+
+final class Count extends Struct {
+  external Pointer<Char> key;
+  @Uint64()
+  external int count;
+}
+
+final class Coupling extends Struct {
+  @Size()
+  external int qubit1;
+  @Size()
+  external int qubit2;
+}
+
+final class PauliTerm extends Struct {
+  external Pointer<Char> label;
+  @Double()
+  external double coefficient;
+}
+
+final class Register extends Struct {
+  external Pointer<Char> name;
+  @Size()
+  external int size;
+  @Bool()
+  external bool isIndexed;
+}
+
+final adder = library.lookupFunction<
+  Int32 Function(Size, Pointer<Pointer<Void>>),
+  int Function(int, Pointer<Pointer<Void>>)
+>('alq_adder');
+
+final backendFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_backend_free');
+
+final backendGetInfo = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<BackendInfo>),
+  int Function(Pointer<Void>, Pointer<BackendInfo>)
+>('alq_backend_get_info');
+
+final backendGetTarget = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_backend_get_target');
+
+final backendRun = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_backend_run');
+
+final backendsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_backends_free');
+
+final backendsGetBackend = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('alq_backends_get_backend');
+
+final backendsGetCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_backends_get_count');
+
+final circuitsAdd = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>),
+  int Function(Pointer<Void>, Pointer<Void>)
+>('alq_circuits_add');
+
+final circuitsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_circuits_free');
+
+final circuitsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_circuits_new');
+
+final convertQasm2 = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Char>, Pointer<Pointer<Char>>)
+>('alq_convert_qasm2');
+
+final countsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_counts_free');
+
+final countsFromList = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Char>>, Size, Pointer<Uint64>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Char>>, int, Pointer<Uint64>, int, Pointer<Pointer<Void>>)
+>('alq_counts_from_list');
+
+final countsGet = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Count>),
+  int Function(Pointer<Void>, int, Pointer<Count>)
+>('alq_counts_get');
+
+final countsGetCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_counts_get_count');
+
+final draw = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>)
+>('alq_draw');
+
+final drawHistogramSvg = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>)
+>('alq_draw_histogram_svg');
+
+final drawLatex = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>)
+>('alq_draw_latex');
+
+final drawOptionsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_draw_options_free');
+
+final drawOptionsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_draw_options_new');
+
+final drawOptionsSetFold = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Int32),
+  int Function(Pointer<Void>, int)
+>('alq_draw_options_set_fold');
+
+final drawSvg = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Char>>)
+>('alq_draw_svg');
+
+final efficientSu2 = library.lookupFunction<
+  Int32 Function(Size, Int32, Size, Pointer<Pointer<Void>>),
+  int Function(int, int, int, Pointer<Pointer<Void>>)
+>('alq_efficient_su2');
+
+final estimateExpectationValue = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Void>, Pointer<Double>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Void>, Pointer<Double>)
+>('alq_estimate_expectation_value');
+
+final fittedCircuitFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_fitted_circuit_free');
+
+final fittedCircuitGetCircuit = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_fitted_circuit_get_circuit');
+
+final fittedCircuitGetFinalLayout = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Size>>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Pointer<Size>>, Pointer<Size>)
+>('alq_fitted_circuit_get_final_layout');
+
+final fittedCircuitGetInitialLayout = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Size>>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Pointer<Size>>, Pointer<Size>)
+>('alq_fitted_circuit_get_initial_layout');
+
+final formatQasm = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Char>, Pointer<Pointer<Char>>)
+>('alq_format_qasm');
+
+final freeString = library.lookupFunction<
+  Void Function(Pointer<Char>),
+  void Function(Pointer<Char>)
+>('alq_free_string');
+
+final getCountsOfShots = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_get_counts_of_shots');
+
+final getExpectationValue = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Double>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Double>)
+>('alq_get_expectation_value');
+
+final getExpectationValueOfCounts = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Double>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Double>)
+>('alq_get_expectation_value_of_counts');
+
+final getGradient = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>, Size, Pointer<Double>, Size, Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Char>>, int, Pointer<Double>, int, Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_get_gradient');
+
+final getStatevector = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_get_statevector');
+
+final getVersion = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Char>>),
+  int Function(Pointer<Pointer<Char>>)
+>('alq_get_version');
+
+final gradientFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_gradient_free');
+
+final gradientGetValues = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Double>>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Pointer<Double>>, Pointer<Size>)
+>('alq_gradient_get_values');
+
+final groverOperator = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_grover_operator');
+
+final groverOracle = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Char>>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Char>>, int, Pointer<Pointer<Void>>)
+>('alq_grover_oracle');
+
+final histogramOptionsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_histogram_options_free');
+
+final histogramOptionsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_histogram_options_new');
+
+final histogramOptionsSetScale = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_histogram_options_set_scale');
+
+final histogramOptionsSetTheme = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Int32),
+  int Function(Pointer<Void>, int)
+>('alq_histogram_options_set_theme');
+
+final instructionsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_instructions_free');
+
+final instructionsGetClbits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Size>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Size>>, Pointer<Size>)
+>('alq_instructions_get_clbits');
+
+final instructionsGetConditionClbits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Size>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Size>>, Pointer<Size>)
+>('alq_instructions_get_condition_clbits');
+
+final instructionsGetConditionValues = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Uint64>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Uint64>>, Pointer<Size>)
+>('alq_instructions_get_condition_values');
+
+final instructionsGetCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_instructions_get_count');
+
+final instructionsGetElseBlock = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('alq_instructions_get_else_block');
+
+final instructionsGetIfBlock = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('alq_instructions_get_if_block');
+
+final instructionsGetName = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Char>>)
+>('alq_instructions_get_name');
+
+final instructionsGetParams = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Double>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Double>>, Pointer<Size>)
+>('alq_instructions_get_params');
+
+final instructionsGetQubits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Size>>, Pointer<Size>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Size>>, Pointer<Size>)
+>('alq_instructions_get_qubits');
+
+final jobCancel = library.lookupFunction<
+  Int32 Function(Pointer<Void>),
+  int Function(Pointer<Void>)
+>('alq_job_cancel');
+
+final jobFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_job_free');
+
+final jobGetId = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Char>>)
+>('alq_job_get_id');
+
+final jobGetResult = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_job_get_result');
+
+final jobGetStatus = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Int32>),
+  int Function(Pointer<Void>, Pointer<Int32>)
+>('alq_job_get_status');
+
+final jobResultFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_job_result_free');
+
+final jobResultGetCircuitCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_job_result_get_circuit_count');
+
+final jobResultGetCounts = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('alq_job_result_get_counts');
+
+final jobResultGetShots = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Uint64>),
+  int Function(Pointer<Void>, Pointer<Uint64>)
+>('alq_job_result_get_shots');
+
+final jobWait = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double, Pointer<Int32>),
+  int Function(Pointer<Void>, double, Pointer<Int32>)
+>('alq_job_wait');
+
+final lastErrorColumn = library.lookupFunction<
+  Uint32 Function(),
+  int Function()
+>('alq_last_error_column');
+
+final lastErrorLine = library.lookupFunction<
+  Uint32 Function(),
+  int Function()
+>('alq_last_error_line');
+
+final lastErrorMessage = library.lookupFunction<
+  Pointer<Char> Function(),
+  Pointer<Char> Function()
+>('alq_last_error_message');
+
+final latexOptionsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_latex_options_free');
+
+final latexOptionsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_latex_options_new');
+
+final latexOptionsSetFold = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Int32),
+  int Function(Pointer<Void>, int)
+>('alq_latex_options_set_fold');
+
+final measuredBitsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_measured_bits_free');
+
+final measuredBitsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_measured_bits_new');
+
+final measuredBitsSet = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Double>, Size),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Double>, int)
+>('alq_measured_bits_set');
+
+final measuredStateFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_measured_state_free');
+
+final measuredStateGetStatevector = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_measured_state_get_statevector');
+
+final measuredStateGetValue = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Char>>)
+>('alq_measured_state_get_value');
+
+final multiplier = library.lookupFunction<
+  Int32 Function(Size, Pointer<Pointer<Void>>),
+  int Function(int, Pointer<Pointer<Void>>)
+>('alq_multiplier');
+
+final noiseModelAddLocal = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Size>, Size, Pointer<Void>),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Size>, int, Pointer<Void>)
+>('alq_noise_model_add_local');
+
+final noiseModelFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_noise_model_free');
+
+final noiseModelNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_noise_model_new');
+
+final noiseModelSetBitFlip = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_noise_model_set_bit_flip');
+
+final noiseModelSetDepolarizing = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_noise_model_set_depolarizing');
+
+final noiseModelSetDepolarizingPair = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_noise_model_set_depolarizing_pair');
+
+final noiseModelSetDepolarizingTwoQubit = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_noise_model_set_depolarizing_two_qubit');
+
+final noiseModelSetPhaseFlip = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_noise_model_set_phase_flip');
+
+final noiseModelSetReadout0As1 = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_noise_model_set_readout_0_as_1');
+
+final noiseModelSetReadout1As0 = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_noise_model_set_readout_1_as_0');
+
+final noiseModelSetRelaxation = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double, Double, Double),
+  int Function(Pointer<Void>, double, double, double)
+>('alq_noise_model_set_relaxation');
+
+final optimalNumIterations = library.lookupFunction<
+  Int32 Function(Uint64, Size, Pointer<Uint32>),
+  int Function(int, int, Pointer<Uint32>)
+>('alq_optimal_num_iterations');
+
+final phaseEstimation = library.lookupFunction<
+  Int32 Function(Size, Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(int, Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_phase_estimation');
+
+final prepareState = library.lookupFunction<
+  Int32 Function(Pointer<Complex>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Complex>, int, Pointer<Pointer<Void>>)
+>('alq_prepare_state');
+
+final providerFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_provider_free');
+
+final providerGetBackend = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_provider_get_backend');
+
+final providerGetBackends = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_provider_get_backends');
+
+final providerGetForUser = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_provider_get_for_user');
+
+final providerGetJob = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_provider_get_job');
+
+final providerNew = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_provider_new');
+
+final providerNewWithKey = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Char>, Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, Pointer<Char>, Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_provider_new_with_key');
+
+final qaoaAnsatz = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('alq_qaoa_ansatz');
+
+final qft = library.lookupFunction<
+  Int32 Function(Size, Pointer<Pointer<Void>>),
+  int Function(int, Pointer<Pointer<Void>>)
+>('alq_qft');
+
+final quantumCircuitAddClassicalRegister = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Char>),
+  int Function(Pointer<Void>, int, Pointer<Char>)
+>('alq_quantum_circuit_add_classical_register');
+
+final quantumCircuitAddQuantumRegister = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Char>),
+  int Function(Pointer<Void>, int, Pointer<Char>)
+>('alq_quantum_circuit_add_quantum_register');
+
+final quantumCircuitAppend = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Double>, Size, Pointer<Size>, Size),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Double>, int, Pointer<Size>, int)
+>('alq_quantum_circuit_append');
+
+final quantumCircuitAppendExpressions = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Char>>, Size, Pointer<Size>, Size),
+  int Function(Pointer<Void>, Pointer<Char>, Pointer<Pointer<Char>>, int, Pointer<Size>, int)
+>('alq_quantum_circuit_append_expressions');
+
+final quantumCircuitAssignParameters = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>, Size, Pointer<Double>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Char>>, int, Pointer<Double>, int, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_assign_parameters');
+
+final quantumCircuitBarrier = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>, Size),
+  int Function(Pointer<Void>, Pointer<Size>, int)
+>('alq_quantum_circuit_barrier');
+
+final quantumCircuitCompose = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Size>, Size, Pointer<Size>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Size>, int, Pointer<Size>, int, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_compose');
+
+final quantumCircuitControl = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_control');
+
+final quantumCircuitCopy = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_copy');
+
+final quantumCircuitCountOps = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_count_ops');
+
+final quantumCircuitDelay = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double, Pointer<Size>, Size, Pointer<Char>),
+  int Function(Pointer<Void>, double, Pointer<Size>, int, Pointer<Char>)
+>('alq_quantum_circuit_delay');
+
+final quantumCircuitDepth = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_quantum_circuit_depth');
+
+final quantumCircuitFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_quantum_circuit_free');
+
+final quantumCircuitFromQasm = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_from_qasm');
+
+final quantumCircuitFromQasmFile = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_from_qasm_file');
+
+final quantumCircuitGetCreg = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Register>),
+  int Function(Pointer<Void>, int, Pointer<Register>)
+>('alq_quantum_circuit_get_creg');
+
+final quantumCircuitGetCregCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_quantum_circuit_get_creg_count');
+
+final quantumCircuitGetInstructions = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_get_instructions');
+
+final quantumCircuitGetParameter = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Char>>)
+>('alq_quantum_circuit_get_parameter');
+
+final quantumCircuitGetParameterCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_quantum_circuit_get_parameter_count');
+
+final quantumCircuitGetQreg = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Register>),
+  int Function(Pointer<Void>, int, Pointer<Register>)
+>('alq_quantum_circuit_get_qreg');
+
+final quantumCircuitGetQregCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_quantum_circuit_get_qreg_count');
+
+final quantumCircuitInverse = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_inverse');
+
+final quantumCircuitMeasure = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Size),
+  int Function(Pointer<Void>, int, int)
+>('alq_quantum_circuit_measure');
+
+final quantumCircuitMeasureAll = library.lookupFunction<
+  Int32 Function(Pointer<Void>),
+  int Function(Pointer<Void>)
+>('alq_quantum_circuit_measure_all');
+
+final quantumCircuitNew = library.lookupFunction<
+  Int32 Function(Size, Size, Pointer<Pointer<Void>>),
+  int Function(int, int, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_new');
+
+final quantumCircuitNumClbits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_quantum_circuit_num_clbits');
+
+final quantumCircuitNumQubits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_quantum_circuit_num_qubits');
+
+final quantumCircuitPower = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Int32, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('alq_quantum_circuit_power');
+
+final quantumCircuitReset = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size),
+  int Function(Pointer<Void>, int)
+>('alq_quantum_circuit_reset');
+
+final quantumCircuitSize = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_quantum_circuit_size');
+
+final quantumCircuitToQasm = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Char>>)
+>('alq_quantum_circuit_to_qasm');
+
+final realAmplitudes = library.lookupFunction<
+  Int32 Function(Size, Int32, Size, Pointer<Pointer<Void>>),
+  int Function(int, int, int, Pointer<Pointer<Void>>)
+>('alq_real_amplitudes');
+
+final runOptionsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_run_options_free');
+
+final runOptionsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_run_options_new');
+
+final runOptionsSetShots = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Uint64),
+  int Function(Pointer<Void>, int)
+>('alq_run_options_set_shots');
+
+final simulate = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_simulate');
+
+final simulationOptionsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_simulation_options_free');
+
+final simulationOptionsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_simulation_options_new');
+
+final simulationOptionsSetMaxQubits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size),
+  int Function(Pointer<Void>, int)
+>('alq_simulation_options_set_max_qubits');
+
+final simulationOptionsSetNoise = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>),
+  int Function(Pointer<Void>, Pointer<Void>)
+>('alq_simulation_options_set_noise');
+
+final simulationOptionsSetSeed = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Uint64),
+  int Function(Pointer<Void>, int)
+>('alq_simulation_options_set_seed');
+
+final simulationOptionsSetShots = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Uint64),
+  int Function(Pointer<Void>, int)
+>('alq_simulation_options_set_shots');
+
+final simulationResultFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_simulation_result_free');
+
+final simulationResultGetCounts = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_simulation_result_get_counts');
+
+final simulationResultGetSeed = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Uint64>),
+  int Function(Pointer<Void>, Pointer<Uint64>)
+>('alq_simulation_result_get_seed');
+
+final simulationResultGetShots = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Uint64>),
+  int Function(Pointer<Void>, Pointer<Uint64>)
+>('alq_simulation_result_get_shots');
+
+final sparsePauliOpCopy = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_sparse_pauli_op_copy');
+
+final sparsePauliOpFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_sparse_pauli_op_free');
+
+final sparsePauliOpFromList = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Char>>, Size, Pointer<Double>, Size, Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Char>>, int, Pointer<Double>, int, Pointer<Pointer<Void>>)
+>('alq_sparse_pauli_op_from_list');
+
+final sparsePauliOpGetTerm = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<PauliTerm>),
+  int Function(Pointer<Void>, int, Pointer<PauliTerm>)
+>('alq_sparse_pauli_op_get_term');
+
+final sparsePauliOpGetTermCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_sparse_pauli_op_get_term_count');
+
+final sparsePauliOpNumQubits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_sparse_pauli_op_num_qubits');
+
+final statevectorEvolve = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_statevector_evolve');
+
+final statevectorExpectationValue = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Double>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Double>)
+>('alq_statevector_expectation_value');
+
+final statevectorFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_statevector_free');
+
+final statevectorFromLabel = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_statevector_from_label');
+
+final statevectorGetAmplitude = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Complex>),
+  int Function(Pointer<Void>, int, Pointer<Complex>)
+>('alq_statevector_get_amplitude');
+
+final statevectorGetAmplitudes = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Complex>>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Pointer<Complex>>, Pointer<Size>)
+>('alq_statevector_get_amplitudes');
+
+final statevectorGetMemorySize = library.lookupFunction<
+  Size Function(Pointer<Void>),
+  int Function(Pointer<Void>)
+>('alq_statevector_get_memory_size');
+
+final statevectorGetProbabilities = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Double>>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Pointer<Double>>, Pointer<Size>)
+>('alq_statevector_get_probabilities');
+
+final statevectorMeasure = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>, Size, Pointer<Uint64>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Size>, int, Pointer<Uint64>, Pointer<Pointer<Void>>)
+>('alq_statevector_measure');
+
+final statevectorNumQubits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_statevector_num_qubits');
+
+final statevectorSampleCounts = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Uint64, Pointer<Uint64>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Uint64>, Pointer<Pointer<Void>>)
+>('alq_statevector_sample_counts');
+
+final svgOptionsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_svg_options_free');
+
+final svgOptionsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_svg_options_new');
+
+final svgOptionsSetFold = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Int32),
+  int Function(Pointer<Void>, int)
+>('alq_svg_options_set_fold');
+
+final svgOptionsSetScale = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Double),
+  int Function(Pointer<Void>, double)
+>('alq_svg_options_set_scale');
+
+final svgOptionsSetTheme = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Int32),
+  int Function(Pointer<Void>, int)
+>('alq_svg_options_set_theme');
+
+final targetCopy = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_target_copy');
+
+final targetFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_target_free');
+
+final targetFromDeviceConfig = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, Pointer<Pointer<Void>>)
+>('alq_target_from_device_config');
+
+final targetGetCoupling = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Size, Pointer<Coupling>),
+  int Function(Pointer<Void>, int, Pointer<Coupling>)
+>('alq_target_get_coupling');
+
+final targetGetCouplingCount = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Size>)
+>('alq_target_get_coupling_count');
+
+final targetGetQubits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Size>>, Pointer<Size>),
+  int Function(Pointer<Void>, Pointer<Pointer<Size>>, Pointer<Size>)
+>('alq_target_get_qubits');
+
+final targetNew = library.lookupFunction<
+  Int32 Function(Size, Pointer<Coupling>, Size, Pointer<Pointer<Char>>, Size, Pointer<Pointer<Void>>),
+  int Function(int, Pointer<Coupling>, int, Pointer<Pointer<Char>>, int, Pointer<Pointer<Void>>)
+>('alq_target_new');
+
+final transpile = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, Pointer<Void>, Pointer<Void>, Pointer<Pointer<Void>>)
+>('alq_transpile');
+
+final transpileOptionsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('alq_transpile_options_free');
+
+final transpileOptionsNew = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Void>>),
+  int Function(Pointer<Pointer<Void>>)
+>('alq_transpile_options_new');
+
+final transpileOptionsSetInitialLayout = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Size>, Size),
+  int Function(Pointer<Void>, Pointer<Size>, int)
+>('alq_transpile_options_set_initial_layout');
+
+final transpileOptionsSetOptimizationLevel = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Uint8),
+  int Function(Pointer<Void>, int)
+>('alq_transpile_options_set_optimization_level');
+
+final transpileOptionsSetShouldResetQubits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Bool),
+  int Function(Pointer<Void>, bool)
+>('alq_transpile_options_set_should_reset_qubits');
+

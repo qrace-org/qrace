@@ -1,0 +1,12 @@
+[package]
+name = "rfqontrol-error"
+description = "The error type shared by the rfqontrol crates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true

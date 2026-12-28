@@ -1,0 +1,54 @@
+{
+  "name": "@placeholder/rfqontrol",
+  "version": "2026.12.0",
+  "private": true,
+  "description": "OpenQASM 3 programs compiled for Qblox clusters, and run on them. The name is a placeholder.",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "cpu": [
+    "arm64",
+    "x64"
+  ],
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./operations": {
+      "types": "./dist/operations.d.ts",
+      "default": "./dist/operations.js"
+    },
+    "./twin": {
+      "types": "./dist/twin.d.ts",
+      "default": "./dist/twin.js"
+    }
+  },
+  "files": [
+    "dist",
+    "native",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "scripts/build-addons.sh && npm run build:package",
+    "build:package": "rm -rf dist && tsc --project tsconfig.build.json",
+    "build:emulator": "cargo build --release --locked --package rfqontrol-emulator --manifest-path ../../Cargo.toml",
+    "test": "npm run build:package && npm run build:emulator && tsc && node --expose-gc --test --test-concurrency=1 --test-timeout=60000 \"tests/*.test.mts\"",
+    "prepack": "cp ../../LICENSE ../../NOTICE .",
+    "test:package": "scripts/test-package.sh",
+    "test:bun": "bun test ./tests/",
+    "test:deno": "deno test --allow-all --no-check --v8-flags=--expose-gc tests/"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}

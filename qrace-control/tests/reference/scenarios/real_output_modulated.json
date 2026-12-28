@@ -1,0 +1,57 @@
+{
+ "timed_schedule": {
+  "name": "real_output_modulated",
+  "repetitions": 2,
+  "clocks": {
+   "q0.fl": 50000000.0
+  },
+  "operations": [
+   {
+    "time": 0,
+    "name": "SquarePulse",
+    "amplitude": 0.3,
+    "duration": 4e-08,
+    "port": "q0:fl",
+    "clock": "q0.fl"
+   },
+   {
+    "time": 1e-07,
+    "name": "GaussPulse",
+    "amplitude": 0.5,
+    "duration": 2e-08,
+    "port": "q0:fl",
+    "clock": "q0.fl"
+   }
+  ]
+ },
+ "hardware_config": {
+  "config_type": "QbloxHardwareCompilationConfig",
+  "version": "0.2",
+  "hardware_description": {
+   "cluster0": {
+    "instrument_type": "Cluster",
+    "ref": "internal",
+    "modules": {
+     "6": {
+      "instrument_type": "QCM"
+     }
+    }
+   }
+  },
+  "hardware_options": {
+   "modulation_frequencies": {
+    "q0:fl-q0.fl": {
+     "interm_freq": 50000000.0
+    }
+   }
+  },
+  "connectivity": {
+   "graph": [
+    [
+     "cluster0.module6.real_output_1",
+     "q0:fl"
+    ]
+   ]
+  }
+ }
+}

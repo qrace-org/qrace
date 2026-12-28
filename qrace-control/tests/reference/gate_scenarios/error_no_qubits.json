@@ -1,0 +1,14 @@
+{
+ "description": "A Reset of nothing.",
+ "device": "one_qubit",
+ "schedule": {
+  "name": "error_no_qubits",
+  "repetitions": 1,
+  "operations": [
+   {
+    "name": "Reset",
+    "qubits": []
+   }
+  ]
+ }
+}

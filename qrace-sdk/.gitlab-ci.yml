@@ -1,0 +1,729 @@
+stages: [check, build, package, install]
+
+variables:
+  CARGO_TERM_COLOR: always
+  LICENSE_HEADER: "This code is part of alqontrol"
+  # What a macOS job installs, checked against the sum its site publishes: the versions of the
+  # images below.
+  NODE_VERSION: "26.15.1"
+  NODE_SHA256_MACOS_ARM64: 6c0bb15defe2f5ce840456c1fbb47a9e53a5783ae6a6da0014b73bb81f0d2d20
+  DOTNET_VERSION: "8.0.428"
+  DOTNET_SHA512_MACOS_ARM64: c2930ce6363417165142e5610992df1430b1cf93f4b5ac31027da611a6bc089a73e7062eed0200be3e4a32db893a92c86fc27816a53521e5b041aafba0aa1215
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  JDK_VERSION: "25.0.5_8"
+  JDK_SHA256_MACOS_ARM64: 36dc14d797aaff6d89aab302cd053fdba6207dfdcf772052fa7b023a94b0e857
+
+# rfqontrol is a git dependency over SSH, which the runner has no key for: fetched over HTTPS with
+# the job's token. rfqontrol's job token allowlist (Settings > CI/CD > Job token permissions) must
+# let this project in.
+.rfqontrol-over-https:
+  before_script:
+    - export GIT_CONFIG_COUNT=1
+    - export GIT_CONFIG_KEY_0="url.https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/.insteadOf"
+    - export GIT_CONFIG_VALUE_0="ssh://git@${CI_SERVER_HOST}/"
+
+checks:
+  stage: check
+  image: rust:latest
+  before_script:
+    - rustup component add rustfmt clippy
+    - !reference [.rfqontrol-over-https, before_script]
+  script:
+    - missing=$(git ls-files '*.rs' '*.sh' '*.js' '*.mjs' '*.ts' '*.mts' '*.cs' '*.java' '*.kts' '*.hpp' '*.cpp' '*.swift' '*.rb' '*.py' '*.gemspec' '*.dart' '*.R' '*.Rd' '*.c' '*.h' '*.go' | xargs grep -L "$LICENSE_HEADER" || true)
+    - test -z "$missing" || { echo "No licence header in $missing"; exit 1; }
+    - cargo fmt --check
+    - cargo clippy --workspace --all-targets --locked -- -D warnings
+    - cargo test --workspace --locked
+
+# Builds the documentation site, which the job keeps to be read.
+docs:
+  stage: check
+  image: buildpack-deps:bookworm
+  needs: []
+  variables:
+    MDBOOK_VERSION: "0.5.4"
+    MDBOOK_SHA256: 5222beabd3e37dc5be0d18ff99b79058469354db5c220153a1b92db5ba12be89
+  script:
+    - mdbook_name="mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-musl"
+    - curl --proto '=https' --tlsv1.2 -fsSL -o mdbook.tar.gz "https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/${mdbook_name}.tar.gz"
+    - echo "${MDBOOK_SHA256}  mdbook.tar.gz" | sha256sum -c -
+    - tar -xzf mdbook.tar.gz
+    # mdBook goes on without a file it cannot include, and says so.
+    - ./mdbook build docs 2>&1 | tee mdbook.log
+    - if grep -E '^ *(WARN|ERROR)' mdbook.log; then exit 1; fi
+    - python3 docs/check_links.py
+  artifacts:
+    paths: [docs/book]
+
+# The systems the packages are built on. Those other than Linux on x86_64 need a runner of their
+# own, so their jobs run only where the CI/CD variables say there is one:
+#
+#   HAS_ARM64_RUNNER     "true" with a runner for Linux on arm64, tagged arm64
+#   HAS_MACOS_RUNNER     "true" with a Mac on arm64 and the shell executor, tagged macos
+#
+# The x86_64 jobs have no tag, as the checks have none, so no arm64 runner may take jobs without
+# one ("Run untagged jobs" in its settings). A job that lands on the wrong system stops at once.
+.linux-x86_64:
+  before_script:
+    - test "$(uname -m)" = x86_64 || { echo "This runner is $(uname -m), not x86_64"; exit 1; }
+
+.linux-arm64:
+  tags: [arm64]
+  rules:
+    - if: $HAS_ARM64_RUNNER == "true"
+  before_script:
+    - test "$(uname -m)" = aarch64 || { echo "This runner is $(uname -m), not aarch64"; exit 1; }
+
+# The same for a job that builds the library: with Rust and a C compiler, which the images of most languages lack.
+.rust-on-linux:
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends build-essential ca-certificates curl git pkg-config
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
+    - export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+    - !reference [.rfqontrol-over-https, before_script]
+
+.linux-x86_64-rust:
+  extends: .linux-x86_64
+  before_script:
+    - !reference [.linux-x86_64, before_script]
+    - !reference [.rust-on-linux, before_script]
+
+.linux-arm64-rust:
+  extends: .linux-arm64
+  before_script:
+    - !reference [.linux-arm64, before_script]
+    - !reference [.rust-on-linux, before_script]
+
+# The image of each language, for its jobs on Linux. A shell runner ignores it.
+.javascript:
+  image: node:26.15.1-bookworm
+
+.csharp:
+  image: mcr.microsoft.com/dotnet/sdk:8.0.428-jammy
+
+.java:
+  image: eclipse-temurin:25.0.5_8-jdk-jammy
+
+.cpp:
+  image: buildpack-deps:bookworm
+
+.swift:
+  image: swift:6.4.4-jammy
+
+.python:
+  image: ghcr.io/astral-sh/uv:0.14.0-debian
+
+.ruby:
+  image: ruby:3.2-bookworm
+
+.dart:
+  image: dart:3.14.5
+
+.r:
+  image: rocker/r-ver:4.3.3
+
+.go:
+  image: golang:1.27.5-bookworm
+
+# A shell runner has no image, so a job installs its tools: Rust in the home folder, where it stays,
+# and those of the package's language in the job's own folder.
+.macos-arm64:
+  tags: [macos]
+  rules:
+    - if: $HAS_MACOS_RUNNER == "true"
+  before_script:
+    - !reference [.rfqontrol-over-https, before_script]
+    - export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+    - command -v cargo || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
+
+.macos-arm64-node:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - node_name="node-v${NODE_VERSION}-darwin-arm64"
+    - curl --proto '=https' --tlsv1.2 -fsSL -o node.tar.xz "https://nodejs.org/dist/v${NODE_VERSION}/${node_name}.tar.xz"
+    - echo "${NODE_SHA256_MACOS_ARM64}  node.tar.xz" | shasum -a 256 -c -
+    - tar -xJf node.tar.xz
+    - export PATH="$PWD/${node_name}/bin:$PATH"
+
+.macos-arm64-dotnet:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - curl --proto '=https' --tlsv1.2 -fsSL -o dotnet.tar.gz "https://builds.dotnet.microsoft.com/dotnet/Sdk/${DOTNET_VERSION}/dotnet-sdk-${DOTNET_VERSION}-osx-arm64.tar.gz"
+    - echo "${DOTNET_SHA512_MACOS_ARM64}  dotnet.tar.gz" | shasum -a 512 -c -
+    - mkdir -p dotnet
+    - tar -xzf dotnet.tar.gz -C dotnet
+    - export DOTNET_ROOT="$PWD/dotnet" PATH="$PWD/dotnet:$PATH"
+
+.macos-arm64-jdk:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    # The version is 25.0.5_8 in the name of the file, and 25.0.5+8 in that of its release and its folder.
+    - jdk_release="jdk-$(echo "$JDK_VERSION" | tr _ +)"
+    - curl --proto '=https' --tlsv1.2 -fsSL -o jdk.tar.gz "https://github.com/adoptium/temurin25-binaries/releases/download/${jdk_release}/OpenJDK25U-jdk_aarch64_mac_hotspot_${JDK_VERSION}.tar.gz"
+    - echo "${JDK_SHA256_MACOS_ARM64}  jdk.tar.gz" | shasum -a 256 -c -
+    - tar -xzf jdk.tar.gz
+    - export JAVA_HOME="$PWD/${jdk_release}/Contents/Home"
+
+.macos-arm64-pkg-config:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - command -v pkg-config || brew install pkgconf
+
+.macos-arm64-uv:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - command -v uv || brew install uv
+
+# The Ruby of macOS itself is too old.
+.macos-arm64-ruby:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - brew list ruby || brew install ruby
+    - export PATH="$(brew --prefix ruby)/bin:$PATH"
+
+.macos-arm64-dart:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - command -v dart || brew install dart-sdk
+
+.macos-arm64-go:
+  extends: .macos-arm64
+  before_script:
+    - !reference [.macos-arm64, before_script]
+    - command -v go || brew install go
+
+# Builds the addon for the system of the job, and tests the package with it.
+.javascript-addon:
+  stage: build
+  needs: []
+  script:
+    - cd bindings/javascript
+    - npm ci
+    - npm run build
+    - npm test
+  artifacts:
+    paths: [bindings/javascript/native/]
+
+javascript addon linux x86_64:
+  extends: [.linux-x86_64-rust, .javascript, .javascript-addon]
+
+javascript addon linux arm64:
+  extends: [.linux-arm64-rust, .javascript, .javascript-addon]
+
+javascript addon macos arm64:
+  extends: [.macos-arm64-node, .javascript-addon]
+
+# Runs circuits on rfqontrol's twin, with the package of rfqontrol at the commit in Cargo.toml.
+javascript twin linux x86_64:
+  extends: [.linux-x86_64-rust, .javascript]
+  stage: package
+  needs: [javascript addon linux x86_64]
+  script:
+    - cd bindings/javascript
+    - npm ci
+    - npm run build:package
+    - npm run test:twin
+
+# One package with the addon of every system that was built. Nothing is published.
+javascript package:
+  extends: [.linux-x86_64-rust, .javascript]
+  stage: package
+  needs:
+    - job: javascript addon linux x86_64
+    - job: javascript addon linux arm64
+      optional: true
+    - job: javascript addon macos arm64
+      optional: true
+  script:
+    - cd bindings/javascript
+    - ls native
+    - npm ci
+    - npm run build:package
+    - npm pack
+  artifacts:
+    paths: [bindings/javascript/*.tgz]
+
+# Runs the example from the package that all systems share, installed apart from the checkout.
+.javascript-install:
+  stage: install
+  needs: [javascript package]
+  script:
+    - cd bindings/javascript
+    - npm ci
+    - scripts/test-package.sh ./*.tgz
+
+javascript install linux x86_64:
+  extends: [.linux-x86_64, .javascript, .javascript-install]
+
+javascript install linux arm64:
+  extends: [.linux-arm64, .javascript, .javascript-install]
+
+javascript install macos arm64:
+  extends: [.macos-arm64-node, .javascript-install]
+
+# Builds the library for the system of the job, and tests the package with it.
+.csharp-library:
+  stage: build
+  needs: []
+  script:
+    - cd bindings/csharp
+    - scripts/build-library.sh
+    - dotnet restore tests --locked-mode
+    - dotnet format src --no-restore --verify-no-changes
+    - dotnet format tests --no-restore --verify-no-changes
+    - dotnet test tests --no-restore
+  artifacts:
+    paths: [bindings/csharp/runtimes/]
+
+csharp library linux x86_64:
+  extends: [.linux-x86_64-rust, .csharp, .csharp-library]
+
+csharp library linux arm64:
+  extends: [.linux-arm64-rust, .csharp, .csharp-library]
+
+csharp library macos arm64:
+  extends: [.macos-arm64-dotnet, .csharp-library]
+
+# The same as the JavaScript job of this name.
+csharp twin linux x86_64:
+  extends: [.linux-x86_64-rust, .csharp]
+  stage: package
+  needs: [csharp library linux x86_64]
+  script:
+    - bindings/csharp/scripts/test-on-twin.sh
+
+# One package with the library of every system that was built. Nothing is published.
+csharp package:
+  extends: [.linux-x86_64-rust, .csharp]
+  stage: package
+  needs:
+    - job: csharp library linux x86_64
+    - job: csharp library linux arm64
+      optional: true
+    - job: csharp library macos arm64
+      optional: true
+  script:
+    - cd bindings/csharp
+    - ls runtimes
+    - dotnet pack src
+  artifacts:
+    paths: [bindings/csharp/packages/]
+
+# Runs the example from the package that all systems share, installed in a new project.
+.csharp-install:
+  stage: install
+  needs: [csharp package]
+  script:
+    - bindings/csharp/scripts/test-package.sh bindings/csharp/packages
+
+csharp install linux x86_64:
+  extends: [.linux-x86_64, .csharp, .csharp-install]
+
+csharp install linux arm64:
+  extends: [.linux-arm64, .csharp, .csharp-install]
+
+csharp install macos arm64:
+  extends: [.macos-arm64-dotnet, .csharp-install]
+
+# Builds the library for the system of the job, and tests the package with it. Gradle comes with its
+# wrapper, which checks its sum.
+.java-library:
+  stage: build
+  needs: []
+  variables:
+    GRADLE_OPTS: -Dorg.gradle.daemon=false
+  script:
+    - cd bindings/java
+    - scripts/build-library.sh
+    - ./gradlew test
+  artifacts:
+    paths: [bindings/java/native/]
+
+java library linux x86_64:
+  extends: [.linux-x86_64-rust, .java, .java-library]
+
+java library linux arm64:
+  extends: [.linux-arm64-rust, .java, .java-library]
+
+java library macos arm64:
+  extends: [.macos-arm64-jdk, .java-library]
+
+# The same as the JavaScript job of this name.
+java twin linux x86_64:
+  extends: [.linux-x86_64-rust, .java]
+  stage: package
+  needs: [java library linux x86_64]
+  variables:
+    GRADLE_OPTS: -Dorg.gradle.daemon=false
+  script:
+    - bindings/java/scripts/test-on-twin.sh
+
+# One package with the library of every system that was built. Nothing is published.
+java package:
+  extends: [.linux-x86_64-rust, .java]
+  stage: package
+  needs:
+    - job: java library linux x86_64
+    - job: java library linux arm64
+      optional: true
+    - job: java library macos arm64
+      optional: true
+  script:
+    - cd bindings/java
+    - ls native
+    - ./gradlew --no-daemon publish
+  artifacts:
+    paths: [bindings/java/packages/]
+
+# Runs the example from the package that all systems share, installed in a new project.
+.java-install:
+  stage: install
+  needs: [java package]
+  variables:
+    GRADLE_OPTS: -Dorg.gradle.daemon=false
+  script:
+    - bindings/java/scripts/test-package.sh bindings/java/packages
+
+java install linux x86_64:
+  extends: [.linux-x86_64, .java, .java-install]
+
+java install linux arm64:
+  extends: [.linux-arm64, .java, .java-install]
+
+java install macos arm64:
+  extends: [.macos-arm64-jdk, .java-install]
+
+# Builds the package for the system of the job, which has one of its own, and tests it unpacked.
+.cpp-package:
+  stage: build
+  needs: []
+  script:
+    - bindings/cpp/scripts/test.sh
+  artifacts:
+    paths: [bindings/cpp/packages/]
+
+cpp package linux x86_64:
+  extends: [.linux-x86_64-rust, .cpp, .cpp-package]
+
+cpp package linux arm64:
+  extends: [.linux-arm64-rust, .cpp, .cpp-package]
+
+cpp package macos arm64:
+  extends: [.macos-arm64-pkg-config, .cpp-package]
+
+# Tests the package on the oldest Linux it is for, with the compiler of that, and none of what it was built with.
+.cpp-install:
+  stage: install
+  image: almalinux:9
+  # Not a `before_script`, which would replace that of the system, and its check of the processor.
+  script:
+    - dnf install -y cmake diffutils gawk gcc-c++ gzip make pkgconf-pkg-config tar
+    - bindings/cpp/scripts/test.sh bindings/cpp/packages/*.tar.gz
+
+cpp install linux x86_64:
+  extends: [.linux-x86_64, .cpp, .cpp-install]
+  needs: [cpp package linux x86_64]
+
+cpp install linux arm64:
+  extends: [.linux-arm64, .cpp, .cpp-install]
+  needs: [cpp package linux arm64]
+
+# The same as the JavaScript job of this name.
+cpp twin linux x86_64:
+  extends: [.linux-x86_64-rust, .cpp]
+  stage: package
+  needs: [cpp package linux x86_64]
+  script:
+    - bindings/cpp/scripts/test-on-twin.sh bindings/cpp/packages/*.tar.gz
+
+# Builds the library for the system of the job, and tests the package with it.
+.swift-library:
+  stage: build
+  needs: []
+  script:
+    - bindings/swift/scripts/test.sh
+  artifacts:
+    paths: [bindings/swift/lib/]
+
+swift library linux x86_64:
+  extends: [.linux-x86_64-rust, .swift, .swift-library]
+
+swift library linux arm64:
+  extends: [.linux-arm64-rust, .swift, .swift-library]
+
+# With the Swift of the Xcode the runner has.
+swift library macos arm64:
+  extends: [.macos-arm64, .swift-library]
+
+# The same as the JavaScript job of this name.
+swift twin linux x86_64:
+  extends: [.linux-x86_64-rust, .swift]
+  stage: package
+  needs: [swift library linux x86_64]
+  script:
+    - bindings/swift/scripts/test-on-twin.sh
+
+# One package with the library of every system that was built. Nothing is published.
+swift package:
+  extends: [.linux-x86_64-rust, .swift]
+  stage: package
+  needs:
+    - job: swift library linux x86_64
+    - job: swift library linux arm64
+      optional: true
+    - job: swift library macos arm64
+      optional: true
+  script:
+    - ls bindings/swift/lib
+    - bindings/swift/scripts/build-package.sh
+  artifacts:
+    paths: [bindings/swift/packages/]
+
+# Runs the examples from the package that all systems share, unpacked beside a new program.
+.swift-install:
+  stage: install
+  needs: [swift package]
+  script:
+    - bindings/swift/scripts/test-package.sh "$PWD"/bindings/swift/packages/*.tar.gz
+
+# On the oldest Linux and with the oldest Swift the package is for.
+.swift-install-linux:
+  extends: .swift-install
+  image: swift:6.0-jammy
+
+swift install linux x86_64:
+  extends: [.linux-x86_64, .swift, .swift-install-linux]
+
+swift install linux arm64:
+  extends: [.linux-arm64, .swift, .swift-install-linux]
+
+swift install macos arm64:
+  extends: [.macos-arm64, .swift-install]
+
+# Builds the wheel for the system of the job, and tests it installed.
+.python-package:
+  stage: build
+  needs: []
+  script:
+    - bindings/python/scripts/test.sh
+    - bindings/python/scripts/test-package.sh
+  artifacts:
+    paths: [bindings/python/packages/]
+
+python package linux x86_64:
+  extends: [.linux-x86_64-rust, .python, .python-package]
+
+python package linux arm64:
+  extends: [.linux-arm64-rust, .python, .python-package]
+
+python package macos arm64:
+  extends: [.macos-arm64-uv, .python-package]
+
+# The same as the JavaScript job of this name.
+python twin linux x86_64:
+  extends: [.linux-x86_64-rust, .python]
+  stage: package
+  needs: [python package linux x86_64]
+  script:
+    - bindings/python/scripts/test-on-twin.sh bindings/python/packages/*.whl
+
+# Builds the gem for the system of the job, which has one of its own, and tests it installed.
+.ruby-package:
+  stage: build
+  needs: []
+  script:
+    - bindings/ruby/scripts/test.sh
+    - bindings/ruby/scripts/test-package.sh
+  artifacts:
+    paths: [bindings/ruby/packages/]
+
+ruby package linux x86_64:
+  extends: [.linux-x86_64-rust, .ruby, .ruby-package]
+
+ruby package linux arm64:
+  extends: [.linux-arm64-rust, .ruby, .ruby-package]
+
+ruby package macos arm64:
+  extends: [.macos-arm64-ruby, .ruby-package]
+
+# The same as the JavaScript job of this name.
+ruby twin linux x86_64:
+  extends: [.linux-x86_64-rust, .ruby]
+  stage: package
+  needs: [ruby package linux x86_64]
+  script:
+    - bindings/ruby/scripts/test-on-twin.sh bindings/ruby/packages/*.gem
+
+# Builds the library for the system of the job, and tests the package with it.
+.dart-library:
+  stage: build
+  needs: []
+  script:
+    - bindings/dart/scripts/test.sh
+  artifacts:
+    paths: [bindings/dart/lib/src/native/]
+
+dart library linux x86_64:
+  extends: [.linux-x86_64-rust, .dart, .dart-library]
+
+dart library linux arm64:
+  extends: [.linux-arm64-rust, .dart, .dart-library]
+
+dart library macos arm64:
+  extends: [.macos-arm64-dart, .dart-library]
+
+# The same as the JavaScript job of this name.
+dart twin linux x86_64:
+  extends: [.linux-x86_64-rust, .dart]
+  stage: package
+  needs: [dart library linux x86_64]
+  script:
+    - bindings/dart/scripts/test-on-twin.sh
+
+# One package with the library of every system that was built. Nothing is published.
+dart package:
+  extends: [.linux-x86_64-rust, .dart]
+  stage: package
+  needs:
+    - job: dart library linux x86_64
+    - job: dart library linux arm64
+      optional: true
+    - job: dart library macos arm64
+      optional: true
+  script:
+    - ls bindings/dart/lib/src/native
+    - bindings/dart/scripts/build-package.sh
+  artifacts:
+    paths: [bindings/dart/packages/]
+
+# Runs the examples from the package that all systems share, unpacked beside a new program.
+.dart-install:
+  stage: install
+  needs: [dart package]
+  script:
+    - bindings/dart/scripts/test-package.sh "$PWD"/bindings/dart/packages/*.tar.gz
+
+dart install linux x86_64:
+  extends: [.linux-x86_64, .dart, .dart-install]
+
+dart install linux arm64:
+  extends: [.linux-arm64, .dart, .dart-install]
+
+dart install macos arm64:
+  extends: [.macos-arm64-dart, .dart-install]
+
+# Builds the library for the system of the job, and tests the package with it.
+.r-library:
+  stage: build
+  needs: []
+  script:
+    - bindings/r/scripts/test.sh
+  artifacts:
+    paths: [bindings/r/native/]
+
+r library linux x86_64:
+  extends: [.linux-x86_64-rust, .r, .r-library]
+
+r library linux arm64:
+  extends: [.linux-arm64-rust, .r, .r-library]
+
+# The same as the JavaScript job of this name.
+r twin linux x86_64:
+  extends: [.linux-x86_64-rust, .r]
+  stage: package
+  needs: [r library linux x86_64]
+  script:
+    - bindings/r/scripts/test-on-twin.sh
+
+# One package with the library of both systems, whose low layer is compiled where it is installed. Nothing is published.
+r package:
+  extends: [.linux-x86_64-rust, .r]
+  stage: package
+  needs:
+    - job: r library linux x86_64
+    - job: r library linux arm64
+      optional: true
+  script:
+    - ls bindings/r/native
+    - bindings/r/scripts/build-package.sh
+  artifacts:
+    paths: [bindings/r/packages/]
+
+# Runs the examples, with the package installed as a user does, and R's own check.
+.r-install:
+  stage: install
+  needs: [r package]
+  script:
+    - bindings/r/scripts/test-package.sh "$PWD"/bindings/r/packages/*.tar.gz
+
+r install linux x86_64:
+  extends: [.linux-x86_64, .r, .r-install]
+
+r install linux arm64:
+  extends: [.linux-arm64, .r, .r-install]
+
+# Builds the library for the system of the job, and tests the package with it.
+.go-library:
+  stage: build
+  needs: []
+  script:
+    - bindings/go/scripts/test.sh
+  artifacts:
+    paths: [bindings/go/internal/native/]
+
+go library linux x86_64:
+  extends: [.linux-x86_64-rust, .go, .go-library]
+
+go library linux arm64:
+  extends: [.linux-arm64-rust, .go, .go-library]
+
+go library macos arm64:
+  extends: [.macos-arm64-go, .go-library]
+
+# The same as the JavaScript job of this name.
+go twin linux x86_64:
+  extends: [.linux-x86_64-rust, .go]
+  stage: package
+  needs: [go library linux x86_64]
+  script:
+    - bindings/go/scripts/test-on-twin.sh
+
+# One package with the library of every system there is a runner for. Nothing is published.
+go package:
+  extends: [.linux-x86_64-rust, .go]
+  stage: package
+  needs:
+    - job: go library linux x86_64
+    - job: go library linux arm64
+      optional: true
+    - job: go library macos arm64
+      optional: true
+  script:
+    - ls bindings/go/internal/native
+    - bindings/go/scripts/build-package.sh
+  artifacts:
+    paths: [bindings/go/packages/]
+
+# Runs the examples from the package, unpacked beside a new program.
+.go-install:
+  stage: install
+  needs: [go package]
+  script:
+    - bindings/go/scripts/test-package.sh "$PWD"/bindings/go/packages/*.tar.gz
+
+go install linux x86_64:
+  extends: [.linux-x86_64, .go, .go-install]
+
+go install linux arm64:
+  extends: [.linux-arm64, .go, .go-install]
+
+go install macos arm64:
+  extends: [.macos-arm64-go, .go-install]
