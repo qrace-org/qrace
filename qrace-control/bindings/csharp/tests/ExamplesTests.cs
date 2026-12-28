@@ -70,6 +70,34 @@ public class ExamplesTests
         Assert.NotEqual("", Run(program));
     }
 
+    [Fact]
+    public void The_example_programs_run_on_the_emulator()
+    {
+        const string Data = "crates/interface/rust/examples/data";
+        var data = Repository.GetPath(Data);
+        using var emulated = new Emulator(
+            "qblox", "--port", "0", "--module", "2=qcm-rf", "--module", "4=qrm-rf", "--module", "6=qcm");
+        // One emulator a program: its serial port cannot be opened again once it is closed.
+        using var rack = new Emulator("spirack");
+        using var biasRack = new Emulator("spirack", "--module", "2=s4g");
+
+        AssertPrints("averaged: ", "RunSequence", emulated.Address, "4", "0", $"{data}/sequence.json");
+        AssertPrints(
+            "q0: ", "RunSchedule", emulated.Address, $"{data}/gates.json", $"{data}/hardware_config.json",
+            $"{data}/device_config.yaml");
+        AssertPrints("0 A -> 0.001", "SetSpiRack", rack.Address, "2", "S4g", "0", "0.0015");
+        AssertPrints(
+            "flux bias 1: ", "RunTwoQubits", emulated.Address, biasRack.Address, "2", $"{data}/two_qubits.qasm",
+            $"{data}/two_qubits_device_config.json", $"{data}/two_qubits_hardware_config.json", "0.001", "0.002");
+    }
+
+    private static void AssertPrints(string expected, string example, params string[] arguments)
+    {
+        var program = Compile(File.ReadAllText(Repository.GetPath($"bindings/csharp/examples/{example}.cs")));
+
+        Assert.Contains(expected, Run(program, arguments));
+    }
+
     /// <summary>The code of each block of C# on a page, by the line of the page it starts at.</summary>
     private static Dictionary<int, string> ReadExamples(string page)
     {
@@ -107,7 +135,7 @@ public class ExamplesTests
     }
 
     /// <summary>Runs a program from its start to its end, and gives what it prints.</summary>
-    private static string Run(Assembly program)
+    private static string Run(Assembly program, params string[] arguments)
     {
         Environment.CurrentDirectory = TwoQubits.GetPath("");
         var console = Console.Out;
@@ -115,7 +143,7 @@ public class ExamplesTests
         Console.SetOut(output);
         try
         {
-            program.EntryPoint!.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [Array.Empty<string>()], null);
+            program.EntryPoint!.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [arguments], null);
         }
         finally
         {

@@ -19,7 +19,7 @@ namespace Rfqontrol;
 /// program that has other work to do meanwhile gives it to <see cref="Task.Run(Action)"/>. A call from another
 /// thread waits for the one before it, a <see cref="Run"/> as a whole.
 /// </summary>
-public sealed class Cluster : IDisposable
+public sealed partial class Cluster : IDisposable
 {
     private readonly RfqQbloxCluster handle;
 

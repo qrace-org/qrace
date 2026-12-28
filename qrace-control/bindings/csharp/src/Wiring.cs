@@ -24,6 +24,51 @@ public sealed class Wiring : IDisposable
 
     internal RfqTwinWiring Handle { get; }
 
+    /// <summary>A wiring of lines made of values.</summary>
+    public static Wiring Create(WiringLines lines)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        var values = new RfqTwinWiringValues
+        {
+            Drives = [.. lines.Drives.Select(drive => new RfqTwinDrive
+            {
+                Transmon = Check(drive.Key),
+                Connector = Write(drive.Value),
+            })],
+            Feedlines = [.. lines.Feedlines.Select(line => new RfqTwinFeedline
+            {
+                Transmons = [.. line.Transmons.Select(Check)],
+                Source = Write(line.Source),
+                Sink = Write(line.Sink),
+                Noise = line.Noise,
+                Delay = line.Delay,
+            })],
+            Fluxes = [.. lines.Fluxes.Select(line => new RfqTwinFluxLine
+            {
+                Coupler = Check(line.Key),
+                Port = Write(line.Value.Port),
+                MixerFrequency = line.Value.MixerFrequency,
+            })],
+            Biases = [.. lines.Biases.Select(line => new RfqTwinBiasLine
+            {
+                Coupler = Check(line.Key),
+                Component = Check(line.Value.Component),
+                Module = checked((byte)line.Value.Module),
+                Dac = checked((byte)line.Value.Dac),
+                Resistance = line.Value.Resistance,
+            })],
+            Crosstalk = [.. lines.Crosstalk.Select(crosstalk => new RfqTwinCrosstalk
+            {
+                Line = Check(crosstalk.Line),
+                Transmon = Check(crosstalk.Transmon),
+                Gain = crosstalk.Gain,
+                Phase = crosstalk.Phase,
+            })],
+            Synq = [.. lines.Synq.Select(Check)],
+        };
+        return new Wiring(RfqTwinApi.WiringNew(values));
+    }
+
     /// <summary>
     /// Reads a file by the end of its name: <c>.toml</c>, <c>.json</c>, <c>.yaml</c> or <c>.yml</c>.
     /// </summary>
@@ -50,5 +95,21 @@ public sealed class Wiring : IDisposable
     public void Dispose()
     {
         Handle.Dispose();
+    }
+
+    private static string Check(string name)
+    {
+        return Arguments.CheckText(name, nameof(name));
+    }
+
+    private static RfqTwinConnector Write(Connector connector)
+    {
+        return new RfqTwinConnector
+        {
+            Component = Check(connector.Component),
+            Slot = Arguments.CheckCount(connector.Slot, nameof(connector)),
+            Index = Arguments.CheckCount(connector.Index, nameof(connector)),
+            Gain = connector.Gain,
+        };
     }
 }

@@ -1,7 +1,7 @@
 # rfqontrol for C\#
 
-OpenQASM 3 programs compiled for Qblox clusters and run on them, in .NET, with no Python. A twin of a chip stands
-in where there is no hardware.
+OpenQASM 3 programs and schedules compiled for Qblox clusters and run on them, and SPI racks set, in .NET, with no
+Python. A twin of a chip stands in where there is no hardware.
 
 > `Placeholder.Rfqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
 
@@ -32,6 +32,7 @@ later, on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64).
 | Folder | What it is |
 | --- | --- |
 | `src/` | The package, written by hand over the low layers |
+| `examples/`, `tests/` | Programs that use the package, and its tests, which run on the emulator |
 | `generated/` | The low layers of the library and of its twin, from the [wrapper generator](../../docs/src/reference/bindgen.md). Do not edit them: change the generator |
 | `runtimes/` | The libraries built for each system, by `scripts/build-libraries.sh` |
 

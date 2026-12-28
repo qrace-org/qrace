@@ -37,6 +37,22 @@ public abstract record AcquisitionResult
     /// <summary>How many repetitions the values hold: 1 if they were averaged into one.</summary>
     public int Repetitions { get; }
 
+    /// <summary>The results as the library takes them.</summary>
+    internal static RfqAcquisitionResult[] WriteAll(IReadOnlyDictionary<string, AcquisitionResult> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        return [.. results.Select(labelled => labelled.Value.Write() with
+        {
+            Label = Arguments.CheckText(labelled.Key, nameof(results)),
+            Protocol = (RfqAcquisitionProtocol)labelled.Value.Protocol,
+            BinMode = (RfqBinMode)labelled.Value.BinMode,
+            Repetitions = (uint)labelled.Value.Repetitions,
+        })];
+    }
+
+    /// <summary>The values of this result, as the library takes them.</summary>
+    private protected abstract RfqAcquisitionResult Write();
+
     /// <summary>Copies the results of a run out of the library, by label.</summary>
     internal static Dictionary<string, AcquisitionResult> ReadAll(RfqResults handle)
     {
@@ -77,6 +93,11 @@ public sealed record ThresholdedResult : AcquisitionResult
 
     /// <summary>The values, one repetition after the other.</summary>
     public IReadOnlyList<double> Values { get; }
+
+    private protected override RfqAcquisitionResult Write()
+    {
+        return new RfqAcquisitionResult { Kind = RfqValuesKind.Thresholded, Values = [.. Values] };
+    }
 }
 
 /// <summary>Points of the IQ plane.</summary>
@@ -90,6 +111,16 @@ public sealed record IqResult : AcquisitionResult
 
     /// <summary>The points, one repetition after the other.</summary>
     public IReadOnlyList<Complex> Values { get; }
+
+    private protected override RfqAcquisitionResult Write()
+    {
+        return new RfqAcquisitionResult
+        {
+            Kind = RfqValuesKind.Iq,
+            Values = [.. Values.Select(point => point.Real)],
+            Imaginary = [.. Values.Select(point => point.Imaginary)],
+        };
+    }
 }
 
 /// <summary>Counts of triggers.</summary>
@@ -103,6 +134,11 @@ public sealed record CountsResult : AcquisitionResult
 
     /// <summary>The counts, one repetition after the other.</summary>
     public IReadOnlyList<double> Values { get; }
+
+    private protected override RfqAcquisitionResult Write()
+    {
+        return new RfqAcquisitionResult { Kind = RfqValuesKind.Counts, Values = [.. Values] };
+    }
 }
 
 /// <summary>How many repetitions had each count of triggers.</summary>
@@ -120,6 +156,16 @@ public sealed record DistributionResult : AcquisitionResult
 
     /// <summary>How many repetitions had each of them.</summary>
     public IReadOnlyList<int> Occurrences { get; }
+
+    private protected override RfqAcquisitionResult Write()
+    {
+        return new RfqAcquisitionResult
+        {
+            Kind = RfqValuesKind.Distribution,
+            Counts = [.. Counts.Select(count => (uint)count)],
+            Occurrences = [.. Occurrences.Select(occurrences => (uint)occurrences)],
+        };
+    }
 }
 
 /// <summary>Times of triggers, in nanoseconds.</summary>
@@ -133,6 +179,11 @@ public sealed record TimesResult : AcquisitionResult
 
     /// <summary>The times, one repetition after the other.</summary>
     public IReadOnlyList<double> Values { get; }
+
+    private protected override RfqAcquisitionResult Write()
+    {
+        return new RfqAcquisitionResult { Kind = RfqValuesKind.Times, Values = [.. Values] };
+    }
 }
 
 /// <summary>The times of the triggers of each window, in nanoseconds.</summary>
@@ -158,5 +209,16 @@ public sealed record TimeTracesResult : AcquisitionResult
             start = (int)end;
         }
         return traces;
+    }
+
+    private protected override RfqAcquisitionResult Write()
+    {
+        var end = 0;
+        return new RfqAcquisitionResult
+        {
+            Kind = RfqValuesKind.TimeTraces,
+            Values = [.. Values.SelectMany(trace => trace)],
+            TraceEnds = [.. Values.Select(trace => (nuint)(end += trace.Count))],
+        };
     }
 }

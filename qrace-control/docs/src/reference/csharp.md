@@ -1,8 +1,8 @@
 # C\#
 
 The package is in `bindings/csharp`, for .NET 8 or later. It is written by hand over the
-[generated low layer](./bindgen.md#c-1) of the [C ABI](./c-abi.md). It compiles a program, runs it on a cluster and
-starts a [twin](./twin.md); what it does not have yet is on the [roadmap](../roadmap.md#wrappers-in-other-languages).
+[generated low layer](./bindgen.md#c-1) of the [C ABI](./c-abi.md). It compiles programs and schedules, runs them on
+a cluster, sets SPI racks and starts a [twin](./twin.md).
 The layer is `internal`: a program sees the types of `Rfqontrol` and none of it.
 
 ```csharp
@@ -111,13 +111,83 @@ result is says what its values are:
 Each is an `AcquisitionResult`, with the `Protocol` it was acquired with, the `BinMode` and the `Repetitions` its
 values hold. A value that nothing was acquired for is `NaN`. See [Results](./qblox-compiler.md#results).
 
+## Schedules
+
+A schedule is built from [operations](./schedule.md), which have the names and units of qblox-scheduler. What may be
+left out of a call is an optional argument of it.
+
+| C# | Gives |
+| --- | --- |
+| `Operation.X(qubit)`, `Operation.SquarePulse(amplitude, duration, port)`, ... | An `Operation`. A gate takes overrides of the device too, as `["amp180"] = 0.2`. |
+| `new ScheduleBuilder(name, repetitions, clocks, duration)` | A builder. |
+| `Add(operation, placement)`, `Build()` | Places an operation, after the one before it if the `Placement` says nothing else; the `Schedule`. |
+| `Operation.Subschedule(schedule)`, `Loop`, `Conditional` | A schedule as one operation, and control flow. |
+| `Compiler.CompileToDevice(schedule, device)` | A `TimedSchedule`. |
+| `Compiler.CompileTimedSchedule(timed, hardware)` | A `CompiledInstructions`, for `Cluster.Run`. |
+
+`Schedule` and `TimedSchedule` have `FromFile(path)`, `FromJson(text)` and `ToJson()`.
+
+```csharp
+using Rfqontrol;
+
+using var builder = new ScheduleBuilder();
+builder
+    .Add(Operation.Reset(["q0"]))
+    .Add(Operation.X90("q0"))
+    .Add(Operation.Measure(["q0"]));
+
+using var schedule = builder.Build();
+using var device = DeviceConfig.FromFile("device.json");
+using var timed = Compiler.CompileToDevice(schedule, device);
+Console.WriteLine(timed.ToJson());
+```
+
+## Sequencers
+
+Each sequencer of a `Cluster` may be [run on its own](./qblox-cluster.md) with Q1ASM that was written by hand. Slots
+count from 1 and sequencers from 0. A setting that has parts is taken and given as the text of JSON.
+
+| C# | Gives |
+| --- | --- |
+| `new Sequence(program, waveforms, weights, acquisitions)` | A sequence, with dictionaries by name of `Waveform(data, index)` and `AcquisitionSpec(numBins, index)`. |
+| `Sequence.FromFile(path)`, `Sequence.FromJson(text)` | A sequence read from one of `qblox-instruments`' sequence files. |
+| `UploadSequence(slot, sequencer, sequence)`, `ArmSequencer`, `StartSequencer`, `StopSequencer` | Control one sequencer. `StartAllSequencers`, `StopAllSequencers` and `Arm(instructions)` do as named. |
+| `GetSequencerStatus(slot, sequencer)`, `WaitForSequencer(slot, sequencer, timeout)` | A `SequencerStatus`. |
+| `GetAcquisitions(slot, sequencer)` | Each `SequencerAcquisition` by name: `Index`, the two scope paths and `Bins`. `DeleteAcquisitionData` and `StoreScopeAcquisition` change what is kept. |
+| `GetSequencerConfig`, `GetScopeConfig`, `GetIoChannelConfig` and the three `Update...` | The configuration as JSON; a change is a JSON object of values by their JSON pointers. |
+| `GetChannelMap`, `SetChannelMap`, and the two of `AcquisitionChannelMap` | A `ChannelMap`: `Path0` and `Path1`. |
+| `GetModuleParameter`, `SetModuleParameter`, `SetReferenceSource`, `GetIoChannelScopeData`, `CheckErrorQueue` | As named. |
+
+## SPI racks
+
+The [S4g and D5a modules](./spi-rack.md) of a rack are set over its serial port, with a
+`SpiRack.Connect(port, timeout)`. DACs count from 0.
+
+| C# | Gives |
+| --- | --- |
+| `AddSpiModule(address, SpiModuleType.S4g)`, `GetModules()` | Takes a module into use, and lists them. |
+| `SetCurrent`, `GetCurrent`, `SetVoltage`, `GetVoltage` | Amperes of an S4g, volts of a D5a. |
+| `SetSpan`, `GetSpan`, `GetStepsize` | The range of a DAC, as `Span.MaxBi`. |
+| `SetRamp(module, dac, new Ramp(rate, maxStep))`, `GetRamp`, `ClearRamp` | How fast a DAC goes to a value. |
+| `StopRamp()`, `IsRamping` | For another thread, while a call ramps. |
+| `SetDacsZero`, `GetFirmwareVersion`, `GetTemperature`, `GetBatteryVoltages` | As named. |
+| `Dispose()` | Nothing. Closes the connection once the call under way has ended; `StopRamp` still stops its ramp. |
+
+## Outputs
+
+| C# | Gives |
+| --- | --- |
+| `Compiler.ComputeOutputs(program, results, repetitions, options, device)` | Each [`output`](./openqasm.md) of a program by name: its `Type`, `Width`, `Shape` and `Values`, repetition by repetition. |
+| `Compiler.JoinBits(results, register)` | The bits of a register as one number a repetition. |
+
 ## The twin
 
 | C# | Gives |
 | --- | --- |
 | `Chip`, `Wiring` | What the [twin](./twin.md) plays. Each has `FromFile(path)`, for `.toml` too; `FromToml(text)`; and `ToJson()`. |
-| `Twin.Start(chip, wiring, options)` | A `Twin`. The `TwinOptions` are the name of the `Cluster` in the wiring, the `Port`, the `Seed` of the noise and `Modules`, a `ModuleType` by slot. |
-| `ClusterAddress`, `RackAddresses` | Where the cluster listens, and where each SPI rack does, by name. |
+| `Chip.Create(transmons, resonators, couplers)`, `Wiring.Create(lines)` | The same, [made of values](./twin.md): `Transmon`, `Resonator`, `Coupler`, and in `WiringLines` `Connector`, `Feedline`, `FluxLine`, `BiasLine` and `Crosstalk`. |
+| `Twin.Start(chip, wiring, options)` | A `Twin`. The `TwinOptions` are the name of the `Cluster` in the wiring, the `Port`, the `Seed` of the noise, `Modules`, a `ModuleType` by slot, `Idn` and the `OtherClusters` by name. |
+| `ClusterAddress`, `RackAddresses`, `OtherClusterAddresses` | Where the cluster listens, and where each SPI rack and each further cluster does, by name. |
 | `Dispose()` | Nothing. Stops it: its instruments take no more connections. |
 
 A twin that nothing holds any more is stopped too, whenever memory is cleaned up. Declare it with `using`, as above,

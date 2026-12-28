@@ -38,6 +38,59 @@ public static class Compiler
         return new CompiledInstructions(compiled);
     }
 
+    /// <summary>Compiles a schedule to the pulses of a device, each at its time.</summary>
+    public static TimedSchedule CompileToDevice(Schedule schedule, DeviceConfig device)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        ArgumentNullException.ThrowIfNull(device);
+        return new TimedSchedule(RfqApi.CompileToDevice(schedule.Handle, device.Handle));
+    }
+
+    /// <summary>Compiles a timed schedule for the clusters. What it gives is run with <see cref="Cluster.Run"/>.</summary>
+    public static CompiledInstructions CompileTimedSchedule(TimedSchedule schedule, HardwareConfig hardware)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        ArgumentNullException.ThrowIfNull(hardware);
+        using var compiled = RfqApi.QbloxCompile(schedule.Handle, hardware.Handle);
+        return new CompiledInstructions(compiled);
+    }
+
+    /// <summary>
+    /// Works out the <c>output</c> variables of a program from the results of a run of it, and gives each by its
+    /// name. The repetitions, options and device are those the program was compiled with.
+    /// </summary>
+    public static IReadOnlyDictionary<string, Output> ComputeOutputs(
+        string program,
+        IReadOnlyDictionary<string, AcquisitionResult> results,
+        int repetitions,
+        CompileOptions? options = null,
+        DeviceConfig? device = null)
+    {
+        Arguments.CheckText(program, nameof(program));
+        using var handle = RfqApi.ConversionOptionsNew();
+        WriteOptions(handle, options ?? new CompileOptions());
+        if (device is not null)
+        {
+            RfqApi.ConversionOptionsSetDevice(handle, device.Handle);
+        }
+        var count = Arguments.CheckCount(repetitions, nameof(repetitions));
+        using var outputs = RfqApi.ComputeOutputs(program, handle, AcquisitionResult.WriteAll(results), count);
+        return Output.ReadAll(outputs);
+    }
+
+    /// <summary>
+    /// Joins the bits of a register of the results into one number for each repetition: bit <c>k</c> of it is what
+    /// <c>register[k]</c> was measured as.
+    /// </summary>
+    public static IReadOnlyList<ulong> JoinBits(
+        IReadOnlyDictionary<string, AcquisitionResult> results,
+        string register)
+    {
+        Arguments.CheckText(register, nameof(register));
+        using var numbers = RfqApi.QbloxJoinBits(AcquisitionResult.WriteAll(results), register);
+        return RfqApi.NumbersGet(numbers);
+    }
+
     /// <summary>Copies options into the library.</summary>
     private static void WriteOptions(RfqConversionOptions handle, CompileOptions options)
     {

@@ -29,4 +29,20 @@ public sealed record TwinOptions
     /// module it needs.
     /// </summary>
     public IReadOnlyDictionary<int, ModuleType>? Modules { get; init; }
+
+    /// <summary>What the cluster says it is.</summary>
+    public string? Idn { get; init; }
+
+    /// <summary>Each further cluster of the wiring, by its name.</summary>
+    public IReadOnlyDictionary<string, OtherCluster>? OtherClusters { get; init; }
+}
+
+/// <summary>A further cluster of a twin.</summary>
+public sealed record OtherCluster
+{
+    /// <summary>The port it listens on: a free one if left out.</summary>
+    public int? Port { get; init; }
+
+    /// <summary>The module in a slot, where the wiring would have another.</summary>
+    public IReadOnlyDictionary<int, ModuleType>? Modules { get; init; }
 }

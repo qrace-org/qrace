@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 
 # Builds the library and its twin for the system this runs on and puts them where the package looks:
-# runtimes/<system>/native, by .NET's names of the systems.
+# runtimes/<system>/native, by .NET's names of the systems. It builds the emulator that the tests run too.
 
 set -eu
 
@@ -32,3 +32,5 @@ for library in rfqontrol rfqontrol_twin; do
     file="lib${library}_ffi.$extension"
     "$csharp_dir/../scripts/build-library.sh" "$crate" "$csharp_dir/runtimes/$system/native/$file"
 done
+
+cargo build --release --locked --package rfqontrol-emulator --manifest-path "$csharp_dir/../../Cargo.toml"

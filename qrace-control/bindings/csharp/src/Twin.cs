@@ -29,6 +29,8 @@ public sealed class Twin : IDisposable
         var addresses = RfqTwinApi.GetAddresses(handle);
         ClusterAddress = addresses.Cluster!;
         RackAddresses = addresses.Racks.ToDictionary(rack => rack.Name!, rack => rack.Address!);
+        OtherClusterAddresses = addresses.OtherClusters.ToDictionary(
+            cluster => cluster.Name!, cluster => cluster.Address!);
     }
 
     /// <summary>Where the cluster listens, for <see cref="Cluster.Connect"/>.</summary>
@@ -36,6 +38,9 @@ public sealed class Twin : IDisposable
 
     /// <summary>Where each SPI rack listens, by its name.</summary>
     public IReadOnlyDictionary<string, string> RackAddresses { get; }
+
+    /// <summary>Where each further cluster listens, by its name.</summary>
+    public IReadOnlyDictionary<string, string> OtherClusterAddresses { get; }
 
     /// <summary>Starts a chip behind the instruments that the wiring names.</summary>
     public static Twin Start(Chip chip, Wiring wiring, TwinOptions? options = null)
@@ -53,27 +58,39 @@ public sealed class Twin : IDisposable
 
     private static RfqTwinOptions WriteOptions(TwinOptions options)
     {
-        var port = options.Port ?? 0;
-        if (port is < 0 or > ushort.MaxValue)
-        {
-            throw new ArgumentOutOfRangeException(nameof(options), port, "A port is a number from 0 to 65535.");
-        }
         var cluster = options.Cluster is null ? null : Arguments.CheckText(options.Cluster, nameof(options.Cluster));
+        var others = options.OtherClusters ?? new Dictionary<string, OtherCluster>();
         return new RfqTwinOptions
         {
             Cluster = cluster,
-            Port = (ushort)port,
+            Port = CheckPort(options.Port),
             Seed = options.Seed,
-            Modules = [.. (options.Modules ?? new Dictionary<int, ModuleType>()).Select(WriteModule)],
+            Modules = WriteModules(options.Modules),
+            Idn = options.Idn is null ? null : Arguments.CheckText(options.Idn, nameof(options.Idn)),
+            OtherClusters = [.. others.Select(other => new RfqTwinCluster
+            {
+                Name = Arguments.CheckText(other.Key, nameof(options.OtherClusters)),
+                Port = CheckPort(other.Value.Port),
+                Modules = WriteModules(other.Value.Modules),
+            })],
         };
     }
 
-    private static RfqTwinModule WriteModule(KeyValuePair<int, ModuleType> module)
+    private static ushort CheckPort(int? port)
     {
-        return new RfqTwinModule
+        if (port is < 0 or > ushort.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(port), port, "A port is a number from 0 to 65535.");
+        }
+        return (ushort)(port ?? 0);
+    }
+
+    private static RfqTwinModule[] WriteModules(IReadOnlyDictionary<int, ModuleType>? modules)
+    {
+        return [.. (modules ?? new Dictionary<int, ModuleType>()).Select(module => new RfqTwinModule
         {
             Slot = Arguments.CheckCount(module.Key, nameof(TwinOptions.Modules)),
             ModuleType = (RfqTwinModuleType)module.Value,
-        };
+        })];
     }
 }

@@ -24,6 +24,29 @@ public sealed class Chip : IDisposable
 
     internal RfqTwinChip Handle { get; }
 
+    /// <summary>A chip of transmons and resonators, each by the name of its qubit, and of couplers.</summary>
+    public static Chip Create(
+        IReadOnlyDictionary<string, Transmon> transmons,
+        IReadOnlyDictionary<string, Resonator> resonators,
+        IReadOnlyDictionary<string, Coupler>? couplers = null,
+        bool? staticZz = null,
+        ulong? noiseSeed = null,
+        int? fluxPhaseBins = null)
+    {
+        ArgumentNullException.ThrowIfNull(transmons);
+        ArgumentNullException.ThrowIfNull(resonators);
+        var values = new RfqTwinChipValues
+        {
+            Transmons = [.. transmons.Select(Write)],
+            Resonators = [.. resonators.Select(Write)],
+            Couplers = [.. (couplers ?? new Dictionary<string, Coupler>()).Select(Write)],
+            StaticZz = staticZz,
+            NoiseSeed = noiseSeed,
+            FluxPhaseBins = fluxPhaseBins is int bins ? Arguments.CheckCount(bins, nameof(fluxPhaseBins)) : null,
+        };
+        return new Chip(RfqTwinApi.ChipNew(values));
+    }
+
     /// <summary>
     /// Reads a file by the end of its name: <c>.toml</c>, <c>.json</c>, <c>.yaml</c> or <c>.yml</c>.
     /// </summary>
@@ -50,5 +73,57 @@ public sealed class Chip : IDisposable
     public void Dispose()
     {
         Handle.Dispose();
+    }
+
+    private static RfqTwinTransmon Write(KeyValuePair<string, Transmon> named)
+    {
+        var (name, transmon) = named;
+        return new RfqTwinTransmon
+        {
+            Name = Arguments.CheckText(name, nameof(named)),
+            Frequency = transmon.Frequency,
+            Anharmonicity = transmon.Anharmonicity,
+            RabiFrequency = transmon.RabiFrequency,
+            T1 = transmon.T1,
+            T2 = transmon.T2,
+            PhaseDirection = (RfqTwinPhaseDirection)transmon.PhaseDirection,
+            ResidualPopulation = transmon.ResidualPopulation,
+            FrequencyDrift = transmon.FrequencyDrift,
+        };
+    }
+
+    private static RfqTwinResonator Write(KeyValuePair<string, Resonator> named)
+    {
+        var (name, resonator) = named;
+        return new RfqTwinResonator
+        {
+            Name = Arguments.CheckText(name, nameof(named)),
+            Frequency = resonator.Frequency,
+            DispersiveShift = resonator.DispersiveShift,
+            BareFrequency = resonator.BareFrequency,
+            CriticalAmplitude = resonator.CriticalAmplitude,
+            InternalQuality = resonator.InternalQuality,
+            CouplingQuality = resonator.CouplingQuality,
+        };
+    }
+
+    private static RfqTwinCoupler Write(KeyValuePair<string, Coupler> named)
+    {
+        var (name, coupler) = named;
+        return new RfqTwinCoupler
+        {
+            Name = Arguments.CheckText(name, nameof(named)),
+            Transmons = [.. coupler.Transmons.Select(qubit => Arguments.CheckText(qubit, nameof(named)))],
+            MaxFrequency = coupler.MaxFrequency,
+            Asymmetry = coupler.Asymmetry,
+            Anharmonicity = coupler.Anharmonicity,
+            Couplings = [.. coupler.Couplings],
+            DirectCoupling = coupler.DirectCoupling,
+            T1 = coupler.T1,
+            T2 = coupler.T2,
+            FluxOffset = coupler.FluxOffset,
+            FluxPerCurrent = coupler.FluxPerCurrent,
+            FluxPerAmplitude = coupler.FluxPerAmplitude,
+        };
     }
 }
