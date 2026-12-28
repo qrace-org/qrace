@@ -59,32 +59,20 @@ public class LayerTests
     }
 
     [Fact]
-    public void An_error_is_read_on_the_thread_that_failed()
+    public async Task An_error_is_read_on_the_thread_that_failed()
     {
         var programs = new[] { "¤", BrokenProgram };
         var places = new[] { (1, 1), (3, 3) };
-        var misplaced = new int[2];
-        var threads = programs.Select((program, index) => new Thread(() =>
+        var rounds = programs.Select((program, index) => Task.Run(() =>
         {
             for (var round = 0; round < 200; round++)
             {
                 var error = Assert.Throws<RfqontrolException>(() => RfqApi.QasmParse(program));
-                if ((error.Line, error.Column) != places[index])
-                {
-                    misplaced[index]++;
-                }
+                Assert.Equal(places[index], (error.Line, error.Column));
             }
         })).ToArray();
-        foreach (var thread in threads)
-        {
-            thread.Start();
-        }
-        foreach (var thread in threads)
-        {
-            thread.Join();
-        }
 
-        Assert.Equal((0, 0), (misplaced[0], misplaced[1]));
+        await Task.WhenAll(rounds).WaitAsync(Patience, TestContext.Current.CancellationToken);
     }
 
     [Fact]
