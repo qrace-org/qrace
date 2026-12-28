@@ -70,12 +70,13 @@ fn a_long_function_runs_off_the_event_loop_and_waits_for_its_handles() {
     let addon = get_text(&get_small_abi(), "addon/src/generated.rs");
 
     assert!(addon.contains(
-        "pub fn abc_drawing_render(drawing: Option<&NativeHandle>, is_dark: bool) \
-         -> AsyncTask<LongCall<Option<String>>> {"
+        "pub fn abc_drawing_render<'env>(env: &'env Env, drawing: Option<&NativeHandle>, \
+         is_dark: bool) -> Result<Object<'env>> {"
     ));
-    assert!(
-        addon.contains("LongCall::start(move || call_abc_drawing_render(drawing, is_dark, true))")
-    );
+    assert!(addon.contains(
+        "    let handles = vec![drawing.clone()];\n    \
+         LongCall::start(env, handles, move || call_abc_drawing_render(drawing, is_dark, true))"
+    ));
     assert!(addon.contains("let holds = Holds::new(&[(&drawing, \"AbcDrawing\")], is_waiting)?;"));
     assert!(addon.contains("let drawing_native = holds.get_pointer(&drawing);"));
 }

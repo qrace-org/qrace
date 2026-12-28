@@ -392,10 +392,13 @@ layer is three things:
   as frozen objects.
 - **`index.d.ts`**, which says the same to TypeScript, with the docs of the ABI.
 
-A function that may take long is `async`: it runs on a thread of Node's pool, where its failure
-is read too, and the event loop goes on. A handle is closed with `close`, or by `using`; it is
-used by one call at a time unless several may read it, so a call on the event loop is refused a handle that a long call is
-still using, and a long call waits for it, and is refused it if it was closed meanwhile. A
+A function that may take long is `async`: it runs on a thread of its own, where its failure
+is read too, and the event loop goes on. As many run at once as there are processors, and no fewer than four; the
+rest wait in the order they were made, and none of them holds a thread of Node's pool. A handle is closed with
+`close`, or by `using`; it is used by one call at a time unless several may read it, so a call on the event loop is
+refused a handle that a long call is still using, and a long call waits its turn for it, and is refused it if it was
+closed meanwhile. A handle that is closed or collected is freed on a thread that does nothing else, before any long
+call made after it runs, and before JavaScript ends. A
 `uint64_t` or `int64_t` is a `bigint`, every other number a `number`, refused where C takes a
 whole number and it is not one in the range of the type. An array of `double`s that a function
 gives is a `Float64Array`, which holds millions of them without filling Node's heap and is freed as any other value. In an object,

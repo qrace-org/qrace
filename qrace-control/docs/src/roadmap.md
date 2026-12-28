@@ -59,9 +59,6 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 - Declare a parameter that takes an enum's value or 0 for a default as that enum in the C ABI, where it is a
   `uint32_t` today, as the strategy of `rfq_operation_loop` is: the layers then take the enum and not a number.
   The enum needs a value for 0, or the parameter a pointer that may be null, which is another header for C.
-- In JavaScript, queue the calls on a handle and free it off the event loop. A long call that waits for a
-  handle holds one of the few threads of Node's pool while it waits, and a handle that is closed or
-  collected is freed on the event loop, however long the library takes to free it.
 - The Swift package by its address and version, with the libraries inside it: an XCFramework for macOS, and an
   artifact bundle for Linux. Swift takes a package that states where its libraries are by its folder only.
 - The R package on macOS: it is built and tested on Linux only, as the image has the only R.

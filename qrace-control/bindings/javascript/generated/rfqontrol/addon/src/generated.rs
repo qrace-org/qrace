@@ -19,13 +19,19 @@
 #![allow(clippy::too_many_arguments)]
 
 use std::any::Any;
+use std::cell::Cell;
+use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_void};
+use std::panic::{self, AssertUnwindSafe};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::thread;
 
-use napi::bindgen_prelude::{AsyncTask, BigInt, Float64ArraySlice, ToNapiValue, TypeName};
-use napi::{Env, Error, Result, Status, Task, ValueType, sys};
+use napi::bindgen_prelude::{BigInt, Float64ArraySlice, Object, ObjectFinalize};
+use napi::bindgen_prelude::{ToNapiValue, TypeName};
+use napi::{Env, Error, Result, Status, ValueType, sys};
 use napi_derive::napi;
 
 // Links the library, whose functions are declared below as C has them.
@@ -38,8 +44,38 @@ const ERROR_MARK: &str = "rfqontrol-error:";
 /// The largest whole number below which JavaScript's numbers hold every whole number.
 const MOST_WHOLE_NUMBER: f64 = 9_007_199_254_740_991.0;
 
+/// How many long calls run at once, at the least: as many as Node's pool has threads.
+const LEAST_LONG_CALLS: usize = 4;
+
+/// The bytes of stack a long call has: as many as a thread of Node's pool.
+const LONG_CALL_STACK_SIZE: usize = 8 * 1024 * 1024;
+
 /// The number of the handle made last.
 static LAST_NUMBER: AtomicU64 = AtomicU64::new(0);
+
+/// The long calls that run and those that wait. Everything that starts, queues or ends one
+/// locks it.
+static LONG_CALLS: Mutex<LongCalls> = Mutex::new(LongCalls {
+    waiting: VecDeque::new(),
+    running_count: 0,
+});
+
+/// What is to free, and how far the freeing has come. `FREES_CHANGED` tells of every change.
+static FREES: Mutex<Frees> = Mutex::new(Frees {
+    waiting: VecDeque::new(),
+    asked_count: 0,
+    done_count: 0,
+    is_started: false,
+    live_count: 0,
+    is_ending: false,
+});
+static FREES_CHANGED: Condvar = Condvar::new();
+
+// A worker has JavaScript of its own, on a thread of its own, which ends before the rest.
+thread_local! {
+    /// Whether Node was told what to do when the JavaScript of this thread ends.
+    static IS_ENDING_HOOKED: Cell<bool> = const { Cell::new(false) };
+}
 
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
@@ -52,6 +88,8 @@ pub struct Handle {
     pointer: RwLock<*mut c_void>,
     is_shared: bool,
     is_closed: AtomicBool,
+    /// Whether a long call has it for itself. Changed only under the lock of `LONG_CALLS`.
+    is_taken: AtomicBool,
     /// What a call that takes several handles orders them by to wait for each: see `Holds`.
     /// No two handles have one number, and it never changes.
     number: u64,
@@ -84,13 +122,17 @@ impl Handle {
         }
     }
 
+    /// Leaves the pointer to be freed off the event loop, and null here.
     fn free_pointer(&self, pointer: &mut *mut c_void) {
         if pointer.is_null() {
             return;
         }
-        // SAFETY: the pointer is the library's, not yet freed, and no call is using it, as
-        // the caller holds its lock.
-        unsafe { (self.free)(*pointer) };
+        // No call is using the pointer, as the caller holds its lock, and none will: it is
+        // null from here on.
+        free_off_the_event_loop(Freeing {
+            pointer: *pointer,
+            free: self.free,
+        });
         *pointer = ptr::null_mut();
     }
 }
@@ -218,8 +260,116 @@ impl<'a> Holds<'a> {
     }
 }
 
+/// A pointer of the library's to free, with what frees it.
+struct Freeing {
+    pointer: *mut c_void,
+    free: Free,
+}
+
+// SAFETY: nothing else has the pointer, and the library lets it be freed on another thread
+// than made it.
+unsafe impl Send for Freeing {}
+
+impl Freeing {
+    fn free(self) {
+        // SAFETY: the pointer is the library's, not yet freed, and nothing else has it.
+        unsafe { (self.free)(self.pointer) };
+    }
+}
+
+/// The pointers that wait to be freed, on a thread that does nothing else: the library may
+/// take long to free one, and the event loop must not wait for it.
+struct Frees {
+    waiting: VecDeque<Freeing>,
+    /// How many were ever left to be freed, and how many of them are.
+    asked_count: u64,
+    done_count: u64,
+    /// Whether the thread that frees is running.
+    is_started: bool,
+    /// How many threads have JavaScript that Node frees everything for at its end, and that
+    /// has not ended.
+    live_count: u32,
+    /// Whether the last of them ended: a pointer is then freed where it is let go of, as no
+    /// thread outlives the end.
+    is_ending: bool,
+}
+
+/// Locks what several threads change. A thread that broke off with the lock leaves what it
+/// held as it was, which is whole between any two steps here.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn free_off_the_event_loop(freeing: Freeing) {
+    let mut frees = lock(&FREES);
+    if frees.is_ending {
+        drop(frees);
+        freeing.free();
+        return;
+    }
+    frees.waiting.push_back(freeing);
+    frees.asked_count += 1;
+    if !frees.is_started {
+        frees.is_started = true;
+        thread::spawn(free_what_waits);
+    }
+    FREES_CHANGED.notify_all();
+}
+
+/// Frees each pointer that waits, oldest first, for as long as the addon is loaded.
+fn free_what_waits() {
+    let mut frees = lock(&FREES);
+    loop {
+        let Some(freeing) = frees.waiting.pop_front() else {
+            frees = wait_for_change(frees);
+            continue;
+        };
+        drop(frees);
+        freeing.free();
+        frees = lock(&FREES);
+        frees.done_count += 1;
+        FREES_CHANGED.notify_all();
+    }
+}
+
+fn wait_for_change(frees: MutexGuard<'static, Frees>) -> MutexGuard<'static, Frees> {
+    (FREES_CHANGED.wait(frees)).unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Waits until the first `count` pointers left to be freed are freed.
+fn wait_for_frees(count: u64) {
+    let mut frees = lock(&FREES);
+    while frees.done_count < count {
+        frees = wait_for_change(frees);
+    }
+}
+
+/// Has Node free everything that waits before the JavaScript of this thread ends, and what
+/// is let go of after the last JavaScript ended where it is let go of.
+fn free_all_at_the_end(env: &Env) {
+    if IS_ENDING_HOOKED.replace(true) {
+        return;
+    }
+    // If Node refuses the hook, what waits when JavaScript ends is not freed: the system
+    // takes it back.
+    if env.add_env_cleanup_hook((), |()| free_all_now()).is_ok() {
+        let mut frees = lock(&FREES);
+        frees.live_count += 1;
+        frees.is_ending = false;
+    }
+}
+
+fn free_all_now() {
+    let mut frees = lock(&FREES);
+    frees.live_count -= 1;
+    frees.is_ending = frees.live_count == 0;
+    let asked_count = frees.asked_count;
+    drop(frees);
+    wait_for_frees(asked_count);
+}
+
 /// A handle as JavaScript holds it. `index.js` wraps it in the class of its type.
-#[napi]
+#[napi(custom_finalize)]
 pub struct NativeHandle {
     handle: Arc<Handle>,
 }
@@ -227,13 +377,23 @@ pub struct NativeHandle {
 #[napi]
 impl NativeHandle {
     #[napi]
-    pub fn close(&self) {
+    pub fn close(&self, env: &Env) {
+        free_all_at_the_end(env);
         self.handle.close();
     }
 
     #[napi(getter, js_name = "isClosed")]
     pub fn is_closed(&self) -> bool {
         self.handle.is_closed.load(Ordering::SeqCst)
+    }
+}
+
+// What JavaScript no longer holds is let go of here, on the thread of the event loop, and
+// freed when the last call that uses it has returned.
+impl ObjectFinalize for NativeHandle {
+    fn finalize(self, env: Env) -> Result<()> {
+        free_all_at_the_end(&env);
+        Ok(())
     }
 }
 
@@ -247,6 +407,7 @@ fn make_handle(
         pointer: RwLock::new(pointer),
         is_shared,
         is_closed: AtomicBool::new(false),
+        is_taken: AtomicBool::new(false),
         number: LAST_NUMBER.fetch_add(1, Ordering::SeqCst) + 1,
         free,
         type_name,
@@ -302,41 +463,120 @@ impl Arena {
     }
 }
 
-/// A call that may take long, run off the event loop. JavaScript gets a promise of what it
-/// returns.
-pub struct LongCall<T> {
-    // The call, as a function to run once on another thread (`Send`). It is boxed as each
-    // call is a function of its own type, and taken out of the `Option` when it is run.
-    run: Option<Box<dyn FnOnce() -> Result<T> + Send>>,
+/// A call that may take long. It runs on a thread of its own, so that neither the event loop
+/// nor a thread of Node's pool waits for it, and JavaScript gets a promise of what it returns.
+struct LongCall {
+    /// The handles it uses. One that calls may not share is used by one long call at a time.
+    handles: Vec<Arc<Handle>>,
+    /// How many pointers had been left to be freed when it was made. It runs when they are
+    /// freed, so that it finds closed what JavaScript closed before it.
+    frees_before: u64,
+    /// Makes the call and settles the promise. It is boxed as each call is a function of its
+    /// own type, and `Send` as it runs on another thread.
+    run: Box<dyn FnOnce() + Send>,
 }
 
-impl<T> LongCall<T> {
-    /// Starts `run` off the event loop. `T` is what it returns: something Node-API can give
-    /// to JavaScript (`ToNapiValue`, `TypeName`) from another thread (`Send`).
-    fn start(run: impl FnOnce() -> Result<T> + Send + 'static) -> AsyncTask<LongCall<T>>
+/// The long calls that wait, oldest first, and how many run.
+struct LongCalls {
+    waiting: VecDeque<LongCall>,
+    running_count: usize,
+}
+
+impl LongCall {
+    /// Starts `call` off the event loop, when no other long call is using one of `handles`,
+    /// and gives the promise of what it returns. `T` is what it returns: something Node-API
+    /// can give to JavaScript (`ToNapiValue`) from another thread (`Send`).
+    fn start<'env, T>(
+        env: &'env Env,
+        handles: Vec<Option<Arc<Handle>>>,
+        call: impl FnOnce() -> Result<T> + Send + 'static,
+    ) -> Result<Object<'env>>
     where
-        T: ToNapiValue + TypeName + Send + 'static,
+        T: ToNapiValue + Send + 'static,
     {
-        AsyncTask::new(LongCall {
-            run: Some(Box::new(run)),
-        })
+        // What settles the promise, on the event loop: a function that gives the value.
+        type Settle<T> = Box<dyn FnOnce(Env) -> Result<T>>;
+        let (deferred, promise) = env.create_deferred::<T, Settle<T>>()?;
+        // A call that breaks off is caught, so that it settles its promise and lets go of
+        // its handles as any other.
+        let run = move || match panic::catch_unwind(AssertUnwindSafe(call)) {
+            Ok(Ok(value)) => deferred.resolve(Box::new(move |_| Ok(value))),
+            Ok(Err(error)) => deferred.reject(error),
+            Err(_) => deferred.reject(get_usage_error("a call broke off".to_owned())),
+        };
+        let long_call = LongCall {
+            // `flatten` leaves out each handle that was not given.
+            handles: handles.into_iter().flatten().collect(),
+            frees_before: lock(&FREES).asked_count,
+            run: Box::new(run),
+        };
+        let mut long_calls = lock(&LONG_CALLS);
+        long_calls.waiting.push_back(long_call);
+        start_ready_calls(&mut long_calls);
+        Ok(promise)
     }
-}
 
-impl<T: ToNapiValue + TypeName + Send + 'static> Task for LongCall<T> {
-    type Output = T;
-    type JsValue = T;
+    /// Whether no long call has a handle of this one for itself.
+    fn is_ready(&self) -> bool {
+        (self.handles.iter()).all(|handle| !handle.is_taken.load(Ordering::SeqCst))
+    }
 
-    fn compute(&mut self) -> Result<T> {
-        match self.run.take() {
-            Some(run) => run(),
-            None => Err(get_usage_error("a call was run twice".to_owned())),
+    fn uses_one_of(&self, numbers: &[u64]) -> bool {
+        (self.handles.iter()).any(|handle| numbers.contains(&handle.number))
+    }
+
+    /// The numbers of the handles it has for itself while it runs: those calls may not share.
+    fn get_numbers_taken(&self) -> Vec<u64> {
+        let taken = self.handles.iter().filter(|handle| !handle.is_shared);
+        taken.map(|handle| handle.number).collect()
+    }
+
+    /// Takes each handle that calls may not share, or lets go of it.
+    fn set_handles_taken(&self, is_taken: bool) {
+        for handle in &self.handles {
+            if !handle.is_shared {
+                handle.is_taken.store(is_taken, Ordering::SeqCst);
+            }
         }
     }
 
-    fn resolve(&mut self, _env: Env, output: T) -> Result<T> {
-        Ok(output)
+    /// Makes the call, then starts those that waited for it.
+    fn run(self) {
+        wait_for_frees(self.frees_before);
+        (self.run)();
+        let mut long_calls = lock(&LONG_CALLS);
+        for handle in &self.handles {
+            handle.is_taken.store(false, Ordering::SeqCst);
+        }
+        long_calls.running_count -= 1;
+        start_ready_calls(&mut long_calls);
     }
+}
+
+/// Starts each call that waits and whose handles are free, oldest first, while fewer run than
+/// may at once. A call that goes on waiting keeps its handles from the calls made after it,
+/// so the calls on a handle run in the order they were made.
+fn start_ready_calls(long_calls: &mut LongCalls) {
+    let most_running = thread::available_parallelism()
+        .map_or(LEAST_LONG_CALLS, |count| count.get().max(LEAST_LONG_CALLS));
+    let mut awaited = Vec::new();
+    let mut still_waiting = VecDeque::new();
+    for long_call in std::mem::take(&mut long_calls.waiting) {
+        let is_started = long_calls.running_count < most_running
+            && long_call.is_ready()
+            && !long_call.uses_one_of(&awaited);
+        if is_started {
+            long_call.set_handles_taken(true);
+            long_calls.running_count += 1;
+            let thread = thread::Builder::new().stack_size(LONG_CALL_STACK_SIZE);
+            (thread.spawn(move || long_call.run()))
+                .expect("the system has no thread left for a long call");
+        } else {
+            awaited.extend(long_call.get_numbers_taken());
+            still_waiting.push_back(long_call);
+        }
+    }
+    long_calls.waiting = still_waiting;
 }
 
 /// The error of a caller who passed what cannot be passed on to the library.
@@ -1877,11 +2117,12 @@ fn call_rfq_cluster_instructions_to_json(instructions: Option<Arc<Handle>>, is_w
 }
 
 #[napi(js_name = "rfqCompile")]
-pub fn rfq_compile(qasm: Option<String>, device: Option<&NativeHandle>, hardware: Option<&NativeHandle>, repetitions: f64, options: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_compile<'env>(env: &'env Env, qasm: Option<String>, device: Option<&NativeHandle>, hardware: Option<&NativeHandle>, repetitions: f64, options: Option<&NativeHandle>) -> Result<Object<'env>> {
     let device = share(device);
     let hardware = share(hardware);
     let options = share(options);
-    LongCall::start(move || call_rfq_compile(qasm, device, hardware, repetitions, options, true))
+    let handles = vec![device.clone(), hardware.clone(), options.clone()];
+    LongCall::start(env, handles, move || call_rfq_compile(qasm, device, hardware, repetitions, options, true))
 }
 
 fn call_rfq_compile(qasm: Option<String>, device: Option<Arc<Handle>>, hardware: Option<Arc<Handle>>, repetitions: f64, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -1901,10 +2142,11 @@ fn call_rfq_compile(qasm: Option<String>, device: Option<Arc<Handle>>, hardware:
 }
 
 #[napi(js_name = "rfqCompileToDevice")]
-pub fn rfq_compile_to_device(schedule: Option<&NativeHandle>, device: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_compile_to_device<'env>(env: &'env Env, schedule: Option<&NativeHandle>, device: Option<&NativeHandle>) -> Result<Object<'env>> {
     let schedule = share(schedule);
     let device = share(device);
-    LongCall::start(move || call_rfq_compile_to_device(schedule, device, true))
+    let handles = vec![schedule.clone(), device.clone()];
+    LongCall::start(env, handles, move || call_rfq_compile_to_device(schedule, device, true))
 }
 
 fn call_rfq_compile_to_device(schedule: Option<Arc<Handle>>, device: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -2042,9 +2284,10 @@ fn call_rfq_compiled_instructions_to_json(compiled: Option<Arc<Handle>>, is_wait
 }
 
 #[napi(js_name = "rfqComputeOutputs")]
-pub fn rfq_compute_outputs(qasm: Option<String>, options: Option<&NativeHandle>, results: Vec<RfqAcquisitionResult>, repetitions: f64) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_compute_outputs<'env>(env: &'env Env, qasm: Option<String>, options: Option<&NativeHandle>, results: Vec<RfqAcquisitionResult>, repetitions: f64) -> Result<Object<'env>> {
     let options = share(options);
-    LongCall::start(move || call_rfq_compute_outputs(qasm, options, results, repetitions, true))
+    let handles = vec![options.clone()];
+    LongCall::start(env, handles, move || call_rfq_compute_outputs(qasm, options, results, repetitions, true))
 }
 
 fn call_rfq_compute_outputs(qasm: Option<String>, options: Option<Arc<Handle>>, results: Vec<RfqAcquisitionResult>, repetitions: f64, is_waiting: bool) -> Result<NativeHandle> {
@@ -2252,9 +2495,10 @@ fn call_rfq_conversion_options_set_time_step(options: Option<Arc<Handle>>, time_
 }
 
 #[napi(js_name = "rfqConvertToSchedule")]
-pub fn rfq_convert_to_schedule(qasm: Option<String>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_convert_to_schedule<'env>(env: &'env Env, qasm: Option<String>, options: Option<&NativeHandle>) -> Result<Object<'env>> {
     let options = share(options);
-    LongCall::start(move || call_rfq_convert_to_schedule(qasm, options, true))
+    let handles = vec![options.clone()];
+    LongCall::start(env, handles, move || call_rfq_convert_to_schedule(qasm, options, true))
 }
 
 fn call_rfq_convert_to_schedule(qasm: Option<String>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -3264,9 +3508,10 @@ fn call_rfq_outputs_get_count(outputs: Option<Arc<Handle>>, is_waiting: bool) ->
 }
 
 #[napi(js_name = "rfqQasmInspect")]
-pub fn rfq_qasm_inspect(qasm: Option<String>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_qasm_inspect<'env>(env: &'env Env, qasm: Option<String>, options: Option<&NativeHandle>) -> Result<Object<'env>> {
     let options = share(options);
-    LongCall::start(move || call_rfq_qasm_inspect(qasm, options, true))
+    let handles = vec![options.clone()];
+    LongCall::start(env, handles, move || call_rfq_qasm_inspect(qasm, options, true))
 }
 
 fn call_rfq_qasm_inspect(qasm: Option<String>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
@@ -3284,8 +3529,9 @@ fn call_rfq_qasm_inspect(qasm: Option<String>, options: Option<Arc<Handle>>, is_
 }
 
 #[napi(js_name = "rfqQasmParse")]
-pub fn rfq_qasm_parse(qasm: Option<String>) -> AsyncTask<LongCall<Option<String>>> {
-    LongCall::start(move || call_rfq_qasm_parse(qasm))
+pub fn rfq_qasm_parse<'env>(env: &'env Env, qasm: Option<String>) -> Result<Object<'env>> {
+    let handles = vec![];
+    LongCall::start(env, handles, move || call_rfq_qasm_parse(qasm))
 }
 
 fn call_rfq_qasm_parse(qasm: Option<String>) -> Result<Option<String>> {
@@ -3301,10 +3547,11 @@ fn call_rfq_qasm_parse(qasm: Option<String>) -> Result<Option<String>> {
 }
 
 #[napi(js_name = "rfqQbloxArm")]
-pub fn rfq_qblox_arm(cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_arm<'env>(env: &'env Env, cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
     let instructions = share(instructions);
-    LongCall::start(move || call_rfq_qblox_arm(cluster, instructions, true))
+    let handles = vec![cluster.clone(), instructions.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_arm(cluster, instructions, true))
 }
 
 fn call_rfq_qblox_arm(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
@@ -3318,9 +3565,10 @@ fn call_rfq_qblox_arm(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Han
 }
 
 #[napi(js_name = "rfqQbloxArmSequencer")]
-pub fn rfq_qblox_arm_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_arm_sequencer<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_arm_sequencer(cluster, slot, sequencer, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_arm_sequencer(cluster, slot, sequencer, true))
 }
 
 fn call_rfq_qblox_arm_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
@@ -3335,9 +3583,10 @@ fn call_rfq_qblox_arm_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequenc
 }
 
 #[napi(js_name = "rfqQbloxCheckErrorQueue")]
-pub fn rfq_qblox_check_error_queue(cluster: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_check_error_queue<'env>(env: &'env Env, cluster: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_check_error_queue(cluster, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_check_error_queue(cluster, true))
 }
 
 fn call_rfq_qblox_check_error_queue(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
@@ -3350,10 +3599,11 @@ fn call_rfq_qblox_check_error_queue(cluster: Option<Arc<Handle>>, is_waiting: bo
 }
 
 #[napi(js_name = "rfqQbloxCompile")]
-pub fn rfq_qblox_compile(schedule: Option<&NativeHandle>, hardware: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_compile<'env>(env: &'env Env, schedule: Option<&NativeHandle>, hardware: Option<&NativeHandle>) -> Result<Object<'env>> {
     let schedule = share(schedule);
     let hardware = share(hardware);
-    LongCall::start(move || call_rfq_qblox_compile(schedule, hardware, true))
+    let handles = vec![schedule.clone(), hardware.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_compile(schedule, hardware, true))
 }
 
 fn call_rfq_qblox_compile(schedule: Option<Arc<Handle>>, hardware: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -3369,8 +3619,9 @@ fn call_rfq_qblox_compile(schedule: Option<Arc<Handle>>, hardware: Option<Arc<Ha
 }
 
 #[napi(js_name = "rfqQbloxConnect")]
-pub fn rfq_qblox_connect(address: Option<String>, timeout_ms: f64) -> AsyncTask<LongCall<NativeHandle>> {
-    LongCall::start(move || call_rfq_qblox_connect(address, timeout_ms))
+pub fn rfq_qblox_connect<'env>(env: &'env Env, address: Option<String>, timeout_ms: f64) -> Result<Object<'env>> {
+    let handles = vec![];
+    LongCall::start(env, handles, move || call_rfq_qblox_connect(address, timeout_ms))
 }
 
 fn call_rfq_qblox_connect(address: Option<String>, timeout_ms: f64) -> Result<NativeHandle> {
@@ -3386,9 +3637,10 @@ fn call_rfq_qblox_connect(address: Option<String>, timeout_ms: f64) -> Result<Na
 }
 
 #[napi(js_name = "rfqQbloxDeleteAcquisitionData")]
-pub fn rfq_qblox_delete_acquisition_data(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_delete_acquisition_data<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_delete_acquisition_data(cluster, slot, sequencer, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_delete_acquisition_data(cluster, slot, sequencer, true))
 }
 
 fn call_rfq_qblox_delete_acquisition_data(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
@@ -3403,9 +3655,10 @@ fn call_rfq_qblox_delete_acquisition_data(cluster: Option<Arc<Handle>>, slot: f6
 }
 
 #[napi(js_name = "rfqQbloxGetAcquisitionChannelMap")]
-pub fn rfq_qblox_get_acquisition_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_get_acquisition_channel_map<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_acquisition_channel_map(cluster, slot, sequencer, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_acquisition_channel_map(cluster, slot, sequencer, true))
 }
 
 fn call_rfq_qblox_get_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
@@ -3422,9 +3675,10 @@ fn call_rfq_qblox_get_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot
 }
 
 #[napi(js_name = "rfqQbloxGetAcquisitions")]
-pub fn rfq_qblox_get_acquisitions(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_get_acquisitions<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_acquisitions(cluster, slot, sequencer, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_acquisitions(cluster, slot, sequencer, true))
 }
 
 fn call_rfq_qblox_get_acquisitions(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
@@ -3441,9 +3695,10 @@ fn call_rfq_qblox_get_acquisitions(cluster: Option<Arc<Handle>>, slot: f64, sequ
 }
 
 #[napi(js_name = "rfqQbloxGetChannelMap")]
-pub fn rfq_qblox_get_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_get_channel_map<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_channel_map(cluster, slot, sequencer, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_channel_map(cluster, slot, sequencer, true))
 }
 
 fn call_rfq_qblox_get_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
@@ -3460,9 +3715,10 @@ fn call_rfq_qblox_get_channel_map(cluster: Option<Arc<Handle>>, slot: f64, seque
 }
 
 #[napi(js_name = "rfqQbloxGetIdentity")]
-pub fn rfq_qblox_get_identity(cluster: Option<&NativeHandle>) -> AsyncTask<LongCall<RfqIdentity>> {
+pub fn rfq_qblox_get_identity<'env>(env: &'env Env, cluster: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_identity(cluster, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_identity(cluster, true))
 }
 
 fn call_rfq_qblox_get_identity(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqIdentity> {
@@ -3478,9 +3734,10 @@ fn call_rfq_qblox_get_identity(cluster: Option<Arc<Handle>>, is_waiting: bool) -
 }
 
 #[napi(js_name = "rfqQbloxGetIoChannelConfig")]
-pub fn rfq_qblox_get_io_channel_config(cluster: Option<&NativeHandle>, slot: f64, channel: f64) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_qblox_get_io_channel_config<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, channel: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_io_channel_config(cluster, slot, channel, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_io_channel_config(cluster, slot, channel, true))
 }
 
 fn call_rfq_qblox_get_io_channel_config(cluster: Option<Arc<Handle>>, slot: f64, channel: f64, is_waiting: bool) -> Result<Option<String>> {
@@ -3498,9 +3755,10 @@ fn call_rfq_qblox_get_io_channel_config(cluster: Option<Arc<Handle>>, slot: f64,
 }
 
 #[napi(js_name = "rfqQbloxGetIoChannelScopeData")]
-pub fn rfq_qblox_get_io_channel_scope_data(cluster: Option<&NativeHandle>, slot: f64, channel: f64) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_qblox_get_io_channel_scope_data<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, channel: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_io_channel_scope_data(cluster, slot, channel, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_io_channel_scope_data(cluster, slot, channel, true))
 }
 
 fn call_rfq_qblox_get_io_channel_scope_data(cluster: Option<Arc<Handle>>, slot: f64, channel: f64, is_waiting: bool) -> Result<Option<String>> {
@@ -3518,9 +3776,10 @@ fn call_rfq_qblox_get_io_channel_scope_data(cluster: Option<Arc<Handle>>, slot: 
 }
 
 #[napi(js_name = "rfqQbloxGetModule")]
-pub fn rfq_qblox_get_module(cluster: Option<&NativeHandle>, index: f64) -> AsyncTask<LongCall<RfqModule>> {
+pub fn rfq_qblox_get_module<'env>(env: &'env Env, cluster: Option<&NativeHandle>, index: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_module(cluster, index, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_module(cluster, index, true))
 }
 
 fn call_rfq_qblox_get_module(cluster: Option<Arc<Handle>>, index: f64, is_waiting: bool) -> Result<RfqModule> {
@@ -3537,9 +3796,10 @@ fn call_rfq_qblox_get_module(cluster: Option<Arc<Handle>>, index: f64, is_waitin
 }
 
 #[napi(js_name = "rfqQbloxGetModuleCount")]
-pub fn rfq_qblox_get_module_count(cluster: Option<&NativeHandle>) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_qblox_get_module_count<'env>(env: &'env Env, cluster: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_module_count(cluster, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_module_count(cluster, true))
 }
 
 fn call_rfq_qblox_get_module_count(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
@@ -3554,9 +3814,10 @@ fn call_rfq_qblox_get_module_count(cluster: Option<Arc<Handle>>, is_waiting: boo
 }
 
 #[napi(js_name = "rfqQbloxGetModuleParameter")]
-pub fn rfq_qblox_get_module_parameter(cluster: Option<&NativeHandle>, slot: f64, parameter: f64, index: f64) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_qblox_get_module_parameter<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, parameter: f64, index: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_module_parameter(cluster, slot, parameter, index, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_module_parameter(cluster, slot, parameter, index, true))
 }
 
 fn call_rfq_qblox_get_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, parameter: f64, index: f64, is_waiting: bool) -> Result<f64> {
@@ -3574,10 +3835,11 @@ fn call_rfq_qblox_get_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, 
 }
 
 #[napi(js_name = "rfqQbloxGetResults")]
-pub fn rfq_qblox_get_results(cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_get_results<'env>(env: &'env Env, cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
     let instructions = share(instructions);
-    LongCall::start(move || call_rfq_qblox_get_results(cluster, instructions, true))
+    let handles = vec![cluster.clone(), instructions.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_results(cluster, instructions, true))
 }
 
 fn call_rfq_qblox_get_results(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -3593,9 +3855,10 @@ fn call_rfq_qblox_get_results(cluster: Option<Arc<Handle>>, instructions: Option
 }
 
 #[napi(js_name = "rfqQbloxGetScopeConfig")]
-pub fn rfq_qblox_get_scope_config(cluster: Option<&NativeHandle>, slot: f64) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_qblox_get_scope_config<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_scope_config(cluster, slot, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_scope_config(cluster, slot, true))
 }
 
 fn call_rfq_qblox_get_scope_config(cluster: Option<Arc<Handle>>, slot: f64, is_waiting: bool) -> Result<Option<String>> {
@@ -3612,9 +3875,10 @@ fn call_rfq_qblox_get_scope_config(cluster: Option<Arc<Handle>>, slot: f64, is_w
 }
 
 #[napi(js_name = "rfqQbloxGetSequencerConfig")]
-pub fn rfq_qblox_get_sequencer_config(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_qblox_get_sequencer_config<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_sequencer_config(cluster, slot, sequencer, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_sequencer_config(cluster, slot, sequencer, true))
 }
 
 fn call_rfq_qblox_get_sequencer_config(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<Option<String>> {
@@ -3632,9 +3896,10 @@ fn call_rfq_qblox_get_sequencer_config(cluster: Option<Arc<Handle>>, slot: f64, 
 }
 
 #[napi(js_name = "rfqQbloxGetSequencerStatus")]
-pub fn rfq_qblox_get_sequencer_status(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_get_sequencer_status<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_get_sequencer_status(cluster, slot, sequencer, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_get_sequencer_status(cluster, slot, sequencer, true))
 }
 
 fn call_rfq_qblox_get_sequencer_status(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<NativeHandle> {
@@ -3651,8 +3916,9 @@ fn call_rfq_qblox_get_sequencer_status(cluster: Option<Arc<Handle>>, slot: f64, 
 }
 
 #[napi(js_name = "rfqQbloxJoinBits")]
-pub fn rfq_qblox_join_bits(results: Vec<RfqAcquisitionResult>, register: Option<String>) -> AsyncTask<LongCall<NativeHandle>> {
-    LongCall::start(move || call_rfq_qblox_join_bits(results, register))
+pub fn rfq_qblox_join_bits<'env>(env: &'env Env, results: Vec<RfqAcquisitionResult>, register: Option<String>) -> Result<Object<'env>> {
+    let handles = vec![];
+    LongCall::start(env, handles, move || call_rfq_qblox_join_bits(results, register))
 }
 
 fn call_rfq_qblox_join_bits(results: Vec<RfqAcquisitionResult>, register: Option<String>) -> Result<NativeHandle> {
@@ -3673,10 +3939,11 @@ fn call_rfq_qblox_join_bits(results: Vec<RfqAcquisitionResult>, register: Option
 }
 
 #[napi(js_name = "rfqQbloxPrepare")]
-pub fn rfq_qblox_prepare(cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_prepare<'env>(env: &'env Env, cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
     let instructions = share(instructions);
-    LongCall::start(move || call_rfq_qblox_prepare(cluster, instructions, true))
+    let handles = vec![cluster.clone(), instructions.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_prepare(cluster, instructions, true))
 }
 
 fn call_rfq_qblox_prepare(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
@@ -3690,9 +3957,10 @@ fn call_rfq_qblox_prepare(cluster: Option<Arc<Handle>>, instructions: Option<Arc
 }
 
 #[napi(js_name = "rfqQbloxSetAcquisitionChannelMap")]
-pub fn rfq_qblox_set_acquisition_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: RfqChannelMap) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_set_acquisition_channel_map<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: RfqChannelMap) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_set_acquisition_channel_map(cluster, slot, sequencer, map, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_set_acquisition_channel_map(cluster, slot, sequencer, map, true))
 }
 
 fn call_rfq_qblox_set_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: RfqChannelMap, is_waiting: bool) -> Result<()> {
@@ -3710,9 +3978,10 @@ fn call_rfq_qblox_set_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot
 }
 
 #[napi(js_name = "rfqQbloxSetChannelMap")]
-pub fn rfq_qblox_set_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: RfqChannelMap) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_set_channel_map<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: RfqChannelMap) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_set_channel_map(cluster, slot, sequencer, map, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_set_channel_map(cluster, slot, sequencer, map, true))
 }
 
 fn call_rfq_qblox_set_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: RfqChannelMap, is_waiting: bool) -> Result<()> {
@@ -3730,9 +3999,10 @@ fn call_rfq_qblox_set_channel_map(cluster: Option<Arc<Handle>>, slot: f64, seque
 }
 
 #[napi(js_name = "rfqQbloxSetModuleParameter")]
-pub fn rfq_qblox_set_module_parameter(cluster: Option<&NativeHandle>, slot: f64, parameter: f64, index: f64, value: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_set_module_parameter<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, parameter: f64, index: f64, value: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_set_module_parameter(cluster, slot, parameter, index, value, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_set_module_parameter(cluster, slot, parameter, index, value, true))
 }
 
 fn call_rfq_qblox_set_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, parameter: f64, index: f64, value: f64, is_waiting: bool) -> Result<()> {
@@ -3749,9 +4019,10 @@ fn call_rfq_qblox_set_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, 
 }
 
 #[napi(js_name = "rfqQbloxSetReferenceSource")]
-pub fn rfq_qblox_set_reference_source(cluster: Option<&NativeHandle>, is_internal: bool) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_set_reference_source<'env>(env: &'env Env, cluster: Option<&NativeHandle>, is_internal: bool) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_set_reference_source(cluster, is_internal, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_set_reference_source(cluster, is_internal, true))
 }
 
 fn call_rfq_qblox_set_reference_source(cluster: Option<Arc<Handle>>, is_internal: bool, is_waiting: bool) -> Result<()> {
@@ -3765,10 +4036,11 @@ fn call_rfq_qblox_set_reference_source(cluster: Option<Arc<Handle>>, is_internal
 }
 
 #[napi(js_name = "rfqQbloxStart")]
-pub fn rfq_qblox_start(cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_start<'env>(env: &'env Env, cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
     let instructions = share(instructions);
-    LongCall::start(move || call_rfq_qblox_start(cluster, instructions, true))
+    let handles = vec![cluster.clone(), instructions.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_start(cluster, instructions, true))
 }
 
 fn call_rfq_qblox_start(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
@@ -3782,9 +4054,10 @@ fn call_rfq_qblox_start(cluster: Option<Arc<Handle>>, instructions: Option<Arc<H
 }
 
 #[napi(js_name = "rfqQbloxStartAllSequencers")]
-pub fn rfq_qblox_start_all_sequencers(cluster: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_start_all_sequencers<'env>(env: &'env Env, cluster: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_start_all_sequencers(cluster, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_start_all_sequencers(cluster, true))
 }
 
 fn call_rfq_qblox_start_all_sequencers(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
@@ -3797,9 +4070,10 @@ fn call_rfq_qblox_start_all_sequencers(cluster: Option<Arc<Handle>>, is_waiting:
 }
 
 #[napi(js_name = "rfqQbloxStartSequencer")]
-pub fn rfq_qblox_start_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_start_sequencer<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_start_sequencer(cluster, slot, sequencer, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_start_sequencer(cluster, slot, sequencer, true))
 }
 
 fn call_rfq_qblox_start_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
@@ -3814,9 +4088,10 @@ fn call_rfq_qblox_start_sequencer(cluster: Option<Arc<Handle>>, slot: f64, seque
 }
 
 #[napi(js_name = "rfqQbloxStopAllSequencers")]
-pub fn rfq_qblox_stop_all_sequencers(cluster: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_stop_all_sequencers<'env>(env: &'env Env, cluster: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_stop_all_sequencers(cluster, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_stop_all_sequencers(cluster, true))
 }
 
 fn call_rfq_qblox_stop_all_sequencers(cluster: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
@@ -3829,9 +4104,10 @@ fn call_rfq_qblox_stop_all_sequencers(cluster: Option<Arc<Handle>>, is_waiting: 
 }
 
 #[napi(js_name = "rfqQbloxStopSequencer")]
-pub fn rfq_qblox_stop_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_stop_sequencer<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_stop_sequencer(cluster, slot, sequencer, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_stop_sequencer(cluster, slot, sequencer, true))
 }
 
 fn call_rfq_qblox_stop_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, is_waiting: bool) -> Result<()> {
@@ -3846,9 +4122,10 @@ fn call_rfq_qblox_stop_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequen
 }
 
 #[napi(js_name = "rfqQbloxStoreScopeAcquisition")]
-pub fn rfq_qblox_store_scope_acquisition(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, name: Option<String>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_store_scope_acquisition<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, name: Option<String>) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_store_scope_acquisition(cluster, slot, sequencer, name, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_store_scope_acquisition(cluster, slot, sequencer, name, true))
 }
 
 fn call_rfq_qblox_store_scope_acquisition(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, name: Option<String>, is_waiting: bool) -> Result<()> {
@@ -3865,9 +4142,10 @@ fn call_rfq_qblox_store_scope_acquisition(cluster: Option<Arc<Handle>>, slot: f6
 }
 
 #[napi(js_name = "rfqQbloxUpdateIoChannelConfig")]
-pub fn rfq_qblox_update_io_channel_config(cluster: Option<&NativeHandle>, slot: f64, channel: f64, changes_json: Option<String>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_update_io_channel_config<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, channel: f64, changes_json: Option<String>) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_update_io_channel_config(cluster, slot, channel, changes_json, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_update_io_channel_config(cluster, slot, channel, changes_json, true))
 }
 
 fn call_rfq_qblox_update_io_channel_config(cluster: Option<Arc<Handle>>, slot: f64, channel: f64, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
@@ -3884,9 +4162,10 @@ fn call_rfq_qblox_update_io_channel_config(cluster: Option<Arc<Handle>>, slot: f
 }
 
 #[napi(js_name = "rfqQbloxUpdateScopeConfig")]
-pub fn rfq_qblox_update_scope_config(cluster: Option<&NativeHandle>, slot: f64, changes_json: Option<String>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_update_scope_config<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, changes_json: Option<String>) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_update_scope_config(cluster, slot, changes_json, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_update_scope_config(cluster, slot, changes_json, true))
 }
 
 fn call_rfq_qblox_update_scope_config(cluster: Option<Arc<Handle>>, slot: f64, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
@@ -3902,9 +4181,10 @@ fn call_rfq_qblox_update_scope_config(cluster: Option<Arc<Handle>>, slot: f64, c
 }
 
 #[napi(js_name = "rfqQbloxUpdateSequencerConfig")]
-pub fn rfq_qblox_update_sequencer_config(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, changes_json: Option<String>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_update_sequencer_config<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, changes_json: Option<String>) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_update_sequencer_config(cluster, slot, sequencer, changes_json, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_update_sequencer_config(cluster, slot, sequencer, changes_json, true))
 }
 
 fn call_rfq_qblox_update_sequencer_config(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, changes_json: Option<String>, is_waiting: bool) -> Result<()> {
@@ -3921,10 +4201,11 @@ fn call_rfq_qblox_update_sequencer_config(cluster: Option<Arc<Handle>>, slot: f6
 }
 
 #[napi(js_name = "rfqQbloxUploadSequence")]
-pub fn rfq_qblox_upload_sequence(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, sequence: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_upload_sequence<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, sequence: Option<&NativeHandle>) -> Result<Object<'env>> {
     let cluster = share(cluster);
     let sequence = share(sequence);
-    LongCall::start(move || call_rfq_qblox_upload_sequence(cluster, slot, sequencer, sequence, true))
+    let handles = vec![cluster.clone(), sequence.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_upload_sequence(cluster, slot, sequencer, sequence, true))
 }
 
 fn call_rfq_qblox_upload_sequence(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, sequence: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
@@ -3940,10 +4221,11 @@ fn call_rfq_qblox_upload_sequence(cluster: Option<Arc<Handle>>, slot: f64, seque
 }
 
 #[napi(js_name = "rfqQbloxWaitDone")]
-pub fn rfq_qblox_wait_done(cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>, timeout_ms: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_wait_done<'env>(env: &'env Env, cluster: Option<&NativeHandle>, instructions: Option<&NativeHandle>, timeout_ms: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
     let instructions = share(instructions);
-    LongCall::start(move || call_rfq_qblox_wait_done(cluster, instructions, timeout_ms, true))
+    let handles = vec![cluster.clone(), instructions.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_wait_done(cluster, instructions, timeout_ms, true))
 }
 
 fn call_rfq_qblox_wait_done(cluster: Option<Arc<Handle>>, instructions: Option<Arc<Handle>>, timeout_ms: f64, is_waiting: bool) -> Result<()> {
@@ -3958,9 +4240,10 @@ fn call_rfq_qblox_wait_done(cluster: Option<Arc<Handle>>, instructions: Option<A
 }
 
 #[napi(js_name = "rfqQbloxWaitForSequencer")]
-pub fn rfq_qblox_wait_for_sequencer(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, timeout_ms: f64) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_qblox_wait_for_sequencer<'env>(env: &'env Env, cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, timeout_ms: f64) -> Result<Object<'env>> {
     let cluster = share(cluster);
-    LongCall::start(move || call_rfq_qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms, true))
+    let handles = vec![cluster.clone()];
+    LongCall::start(env, handles, move || call_rfq_qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms, true))
 }
 
 fn call_rfq_qblox_wait_for_sequencer(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, timeout_ms: f64, is_waiting: bool) -> Result<NativeHandle> {
@@ -4232,9 +4515,10 @@ fn call_rfq_sequencer_report_get(report: Option<Arc<Handle>>, is_waiting: bool) 
 }
 
 #[napi(js_name = "rfqSpiRackAddSpiModule")]
-pub fn rfq_spi_rack_add_spi_module(rack: Option<&NativeHandle>, address: f64, module_type: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_add_spi_module<'env>(env: &'env Env, rack: Option<&NativeHandle>, address: f64, module_type: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_add_spi_module(rack, address, module_type, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_add_spi_module(rack, address, module_type, true))
 }
 
 fn call_rfq_spi_rack_add_spi_module(rack: Option<Arc<Handle>>, address: f64, module_type: f64, is_waiting: bool) -> Result<()> {
@@ -4249,9 +4533,10 @@ fn call_rfq_spi_rack_add_spi_module(rack: Option<Arc<Handle>>, address: f64, mod
 }
 
 #[napi(js_name = "rfqSpiRackClearRamp")]
-pub fn rfq_spi_rack_clear_ramp(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_clear_ramp<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_clear_ramp(rack, module, dac, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_clear_ramp(rack, module, dac, true))
 }
 
 fn call_rfq_spi_rack_clear_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<()> {
@@ -4266,8 +4551,9 @@ fn call_rfq_spi_rack_clear_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64
 }
 
 #[napi(js_name = "rfqSpiRackConnect")]
-pub fn rfq_spi_rack_connect(port: Option<String>, timeout_ms: f64) -> AsyncTask<LongCall<NativeHandle>> {
-    LongCall::start(move || call_rfq_spi_rack_connect(port, timeout_ms))
+pub fn rfq_spi_rack_connect<'env>(env: &'env Env, port: Option<String>, timeout_ms: f64) -> Result<Object<'env>> {
+    let handles = vec![];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_connect(port, timeout_ms))
 }
 
 fn call_rfq_spi_rack_connect(port: Option<String>, timeout_ms: f64) -> Result<NativeHandle> {
@@ -4291,9 +4577,10 @@ pub struct RfqSpiRackGetBatteryVoltagesResult {
 }
 
 #[napi(js_name = "rfqSpiRackGetBatteryVoltages")]
-pub fn rfq_spi_rack_get_battery_voltages(rack: Option<&NativeHandle>) -> AsyncTask<LongCall<RfqSpiRackGetBatteryVoltagesResult>> {
+pub fn rfq_spi_rack_get_battery_voltages<'env>(env: &'env Env, rack: Option<&NativeHandle>) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_battery_voltages(rack, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_battery_voltages(rack, true))
 }
 
 fn call_rfq_spi_rack_get_battery_voltages(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqSpiRackGetBatteryVoltagesResult> {
@@ -4313,9 +4600,10 @@ fn call_rfq_spi_rack_get_battery_voltages(rack: Option<Arc<Handle>>, is_waiting:
 }
 
 #[napi(js_name = "rfqSpiRackGetCurrent")]
-pub fn rfq_spi_rack_get_current(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_spi_rack_get_current<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_current(rack, module, dac, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_current(rack, module, dac, true))
 }
 
 fn call_rfq_spi_rack_get_current(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
@@ -4332,9 +4620,10 @@ fn call_rfq_spi_rack_get_current(rack: Option<Arc<Handle>>, module: f64, dac: f6
 }
 
 #[napi(js_name = "rfqSpiRackGetFirmwareVersion")]
-pub fn rfq_spi_rack_get_firmware_version(rack: Option<&NativeHandle>) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_spi_rack_get_firmware_version<'env>(env: &'env Env, rack: Option<&NativeHandle>) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_firmware_version(rack, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_firmware_version(rack, true))
 }
 
 fn call_rfq_spi_rack_get_firmware_version(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
@@ -4350,9 +4639,10 @@ fn call_rfq_spi_rack_get_firmware_version(rack: Option<Arc<Handle>>, is_waiting:
 }
 
 #[napi(js_name = "rfqSpiRackGetModules")]
-pub fn rfq_spi_rack_get_modules(rack: Option<&NativeHandle>) -> AsyncTask<LongCall<RfqSpiModules>> {
+pub fn rfq_spi_rack_get_modules<'env>(env: &'env Env, rack: Option<&NativeHandle>) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_modules(rack, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_modules(rack, true))
 }
 
 fn call_rfq_spi_rack_get_modules(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<RfqSpiModules> {
@@ -4376,9 +4666,10 @@ pub struct RfqSpiRackGetRampResult {
 }
 
 #[napi(js_name = "rfqSpiRackGetRamp")]
-pub fn rfq_spi_rack_get_ramp(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<RfqSpiRackGetRampResult>> {
+pub fn rfq_spi_rack_get_ramp<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_ramp(rack, module, dac, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_ramp(rack, module, dac, true))
 }
 
 fn call_rfq_spi_rack_get_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<RfqSpiRackGetRampResult> {
@@ -4400,9 +4691,10 @@ fn call_rfq_spi_rack_get_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, 
 }
 
 #[napi(js_name = "rfqSpiRackGetRampControl")]
-pub fn rfq_spi_rack_get_ramp_control(rack: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_spi_rack_get_ramp_control<'env>(env: &'env Env, rack: Option<&NativeHandle>) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_ramp_control(rack, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_ramp_control(rack, true))
 }
 
 fn call_rfq_spi_rack_get_ramp_control(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -4417,9 +4709,10 @@ fn call_rfq_spi_rack_get_ramp_control(rack: Option<Arc<Handle>>, is_waiting: boo
 }
 
 #[napi(js_name = "rfqSpiRackGetSpan")]
-pub fn rfq_spi_rack_get_span(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_spi_rack_get_span<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_span(rack, module, dac, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_span(rack, module, dac, true))
 }
 
 fn call_rfq_spi_rack_get_span(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
@@ -4436,9 +4729,10 @@ fn call_rfq_spi_rack_get_span(rack: Option<Arc<Handle>>, module: f64, dac: f64, 
 }
 
 #[napi(js_name = "rfqSpiRackGetStepsize")]
-pub fn rfq_spi_rack_get_stepsize(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_spi_rack_get_stepsize<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_stepsize(rack, module, dac, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_stepsize(rack, module, dac, true))
 }
 
 fn call_rfq_spi_rack_get_stepsize(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
@@ -4455,9 +4749,10 @@ fn call_rfq_spi_rack_get_stepsize(rack: Option<Arc<Handle>>, module: f64, dac: f
 }
 
 #[napi(js_name = "rfqSpiRackGetTemperature")]
-pub fn rfq_spi_rack_get_temperature(rack: Option<&NativeHandle>) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_spi_rack_get_temperature<'env>(env: &'env Env, rack: Option<&NativeHandle>) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_temperature(rack, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_temperature(rack, true))
 }
 
 fn call_rfq_spi_rack_get_temperature(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
@@ -4472,9 +4767,10 @@ fn call_rfq_spi_rack_get_temperature(rack: Option<Arc<Handle>>, is_waiting: bool
 }
 
 #[napi(js_name = "rfqSpiRackGetVoltage")]
-pub fn rfq_spi_rack_get_voltage(rack: Option<&NativeHandle>, module: f64, dac: f64) -> AsyncTask<LongCall<f64>> {
+pub fn rfq_spi_rack_get_voltage<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_get_voltage(rack, module, dac, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_get_voltage(rack, module, dac, true))
 }
 
 fn call_rfq_spi_rack_get_voltage(rack: Option<Arc<Handle>>, module: f64, dac: f64, is_waiting: bool) -> Result<f64> {
@@ -4491,9 +4787,10 @@ fn call_rfq_spi_rack_get_voltage(rack: Option<Arc<Handle>>, module: f64, dac: f6
 }
 
 #[napi(js_name = "rfqSpiRackSetCurrent")]
-pub fn rfq_spi_rack_set_current(rack: Option<&NativeHandle>, module: f64, dac: f64, current: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_set_current<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64, current: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_set_current(rack, module, dac, current, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_set_current(rack, module, dac, current, true))
 }
 
 fn call_rfq_spi_rack_set_current(rack: Option<Arc<Handle>>, module: f64, dac: f64, current: f64, is_waiting: bool) -> Result<()> {
@@ -4509,9 +4806,10 @@ fn call_rfq_spi_rack_set_current(rack: Option<Arc<Handle>>, module: f64, dac: f6
 }
 
 #[napi(js_name = "rfqSpiRackSetDacsZero")]
-pub fn rfq_spi_rack_set_dacs_zero(rack: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_set_dacs_zero<'env>(env: &'env Env, rack: Option<&NativeHandle>) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_set_dacs_zero(rack, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_set_dacs_zero(rack, true))
 }
 
 fn call_rfq_spi_rack_set_dacs_zero(rack: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
@@ -4524,9 +4822,10 @@ fn call_rfq_spi_rack_set_dacs_zero(rack: Option<Arc<Handle>>, is_waiting: bool) 
 }
 
 #[napi(js_name = "rfqSpiRackSetRamp")]
-pub fn rfq_spi_rack_set_ramp(rack: Option<&NativeHandle>, module: f64, dac: f64, rate: f64, max_step: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_set_ramp<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64, rate: f64, max_step: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_set_ramp(rack, module, dac, rate, max_step, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_set_ramp(rack, module, dac, rate, max_step, true))
 }
 
 fn call_rfq_spi_rack_set_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, rate: f64, max_step: f64, is_waiting: bool) -> Result<()> {
@@ -4543,9 +4842,10 @@ fn call_rfq_spi_rack_set_ramp(rack: Option<Arc<Handle>>, module: f64, dac: f64, 
 }
 
 #[napi(js_name = "rfqSpiRackSetSpan")]
-pub fn rfq_spi_rack_set_span(rack: Option<&NativeHandle>, module: f64, dac: f64, span: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_set_span<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64, span: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_set_span(rack, module, dac, span, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_set_span(rack, module, dac, span, true))
 }
 
 fn call_rfq_spi_rack_set_span(rack: Option<Arc<Handle>>, module: f64, dac: f64, span: f64, is_waiting: bool) -> Result<()> {
@@ -4561,9 +4861,10 @@ fn call_rfq_spi_rack_set_span(rack: Option<Arc<Handle>>, module: f64, dac: f64, 
 }
 
 #[napi(js_name = "rfqSpiRackSetVoltage")]
-pub fn rfq_spi_rack_set_voltage(rack: Option<&NativeHandle>, module: f64, dac: f64, voltage: f64) -> AsyncTask<LongCall<()>> {
+pub fn rfq_spi_rack_set_voltage<'env>(env: &'env Env, rack: Option<&NativeHandle>, module: f64, dac: f64, voltage: f64) -> Result<Object<'env>> {
     let rack = share(rack);
-    LongCall::start(move || call_rfq_spi_rack_set_voltage(rack, module, dac, voltage, true))
+    let handles = vec![rack.clone()];
+    LongCall::start(env, handles, move || call_rfq_spi_rack_set_voltage(rack, module, dac, voltage, true))
 }
 
 fn call_rfq_spi_rack_set_voltage(rack: Option<Arc<Handle>>, module: f64, dac: f64, voltage: f64, is_waiting: bool) -> Result<()> {

@@ -13,9 +13,12 @@
 // The generated layers, called as the package's own code calls them.
 
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { Worker } from 'node:worker_threads';
 
 import { RfqontrolError } from '@placeholder/rfqontrol';
 
@@ -133,6 +136,39 @@ test('a call that waited for a handle closed meanwhile is refused', async () => 
   assert.equal(options.isClosed, true);
 });
 
+test('long calls that wait for a handle hold no thread of Node\'s pool', async () => {
+  const program = 'qubit q;\n' + 'x q;\n'.repeat(200_000);
+  const options = rfq.conversionOptionsNew();
+  let returnedCount = 0;
+
+  // More calls than the pool has threads: each has the options for itself while it runs.
+  const calls = Array.from({ length: 8 }, () =>
+    rfq.qasmInspect(program, options).then(() => {
+      returnedCount += 1;
+    }),
+  );
+  // Node reads a file on a thread of its pool.
+  await readFile(PROGRAM_PATH);
+  const returnedBeforeRead = returnedCount;
+  await Promise.all(calls);
+
+  assert.ok(returnedBeforeRead < 4, `the file was read after ${returnedBeforeRead} of 8 calls`);
+  assert.equal(returnedCount, 8);
+});
+
+test('long calls on a handle run in the order they were made', async () => {
+  const program = 'qubit q;\n' + 'x q;\n'.repeat(20_000);
+  const options = rfq.conversionOptionsNew();
+  const returned: number[] = [];
+
+  const calls = Array.from({ length: 12 }, (_, index) =>
+    rfq.qasmInspect(program, options).then(() => returned.push(index)),
+  );
+  await Promise.all(calls);
+
+  assert.deepEqual(returned, Array.from({ length: 12 }, (_, index) => index));
+});
+
 test('a handle that several calls may read is not refused while one reads it', async () => {
   const device = rfq.deviceConfigRead(readFileSync(DEVICE_PATH, 'utf8'), rfq.RfqFormat.JSON);
   const hardware = rfq.hardwareConfigRead(readFileSync(HARDWARE_PATH, 'utf8'), rfq.RfqFormat.JSON);
@@ -152,6 +188,34 @@ test('a handle that several calls may read is not refused while one reads it', a
   assert.equal(wasCompiled, false);
   assert.ok(await compiling instanceof rfq.RfqCompiledInstructions);
   assert.throws(() => rfq.deviceConfigToJson(device), /the RfqDeviceConfig is closed/);
+});
+
+test('a worker that closes a handle and ends leaves the rest freeing off the event loop', async () => {
+  const chip = readFileSync(CHIP_PATH, 'utf8');
+  const layerPath = require.resolve(`${NATIVE}/rfqontrol_twin.js`);
+  const worker = new Worker(new URL('./utils/close-in-worker.cjs', import.meta.url), {
+    workerData: { layerPath, chip },
+  });
+  assert.deepEqual(await once(worker, 'exit'), [0]);
+  const otherClusters = Array.from({ length: 120 }, (_, index) => {
+    return { name: `other${index}`, port: 0, modules: [] };
+  });
+  const chipHandle = twin.chipRead(chip, twin.RfqFormat.TOML);
+  const wiring = twin.wiringRead(readFileSync(WIRING_PATH, 'utf8'), twin.RfqFormat.TOML);
+  const options = { port: 0, modules: [], otherClusters };
+
+  // A twin of so many clusters takes milliseconds to stop, which the event loop would wait for.
+  const times = [];
+  for (let round = 0; round < 5; round++) {
+    const started = await twin.start(chipHandle, wiring, options);
+    const start = performance.now();
+    started.close();
+    times.push(performance.now() - start);
+  }
+
+  const median = times.sort((first, second) => first - second)[2]!;
+  const rounded = times.map((time) => time.toFixed(2)).join(', ');
+  assert.ok(median < 1, `closing a twin took ${rounded} ms`);
 });
 
 test('a handle nobody holds is let go of, for the collector to free', async () => {

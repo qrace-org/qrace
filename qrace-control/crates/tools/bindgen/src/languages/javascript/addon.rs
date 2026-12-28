@@ -466,16 +466,18 @@ fn write_exported_function(code: &mut Code, function: &Function, plan: &Plan, re
         // Whether the call waits for a handle another call is using: a long one does.
         arguments.push(function.is_long.to_string());
     }
-    let export_returned = if function.is_long {
-        format!("AsyncTask<LongCall<{returned}>>")
+    // A long call gives a promise, which lives as long as Node-API's `env` does (`'env`).
+    let (lifetime, export_returned) = if function.is_long {
+        parameters.insert(0, "env: &'env Env".to_owned());
+        ("<'env>", "Result<Object<'env>>".to_owned())
     } else {
-        format!("Result<{returned}>")
+        ("", format!("Result<{returned}>"))
     };
 
     code.line("");
     code.line(&format!("#[napi(js_name = \"{}\")]", get_script_name(name)));
     code.open(&format!(
-        "pub fn {name}({}) -> {export_returned} {{",
+        "pub fn {name}{lifetime}({}) -> {export_returned} {{",
         parameters.join(", ")
     ));
     for input in &plan.inputs {
@@ -486,7 +488,12 @@ fn write_exported_function(code: &mut Code, function: &Function, plan: &Plan, re
     }
     let call = format!("call_{name}({})", arguments.join(", "));
     if function.is_long {
-        code.line(&format!("LongCall::start(move || {call})"));
+        let handles: Vec<String> = (plan.inputs.iter())
+            .filter(|input| is_handle(input))
+            .map(|input| format!("{}.clone()", get_addon_name(&input.name)))
+            .collect();
+        code.line(&format!("let handles = vec![{}];", handles.join(", ")));
+        code.line(&format!("LongCall::start(env, handles, move || {call})"));
     } else {
         code.line(&call);
     }

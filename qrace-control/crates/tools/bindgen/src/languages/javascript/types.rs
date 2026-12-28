@@ -36,12 +36,14 @@ const MODULE_CONSTANTS: [&str; 3] = ["ERROR_MARK", "JSON", "NATIVE"];
 /// What a function of `index.js` uses, which no parameter of its own may hide.
 const FUNCTION_NAMES: [&str; 3] = ["addon", "convert", "unwrap"];
 /// The locals of a function of the addon, and the functions it calls.
-const ADDON_NAMES: [&str; 19] = [
+const ADDON_NAMES: [&str; 21] = [
     "arena",
     "check",
     "check_enum",
+    "env",
     "from_usize",
     "get_length",
+    "handles",
     "holds",
     "is_waiting",
     "make_handle",

@@ -11,13 +11,19 @@
 // that they have been altered from the originals.
 
 use std::any::Any;
+use std::cell::Cell;
+use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_void};
+use std::panic::{self, AssertUnwindSafe};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::thread;
 
-use napi::bindgen_prelude::{AsyncTask, BigInt, Float64ArraySlice, ToNapiValue, TypeName};
-use napi::{Env, Error, Result, Status, Task, ValueType, sys};
+use napi::bindgen_prelude::{BigInt, Float64ArraySlice, Object, ObjectFinalize};
+use napi::bindgen_prelude::{ToNapiValue, TypeName};
+use napi::{Env, Error, Result, Status, ValueType, sys};
 use napi_derive::napi;
 
 // Links the library, whose functions are declared below as C has them.
@@ -30,8 +36,38 @@ const ERROR_MARK: &str = "__NAME__-error:";
 /// The largest whole number below which JavaScript's numbers hold every whole number.
 const MOST_WHOLE_NUMBER: f64 = 9_007_199_254_740_991.0;
 
+/// How many long calls run at once, at the least: as many as Node's pool has threads.
+const LEAST_LONG_CALLS: usize = 4;
+
+/// The bytes of stack a long call has: as many as a thread of Node's pool.
+const LONG_CALL_STACK_SIZE: usize = 8 * 1024 * 1024;
+
 /// The number of the handle made last.
 static LAST_NUMBER: AtomicU64 = AtomicU64::new(0);
+
+/// The long calls that run and those that wait. Everything that starts, queues or ends one
+/// locks it.
+static LONG_CALLS: Mutex<LongCalls> = Mutex::new(LongCalls {
+    waiting: VecDeque::new(),
+    running_count: 0,
+});
+
+/// What is to free, and how far the freeing has come. `FREES_CHANGED` tells of every change.
+static FREES: Mutex<Frees> = Mutex::new(Frees {
+    waiting: VecDeque::new(),
+    asked_count: 0,
+    done_count: 0,
+    is_started: false,
+    live_count: 0,
+    is_ending: false,
+});
+static FREES_CHANGED: Condvar = Condvar::new();
+
+// A worker has JavaScript of its own, on a thread of its own, which ends before the rest.
+thread_local! {
+    /// Whether Node was told what to do when the JavaScript of this thread ends.
+    static IS_ENDING_HOOKED: Cell<bool> = const { Cell::new(false) };
+}
 
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
@@ -44,6 +80,8 @@ pub struct Handle {
     pointer: RwLock<*mut c_void>,
     is_shared: bool,
     is_closed: AtomicBool,
+    /// Whether a long call has it for itself. Changed only under the lock of `LONG_CALLS`.
+    is_taken: AtomicBool,
     /// What a call that takes several handles orders them by to wait for each: see `Holds`.
     /// No two handles have one number, and it never changes.
     number: u64,
@@ -76,13 +114,17 @@ impl Handle {
         }
     }
 
+    /// Leaves the pointer to be freed off the event loop, and null here.
     fn free_pointer(&self, pointer: &mut *mut c_void) {
         if pointer.is_null() {
             return;
         }
-        // SAFETY: the pointer is the library's, not yet freed, and no call is using it, as
-        // the caller holds its lock.
-        unsafe { (self.free)(*pointer) };
+        // No call is using the pointer, as the caller holds its lock, and none will: it is
+        // null from here on.
+        free_off_the_event_loop(Freeing {
+            pointer: *pointer,
+            free: self.free,
+        });
         *pointer = ptr::null_mut();
     }
 }
@@ -210,8 +252,116 @@ impl<'a> Holds<'a> {
     }
 }
 
+/// A pointer of the library's to free, with what frees it.
+struct Freeing {
+    pointer: *mut c_void,
+    free: Free,
+}
+
+// SAFETY: nothing else has the pointer, and the library lets it be freed on another thread
+// than made it.
+unsafe impl Send for Freeing {}
+
+impl Freeing {
+    fn free(self) {
+        // SAFETY: the pointer is the library's, not yet freed, and nothing else has it.
+        unsafe { (self.free)(self.pointer) };
+    }
+}
+
+/// The pointers that wait to be freed, on a thread that does nothing else: the library may
+/// take long to free one, and the event loop must not wait for it.
+struct Frees {
+    waiting: VecDeque<Freeing>,
+    /// How many were ever left to be freed, and how many of them are.
+    asked_count: u64,
+    done_count: u64,
+    /// Whether the thread that frees is running.
+    is_started: bool,
+    /// How many threads have JavaScript that Node frees everything for at its end, and that
+    /// has not ended.
+    live_count: u32,
+    /// Whether the last of them ended: a pointer is then freed where it is let go of, as no
+    /// thread outlives the end.
+    is_ending: bool,
+}
+
+/// Locks what several threads change. A thread that broke off with the lock leaves what it
+/// held as it was, which is whole between any two steps here.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn free_off_the_event_loop(freeing: Freeing) {
+    let mut frees = lock(&FREES);
+    if frees.is_ending {
+        drop(frees);
+        freeing.free();
+        return;
+    }
+    frees.waiting.push_back(freeing);
+    frees.asked_count += 1;
+    if !frees.is_started {
+        frees.is_started = true;
+        thread::spawn(free_what_waits);
+    }
+    FREES_CHANGED.notify_all();
+}
+
+/// Frees each pointer that waits, oldest first, for as long as the addon is loaded.
+fn free_what_waits() {
+    let mut frees = lock(&FREES);
+    loop {
+        let Some(freeing) = frees.waiting.pop_front() else {
+            frees = wait_for_change(frees);
+            continue;
+        };
+        drop(frees);
+        freeing.free();
+        frees = lock(&FREES);
+        frees.done_count += 1;
+        FREES_CHANGED.notify_all();
+    }
+}
+
+fn wait_for_change(frees: MutexGuard<'static, Frees>) -> MutexGuard<'static, Frees> {
+    (FREES_CHANGED.wait(frees)).unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Waits until the first `count` pointers left to be freed are freed.
+fn wait_for_frees(count: u64) {
+    let mut frees = lock(&FREES);
+    while frees.done_count < count {
+        frees = wait_for_change(frees);
+    }
+}
+
+/// Has Node free everything that waits before the JavaScript of this thread ends, and what
+/// is let go of after the last JavaScript ended where it is let go of.
+fn free_all_at_the_end(env: &Env) {
+    if IS_ENDING_HOOKED.replace(true) {
+        return;
+    }
+    // If Node refuses the hook, what waits when JavaScript ends is not freed: the system
+    // takes it back.
+    if env.add_env_cleanup_hook((), |()| free_all_now()).is_ok() {
+        let mut frees = lock(&FREES);
+        frees.live_count += 1;
+        frees.is_ending = false;
+    }
+}
+
+fn free_all_now() {
+    let mut frees = lock(&FREES);
+    frees.live_count -= 1;
+    frees.is_ending = frees.live_count == 0;
+    let asked_count = frees.asked_count;
+    drop(frees);
+    wait_for_frees(asked_count);
+}
+
 /// A handle as JavaScript holds it. `index.js` wraps it in the class of its type.
-#[napi]
+#[napi(custom_finalize)]
 pub struct NativeHandle {
     handle: Arc<Handle>,
 }
@@ -219,13 +369,23 @@ pub struct NativeHandle {
 #[napi]
 impl NativeHandle {
     #[napi]
-    pub fn close(&self) {
+    pub fn close(&self, env: &Env) {
+        free_all_at_the_end(env);
         self.handle.close();
     }
 
     #[napi(getter, js_name = "isClosed")]
     pub fn is_closed(&self) -> bool {
         self.handle.is_closed.load(Ordering::SeqCst)
+    }
+}
+
+// What JavaScript no longer holds is let go of here, on the thread of the event loop, and
+// freed when the last call that uses it has returned.
+impl ObjectFinalize for NativeHandle {
+    fn finalize(self, env: Env) -> Result<()> {
+        free_all_at_the_end(&env);
+        Ok(())
     }
 }
 
@@ -239,6 +399,7 @@ fn make_handle(
         pointer: RwLock::new(pointer),
         is_shared,
         is_closed: AtomicBool::new(false),
+        is_taken: AtomicBool::new(false),
         number: LAST_NUMBER.fetch_add(1, Ordering::SeqCst) + 1,
         free,
         type_name,
@@ -294,41 +455,120 @@ impl Arena {
     }
 }
 
-/// A call that may take long, run off the event loop. JavaScript gets a promise of what it
-/// returns.
-pub struct LongCall<T> {
-    // The call, as a function to run once on another thread (`Send`). It is boxed as each
-    // call is a function of its own type, and taken out of the `Option` when it is run.
-    run: Option<Box<dyn FnOnce() -> Result<T> + Send>>,
+/// A call that may take long. It runs on a thread of its own, so that neither the event loop
+/// nor a thread of Node's pool waits for it, and JavaScript gets a promise of what it returns.
+struct LongCall {
+    /// The handles it uses. One that calls may not share is used by one long call at a time.
+    handles: Vec<Arc<Handle>>,
+    /// How many pointers had been left to be freed when it was made. It runs when they are
+    /// freed, so that it finds closed what JavaScript closed before it.
+    frees_before: u64,
+    /// Makes the call and settles the promise. It is boxed as each call is a function of its
+    /// own type, and `Send` as it runs on another thread.
+    run: Box<dyn FnOnce() + Send>,
 }
 
-impl<T> LongCall<T> {
-    /// Starts `run` off the event loop. `T` is what it returns: something Node-API can give
-    /// to JavaScript (`ToNapiValue`, `TypeName`) from another thread (`Send`).
-    fn start(run: impl FnOnce() -> Result<T> + Send + 'static) -> AsyncTask<LongCall<T>>
+/// The long calls that wait, oldest first, and how many run.
+struct LongCalls {
+    waiting: VecDeque<LongCall>,
+    running_count: usize,
+}
+
+impl LongCall {
+    /// Starts `call` off the event loop, when no other long call is using one of `handles`,
+    /// and gives the promise of what it returns. `T` is what it returns: something Node-API
+    /// can give to JavaScript (`ToNapiValue`) from another thread (`Send`).
+    fn start<'env, T>(
+        env: &'env Env,
+        handles: Vec<Option<Arc<Handle>>>,
+        call: impl FnOnce() -> Result<T> + Send + 'static,
+    ) -> Result<Object<'env>>
     where
-        T: ToNapiValue + TypeName + Send + 'static,
+        T: ToNapiValue + Send + 'static,
     {
-        AsyncTask::new(LongCall {
-            run: Some(Box::new(run)),
-        })
+        // What settles the promise, on the event loop: a function that gives the value.
+        type Settle<T> = Box<dyn FnOnce(Env) -> Result<T>>;
+        let (deferred, promise) = env.create_deferred::<T, Settle<T>>()?;
+        // A call that breaks off is caught, so that it settles its promise and lets go of
+        // its handles as any other.
+        let run = move || match panic::catch_unwind(AssertUnwindSafe(call)) {
+            Ok(Ok(value)) => deferred.resolve(Box::new(move |_| Ok(value))),
+            Ok(Err(error)) => deferred.reject(error),
+            Err(_) => deferred.reject(get_usage_error("a call broke off".to_owned())),
+        };
+        let long_call = LongCall {
+            // `flatten` leaves out each handle that was not given.
+            handles: handles.into_iter().flatten().collect(),
+            frees_before: lock(&FREES).asked_count,
+            run: Box::new(run),
+        };
+        let mut long_calls = lock(&LONG_CALLS);
+        long_calls.waiting.push_back(long_call);
+        start_ready_calls(&mut long_calls);
+        Ok(promise)
     }
-}
 
-impl<T: ToNapiValue + TypeName + Send + 'static> Task for LongCall<T> {
-    type Output = T;
-    type JsValue = T;
+    /// Whether no long call has a handle of this one for itself.
+    fn is_ready(&self) -> bool {
+        (self.handles.iter()).all(|handle| !handle.is_taken.load(Ordering::SeqCst))
+    }
 
-    fn compute(&mut self) -> Result<T> {
-        match self.run.take() {
-            Some(run) => run(),
-            None => Err(get_usage_error("a call was run twice".to_owned())),
+    fn uses_one_of(&self, numbers: &[u64]) -> bool {
+        (self.handles.iter()).any(|handle| numbers.contains(&handle.number))
+    }
+
+    /// The numbers of the handles it has for itself while it runs: those calls may not share.
+    fn get_numbers_taken(&self) -> Vec<u64> {
+        let taken = self.handles.iter().filter(|handle| !handle.is_shared);
+        taken.map(|handle| handle.number).collect()
+    }
+
+    /// Takes each handle that calls may not share, or lets go of it.
+    fn set_handles_taken(&self, is_taken: bool) {
+        for handle in &self.handles {
+            if !handle.is_shared {
+                handle.is_taken.store(is_taken, Ordering::SeqCst);
+            }
         }
     }
 
-    fn resolve(&mut self, _env: Env, output: T) -> Result<T> {
-        Ok(output)
+    /// Makes the call, then starts those that waited for it.
+    fn run(self) {
+        wait_for_frees(self.frees_before);
+        (self.run)();
+        let mut long_calls = lock(&LONG_CALLS);
+        for handle in &self.handles {
+            handle.is_taken.store(false, Ordering::SeqCst);
+        }
+        long_calls.running_count -= 1;
+        start_ready_calls(&mut long_calls);
     }
+}
+
+/// Starts each call that waits and whose handles are free, oldest first, while fewer run than
+/// may at once. A call that goes on waiting keeps its handles from the calls made after it,
+/// so the calls on a handle run in the order they were made.
+fn start_ready_calls(long_calls: &mut LongCalls) {
+    let most_running = thread::available_parallelism()
+        .map_or(LEAST_LONG_CALLS, |count| count.get().max(LEAST_LONG_CALLS));
+    let mut awaited = Vec::new();
+    let mut still_waiting = VecDeque::new();
+    for long_call in std::mem::take(&mut long_calls.waiting) {
+        let is_started = long_calls.running_count < most_running
+            && long_call.is_ready()
+            && !long_call.uses_one_of(&awaited);
+        if is_started {
+            long_call.set_handles_taken(true);
+            long_calls.running_count += 1;
+            let thread = thread::Builder::new().stack_size(LONG_CALL_STACK_SIZE);
+            (thread.spawn(move || long_call.run()))
+                .expect("the system has no thread left for a long call");
+        } else {
+            awaited.extend(long_call.get_numbers_taken());
+            still_waiting.push_back(long_call);
+        }
+    }
+    long_calls.waiting = still_waiting;
 }
 
 /// The error of a caller who passed what cannot be passed on to the library.

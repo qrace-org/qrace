@@ -11,17 +11,15 @@
 // that they have been altered from the originals.
 
 import assert from 'node:assert/strict';
-import * as crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { test } from 'node:test';
-import { promisify } from 'node:util';
 
 import { Cluster, RfqontrolError } from '@placeholder/rfqontrol';
 import { Chip, Twin, type TwinOptions, Wiring } from '@placeholder/rfqontrol/twin';
 import { CHIP_PATH, PROGRAM_PATH, WIRING_PATH } from './utils/files.mts';
 import { compileForCluster, ONE } from './utils/programs.mts';
 
-const pbkdf2 = promisify(crypto.pbkdf2);
 const chip = Chip.fromFile(CHIP_PATH);
 const wiring = Wiring.fromFile(WIRING_PATH);
 
@@ -128,8 +126,11 @@ test('a run whose cluster is closed meanwhile is refused', async () => {
 test('a call is refused alike if the cluster is closed before the library begins it', async () => {
   using twin = await Twin.start(chip, wiring);
   const cluster = await Cluster.connect(twin.clusterAddress);
-  // Node has four threads for calls that wait: with all of them busy, the next call is not begun.
-  const busy = Array.from({ length: 4 }, () => pbkdf2('', '', 200_000, 64, 'sha512'));
+  // As many long calls run at once as there are processors, and no fewer than four: with that
+  // many compiling, the next call is not begun.
+  const program = ONE + '// a comment\n'.repeat(1_000_000);
+  const busyCount = Math.max(4, availableParallelism());
+  const busy = Array.from({ length: busyCount }, () => compileForCluster(program));
 
   const identity = cluster.getIdentity();
   setImmediate(() => cluster.close());
