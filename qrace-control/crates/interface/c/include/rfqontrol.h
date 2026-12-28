@@ -847,14 +847,16 @@ RfqStatus rfq_cluster_instructions_read(const char *text,
 
 // Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
 // `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
-// out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+// out; one that is `null` counts as left out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
 // is given twice and a list where an object belongs are refused. Free it with
 // `rfq_sequence_free`.
 //
 // # Safety
 //
 // As for `rfq_hardware_config_read`.
-RfqStatus rfq_sequence_read(const char *text, RfqFormat format, struct RfqSequence **sequence);
+RfqStatus rfq_sequence_read(const char *text,
+                            RfqFormat format,
+                            struct RfqSequence **sequence);
 
 // Writes one cluster's instructions to `*json`. Free it with `rfq_free_string`.
 //

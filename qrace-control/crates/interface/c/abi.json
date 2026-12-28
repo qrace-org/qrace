@@ -5556,7 +5556,7 @@
     },
     {
       "name": "rfq_sequence_read",
-      "docs": "Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:\n`program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left\nout. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that\nis given twice and a list where an object belongs are refused. Free it with\n`rfq_sequence_free`.",
+      "docs": "Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:\n`program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left\nout; one that is `null` counts as left out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that\nis given twice and a list where an object belongs are refused. Free it with\n`rfq_sequence_free`.",
       "is_long": false,
       "returns": "status",
       "parameters": [

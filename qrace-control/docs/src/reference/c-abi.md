@@ -86,7 +86,7 @@ int main(void) {
 | `rfq_qblox_get_identity(cluster, &identity)` | What the cluster said it is, as an `RfqIdentity`; a serial or firmware version it did not report is null. |
 | `rfq_qblox_get_module_count(cluster, &count)`, `rfq_qblox_get_module(cluster, index, &module)` | The modules, in the order of their slots, as `RfqModule`s. |
 | `rfq_sequence_new(program, waveforms, waveform_count, weights, weight_count, acquisitions, acquisition_count, &sequence)`, `rfq_sequence_free(sequence)` | A sequence of a Q1ASM program, `RfqWaveform`s, weights and `RfqAcquisitionSpec`s, checked: the program is ASCII, names are ones a cluster holds, given once, and samples are -1 to 1. |
-| `rfq_sequence_read(text, format, &sequence)` | The same from a sequence file of qblox-instruments, JSON: `program`, `waveforms`, `weights` and `acquisitions`. An attribute a sequence lacks and a name given twice are refused, with where they are. |
+| `rfq_sequence_read(text, format, &sequence)` | The same from a sequence file of qblox-instruments, JSON: `program`, `waveforms`, `weights` and `acquisitions`, where a map that is `null` counts as left out. An attribute a sequence lacks and a name given twice are refused, with where they are. |
 | `rfq_qblox_upload_sequence(cluster, slot, sequencer, sequence)` | Replaces a sequencer's sequence. |
 | `rfq_qblox_arm_sequencer`, `_start_sequencer`, `_stop_sequencer` `(cluster, slot, sequencer)` | Control one sequencer. |
 | `rfq_qblox_start_all_sequencers`, `_stop_all_sequencers` `(cluster)` | Start every armed sequencer together; stop every sequencer. |
