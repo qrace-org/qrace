@@ -439,6 +439,9 @@ internal static unsafe class Native
     internal static extern int rfq_schedule_to_json(nint @schedule, byte** @json);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int rfq_schedule_with_repetitions(nint @schedule, uint @repetitions, nint* @repeated);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void rfq_sequence_free(nint @sequence);
 
     [DllImport(Library, ExactSpelling = true)]

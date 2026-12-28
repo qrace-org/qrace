@@ -1951,6 +1951,18 @@ final class RfqontrolLayer {
             }
         }
 
+        private static final MethodHandle rfq_schedule_with_repetitions_handle = find("rfq_schedule_with_repetitions", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
+
+        static int rfq_schedule_with_repetitions(MemorySegment schedule, int repetitions, MemorySegment repeated) {
+            try {
+                return (int) rfq_schedule_with_repetitions_handle.invokeExact(schedule, repetitions, repeated);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
         private static final MethodHandle rfq_sequence_free_handle = find("rfq_sequence_free", FunctionDescriptor.ofVoid(ADDRESS));
 
         static void rfq_sequence_free(MemorySegment sequence) {
@@ -3979,6 +3991,19 @@ final class RfqontrolLayer {
                 MemorySegment jsonNative = arena.allocate(8L, 8L);
                 check(Native.rfq_schedule_to_json(scheduleNative, jsonNative));
                 return takeText(jsonNative.get(ADDRESS, 0));
+            }
+        }
+
+        /**
+         * Makes a copy of a schedule that is run `repetitions` times, at least once. On success
+         * `*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.
+         */
+        public static RfqSchedule scheduleWithRepetitions(RfqSchedule schedule, long repetitions) {
+            try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(schedule)) {
+                MemorySegment scheduleNative = uses.getPointer(schedule);
+                MemorySegment repeatedNative = arena.allocate(8L, 8L);
+                check(Native.rfq_schedule_with_repetitions(scheduleNative, Memory.toU32(repetitions), repeatedNative));
+                return new RfqSchedule(repeatedNative.get(ADDRESS, 0));
             }
         }
 

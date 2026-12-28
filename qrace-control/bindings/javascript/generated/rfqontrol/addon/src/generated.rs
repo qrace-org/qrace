@@ -938,6 +938,7 @@ mod library {
         pub fn rfq_schedule_free(schedule: *mut c_void);
         pub fn rfq_schedule_read(text: *const c_char, format: i32, schedule: *mut *mut c_void) -> i32;
         pub fn rfq_schedule_to_json(schedule: *mut c_void, json: *mut *mut c_char) -> i32;
+        pub fn rfq_schedule_with_repetitions(schedule: *mut c_void, repetitions: u32, repeated: *mut *mut c_void) -> i32;
         pub fn rfq_sequence_free(sequence: *mut c_void);
         pub fn rfq_sequence_new(program: *const c_char, waveforms: *const RfqWaveformNative, waveform_count: usize, weights: *const RfqWaveformNative, weight_count: usize, acquisitions: *const RfqAcquisitionSpecNative, acquisition_count: usize, sequence: *mut *mut c_void) -> i32;
         pub fn rfq_sequence_read(text: *const c_char, format: i32, sequence: *mut *mut c_void) -> i32;
@@ -4493,6 +4494,24 @@ fn call_rfq_schedule_to_json(schedule: Option<Arc<Handle>>, is_waiting: bool) ->
     // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
     let json_read = unsafe { take_text(json_native) };
     Ok(json_read)
+}
+
+#[napi(js_name = "rfqScheduleWithRepetitions")]
+pub fn rfq_schedule_with_repetitions(schedule: Option<&NativeHandle>, repetitions: f64) -> Result<NativeHandle> {
+    let schedule = share(schedule);
+    call_rfq_schedule_with_repetitions(schedule, repetitions, false)
+}
+
+fn call_rfq_schedule_with_repetitions(schedule: Option<Arc<Handle>>, repetitions: f64, is_waiting: bool) -> Result<NativeHandle> {
+    let holds = Holds::new(&[(&schedule, "RfqSchedule")], is_waiting)?;
+    let schedule_native = holds.get_pointer(&schedule);
+    let repetitions_native = to_u32("repetitions", repetitions)?;
+    let mut repeated_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::rfq_schedule_with_repetitions(schedule_native, repetitions_native, &mut repeated_native) };
+    check(status)?;
+    let repeated_read = make_handle(repeated_native, library::rfq_schedule_free, "RfqSchedule", false, None);
+    Ok(repeated_read)
 }
 
 #[napi(js_name = "rfqSequenceNew")]

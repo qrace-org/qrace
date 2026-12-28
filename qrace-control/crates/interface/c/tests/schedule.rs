@@ -56,6 +56,52 @@ fn gates_compile_to_a_timed_schedule_the_qblox_compiler_takes() {
     assert!(program.as_str().unwrap().contains("acquire"), "{program}");
 }
 
+fn repeat(schedule: &Handle<RfqSchedule>, repetitions: u32) -> Outcome<RfqSchedule> {
+    let mut repeated = ptr::dangling_mut();
+    // SAFETY: the handle is live, and `repeated` can be written to.
+    let status =
+        unsafe { rfq_schedule_with_repetitions(schedule.get(), repetitions, &mut repeated) };
+    take(status, repeated)
+}
+
+#[test]
+fn a_copy_of_a_schedule_is_run_as_many_times_as_it_is_told() {
+    let schedule = schedule(GATES);
+
+    let repeated = repeat(&schedule, 7).unwrap();
+
+    assert_eq!(repeated.to_json()["repetitions"], 7);
+    assert_eq!(
+        repeated.to_json()["operations"],
+        schedule.to_json()["operations"]
+    );
+    assert_eq!(schedule.to_json()["repetitions"], 1024);
+    let timed = compile_to_device(&repeated, &device(DEVICE, YAML)).unwrap();
+    assert_eq!(timed.to_json()["repetitions"], 7);
+}
+
+#[test]
+fn a_copy_that_is_never_run_or_of_no_schedule_is_refused() {
+    let schedule = schedule(GATES);
+    let (status, message) = repeat(&schedule, 0).err().unwrap();
+    assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    assert!(message.contains("repetitions"), "{message}");
+
+    let mut repeated = ptr::dangling_mut();
+    // SAFETY: null pointers are what the calls are given on purpose.
+    unsafe {
+        assert_eq!(
+            rfq_schedule_with_repetitions(ptr::null(), 2, &mut repeated),
+            RfqStatus::RFQ_INVALID_INPUT
+        );
+        assert!(repeated.is_null());
+        assert_eq!(
+            rfq_schedule_with_repetitions(schedule.get(), 2, ptr::null_mut()),
+            RfqStatus::RFQ_INVALID_INPUT
+        );
+    }
+}
+
 #[test]
 fn what_cannot_be_compiled_fails_with_its_status_and_leaves_no_handle() {
     let cases = [

@@ -5472,6 +5472,33 @@
       ]
     },
     {
+      "name": "rfq_schedule_with_repetitions",
+      "docs": "Makes a copy of a schedule that is run `repetitions` times, at least once. On success\n`*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "schedule",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "repetitions",
+          "type": "u32",
+          "pass": "value"
+        },
+        {
+          "name": "repeated",
+          "type": {
+            "handle": "RfqSchedule"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "rfq_sequence_free",
       "docs": "Frees a sequence. Passing null does nothing.",
       "is_long": false,

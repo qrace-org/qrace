@@ -1731,6 +1731,17 @@ inline std::optional<std::string> schedule_to_json(const Schedule& schedule) {
     return take_text(json_native);
 }
 
+/// Makes a copy of a schedule that is run `repetitions` times, at least once. On success
+/// `*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.
+inline Schedule schedule_with_repetitions(const Schedule& schedule, std::uint32_t repetitions) {
+    Arena arena;
+    auto* schedule_native = schedule.get();
+    const auto repetitions_native = to_native(repetitions, arena);
+    ::RfqSchedule* repeated_native = nullptr;
+    check(::rfq_schedule_with_repetitions(schedule_native, repetitions_native, &repeated_native));
+    return Schedule(repeated_native);
+}
+
 /// Makes a sequence of a Q1ASM program, its waveforms, its weights and its acquisitions, which
 /// `rfq_qblox_upload_sequence` takes. All of them are copied. An array with a count of 0 may be
 /// null.

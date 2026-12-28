@@ -252,6 +252,30 @@ pub unsafe extern "C" fn rfq_schedule_to_json(
     unsafe { to_json(schedule, "schedule", json, |schedule| &schedule.0) }
 }
 
+/// Makes a copy of a schedule that is run `repetitions` times, at least once. On success
+/// `*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.
+///
+/// # Safety
+///
+/// `schedule` must be a handle of a schedule, and `repeated` must point to memory a pointer can
+/// be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_schedule_with_repetitions(
+    schedule: *const RfqSchedule,
+    repetitions: u32,
+    repeated: *mut *mut RfqSchedule,
+) -> RfqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(repeated, "repeated", || {
+            let mut repeated = get(schedule, "schedule")?.0.clone();
+            repeated.repetitions = repetitions;
+            repeated.check()?;
+            Ok(RfqSchedule(repeated))
+        })
+    }
+}
+
 /// Frees a schedule. Passing null does nothing.
 ///
 /// # Safety

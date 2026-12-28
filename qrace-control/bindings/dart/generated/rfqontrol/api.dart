@@ -2694,6 +2694,26 @@ String? _scheduleToJson(int scheduleAddress) {
   }
 }
 
+/// Makes a copy of a schedule that is run `repetitions` times, at least once. On success
+/// `*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.
+Schedule scheduleWithRepetitions(Schedule? schedule, int repetitions) {
+  final scheduleAddress = getAddress(schedule);
+  return Schedule(runNow([schedule], () => _scheduleWithRepetitions(scheduleAddress, repetitions)));
+}
+
+int _scheduleWithRepetitions(int scheduleAddress, int repetitions) {
+  final arena = Arena();
+  try {
+    final scheduleNative = Pointer<Void>.fromAddress(scheduleAddress);
+    final repetitionsNative = checkRange(repetitions, 0, 0xFFFFFFFF, 'repetitions');
+    final repeatedNative = arena<Pointer<Void>>();
+    check(native.scheduleWithRepetitions(scheduleNative, repetitionsNative, repeatedNative));
+    return repeatedNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Makes a sequence of a Q1ASM program, its waveforms, its weights and its acquisitions, which
 /// `rfq_qblox_upload_sequence` takes. All of them are copied. An array with a count of 0 may be
 /// null.

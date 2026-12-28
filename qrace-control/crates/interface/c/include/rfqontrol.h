@@ -731,6 +731,17 @@ RfqStatus rfq_schedule_read(const char *text, RfqFormat format, struct RfqSchedu
 // written to.
 RfqStatus rfq_schedule_to_json(const struct RfqSchedule *schedule, char **json);
 
+// Makes a copy of a schedule that is run `repetitions` times, at least once. On success
+// `*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.
+//
+// # Safety
+//
+// `schedule` must be a handle of a schedule, and `repeated` must point to memory a pointer can
+// be written to.
+RfqStatus rfq_schedule_with_repetitions(const struct RfqSchedule *schedule,
+                                        uint32_t repetitions,
+                                        struct RfqSchedule **repeated);
+
 // Frees a schedule. Passing null does nothing.
 //
 // # Safety

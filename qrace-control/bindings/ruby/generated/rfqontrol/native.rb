@@ -847,6 +847,12 @@ module RfqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    SCHEDULE_WITH_REPETITIONS = Fiddle::Function.new(
+      LIBRARY['rfq_schedule_with_repetitions'],
+      [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     SEQUENCE_FREE = Fiddle::Function.new(
       LIBRARY['rfq_sequence_free'],
       [Fiddle::TYPE_VOIDP],

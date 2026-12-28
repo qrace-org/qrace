@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `rfq_schedule_with_repetitions` makes a copy of a schedule that is run another number of times. Over the C ABI, a
+  schedule converted from a program ran once.
 - Go: `qblox.ReadSequence` and `ParseSequence` read a sequence file. The example's own reader kept the last of two equal
   names, dropped a misspelled key and ignored case.
 - `rfq_sequence_read` and `Sequence::from_json` read a sequence file, and refuse an attribute it lacks and a name given

@@ -1752,6 +1752,17 @@ extension RfqontrolLayer {
         return takeText(jsonNative)
     }
 
+    /// Makes a copy of a schedule that is run `repetitions` times, at least once. On success
+    /// `*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.
+    static func scheduleWithRepetitions(schedule: Schedule?, repetitions: UInt32) throws -> Schedule {
+        defer { withExtendedLifetime(schedule) {} }
+        let scheduleNative = schedule?.pointer
+        let repetitionsNative = repetitions
+        var repeatedNative: OpaquePointer?
+        try check(rfq_schedule_with_repetitions(scheduleNative, repetitionsNative, &repeatedNative))
+        return Schedule(repeatedNative)
+    }
+
     /// Makes a sequence of a Q1ASM program, its waveforms, its weights and its acquisitions, which
     /// `rfq_qblox_upload_sequence` takes. All of them are copied. An array with a count of 0 may be
     /// null.

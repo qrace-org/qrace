@@ -3226,6 +3226,22 @@ static SEXP C_rfq_schedule_to_json(SEXP schedule_value) {
     return result;
 }
 
+static SEXP C_rfq_schedule_with_repetitions(SEXP schedule_value, SEXP repetitions_value) {
+    RfqSchedule *schedule_native = read_handle(schedule_value, "schedule", "RfqSchedule");
+    uint32_t repetitions_native = (uint32_t)read_whole(get_only(repetitions_value, "repetitions"), 0, "repetitions", 0, UINT32_MAX);
+    RfqSchedule *repeated_native = NULL;
+    SEXP repeated_owner = PROTECT(make_owner("RfqSchedule", free_RfqSchedule));
+    RfqStatus status = rfq_schedule_with_repetitions(schedule_native, repetitions_native, &repeated_native);
+    R_SetExternalPtrAddr(repeated_owner, repeated_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(repeated_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_rfq_sequence_new(SEXP program_value, SEXP waveforms_value, SEXP weights_value, SEXP acquisitions_value) {
     const char *program_native = read_text_or_null(program_value, "program");
     const RfqWaveform *waveforms_native = read_RfqWaveform_array(waveforms_value, "waveforms");
@@ -3691,6 +3707,7 @@ const R_CallMethodDef rfqontrol_functions[] = {
     {"C_rfq_schedule_builder_set_duration", (DL_FUNC)&C_rfq_schedule_builder_set_duration, 2},
     {"C_rfq_schedule_read", (DL_FUNC)&C_rfq_schedule_read, 2},
     {"C_rfq_schedule_to_json", (DL_FUNC)&C_rfq_schedule_to_json, 1},
+    {"C_rfq_schedule_with_repetitions", (DL_FUNC)&C_rfq_schedule_with_repetitions, 2},
     {"C_rfq_sequence_new", (DL_FUNC)&C_rfq_sequence_new, 4},
     {"C_rfq_sequence_read", (DL_FUNC)&C_rfq_sequence_read, 2},
     {"C_rfq_sequencer_report_get", (DL_FUNC)&C_rfq_sequencer_report_get, 1},

@@ -1603,6 +1603,18 @@ module RfqontrolLayer
     end
   end
 
+  # Makes a copy of a schedule that is run `repetitions` times, at least once. On success
+  # `*repeated` is a handle to free with `rfq_schedule_free`; on failure it is null.
+  def self.schedule_with_repetitions(schedule, repetitions)
+    call([check_handle(schedule, Schedule)]) do |arena|
+      schedule_native = (schedule&.address || 0)
+      repetitions_native = check_range(repetitions, 0, 0xFFFF_FFFF, 'repetitions')
+      repeated_native = arena.allocate(8)
+      check(Native::SCHEDULE_WITH_REPETITIONS.call(schedule_native, repetitions_native, repeated_native))
+      Schedule.new(read_numbers(repeated_native, 1, 8, 'J').first)
+    end
+  end
+
   # Makes a sequence of a Q1ASM program, its waveforms, its weights and its acquisitions, which
   # `rfq_qblox_upload_sequence` takes. All of them are copied. An array with a count of 0 may be
   # null.

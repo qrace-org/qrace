@@ -1235,6 +1235,14 @@ function scheduleToJson(schedule) {
   }
 }
 
+function scheduleWithRepetitions(schedule, repetitions) {
+  try {
+    return new RfqSchedule(addon.rfqScheduleWithRepetitions(unwrap(schedule, RfqSchedule, 'schedule'), repetitions));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function sequenceNew(program, waveforms, weights, acquisitions) {
   try {
     return new RfqSequence(addon.rfqSequenceNew(program, waveforms, weights, acquisitions));
@@ -1580,6 +1588,7 @@ module.exports = {
   scheduleBuilderSetDuration,
   scheduleRead,
   scheduleToJson,
+  scheduleWithRepetitions,
   sequenceNew,
   sequenceRead,
   sequencerReportGet,

@@ -893,6 +893,11 @@ final scheduleToJson = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Pointer<Char>>)
 >('rfq_schedule_to_json');
 
+final scheduleWithRepetitions = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Uint32, Pointer<Pointer<Void>>),
+  int Function(Pointer<Void>, int, Pointer<Pointer<Void>>)
+>('rfq_schedule_with_repetitions');
+
 final sequenceFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)
