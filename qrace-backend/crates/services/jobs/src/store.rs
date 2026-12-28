@@ -72,6 +72,18 @@ impl JobsStore {
     /// Inserts the job, unless the device has one of its id; ``data` is the row's
     /// JSON, as the caller writes it
     pub async fn insert(&self, job: &Job, is_booking_excluded: bool) -> Result<(), JobError> {
+        self.insert_with_file(job, is_booking_excluded, || Ok(()))
+            .await
+    }
+
+    /// Inserts the job as [`JobsStore::insert`] does, and has `place_file` put its file where
+    /// the workers look for it, only once the id is the job's and before a worker sees the job
+    pub async fn insert_with_file(
+        &self,
+        job: &Job,
+        is_booking_excluded: bool,
+        place_file: impl FnOnce() -> std::io::Result<()>,
+    ) -> Result<(), JobError> {
         let mut transaction = self.db.begin_immediate().await?;
         let found = transaction
             .fetch(SELECT_DATA, &self.get_key(&job.job_id))
@@ -90,6 +102,7 @@ impl JobsStore {
                 &values,
             )
             .await?;
+        place_file()?;
         transaction.commit().await?;
         Ok(())
     }

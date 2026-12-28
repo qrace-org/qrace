@@ -12,6 +12,8 @@
 
 //! What a user does to a job through the API: submits, cancels and deletes it
 
+use std::path::PathBuf;
+
 use bcc_config::DeviceSettings;
 use bcc_config::datetime::utc_now_str;
 use bcc_config::folders::{delete_job_files, wake_workers};
@@ -48,16 +50,24 @@ pub async fn enqueue(
     backend_name: &str,
     upload: Upload<'_>,
 ) -> Result<Job, JobError> {
-    let pool = settings.job_upload_pool();
-    tokio::fs::create_dir_all(&pool).await?;
-    tokio::fs::write(pool.join(&upload.job_id), upload.content).await?;
+    let job_file = settings.job_upload_pool().join(&upload.job_id);
+    let content = upload.content;
     let now = utc_now_str();
     let calibration_date = parameters::calibration(db, backend_name)
         .await?
         .last_calibrated;
     let is_booking_excluded = upload.is_booking_excluded;
     let job = get_queued_job(upload, backend_name, calibration_date, now);
-    jobs.insert(&job, is_booking_excluded).await?;
+    let received_file = keep_received(settings, content).await?;
+    let place_file = || std::fs::rename(&received_file, &job_file);
+    let inserted = jobs
+        .insert_with_file(&job, is_booking_excluded, place_file)
+        .await;
+    if inserted.is_err() {
+        // another upload took the id meanwhile
+        let _ = tokio::fs::remove_file(&received_file).await;
+    }
+    inserted?;
     wake_workers(settings, "heavy");
     Ok(job)
 }
@@ -117,6 +127,16 @@ pub async fn delete(
     let experiment_folder = jobs.delete(job_id).await?;
     delete_job_files(settings, job_id, experiment_folder.as_deref())?;
     Ok(())
+}
+
+/// Writes what was uploaded to a file of its own in the upload pool, so that uploads of the same
+/// job cannot write over each other
+async fn keep_received(settings: &DeviceSettings, content: &[u8]) -> std::io::Result<PathBuf> {
+    let pool = settings.job_upload_pool();
+    tokio::fs::create_dir_all(&pool).await?;
+    let file = pool.join(format!(".received-{}", uuid::Uuid::new_v4()));
+    tokio::fs::write(&file, content).await?;
+    Ok(file)
 }
 
 /// The job of an upload, waiting to be preprocessed

@@ -61,6 +61,11 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Redrew the code map in `docs/design.md` as interface, services and libs, with the way a job
   upload travels through them
 
+### Fixed
+
+- Fixed two uploads of one job id at the same moment: the one that was refused could leave its circuits to be run as
+  the other's job
+
 ## [2027.02.0-rc.0] - 2026-12-23
 
 ### Changed
