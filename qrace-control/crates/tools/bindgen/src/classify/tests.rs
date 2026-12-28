@@ -661,6 +661,47 @@ fn a_handle_is_read_by_one_thread_at_a_time_unless_the_settings_share_it() {
 }
 
 #[test]
+fn the_settings_state_which_function_says_how_many_bytes_a_handle_holds() {
+    let text = r#"
+        pub struct AbcThing(u8);
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_new(thing: *mut *mut AbcThing) -> AbcStatus { todo!() }
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_get_memory_size(thing: *const AbcThing) -> usize { 0 }
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_get_count(thing: *const AbcThing) -> u32 { 0 }
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_thing_free(thing: *mut AbcThing) {}
+    "#;
+    let state = |function: &str| format!("[memory]\nAbcThing = \"{function}\"");
+
+    let own = classify_text(text, "").unwrap();
+    let stated = classify_text(text, &state("abc_thing_get_memory_size")).unwrap();
+    let wrong = get_message(classify_text(text, &state("abc_thing_get_count")));
+    let gone = get_message(classify_text(
+        text,
+        "[memory]\nAbcGone = \"abc_thing_get_count\"",
+    ));
+
+    assert_eq!(own.handles[0].memory, None);
+    let memory = stated.handles[0].memory.as_deref();
+    assert_eq!(memory, Some("abc_thing_get_memory_size"));
+    assert_eq!(
+        wrong,
+        "bindings.toml: `abc_thing_get_count` under [memory] is no function that takes only a \
+         `AbcThing` and returns a `usize`"
+    );
+    assert_eq!(
+        gone,
+        "bindings.toml: `AbcGone` under [memory] names no handle"
+    );
+}
+
+#[test]
 fn a_function_that_returns_a_value_and_writes_a_result_is_refused() {
     let message = get_message(classify_text(
         r#"

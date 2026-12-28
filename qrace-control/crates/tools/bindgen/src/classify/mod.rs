@@ -182,6 +182,9 @@ fn check_settings_name_what_exists(source: &Source, settings: &Settings) -> Resu
     for name in &settings.shared {
         check_names_handle(source, "`shared`", name)?;
     }
+    for name in settings.memory.keys() {
+        check_names_handle(source, "[memory]", name)?;
+    }
     Ok(())
 }
 

@@ -136,6 +136,7 @@ fn two_things_of_one_name_are_refused() {
         docs: String::new(),
         free: "abc_drawing_new_free".to_owned(),
         is_shared: false,
+        memory: None,
     });
 
     let error = generate(&abi).unwrap_err();

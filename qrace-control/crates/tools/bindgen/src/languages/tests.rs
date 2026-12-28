@@ -126,6 +126,12 @@ const COLORS_SOURCE: &str = r#"
     ) -> AbcStatus { todo!() }
 "#;
 
+/// A function for `SMALL_SOURCE` that says how many bytes a drawing holds.
+const MEMORY_SOURCE: &str = r#"
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_get_memory_size(drawing: *const AbcDrawing) -> usize { 0 }
+"#;
+
 /// The small ABI with the scale of a drawing a pointer that must be given.
 pub fn get_abi_with_required_scale() -> Abi {
     let mut abi = get_small_abi();
@@ -142,6 +148,13 @@ pub fn get_abi_with_required_scale() -> Abi {
 /// The small ABI with the colors of a drawing, an array of an enum's values, set and read.
 pub fn get_abi_with_colors() -> Abi {
     get_abi(&[SMALL_SOURCE, COLORS_SOURCE])
+}
+
+/// The small ABI with a function that says how many bytes a drawing holds, stated as that.
+pub fn get_abi_with_memory() -> Abi {
+    let mut abi = get_abi(&[SMALL_SOURCE, MEMORY_SOURCE]);
+    abi.handles[0].memory = Some("abc_drawing_get_memory_size".to_owned());
+    abi
 }
 
 /// The small ABI with a copy of the drawing, a handle, among the results of

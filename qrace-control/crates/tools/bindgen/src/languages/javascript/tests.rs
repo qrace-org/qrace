@@ -13,8 +13,8 @@
 use super::generate;
 use super::types::{get_addon_name, get_constant_name, get_function_name, get_parameter_name};
 use crate::abi::Abi;
-use crate::languages::tests::get_small_abi;
 use crate::languages::tests::{get_abi_with_copy_among_results, get_abi_with_required_scale};
+use crate::languages::tests::{get_abi_with_memory, get_small_abi};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, path: &str) -> String {
@@ -98,18 +98,18 @@ fn a_short_function_runs_at_once_and_gives_its_handle() {
     assert!(addon.contains("call_abc_drawing_new(name, lines, scale)"));
     assert!(addon.contains("let line_count_native = get_length(\"line_count\", &[lines.len()])?;"));
     assert!(addon.contains(
-        "let drawing_read = make_handle(drawing_native, library::abc_drawing_free, \"AbcDrawing\", false);"
+        "let drawing_read = make_handle(drawing_native, library::abc_drawing_free, \"AbcDrawing\", false, None);"
     ));
 }
 
 #[test]
 fn a_handle_says_whether_several_threads_may_read_it() {
     let mut abi = get_small_abi();
-    assert!(get_text(&abi, "addon/src/generated.rs").contains("\"AbcDrawing\", false);"));
+    assert!(get_text(&abi, "addon/src/generated.rs").contains("\"AbcDrawing\", false, None);"));
 
     abi.handles[0].is_shared = true;
 
-    assert!(get_text(&abi, "addon/src/generated.rs").contains("\"AbcDrawing\", true);"));
+    assert!(get_text(&abi, "addon/src/generated.rs").contains("\"AbcDrawing\", true, None);"));
 }
 
 #[test]
@@ -237,7 +237,7 @@ fn a_handle_among_several_results_is_wrapped_in_its_class() {
     let addon = get_text(&abi, "addon/src/generated.rs");
     assert!(addon.contains("    #[napi(js_name = \"copy\")]\n    pub copy: NativeHandle,\n"));
     assert!(addon.contains(
-        "let copy_read = make_handle(copy_native, library::abc_drawing_free, \"AbcDrawing\", false);"
+        "let copy_read = make_handle(copy_native, library::abc_drawing_free, \"AbcDrawing\", false, None);"
     ));
     let script = get_text(&abi, "index.js");
     assert!(script.contains(
@@ -246,4 +246,22 @@ fn a_handle_among_several_results_is_wrapped_in_its_class() {
     ));
     let declarations = get_text(&abi, "index.d.ts");
     assert!(declarations.contains("{ width: number; height: number; copy: AbcDrawing };"));
+}
+
+#[test]
+fn a_handle_tells_the_collector_how_many_bytes_the_library_says_it_holds() {
+    let abi = get_abi_with_memory();
+
+    let addon = get_text(&abi, "addon/src/generated.rs");
+    assert!(addon.contains(
+        "make_handle(drawing_native, library::abc_drawing_free, \"AbcDrawing\", false, \
+         Some(library::abc_drawing_get_memory_size))"
+    ));
+    let script = get_text(&abi, "index.js");
+    assert!(script.contains(
+        "class AbcDrawing extends AbcHandle {\n  constructor(native) {\n    super(native);\n    \
+         native.tellMemory();\n  }\n}\n"
+    ));
+    let small = get_text(&get_small_abi(), "addon/src/generated.rs");
+    assert!(small.contains("\"AbcDrawing\", false, None)"));
 }

@@ -152,6 +152,9 @@ pub struct Handle {
     /// Whether several threads may read one at the same time.
     #[serde(default)]
     pub is_shared: bool,
+    /// The function that says how many bytes one holds, for a collector that cannot see them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

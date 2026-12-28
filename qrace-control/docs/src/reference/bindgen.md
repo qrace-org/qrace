@@ -94,6 +94,9 @@ rfq_qblox_set_channel_map = ["map"]
 [free]
 AbcThing = "abc_thing_release"
 
+[memory]
+AbcThing = "abc_thing_get_memory_size"
+
 [errors]
 cpp = "abc/error.hpp#abc::Error"
 csharp = "Abc.AbcException"
@@ -118,6 +121,7 @@ swift = "AbcFailure"
 | `required` | By function: the parameters that point to one value which must be given, as the library refuses null. A layer then takes the value itself where its language has a type for one that may be left out, and not that type. `map` above is one struct, passed by a pointer as C passes a struct. |
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
 | `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait. |
+| `memory` | By handle: the function that says how many bytes one holds, for a handle that holds many. It takes only the handle and returns a `size_t`. The JavaScript layer tells them to the collector, which cannot see them and would let such handles pile up; no other layer uses it yet. No ABI of ours needs it. |
 | `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. See [the error of a wrapper](#the-error-of-a-wrapper). |
 | `internal` | The languages whose layer only the wrapper it is part of can use, so that nobody else builds on it: `csharp`, whose types are then `internal`, and `java`, whose classes are then [nested in one](#java) that only the wrapper's package sees. `errors` must name a class of the wrapper, as a program cannot catch an internal one. Other languages keep it in a folder or a package that says so. |
 
@@ -206,7 +210,7 @@ One object, with everything sorted by name:
 | `error_classes` | By language: the class of the wrapper that a failure is thrown as, or null. |
 | `free_text` | The function that frees a text given away, or null. |
 | `constants`, `enums` | Each with its `name`, `docs` and `value` or `variants`. |
-| `handles` | Each with its `name`, `docs` and the function that frees it, `free`. |
+| `handles` | Each with its `name`, `docs`, the function that frees it, `free`, and the one that says how many bytes it holds, `memory`, if it has one. |
 | `structs` | Each with `is_input` and `is_output`, and its `fields`: `name`, `docs`, `type` and `pass`. |
 | `functions` | Each with its `docs`, `is_long`, what it `returns` (`status`, `nothing` or a `value`) and its `parameters` in C's order: `name`, `type` and `pass`. |
 
@@ -398,7 +402,8 @@ rest wait in the order they were made, and none of them holds a thread of Node's
 `close`, or by `using`; it is used by one call at a time unless several may read it, so a call on the event loop is
 refused a handle that a long call is still using, and a long call waits its turn for it, and is refused it if it was
 closed meanwhile. A handle that is closed or collected is freed on a thread that does nothing else, before any long
-call made after it runs, and before JavaScript ends. A
+call made after it runs, and before JavaScript ends. The bytes a handle holds, if `bindings.toml` names the function
+that says how many, are counted by the collector from when the handle is made until it is closed or collected. A
 `uint64_t` or `int64_t` is a `bigint`, every other number a `number`, refused where C takes a
 whole number and it is not one in the range of the type. An array of `double`s that a function
 gives is a `Float64Array`, which holds millions of them without filling Node's heap and is freed as any other value. In an object,

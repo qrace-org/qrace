@@ -51,6 +51,7 @@ pub fn find_handles(
             .map(|item| item.docs.clone());
         handles.push(Handle {
             free: find_free_function(&name, functions, settings.free.get(&name))?,
+            memory: find_memory_function(&name, functions, settings.memory.get(&name))?,
             docs: docs.unwrap_or_default(),
             is_shared: settings.shared.contains(&name),
             name,
@@ -145,6 +146,26 @@ fn find_free_function(
     }
 }
 
+/// The function `bindings.toml` states for how many bytes a handle holds, if it states one.
+fn find_memory_function(
+    handle: &str,
+    functions: &[Function],
+    stated_memory: Option<&String>,
+) -> Result<Option<String>> {
+    let Some(stated_memory) = stated_memory else {
+        return Ok(None);
+    };
+    let handle_type = ValueType::Handle(handle.to_owned());
+    let stated = functions.iter().find(|item| item.name == *stated_memory);
+    match stated {
+        Some(function) if is_memory_of(function, &handle_type) => Ok(Some(stated_memory.clone())),
+        _ => Err(Error::new(format!(
+            "bindings.toml: `{stated_memory}` under [memory] is no function that takes only a \
+             `{handle}` and returns a `usize`"
+        ))),
+    }
+}
+
 /// A function of the shape of one that frees may as well reset or flush: its name tells.
 fn is_named_as_free(function: &Function) -> bool {
     (FREE_ENDINGS.iter()).any(|ending| function.name.ends_with(ending))
@@ -152,11 +173,19 @@ fn is_named_as_free(function: &Function) -> bool {
 
 /// Whether a function takes one value of the type, and nothing else, and returns nothing.
 fn is_free_of(function: &Function, value: &ValueType) -> bool {
-    let takes_only_it = match function.parameters.as_slice() {
+    takes_only(function, value) && function.returns == Returns::Nothing
+}
+
+/// Whether a function takes one value of the type, and nothing else, and returns a `usize`.
+fn is_memory_of(function: &Function, value: &ValueType) -> bool {
+    takes_only(function, value) && function.returns == Returns::Value(ValueType::Usize)
+}
+
+fn takes_only(function: &Function, value: &ValueType) -> bool {
+    match function.parameters.as_slice() {
         [only] => only.value == *value && only.pass == Pass::Value,
         _ => false,
-    };
-    takes_only_it && function.returns == Returns::Nothing
+    }
 }
 
 /// The name of the function `<prefix><ending>`, if there is one. It takes nothing and

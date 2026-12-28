@@ -98,14 +98,22 @@ fn write_enums(code: &mut Code, abi: &Abi, exports: &mut Vec<String>) {
     }
 }
 
-/// A class for each handle, so that one kind of handle is not taken for another.
+/// A class for each handle, so that one kind of handle is not taken for another. One whose
+/// library says how many bytes it holds tells the collector of them when it is made.
 fn write_handle_classes(code: &mut Code, context: &Context, exports: &mut Vec<String>) {
     for handle in &context.abi.handles {
+        let extends = format!("class {} extends {}Handle", handle.name, context.prefix);
         code.line("");
-        code.line(&format!(
-            "class {} extends {}Handle {{}}",
-            handle.name, context.prefix
-        ));
+        if handle.memory.is_some() {
+            code.open(&format!("{extends} {{"));
+            code.open("constructor(native) {");
+            code.line("super(native);");
+            code.line("native.tellMemory();");
+            code.close("}");
+            code.close("}");
+        } else {
+            code.line(&format!("{extends} {{}}"));
+        }
         exports.push(handle.name.clone());
     }
 }

@@ -80,6 +80,9 @@ thread_local! {
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
 
+/// What says how many bytes the handle a pointer is to holds.
+type ReadMemory = unsafe extern "C" fn(*mut c_void) -> usize;
+
 /// Something the library keeps and JavaScript points to. It is freed when it is closed, or
 /// when JavaScript lets go of it.
 pub struct Handle {
@@ -90,6 +93,10 @@ pub struct Handle {
     is_closed: AtomicBool,
     /// Whether a long call has it for itself. Changed only under the lock of `LONG_CALLS`.
     is_taken: AtomicBool,
+    /// How many bytes the library said it holds when it was made; 0 if it does not say.
+    memory: i64,
+    /// Whether JavaScript's collector counts those bytes as held.
+    is_memory_told: AtomicBool,
     /// What a call that takes several handles orders them by to wait for each: see `Holds`.
     /// No two handles have one number, and it never changes.
     number: u64,
@@ -120,6 +127,18 @@ impl Handle {
         if let Ok(mut pointer) = self.pointer.try_write() {
             self.free_pointer(&mut pointer);
         }
+    }
+
+    /// Tells JavaScript's collector that the handle holds its bytes, or that it no longer
+    /// does. The collector cannot see them, and collects sooner when it knows of many.
+    fn tell_memory(&self, env: &Env, is_held: bool) -> Result<()> {
+        let was_held = self.is_memory_told.swap(is_held, Ordering::SeqCst);
+        if self.memory == 0 || was_held == is_held {
+            return Ok(());
+        }
+        let change = if is_held { self.memory } else { -self.memory };
+        env.adjust_external_memory(change)?;
+        Ok(())
     }
 
     /// Leaves the pointer to be freed off the event loop, and null here.
@@ -377,9 +396,17 @@ pub struct NativeHandle {
 #[napi]
 impl NativeHandle {
     #[napi]
-    pub fn close(&self, env: &Env) {
+    pub fn close(&self, env: &Env) -> Result<()> {
         free_all_at_the_end(env);
         self.handle.close();
+        self.handle.tell_memory(env, false)
+    }
+
+    /// Has the collector count the bytes the handle holds. `index.js` calls it for a handle
+    /// whose library says how many they are.
+    #[napi(js_name = "tellMemory")]
+    pub fn tell_memory(&self, env: &Env) -> Result<()> {
+        self.handle.tell_memory(env, true)
     }
 
     #[napi(getter, js_name = "isClosed")]
@@ -393,7 +420,7 @@ impl NativeHandle {
 impl ObjectFinalize for NativeHandle {
     fn finalize(self, env: Env) -> Result<()> {
         free_all_at_the_end(&env);
-        Ok(())
+        self.handle.tell_memory(&env, false)
     }
 }
 
@@ -402,12 +429,21 @@ fn make_handle(
     free: Free,
     type_name: &'static str,
     is_shared: bool,
+    read_memory: Option<ReadMemory>,
 ) -> NativeHandle {
+    let memory = match read_memory {
+        // SAFETY: the pointer is to a handle the library just gave, which nothing else has.
+        Some(read_memory) if !pointer.is_null() => unsafe { read_memory(pointer) },
+        _ => 0,
+    };
     let handle = Handle {
         pointer: RwLock::new(pointer),
         is_shared,
         is_closed: AtomicBool::new(false),
         is_taken: AtomicBool::new(false),
+        // More bytes than an `i64` counts are told as the most it counts.
+        memory: i64::try_from(memory).unwrap_or(i64::MAX),
+        is_memory_told: AtomicBool::new(false),
         number: LAST_NUMBER.fetch_add(1, Ordering::SeqCst) + 1,
         free,
         type_name,
@@ -2214,7 +2250,7 @@ fn call_rfq_twin_chip_new(values: RfqTwinChipValues) -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_chip_new(values_native, &mut chip_native) };
     check(status)?;
-    let chip_read = make_handle(chip_native, library::rfq_twin_chip_free, "RfqTwinChip", true);
+    let chip_read = make_handle(chip_native, library::rfq_twin_chip_free, "RfqTwinChip", true, None);
     Ok(chip_read)
 }
 
@@ -2231,7 +2267,7 @@ fn call_rfq_twin_chip_read(text: Option<String>, format: f64) -> Result<NativeHa
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_chip_read(text_native, format_native, &mut chip_native) };
     check(status)?;
-    let chip_read = make_handle(chip_native, library::rfq_twin_chip_free, "RfqTwinChip", true);
+    let chip_read = make_handle(chip_native, library::rfq_twin_chip_free, "RfqTwinChip", true, None);
     Ok(chip_read)
 }
 
@@ -2310,7 +2346,7 @@ fn call_rfq_twin_start(chip: Option<Arc<Handle>>, wiring: Option<Arc<Handle>>, o
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_start(chip_native, wiring_native, options_native, &mut twin_native) };
     check(status)?;
-    let twin_read = make_handle(twin_native, library::rfq_twin_stop, "RfqTwin", false);
+    let twin_read = make_handle(twin_native, library::rfq_twin_stop, "RfqTwin", false, None);
     Ok(twin_read)
 }
 
@@ -2345,7 +2381,7 @@ fn call_rfq_twin_wiring_new(values: RfqTwinWiringValues) -> Result<NativeHandle>
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_wiring_new(values_native, &mut wiring_native) };
     check(status)?;
-    let wiring_read = make_handle(wiring_native, library::rfq_twin_wiring_free, "RfqTwinWiring", true);
+    let wiring_read = make_handle(wiring_native, library::rfq_twin_wiring_free, "RfqTwinWiring", true, None);
     Ok(wiring_read)
 }
 
@@ -2362,7 +2398,7 @@ fn call_rfq_twin_wiring_read(text: Option<String>, format: f64) -> Result<Native
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_wiring_read(text_native, format_native, &mut wiring_native) };
     check(status)?;
-    let wiring_read = make_handle(wiring_native, library::rfq_twin_wiring_free, "RfqTwinWiring", true);
+    let wiring_read = make_handle(wiring_native, library::rfq_twin_wiring_free, "RfqTwinWiring", true, None);
     Ok(wiring_read)
 }
 

@@ -53,6 +53,9 @@ pub struct Settings {
     /// The handles that several threads may read at the same time.
     #[serde(default)]
     pub shared: Vec<String>,
+    /// By handle: the function that says how many bytes one holds.
+    #[serde(default)]
+    pub memory: BTreeMap<String, String>,
     /// By language: the class of the wrapper that a failure is thrown as.
     #[serde(default)]
     pub errors: ErrorClasses,

@@ -264,10 +264,14 @@ pub fn from_native(
             };
             let free = &handle.free;
             let is_shared = handle.is_shared;
-            (
-                format!("make_handle({copied}, library::{free}, \"{name}\", {is_shared})"),
-                false,
-            )
+            let memory = match &handle.memory {
+                Some(function) => format!("Some(library::{function})"),
+                None => "None".to_owned(),
+            };
+            let made = format!(
+                "make_handle({copied}, library::{free}, \"{name}\", {is_shared}, {memory})"
+            );
+            (made, false)
         }
         ValueType::Bool | ValueType::F64 => (copied, false),
     })

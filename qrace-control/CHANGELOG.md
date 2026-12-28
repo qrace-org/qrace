@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `memory` in the `bindings.toml` of a C ABI names, by handle, the function that says how many bytes one holds, and the
+  JavaScript layer tells them to the collector. It saw a few bytes for a handle that holds gigabytes, and let them pile up.
 - The generator writes an array of enums for C#, and a handle among several results for JavaScript, where it is
   wrapped in its class. It refused both.
 - The generator checks the functions it read against those the C header of the crate declares, in `include/<name>.h`.
