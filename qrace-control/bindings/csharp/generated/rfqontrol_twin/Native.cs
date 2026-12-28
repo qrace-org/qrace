@@ -46,6 +46,9 @@ internal static unsafe class Native
     internal static extern int rfq_twin_get_addresses(nint @twin, RfqTwinAddressesNative* @addresses);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int rfq_twin_get_version(byte** @version);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern byte* rfq_twin_last_error_message();
 
     [DllImport(Library, ExactSpelling = true)]

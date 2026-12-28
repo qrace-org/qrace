@@ -389,6 +389,18 @@ internal static unsafe class RfqApi
     }
 
     /// <summary>
+    /// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+    /// another than the one a program was compiled with. Free it with `rfq_free_string`.
+    /// </summary>
+    public static string? GetVersion()
+    {
+        using var arena = new Arena();
+        byte* versionNative = null;
+        Check(Native.rfq_get_version(&versionNative));
+        return TakeText(versionNative);
+    }
+
+    /// <summary>
     /// Reads a hardware configuration from JSON or YAML text.
     ///
     /// On success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is

@@ -17,6 +17,12 @@ import Testing
 
 /// The generated layer against the library: what the package itself does not use of it.
 struct LayerTests {
+    @Test("The library that is loaded says the version of its source")
+    func readsVersion() throws {
+        #expect(try RfqontrolLayer.getVersion() == RfqontrolLayer.version)
+        #expect(try RfqontrolTwinLayer.getVersion() == RfqontrolTwinLayer.version)
+    }
+
     @Test("An error is read on the thread that failed")
     func readsErrorsByThread() async {
         await withTaskGroup(of: Int.self) { group in

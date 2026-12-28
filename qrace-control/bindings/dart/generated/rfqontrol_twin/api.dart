@@ -145,6 +145,23 @@ Addresses _getAddresses(int twinAddress) {
   }
 }
 
+/// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+/// another than the one a program was compiled with. Free it with `rfq_twin_free_string`.
+String? getVersion() {
+  return runNow([], () => _getVersion());
+}
+
+String? _getVersion() {
+  final arena = Arena();
+  try {
+    final versionNative = arena<Pointer<Char>>();
+    check(native.getVersion(versionNative));
+    return takeText(versionNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
 /// writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
 /// be freed once it returns.

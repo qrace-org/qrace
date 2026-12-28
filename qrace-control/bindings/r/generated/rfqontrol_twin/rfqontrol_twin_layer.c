@@ -1316,6 +1316,21 @@ static SEXP C_rfq_twin_get_addresses(SEXP twin_value) {
     return result;
 }
 
+static SEXP C_rfq_twin_get_version(void) {
+    char *version_native = NULL;
+    SEXP version_owner = PROTECT(make_owner("text", free_text));
+    RfqTwinStatus status = rfq_twin_get_version(&version_native);
+    R_SetExternalPtrAddr(version_owner, version_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(version_native));
+    free_text(version_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_rfq_twin_start(SEXP chip_value, SEXP wiring_value, SEXP options_value) {
     RfqTwinChip *chip_native = read_handle(chip_value, "chip", "RfqTwinChip");
     RfqTwinWiring *wiring_native = read_handle(wiring_value, "wiring", "RfqTwinWiring");
@@ -1402,6 +1417,7 @@ const R_CallMethodDef rfqontrol_twin_functions[] = {
     {"C_rfq_twin_chip_read", (DL_FUNC)&C_rfq_twin_chip_read, 2},
     {"C_rfq_twin_chip_to_json", (DL_FUNC)&C_rfq_twin_chip_to_json, 1},
     {"C_rfq_twin_get_addresses", (DL_FUNC)&C_rfq_twin_get_addresses, 1},
+    {"C_rfq_twin_get_version", (DL_FUNC)&C_rfq_twin_get_version, 0},
     {"C_rfq_twin_start", (DL_FUNC)&C_rfq_twin_start, 3},
     {"C_rfq_twin_wiring_get_values", (DL_FUNC)&C_rfq_twin_wiring_get_values, 1},
     {"C_rfq_twin_wiring_new", (DL_FUNC)&C_rfq_twin_wiring_new, 1},

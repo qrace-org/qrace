@@ -217,6 +217,12 @@ module RfqontrolLayer
       Fiddle::TYPE_VOID
     )
 
+    GET_VERSION = Fiddle::Function.new(
+      LIBRARY['rfq_get_version'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     HARDWARE_CONFIG_FREE = Fiddle::Function.new(
       LIBRARY['rfq_hardware_config_free'],
       [Fiddle::TYPE_VOIDP],

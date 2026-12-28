@@ -103,6 +103,14 @@ inline Addresses get_addresses(const RfqTwin& twin) {
     return from_native<Addresses>(addresses_native);
 }
 
+/// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+/// another than the one a program was compiled with. Free it with `rfq_twin_free_string`.
+inline std::optional<std::string> get_version() {
+    char* version_native = nullptr;
+    check(::rfq_twin_get_version(&version_native));
+    return take_text(version_native);
+}
+
 /// Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
 /// writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
 /// be freed once it returns.

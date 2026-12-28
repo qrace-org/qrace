@@ -264,8 +264,9 @@ Every language keeps the same rules:
   the function returns, so nothing the caller holds points into the library.
 - **Text** is UTF-8 in the library and the language's own string outside; text the library gives
   away is freed once read.
-- **The version** of the library the layer was generated from is a constant, as the C ABIs have no
-  function for it.
+- **The version** of the library the layer was generated from is a constant. That of the library that is
+  loaded is a function of the C ABI, as `rfq_get_version`, which a layer has as any other: it compares
+  the two nowhere.
 - **An enum** is given to the library only as a value it has. Where the language lets a caller
   make another, as a cast does in C#, C++ and Go and a number in JavaScript, the layer refuses it: Rust may do
   anything with an enum whose value it does not know.

@@ -561,6 +561,7 @@ mod library {
         pub fn rfq_device_config_read(text: *const c_char, format: i32, config: *mut *mut c_void) -> i32;
         pub fn rfq_device_config_to_json(config: *mut c_void, json: *mut *mut c_char) -> i32;
         pub fn rfq_free_string(text: *mut c_char);
+        pub fn rfq_get_version(version: *mut *mut c_char) -> i32;
         pub fn rfq_hardware_config_free(config: *mut c_void);
         pub fn rfq_hardware_config_read(text: *const c_char, format: i32, config: *mut *mut c_void) -> i32;
         pub fn rfq_hardware_config_to_json(config: *mut c_void, json: *mut *mut c_char) -> i32;
@@ -2302,6 +2303,21 @@ fn call_rfq_device_config_to_json(config: Option<Arc<Handle>>, is_waiting: bool)
     // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
     let json_read = unsafe { take_text(json_native) };
     Ok(json_read)
+}
+
+#[napi(js_name = "rfqGetVersion")]
+pub fn rfq_get_version() -> Result<Option<String>> {
+    call_rfq_get_version()
+}
+
+fn call_rfq_get_version() -> Result<Option<String>> {
+    let mut version_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::rfq_get_version(&mut version_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let version_read = unsafe { take_text(version_native) };
+    Ok(version_read)
 }
 
 #[napi(js_name = "rfqHardwareConfigRead")]

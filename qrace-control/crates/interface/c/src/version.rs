@@ -1,0 +1,32 @@
+// This code is part of rfqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! The version of the library that is loaded.
+
+use std::ffi::c_char;
+
+use crate::error::{RfqStatus, run};
+use crate::text::set_text;
+
+/// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+/// another than the one a program was compiled with. Free it with `rfq_free_string`.
+///
+/// # Safety
+///
+/// `version` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_get_version(version: *mut *mut c_char) -> RfqStatus {
+    run(|| {
+        // SAFETY: the caller guarantees `version` can be written to.
+        unsafe { set_text(version, "version", env!("CARGO_PKG_VERSION")) }
+    })
+}

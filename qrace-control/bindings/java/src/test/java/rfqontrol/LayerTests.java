@@ -98,6 +98,12 @@ class LayerTests {
     }
 
     @Test
+    void the_library_that_is_loaded_says_the_version_of_its_source() {
+        assertEquals(RfqApi.VERSION, RfqApi.getVersion());
+        assertEquals(RfqTwinApi.VERSION, RfqTwinApi.getVersion());
+    }
+
+    @Test
     void a_syntax_error_is_an_exception_with_its_line_and_column() {
         RfqontrolException error = parseBroken(BROKEN_PROGRAM);
 

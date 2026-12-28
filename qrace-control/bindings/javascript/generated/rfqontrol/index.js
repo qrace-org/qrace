@@ -499,6 +499,14 @@ function deviceConfigToJson(config) {
   }
 }
 
+function getVersion() {
+  try {
+    return addon.rfqGetVersion();
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function hardwareConfigRead(text, format) {
   try {
     return new RfqHardwareConfig(addon.rfqHardwareConfigRead(text, format));
@@ -1472,6 +1480,7 @@ module.exports = {
   convertToSchedule,
   deviceConfigRead,
   deviceConfigToJson,
+  getVersion,
   hardwareConfigRead,
   hardwareConfigToJson,
   numbersGet,

@@ -56,9 +56,6 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 - Find the C++ package with CMake, as with pkg-config: the image has no CMake to test it with.
 - Run the tests of the wrappers on macOS and on Linux on arm64 in CI too: its jobs are for Linux on x86_64.
 - Run the JavaScript layer on Bun and on Deno, which load Node-API addons. Neither is in the image.
-- A way to ask the loaded library its version, in the generator and the C ABIs together. A low layer has
-  the version of the source it was generated from as a constant, and cannot tell that it was given another
-  library; the generator refuses a function named `<prefix>version`, whose name the constant has.
 - Declare a parameter that takes an enum's value as that enum in the C ABI, where it is a `uint32_t` today,
   as the gate of `rfq_operation_gate` is: the layers then take the enum and not a number.
 - In JavaScript, queue the calls on a handle and free it off the event loop. A long call that waits for a

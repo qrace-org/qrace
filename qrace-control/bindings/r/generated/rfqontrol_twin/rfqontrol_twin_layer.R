@@ -297,6 +297,12 @@ rfq_twin_get_addresses <- function(twin) {
   rfq_twin_check(.Call(C_rfq_twin_get_addresses, twin))
 }
 
+# Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+# another than the one a program was compiled with. Free it with `rfq_twin_free_string`.
+rfq_twin_get_version <- function() {
+  rfq_twin_check(.Call(C_rfq_twin_get_version))
+}
+
 # Starts a twin of a chip and the wiring of the instruments to it, on free local ports, and
 # writes its handle to `*twin`, or null if it fails. The chip and the wiring are copied: they may
 # be freed once it returns.

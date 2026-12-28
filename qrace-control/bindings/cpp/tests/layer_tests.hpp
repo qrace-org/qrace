@@ -31,6 +31,10 @@ inline std::vector<Test> layer_tests() {
     using namespace rfqontrol::generated;
     namespace twin = rfqontrol_twin::generated;
     return {
+        {"the library that is loaded says the version of its source", [] {
+            require(get_version() == std::string(version), "the library is of another version");
+            require(twin::get_version() == std::string(twin::version), "the twin is of another version");
+        }},
         {"an error is read on the thread that failed", [] {
             std::atomic<int> misplaced = 0;
             const auto parse = [&](const std::string& program, std::uint32_t line) {

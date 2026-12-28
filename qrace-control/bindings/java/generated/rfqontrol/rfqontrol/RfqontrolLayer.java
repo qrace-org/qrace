@@ -691,6 +691,18 @@ final class RfqontrolLayer {
             }
         }
 
+        private static final MethodHandle rfq_get_version_handle = find("rfq_get_version", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+
+        static int rfq_get_version(MemorySegment version) {
+            try {
+                return (int) rfq_get_version_handle.invokeExact(version);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
         private static final MethodHandle rfq_hardware_config_free_handle = find("rfq_hardware_config_free", FunctionDescriptor.ofVoid(ADDRESS));
 
         static void rfq_hardware_config_free(MemorySegment config) {
@@ -2644,6 +2656,18 @@ final class RfqontrolLayer {
                 MemorySegment jsonNative = arena.allocate(8L, 8L);
                 check(Native.rfq_device_config_to_json(configNative, jsonNative));
                 return takeText(jsonNative.get(ADDRESS, 0));
+            }
+        }
+
+        /**
+         * Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+         * another than the one a program was compiled with. Free it with `rfq_free_string`.
+         */
+        public static String getVersion() {
+            try (Arena arena = Arena.ofConfined()) {
+                MemorySegment versionNative = arena.allocate(8L, 8L);
+                check(Native.rfq_get_version(versionNative));
+                return takeText(versionNative.get(ADDRESS, 0));
             }
         }
 

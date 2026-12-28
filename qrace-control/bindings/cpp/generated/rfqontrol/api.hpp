@@ -391,6 +391,14 @@ inline std::optional<std::string> device_config_to_json(const DeviceConfig& conf
     return take_text(json_native);
 }
 
+/// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+/// another than the one a program was compiled with. Free it with `rfq_free_string`.
+inline std::optional<std::string> get_version() {
+    char* version_native = nullptr;
+    check(::rfq_get_version(&version_native));
+    return take_text(version_native);
+}
+
 /// Reads a hardware configuration from JSON or YAML text.
 ///
 /// On success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is

@@ -2287,6 +2287,14 @@ void rfq_ramp_control_free(struct RfqRampControl *control);
 // parameter, and not freed before.
 void rfq_free_string(char *text);
 
+// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+// another than the one a program was compiled with. Free it with `rfq_free_string`.
+//
+// # Safety
+//
+// `version` must point to memory a pointer can be written to.
+RfqStatus rfq_get_version(char **version);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif  // __cplusplus

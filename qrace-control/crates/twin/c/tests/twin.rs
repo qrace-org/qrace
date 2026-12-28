@@ -532,3 +532,22 @@ fn a_chip_is_made_of_values_checked_and_read_back() {
         assert!(message.contains(expected), "{message:?} lacks {expected:?}");
     }
 }
+
+#[test]
+fn the_version_is_that_of_the_crate() {
+    let mut version = ptr::null_mut();
+    // SAFETY: `version` can be written to, and what it is given is read and freed once.
+    unsafe {
+        assert_eq!(
+            rfq_twin_get_version(&mut version),
+            RfqTwinStatus::RFQ_TWIN_OK
+        );
+        let text = CStr::from_ptr(version).to_str().unwrap().to_owned();
+        rfq_twin_free_string(version);
+        assert_eq!(text, env!("CARGO_PKG_VERSION"));
+
+        let status = rfq_twin_get_version(ptr::null_mut());
+        assert_eq!(status, RfqTwinStatus::RFQ_TWIN_INVALID_INPUT);
+        assert!(get_last_error().contains("'version' is null"));
+    }
+}

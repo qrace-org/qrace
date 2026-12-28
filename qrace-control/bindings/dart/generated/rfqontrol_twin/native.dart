@@ -252,6 +252,11 @@ final getAddresses = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Addresses>)
 >('rfq_twin_get_addresses');
 
+final getVersion = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Char>>),
+  int Function(Pointer<Pointer<Char>>)
+>('rfq_twin_get_version');
+
 final lastErrorMessage = library.lookupFunction<
   Pointer<Char> Function(),
   Pointer<Char> Function()

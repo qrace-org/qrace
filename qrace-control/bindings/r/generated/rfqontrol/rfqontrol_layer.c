@@ -1781,6 +1781,21 @@ static SEXP C_rfq_device_config_to_json(SEXP config_value) {
     return result;
 }
 
+static SEXP C_rfq_get_version(void) {
+    char *version_native = NULL;
+    SEXP version_owner = PROTECT(make_owner("text", free_text));
+    RfqStatus status = rfq_get_version(&version_native);
+    R_SetExternalPtrAddr(version_owner, version_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(version_native));
+    free_text(version_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_rfq_hardware_config_read(SEXP text_value, SEXP format_value) {
     const char *text_native = read_text_or_null(text_value, "text");
     RfqFormat format_native = read_RfqFormat(get_only(format_value, "format"), 0, "format");
@@ -3568,6 +3583,7 @@ const R_CallMethodDef rfqontrol_functions[] = {
     {"C_rfq_convert_to_schedule", (DL_FUNC)&C_rfq_convert_to_schedule, 2},
     {"C_rfq_device_config_read", (DL_FUNC)&C_rfq_device_config_read, 2},
     {"C_rfq_device_config_to_json", (DL_FUNC)&C_rfq_device_config_to_json, 1},
+    {"C_rfq_get_version", (DL_FUNC)&C_rfq_get_version, 0},
     {"C_rfq_hardware_config_read", (DL_FUNC)&C_rfq_hardware_config_read, 2},
     {"C_rfq_hardware_config_to_json", (DL_FUNC)&C_rfq_hardware_config_to_json, 1},
     {"C_rfq_numbers_get", (DL_FUNC)&C_rfq_numbers_get, 1},

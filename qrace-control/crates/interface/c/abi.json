@@ -2388,6 +2388,19 @@
       ]
     },
     {
+      "name": "rfq_get_version",
+      "docs": "Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be\nanother than the one a program was compiled with. Free it with `rfq_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "version",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "rfq_hardware_config_free",
       "docs": "Frees a hardware configuration. Passing null does nothing.",
       "is_long": false,

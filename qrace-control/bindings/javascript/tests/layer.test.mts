@@ -55,6 +55,11 @@ test('the version is that of the library\'s source', () => {
   assert.equal(rfq.version, abi.version);
 });
 
+test('the library that is loaded says the version of its source', () => {
+  assert.equal(rfq.getVersion(), rfq.version);
+  assert.equal(twin.getVersion(), twin.version);
+});
+
 test('a syntax error is an error with its line and column', async () => {
   const error = await getError(rfq.qasmParse(BROKEN_PROGRAM));
 

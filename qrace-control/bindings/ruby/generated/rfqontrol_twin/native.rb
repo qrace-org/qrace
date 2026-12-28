@@ -61,6 +61,12 @@ module RfqontrolTwinLayer
       Fiddle::TYPE_INT
     )
 
+    GET_VERSION = Fiddle::Function.new(
+      LIBRARY['rfq_twin_get_version'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     LAST_ERROR_MESSAGE = Fiddle::Function.new(
       LIBRARY['rfq_twin_last_error_message'],
       [],

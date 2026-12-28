@@ -368,6 +368,11 @@ final freeString = library.lookupFunction<
   void Function(Pointer<Char>)
 >('rfq_free_string');
 
+final getVersion = library.lookupFunction<
+  Int32 Function(Pointer<Pointer<Char>>),
+  int Function(Pointer<Pointer<Char>>)
+>('rfq_get_version');
+
 final hardwareConfigFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)

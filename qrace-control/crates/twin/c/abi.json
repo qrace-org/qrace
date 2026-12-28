@@ -1111,6 +1111,19 @@
       ]
     },
     {
+      "name": "rfq_twin_get_version",
+      "docs": "Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be\nanother than the one a program was compiled with. Free it with `rfq_twin_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "version",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "rfq_twin_last_error_message",
       "docs": "The message of the last failure on the calling thread, or an empty string.\n\nThe library owns the string: do not free it. It is valid until the calling thread next calls a\nfunction of this library. Never null.",
       "is_long": false,

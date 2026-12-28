@@ -18,6 +18,11 @@ class LayerTest < Minitest::Test
   # A program that takes a while to read.
   LONG = %(include "stdgates.inc"; qubit q; #{'x q; ' * 100_000}).freeze
 
+  def test_the_library_that_is_loaded_says_the_version_of_its_source
+    assert_equal RfqontrolLayer::VERSION, RfqontrolLayer.get_version
+    assert_equal RfqontrolTwinLayer::VERSION, RfqontrolTwinLayer.get_version
+  end
+
   def test_a_handle_that_is_closed_is_refused_and_may_be_closed_again
     options = RfqontrolLayer.conversion_options_new
     2.times { options.close }

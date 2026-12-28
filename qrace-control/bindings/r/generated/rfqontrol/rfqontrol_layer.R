@@ -383,6 +383,12 @@ rfq_device_config_to_json <- function(config) {
   rfq_check(.Call(C_rfq_device_config_to_json, config))
 }
 
+# Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+# another than the one a program was compiled with. Free it with `rfq_free_string`.
+rfq_get_version <- function() {
+  rfq_check(.Call(C_rfq_get_version))
+}
+
 # Reads a hardware configuration from JSON or YAML text.
 #
 # On success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is

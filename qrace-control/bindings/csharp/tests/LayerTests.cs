@@ -42,6 +42,13 @@ public class LayerTests
     }
 
     [Fact]
+    public void The_library_that_is_loaded_says_the_version_of_its_source()
+    {
+        Assert.Equal(RfqApi.Version, RfqApi.GetVersion());
+        Assert.Equal(RfqTwinApi.Version, RfqTwinApi.GetVersion());
+    }
+
+    [Fact]
     public void A_syntax_error_is_an_exception_with_its_line_and_column()
     {
         var error = Assert.Throws<RfqontrolException>(() => RfqApi.QasmParse(BrokenProgram));

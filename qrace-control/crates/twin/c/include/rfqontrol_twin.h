@@ -413,6 +413,14 @@ const char *rfq_twin_last_error_message(void);
 // parameter, not freed before.
 void rfq_twin_free_string(char *text);
 
+// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+// another than the one a program was compiled with. Free it with `rfq_twin_free_string`.
+//
+// # Safety
+//
+// `version` must point to memory a pointer can be written to.
+RfqTwinStatus rfq_twin_get_version(char **version);
+
 // Makes a chip of values, and checks it as `rfq_twin_chip_read` checks one it reads. A name given
 // twice is refused. The values are copied: they may be freed once it returns.
 //

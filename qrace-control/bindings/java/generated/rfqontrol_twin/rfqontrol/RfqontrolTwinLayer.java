@@ -379,6 +379,18 @@ final class RfqontrolTwinLayer {
             }
         }
 
+        private static final MethodHandle rfq_twin_get_version_handle = find("rfq_twin_get_version", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+
+        static int rfq_twin_get_version(MemorySegment version) {
+            try {
+                return (int) rfq_twin_get_version_handle.invokeExact(version);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
         private static final MethodHandle rfq_twin_last_error_message_handle = find("rfq_twin_last_error_message", FunctionDescriptor.of(ADDRESS));
 
         static MemorySegment rfq_twin_last_error_message() {
@@ -551,6 +563,18 @@ final class RfqontrolTwinLayer {
                 MemorySegment addressesNative = arena.allocate(RfqTwinAddresses.SIZE, RfqTwinAddresses.ALIGNMENT);
                 check(Native.rfq_twin_get_addresses(twinNative, addressesNative));
                 return RfqTwinAddresses.read(addressesNative, 0);
+            }
+        }
+
+        /**
+         * Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+         * another than the one a program was compiled with. Free it with `rfq_twin_free_string`.
+         */
+        public static String getVersion() {
+            try (Arena arena = Arena.ofConfined()) {
+                MemorySegment versionNative = arena.allocate(8L, 8L);
+                check(Native.rfq_twin_get_version(versionNative));
+                return takeText(versionNative.get(ADDRESS, 0));
             }
         }
 

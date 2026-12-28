@@ -392,6 +392,14 @@ extension RfqontrolLayer {
         return takeText(jsonNative)
     }
 
+    /// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+    /// another than the one a program was compiled with. Free it with `rfq_free_string`.
+    static func getVersion() throws -> String? {
+        var versionNative: UnsafeMutablePointer<CChar>?
+        try check(rfq_get_version(&versionNative))
+        return takeText(versionNative)
+    }
+
     /// Reads a hardware configuration from JSON or YAML text.
     ///
     /// On success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is

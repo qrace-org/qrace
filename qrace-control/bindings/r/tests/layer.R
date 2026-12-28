@@ -18,6 +18,11 @@ source("utils/two_qubits.R")
 
 layer <- asNamespace("rfqontrol")
 
+test("The library that is loaded says the version of its source", {
+  stopifnot(identical(layer$rfq_get_version(), layer$RFQ_VERSION))
+  stopifnot(identical(layer$rfq_twin_get_version(), layer$RFQ_TWIN_VERSION))
+})
+
 test("A handle that is freed is refused, and may be freed again", {
   options <- layer$rfq_conversion_options_new()
   layer$rfq_conversion_options_free(options)

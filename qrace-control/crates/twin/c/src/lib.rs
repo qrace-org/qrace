@@ -450,6 +450,20 @@ pub unsafe extern "C" fn rfq_twin_free_string(text: *mut c_char) {
     drop(unsafe { CString::from_raw(text) });
 }
 
+/// Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+/// another than the one a program was compiled with. Free it with `rfq_twin_free_string`.
+///
+/// # Safety
+///
+/// `version` must point to memory a pointer can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_twin_get_version(version: *mut *mut c_char) -> RfqTwinStatus {
+    run(|| {
+        // SAFETY: the caller guarantees `version` can be written to.
+        unsafe { put_text(version, "version", env!("CARGO_PKG_VERSION")) }
+    })
+}
+
 /// Starts a twin of what the handles hold, with the defaults if there are no options.
 ///
 /// # Safety
@@ -709,9 +723,22 @@ unsafe fn put_json(json: *mut *mut c_char, value: &impl Serialize) -> Result<(),
         return Err(get_null_failure("json"));
     }
     let text = serde_json::to_string(value).map_err(|error| internal(&error.to_string()))?;
+    // SAFETY: as the caller guarantees.
+    unsafe { put_text(json, "json", &text) }
+}
+
+/// Writes text, as it is, to `*output`.
+///
+/// # Safety
+///
+/// `output` must be null or point to memory a pointer can be written to.
+unsafe fn put_text(output: *mut *mut c_char, name: &str, text: &str) -> Result<(), Failure> {
+    if output.is_null() {
+        return Err(get_null_failure(name));
+    }
     let text = CString::new(text).map_err(|_| internal("a value holds a zero byte"))?;
-    // SAFETY: `json` is not null, and the caller guarantees it can be written to.
-    unsafe { *json = text.into_raw() };
+    // SAFETY: `output` is not null, and the caller guarantees it can be written to.
+    unsafe { *output = text.into_raw() };
     Ok(())
 }
 

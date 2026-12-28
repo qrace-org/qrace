@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The C ABIs give the version of the library that is loaded, with `rfq_get_version` and `rfq_twin_get_version`, and so
+  does every generated layer. A program knew only the version its layer was generated from.
 - `internal` in the `bindings.toml` of a C ABI keeps the generated layer of C# from the users of the package it is in.
   Its types were public, beside those of the package.
 - `internal` takes `java` too, and the layer is then one class of the wrapper's package that is not public, with the

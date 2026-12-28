@@ -33,6 +33,7 @@ mod schedule;
 mod sequence;
 mod spirack;
 mod text;
+mod version;
 
 pub use answers::*;
 pub use builder::*;
@@ -50,3 +51,4 @@ pub use schedule::rfq_compile_to_device;
 pub use sequence::*;
 pub use spirack::*;
 pub use text::rfq_free_string;
+pub use version::rfq_get_version;

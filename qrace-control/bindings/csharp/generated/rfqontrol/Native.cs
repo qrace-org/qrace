@@ -124,6 +124,9 @@ internal static unsafe class Native
     internal static extern void rfq_free_string(byte* @text);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int rfq_get_version(byte** @version);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void rfq_hardware_config_free(nint @config);
 
     [DllImport(Library, ExactSpelling = true)]

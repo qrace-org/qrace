@@ -535,6 +535,7 @@ mod library {
         pub fn rfq_twin_chip_to_json(chip: *mut c_void, json: *mut *mut c_char) -> i32;
         pub fn rfq_twin_free_string(text: *mut c_char);
         pub fn rfq_twin_get_addresses(twin: *mut c_void, addresses: *mut RfqTwinAddressesNative) -> i32;
+        pub fn rfq_twin_get_version(version: *mut *mut c_char) -> i32;
         pub fn rfq_twin_last_error_message() -> *const c_char;
         pub fn rfq_twin_start(chip: *mut c_void, wiring: *mut c_void, options: *const RfqTwinOptionsNative, twin: *mut *mut c_void) -> i32;
         pub fn rfq_twin_stop(twin: *mut c_void);
@@ -2033,6 +2034,21 @@ fn call_rfq_twin_get_addresses(twin: Option<Arc<Handle>>, is_waiting: bool) -> R
     // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
     let addresses_read = unsafe { RfqTwinAddresses::from_native(&addresses_native)? };
     Ok(addresses_read)
+}
+
+#[napi(js_name = "rfqTwinGetVersion")]
+pub fn rfq_twin_get_version() -> Result<Option<String>> {
+    call_rfq_twin_get_version()
+}
+
+fn call_rfq_twin_get_version() -> Result<Option<String>> {
+    let mut version_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::rfq_twin_get_version(&mut version_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let version_read = unsafe { take_text(version_native) };
+    Ok(version_read)
 }
 
 #[napi(js_name = "rfqTwinStart")]

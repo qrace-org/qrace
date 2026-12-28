@@ -158,6 +158,14 @@ function getAddresses(twin) {
   }
 }
 
+function getVersion() {
+  try {
+    return addon.rfqTwinGetVersion();
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 async function start(chip, wiring, options) {
   try {
     return new RfqTwin(await addon.rfqTwinStart(unwrap(chip, RfqTwinChip, 'chip'), unwrap(wiring, RfqTwinWiring, 'wiring'), options));
@@ -213,6 +221,7 @@ module.exports = {
   chipRead,
   chipToJson,
   getAddresses,
+  getVersion,
   start,
   wiringGetValues,
   wiringNew,

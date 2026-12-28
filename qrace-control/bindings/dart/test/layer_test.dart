@@ -16,11 +16,17 @@ library;
 import 'dart:io';
 
 import 'package:rfqontrol/src/generated/rfqontrol/api.dart' as layer;
+import 'package:rfqontrol/src/generated/rfqontrol_twin/api.dart' as twin_layer;
 
 import 'utils/checks.dart';
 import 'utils/two_qubits.dart';
 
 Future<void> main() async {
+  await test('The library that is loaded says the version of its source', () async {
+    expect(layer.getVersion() == layer.version, layer.getVersion());
+    expect(twin_layer.getVersion() == twin_layer.version, twin_layer.getVersion());
+  });
+
   await test('A handle that is closed is refused, and may be closed again', () async {
     final options = layer.conversionOptionsNew();
     await options.close();

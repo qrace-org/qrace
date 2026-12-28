@@ -995,6 +995,12 @@ export declare function deviceConfigRead(text: string | null, format: RfqFormat)
 export declare function deviceConfigToJson(config: RfqDeviceConfig | null): string | null;
 
 /**
+ * Writes the version of the library that is loaded to `*version`, as `2026.12.0`. It may be
+ * another than the one a program was compiled with. Free it with `rfq_free_string`.
+ */
+export declare function getVersion(): string | null;
+
+/**
  * Reads a hardware configuration from JSON or YAML text.
  *
  * On success `*config` is a handle to free with `rfq_hardware_config_free`; on failure it is
