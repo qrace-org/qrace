@@ -29,5 +29,5 @@ mkdir -p "$swift_dir/packages" "$package_dir"
 cd "$swift_dir"
 cp -R Package.swift README.md Sources generated lib "$package_dir"
 cp "$repository_dir/LICENSE" "$package_dir"
-tar -czf "$archive" -C "$work_dir" rfqontrol-tuner
+"$swift_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"
 echo "$archive"

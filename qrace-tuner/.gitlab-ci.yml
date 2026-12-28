@@ -157,7 +157,7 @@ c-libraries:
     - cp target/release/librfqontrol_tuner_ffi.so target/release/librfqontrol_tuner_ffi.a "$folder/lib/"
     - cp crates/interface/c/include/rfqontrol_tuner.h "$folder/include/"
     - cp LICENSE README.md CHANGELOG.md "$folder/"
-    - tar -czf "dist/$folder.tar.gz" "$folder"
+    - bindings/scripts/pack-folder.sh "$folder" "dist/$folder.tar.gz"
   artifacts:
     paths: [dist/]
 

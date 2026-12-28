@@ -49,6 +49,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `rfq_tuner_run_get_fits` and `rfq_tuner_run_get_dataset` give handles that the caller frees and that may outlive the
   run; `RfqTunerOutcome` has no `fits`.
 
+### Fixed
+
+- `bindings/cpp`, `bindings/dart`, `bindings/swift`: the archive of the package names no user or group, and one packed on
+  macOS has the files of the package alone. It had the login name of whoever built it, and a file `._name` beside each.
+
 ## [2026.12.0] - 2026-12-22
 
 ### Added

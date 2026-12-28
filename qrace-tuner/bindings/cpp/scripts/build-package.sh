@@ -41,5 +41,5 @@ cp "$repository_dir/crates/interface/c/include/rfqontrol_tuner.h" "$package_dir/
 cp "$repository_dir/LICENSE" "$package_dir"
 "$cpp_dir/../scripts/build-library.sh" rfqontrol-tuner-ffi "$package_dir/lib/librfqontrol_tuner_ffi.$extension" >&2
 sed "s/@version@/$version/" "$cpp_dir/pkgconfig/rfqontrol-tuner.pc.in" > "$package_dir/lib/pkgconfig/rfqontrol-tuner.pc"
-tar -czf "$archive" -C "$work_dir" "$package_name"
+"$cpp_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"
 echo "$archive"
