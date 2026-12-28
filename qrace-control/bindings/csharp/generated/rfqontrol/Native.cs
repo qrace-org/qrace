@@ -166,7 +166,7 @@ internal static unsafe class Native
     internal static extern void rfq_operation_free(nint @operation);
 
     [DllImport(Library, ExactSpelling = true)]
-    internal static extern int rfq_operation_gate(uint @gate, byte** @qubits, nuint @qubit_count, RfqDeviceOverrideNative* @overrides, nuint @override_count, nint* @operation);
+    internal static extern int rfq_operation_gate(int @gate, byte** @qubits, nuint @qubit_count, RfqDeviceOverrideNative* @overrides, nuint @override_count, nint* @operation);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int rfq_operation_gauss_pulse(double @amplitude, double @duration, byte* @port, byte* @clock, double* @sigma, double @phase, nint* @operation);
@@ -325,7 +325,7 @@ internal static unsafe class Native
     internal static extern int rfq_qblox_get_module_count(nint @cluster, nuint* @count);
 
     [DllImport(Library, ExactSpelling = true)]
-    internal static extern int rfq_qblox_get_module_parameter(nint @cluster, uint @slot, uint @parameter, uint @index, double* @value);
+    internal static extern int rfq_qblox_get_module_parameter(nint @cluster, uint @slot, int @parameter, uint @index, double* @value);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int rfq_qblox_get_results(nint @cluster, nint @instructions, nint* @results);
@@ -352,7 +352,7 @@ internal static unsafe class Native
     internal static extern int rfq_qblox_set_channel_map(nint @cluster, uint @slot, uint @sequencer, RfqChannelMapNative* @map);
 
     [DllImport(Library, ExactSpelling = true)]
-    internal static extern int rfq_qblox_set_module_parameter(nint @cluster, uint @slot, uint @parameter, uint @index, double @value);
+    internal static extern int rfq_qblox_set_module_parameter(nint @cluster, uint @slot, int @parameter, uint @index, double @value);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int rfq_qblox_set_reference_source(nint @cluster, byte @is_internal);

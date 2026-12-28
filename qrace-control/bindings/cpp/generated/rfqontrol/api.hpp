@@ -489,7 +489,7 @@ inline Operation operation_drag_pulse(
     return Operation(operation_native);
 }
 
-/// Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+/// Makes a gate that is no more than its qubits: `qubits` are one for
 /// a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
 /// one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
 /// configuration for this gate.
@@ -498,7 +498,7 @@ inline Operation operation_drag_pulse(
 /// Each function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value
 /// the operation cannot have.
 inline Operation operation_gate(
-    std::uint32_t gate,
+    Gate gate,
     const std::vector<std::optional<std::string>>& qubits,
     const std::vector<DeviceOverride>& overrides
 ) {
@@ -1302,7 +1302,7 @@ inline std::size_t qblox_get_module_count(const QbloxCluster& cluster) {
 inline double qblox_get_module_parameter(
     const QbloxCluster& cluster,
     std::uint32_t slot,
-    std::uint32_t parameter,
+    ModuleParameter parameter,
     std::uint32_t index
 ) {
     Arena arena;
@@ -1431,12 +1431,12 @@ inline void qblox_set_channel_map(
     check(::rfq_qblox_set_channel_map(cluster_native, slot_native, sequencer_native, map_native));
 }
 
-/// Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
-/// `index` says which output, input or oscillator of the module.
+/// Sets a setting of a module that is one number. `index` says which output, input or oscillator
+/// of the module.
 inline void qblox_set_module_parameter(
     const QbloxCluster& cluster,
     std::uint32_t slot,
-    std::uint32_t parameter,
+    ModuleParameter parameter,
     std::uint32_t index,
     double value
 ) {

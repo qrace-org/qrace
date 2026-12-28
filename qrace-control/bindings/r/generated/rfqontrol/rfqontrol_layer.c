@@ -1899,7 +1899,7 @@ static SEXP C_rfq_operation_drag_pulse(SEXP amplitude_value, SEXP beta_value, SE
 }
 
 static SEXP C_rfq_operation_gate(SEXP gate_value, SEXP qubits_value, SEXP overrides_value) {
-    uint32_t gate_native = (uint32_t)read_whole(get_only(gate_value, "gate"), 0, "gate", 0, UINT32_MAX);
+    RfqGate gate_native = read_RfqGate(get_only(gate_value, "gate"), 0, "gate");
     const char *const *qubits_native = read_text_array(qubits_value, "qubits");
     size_t qubit_count_native = 0;
     qubit_count_native = (size_t)Rf_xlength(qubits_value);
@@ -2788,7 +2788,7 @@ static SEXP C_rfq_qblox_get_module_count(SEXP cluster_value) {
 static SEXP C_rfq_qblox_get_module_parameter(SEXP cluster_value, SEXP slot_value, SEXP parameter_value, SEXP index_value) {
     RfqQbloxCluster *cluster_native = read_handle(cluster_value, "cluster", "RfqQbloxCluster");
     uint32_t slot_native = (uint32_t)read_whole(get_only(slot_value, "slot"), 0, "slot", 0, UINT32_MAX);
-    uint32_t parameter_native = (uint32_t)read_whole(get_only(parameter_value, "parameter"), 0, "parameter", 0, UINT32_MAX);
+    RfqModuleParameter parameter_native = read_RfqModuleParameter(get_only(parameter_value, "parameter"), 0, "parameter");
     uint32_t index_native = (uint32_t)read_whole(get_only(index_value, "index"), 0, "index", 0, UINT32_MAX);
     double value_native = 0;
     RfqStatus status = rfq_qblox_get_module_parameter(cluster_native, slot_native, parameter_native, index_native, &value_native);
@@ -2923,7 +2923,7 @@ static SEXP C_rfq_qblox_set_channel_map(SEXP cluster_value, SEXP slot_value, SEX
 static SEXP C_rfq_qblox_set_module_parameter(SEXP cluster_value, SEXP slot_value, SEXP parameter_value, SEXP index_value, SEXP value_value) {
     RfqQbloxCluster *cluster_native = read_handle(cluster_value, "cluster", "RfqQbloxCluster");
     uint32_t slot_native = (uint32_t)read_whole(get_only(slot_value, "slot"), 0, "slot", 0, UINT32_MAX);
-    uint32_t parameter_native = (uint32_t)read_whole(get_only(parameter_value, "parameter"), 0, "parameter", 0, UINT32_MAX);
+    RfqModuleParameter parameter_native = read_RfqModuleParameter(get_only(parameter_value, "parameter"), 0, "parameter");
     uint32_t index_native = (uint32_t)read_whole(get_only(index_value, "index"), 0, "index", 0, UINT32_MAX);
     double value_native = read_number(get_only(value_value, "value"), 0, "value");
     RfqStatus status = rfq_qblox_set_module_parameter(cluster_native, slot_native, parameter_native, index_native, value_native);

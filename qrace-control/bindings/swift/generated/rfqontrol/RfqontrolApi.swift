@@ -493,7 +493,7 @@ extension RfqontrolLayer {
         return Operation(operationNative)
     }
 
-    /// Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+    /// Makes a gate that is no more than its qubits: `qubits` are one for
     /// a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
     /// one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
     /// configuration for this gate.
@@ -501,10 +501,10 @@ extension RfqontrolLayer {
     /// On success `*operation` is a handle to free with `rfq_operation_free`; on failure it is null.
     /// Each function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value
     /// the operation cannot have.
-    static func operationGate(gate: UInt32, qubits: [String?], overrides: [DeviceOverride]) throws -> Operation {
+    static func operationGate(gate: Gate, qubits: [String?], overrides: [DeviceOverride]) throws -> Operation {
         let arena = Arena()
         defer { arena.free() }
-        let gateNative = gate
+        let gateNative = gate.native
         let qubitsNative = arena.copyArray(try qubits.map { try arena.copyText($0) })
         let qubitCountNative = try getLength("qubit_count", [qubits.count])
         let overridesNative = arena.copyArray(try overrides.map { try $0.makeNative(arena) })
@@ -1312,13 +1312,13 @@ extension RfqontrolLayer {
     static func qbloxGetModuleParameter(
         cluster: QbloxCluster?,
         slot: UInt32,
-        parameter: UInt32,
+        parameter: ModuleParameter,
         index: UInt32
     ) throws -> Double {
         defer { withExtendedLifetime(cluster) {} }
         let clusterNative = cluster?.pointer
         let slotNative = slot
-        let parameterNative = parameter
+        let parameterNative = parameter.native
         let indexNative = index
         var valueNative = Double()
         try check(rfq_qblox_get_module_parameter(clusterNative, slotNative, parameterNative, indexNative, &valueNative))
@@ -1438,19 +1438,19 @@ extension RfqontrolLayer {
         try check(rfq_qblox_set_channel_map(clusterNative, slotNative, sequencerNative, mapNative))
     }
 
-    /// Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
-    /// `index` says which output, input or oscillator of the module.
+    /// Sets a setting of a module that is one number. `index` says which output, input or oscillator
+    /// of the module.
     static func qbloxSetModuleParameter(
         cluster: QbloxCluster?,
         slot: UInt32,
-        parameter: UInt32,
+        parameter: ModuleParameter,
         index: UInt32,
         value: Double
     ) throws {
         defer { withExtendedLifetime(cluster) {} }
         let clusterNative = cluster?.pointer
         let slotNative = slot
-        let parameterNative = parameter
+        let parameterNative = parameter.native
         let indexNative = index
         let valueNative = value
         try check(rfq_qblox_set_module_parameter(clusterNative, slotNative, parameterNative, indexNative, valueNative))

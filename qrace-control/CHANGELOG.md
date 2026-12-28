@@ -200,6 +200,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `rfqontrol-ffi`: `rfq_operation_gate` takes its gate as an `RfqGate`, and `rfq_qblox_set_module_parameter` and
+  `rfq_qblox_get_module_parameter` their parameter as an `RfqModuleParameter`, so that the layers take the enum. They
+  were `uint32_t`: C++, cgo and Rust callers that pass a plain number now need a cast, and C compiles as before.
 - C#: the generated layers, `Rfqontrol.Generated` and `RfqontrolTwin.Generated`, are internal. A program could build on
   them, and break when they changed.
 - Java: the generated layers are internal, as `rfqontrol.RfqontrolLayer` and `rfqontrol.RfqontrolTwinLayer`. The packages

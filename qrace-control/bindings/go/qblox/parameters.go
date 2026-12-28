@@ -53,9 +53,20 @@ func (c *Cluster) SetReferenceSource(isInternal bool) error {
 	return c.run(func(handle *ffi.QbloxCluster) error { return handle.SetReferenceSource(isInternal) })
 }
 
+// check refuses a parameter that is none of the library's, which the library must not be given.
+func (p ModuleParameter) check() error {
+	if p < OutputAttenuation || p > LoEnabled {
+		return input.Invalid("a module has no parameter %d", uint32(p))
+	}
+	return nil
+}
+
 // SetModuleParameter sets a setting of a module. The index says which output, input or
 // oscillator of the module.
 func (c *Cluster) SetModuleParameter(slot uint32, parameter ModuleParameter, index uint32, value float64) error {
+	if err := parameter.check(); err != nil {
+		return err
+	}
 	return c.run(func(handle *ffi.QbloxCluster) error {
 		return handle.SetModuleParameter(slot, uint32(parameter), index, value)
 	})
@@ -63,6 +74,9 @@ func (c *Cluster) SetModuleParameter(slot uint32, parameter ModuleParameter, ind
 
 // GetModuleParameter reads a setting of a module.
 func (c *Cluster) GetModuleParameter(slot uint32, parameter ModuleParameter, index uint32) (float64, error) {
+	if err := parameter.check(); err != nil {
+		return 0, err
+	}
 	var value float64
 	err := c.run(func(handle *ffi.QbloxCluster) error {
 		var err error

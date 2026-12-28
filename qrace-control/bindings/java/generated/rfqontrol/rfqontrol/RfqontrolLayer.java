@@ -2771,7 +2771,7 @@ final class RfqontrolLayer {
         }
 
         /**
-         * Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+         * Makes a gate that is no more than its qubits: `qubits` are one for
          * a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
          * one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
          * configuration for this gate.
@@ -2780,7 +2780,7 @@ final class RfqontrolLayer {
          * Each function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value
          * the operation cannot have.
          */
-        public static RfqOperation operationGate(long gate, String[] qubits, RfqDeviceOverride[] overrides) {
+        public static RfqOperation operationGate(RfqGate gate, String[] qubits, RfqDeviceOverride[] overrides) {
             try (Arena arena = Arena.ofConfined()) {
                 MemorySegment qubitsNative = Memory.allocate(arena, 8L, 8L, qubits.length);
                 for (int i = 0; i < qubits.length; i++) {
@@ -2793,7 +2793,7 @@ final class RfqontrolLayer {
                 }
                 long overrideCountNative = Memory.length("override_count", overrides.length);
                 MemorySegment operationNative = arena.allocate(8L, 8L);
-                check(Native.rfq_operation_gate(Memory.toU32(gate), qubitsNative, qubitCountNative, overridesNative, overrideCountNative, operationNative));
+                check(Native.rfq_operation_gate(gate.value, qubitsNative, qubitCountNative, overridesNative, overrideCountNative, operationNative));
                 return new RfqOperation(operationNative.get(ADDRESS, 0));
             }
         }
@@ -3537,11 +3537,11 @@ final class RfqontrolLayer {
          * Writes a setting of a module to `*value`. The parameters are those of
          * `rfq_qblox_set_module_parameter`.
          */
-        public static double qbloxGetModuleParameter(RfqQbloxCluster cluster, long slot, long parameter, long index) {
+        public static double qbloxGetModuleParameter(RfqQbloxCluster cluster, long slot, RfqModuleParameter parameter, long index) {
             try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
                 MemorySegment clusterNative = uses.getPointer(cluster);
                 MemorySegment valueNative = arena.allocate(8L, 8L);
-                check(Native.rfq_qblox_get_module_parameter(clusterNative, Memory.toU32(slot), Memory.toU32(parameter), Memory.toU32(index), valueNative));
+                check(Native.rfq_qblox_get_module_parameter(clusterNative, Memory.toU32(slot), parameter.value, Memory.toU32(index), valueNative));
                 return valueNative.get(JAVA_DOUBLE, 0);
             }
         }
@@ -3663,13 +3663,13 @@ final class RfqontrolLayer {
         }
 
         /**
-         * Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
-         * `index` says which output, input or oscillator of the module.
+         * Sets a setting of a module that is one number. `index` says which output, input or oscillator
+         * of the module.
          */
-        public static void qbloxSetModuleParameter(RfqQbloxCluster cluster, long slot, long parameter, long index, double value) {
+        public static void qbloxSetModuleParameter(RfqQbloxCluster cluster, long slot, RfqModuleParameter parameter, long index, double value) {
             try (Memory.Uses uses = new Memory.Uses(cluster)) {
                 MemorySegment clusterNative = uses.getPointer(cluster);
-                check(Native.rfq_qblox_set_module_parameter(clusterNative, Memory.toU32(slot), Memory.toU32(parameter), Memory.toU32(index), value));
+                check(Native.rfq_qblox_set_module_parameter(clusterNative, Memory.toU32(slot), parameter.value, Memory.toU32(index), value));
             }
         }
 

@@ -36,6 +36,7 @@ const TIMEOUT_MS: u32 = 5000;
 const QCM_SLOT: u32 = 2;
 const QRM_SLOT: u32 = 4;
 const QTM_SLOT: u32 = 5;
+const EMPTY_SLOT: u32 = 9;
 const CHANNEL: u32 = 3;
 const SEQUENCER: u32 = 0;
 
@@ -159,7 +160,7 @@ fn set_map(
 fn set_parameter(
     connection: &Connection,
     slot: u32,
-    parameter: u32,
+    parameter: RfqModuleParameter,
     index: u32,
     value: f64,
 ) -> RfqStatus {
@@ -170,7 +171,7 @@ fn set_parameter(
 fn get_parameter(
     connection: &Connection,
     slot: u32,
-    parameter: u32,
+    parameter: RfqModuleParameter,
     index: u32,
 ) -> (RfqStatus, f64) {
     let mut value = f64::NAN;
@@ -294,8 +295,8 @@ fn a_channel_map_that_cannot_be_set_is_invalid_input() {
 #[test]
 fn a_module_parameter_is_set_and_read_back() {
     let connection = connect();
-    let offset = RfqModuleParameter::RFQ_DAC_OFFSET as u32;
-    let gain = RfqModuleParameter::RFQ_INPUT_GAIN as u32;
+    let offset = RfqModuleParameter::RFQ_DAC_OFFSET;
+    let gain = RfqModuleParameter::RFQ_INPUT_GAIN;
 
     let status = set_parameter(&connection, QCM_SLOT, offset, 1, 0.25);
     assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
@@ -314,21 +315,12 @@ fn a_module_parameter_is_set_and_read_back() {
 #[test]
 fn a_module_parameter_that_cannot_be_set_is_invalid_input() {
     let connection = connect();
-    let offset = RfqModuleParameter::RFQ_DAC_OFFSET as u32;
-    let gain = RfqModuleParameter::RFQ_INPUT_GAIN as u32;
+    let offset = RfqModuleParameter::RFQ_DAC_OFFSET;
+    let gain = RfqModuleParameter::RFQ_INPUT_GAIN;
 
     let status = set_parameter(&connection, QRM_SLOT, gain, 0, 6.5);
     assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
-    for parameter in [0, 9, u32::MAX] {
-        let status = set_parameter(&connection, QCM_SLOT, parameter, 0, 1.0);
-        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
-        assert!(
-            get_last_error().contains(&format!("a module has no parameter {parameter}")),
-            "{}",
-            get_last_error()
-        );
-    }
-    let (status, value) = get_parameter(&connection, QCM_SLOT, 0, 0);
+    let (status, value) = get_parameter(&connection, EMPTY_SLOT, offset, 0);
     assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
     assert!(value.is_nan());
     // SAFETY: the handle is open; a null pointer is refused.

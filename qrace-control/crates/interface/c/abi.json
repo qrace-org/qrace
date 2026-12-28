@@ -2680,13 +2680,15 @@
     },
     {
       "name": "rfq_operation_gate",
-      "docs": "Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for\na gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and\none or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device\nconfiguration for this gate.\n\nOn success `*operation` is a handle to free with `rfq_operation_free`; on failure it is null.\nEach function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value\nthe operation cannot have.",
+      "docs": "Makes a gate that is no more than its qubits: `qubits` are one for\na gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and\none or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device\nconfiguration for this gate.\n\nOn success `*operation` is a handle to free with `rfq_operation_free`; on failure it is null.\nEach function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value\nthe operation cannot have.",
       "is_long": false,
       "returns": "status",
       "parameters": [
         {
           "name": "gate",
-          "type": "u32",
+          "type": {
+            "enum": "RfqGate"
+          },
           "pass": "value"
         },
         {
@@ -4518,7 +4520,9 @@
         },
         {
           "name": "parameter",
-          "type": "u32",
+          "type": {
+            "enum": "RfqModuleParameter"
+          },
           "pass": "value"
         },
         {
@@ -4773,7 +4777,7 @@
     },
     {
       "name": "rfq_qblox_set_module_parameter",
-      "docs": "Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and\n`index` says which output, input or oscillator of the module.",
+      "docs": "Sets a setting of a module that is one number. `index` says which output, input or oscillator\nof the module.",
       "is_long": true,
       "returns": "status",
       "parameters": [
@@ -4791,7 +4795,9 @@
         },
         {
           "name": "parameter",
-          "type": "u32",
+          "type": {
+            "enum": "RfqModuleParameter"
+          },
           "pass": "value"
         },
         {

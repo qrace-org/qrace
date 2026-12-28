@@ -539,22 +539,22 @@ pub unsafe extern "C" fn rfq_qblox_set_reference_source(
     }))
 }
 
-/// Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
-/// `index` says which output, input or oscillator of the module.
+/// Sets a setting of a module that is one number. `index` says which output, input or oscillator
+/// of the module.
 ///
 /// # Safety
 ///
-/// `cluster` must be an open handle.
+/// `cluster` must be an open handle. `parameter` must be one of `RfqModuleParameter`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_qblox_set_module_parameter(
     cluster: *mut RfqQbloxCluster,
     slot: u32,
-    parameter: u32,
+    parameter: RfqModuleParameter,
     index: u32,
     value: f64,
 ) -> RfqStatus {
     run(AssertUnwindSafe(|| {
-        let parameter = get_parameter(parameter, index)?;
+        let parameter = get_parameter(parameter, index);
         // SAFETY: the caller guarantees `cluster` is an open handle.
         unsafe { get_cluster_mut(cluster) }?.set_module_parameter(slot, parameter, value)
     }))
@@ -565,12 +565,13 @@ pub unsafe extern "C" fn rfq_qblox_set_module_parameter(
 ///
 /// # Safety
 ///
-/// `cluster` must be an open handle. `value` must point to memory a double can be written to.
+/// `cluster` must be an open handle. `parameter` must be one of `RfqModuleParameter`. `value`
+/// must point to memory a double can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_qblox_get_module_parameter(
     cluster: *mut RfqQbloxCluster,
     slot: u32,
-    parameter: u32,
+    parameter: RfqModuleParameter,
     index: u32,
     value: *mut f64,
 ) -> RfqStatus {
@@ -578,7 +579,7 @@ pub unsafe extern "C" fn rfq_qblox_get_module_parameter(
         if value.is_null() {
             return Err(get_null_error("value"));
         }
-        let parameter = get_parameter(parameter, index)?;
+        let parameter = get_parameter(parameter, index);
         // SAFETY: the caller guarantees `cluster` is an open handle.
         let read = unsafe { get_cluster_mut(cluster) }?.get_module_parameter(slot, parameter)?;
         // SAFETY: `value` is not null, and the caller guarantees it can be written to.
@@ -587,31 +588,19 @@ pub unsafe extern "C" fn rfq_qblox_get_module_parameter(
     }))
 }
 
-/// The parameter an `RfqModuleParameter` names. It is taken as a number, so that one that names
-/// none is refused.
-fn get_parameter(parameter: u32, index: u32) -> Result<ModuleParameter> {
-    use ModuleParameter as Parameter;
-    // Each makes a parameter from an index. In the order of the values of the enum, which
-    // start at 1.
-    let parameters = [
-        Parameter::OutputAttenuation,
-        Parameter::InputAttenuation,
-        Parameter::InputGain,
-        Parameter::DacOffset,
-        Parameter::OutputAmplifierOffset,
-        Parameter::InputOffset,
-        Parameter::LoFrequency,
-        Parameter::LoEnabled,
-    ];
-    let found = match parameter.checked_sub(1) {
-        Some(position) => parameters.get(position as usize),
-        None => None,
-    };
-    let Some(make) = found else {
-        let message = format!("a module has no parameter {parameter}");
-        return Err(Error::new(ErrorKind::InvalidInput, message));
-    };
-    Ok(make(index))
+/// The parameter an `RfqModuleParameter` names, of the output, input or oscillator at `index`.
+fn get_parameter(parameter: RfqModuleParameter, index: u32) -> ModuleParameter {
+    use RfqModuleParameter::*;
+    match parameter {
+        RFQ_OUTPUT_ATTENUATION => ModuleParameter::OutputAttenuation(index),
+        RFQ_INPUT_ATTENUATION => ModuleParameter::InputAttenuation(index),
+        RFQ_INPUT_GAIN => ModuleParameter::InputGain(index),
+        RFQ_DAC_OFFSET => ModuleParameter::DacOffset(index),
+        RFQ_OUTPUT_AMPLIFIER_OFFSET => ModuleParameter::OutputAmplifierOffset(index),
+        RFQ_INPUT_OFFSET => ModuleParameter::InputOffset(index),
+        RFQ_LO_FREQUENCY => ModuleParameter::LoFrequency(index),
+        RFQ_LO_ENABLED => ModuleParameter::LoEnabled(index),
+    }
 }
 
 /// Writes the whole configuration of a sequencer to `*json`, as the cluster keeps it. Free it

@@ -575,7 +575,7 @@ mod library {
         pub fn rfq_operation_conditional_reset(qubit: *const c_char, acq_label: *const c_char, average_segment_repetitions: *const bool, operation: *mut *mut c_void) -> i32;
         pub fn rfq_operation_drag_pulse(amplitude: f64, beta: f64, duration: f64, port: *const c_char, clock: *const c_char, sigma: *const f64, phase: f64, operation: *mut *mut c_void) -> i32;
         pub fn rfq_operation_free(operation: *mut c_void);
-        pub fn rfq_operation_gate(gate: u32, qubits: *const *const c_char, qubit_count: usize, overrides: *const RfqDeviceOverrideNative, override_count: usize, operation: *mut *mut c_void) -> i32;
+        pub fn rfq_operation_gate(gate: i32, qubits: *const *const c_char, qubit_count: usize, overrides: *const RfqDeviceOverrideNative, override_count: usize, operation: *mut *mut c_void) -> i32;
         pub fn rfq_operation_gauss_pulse(amplitude: f64, duration: f64, port: *const c_char, clock: *const c_char, sigma: *const f64, phase: f64, operation: *mut *mut c_void) -> i32;
         pub fn rfq_operation_idle_pulse(duration: f64, operation: *mut *mut c_void) -> i32;
         pub fn rfq_operation_iq_integration(port: *const c_char, clock: *const c_char, duration: *const f64, acq_label: *const c_char, weights_a: *const f64, weights_b: *const f64, weights_count: usize, average_segment_repetitions: *const bool, operation: *mut *mut c_void) -> i32;
@@ -628,7 +628,7 @@ mod library {
         pub fn rfq_qblox_get_io_channel_scope_data(cluster: *mut c_void, slot: u32, channel: u32, json: *mut *mut c_char) -> i32;
         pub fn rfq_qblox_get_module(cluster: *mut c_void, index: usize, module: *mut RfqModuleNative) -> i32;
         pub fn rfq_qblox_get_module_count(cluster: *mut c_void, count: *mut usize) -> i32;
-        pub fn rfq_qblox_get_module_parameter(cluster: *mut c_void, slot: u32, parameter: u32, index: u32, value: *mut f64) -> i32;
+        pub fn rfq_qblox_get_module_parameter(cluster: *mut c_void, slot: u32, parameter: i32, index: u32, value: *mut f64) -> i32;
         pub fn rfq_qblox_get_results(cluster: *mut c_void, instructions: *mut c_void, results: *mut *mut c_void) -> i32;
         pub fn rfq_qblox_get_scope_config(cluster: *mut c_void, slot: u32, json: *mut *mut c_char) -> i32;
         pub fn rfq_qblox_get_sequencer_config(cluster: *mut c_void, slot: u32, sequencer: u32, json: *mut *mut c_char) -> i32;
@@ -637,7 +637,7 @@ mod library {
         pub fn rfq_qblox_prepare(cluster: *mut c_void, instructions: *mut c_void) -> i32;
         pub fn rfq_qblox_set_acquisition_channel_map(cluster: *mut c_void, slot: u32, sequencer: u32, map: *const RfqChannelMapNative) -> i32;
         pub fn rfq_qblox_set_channel_map(cluster: *mut c_void, slot: u32, sequencer: u32, map: *const RfqChannelMapNative) -> i32;
-        pub fn rfq_qblox_set_module_parameter(cluster: *mut c_void, slot: u32, parameter: u32, index: u32, value: f64) -> i32;
+        pub fn rfq_qblox_set_module_parameter(cluster: *mut c_void, slot: u32, parameter: i32, index: u32, value: f64) -> i32;
         pub fn rfq_qblox_set_reference_source(cluster: *mut c_void, is_internal: bool) -> i32;
         pub fn rfq_qblox_start(cluster: *mut c_void, instructions: *mut c_void) -> i32;
         pub fn rfq_qblox_start_all_sequencers(cluster: *mut c_void) -> i32;
@@ -2463,7 +2463,7 @@ pub fn rfq_operation_gate(gate: f64, qubits: Vec<Option<String>>, overrides: Vec
 
 fn call_rfq_operation_gate(gate: f64, qubits: Vec<Option<String>>, overrides: Vec<RfqDeviceOverride>) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let gate_native = to_u32("gate", gate)?;
+    let gate_native = check_enum("RfqGate", &RFQ_GATE_VALUES, gate)?;
     let mut qubits_native = Vec::new();
     for item in &qubits {
         qubits_native.push(arena.text(item)?);
@@ -3563,7 +3563,7 @@ fn call_rfq_qblox_get_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, 
     let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
     let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
-    let parameter_native = to_u32("parameter", parameter)?;
+    let parameter_native = check_enum("RfqModuleParameter", &RFQ_MODULE_PARAMETER_VALUES, parameter)?;
     let index_native = to_u32("index", index)?;
     let mut value_native: f64 = 0.0;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
@@ -3739,7 +3739,7 @@ fn call_rfq_qblox_set_module_parameter(cluster: Option<Arc<Handle>>, slot: f64, 
     let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
     let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
-    let parameter_native = to_u32("parameter", parameter)?;
+    let parameter_native = check_enum("RfqModuleParameter", &RFQ_MODULE_PARAMETER_VALUES, parameter)?;
     let index_native = to_u32("index", index)?;
     let value_native = value;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.

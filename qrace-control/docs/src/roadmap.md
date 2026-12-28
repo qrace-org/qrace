@@ -56,8 +56,9 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 - Find the C++ package with CMake, as with pkg-config: the image has no CMake to test it with.
 - Run the tests of the wrappers on macOS and on Linux on arm64 in CI too: its jobs are for Linux on x86_64.
 - Run the JavaScript layer on Bun and on Deno, which load Node-API addons. Neither is in the image.
-- Declare a parameter that takes an enum's value as that enum in the C ABI, where it is a `uint32_t` today,
-  as the gate of `rfq_operation_gate` is: the layers then take the enum and not a number.
+- Declare a parameter that takes an enum's value or 0 for a default as that enum in the C ABI, where it is a
+  `uint32_t` today, as the strategy of `rfq_operation_loop` is: the layers then take the enum and not a number.
+  The enum needs a value for 0, or the parameter a pointer that may be null, which is another header for C.
 - In JavaScript, queue the calls on a handle and free it off the event loop. A long call that waits for a
   handle holds one of the few threads of Node's pool while it waits, and a handle that is closed or
   collected is freed on the event loop, however long the library takes to free it.

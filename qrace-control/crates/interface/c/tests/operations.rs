@@ -36,7 +36,7 @@ fn gate(gate: RfqGate, qubits: &[&str]) -> Outcome<RfqOperation> {
     // SAFETY: the strings are zero-terminated, and `operation` can be written to.
     let status = unsafe {
         rfq_operation_gate(
-            gate as u32,
+            gate,
             pointers.as_ptr(),
             pointers.len(),
             ptr::null(),

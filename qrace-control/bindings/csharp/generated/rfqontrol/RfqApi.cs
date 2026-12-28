@@ -485,7 +485,7 @@ internal static unsafe class RfqApi
     }
 
     /// <summary>
-    /// Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+    /// Makes a gate that is no more than its qubits: `qubits` are one for
     /// a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
     /// one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
     /// configuration for this gate.
@@ -494,7 +494,7 @@ internal static unsafe class RfqApi
     /// Each function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value
     /// the operation cannot have.
     /// </summary>
-    public static RfqOperation OperationGate(uint gate, string?[] qubits, RfqDeviceOverride[] overrides)
+    public static RfqOperation OperationGate(RfqGate gate, string?[] qubits, RfqDeviceOverride[] overrides)
     {
         using var arena = new Arena();
         var qubitsNative = arena.Texts(qubits);
@@ -506,7 +506,7 @@ internal static unsafe class RfqApi
         }
         var overrideCountNative = Arena.Length("override_count", overrides.Length);
         nint operationNative = default;
-        Check(Native.rfq_operation_gate(gate, qubitsNative, qubitCountNative, overridesNative, overrideCountNative, &operationNative));
+        Check(Native.rfq_operation_gate((int)Arena.Checked(gate), qubitsNative, qubitCountNative, overridesNative, overrideCountNative, &operationNative));
         return new RfqOperation(operationNative);
     }
 
@@ -1179,12 +1179,12 @@ internal static unsafe class RfqApi
     /// Writes a setting of a module to `*value`. The parameters are those of
     /// `rfq_qblox_set_module_parameter`.
     /// </summary>
-    public static double QbloxGetModuleParameter(RfqQbloxCluster? cluster, uint slot, uint parameter, uint index)
+    public static double QbloxGetModuleParameter(RfqQbloxCluster? cluster, uint slot, RfqModuleParameter parameter, uint index)
     {
         using var arena = new Arena();
         using var uses = new HandleUses(cluster);
         double valueNative = default;
-        Check(Native.rfq_qblox_get_module_parameter(uses.GetPointer(cluster), slot, parameter, index, &valueNative));
+        Check(Native.rfq_qblox_get_module_parameter(uses.GetPointer(cluster), slot, (int)Arena.Checked(parameter), index, &valueNative));
         return valueNative;
     }
 
@@ -1304,14 +1304,14 @@ internal static unsafe class RfqApi
     }
 
     /// <summary>
-    /// Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
-    /// `index` says which output, input or oscillator of the module.
+    /// Sets a setting of a module that is one number. `index` says which output, input or oscillator
+    /// of the module.
     /// </summary>
-    public static void QbloxSetModuleParameter(RfqQbloxCluster? cluster, uint slot, uint parameter, uint index, double value)
+    public static void QbloxSetModuleParameter(RfqQbloxCluster? cluster, uint slot, RfqModuleParameter parameter, uint index, double value)
     {
         using var arena = new Arena();
         using var uses = new HandleUses(cluster);
-        Check(Native.rfq_qblox_set_module_parameter(uses.GetPointer(cluster), slot, parameter, index, value));
+        Check(Native.rfq_qblox_set_module_parameter(uses.GetPointer(cluster), slot, (int)Arena.Checked(parameter), index, value));
     }
 
     /// <summary>

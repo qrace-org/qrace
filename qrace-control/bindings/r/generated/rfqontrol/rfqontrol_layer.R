@@ -428,7 +428,7 @@ rfq_operation_drag_pulse <- function(amplitude, beta, duration, port, clock, sig
   rfq_check(.Call(C_rfq_operation_drag_pulse, amplitude, beta, duration, port, clock, sigma, phase))
 }
 
-# Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+# Makes a gate that is no more than its qubits: `qubits` are one for
 # a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
 # one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
 # configuration for this gate.
@@ -960,8 +960,8 @@ rfq_qblox_set_channel_map <- function(cluster, slot, sequencer, map) {
   rfq_check(.Call(C_rfq_qblox_set_channel_map, cluster, slot, sequencer, map))
 }
 
-# Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
-# `index` says which output, input or oscillator of the module.
+# Sets a setting of a module that is one number. `index` says which output, input or oscillator
+# of the module.
 rfq_qblox_set_module_parameter <- function(cluster, slot, parameter, index, value) {
   rfq_check(.Call(C_rfq_qblox_set_module_parameter, cluster, slot, parameter, index, value))
 }

@@ -474,7 +474,7 @@ module RfqontrolLayer
     end
   end
 
-  # Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+  # Makes a gate that is no more than its qubits: `qubits` are one for
   # a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
   # one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
   # configuration for this gate.
@@ -484,7 +484,7 @@ module RfqontrolLayer
   # the operation cannot have.
   def self.operation_gate(gate, qubits, overrides)
     call([]) do |arena|
-      gate_native = check_range(gate, 0, 0xFFFF_FFFF, 'gate')
+      gate_native = get_number(GATE, gate, 'gate')
       qubits_native = arena.copy_numbers(qubits, 'J') { |value| arena.copy_text(value) }
       qubit_count_native = get_length('qubit_count', qubits)
       overrides_native = arena.copy_structs(overrides) { |value| pack_device_override(value, arena) }
@@ -1185,7 +1185,7 @@ module RfqontrolLayer
     call([check_handle(cluster, QbloxCluster)]) do |arena|
       cluster_native = (cluster&.address || 0)
       slot_native = check_range(slot, 0, 0xFFFF_FFFF, 'slot')
-      parameter_native = check_range(parameter, 0, 0xFFFF_FFFF, 'parameter')
+      parameter_native = get_number(MODULE_PARAMETER, parameter, 'parameter')
       index_native = check_range(index, 0, 0xFFFF_FFFF, 'index')
       value_native = arena.allocate(8)
       check(Native::QBLOX_GET_MODULE_PARAMETER.call(cluster_native, slot_native, parameter_native, index_native, value_native))
@@ -1301,13 +1301,13 @@ module RfqontrolLayer
     end
   end
 
-  # Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
-  # `index` says which output, input or oscillator of the module.
+  # Sets a setting of a module that is one number. `index` says which output, input or oscillator
+  # of the module.
   def self.qblox_set_module_parameter(cluster, slot, parameter, index, value_)
     call([check_handle(cluster, QbloxCluster)]) do
       cluster_native = (cluster&.address || 0)
       slot_native = check_range(slot, 0, 0xFFFF_FFFF, 'slot')
-      parameter_native = check_range(parameter, 0, 0xFFFF_FFFF, 'parameter')
+      parameter_native = get_number(MODULE_PARAMETER, parameter, 'parameter')
       index_native = check_range(index, 0, 0xFFFF_FFFF, 'index')
       value_native = check_number(value_, 'value')
       check(Native::QBLOX_SET_MODULE_PARAMETER.call(cluster_native, slot_native, parameter_native, index_native, value_native))

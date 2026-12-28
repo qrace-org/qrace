@@ -123,6 +123,10 @@ func TestAModuleParameterIsSetAndReadBack(t *testing.T) {
 	if !isInvalidInput(err) || !strings.Contains(err.Error(), "a module has no parameter 0") {
 		t.Errorf("a parameter that is not one gave %v", err)
 	}
+	err = cluster.SetModuleParameter(qcmSlot, qblox.LoEnabled+1, 0, 1)
+	if !isInvalidInput(err) || !strings.Contains(err.Error(), "a module has no parameter 9") {
+		t.Errorf("a parameter past the last gave %v", err)
+	}
 	if err := cluster.SetModuleParameter(emptySlot, qblox.DacOffset, 0, 0); !isInvalidInput(err) {
 		t.Errorf("an empty slot gave %v", err)
 	}

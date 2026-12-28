@@ -1040,7 +1040,7 @@ export declare function operationConditionalReset(qubit: string | null, acqLabel
 export declare function operationDragPulse(amplitude: number, beta: number, duration: number, port: string | null, clock: string | null, sigma: number | null, phase: number): RfqOperation;
 
 /**
- * Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+ * Makes a gate that is no more than its qubits: `qubits` are one for
  * a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
  * one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
  * configuration for this gate.
@@ -1049,7 +1049,7 @@ export declare function operationDragPulse(amplitude: number, beta: number, dura
  * Each function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value
  * the operation cannot have.
  */
-export declare function operationGate(gate: number, qubits: (string | null)[], overrides: RfqDeviceOverride[]): RfqOperation;
+export declare function operationGate(gate: RfqGate, qubits: (string | null)[], overrides: RfqDeviceOverride[]): RfqOperation;
 
 /**
  * Makes a Gaussian. `sigma` is an eighth of the duration if it is null.
@@ -1360,7 +1360,7 @@ export declare function qbloxGetModuleCount(cluster: RfqQbloxCluster | null): Pr
  * Writes a setting of a module to `*value`. The parameters are those of
  * `rfq_qblox_set_module_parameter`.
  */
-export declare function qbloxGetModuleParameter(cluster: RfqQbloxCluster | null, slot: number, parameter: number, index: number): Promise<number>;
+export declare function qbloxGetModuleParameter(cluster: RfqQbloxCluster | null, slot: number, parameter: RfqModuleParameter, index: number): Promise<number>;
 
 /**
  * Writes to `*results` a handle of what a run of the instructions measured, by acquisition
@@ -1419,10 +1419,10 @@ export declare function qbloxSetAcquisitionChannelMap(cluster: RfqQbloxCluster |
 export declare function qbloxSetChannelMap(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, map: RfqChannelMap): Promise<void>;
 
 /**
- * Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
- * `index` says which output, input or oscillator of the module.
+ * Sets a setting of a module that is one number. `index` says which output, input or oscillator
+ * of the module.
  */
-export declare function qbloxSetModuleParameter(cluster: RfqQbloxCluster | null, slot: number, parameter: number, index: number, value: number): Promise<void>;
+export declare function qbloxSetModuleParameter(cluster: RfqQbloxCluster | null, slot: number, parameter: RfqModuleParameter, index: number, value: number): Promise<void>;
 
 /**
  * Takes the 10 MHz reference from the cluster's own clock, or from its reference input.

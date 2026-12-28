@@ -546,7 +546,7 @@ rfqontrol has no layer of Go checked in, as [its wrapper](./go.md) is written by
 Go takes a parameter of an enum only where the C header declares it as `enum Name`, as cbindgen does, and not by the
 name of a `typedef`, as those of `RfqFormat` are: the layer of rfqontrol itself does not compile.
 
-A parameter that is an enum's value passed as a `uint32_t`, as the gate of `rfq_operation_gate`,
+A parameter that is an enum's value passed as a `uint32_t`, as the strategy of `rfq_operation_loop`,
 stays a number: the source does not say which enum it is. `abi.json` can say two things that not
 every language writes yet, as no ABI has them: an array of enums, which is refused when C# is
 written, and written for Java and JavaScript though no test has compiled it; and a handle among

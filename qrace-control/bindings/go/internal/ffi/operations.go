@@ -371,7 +371,7 @@ func GateOperation(gate Gate, qubits []string, overrides []Override) (Operation,
 	return makeOperation(func(a *args, out **C.RfqOperation) C.RfqStatus {
 		cQubits, qubitCount := a.texts("qubit", qubits)
 		cOverrides, overrideCount := a.overrides(overrides)
-		return C.rfq_operation_gate(C.uint32_t(gate), cQubits, qubitCount, cOverrides, overrideCount, out)
+		return C.rfq_operation_gate(C.enum_RfqGate(gate), cQubits, qubitCount, cOverrides, overrideCount, out)
 	})
 }
 

@@ -21,11 +21,11 @@ use rfqontrol::{Error, Result};
 
 use super::{
     RfqDeviceOverride, RfqGate, RfqOperation, get_invalid, get_optional, get_overrides, get_string,
-    get_strings, get_value, get_variant, make,
+    get_strings, get_value, make,
 };
 use crate::error::RfqStatus;
 
-/// Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+/// Makes a gate that is no more than its qubits: `qubits` are one for
 /// a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
 /// one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
 /// configuration for this gate.
@@ -36,11 +36,12 @@ use crate::error::RfqStatus;
 ///
 /// # Safety
 ///
-/// `qubits` must point to `qubit_count` zero-terminated strings, `overrides` be null or point to
-/// `override_count` overrides, and `operation` point to memory a pointer can be written to.
+/// `gate` must be one of `RfqGate`. `qubits` must point to `qubit_count` zero-terminated strings,
+/// `overrides` be null or point to `override_count` overrides, and `operation` point to memory a
+/// pointer can be written to.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rfq_operation_gate(
-    gate: u32,
+    gate: RfqGate,
     qubits: *const *const c_char,
     qubit_count: usize,
     overrides: *const RfqDeviceOverride,
@@ -50,7 +51,6 @@ pub unsafe extern "C" fn rfq_operation_gate(
     // SAFETY: as the caller guarantees.
     unsafe {
         make(operation, || {
-            let gate = get_gate(gate)?;
             let qubits = get_strings(qubits, qubit_count, "qubits")?;
             let device_overrides = get_overrides(overrides, override_count)?;
             let gate = get_gate_operation(gate, &qubits, &device_overrides)?;
@@ -176,32 +176,6 @@ pub unsafe extern "C" fn rfq_operation_conditional_reset(
             }))
         })
     }
-}
-
-/// The gate an `RfqGate` names, taken as a number so that one that names none is refused.
-fn get_gate(number: u32) -> Result<RfqGate> {
-    use RfqGate::*;
-    // In the order of the values of the enum, which start at 1.
-    let gates = [
-        RFQ_GATE_X,
-        RFQ_GATE_Y,
-        RFQ_GATE_X90,
-        RFQ_GATE_Y90,
-        RFQ_GATE_Z,
-        RFQ_GATE_Z90,
-        RFQ_GATE_S,
-        RFQ_GATE_S_DAGGER,
-        RFQ_GATE_T,
-        RFQ_GATE_T_DAGGER,
-        RFQ_GATE_H,
-        RFQ_GATE_RESET,
-        RFQ_GATE_CZ,
-        RFQ_GATE_CNOT,
-    ];
-    let Some(gate) = get_variant(number, "gate", &gates)? else {
-        return Err(get_invalid("'gate' is 0, which is no gate".to_owned()));
-    };
-    Ok(gate)
 }
 
 /// The gate on the qubits, refusing a number of qubits the gate is not on.

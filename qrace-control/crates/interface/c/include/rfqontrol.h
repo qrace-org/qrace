@@ -85,6 +85,28 @@ typedef enum RfqSequencerStates {
   RFQ_SEQUENCER_STATE_STOPPED = 4,
 } RfqSequencerStates;
 
+// A gate that is no more than its qubits, for `rfq_operation_gate`.
+typedef enum RfqGate {
+  // On one qubit, as each up to `RFQ_GATE_T_DAGGER`.
+  RFQ_GATE_X = 1,
+  RFQ_GATE_Y = 2,
+  RFQ_GATE_X90 = 3,
+  RFQ_GATE_Y90 = 4,
+  RFQ_GATE_Z = 5,
+  RFQ_GATE_Z90 = 6,
+  RFQ_GATE_S = 7,
+  RFQ_GATE_S_DAGGER = 8,
+  RFQ_GATE_T = 9,
+  RFQ_GATE_T_DAGGER = 10,
+  // On one qubit or more, as `RFQ_GATE_RESET`.
+  RFQ_GATE_H = 11,
+  // Waits for the qubits to relax.
+  RFQ_GATE_RESET = 12,
+  // On a control and a target qubit, in that order, as `RFQ_GATE_CNOT`.
+  RFQ_GATE_CZ = 13,
+  RFQ_GATE_CNOT = 14,
+} RfqGate;
+
 // How an acquisition was made.
 typedef enum RfqAcquisitionProtocol {
   RFQ_SSB_INTEGRATION_COMPLEX = 0,
@@ -132,6 +154,27 @@ typedef enum RfqOutputType {
   RFQ_OUTPUT_BIT = 5,
 } RfqOutputType;
 
+// A setting of a module that is one number. The index says which output, input or oscillator.
+typedef enum RfqModuleParameter {
+  // Decibels, a whole even number. RF modules only.
+  RFQ_OUTPUT_ATTENUATION = 1,
+  // Decibels, a whole even number. RF readout modules only.
+  RFQ_INPUT_ATTENUATION = 2,
+  // Decibels, a whole number. Baseband readout modules only.
+  RFQ_INPUT_GAIN = 3,
+  // Volts, on a baseband module's output.
+  RFQ_DAC_OFFSET = 4,
+  // Millivolts, on one path of an RF module's output: index 0 and 1 are output 0.
+  RFQ_OUTPUT_AMPLIFIER_OFFSET = 5,
+  // Volts, on a readout module's input.
+  RFQ_INPUT_OFFSET = 6,
+  // Hertz, a whole number. RF modules only. A control module has oscillator 0 for output 0
+  // and 1 for output 1; a readout module has only oscillator 1.
+  RFQ_LO_FREQUENCY = 7,
+  // 1 if the local oscillator is on, else 0. RF modules only.
+  RFQ_LO_ENABLED = 8,
+} RfqModuleParameter;
+
 // The type of a module of an SPI rack.
 typedef enum RfqSpiModuleType {
   // Four current sources.
@@ -160,27 +203,6 @@ typedef enum RfqSpan {
   // -2 to 2 V, on a D5a.
   RFQ_SPAN_2V_BI = 7,
 } RfqSpan;
-
-// A setting of a module that is one number. The index says which output, input or oscillator.
-typedef enum RfqModuleParameter {
-  // Decibels, a whole even number. RF modules only.
-  RFQ_OUTPUT_ATTENUATION = 1,
-  // Decibels, a whole even number. RF readout modules only.
-  RFQ_INPUT_ATTENUATION = 2,
-  // Decibels, a whole number. Baseband readout modules only.
-  RFQ_INPUT_GAIN = 3,
-  // Volts, on a baseband module's output.
-  RFQ_DAC_OFFSET = 4,
-  // Millivolts, on one path of an RF module's output: index 0 and 1 are output 0.
-  RFQ_OUTPUT_AMPLIFIER_OFFSET = 5,
-  // Volts, on a readout module's input.
-  RFQ_INPUT_OFFSET = 6,
-  // Hertz, a whole number. RF modules only. A control module has oscillator 0 for output 0
-  // and 1 for output 1; a readout module has only oscillator 1.
-  RFQ_LO_FREQUENCY = 7,
-  // 1 if the local oscillator is on, else 0. RF modules only.
-  RFQ_LO_ENABLED = 8,
-} RfqModuleParameter;
 
 // A point of an operation that another is placed against. 0 is the default.
 typedef enum RfqReferencePoint {
@@ -242,28 +264,6 @@ typedef enum RfqInterpolation {
   RFQ_INTERPOLATION_QUADRATIC = 5,
   RFQ_INTERPOLATION_CUBIC = 6,
 } RfqInterpolation;
-
-// A gate that is no more than its qubits, for `rfq_operation_gate`.
-typedef enum RfqGate {
-  // On one qubit, as each up to `RFQ_GATE_T_DAGGER`.
-  RFQ_GATE_X = 1,
-  RFQ_GATE_Y = 2,
-  RFQ_GATE_X90 = 3,
-  RFQ_GATE_Y90 = 4,
-  RFQ_GATE_Z = 5,
-  RFQ_GATE_Z90 = 6,
-  RFQ_GATE_S = 7,
-  RFQ_GATE_S_DAGGER = 8,
-  RFQ_GATE_T = 9,
-  RFQ_GATE_T_DAGGER = 10,
-  // On one qubit or more, as `RFQ_GATE_RESET`.
-  RFQ_GATE_H = 11,
-  // Waits for the qubits to relax.
-  RFQ_GATE_RESET = 12,
-  // On a control and a target qubit, in that order, as `RFQ_GATE_CNOT`.
-  RFQ_GATE_CZ = 13,
-  RFQ_GATE_CNOT = 14,
-} RfqGate;
 
 // What a device override is.
 typedef enum RfqOverrideKind {
@@ -1171,7 +1171,7 @@ RfqStatus rfq_operation_conditional(const struct RfqOperation *body,
                                     uint32_t operator_,
                                     struct RfqOperation **operation);
 
-// Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+// Makes a gate that is no more than its qubits: `qubits` are one for
 // a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
 // one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
 // configuration for this gate.
@@ -1182,9 +1182,10 @@ RfqStatus rfq_operation_conditional(const struct RfqOperation *body,
 //
 // # Safety
 //
-// `qubits` must point to `qubit_count` zero-terminated strings, `overrides` be null or point to
-// `override_count` overrides, and `operation` point to memory a pointer can be written to.
-RfqStatus rfq_operation_gate(uint32_t gate,
+// `gate` must be one of `RfqGate`. `qubits` must point to `qubit_count` zero-terminated strings,
+// `overrides` be null or point to `override_count` overrides, and `operation` point to memory a
+// pointer can be written to.
+RfqStatus rfq_operation_gate(enum RfqGate gate,
                              const char *const *qubits,
                              size_t qubit_count,
                              const struct RfqDeviceOverride *overrides,
@@ -1812,15 +1813,15 @@ RfqStatus rfq_qblox_get_results(struct RfqQbloxCluster *cluster,
 // `cluster` must be an open handle.
 RfqStatus rfq_qblox_set_reference_source(struct RfqQbloxCluster *cluster, bool is_internal);
 
-// Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
-// `index` says which output, input or oscillator of the module.
+// Sets a setting of a module that is one number. `index` says which output, input or oscillator
+// of the module.
 //
 // # Safety
 //
-// `cluster` must be an open handle.
+// `cluster` must be an open handle. `parameter` must be one of `RfqModuleParameter`.
 RfqStatus rfq_qblox_set_module_parameter(struct RfqQbloxCluster *cluster,
                                          uint32_t slot,
-                                         uint32_t parameter,
+                                         enum RfqModuleParameter parameter,
                                          uint32_t index,
                                          double value);
 
@@ -1829,10 +1830,11 @@ RfqStatus rfq_qblox_set_module_parameter(struct RfqQbloxCluster *cluster,
 //
 // # Safety
 //
-// `cluster` must be an open handle. `value` must point to memory a double can be written to.
+// `cluster` must be an open handle. `parameter` must be one of `RfqModuleParameter`. `value`
+// must point to memory a double can be written to.
 RfqStatus rfq_qblox_get_module_parameter(struct RfqQbloxCluster *cluster,
                                          uint32_t slot,
-                                         uint32_t parameter,
+                                         enum RfqModuleParameter parameter,
                                          uint32_t index,
                                          double *value);
 

@@ -303,7 +303,7 @@ module RfqontrolLayer
 
     OPERATION_GATE = Fiddle::Function.new(
       LIBRARY['rfq_operation_gate'],
-      [-Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
+      [Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 
@@ -621,7 +621,7 @@ module RfqontrolLayer
 
     QBLOX_GET_MODULE_PARAMETER = Fiddle::Function.new(
       LIBRARY['rfq_qblox_get_module_parameter'],
-      [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_INT, -Fiddle::TYPE_INT, -Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP],
+      [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_INT, Fiddle::TYPE_INT, -Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 
@@ -675,7 +675,7 @@ module RfqontrolLayer
 
     QBLOX_SET_MODULE_PARAMETER = Fiddle::Function.new(
       LIBRARY['rfq_qblox_set_module_parameter'],
-      [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_INT, -Fiddle::TYPE_INT, -Fiddle::TYPE_INT, Fiddle::TYPE_DOUBLE],
+      [Fiddle::TYPE_VOIDP, -Fiddle::TYPE_INT, Fiddle::TYPE_INT, -Fiddle::TYPE_INT, Fiddle::TYPE_DOUBLE],
       Fiddle::TYPE_INT
     )
 

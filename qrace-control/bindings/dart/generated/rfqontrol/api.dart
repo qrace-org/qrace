@@ -758,7 +758,7 @@ int _operationDragPulse(
   }
 }
 
-/// Makes a gate that is no more than its qubits: `gate` is an `RfqGate`, and `qubits` are one for
+/// Makes a gate that is no more than its qubits: `qubits` are one for
 /// a gate on one qubit, the control and the target for `RFQ_GATE_CZ` and `RFQ_GATE_CNOT`, and
 /// one or more for `RFQ_GATE_H` and `RFQ_GATE_RESET`. `overrides` replace values of the device
 /// configuration for this gate.
@@ -766,14 +766,14 @@ int _operationDragPulse(
 /// On success `*operation` is a handle to free with `rfq_operation_free`; on failure it is null.
 /// Each function that makes an operation does so, and fails with `RFQ_INVALID_INPUT` for a value
 /// the operation cannot have.
-Operation operationGate(int gate, List<String?> qubits, List<DeviceOverride> overrides) {
+Operation operationGate(Gate gate, List<String?> qubits, List<DeviceOverride> overrides) {
   return Operation(runNow([], () => _operationGate(gate, qubits, overrides)));
 }
 
-int _operationGate(int gate, List<String?> qubits, List<DeviceOverride> overrides) {
+int _operationGate(Gate gate, List<String?> qubits, List<DeviceOverride> overrides) {
   final arena = Arena();
   try {
-    final gateNative = checkRange(gate, 0, 0xFFFFFFFF, 'gate');
+    final gateNative = gate.value;
     final qubitsNative = arena.copyTexts(qubits);
     final qubitCountNative = getLength('qubit_count', [qubits.length]);
     final overridesNative = DeviceOverride.copyAll(overrides, arena);
@@ -2030,17 +2030,22 @@ int _qbloxGetModuleCount(int clusterAddress) {
 
 /// Writes a setting of a module to `*value`. The parameters are those of
 /// `rfq_qblox_set_module_parameter`.
-Future<double> qbloxGetModuleParameter(QbloxCluster? cluster, int slot, int parameter, int index_) async {
+Future<double> qbloxGetModuleParameter(
+  QbloxCluster? cluster,
+  int slot,
+  ModuleParameter parameter,
+  int index_,
+) async {
   final clusterAddress = getAddress(cluster);
   return await runApart([cluster], () => _qbloxGetModuleParameter(clusterAddress, slot, parameter, index_));
 }
 
-double _qbloxGetModuleParameter(int clusterAddress, int slot, int parameter, int index_) {
+double _qbloxGetModuleParameter(int clusterAddress, int slot, ModuleParameter parameter, int index_) {
   final arena = Arena();
   try {
     final clusterNative = Pointer<Void>.fromAddress(clusterAddress);
     final slotNative = checkRange(slot, 0, 0xFFFFFFFF, 'slot');
-    final parameterNative = checkRange(parameter, 0, 0xFFFFFFFF, 'parameter');
+    final parameterNative = parameter.value;
     final indexNative = checkRange(index_, 0, 0xFFFFFFFF, 'index');
     final valueNative = arena<Double>();
     check(native.qbloxGetModuleParameter(clusterNative, slotNative, parameterNative, indexNative, valueNative));
@@ -2220,12 +2225,12 @@ void _qbloxSetChannelMap(int clusterAddress, int slot, int sequencer, ChannelMap
   }
 }
 
-/// Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and
-/// `index` says which output, input or oscillator of the module.
+/// Sets a setting of a module that is one number. `index` says which output, input or oscillator
+/// of the module.
 Future<void> qbloxSetModuleParameter(
   QbloxCluster? cluster,
   int slot,
-  int parameter,
+  ModuleParameter parameter,
   int index_,
   double value,
 ) async {
@@ -2233,10 +2238,16 @@ Future<void> qbloxSetModuleParameter(
   return await runApart([cluster], () => _qbloxSetModuleParameter(clusterAddress, slot, parameter, index_, value));
 }
 
-void _qbloxSetModuleParameter(int clusterAddress, int slot, int parameter, int index_, double value) {
+void _qbloxSetModuleParameter(
+  int clusterAddress,
+  int slot,
+  ModuleParameter parameter,
+  int index_,
+  double value,
+) {
   final clusterNative = Pointer<Void>.fromAddress(clusterAddress);
   final slotNative = checkRange(slot, 0, 0xFFFFFFFF, 'slot');
-  final parameterNative = checkRange(parameter, 0, 0xFFFFFFFF, 'parameter');
+  final parameterNative = parameter.value;
   final indexNative = checkRange(index_, 0, 0xFFFFFFFF, 'index');
   final valueNative = value;
   check(native.qbloxSetModuleParameter(clusterNative, slotNative, parameterNative, indexNative, valueNative));

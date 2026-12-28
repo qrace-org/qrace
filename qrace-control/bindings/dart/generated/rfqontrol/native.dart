@@ -439,7 +439,7 @@ final operationFree = library.lookupFunction<
 >('rfq_operation_free');
 
 final operationGate = library.lookupFunction<
-  Int32 Function(Uint32, Pointer<Pointer<Char>>, Size, Pointer<DeviceOverride>, Size, Pointer<Pointer<Void>>),
+  Int32 Function(Int32, Pointer<Pointer<Char>>, Size, Pointer<DeviceOverride>, Size, Pointer<Pointer<Void>>),
   int Function(int, Pointer<Pointer<Char>>, int, Pointer<DeviceOverride>, int, Pointer<Pointer<Void>>)
 >('rfq_operation_gate');
 
@@ -704,7 +704,7 @@ final qbloxGetModuleCount = library.lookupFunction<
 >('rfq_qblox_get_module_count');
 
 final qbloxGetModuleParameter = library.lookupFunction<
-  Int32 Function(Pointer<Void>, Uint32, Uint32, Uint32, Pointer<Double>),
+  Int32 Function(Pointer<Void>, Uint32, Int32, Uint32, Pointer<Double>),
   int Function(Pointer<Void>, int, int, int, Pointer<Double>)
 >('rfq_qblox_get_module_parameter');
 
@@ -749,7 +749,7 @@ final qbloxSetChannelMap = library.lookupFunction<
 >('rfq_qblox_set_channel_map');
 
 final qbloxSetModuleParameter = library.lookupFunction<
-  Int32 Function(Pointer<Void>, Uint32, Uint32, Uint32, Double),
+  Int32 Function(Pointer<Void>, Uint32, Int32, Uint32, Double),
   int Function(Pointer<Void>, int, int, int, double)
 >('rfq_qblox_set_module_parameter');
 

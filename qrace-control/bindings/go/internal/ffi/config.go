@@ -37,7 +37,7 @@ const (
 func (c *QbloxCluster) SetModuleParameter(slot, parameter, index uint32, value float64) error {
 	return call(func() C.RfqStatus {
 		return C.rfq_qblox_set_module_parameter(
-			c.handle, C.uint32_t(slot), C.uint32_t(parameter), C.uint32_t(index), C.double(value),
+			c.handle, C.uint32_t(slot), C.enum_RfqModuleParameter(parameter), C.uint32_t(index), C.double(value),
 		)
 	})
 }
@@ -46,7 +46,7 @@ func (c *QbloxCluster) GetModuleParameter(slot, parameter, index uint32) (float6
 	var value C.double
 	err := call(func() C.RfqStatus {
 		return C.rfq_qblox_get_module_parameter(
-			c.handle, C.uint32_t(slot), C.uint32_t(parameter), C.uint32_t(index), &value,
+			c.handle, C.uint32_t(slot), C.enum_RfqModuleParameter(parameter), C.uint32_t(index), &value,
 		)
 	})
 	return float64(value), err
