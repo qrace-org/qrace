@@ -159,7 +159,7 @@ c-libraries:
     - cp target/release/librfqontrol_ffi.so target/release/librfqontrol_ffi.a target/release/librfqontrol_twin_ffi.so target/release/librfqontrol_twin_ffi.a "$folder/lib/"
     - cp crates/interface/c/include/rfqontrol.h crates/twin/c/include/rfqontrol_twin.h "$folder/include/"
     - cp LICENSE NOTICE README.md CHANGELOG.md "$folder/"
-    - tar -czf "dist/$folder.tar.gz" "$folder"
+    - bindings/scripts/pack-folder.sh "$folder" "dist/$folder.tar.gz"
   artifacts:
     paths: [dist/]
 

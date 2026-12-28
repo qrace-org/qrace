@@ -215,6 +215,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `bindings/cpp`, `bindings/dart`, `bindings/swift`: the archive of the package names no user or group, and one packed on
+  macOS has the files of the package alone. It had the login name of whoever built it, and a file `._name` beside each.
 - The Go layer refuses a closed handle at once. A call on one that another call still used was refused only once that
   call was done.
 - The Go layer takes a status that the C header declares only as `enum Name`. The layer of an ABI without a `typedef` for

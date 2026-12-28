@@ -45,5 +45,5 @@ for library in rfqontrol rfqontrol-twin; do
     "$cpp_dir/../scripts/build-library.sh" "$library-ffi" "$package_dir/lib/$library_name" >&2
     sed "s/@version@/$version/" "$cpp_dir/pkgconfig/$library.pc.in" > "$package_dir/lib/pkgconfig/$library.pc"
 done
-tar -czf "$archive" -C "$work_dir" "$package_name"
+"$cpp_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"
 echo "$archive"

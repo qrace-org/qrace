@@ -32,5 +32,5 @@ cp -R Package.swift README.md Sources generated lib "$package_dir"
 cp "$repository_dir/LICENSE" "$repository_dir/NOTICE" "$package_dir"
 # The tests need the repository, and stay in it.
 sed '/testTarget/d' Package.swift > "$package_dir/Package.swift"
-tar -czf "$archive" -C "$work_dir" rfqontrol
+"$swift_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"
 echo "$archive"

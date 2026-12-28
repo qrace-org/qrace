@@ -102,7 +102,7 @@ jobs:
       - name: Compress
         env:
           NAME: rfqontrol-${{ needs.version.outputs.version }}-${{ matrix.platform }}
-        run: tar -czf "dist/$NAME.tar.gz" "$NAME"
+        run: bindings/scripts/pack-folder.sh "$NAME" "dist/$NAME.tar.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: c-libraries-${{ matrix.platform }}
