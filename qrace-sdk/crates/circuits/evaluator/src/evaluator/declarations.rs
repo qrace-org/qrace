@@ -151,7 +151,7 @@ impl Evaluator<'_> {
         if self.is_array_name(&name.name) {
             return self.assign_to_array(name, &indices, op, value);
         }
-        if !indices.is_empty() {
+        if !indices.is_empty() || self.is_bit_alias(name) {
             return self.assign_variable_bits(name, &indices, op, value);
         }
         let given = self.get_value(value)?;
@@ -318,6 +318,7 @@ impl Evaluator<'_> {
             }
             Some(Binding::Qubits(_)) => format!("'{}' is a qubit, and has no value", name.name),
             Some(Binding::Array { .. }) => format!("'{}' is an array", name.name),
+            Some(Binding::BitAlias(_)) => format!("'{}' is another name for bits", name.name),
             None => format!("there is no variable named '{}'", name.name),
         };
         Err(get_invalid(name.span, message))

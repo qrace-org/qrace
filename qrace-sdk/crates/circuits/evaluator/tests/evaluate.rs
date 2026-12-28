@@ -718,8 +718,8 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "durationof is not evaluated yet",
         ),
         (
-            "if (true) { bit[2] d; let e = d[0:1]; }",
-            "another name for the bits a block declares is not evaluated yet",
+            "bit[2] c; if (true) { bit[2] d; let e = c ++ d; }",
+            "an alias of bits of a block and others together is not evaluated yet",
         ),
         (
             "array[int, 70000] a;",
@@ -989,6 +989,36 @@ fn an_alias_is_another_name_for_qubits_or_bits() {
 
     let expected = ["x 0", "x 2", "cx 3 0", "h 1", "measure 2 -> 1"];
     assert_eq!(run(program), expected);
+}
+
+#[test]
+fn an_alias_of_the_bits_of_a_block_reads_and_changes_them() {
+    let program = r#"
+        qubit[16] q;
+        if (true) {
+            bit[4] b = "0001";
+            bit a = 1;
+            let high = b[2:3];
+            let all = high ++ a;
+            let last = all[2];
+            high[0] = 1;
+            last = 0;
+            x q[b];
+            x q[int(all)];
+            x q[popcount(all)];
+            if (true) {
+                int b = 0;
+                all = 7;
+            }
+            x q[b];
+            x q[a];
+            let again = b[0:1];
+            again ^= 3;
+            x q[b];
+        }
+    "#;
+
+    assert_eq!(run(program), ["x 5", "x 1", "x 1", "x 13", "x 1", "x 14"]);
 }
 
 #[test]

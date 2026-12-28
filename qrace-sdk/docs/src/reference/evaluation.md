@@ -21,8 +21,9 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
 - Bits a block declares are a value of that block, as an `int` is, and no part of what the program measures
   out. A qubit is measured into them only in a run: see [below](#what-depends-on-a-measurement).
 - An index below zero counts from the end, also in a range: `q[-1]` is the last qubit and `q[0:-2]` all but it.
-- An alias is another name for qubits or bits the program has: `let ends = q[{0, 2}];`, or several joined,
-  `let all = q ++ a;`. It has each of them once.
+- An alias is another name for qubits or bits: `let ends = q[{0, 2}];`, or several joined, `let all = q ++ a;`.
+  It has each of them once. One of bits a block declares changes those bits. It cannot join them with bits
+  declared outside every block.
 - `get_registers` reads the declarations alone, and so works on a program that `evaluate` refuses.
 
 ## What is done to get there
@@ -177,7 +178,7 @@ them named as another is refused. The gates of `stdgates.inc` are not among them
 
 Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 
-- An alias (`let`) of the bits a block declares.
+- An alias (`let`) that joins bits a block declares with bits declared outside every block.
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
 - An `input` that is an array or a `complex`.
 

@@ -114,7 +114,10 @@ impl Evaluator<'_> {
                 let size = value_type.get_bit_count();
                 Ok((self.get_integer(bits)?, size))
             }
-            (Some(Binding::Variable { .. } | Binding::Constant { .. }), _) => {
+            (
+                Some(Binding::Variable { .. } | Binding::Constant { .. } | Binding::BitAlias(_)),
+                _,
+            ) => {
                 let selected = self.select_variable_bits(&name, &indices)?;
                 let size = selected.count();
                 Ok((self.read_variable_bits(&selected)?, Some(size)))

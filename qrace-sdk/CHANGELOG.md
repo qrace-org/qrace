@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `let` gives another name to bits a block declares, `let low = b[0:1];`. It was refused.
 - `alqontrol-ffi`: `alq_get_version` gives the version of the library that is loaded. A program knew only the one it was
   built with.
 - Every language: `instructions` lists what a circuit does, each gate, measurement and wait, and the blocks of an `if`.

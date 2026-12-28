@@ -13,29 +13,31 @@
 //! The bits of a variable: `b` and `b[0]`, where `b` is bits that a block declares, or an
 //! integer of a size.
 
+use std::collections::BTreeSet;
+
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
-    AssignmentOperator, Expression, Identifier, IndexElement, Operand, Span,
+    AssignmentOperator, Expression, ExpressionKind, Identifier, IndexElement, Operand, Span,
 };
 
 use crate::errors::{get_invalid, get_unsupported};
 use crate::evaluator::declarations::combine;
-use crate::evaluator::quantum::{get_bits_number, split_operand};
+use crate::evaluator::quantum::{get_bits_number, get_operand, split_operand};
 use crate::evaluator::ranges::get_place;
 use crate::evaluator::{Evaluator, refuse};
-use crate::scopes::Binding;
+use crate::scopes::{Binding, VariableBit};
 use crate::values::{self, MAX_UNSIGNED_BITS, Value, ValueType, pick_bits};
 
-/// Some bits of a variable, each by its place in it: 0 is the lowest.
+/// Some bits of variables: of one, or of several that an alias joins.
 pub(super) struct VariableBits {
     name: Identifier,
-    places: Vec<usize>,
+    bits: Vec<VariableBit>,
 }
 
 impl VariableBits {
     /// How many bits they are.
     pub(super) fn count(&self) -> usize {
-        self.places.len()
+        self.bits.len()
     }
 }
 
@@ -52,8 +54,12 @@ impl Evaluator<'_> {
 
     /// Some bits of a variable as a number, the first its lowest bit.
     pub(super) fn read_variable_bits(&self, bits: &VariableBits) -> Result<i64> {
-        let number = self.get_variable_number(&bits.name)?;
-        Ok(pick_bits(number, &bits.places))
+        let mut number = 0;
+        for (place, bit) in bits.bits.iter().enumerate() {
+            let held = self.get_variable_number(&bits.name, bit)?;
+            number |= pick_bits(held, &[bit.place]) << place;
+        }
+        Ok(number)
     }
 
     /// `b[0] = value;`, or `b[0] ^= value;` and the like.
@@ -65,7 +71,9 @@ impl Evaluator<'_> {
         value: &Expression,
     ) -> Result<()> {
         // A constant is refused here.
-        self.get_variable(name)?;
+        if !self.is_bit_alias(name) {
+            self.get_variable(name)?;
+        }
         let bits = self.select_variable_bits(name, indices)?;
         let given = self.get_value(value)?;
         let old = self.read_variable_bits(&bits)?;
@@ -91,6 +99,10 @@ impl Evaluator<'_> {
             Some(Binding::Variable { value_type, .. })
                 if !is_whole || matches!(value_type, ValueType::Bits { .. }) =>
             {
+                let indices: Vec<&IndexElement> = indices.iter().collect();
+                Ok(Some(self.select_variable_bits(name, &indices)?))
+            }
+            Some(Binding::BitAlias(_)) => {
                 let indices: Vec<&IndexElement> = indices.iter().collect();
                 Ok(Some(self.select_variable_bits(name, &indices)?))
             }
@@ -121,16 +133,52 @@ impl Evaluator<'_> {
         value: Value,
     ) -> Result<()> {
         let given = get_bits_number(span, value, bits.count())?;
-        let mut number = self.get_variable_number(&bits.name)?;
-        for (place_in_given, place) in bits.places.iter().enumerate() {
-            let bit = given >> place_in_given & 1;
-            number = number & !(1 << place) | bit << place;
+        for (place, bit) in bits.bits.iter().enumerate() {
+            let is_one = given >> place & 1 == 1;
+            self.set_bit(span, &bits.name, bit, is_one)?;
         }
-        let (value_type, _) = self.get_variable(&bits.name)?;
-        let fitted = values::fit(Value::Integer(number), value_type);
-        let new = fitted.map_err(|fault| get_invalid(span, fault))?;
-        self.set_variable(&bits.name, new);
         Ok(())
+    }
+
+    /// `let name = value;` of bits that blocks declare, or of several of them joined by `++`.
+    pub(super) fn declare_bit_alias(
+        &mut self,
+        name: &Identifier,
+        value: &Expression,
+    ) -> Result<()> {
+        let bits = self.select_aliased_bits(value)?;
+        let distinct: BTreeSet<&VariableBit> = bits.iter().collect();
+        if distinct.len() < bits.len() {
+            let message = format!("the alias '{}' has the same bit twice", name.name);
+            return Err(get_invalid(value.span, message));
+        }
+        self.declare(name, Binding::BitAlias(bits))
+    }
+
+    /// Whether an alias is of bits that blocks declare, by any name in it.
+    pub(super) fn is_of_block_bits(&self, value: &Expression) -> bool {
+        match &value.kind {
+            ExpressionKind::Concatenation { lhs, rhs } => {
+                self.is_of_block_bits(lhs) || self.is_of_block_bits(rhs)
+            }
+            ExpressionKind::IndexExpression { collection, .. } => self.is_of_block_bits(collection),
+            ExpressionKind::Identifier { name } => matches!(
+                self.scopes.get(name),
+                Some(
+                    Binding::BitAlias(_)
+                        | Binding::Variable {
+                            value_type: ValueType::Bits { .. },
+                            ..
+                        }
+                )
+            ),
+            _ => false,
+        }
+    }
+
+    /// Whether a name is another name for bits that blocks declare.
+    pub(super) fn is_bit_alias(&self, name: &Identifier) -> bool {
+        matches!(self.scopes.get(&name.name), Some(Binding::BitAlias(_)))
     }
 
     /// The bits of a variable or a constant that indices pick, or all of them without an index.
@@ -139,11 +187,8 @@ impl Evaluator<'_> {
         name: &Identifier,
         indices: &[&IndexElement],
     ) -> Result<VariableBits> {
-        let (value_type, _) = self.get_typed_value(name)?;
-        let Some(size) = value_type.get_bit_count() else {
-            let message = format!("'{}' has no bits to pick: it has no size", name.name);
-            return Err(get_invalid(name.span, message));
-        };
+        let all = self.get_all_bits(name)?;
+        let size = all.len();
         let positions = match indices {
             [] => (0..size as i64).collect(),
             [index] => self.get_positions(name, index, size)?.0,
@@ -153,14 +198,56 @@ impl Evaluator<'_> {
             let message = format!("more than {MAX_UNSIGNED_BITS} bits are not used as one number");
             return Err(get_unsupported(name.span, message));
         }
-        let mut places = Vec::with_capacity(positions.len());
+        let mut bits = Vec::with_capacity(positions.len());
         for position in positions {
-            places.push(get_place(name, position, size)?);
+            bits.push(all[get_place(name, position, size)?].clone());
         }
         Ok(VariableBits {
             name: name.clone(),
-            places,
+            bits,
         })
+    }
+
+    /// Every bit a name has: those of a variable or a constant, or those an alias is of.
+    fn get_all_bits(&self, name: &Identifier) -> Result<Vec<VariableBit>> {
+        if let Some(Binding::BitAlias(bits)) = self.scopes.get(&name.name) {
+            return Ok(bits.clone());
+        }
+        let (value_type, _) = self.get_typed_value(name)?;
+        let Some(size) = value_type.get_bit_count() else {
+            let message = format!("'{}' has no bits to pick: it has no size", name.name);
+            return Err(get_invalid(name.span, message));
+        };
+        // The name was just found, so it has a scope.
+        let scope = self.scopes.find_scope(&name.name).unwrap_or_default();
+        let bits = (0..size).map(|place| VariableBit {
+            scope,
+            name: name.name.clone(),
+            place,
+        });
+        Ok(bits.collect())
+    }
+
+    /// The bits of blocks that an alias names.
+    fn select_aliased_bits(&mut self, value: &Expression) -> Result<Vec<VariableBit>> {
+        if let ExpressionKind::Concatenation { lhs, rhs } = &value.kind {
+            let mut bits = self.select_aliased_bits(lhs)?;
+            bits.extend(self.select_aliased_bits(rhs)?);
+            return Ok(bits);
+        }
+        let Some(operand) = get_operand(value) else {
+            let message = "an alias is of qubits or bits by their names: let pair = q[0:1];";
+            return Err(get_invalid(value.span, message));
+        };
+        let (name, indices) = split_operand(&operand);
+        if !self.is_of_block_bits(value) {
+            return refuse(
+                value.span,
+                "an alias of bits of a block and others together",
+            );
+        }
+        let indices: Vec<&IndexElement> = indices.iter().collect();
+        Ok(self.select_variable_bits(name, &indices)?.bits)
     }
 
     /// The type of a variable or a constant, and its value if it has one.
@@ -171,13 +258,42 @@ impl Evaluator<'_> {
         }
     }
 
-    fn get_variable_number(&self, name: &Identifier) -> Result<i64> {
-        match self.get_typed_value(name)? {
-            (_, Some(Value::Integer(number))) => Ok(number),
+    /// The number of the variable or the constant a bit is of. `used` is the name the program
+    /// reads it by.
+    fn get_variable_number(&self, used: &Identifier, bit: &VariableBit) -> Result<i64> {
+        match self.scopes.get_at(bit.scope, &bit.name) {
+            Some(
+                Binding::Constant {
+                    value: Value::Integer(number),
+                    ..
+                }
+                | Binding::Variable {
+                    value: Some(Value::Integer(number)),
+                    ..
+                },
+            ) => Ok(*number),
             _ => {
-                let message = format!("'{}' is read before it is given a value", name.name);
-                Err(get_invalid(name.span, message))
+                let message = format!("'{}' is read before it is given a value", used.name);
+                Err(get_invalid(used.span, message))
             }
         }
+    }
+
+    /// Gives one bit of a variable a value, and leaves its others as they are.
+    fn set_bit(
+        &mut self,
+        span: Span,
+        used: &Identifier,
+        bit: &VariableBit,
+        is_one: bool,
+    ) -> Result<()> {
+        let old = self.get_variable_number(used, bit)?;
+        let changed = old & !(1 << bit.place) | i64::from(is_one) << bit.place;
+        let slot = self.scopes.get_mut_at(bit.scope, &bit.name);
+        if let Some(Binding::Variable { value_type, value }) = slot {
+            let fitted = values::fit(Value::Integer(changed), *value_type);
+            *value = Some(fitted.map_err(|fault| get_invalid(span, fault))?);
+        }
+        Ok(())
     }
 }

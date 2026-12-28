@@ -8,7 +8,7 @@ prototypes grow into is in [the design](./design.md).
 
 ## Prototype 2: the whole language
 
-- An alias (`let`) of the bits a block declares.
+- An alias (`let`) that joins bits a block declares with bits declared outside every block.
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
   and the steps of a device are, which a circuit does not say.
 - A `uint` of 64 bits and integers of more, and the size of an integer carried through an expression, which is now

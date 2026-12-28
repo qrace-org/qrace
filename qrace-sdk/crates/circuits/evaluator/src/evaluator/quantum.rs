@@ -247,10 +247,13 @@ impl Evaluator<'_> {
         Ok(qubits)
     }
 
-    /// `let name = value;`: another name for qubits or bits the program has, or for several
-    /// of them joined by `++`.
+    /// `let name = value;`: another name for qubits or bits, or for several of them joined
+    /// by `++`.
     pub(super) fn declare_alias(&mut self, name: &Identifier, value: &Expression) -> Result<()> {
         self.check_is_outside_gates(name.span, "an alias is declared")?;
+        if self.is_of_block_bits(value) {
+            return self.declare_bit_alias(name, value);
+        }
         let kind = self.get_aliased_kind(value);
         let selection = self.select_aliased(value, kind)?;
         if has_repeated(&selection.indices) {
@@ -329,7 +332,9 @@ impl Evaluator<'_> {
             ExpressionKind::Concatenation { lhs, .. } => self.get_aliased_kind(lhs),
             ExpressionKind::IndexExpression { collection, .. } => self.get_aliased_kind(collection),
             ExpressionKind::Identifier { name } => match self.scopes.get(name) {
-                Some(Binding::Clbits(_) | Binding::Variable { .. }) => Kind::Clbit,
+                Some(Binding::Clbits(_) | Binding::Variable { .. } | Binding::BitAlias(_)) => {
+                    Kind::Clbit
+                }
                 _ => Kind::Qubit,
             },
             _ => Kind::Qubit,
@@ -608,15 +613,6 @@ impl Evaluator<'_> {
         let message = match (self.scopes.get(&name.name), kind) {
             (Some(Binding::Qubits(members)), Kind::Qubit) => return Ok(members),
             (Some(Binding::Clbits(members)), Kind::Clbit) => return Ok(members),
-            (
-                Some(Binding::Variable {
-                    value_type: ValueType::Bits { .. },
-                    ..
-                }),
-                Kind::Clbit,
-            ) => {
-                return refuse(name.span, "another name for the bits a block declares");
-            }
             (Some(_), _) => format!("'{}' is not a {}", name.name, describe(kind)),
             (None, _) => format!("there is no {} named '{}'", describe(kind), name.name),
         };

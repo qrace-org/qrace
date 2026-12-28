@@ -35,6 +35,8 @@ pub(crate) enum Binding {
     },
     Qubits(Members),
     Clbits(Members),
+    /// An alias of bits that blocks declare.
+    BitAlias(Vec<VariableBit>),
     /// An array, and the type of each of its values.
     Array {
         value_type: ValueType,
@@ -53,6 +55,16 @@ pub(crate) struct Members {
     pub(crate) indices: Vec<usize>,
     /// Whether they are picked with an index, as `q[0]`. One qubit declared alone is not.
     pub(crate) is_indexed: bool,
+}
+
+/// One bit of a variable.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct VariableBit {
+    /// The scope that declares the variable, so that a name that hides it is not taken for it.
+    pub(crate) scope: usize,
+    pub(crate) name: String,
+    /// The place of the bit in the variable: 0 is the lowest.
+    pub(crate) place: usize,
 }
 
 /// The scopes a point of a program is in, the innermost last. The first is the program's own.
@@ -124,8 +136,19 @@ impl Scopes {
         self.scopes[depth].bindings.get_mut(name)
     }
 
+    /// What a name stands for in one scope, to change it: the scope [`find_scope`](Self::find_scope)
+    /// found it in.
+    pub(crate) fn get_mut_at(&mut self, depth: usize, name: &str) -> Option<&mut Binding> {
+        self.scopes.get_mut(depth)?.bindings.get_mut(name)
+    }
+
+    /// The same as [`get_mut_at`](Self::get_mut_at), to read it.
+    pub(crate) fn get_at(&self, depth: usize, name: &str) -> Option<&Binding> {
+        self.scopes.get(depth)?.bindings.get(name)
+    }
+
     /// The place among the scopes of the innermost one a name can be seen in.
-    fn find_scope(&self, name: &str) -> Option<usize> {
+    pub(crate) fn find_scope(&self, name: &str) -> Option<usize> {
         for depth in (0..self.scopes.len()).rev() {
             let scope = &self.scopes[depth];
             if scope.bindings.contains_key(name) {

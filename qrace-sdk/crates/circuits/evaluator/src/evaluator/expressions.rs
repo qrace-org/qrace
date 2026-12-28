@@ -126,6 +126,13 @@ impl Evaluator<'_> {
                 let clbits = members.indices.clone();
                 return self.read_clbits(span, &clbits);
             }
+            Some(Binding::BitAlias(_)) => {
+                let name = Identifier {
+                    span,
+                    name: name.to_owned(),
+                };
+                return self.get_variable_bits(&name, &[]);
+            }
             Some(Binding::Qubits(_)) => format!("'{name}' is a qubit, and has no value"),
             Some(Binding::Array { .. }) => {
                 format!("'{name}' is an array, and has a value at each index")
