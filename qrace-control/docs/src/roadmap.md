@@ -48,9 +48,7 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 [Java](reference/java.md), [Swift](reference/swift.md), [R](reference/r.md), [Dart](reference/dart.md) and
 [Ruby](reference/ruby.md) have a wrapper over it, which compiles a program, runs it on a cluster and starts a twin.
 
-- In all eight, what the Python wrapper has besides: schedules built in code, sequencers run one by one, SPI racks,
-  the outputs of a program and the bits of a register joined, a chip made of values, and a twin of
-  several clusters.
+- What the Python wrapper has besides: `inspect_program` in C++, Java and R, and stopping a ramp in R.
 - Package each: NuGet, Maven and npm, with the library or the addon built for each system, so that a user
   installs a package and builds nothing. The npm package holds the addons of the system it is built on.
 - Run the tests of the wrappers on macOS and on Linux on arm64 in CI too: its jobs are for Linux on x86_64.
