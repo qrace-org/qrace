@@ -38,6 +38,7 @@ rest.
 | --- | --- |
 | `include/` | The package, headers written by hand over the low layers |
 | `generated/` | The low layers of the library and of its twin, from the [wrapper generator](../../docs/src/reference/bindgen.md). Do not edit them: change the generator |
+| `pkgconfig/`, `cmake/` | What pkg-config and CMake read of the package to find it |
 | `packages/` | The package put together with its libraries, by `scripts/build-package.sh` |
 
 Build and test it here, with a C++17 compiler and pkg-config, or at the root of the repository in the
@@ -47,3 +48,6 @@ Build and test it here, with a C++17 compiler and pkg-config, or at the root of 
 scripts/build-package.sh
 scripts/test.sh
 ```
+
+`scripts/test-cmake.sh` builds the tests and the example with CMake against the package it finds. The toolchain
+image has no CMake: run it where there is one, with the archive that `build-package.sh` named.

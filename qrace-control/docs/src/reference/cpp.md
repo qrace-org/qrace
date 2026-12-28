@@ -44,7 +44,8 @@ bindings/cpp/scripts/build-package.sh
 ```
 
 It says which archive it made. In it is a folder with the headers in `include`, the two libraries in `lib`, and the
-files of pkg-config in `lib/pkgconfig`. Unpack it where you like, and compile a program with it:
+files of pkg-config and of CMake in `lib/pkgconfig` and `lib/cmake`. Unpack it where you like, and compile a
+program with it:
 
 ```sh
 export PKG_CONFIG_PATH=<folder>/lib/pkgconfig
@@ -54,6 +55,20 @@ c++ -std=c++17 bell.cpp $(pkg-config --cflags --libs rfqontrol-twin) -o bell
 A program without the twin needs only `rfqontrol` there. The program looks for the libraries in that folder when it
 runs. The path of the folder must have no space in it: the shell would split what pkg-config gives there. It runs on
 Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS (arm64).
+
+With CMake 3.16 or later, name the folder in `CMAKE_PREFIX_PATH` and link the target `rfqontrol::twin`, or
+`rfqontrol::rfqontrol` for a program without the twin:
+
+```cmake
+find_package(rfqontrol REQUIRED)
+add_executable(bell bell.cpp)
+target_link_libraries(bell PRIVATE rfqontrol::twin)
+```
+
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH=<folder>
+cmake --build build
+```
 
 ## Compile a program
 

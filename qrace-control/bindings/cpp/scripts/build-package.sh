@@ -12,7 +12,7 @@
 # that they have been altered from the originals.
 #
 # Builds the package for the system this runs on: an archive in packages/ of a folder with the headers, the
-# two libraries and what pkg-config reads of them. Says where the archive is.
+# two libraries and what pkg-config and CMake read of them. Says where the archive is.
 
 set -eu
 
@@ -34,7 +34,8 @@ work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 package_dir="$work_dir/$package_name"
 
-mkdir -p "$cpp_dir/packages" "$package_dir/lib/pkgconfig"
+cmake_dir="$package_dir/lib/cmake/rfqontrol"
+mkdir -p "$cpp_dir/packages" "$package_dir/lib/pkgconfig" "$cmake_dir"
 cp -R "$cpp_dir/include" "$package_dir/include"
 cp -R "$cpp_dir/generated" "$package_dir/include/rfqontrol/generated"
 cp "$repository_dir/crates/interface/c/include/rfqontrol.h" "$package_dir/include"
@@ -45,5 +46,8 @@ for library in rfqontrol rfqontrol-twin; do
     "$cpp_dir/../scripts/build-library.sh" "$library-ffi" "$package_dir/lib/$library_name" >&2
     sed "s/@version@/$version/" "$cpp_dir/pkgconfig/$library.pc.in" > "$package_dir/lib/pkgconfig/$library.pc"
 done
+cp "$cpp_dir/cmake/rfqontrol-config.cmake" "$cmake_dir"
+sed "s/@version@/$version/" "$cpp_dir/cmake/rfqontrol-config-version.cmake.in" \
+    > "$cmake_dir/rfqontrol-config-version.cmake"
 "$cpp_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"
 echo "$archive"

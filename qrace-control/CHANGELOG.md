@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- C++: CMake finds the package, with `find_package(rfqontrol)` and the targets `rfqontrol::rfqontrol` and
+  `rfqontrol::twin`. Only pkg-config found it.
 - `memory` in the `bindings.toml` of a C ABI names, by handle, the function that says how many bytes one holds, and the
   JavaScript layer tells them to the collector. It saw a few bytes for a handle that holds gigabytes, and let them pile up.
 - The generator writes an array of enums for C#, and a handle among several results for JavaScript, where it is
