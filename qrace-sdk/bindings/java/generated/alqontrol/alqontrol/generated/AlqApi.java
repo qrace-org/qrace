@@ -1800,6 +1800,18 @@ public final class AlqApi {
     }
 
     /**
+     * Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+     *
+     * It is for a language whose garbage collector has to be told what a handle holds.
+     */
+    public static long statevectorGetMemorySize(AlqStatevector statevector) {
+        try (Memory.Uses uses = new Memory.Uses(statevector)) {
+            MemorySegment statevectorNative = uses.getPointer(statevector);
+            return Native.alq_statevector_get_memory_size(statevectorNative);
+        }
+    }
+
+    /**
      * Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
      * `*probabilities_count` how many there are: 2 to the power of the qubits.
      *

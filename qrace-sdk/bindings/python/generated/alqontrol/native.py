@@ -577,6 +577,10 @@ alq_statevector_get_amplitudes = LIBRARY.alq_statevector_get_amplitudes
 alq_statevector_get_amplitudes.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.POINTER(AlqComplex)), ctypes.POINTER(ctypes.c_size_t)]
 alq_statevector_get_amplitudes.restype = ctypes.c_int32
 
+alq_statevector_get_memory_size = LIBRARY.alq_statevector_get_memory_size
+alq_statevector_get_memory_size.argtypes = [ctypes.c_void_p]
+alq_statevector_get_memory_size.restype = ctypes.c_size_t
+
 alq_statevector_get_probabilities = LIBRARY.alq_statevector_get_probabilities
 alq_statevector_get_probabilities.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.POINTER(ctypes.c_double)), ctypes.POINTER(ctypes.c_size_t)]
 alq_statevector_get_probabilities.restype = ctypes.c_int32

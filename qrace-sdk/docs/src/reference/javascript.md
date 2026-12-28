@@ -269,8 +269,8 @@ which needs TypeScript or Node 24:
 
 - **What a long loop makes.** Node frees what is no longer used only when the loop lets it do other work, at an
   `await` that waits. A loop that makes circuits without one keeps them all until it ends.
-- **A state of many qubits.** One of 20 qubits takes 16 MiB, and the garbage collector does not see how much memory
-  it holds, so it may be in no hurry.
+- **A state of many qubits.** One of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB. The garbage collector is told of
+  it, but runs when it chooses to.
 
 ```js
 import { QuantumCircuit } from '@placeholder/alqontrol';

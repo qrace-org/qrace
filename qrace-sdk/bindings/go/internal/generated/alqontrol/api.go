@@ -2036,6 +2036,24 @@ func StatevectorGetAmplitudes(statevector *Statevector) (amplitudes []Complex, e
 	return readAll(amplitudesNative, amplitudeCountNative, func(item C.AlqComplex) Complex { return readComplex(item) }), nil
 }
 
+// Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+//
+// It is for a language whose garbage collector has to be told what a handle holds.
+func StatevectorGetMemorySize(statevector *Statevector) (returned int, err error) {
+	call := newCall((*handle)(statevector))
+	defer call.end()
+	statevectorNative := statevector.native()
+	var returnedNative C.size_t
+	err = call.run(func() int32 {
+		returnedNative = C.alq_statevector_get_memory_size(statevectorNative)
+		return 0
+	})
+	if err != nil {
+		return
+	}
+	return int(returnedNative), nil
+}
+
 // Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
 // `*probabilities_count` how many there are: 2 to the power of the qubits.
 //

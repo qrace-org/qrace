@@ -1181,6 +1181,13 @@ export declare function statevectorGetAmplitude(statevector: AlqStatevector | nu
 export declare function statevectorGetAmplitudes(statevector: AlqStatevector | null): AlqComplex[];
 
 /**
+ * Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+ *
+ * It is for a language whose garbage collector has to be told what a handle holds.
+ */
+export declare function statevectorGetMemorySize(statevector: AlqStatevector | null): number;
+
+/**
  * Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
  * `*probabilities_count` how many there are: 2 to the power of the qubits.
  *

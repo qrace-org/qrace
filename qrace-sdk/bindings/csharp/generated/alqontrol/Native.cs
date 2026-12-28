@@ -415,6 +415,9 @@ internal static unsafe class Native
     internal static extern int alq_statevector_get_amplitudes(nint @statevector, AlqComplexNative** @amplitudes, nuint* @amplitude_count);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern nuint alq_statevector_get_memory_size(nint @statevector);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern int alq_statevector_get_probabilities(nint @statevector, double** @probabilities, nuint* @probabilities_count);
 
     [DllImport(Library, ExactSpelling = true)]

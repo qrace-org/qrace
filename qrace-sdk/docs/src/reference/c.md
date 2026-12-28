@@ -201,6 +201,7 @@ reads both libraries.
 | `alq_statevector_measure(statevector, qubits, qubit_count, seed, &measured)` | What some qubits are measured as, or every one if there is none, as an `AlqMeasuredState`. |
 | `alq_measured_state_get_value(measured, &value)`, `alq_measured_state_get_statevector(measured, &statevector)` | What the qubits were, as text to free with `alq_free_string`, and the state after that. |
 | `alq_measured_state_free(measured)` | Frees what was measured. The state after it may outlive it. |
+| `alq_statevector_get_memory_size(statevector)` | How many bytes its amplitudes take, for a garbage collector that has to be told. |
 | `alq_statevector_get_amplitudes(statevector, &amplitudes, &amplitude_count)` | The amplitudes of the state, as `AlqComplex`es of a `re` and an `im`: the one at an index is that of the value whose number the index is, where bit `q` of the number is qubit `q`. |
 | `alq_statevector_get_probabilities(statevector, &probabilities, &probabilities_count)` | How likely each value of the qubits is to be measured, at the index its amplitude is at. |
 | `alq_statevector_get_amplitude(statevector, index, &amplitude)` | One amplitude of the state. |

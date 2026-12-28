@@ -703,6 +703,11 @@ final statevectorGetAmplitudes = library.lookupFunction<
   int Function(Pointer<Void>, Pointer<Pointer<Complex>>, Pointer<Size>)
 >('alq_statevector_get_amplitudes');
 
+final statevectorGetMemorySize = library.lookupFunction<
+  Size Function(Pointer<Void>),
+  int Function(Pointer<Void>)
+>('alq_statevector_get_memory_size');
+
 final statevectorGetProbabilities = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Pointer<Double>>, Pointer<Size>),
   int Function(Pointer<Void>, Pointer<Pointer<Double>>, Pointer<Size>)

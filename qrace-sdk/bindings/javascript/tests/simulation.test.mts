@@ -161,6 +161,21 @@ test('a state goes on from a label and is measured', async () => {
   await assert.rejects(bell.measure([2]), /there is no qubit 2/);
 });
 
+test('states that nobody closes are collected before they pile up', async () => {
+  const stateCount = 100;
+  let collectedCount = 0;
+  const registry = new FinalizationRegistry(() => {
+    collectedCount += 1;
+  });
+
+  for (let index = 0; index < stateCount; index++) {
+    registry.register(Statevector.fromLabel('+'.repeat(18)), index);
+    await new Promise(setImmediate);
+  }
+
+  assert.ok(collectedCount > stateCount / 2, `${collectedCount} of ${stateCount} were collected`);
+});
+
 test('a state of many qubits gives what fits in memory, and refuses the rest', async () => {
   const circuit = new QuantumCircuit(21);
   circuit.x(20);

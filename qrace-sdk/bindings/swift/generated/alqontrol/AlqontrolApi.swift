@@ -1482,6 +1482,16 @@ extension AlqontrolLayer {
         return readArray(amplitudesNative, amplitudeCountNative).map { Complex.read($0) }
     }
 
+    /// Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+    ///
+    /// It is for a language whose garbage collector has to be told what a handle holds.
+    static func statevectorGetMemorySize(statevector: Statevector?) -> Int {
+        defer { withExtendedLifetime(statevector) {} }
+        let statevectorNative = statevector?.pointer
+        let returnedNative = alq_statevector_get_memory_size(statevectorNative)
+        return returnedNative
+    }
+
     /// Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
     /// `*probabilities_count` how many there are: 2 to the power of the qubits.
     ///

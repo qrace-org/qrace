@@ -934,6 +934,7 @@ mod library {
         pub fn alq_statevector_from_label(label: *const c_char, statevector: *mut *mut c_void) -> i32;
         pub fn alq_statevector_get_amplitude(statevector: *mut c_void, index: usize, amplitude: *mut AlqComplexNative) -> i32;
         pub fn alq_statevector_get_amplitudes(statevector: *mut c_void, amplitudes: *mut *const AlqComplexNative, amplitude_count: *mut usize) -> i32;
+        pub fn alq_statevector_get_memory_size(statevector: *mut c_void) -> usize;
         pub fn alq_statevector_get_probabilities(statevector: *mut c_void, probabilities: *mut *const f64, probabilities_count: *mut usize) -> i32;
         pub fn alq_statevector_measure(statevector: *mut c_void, qubits: *const usize, qubit_count: usize, seed: *const u64, measured: *mut *mut c_void) -> i32;
         pub fn alq_statevector_num_qubits(statevector: *mut c_void, num_qubits: *mut usize) -> i32;
@@ -1645,7 +1646,7 @@ fn call_alq_get_statevector(circuit: Option<Arc<Handle>>, is_waiting: bool) -> R
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_get_statevector(circuit_native, &mut statevector_native) };
     check(status)?;
-    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true, None);
+    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true, Some(library::alq_statevector_get_memory_size));
     Ok(statevector_read)
 }
 
@@ -2041,7 +2042,7 @@ fn call_alq_measured_state_get_statevector(measured: Option<Arc<Handle>>, is_wai
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_measured_state_get_statevector(measured_native, &mut statevector_native) };
     check(status)?;
-    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true, None);
+    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true, Some(library::alq_statevector_get_memory_size));
     Ok(statevector_read)
 }
 
@@ -3211,7 +3212,7 @@ fn call_alq_statevector_evolve(statevector: Option<Arc<Handle>>, circuit: Option
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_statevector_evolve(statevector_native, circuit_native, &mut evolved_native) };
     check(status)?;
-    let evolved_read = make_handle(evolved_native, library::alq_statevector_free, "AlqStatevector", true, None);
+    let evolved_read = make_handle(evolved_native, library::alq_statevector_free, "AlqStatevector", true, Some(library::alq_statevector_get_memory_size));
     Ok(evolved_read)
 }
 
@@ -3246,7 +3247,7 @@ fn call_alq_statevector_from_label(label: Option<String>) -> Result<NativeHandle
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_statevector_from_label(label_native, &mut statevector_native) };
     check(status)?;
-    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true, None);
+    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true, Some(library::alq_statevector_get_memory_size));
     Ok(statevector_read)
 }
 
@@ -3292,6 +3293,21 @@ fn call_alq_statevector_get_amplitudes(statevector: Option<Arc<Handle>>, is_wait
         amplitudes_read.push(read);
     }
     Ok(amplitudes_read)
+}
+
+#[napi(js_name = "alqStatevectorGetMemorySize")]
+pub fn alq_statevector_get_memory_size(statevector: Option<&NativeHandle>) -> Result<f64> {
+    let statevector = share(statevector);
+    call_alq_statevector_get_memory_size(statevector, false)
+}
+
+fn call_alq_statevector_get_memory_size(statevector: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
+    let holds = Holds::new(&[(&statevector, "AlqStatevector")], is_waiting)?;
+    let statevector_native = holds.get_pointer(&statevector);
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let returned = unsafe { library::alq_statevector_get_memory_size(statevector_native) };
+    let read = from_usize(returned);
+    Ok(read)
 }
 
 #[napi(js_name = "alqStatevectorGetProbabilities")]

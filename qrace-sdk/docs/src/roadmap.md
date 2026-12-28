@@ -18,8 +18,6 @@ prototypes grow into is in [the design](./design.md).
 - The packages built in CI on all three systems: the jobs are there, and need runners for Linux on arm64 and for
   macOS.
 - The packages on Linux with musl, as Alpine has.
-- The memory of a state told to JavaScript's garbage collector, which frees one that nobody closed later than it
-  would.
 
 ## Prototype 6: a public release
 

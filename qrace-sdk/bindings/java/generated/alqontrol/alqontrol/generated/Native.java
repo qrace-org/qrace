@@ -1609,6 +1609,18 @@ final class Native {
         }
     }
 
+    private static final MethodHandle alq_statevector_get_memory_size_handle = find("alq_statevector_get_memory_size", FunctionDescriptor.of(JAVA_LONG, ADDRESS));
+
+    static long alq_statevector_get_memory_size(MemorySegment statevector) {
+        try {
+            return (long) alq_statevector_get_memory_size_handle.invokeExact(statevector);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle alq_statevector_get_probabilities_handle = find("alq_statevector_get_probabilities", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
 
     static int alq_statevector_get_probabilities(MemorySegment statevector, MemorySegment probabilities, MemorySegment probabilitiesCount) {

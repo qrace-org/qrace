@@ -799,6 +799,12 @@ module AlqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    STATEVECTOR_GET_MEMORY_SIZE = Fiddle::Function.new(
+      LIBRARY['alq_statevector_get_memory_size'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_SIZE_T
+    )
+
     STATEVECTOR_GET_PROBABILITIES = Fiddle::Function.new(
       LIBRARY['alq_statevector_get_probabilities'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],

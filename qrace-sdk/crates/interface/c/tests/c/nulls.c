@@ -343,6 +343,7 @@ static void a_state_is_not_read_from_null_or_into_null(void) {
     CHECK(is_refused_as_null(alq_statevector_get_amplitude(statevector, 0, NULL), "amplitude"));
     CHECK(is_refused_as_null(alq_statevector_num_qubits(NULL, &num_qubits), "statevector"));
     CHECK(is_refused_as_null(alq_statevector_num_qubits(statevector, NULL), "num_qubits"));
+    CHECK(alq_statevector_get_memory_size(NULL) == 0);
     alq_statevector_free(NULL);
     alq_statevector_free(statevector);
     alq_quantum_circuit_free(circuit);

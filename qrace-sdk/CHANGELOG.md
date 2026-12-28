@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol-ffi`: `alq_statevector_get_memory_size` gives how many bytes a state takes, and JavaScript's garbage
+  collector is told of them. States that nobody closed piled up: sixty of 20 qubits took 1 GiB, and take a quarter now.
 - `alqontrol` and every language: an `input` that is an array or a `complex` is given its values, as the parameters
   `a[0]` or `real(z)`, and one may be the size of a register. Both were refused.
 - `alqontrol`: `uint[64]`, and `bit[64]` in a block, are evaluated. They were refused.

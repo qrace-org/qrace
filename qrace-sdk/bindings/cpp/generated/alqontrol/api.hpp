@@ -1452,6 +1452,15 @@ inline std::vector<Complex> statevector_get_amplitudes(const Statevector& statev
     return read_array<Complex>(amplitudes_native, amplitude_count_native);
 }
 
+/// Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+///
+/// It is for a language whose garbage collector has to be told what a handle holds.
+inline std::size_t statevector_get_memory_size(const Statevector& statevector) {
+    auto* statevector_native = statevector.get();
+    const auto returned = ::alq_statevector_get_memory_size(statevector_native);
+    return from_native<std::size_t>(returned);
+}
+
 /// Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
 /// `*probabilities_count` how many there are: 2 to the power of the qubits.
 ///

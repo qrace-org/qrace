@@ -44,6 +44,10 @@ shared = [
   "AlqTarget",
 ]
 
+# How many bytes a handle holds, for a collector that cannot see them.
+[memory]
+AlqStatevector = "alq_statevector_get_memory_size"
+
 # The class a wrapper throws what the library refuses as, by the language. For JavaScript it is in
 # a module, seen from where the package keeps index.js: native/<system>. For C++ it is in a header, for
 # R and Swift it makes the error, and for Go it is a package that does.

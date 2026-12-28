@@ -133,7 +133,12 @@ class AlqSimulationResult extends AlqHandle {}
 
 class AlqSparsePauliOp extends AlqHandle {}
 
-class AlqStatevector extends AlqHandle {}
+class AlqStatevector extends AlqHandle {
+  constructor(native) {
+    super(native);
+    native.tellMemory();
+  }
+}
 
 class AlqSvgOptions extends AlqHandle {}
 
@@ -1029,6 +1034,14 @@ function statevectorGetAmplitudes(statevector) {
   }
 }
 
+function statevectorGetMemorySize(statevector) {
+  try {
+    return addon.alqStatevectorGetMemorySize(unwrap(statevector, AlqStatevector, 'statevector'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function statevectorGetProbabilities(statevector) {
   try {
     return addon.alqStatevectorGetProbabilities(unwrap(statevector, AlqStatevector, 'statevector'));
@@ -1316,6 +1329,7 @@ module.exports = {
   statevectorFromLabel,
   statevectorGetAmplitude,
   statevectorGetAmplitudes,
+  statevectorGetMemorySize,
   statevectorGetProbabilities,
   statevectorMeasure,
   statevectorNumQubits,

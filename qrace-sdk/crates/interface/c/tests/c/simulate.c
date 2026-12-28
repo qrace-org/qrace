@@ -244,6 +244,7 @@ static void a_state_says_how_likely_each_value_is(void) {
           ALQ_OK);
 
     CHECK(num_qubits == 2);
+    CHECK(alq_statevector_get_memory_size(statevector) == 4 * sizeof(AlqComplex));
     CHECK(probabilities_count == 4);
     CHECK(is_near(probabilities[0], 0));
     CHECK(is_near(probabilities[1], 0));

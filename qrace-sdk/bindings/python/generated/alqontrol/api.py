@@ -1428,6 +1428,16 @@ def statevector_get_amplitudes(statevector: Statevector | None) -> list[Complex]
         return runtime.read_array(amplitudes_native, amplitude_count_native.value, structs.read_complex)
 
 
+def statevector_get_memory_size(statevector: Statevector | None) -> int:
+    """Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+
+    It is for a language whose garbage collector has to be told what a handle holds.
+    """
+    with runtime.use_handles((statevector, Statevector)) as (statevector_native,):
+        result: int = native.alq_statevector_get_memory_size(statevector_native)
+        return result
+
+
 def statevector_get_probabilities(statevector: Statevector | None) -> array.array[float]:
     """Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
     `*probabilities_count` how many there are: 2 to the power of the qubits.

@@ -1318,6 +1318,13 @@ AlqStatus alq_measured_state_get_statevector(const struct AlqMeasuredState *meas
 // can be written to.
 AlqStatus alq_statevector_num_qubits(const struct AlqStatevector *statevector, size_t *num_qubits);
 
+// Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+//
+// It is for a language whose garbage collector has to be told what a handle holds.
+//
+// statevector must be null or a handle of a state.
+size_t alq_statevector_get_memory_size(const struct AlqStatevector *statevector);
+
 // Writes to *amplitudes the amplitudes of the state, and to *amplitude_count how many
 // there are: 2 to the power of the qubits.
 //

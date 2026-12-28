@@ -1013,6 +1013,13 @@ alq_statevector_get_amplitudes <- function(statevector) {
   alq_check(.Call(C_alq_statevector_get_amplitudes, statevector))
 }
 
+# Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+#
+# It is for a language whose garbage collector has to be told what a handle holds.
+alq_statevector_get_memory_size <- function(statevector) {
+  alq_check(.Call(C_alq_statevector_get_memory_size, statevector))
+}
+
 # Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
 # `*probabilities_count` how many there are: 2 to the power of the qubits.
 #

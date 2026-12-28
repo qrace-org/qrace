@@ -248,6 +248,24 @@ pub unsafe extern "C" fn alq_statevector_num_qubits(
     })
 }
 
+/// Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+///
+/// It is for a language whose garbage collector has to be told what a handle holds.
+///
+/// # Safety
+///
+/// `statevector` must be null or a handle of a state.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn alq_statevector_get_memory_size(
+    statevector: *const AlqStatevector,
+) -> usize {
+    // SAFETY: as the caller guarantees.
+    match unsafe { statevector.as_ref() } {
+        Some(handle) => size_of_val(handle.statevector.amplitudes()),
+        None => 0,
+    }
+}
+
 /// Writes to `*amplitudes` the amplitudes of the state, and to `*amplitude_count` how many
 /// there are: 2 to the power of the qubits.
 ///

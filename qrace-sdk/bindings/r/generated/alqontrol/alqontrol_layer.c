@@ -2250,6 +2250,12 @@ static SEXP C_alq_statevector_get_amplitudes(SEXP statevector_value) {
     return result;
 }
 
+static SEXP C_alq_statevector_get_memory_size(SEXP statevector_value) {
+    AlqStatevector *statevector_native = read_handle(statevector_value, "statevector", "AlqStatevector");
+    size_t returned = alq_statevector_get_memory_size(statevector_native);
+    return Rf_ScalarReal(get_exact((double)returned));
+}
+
 static SEXP C_alq_statevector_get_probabilities(SEXP statevector_value) {
     AlqStatevector *statevector_native = read_handle(statevector_value, "statevector", "AlqStatevector");
     const double *probabilities_native = NULL;
@@ -2638,6 +2644,7 @@ const R_CallMethodDef alqontrol_functions[] = {
     {"C_alq_statevector_from_label", (DL_FUNC)&C_alq_statevector_from_label, 1},
     {"C_alq_statevector_get_amplitude", (DL_FUNC)&C_alq_statevector_get_amplitude, 2},
     {"C_alq_statevector_get_amplitudes", (DL_FUNC)&C_alq_statevector_get_amplitudes, 1},
+    {"C_alq_statevector_get_memory_size", (DL_FUNC)&C_alq_statevector_get_memory_size, 1},
     {"C_alq_statevector_get_probabilities", (DL_FUNC)&C_alq_statevector_get_probabilities, 1},
     {"C_alq_statevector_measure", (DL_FUNC)&C_alq_statevector_measure, 3},
     {"C_alq_statevector_num_qubits", (DL_FUNC)&C_alq_statevector_num_qubits, 1},

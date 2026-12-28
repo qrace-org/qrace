@@ -296,7 +296,8 @@
       "name": "AlqStatevector",
       "docs": "The state of the qubits of a circuit: an amplitude for each value they can have.",
       "free": "alq_statevector_free",
-      "is_shared": true
+      "is_shared": true,
+      "memory": "alq_statevector_get_memory_size"
     },
     {
       "name": "AlqSvgOptions",
@@ -3416,6 +3417,23 @@
           "name": "amplitude_count",
           "type": "usize",
           "pass": "out_length"
+        }
+      ]
+    },
+    {
+      "name": "alq_statevector_get_memory_size",
+      "docs": "Gives how many bytes the amplitudes of the state take, or 0 if it is null.\n\nIt is for a language whose garbage collector has to be told what a handle holds.",
+      "is_long": false,
+      "returns": {
+        "value": "usize"
+      },
+      "parameters": [
+        {
+          "name": "statevector",
+          "type": {
+            "handle": "AlqStatevector"
+          },
+          "pass": "value"
         }
       ]
     },

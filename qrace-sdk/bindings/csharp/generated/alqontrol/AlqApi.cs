@@ -1683,6 +1683,19 @@ internal static unsafe class AlqApi
     }
 
     /// <summary>
+    /// Gives how many bytes the amplitudes of the state take, or 0 if it is null.
+    ///
+    /// It is for a language whose garbage collector has to be told what a handle holds.
+    /// </summary>
+    public static nuint StatevectorGetMemorySize(AlqStatevector? statevector)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(statevector);
+        var returned = Native.alq_statevector_get_memory_size(uses.GetPointer(statevector));
+        return returned;
+    }
+
+    /// <summary>
     /// Writes to `*probabilities` how likely each value of the qubits is to be measured, and to
     /// `*probabilities_count` how many there are: 2 to the power of the qubits.
     ///
