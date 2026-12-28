@@ -26,7 +26,7 @@ use crate::evaluator::quantum::{get_bits_number, get_operand, split_operand};
 use crate::evaluator::ranges::get_place;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::{Binding, VariableBit};
-use crate::values::{self, MAX_UNSIGNED_BITS, Value, ValueType, pick_bits};
+use crate::values::{self, MAX_BITS, Value, ValueType, pick_bits};
 
 /// Some bits of variables: of one, or of several that an alias joins.
 pub(super) struct VariableBits {
@@ -49,11 +49,12 @@ impl Evaluator<'_> {
         indices: &[&IndexElement],
     ) -> Result<Value> {
         let bits = self.select_variable_bits(name, indices)?;
-        self.read_variable_bits(&bits).map(Value::Integer)
+        let number = self.read_variable_bits(&bits)?;
+        Ok(Value::from_bits(number, bits.count() as u32))
     }
 
     /// Some bits of a variable as a number, the first its lowest bit.
-    pub(super) fn read_variable_bits(&self, bits: &VariableBits) -> Result<i64> {
+    pub(super) fn read_variable_bits(&self, bits: &VariableBits) -> Result<i128> {
         let mut number = 0;
         for (place, bit) in bits.bits.iter().enumerate() {
             let held = self.get_variable_number(&bits.name, bit)?;
@@ -80,7 +81,7 @@ impl Evaluator<'_> {
         let value_type = ValueType::Bits {
             count: bits.count() as u32,
         };
-        let new = combine(name, Some(Value::Integer(old)), op, given, value_type)?;
+        let new = combine(name, Some(Value::integer(old)), op, given, value_type)?;
         self.set_variable_bits(value.span, &bits, new)
     }
 
@@ -194,8 +195,8 @@ impl Evaluator<'_> {
             [index] => self.get_positions(name, index, size)?.0,
             _ => return refuse(name.span, "an index after an index"),
         };
-        if positions.len() > MAX_UNSIGNED_BITS as usize {
-            let message = format!("more than {MAX_UNSIGNED_BITS} bits are not used as one number");
+        if positions.len() > MAX_BITS as usize {
+            let message = format!("more than {MAX_BITS} bits are not used as one number");
             return Err(get_unsupported(name.span, message));
         }
         let mut bits = Vec::with_capacity(positions.len());
@@ -260,15 +261,15 @@ impl Evaluator<'_> {
 
     /// The number of the variable or the constant a bit is of. `used` is the name the program
     /// reads it by.
-    fn get_variable_number(&self, used: &Identifier, bit: &VariableBit) -> Result<i64> {
+    fn get_variable_number(&self, used: &Identifier, bit: &VariableBit) -> Result<i128> {
         match self.scopes.get_at(bit.scope, &bit.name) {
             Some(
                 Binding::Constant {
-                    value: Value::Integer(number),
+                    value: Value::Integer(number, _),
                     ..
                 }
                 | Binding::Variable {
-                    value: Some(Value::Integer(number)),
+                    value: Some(Value::Integer(number, _)),
                     ..
                 },
             ) => Ok(*number),
@@ -288,10 +289,10 @@ impl Evaluator<'_> {
         is_one: bool,
     ) -> Result<()> {
         let old = self.get_variable_number(used, bit)?;
-        let changed = old & !(1 << bit.place) | i64::from(is_one) << bit.place;
+        let changed = old & !(1 << bit.place) | i128::from(is_one) << bit.place;
         let slot = self.scopes.get_mut_at(bit.scope, &bit.name);
         if let Some(Binding::Variable { value_type, value }) = slot {
-            let fitted = values::fit(Value::Integer(changed), *value_type);
+            let fitted = values::fit(Value::integer(changed), *value_type);
             *value = Some(fitted.map_err(|fault| get_invalid(span, fault))?);
         }
         Ok(())

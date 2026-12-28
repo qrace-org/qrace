@@ -176,10 +176,10 @@ impl Scopes {
 mod tests {
     use super::*;
 
-    const fn get_constant(number: i64) -> Binding {
+    const fn get_constant(number: i128) -> Binding {
         Binding::Constant {
             value_type: ValueType::Integer { bits: None },
-            value: Value::Integer(number),
+            value: Value::integer(number),
         }
     }
 

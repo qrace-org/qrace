@@ -12,8 +12,8 @@
 
 //! The classical values a program computes with, and what its operators make of them.
 //!
-//! Values are kept in 64 bits. An `int[8]` or a `uint[8]` wraps around as 8 bits do. A float of
-//! any size is a 64-bit float, and an angle is one from 0 up to a turn.
+//! An integer with a size keeps it through an expression, and wraps around as that many bits
+//! do. A float of any size is a 64-bit float, and an angle is one from 0 up to a turn.
 
 use std::cmp::Ordering;
 use std::f64::consts::{E, PI, TAU};
@@ -21,18 +21,49 @@ use std::f64::consts::{E, PI, TAU};
 use num_complex::Complex64;
 use rfqontrol_qasm::ast::{BinaryOperator, UnaryOperator};
 
-/// The most bits a `uint` or the bits of a block have: one less than a value is kept in, so that
-/// every such number is above zero.
-pub(crate) const MAX_UNSIGNED_BITS: u32 = 63;
+/// The most bits an integer, or the bits of a block, have.
+pub(crate) const MAX_BITS: u32 = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Value {
-    Integer(i64),
+    /// A whole number, and its size if it is of one. Kept in 128 bits, so that every `int` and
+    /// every `uint` fits.
+    Integer(i128, Option<IntegerSize>),
     Float(f64),
     Boolean(bool),
     /// A length of time, in nanoseconds, in which 0.1us is as long as 100ns.
     Duration(f64),
     Complex(Complex64),
+}
+
+/// The size of an integer that has one, as `uint[8]`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct IntegerSize {
+    bits: u32,
+    is_signed: bool,
+}
+
+/// The size of a `uint[64]`.
+const UINT_64: IntegerSize = IntegerSize {
+    bits: MAX_BITS,
+    is_signed: false,
+};
+
+impl Value {
+    /// An integer of no size.
+    pub(crate) const fn integer(number: i128) -> Self {
+        Value::Integer(number, None)
+    }
+
+    /// `count` bits read as a number. All 64 of them make a `uint[64]`.
+    pub(crate) const fn from_bits(number: i128, count: u32) -> Self {
+        let size = if count == MAX_BITS {
+            Some(UINT_64)
+        } else {
+            None
+        };
+        Value::Integer(number, size)
+    }
 }
 
 /// The types a value can be declared as.
@@ -100,21 +131,28 @@ pub fn is_constant(name: &str) -> bool {
 /// is not given to an integer.
 pub(crate) fn fit(value: Value, value_type: ValueType) -> Result<Value, Fault> {
     match (value_type, value) {
-        (ValueType::Integer { bits: None }, Value::Integer(_)) => Ok(value),
-        (ValueType::Integer { bits: Some(bits) }, Value::Integer(number)) => {
-            Ok(Value::Integer(wrap_signed(number, bits)))
+        (ValueType::Integer { bits: None }, Value::Integer(number, _)) => get_plain(number),
+        (ValueType::Integer { bits: Some(bits) }, Value::Integer(number, _)) => Ok(wrap(
+            number,
+            IntegerSize {
+                bits,
+                is_signed: true,
+            },
+        )),
+        (ValueType::UnsignedInteger { bits: None }, Value::Integer(number, _)) => {
+            get_unsigned(number)
         }
-        (ValueType::UnsignedInteger { bits: None }, Value::Integer(number)) => get_unsigned(number),
-        (ValueType::UnsignedInteger { bits: Some(bits) }, Value::Integer(number)) => {
-            Ok(Value::Integer(wrap_unsigned(number, bits)))
+        (ValueType::UnsignedInteger { bits: Some(bits) }, Value::Integer(number, _)) => {
+            let is_signed = false;
+            Ok(wrap(number, IntegerSize { bits, is_signed }))
         }
-        (ValueType::Bits { count }, Value::Integer(number)) => get_bits(number, count),
-        (ValueType::Float, Value::Integer(number)) => Ok(Value::Float(number as f64)),
+        (ValueType::Bits { count }, Value::Integer(number, _)) => get_bits(number, count),
+        (ValueType::Float, Value::Integer(number, _)) => Ok(Value::Float(number as f64)),
         (ValueType::Float, Value::Float(_)) => Ok(value),
-        (ValueType::Angle { bits }, Value::Integer(_) | Value::Float(_)) => {
+        (ValueType::Angle { bits }, Value::Integer(..) | Value::Float(_)) => {
             Ok(Value::Float(wrap_angle(get_number(value)?, bits)))
         }
-        (ValueType::Complex, Value::Integer(_) | Value::Float(_) | Value::Complex(_)) => {
+        (ValueType::Complex, Value::Integer(..) | Value::Float(_) | Value::Complex(_)) => {
             Ok(Value::Complex(get_complex(value)?))
         }
         (ValueType::Boolean, Value::Boolean(_)) => Ok(value),
@@ -136,9 +174,9 @@ pub(crate) fn cast(value: Value, value_type: ValueType) -> Result<Value, Fault> 
         (
             ValueType::Integer { .. } | ValueType::UnsignedInteger { .. } | ValueType::Bits { .. },
             Value::Boolean(flag),
-        ) => Ok(Value::Integer(i64::from(flag))),
+        ) => fit(Value::integer(i128::from(flag)), value_type),
         (ValueType::Float, Value::Boolean(flag)) => Ok(Value::Float(f64::from(u8::from(flag)))),
-        (ValueType::Boolean, Value::Integer(number)) => Ok(Value::Boolean(number != 0)),
+        (ValueType::Boolean, Value::Integer(number, _)) => Ok(Value::Boolean(number != 0)),
         (ValueType::Boolean, Value::Float(number)) => Ok(Value::Boolean(number != 0.0)),
         _ => fit(value, value_type),
     }
@@ -146,35 +184,34 @@ pub(crate) fn cast(value: Value, value_type: ValueType) -> Result<Value, Fault> 
 
 pub(crate) fn apply_unary(op: UnaryOperator, value: Value) -> Result<Value, Fault> {
     match (op, value) {
-        (UnaryOperator::Negate, Value::Integer(number)) => number
-            .checked_neg()
-            .map(Value::Integer)
-            .ok_or_else(get_overflow),
+        (UnaryOperator::Negate, Value::Integer(number, size)) => keep_size(-number, size),
         (UnaryOperator::Negate, Value::Float(number)) => Ok(Value::Float(-number)),
         (UnaryOperator::Negate, Value::Duration(length)) => Ok(Value::Duration(-length)),
         (UnaryOperator::Negate, Value::Complex(number)) => Ok(Value::Complex(-number)),
         (UnaryOperator::Not, _) => Ok(Value::Boolean(!is_true(value)?)),
-        (UnaryOperator::BitNot, Value::Integer(number)) => Ok(Value::Integer(!number)),
+        (UnaryOperator::BitNot, Value::Integer(number, size)) => {
+            keep_size(!number, get_operand_size(number, size))
+        }
         _ => Err(format!("this operator is not for {}", describe(value))),
     }
 }
 
 /// What `+=` and the like make of a value that is kept as a type.
 ///
-/// A sized integer and bits wrap around. So their sum, difference, product and shift up are
-/// worked out wrapping, where those of a plain integer are refused if 64 bits cannot hold
-/// them.
+/// What is kept as a sized integer or as bits wraps around. So its sum, difference, product
+/// and shift up are worked out wrapping, where those of a plain integer are refused if 64 bits
+/// cannot hold them.
 pub(crate) fn apply_to_stored(
     op: BinaryOperator,
     old: Value,
     given: Value,
     value_type: ValueType,
 ) -> Result<Value, Fault> {
-    if let (Value::Integer(old), Value::Integer(given)) = (old, given)
+    if let (Value::Integer(old, _), Value::Integer(given, _)) = (old, given)
         && is_wrapping(value_type)
         && let Some(result) = calculate_wrapping(op, old, given)
     {
-        return fit(Value::Integer(keep_bits(result, value_type)), value_type);
+        return fit(Value::integer(keep_bits(result, value_type)), value_type);
     }
     apply_binary(op, old, given)
 }
@@ -227,7 +264,7 @@ pub(crate) fn call_function(name: &str, arguments: &[Value]) -> Result<Value, Fa
 }
 
 /// The bits at some places of a number, as a number of their own.
-pub(crate) fn pick_bits(number: i64, places: &[usize]) -> i64 {
+pub(crate) fn pick_bits(number: i128, places: &[usize]) -> i128 {
     let mut picked = 0;
     for (place_in_picked, place) in places.iter().enumerate() {
         picked |= (number >> place & 1) << place_in_picked;
@@ -239,7 +276,7 @@ pub(crate) fn pick_bits(number: i64, places: &[usize]) -> i64 {
 pub(crate) fn is_true(value: Value) -> Result<bool, Fault> {
     match value {
         Value::Boolean(flag) => Ok(flag),
-        Value::Integer(number) => Ok(number != 0),
+        Value::Integer(number, _) => Ok(number != 0),
         Value::Float(_) | Value::Duration(_) | Value::Complex(_) => {
             Err(format!("{} is neither true nor false", describe(value)))
         }
@@ -249,7 +286,7 @@ pub(crate) fn is_true(value: Value) -> Result<bool, Fault> {
 /// A value as a float, if it is a number.
 pub(crate) fn get_number(value: Value) -> Result<f64, Fault> {
     match value {
-        Value::Integer(number) => Ok(number as f64),
+        Value::Integer(number, _) => Ok(number as f64),
         Value::Float(number) => Ok(number),
         Value::Boolean(_) | Value::Duration(_) | Value::Complex(_) => Err(format!(
             "{} is here where a number is needed",
@@ -283,30 +320,78 @@ pub(crate) fn wrap_angle(angle: f64, bits: Option<u32>) -> f64 {
 
 /// A number as bits, if it is one that `count` bits can be. A number below zero is what `~`
 /// makes of bits, and its lowest `count` bits are kept.
-fn get_bits(number: i64, count: u32) -> Result<Value, Fault> {
+fn get_bits(number: i128, count: u32) -> Result<Value, Fault> {
     if number < 0 {
-        return Ok(Value::Integer(wrap_unsigned(number, count)));
+        return Ok(Value::from_bits(wrap_unsigned(number, count), count));
     }
     if number >> count != 0 {
         return Err(format!("{number} does not fit in {count} bits"));
     }
-    Ok(Value::Integer(number))
+    Ok(Value::from_bits(number, count))
+}
+
+/// An integer of a size: what is left of a number in its bits.
+fn wrap(number: i128, size: IntegerSize) -> Value {
+    let wrapped = if size.is_signed {
+        wrap_signed(number, size.bits)
+    } else {
+        wrap_unsigned(number, size.bits)
+    };
+    Value::Integer(wrapped, Some(size))
 }
 
 /// What is left of a number in `bits` bits, the highest of them its sign.
-fn wrap_signed(number: i64, bits: u32) -> i64 {
+fn wrap_signed(number: i128, bits: u32) -> i128 {
     // Moving the bits up drops those above, and moving them back down fills in the sign.
-    let unused = i64::BITS - bits;
+    let unused = i128::BITS - bits;
     (number << unused) >> unused
 }
 
 /// What is left of a number in `bits` bits, none of them a sign.
-fn wrap_unsigned(number: i64, bits: u32) -> i64 {
-    // The largest number there is, moved down until only `bits` ones are left.
-    let kept = i64::MAX >> (MAX_UNSIGNED_BITS - bits);
-    number & kept
+fn wrap_unsigned(number: i128, bits: u32) -> i128 {
+    number & ((1 << bits) - 1)
 }
 
+/// A number worked out from one of a size, or of none, as a value of the same.
+fn keep_size(number: i128, size: Option<IntegerSize>) -> Result<Value, Fault> {
+    match size {
+        Some(size) => Ok(wrap(number, size)),
+        None => get_plain(number),
+    }
+}
+
+/// An integer of no size, which is one that 64 bits hold.
+fn get_plain(number: i128) -> Result<Value, Fault> {
+    match i64::try_from(number) {
+        Ok(_) => Ok(Value::integer(number)),
+        Err(_) => Err(get_overflow()),
+    }
+}
+
+/// The size an integer is worked out in: its own, or that of a `uint[64]` for one written without
+/// a size that only that holds.
+fn get_operand_size(number: i128, size: Option<IntegerSize>) -> Option<IntegerSize> {
+    let is_past_an_int = number > i128::from(i64::MAX);
+    size.or(is_past_an_int.then_some(UINT_64))
+}
+
+/// The size two integers are worked out in, as C does it: the larger of two sizes, unsigned if
+/// sizes as large differ in that. A number of no size is as a signed one of 64 bits, but that
+/// a sized one of 64 bits goes before it.
+fn get_common_size(lhs: Option<IntegerSize>, rhs: Option<IntegerSize>) -> Option<IntegerSize> {
+    match (lhs, rhs) {
+        (Some(lhs), Some(rhs)) if lhs.bits == rhs.bits => Some(IntegerSize {
+            bits: lhs.bits,
+            is_signed: lhs.is_signed && rhs.is_signed,
+        }),
+        (Some(lhs), Some(rhs)) if lhs.bits > rhs.bits => Some(lhs),
+        (Some(_), Some(rhs)) => Some(rhs),
+        (Some(size), None) | (None, Some(size)) if size.bits == MAX_BITS => Some(size),
+        _ => None,
+    }
+}
+
+/// Whether what is kept as a type drops the bits it has no room for.
 fn is_wrapping(value_type: ValueType) -> bool {
     match value_type {
         ValueType::Integer { bits } | ValueType::UnsignedInteger { bits } => bits.is_some(),
@@ -315,24 +400,24 @@ fn is_wrapping(value_type: ValueType) -> bool {
     }
 }
 
-/// A sum, a difference, a product, a whole power or a shift up of two integers, with what 64
-/// bits cannot hold dropped. None for another operator, which cannot pass 64 bits, and for a
-/// power or a shift below zero.
-fn calculate_wrapping(op: BinaryOperator, lhs: i64, rhs: i64) -> Option<i64> {
+/// A sum, a difference, a product, a whole power or a shift up of two integers, with what 128
+/// bits cannot hold dropped, which leaves the bits of any size as they are. None for another
+/// operator, and for a power or a shift below zero.
+fn calculate_wrapping(op: BinaryOperator, lhs: i128, rhs: i128) -> Option<i128> {
     match op {
         BinaryOperator::Add => Some(lhs.wrapping_add(rhs)),
         BinaryOperator::Subtract => Some(lhs.wrapping_sub(rhs)),
         BinaryOperator::Multiply => Some(lhs.wrapping_mul(rhs)),
         BinaryOperator::Power if rhs >= 0 => Some(raise_wrapping(lhs, rhs)),
-        BinaryOperator::ShiftLeft if rhs >= i64::from(i64::BITS) => Some(0),
+        BinaryOperator::ShiftLeft if rhs >= i128::from(MAX_BITS) => Some(0),
         BinaryOperator::ShiftLeft => shift_left(lhs, rhs),
         _ => None,
     }
 }
 
 /// A number to a whole power of 0 or more, by squaring: `x^5` is `x^4 * x`.
-fn raise_wrapping(base: i64, exponent: i64) -> i64 {
-    let mut result: i64 = 1;
+fn raise_wrapping(base: i128, exponent: i128) -> i128 {
+    let mut result: i128 = 1;
     let mut square = base;
     let mut exponent_left = exponent;
     while exponent_left > 0 {
@@ -347,34 +432,38 @@ fn raise_wrapping(base: i64, exponent: i64) -> i64 {
 
 /// A number with only the bits that bits of a type have. A sized integer is wrapped when it
 /// is fitted to its type, and is left as it is here.
-fn keep_bits(number: i64, value_type: ValueType) -> i64 {
+fn keep_bits(number: i128, value_type: ValueType) -> i128 {
     match value_type {
         ValueType::Bits { count } => wrap_unsigned(number, count),
         _ => number,
     }
 }
 
-fn get_unsigned(number: i64) -> Result<Value, Fault> {
+/// A number as a `uint` without a size, which is not below zero.
+fn get_unsigned(number: i128) -> Result<Value, Fault> {
     if number < 0 {
         return Err(format!("{number} is below zero, and a uint is not"));
     }
-    Ok(Value::Integer(number))
+    get_plain(number)
 }
 
 /// A float without what is after its point, as an integer.
 fn truncate(number: f64) -> Result<Value, Fault> {
     let whole = number.trunc();
-    // The limits of an i64, as floats. One past the upper limit is the first float too large.
-    let is_in_range = whole >= -(2f64.powi(63)) && whole < 2f64.powi(63);
+    // From the lowest `int` to past the highest `uint`.
+    let is_in_range = whole >= -(2f64.powi(63)) && whole < 2f64.powi(64);
     if !is_in_range {
         return Err(get_overflow());
     }
-    Ok(Value::Integer(whole as i64))
+    Ok(Value::integer(whole as i128))
 }
 
 fn calculate(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
-    if let (Value::Integer(lhs), Value::Integer(rhs)) = (lhs, rhs) {
-        return calculate_integers(op, lhs, rhs);
+    if let (Value::Integer(lhs, left_size), Value::Integer(rhs, right_size)) = (lhs, rhs) {
+        let left_size = get_operand_size(lhs, left_size);
+        let right_size = get_operand_size(rhs, right_size);
+        let size = get_common_size(left_size, right_size);
+        return calculate_integers(op, lhs, rhs, size);
     }
     if matches!(lhs, Value::Duration(_)) || matches!(rhs, Value::Duration(_)) {
         return calculate_durations(op, lhs, rhs);
@@ -385,28 +474,46 @@ fn calculate(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault>
     calculate_floats(op, get_number(lhs)?, get_number(rhs)?)
 }
 
-/// Integers stay integers: `5 / 2` is 2. Only a power below zero gives a float.
-fn calculate_integers(op: BinaryOperator, lhs: i64, rhs: i64) -> Result<Value, Fault> {
+/// Integers stay integers: `5 / 2` is 2. Only a power below zero gives a float. With a size,
+/// each is first made of that size, as C does it, and so is the result.
+fn calculate_integers(
+    op: BinaryOperator,
+    lhs: i128,
+    rhs: i128,
+    size: Option<IntegerSize>,
+) -> Result<Value, Fault> {
+    if op == BinaryOperator::Power && rhs < 0 {
+        return calculate_floats(op, lhs as f64, rhs as f64);
+    }
+    let lhs = wrap_to(lhs, size);
+    let rhs = wrap_to(rhs, size);
     let is_division = matches!(op, BinaryOperator::Divide | BinaryOperator::Modulo);
     if is_division && rhs == 0 {
         return Err(get_division_by_zero());
     }
-    if op == BinaryOperator::Power && rhs < 0 {
-        return calculate_floats(op, lhs as f64, rhs as f64);
-    }
     let result = match op {
+        BinaryOperator::Divide => lhs.checked_div(rhs),
+        BinaryOperator::Modulo => lhs.checked_rem(rhs),
+        _ if size.is_some() => calculate_wrapping(op, lhs, rhs),
         BinaryOperator::Add => lhs.checked_add(rhs),
         BinaryOperator::Subtract => lhs.checked_sub(rhs),
         BinaryOperator::Multiply => lhs.checked_mul(rhs),
-        BinaryOperator::Divide => lhs.checked_div(rhs),
-        BinaryOperator::Modulo => lhs.checked_rem(rhs),
         BinaryOperator::Power => raise_integer(lhs, rhs),
         _ => None,
     };
-    result.map(Value::Integer).ok_or_else(get_overflow)
+    keep_size(result.ok_or_else(get_overflow)?, size)
 }
 
-fn raise_integer(base: i64, exponent: i64) -> Option<i64> {
+/// A number as one of a size has it: unchanged without a size.
+fn wrap_to(number: i128, size: Option<IntegerSize>) -> i128 {
+    match size.map(|size| wrap(number, size)) {
+        Some(Value::Integer(wrapped, _)) => wrapped,
+        _ => number,
+    }
+}
+
+/// A whole power of 0 or more. None if 128 bits cannot hold it.
+fn raise_integer(base: i128, exponent: i128) -> Option<i128> {
     let exponent = u32::try_from(exponent).ok()?;
     base.checked_pow(exponent)
 }
@@ -450,13 +557,13 @@ fn calculate_durations(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Val
         (Op::Divide, Value::Duration(lhs), Value::Duration(rhs)) => {
             return calculate_floats(op, lhs, rhs);
         }
-        (Op::Multiply, Value::Duration(length), Value::Integer(_) | Value::Float(_)) => {
+        (Op::Multiply, Value::Duration(length), Value::Integer(..) | Value::Float(_)) => {
             length * get_number(rhs)?
         }
-        (Op::Multiply, Value::Integer(_) | Value::Float(_), Value::Duration(length)) => {
+        (Op::Multiply, Value::Integer(..) | Value::Float(_), Value::Duration(length)) => {
             get_number(lhs)? * length
         }
-        (Op::Divide, Value::Duration(length), Value::Integer(_) | Value::Float(_)) => {
+        (Op::Divide, Value::Duration(length), Value::Integer(..) | Value::Float(_)) => {
             get_number(calculate_floats(op, length, get_number(rhs)?)?)?
         }
         _ => return Err("this operator is not for durations".to_owned()),
@@ -491,7 +598,7 @@ fn compare_complex(op: BinaryOperator, lhs: Complex64, rhs: Complex64) -> Result
 
 fn get_ordering(lhs: Value, rhs: Value) -> Result<Ordering, Fault> {
     match (lhs, rhs) {
-        (Value::Integer(lhs), Value::Integer(rhs)) => Ok(lhs.cmp(&rhs)),
+        (Value::Integer(lhs, _), Value::Integer(rhs, _)) => Ok(lhs.cmp(&rhs)),
         (Value::Boolean(lhs), Value::Boolean(rhs)) => Ok(lhs.cmp(&rhs)),
         (Value::Duration(lhs), Value::Duration(rhs)) => compare_numbers(lhs, rhs),
         _ => compare_numbers(get_number(lhs)?, get_number(rhs)?),
@@ -505,30 +612,62 @@ fn compare_numbers(lhs: f64, rhs: f64) -> Result<Ordering, Fault> {
         .ok_or_else(|| "what is not a number is not compared".to_owned())
 }
 
+/// `&`, `|`, `^`, `<<` and `>>`. A shift keeps the size of what is shifted, and the others
+/// that of the two together.
 fn combine_bits(op: BinaryOperator, lhs: Value, rhs: Value) -> Result<Value, Fault> {
-    let (Value::Integer(lhs), Value::Integer(rhs)) = (lhs, rhs) else {
+    let (Value::Integer(lhs, left_size), Value::Integer(rhs, right_size)) = (lhs, rhs) else {
         return Err("an operator on bits is for integers".to_owned());
     };
-    let is_shift = matches!(op, BinaryOperator::ShiftLeft | BinaryOperator::ShiftRight);
-    if is_shift && rhs < 0 {
-        return Err(format!("a shift is by 0 places or more, and not {rhs}"));
+    let left_size = get_operand_size(lhs, left_size);
+    let right_size = get_operand_size(rhs, right_size);
+    match op {
+        BinaryOperator::ShiftLeft | BinaryOperator::ShiftRight => shift(op, lhs, rhs, left_size),
+        _ => {
+            let size = get_common_size(left_size, right_size);
+            let (lhs, rhs) = (wrap_to(lhs, size), wrap_to(rhs, size));
+            let result = match op {
+                BinaryOperator::BitAnd => lhs & rhs,
+                BinaryOperator::BitOr => lhs | rhs,
+                _ => lhs ^ rhs,
+            };
+            keep_size(result, size)
+        }
     }
-    let result = match op {
-        BinaryOperator::BitAnd => Some(lhs & rhs),
-        BinaryOperator::BitOr => Some(lhs | rhs),
-        BinaryOperator::BitXor => Some(lhs ^ rhs),
-        BinaryOperator::ShiftLeft => shift_left(lhs, rhs),
-        _ => shift_right(lhs, rhs),
-    };
-    result.map(Value::Integer).ok_or_else(get_overflow)
 }
 
-fn shift_left(number: i64, places: i64) -> Option<i64> {
+fn shift(
+    op: BinaryOperator,
+    number: i128,
+    places: i128,
+    size: Option<IntegerSize>,
+) -> Result<Value, Fault> {
+    if places < 0 {
+        return Err(format!("a shift is by 0 places or more, and not {places}"));
+    }
+    // A sized integer may be shifted out whole, and then nothing but its sign is left.
+    let is_past_the_end = places >= i128::from(MAX_BITS);
+    if is_past_the_end && size.is_none() {
+        return Err(get_overflow());
+    }
+    let result = match op {
+        BinaryOperator::ShiftLeft if is_past_the_end => Some(0),
+        BinaryOperator::ShiftLeft => shift_left(number, places),
+        _ => shift_right(number, places.min(i128::from(MAX_BITS))),
+    };
+    let result = result.ok_or_else(get_overflow)?;
+    match size {
+        Some(size) => Ok(wrap(result, size)),
+        // The bits of a number with no size are 64, and those shifted past them are dropped.
+        None => Ok(Value::integer(i128::from(result as i64))),
+    }
+}
+
+fn shift_left(number: i128, places: i128) -> Option<i128> {
     let places = u32::try_from(places).ok()?;
     number.checked_shl(places)
 }
 
-fn shift_right(number: i64, places: i64) -> Option<i64> {
+fn shift_right(number: i128, places: i128) -> Option<i128> {
     let places = u32::try_from(places).ok()?;
     number.checked_shr(places)
 }
@@ -567,7 +706,7 @@ fn get_finite_complex(number: Complex64) -> Result<Value, Fault> {
 
 pub(crate) fn describe(value: Value) -> &'static str {
     match value {
-        Value::Integer(_) => "an integer",
+        Value::Integer(..) => "an integer",
         Value::Float(_) => "a float",
         Value::Boolean(_) => "a boolean",
         Value::Duration(_) => "a duration",
@@ -612,11 +751,11 @@ mod tests {
         let divide = |lhs, rhs| apply_binary(BinaryOperator::Divide, lhs, rhs);
 
         assert_eq!(
-            divide(Value::Integer(5), Value::Integer(2)),
-            Ok(Value::Integer(2))
+            divide(Value::integer(5), Value::integer(2)),
+            Ok(Value::integer(2))
         );
         assert_eq!(
-            divide(Value::Float(5.0), Value::Integer(2)),
+            divide(Value::Float(5.0), Value::integer(2)),
             Ok(Value::Float(2.5))
         );
     }
@@ -626,42 +765,42 @@ mod tests {
         let raise = |lhs, rhs| apply_binary(BinaryOperator::Power, lhs, rhs);
 
         assert_eq!(
-            raise(Value::Integer(2), Value::Integer(10)),
-            Ok(Value::Integer(1024))
+            raise(Value::integer(2), Value::integer(10)),
+            Ok(Value::integer(1024))
         );
         assert_eq!(
-            raise(Value::Integer(2), Value::Integer(-1)),
+            raise(Value::integer(2), Value::integer(-1)),
             Ok(Value::Float(0.5))
         );
     }
 
     #[test]
     fn what_has_no_result_is_a_fault_and_not_a_panic() {
-        let largest = Value::Integer(i64::MAX);
+        let largest = Value::integer(i64::MAX.into());
 
-        assert!(apply_binary(BinaryOperator::Add, largest, Value::Integer(1)).is_err());
-        assert!(apply_binary(BinaryOperator::Divide, largest, Value::Integer(0)).is_err());
+        assert!(apply_binary(BinaryOperator::Add, largest, Value::integer(1)).is_err());
+        assert!(apply_binary(BinaryOperator::Divide, largest, Value::integer(0)).is_err());
         assert!(
             apply_binary(BinaryOperator::Modulo, Value::Float(1.0), Value::Float(0.0)).is_err()
         );
-        assert!(apply_unary(UnaryOperator::Negate, Value::Integer(i64::MIN)).is_err());
-        assert!(call_function("sqrt", &[Value::Integer(-1)]).is_err());
-        assert!(call_function("log", &[Value::Integer(0)]).is_err());
+        assert!(apply_unary(UnaryOperator::Negate, Value::integer(i64::MIN.into())).is_err());
+        assert!(call_function("sqrt", &[Value::integer(-1)]).is_err());
+        assert!(call_function("log", &[Value::integer(0)]).is_err());
     }
 
     #[test]
     fn a_value_is_widened_when_given_and_narrowed_only_by_a_cast() {
         assert_eq!(
-            fit(Value::Integer(1), ValueType::Float),
+            fit(Value::integer(1), ValueType::Float),
             Ok(Value::Float(1.0))
         );
         assert!(fit(Value::Float(2.7), INT).is_err());
-        assert_eq!(cast(Value::Float(2.7), INT), Ok(Value::Integer(2)));
-        assert_eq!(cast(Value::Float(-2.7), INT), Ok(Value::Integer(-2)));
+        assert_eq!(cast(Value::Float(2.7), INT), Ok(Value::integer(2)));
+        assert_eq!(cast(Value::Float(-2.7), INT), Ok(Value::integer(-2)));
         assert!(cast(Value::Float(-2.7), UINT).is_err());
         assert!(cast(Value::Float(1e300), INT).is_err());
         assert_eq!(
-            cast(Value::Integer(3), ValueType::Boolean),
+            cast(Value::integer(3), ValueType::Boolean),
             Ok(Value::Boolean(true))
         );
     }
@@ -679,7 +818,7 @@ mod tests {
             apply_binary(BinaryOperator::Divide, tenth, hundred),
             Ok(Value::Float(1.0))
         );
-        assert!(apply_binary(BinaryOperator::Less, tenth, Value::Integer(1)).is_err());
+        assert!(apply_binary(BinaryOperator::Less, tenth, Value::integer(1)).is_err());
         assert!(apply_binary(BinaryOperator::Multiply, tenth, hundred).is_err());
     }
 
@@ -688,19 +827,19 @@ mod tests {
         let is_less = |lhs, rhs| apply_binary(BinaryOperator::Less, lhs, rhs);
 
         assert_eq!(
-            is_less(Value::Integer(1), Value::Float(1.5)),
+            is_less(Value::integer(1), Value::Float(1.5)),
             Ok(Value::Boolean(true))
         );
         assert_eq!(
-            is_less(Value::Integer(2), Value::Integer(2)),
+            is_less(Value::integer(2), Value::integer(2)),
             Ok(Value::Boolean(false))
         );
-        assert!(is_less(Value::Boolean(true), Value::Integer(2)).is_err());
+        assert!(is_less(Value::Boolean(true), Value::integer(2)).is_err());
     }
 
     #[test]
     fn minus_zero_is_zero() {
-        let compare = |op| apply_binary(op, Value::Float(-0.0), Value::Integer(0));
+        let compare = |op| apply_binary(op, Value::Float(-0.0), Value::integer(0));
 
         assert_eq!(compare(BinaryOperator::Equal), Ok(Value::Boolean(true)));
         assert_eq!(compare(BinaryOperator::Less), Ok(Value::Boolean(false)));
@@ -712,8 +851,8 @@ mod tests {
 
         assert_eq!(call_function("cos", &[half_turn]), Ok(Value::Float(-1.0)));
         assert_eq!(
-            call_function("mod", &[Value::Integer(7), Value::Integer(4)]),
-            Ok(Value::Integer(3))
+            call_function("mod", &[Value::integer(7), Value::integer(4)]),
+            Ok(Value::integer(3))
         );
         assert_eq!(get_constant("tau"), get_constant("τ"));
         assert!(call_function("cosine", &[half_turn]).is_err());
@@ -731,43 +870,51 @@ mod tests {
             (uint8, 255, 255),
             (uint8, 256, 0),
             (uint8, -1, 255),
-            (ValueType::UnsignedInteger { bits: Some(63) }, -1, i64::MAX),
+            (
+                ValueType::UnsignedInteger { bits: Some(64) },
+                -1,
+                u64::MAX.into(),
+            ),
         ];
 
         for (value_type, given, kept) in cases {
-            assert_eq!(
-                fit(Value::Integer(given), value_type),
-                Ok(Value::Integer(kept)),
+            let fitted = fit(Value::integer(given), value_type).expect("fits");
+
+            assert!(
+                matches!(fitted, Value::Integer(number, Some(_)) if number == kept),
                 "{given}"
             );
         }
-        assert_eq!(cast(Value::Float(300.9), uint8), Ok(Value::Integer(44)));
+        assert_eq!(
+            cast(Value::Float(300.9), uint8),
+            fit(Value::integer(44), uint8)
+        );
     }
 
     #[test]
     fn bits_hold_what_fits_in_them_and_nothing_else() {
         let two_bits = ValueType::Bits { count: 2 };
 
-        assert_eq!(fit(Value::Integer(3), two_bits), Ok(Value::Integer(3)));
-        assert!(fit(Value::Integer(4), two_bits).is_err());
+        assert_eq!(fit(Value::integer(3), two_bits), Ok(Value::integer(3)));
+        assert!(fit(Value::integer(4), two_bits).is_err());
         assert!(fit(Value::Boolean(true), two_bits).is_err());
-        assert_eq!(cast(Value::Boolean(true), two_bits), Ok(Value::Integer(1)));
+        assert_eq!(cast(Value::Boolean(true), two_bits), Ok(Value::integer(1)));
     }
 
     #[test]
     fn bits_keep_the_lowest_bits_of_a_number_below_zero_and_of_a_change() {
         let two_bits = ValueType::Bits { count: 2 };
-        let (one, three) = (Value::Integer(1), Value::Integer(3));
+        let (one, three) = (Value::integer(1), Value::integer(3));
 
         // `!2` is every bit but the second, which is -3.
-        assert_eq!(fit(Value::Integer(!2), two_bits), Ok(Value::Integer(1)));
+        assert_eq!(fit(Value::integer(!2), two_bits), Ok(Value::integer(1)));
         assert_eq!(
             apply_to_stored(BinaryOperator::ShiftLeft, three, one, two_bits),
-            Ok(Value::Integer(2))
+            Ok(Value::integer(2))
         );
         assert_eq!(
             apply_to_stored(BinaryOperator::Add, three, one, two_bits),
-            Ok(Value::Integer(0))
+            Ok(Value::integer(0))
         );
     }
 }

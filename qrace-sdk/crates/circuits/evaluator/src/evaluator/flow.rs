@@ -48,7 +48,7 @@ impl LoopValues {
 
     fn get(&self, place: u64) -> Value {
         match self {
-            LoopValues::Range(range) => Value::Integer(range.get(place)),
+            LoopValues::Range(range) => Value::integer(range.get(place).into()),
             LoopValues::Listed(values) => values[place as usize],
         }
     }
@@ -103,7 +103,7 @@ impl Evaluator<'_> {
             }
         };
         for (values, block) in cases {
-            if self.get_integers(values)?.contains(&number) {
+            if self.get_whole_numbers(values)?.contains(&number) {
                 return self.run_block(&block.statements);
             }
         }
@@ -121,7 +121,7 @@ impl Evaluator<'_> {
         let mut reached = Vec::new();
         let mut left = measured.numbers.clone();
         for (values, block) in cases {
-            let wanted = self.get_integers(values)?;
+            let wanted = self.get_whole_numbers(values)?;
             let count_before = left.len();
             left.retain(|number| !wanted.contains(number));
             if left.is_empty() {
@@ -178,10 +178,10 @@ impl Evaluator<'_> {
         self.join(fork, get_any(first_half), if_side, else_side)
     }
 
-    fn get_integers(&mut self, expressions: &[Expression]) -> Result<Vec<i64>> {
+    fn get_whole_numbers(&mut self, expressions: &[Expression]) -> Result<Vec<i128>> {
         let mut numbers = Vec::with_capacity(expressions.len());
         for expression in expressions {
-            numbers.push(self.get_integer(expression)?);
+            numbers.push(self.get_whole_number(expression)?);
         }
         Ok(numbers)
     }

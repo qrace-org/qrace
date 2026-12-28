@@ -38,11 +38,14 @@ let evaluation = alqontrol_evaluator::evaluate(&program)?;
   `ceiling`, `mod`, `pow`, `real` and `imag`. A `complex` has `+`, `-`, `*`, `/`, `**`, `exp` and `sqrt`. Two
   integers divide to an integer: `1 / 2` is 0. `popcount(x)`, `rotl(x, n)` and `rotr(x, n)` are of bits and of
   integers with a size.
-- **A sized integer wraps around** when it is given a value or changed: a `uint[4]` at 15 is 0 after `+= 1`,
-  and an `int[8]` at 127 is -128. An expression is worked out in 64 bits whatever the sizes in it, so the sum
-  of two `uint[8]` is past 255 until it is given to one. An `int` or a `uint` without a size is kept in 64
-  bits, and going past them is an error. An `int` has a size of 64 at most, and a `uint` or a `bit` one of 63. A
-  `float` of any size is a 64-bit float.
+- **A sized integer wraps around** when it is given a value or changed: a `uint[4]` at 15 is 0 after `+= 1`, and an
+  `int[8]` at 127 is -128. It keeps its size through an expression, so the sum of two `uint[8]` that are 200 and 100
+  is 44. Of two sizes the larger is taken, and two that are as large, one with a sign and one without, make one
+  without. Arithmetic and the bit operators first make both sides of that size. A comparison goes by the values as
+  they are: a `uint[8]` of 5 is more than an `int[8]` of -1. An `int` or a `uint` without a size is kept in 64 bits,
+  with a sign, and going past them is an error. It is larger than every size below 64: a `uint[4]` at 15 and 1 make
+  16. A sized integer of 64 bits goes before it. A literal past the `int` range is a `uint[64]`, and so wraps around.
+  A size is 64 at most, and a `float` of any size is a 64-bit float.
 - **An `angle` is kept from 0 up to a turn** when it is given a value or changed: `angle a = -pi / 2;` is `3 * pi / 2`.
   One with a size is the nearest of as many steps as its bits count: an `angle[2]` is a number of quarter turns, and
   the even one of two that are as near. An expression with it is worked out as a float, and so is the angle of a gate:
@@ -196,7 +199,7 @@ and nothing of what it does.
 ## Limits
 
 - 65,536 qubits, and as many bits. An array has as many values at most.
-- A size of 1 to 63 for an `int`, a `uint`, and the bits a block declares.
+- A size of 1 to 64 for an `int`, a `uint`, and the bits a block declares.
 - 1,000,000 instructions, which take about 300 MB.
 - 100,000,000 passes of loops in all, so that a loop that never ends is stopped.
 - 1,000,000 applications of the gates a program defines, and gates applying gates 64 deep, so that a gate

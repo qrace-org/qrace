@@ -28,11 +28,11 @@ use crate::evaluator::{Definition, Evaluator, Flow, MAX_DEPTH, refuse};
 use crate::modifiers::{Modifier, count_controls, modify};
 use crate::scopes::{Binding, Members};
 use crate::standard_gates::{StandardGate, get_operation, get_standard_gate};
-use crate::values::{self, MAX_UNSIGNED_BITS, Value, ValueType};
+use crate::values::{self, MAX_BITS, Value, ValueType};
 
 const PHASE_NAME: &str = "gphase";
 /// The most bits that are read as one number.
-const MAX_BITS_IN_NUMBER: usize = MAX_UNSIGNED_BITS as usize;
+const MAX_BITS_IN_NUMBER: usize = MAX_BITS as usize;
 
 /// The qubits or bits an operand names: `q`, `q[0]` or `q[0:1]`.
 struct Selection {
@@ -154,9 +154,9 @@ impl Evaluator<'_> {
         };
         let mut number = 0;
         for (place, qubit) in qubits.iter().enumerate() {
-            number |= i64::from(device.measure(*qubit)) << place;
+            number |= i128::from(device.measure(*qubit)) << place;
         }
-        values::cast(Value::Integer(number), value_type).map_err(|fault| get_invalid(span, fault))
+        values::cast(Value::integer(number), value_type).map_err(|fault| get_invalid(span, fault))
     }
 
     /// The qubits an operand names: `q`, `q[0]` or `q[0:1]`.
@@ -190,9 +190,9 @@ impl Evaluator<'_> {
             let Some(is_one) = self.clbits[*clbit] else {
                 return Err(self.refuse_measured_bit(span, *clbit));
             };
-            number |= i64::from(is_one) << place;
+            number |= i128::from(is_one) << place;
         }
-        Ok(Value::Integer(number))
+        Ok(Value::from_bits(number, clbits.len() as u32))
     }
 
     /// Gives some bits the bits of a number, the first of them its lowest bit.
@@ -204,7 +204,7 @@ impl Evaluator<'_> {
     ) -> Result<()> {
         let number = get_bits_number(span, value, clbits.len())?;
         for (place, clbit) in clbits.iter().enumerate() {
-            let is_one = number >> place & 1 == 1;
+            let is_one = number >> place.min(MAX_BITS_IN_NUMBER) & 1 == 1;
             self.clbits[*clbit] = Some(is_one);
             let instruction = Instruction::SetClbit {
                 clbit: *clbit,
@@ -666,10 +666,10 @@ impl Evaluator<'_> {
 
 /// A value as the number whose bits are given to `bit_count` bits. A number below zero is
 /// what `~` makes of bits: its lowest bits are the ones given.
-pub(super) fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Result<i64> {
+pub(super) fn get_bits_number(span: Span, value: Value, bit_count: usize) -> Result<i128> {
     let number = match value {
-        Value::Integer(number) => number,
-        Value::Boolean(flag) => i64::from(flag),
+        Value::Integer(number, _) => number,
+        Value::Boolean(flag) => i128::from(flag),
         Value::Float(_) | Value::Duration(_) | Value::Complex(_) => {
             let message = format!("{} is not given to bits", values::describe(value));
             return Err(get_invalid(span, message));
@@ -689,7 +689,8 @@ fn check_measured_count(span: Span, qubit_count: usize, value_type: ValueType) -
         ValueType::Bits { count } => (count as usize, true),
         ValueType::Boolean => (1, true),
         ValueType::Integer { bits } | ValueType::UnsignedInteger { bits } => {
-            let bit_count = bits.map_or(MAX_BITS_IN_NUMBER, |bits| bits as usize);
+            // Without a size, one bit is the sign.
+            let bit_count = bits.map_or(MAX_BITS_IN_NUMBER - 1, |bits| bits as usize);
             (bit_count.min(MAX_BITS_IN_NUMBER), false)
         }
         ValueType::Float | ValueType::Angle { .. } | ValueType::Duration | ValueType::Complex => {

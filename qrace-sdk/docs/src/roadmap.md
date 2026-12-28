@@ -11,8 +11,7 @@ prototypes grow into is in [the design](./design.md).
 - An alias (`let`) that joins bits a block declares with bits declared outside every block.
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
   and the steps of a device are, which a circuit does not say.
-- A `uint` of 64 bits and integers of more, and the size of an integer carried through an expression, which is now
-  worked out in 64 bits and wraps when it is stored.
+- Integers of more than 64 bits.
 - An `input` as the size of a register, and one that is an array or a `complex`.
 
 ## Prototype 3: JavaScript, C# and Java

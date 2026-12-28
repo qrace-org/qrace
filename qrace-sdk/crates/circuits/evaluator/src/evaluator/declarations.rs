@@ -364,7 +364,7 @@ pub(super) fn get_library_gate_message(name: &str) -> String {
 /// and any other has none.
 fn get_starting_value(value_type: ValueType) -> Option<Value> {
     match value_type {
-        ValueType::Bits { .. } => Some(Value::Integer(0)),
+        ValueType::Bits { count } => Some(Value::from_bits(0, count)),
         ValueType::Duration => Some(Value::Duration(0.0)),
         _ => None,
     }

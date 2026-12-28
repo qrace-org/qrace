@@ -25,7 +25,7 @@ use crate::evaluator::declarations::combine;
 use crate::evaluator::ranges::get_place;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
-use crate::values::{Value, ValueType};
+use crate::values::{self, Value, ValueType};
 
 /// The most values an array may have.
 const MAX_ARRAY_SIZE: usize = 1 << 16;
@@ -137,7 +137,7 @@ impl Evaluator<'_> {
             .ok()
             .and_then(|n| array.sizes.get(n));
         match size {
-            Some(size) => Ok(Value::Integer(*size as i64)),
+            Some(size) => Ok(Value::integer(*size as i128)),
             None => {
                 let count = array.sizes.len();
                 let message = format!("this has {count} dimensions, and none at {number}");
@@ -367,7 +367,8 @@ fn get_empty_value(value_type: ValueType) -> Value {
         ValueType::Boolean => Value::Boolean(false),
         ValueType::Duration => Value::Duration(0.0),
         ValueType::Integer { .. } | ValueType::UnsignedInteger { .. } | ValueType::Bits { .. } => {
-            Value::Integer(0)
+            // 0 fits each of these, with the size of each.
+            values::fit(Value::integer(0), value_type).unwrap_or(Value::integer(0))
         }
     }
 }

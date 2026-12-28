@@ -23,7 +23,7 @@ use crate::evaluator::arrays::get_name_and_indices;
 use crate::evaluator::timing::get_duration_literal;
 use crate::evaluator::{Evaluator, refuse};
 use crate::scopes::Binding;
-use crate::values::{self, MAX_UNSIGNED_BITS, Value, ValueType};
+use crate::values::{self, MAX_BITS, Value, ValueType};
 
 impl Evaluator<'_> {
     pub(super) fn get_value(&mut self, expression: &Expression) -> Result<Value> {
@@ -72,9 +72,19 @@ impl Evaluator<'_> {
         values::get_number(value).map_err(|fault| get_invalid(expression.span, fault))
     }
 
+    /// A whole number that counts or picks something, and so is one of 64 bits.
     pub(super) fn get_integer(&mut self, expression: &Expression) -> Result<i64> {
+        let number = self.get_whole_number(expression)?;
+        i64::try_from(number).map_err(|_| {
+            let message = format!("{number} is too large here");
+            get_invalid(expression.span, message)
+        })
+    }
+
+    /// Any whole number, up to the largest `uint[64]`.
+    pub(super) fn get_whole_number(&mut self, expression: &Expression) -> Result<i128> {
         match self.get_value(expression)? {
-            Value::Integer(number) => Ok(number),
+            Value::Integer(number, _) => Ok(number),
             _ => Err(get_invalid(
                 expression.span,
                 "a whole number is needed here",
@@ -157,13 +167,13 @@ impl Evaluator<'_> {
     ) -> Result<Option<ValueType>> {
         let value_type = match &classical_type.kind {
             ClassicalTypeKind::IntType { size } => ValueType::Integer {
-                bits: self.get_bit_count(size.as_deref(), i64::BITS)?,
+                bits: self.get_bit_count(size.as_deref(), MAX_BITS)?,
             },
             ClassicalTypeKind::UintType { size } => ValueType::UnsignedInteger {
-                bits: self.get_bit_count(size.as_deref(), MAX_UNSIGNED_BITS)?,
+                bits: self.get_bit_count(size.as_deref(), MAX_BITS)?,
             },
             ClassicalTypeKind::BitType { size } => {
-                let count = self.get_bit_count(size.as_deref(), MAX_UNSIGNED_BITS)?;
+                let count = self.get_bit_count(size.as_deref(), MAX_BITS)?;
                 ValueType::Bits {
                     count: count.unwrap_or(1),
                 }
@@ -240,8 +250,5 @@ impl Evaluator<'_> {
 }
 
 fn get_integer_literal(value: u64) -> std::result::Result<Value, values::Fault> {
-    match i64::try_from(value) {
-        Ok(number) => Ok(Value::Integer(number)),
-        Err(_) => Err(format!("{value} is too large for an integer")),
-    }
+    Ok(Value::integer(i128::from(value)))
 }

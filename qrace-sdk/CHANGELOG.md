@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol`: `uint[64]`, and `bit[64]` in a block, are evaluated. They were refused.
 - `alqontrol`: `let` gives another name to bits a block declares, `let low = b[0:1];`. It was refused.
 - `alqontrol-ffi`: `alq_get_version` gives the version of the library that is loaded. A program knew only the one it was
   built with.
@@ -224,6 +225,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- `alqontrol`: a sized integer keeps its size through an expression: two `uint[8]` that are 200 and 100 add up to
+  44. The sum was 300 until it was stored.
 - `alqontrol`: a program is worked out up to three times faster, as its gates are not written out as text to find
   hardware qubits in.
 - `count_ops` counts a gate with open controls by a name of its own, as Qiskit does: `cx_o0` for `negctrl @ x`. It was

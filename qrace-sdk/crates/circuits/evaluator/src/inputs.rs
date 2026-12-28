@@ -146,9 +146,15 @@ fn get_literal(
 
 /// The size of a whole number, without its sign.
 fn get_whole(input: &str, name: &Identifier, value: f64) -> Result<u64> {
-    let is_whole = value.fract() == 0.0 && value.abs() <= MAX_WHOLE_FLOAT;
-    if !is_whole {
+    if value.fract() != 0.0 || !value.is_finite() {
         let message = format!("the input '{input}' takes a whole number, and is given {value}");
+        return Err(get_invalid(name.span, message));
+    }
+    if value.abs() > MAX_WHOLE_FLOAT {
+        let message = format!(
+            "the input '{input}' is given {value}, and past 2 to the power 53 a value given here \
+             is not told from the whole numbers beside it"
+        );
         return Err(get_invalid(name.span, message));
     }
     Ok(value.abs() as u64)

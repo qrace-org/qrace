@@ -37,7 +37,7 @@ pub(super) enum Question<'program> {
 }
 
 pub(super) enum Answer {
-    Known(i64),
+    Known(i128),
     /// It depends on bits that are measured as the program runs.
     Measured(MeasuredAnswer),
 }
@@ -46,12 +46,12 @@ pub(super) enum Answer {
 pub(super) struct MeasuredAnswer {
     clbits: Vec<usize>,
     /// At place `n`, the answer where the bits make the number `n`, the first the lowest.
-    pub numbers: Vec<i64>,
+    pub numbers: Vec<i128>,
 }
 
 impl MeasuredAnswer {
     /// The condition that the answer is one of some numbers.
-    pub fn is_any_of(&self, wanted: &[i64]) -> Condition {
+    pub fn is_any_of(&self, wanted: &[i128]) -> Condition {
         let holds = self.numbers.iter().map(|number| wanted.contains(number));
         Condition {
             clbits: self.clbits.clone(),
@@ -182,10 +182,10 @@ impl Evaluator<'_> {
         Ok(Flow::Next)
     }
 
-    fn ask(&mut self, question: &Question) -> Result<i64> {
+    fn ask(&mut self, question: &Question) -> Result<i128> {
         match question {
-            Question::IsTrue(condition) => Ok(i64::from(self.is_true(condition)?)),
-            Question::WhichNumber(expression) => self.get_integer(expression),
+            Question::IsTrue(condition) => Ok(i128::from(self.is_true(condition)?)),
+            Question::WhichNumber(expression) => self.get_whole_number(expression),
         }
     }
 
@@ -216,7 +216,7 @@ impl Evaluator<'_> {
         }
     }
 
-    fn ask_for_each_value(&mut self, question: &Question, clbits: &[usize]) -> Result<Vec<i64>> {
+    fn ask_for_each_value(&mut self, question: &Question, clbits: &[usize]) -> Result<Vec<i128>> {
         let value_count = 1 << clbits.len();
         let mut numbers = Vec::with_capacity(value_count);
         for number in 0..value_count {

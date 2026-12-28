@@ -37,20 +37,22 @@ impl Evaluator<'_> {
         name: &Identifier,
         arguments: &[Expression],
     ) -> Result<Option<Value>> {
-        let number = match (name.name.as_str(), arguments) {
+        let value = match (name.name.as_str(), arguments) {
             (POPCOUNT, [bits]) => {
                 let (number, _) = self.get_number_and_size(bits)?;
-                i64::from(number.count_ones())
+                Value::integer(i128::from(number.count_ones()))
             }
             (ROTATE_LEFT, [bits, places]) => {
                 let (number, size) = self.get_number_and_size(bits)?;
-                rotate_left(number, size, self.get_integer(places)?)
+                let turned = rotate_left(number, size, self.get_integer(places)?);
+                Value::from_bits(turned, size as u32)
             }
             (ROTATE_RIGHT, [bits, places]) => {
                 let (number, size) = self.get_number_and_size(bits)?;
                 // A turn to the right by some places is one to the left by the others.
                 let places = self.get_integer(places)?.rem_euclid(size as i64);
-                rotate_left(number, size, size as i64 - places)
+                let turned = rotate_left(number, size, size as i64 - places);
+                Value::from_bits(turned, size as u32)
             }
             (POPCOUNT | ROTATE_LEFT | ROTATE_RIGHT, _) => {
                 let count = arguments.len();
@@ -59,20 +61,20 @@ impl Evaluator<'_> {
             }
             _ => return Ok(None),
         };
-        Ok(Some(Value::Integer(number)))
+        Ok(Some(value))
     }
 
     /// Bits as a number of 0 or more, and how many they are. An expression is worked out once,
     /// as it may call a subroutine that changes something.
-    fn get_number_and_size(&mut self, bits: &Expression) -> Result<(i64, usize)> {
+    fn get_number_and_size(&mut self, bits: &Expression) -> Result<(i128, usize)> {
         let (number, size) = match &bits.kind {
             ExpressionKind::BitstringLiteral { width, .. } => {
-                (self.get_integer(bits)?, Some(*width as usize))
+                (self.get_whole_number(bits)?, Some(*width as usize))
             }
             ExpressionKind::Cast { classical_type, .. } => {
                 let value_type = self.get_value_type(classical_type)?;
                 let size = value_type.and_then(ValueType::get_bit_count);
-                (self.get_integer(bits)?, size)
+                (self.get_whole_number(bits)?, size)
             }
             ExpressionKind::UnaryExpression {
                 op: UnaryOperator::BitNot,
@@ -93,26 +95,26 @@ impl Evaluator<'_> {
 
     /// The same for a register, a variable, a constant or an array, or a member of one. The size
     /// is none if its type has none.
-    fn get_named_number_and_size(&mut self, bits: &Expression) -> Result<(i64, Option<usize>)> {
+    fn get_named_number_and_size(&mut self, bits: &Expression) -> Result<(i128, Option<usize>)> {
         let Some((name, indices)) = get_name_and_indices(bits) else {
             return Ok((0, None));
         };
         match (self.scopes.get(&name.name), indices.as_slice()) {
             (Some(Binding::Clbits(members)), []) => {
                 let size = members.indices.len();
-                Ok((self.get_integer(bits)?, Some(size)))
+                Ok((self.get_whole_number(bits)?, Some(size)))
             }
             (Some(Binding::Clbits(_)), [index]) => {
                 let clbits = self.select_clbit_members(&name, index)?;
                 let size = clbits.len();
                 match self.read_clbits(name.span, &clbits)? {
-                    Value::Integer(number) => Ok((number, Some(size))),
+                    Value::Integer(number, _) => Ok((number, Some(size))),
                     _ => Ok((0, None)),
                 }
             }
             (Some(Binding::Array { value_type, .. }), _) => {
                 let size = value_type.get_bit_count();
-                Ok((self.get_integer(bits)?, size))
+                Ok((self.get_whole_number(bits)?, size))
             }
             (
                 Some(Binding::Variable { .. } | Binding::Constant { .. } | Binding::BitAlias(_)),
@@ -129,7 +131,7 @@ impl Evaluator<'_> {
 
 /// Moves each of the lowest `size` bits of a number up by some places. Those that would leave
 /// at the top come in again at the bottom.
-fn rotate_left(number: i64, size: usize, places: i64) -> i64 {
+fn rotate_left(number: i128, size: usize, places: i64) -> i128 {
     let size = size as i64;
     let places = places.rem_euclid(size);
     let moved: Vec<usize> = (0..size)

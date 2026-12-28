@@ -708,10 +708,10 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
             "array[int, 2] a; int b = a[{0, 1}];",
             "a set of the members of an array is not evaluated yet",
         ),
-        ("uint[64] n;", "a size here is 1 to 63, and this is 64"),
+        ("uint[65] n;", "a size here is 1 to 64, and this is 65"),
         (
-            "int[64] n = 1; int[64] m = n[0:63];",
-            "more than 63 bits are not used as one number",
+            "if (true) { bit[64] a; bit b; let all = a ++ b; int m = all; }",
+            "more than 64 bits are not used as one number",
         ),
         (
             "qubit q; duration d = durationof({x q;});",
@@ -830,6 +830,123 @@ fn a_sized_integer_wraps_around_and_a_plain_one_does_not() {
     ";
 
     assert_eq!(run(program), ["x 0", "y 0", "z 0", "h 0", "s 0", "t 0"]);
+}
+
+#[test]
+fn a_sized_integer_keeps_its_size_through_an_expression() {
+    let cases = [
+        "uint[8] a = 200; uint[8] b = 100; uint c = a + b; if (c == 44)",
+        "uint[8] a = 200; uint[8] b = 100; if ((a + b) / 2 == 22)",
+        "uint[8] a = 200; uint[16] b = 100; if (a + b == 300)",
+        "uint[4] a = 15; if (a + 1 == 16)",
+        "uint[4] a = 0; if (~a == 15)",
+        "uint[4] a = 1; if (-a == 15)",
+        "uint[4] a = 9; if (a << 1 == 2)",
+        "int[8] a = 100; if (a + a == -56)",
+        "int[8] a = -1; uint[8] b = 2; if (a / b == 127)",
+        "uint[8] a = 255; if (uint[8](300) + a == 43)",
+    ];
+
+    for case in cases {
+        let program = format!("qubit q; {case} {{ x q; }}");
+
+        assert_eq!(run(&program), ["x 0"], "{case}");
+    }
+}
+
+#[test]
+fn an_integer_may_be_of_64_bits() {
+    let cases = [
+        "uint[64] a = 18446744073709551615; uint[64] b = a + 1; if (b == 0)",
+        "uint[64] a = 18446744073709551615; if (a + 2 == 1)",
+        "uint[64] a = 0; a -= 1; if (a == 18446744073709551615)",
+        "uint[64] a = 1; a <<= 63; if (a == 9223372036854775808)",
+        "uint[64] a = 18446744073709551615; if (popcount(a) == 64)",
+        "uint[64] a = 18446744073709551615; if (a[63] == 1)",
+        "int[64] a = 9223372036854775807; if (a + 1 < 0)",
+        "int a = -9223372036854775808; if (a < 0)",
+        "const bit[64] b = 18446744073709551615; if (popcount(b) == 64)",
+    ];
+
+    for case in cases {
+        let program = format!("qubit q; {case} {{ x q; }}");
+
+        assert_eq!(run(&program), ["x 0"], "{case}");
+    }
+}
+
+#[test]
+fn a_bit_register_of_64_with_its_top_bit_set_takes_every_bit_operator() {
+    let cases = [
+        "bit[64] c = b & b; if (c == b)",
+        "bit[64] c = b | b; if (c == b)",
+        "bit[64] c = b ^ b; if (c == 0)",
+        "bit[64] c = ~b; if (c == 0)",
+        "b = ~b; b = ~b; if (popcount(b) == 64)",
+        "if (b >> 0 == b)",
+        "if ((b << 0) > 0)",
+        "if (b >> 63 == 1)",
+        "bit[64] c = b << 1; if (popcount(c) == 63)",
+        "bit[64] c = rotl(b, 1) & b; if (c == b)",
+        "if (rotr(b, 1) >> 0 == b)",
+        "b &= b; b |= 0; b ^= 0; b >>= 0; b <<= 0; if (popcount(b) == 64)",
+        "bit[64] c = b[0:63] >> 0; if (c == b)",
+        "bit[64] c = b + 1; if (c == 0)",
+        "if (18446744073709551615 >> 0 == b)",
+        "if (~18446744073709551615 == 0)",
+    ];
+
+    for case in cases {
+        let program = format!("qubit q; if (true) {{ bit[64] b = ~0; {case} {{ x q; }} }}");
+
+        assert_eq!(run(&program), ["x 0"], "{case}");
+    }
+}
+
+#[test]
+fn the_bits_of_a_program_and_a_switch_take_a_top_bit_too() {
+    let program = "
+        qubit q; bit[64] b;
+        b = ~0;
+        b = b & b;
+        switch (b) { case 18446744073709551615 { x q; } default { y q; } }
+    ";
+
+    let gates = run(program);
+
+    assert_eq!(gates.last().map(String::as_str), Some("x 0"));
+}
+
+#[test]
+fn an_array_of_a_sized_type_starts_with_zeros_of_that_size() {
+    let program = "qubit q; array[uint[8], 1] a; if (~a[0] == 255) { x q; }";
+
+    assert_eq!(run(program), ["x 0"]);
+}
+
+#[test]
+fn an_integer_without_a_size_does_not_pass_64_bits() {
+    let programs = [
+        "int a = 9223372036854775807; int b = a + 1;",
+        "int a = 18446744073709551615;",
+        "uint a = 9223372036854775808;",
+        "int a = 1 << 64;",
+    ];
+
+    for program in programs {
+        let error = get_refusal(program);
+
+        assert_eq!(error.kind, ErrorKind::InvalidInput, "{program}");
+    }
+}
+
+#[test]
+fn an_integer_of_more_than_64_bits_is_refused() {
+    for program in ["int[128] a;", "uint[65] a;", "bit[65] a; int b = a;"] {
+        let error = get_refusal(program);
+
+        assert!(error.to_string().contains("64"), "{program}: {error}");
+    }
 }
 
 #[test]
