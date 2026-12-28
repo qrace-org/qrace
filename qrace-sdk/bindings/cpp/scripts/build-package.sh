@@ -45,5 +45,5 @@ for file in alqontrol-config.cmake alqontrol-config-version.cmake; do
     sed -e "s/@version@/$version/" -e "s/@extension@/.$extension/" "$cpp_dir/cmake/$file.in" \
         > "$package_dir/lib/cmake/alqontrol/$file"
 done
-tar --numeric-owner -czf "$archive" -C "$work_dir" "$package_name"
+"$cpp_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"
 echo "$archive"

@@ -30,5 +30,5 @@ cp go.mod README.md "$repository_dir/LICENSE" "$package_dir"
 # The tests need the repository, and stay in it.
 find . -maxdepth 1 -name '*.go' ! -name '*_test.go' -exec cp {} "$package_dir" \;
 cp -R internal/failure internal/generated internal/native "$package_dir/internal"
-tar --numeric-owner -czf "$archive" -C "$work_dir" alqontrol
+"$go_dir/../scripts/pack-folder.sh" "$package_dir" "$archive"
 echo "$archive"
