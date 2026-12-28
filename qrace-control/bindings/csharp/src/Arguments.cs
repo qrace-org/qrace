@@ -28,6 +28,14 @@ internal static class Arguments
         return (uint)count;
     }
 
+    /// <summary>The address of a module or the number of a DAC: a number from 0 to 255.</summary>
+    internal static byte CheckByte(int number, string name)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(number, name);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(number, byte.MaxValue, name);
+        return (byte)number;
+    }
+
     /// <summary>A text without a zero character.</summary>
     internal static string CheckText(string text, string name)
     {

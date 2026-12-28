@@ -10,6 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
+using System.Runtime.CompilerServices;
 using Rfqontrol.Generated;
 
 namespace Rfqontrol;
@@ -208,10 +209,8 @@ public sealed class SpiRack : IDisposable
         handle.Dispose();
     }
 
-    private static byte Check(int number)
+    private static byte Check(int number, [CallerArgumentExpression(nameof(number))] string name = "")
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(number);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(number, byte.MaxValue);
-        return (byte)number;
+        return Arguments.CheckByte(number, name);
     }
 }

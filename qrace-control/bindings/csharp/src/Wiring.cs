@@ -53,8 +53,8 @@ public sealed class Wiring : IDisposable
             {
                 Coupler = Check(line.Key),
                 Component = Check(line.Value.Component),
-                Module = checked((byte)line.Value.Module),
-                Dac = checked((byte)line.Value.Dac),
+                Module = Arguments.CheckByte(line.Value.Module, nameof(lines)),
+                Dac = Arguments.CheckByte(line.Value.Dac, nameof(lines)),
                 Resistance = line.Value.Resistance,
             })],
             Crosstalk = [.. lines.Crosstalk.Select(crosstalk => new RfqTwinCrosstalk

@@ -53,6 +53,20 @@ public class TwinValueTests
         Assert.Contains(4, readout.GetModules().Keys);
     }
 
+    [Theory]
+    [InlineData(300, 1)]
+    [InlineData(-1, 1)]
+    [InlineData(4, 300)]
+    public void A_bias_line_at_no_module_or_DAC_is_refused(int module, int dac)
+    {
+        var lines = new WiringLines
+        {
+            Biases = new Dictionary<string, BiasLine> { ["c01"] = new("spi", module, dac) },
+        };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => Wiring.Create(lines));
+    }
+
     private static Chip MakeChip()
     {
         var coupler = new Coupler(["q0", "q1"], 7e9, -100e6, [80e6, 80e6], 0.25)
