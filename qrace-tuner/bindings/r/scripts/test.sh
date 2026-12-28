@@ -35,6 +35,11 @@ export R_LIBS="$work_dir/library"
 Rscript -e 'install.packages(commandArgs(TRUE), lib = Sys.getenv("R_LIBS"), repos = NULL)' \
     "$rfqontrol_archive" "$archive"
 
+if ! tar -xzOf "$archive" rfqontrol.tuner/DESCRIPTION | grep -q "^Packaged: [^;]*; rfqontrol.tuner$"; then
+    echo "The package names who built it" >&2
+    exit 1
+fi
+
 echo "R's own check:"
 R CMD check --no-manual --output="$work_dir" "$archive" > "$work_dir/check.txt" ||
     { cat "$work_dir/check.txt" >&2; exit 1; }

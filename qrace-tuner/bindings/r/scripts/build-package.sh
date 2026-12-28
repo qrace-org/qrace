@@ -33,5 +33,12 @@ cp generated/rfqontrol_tuner/*.c "$package_dir/src"
 cp "$repository_dir/crates/interface/c/include/rfqontrol_tuner.h" "$package_dir/src"
 cp "$repository_dir/LICENSE" "$package_dir/inst"
 sed "s/@version@/$version/" DESCRIPTION.in > "$package_dir/DESCRIPTION"
-(cd "$r_dir/packages" && R CMD build "$package_dir") >&2
+(cd "$work_dir" && R CMD build "$package_dir") >&2
+built_dir="$work_dir/built"
+mkdir "$built_dir"
+tar -xzf "$work_dir/$(basename "$archive")" -C "$built_dir"
+# R signs a package with the login name of whoever builds it.
+sed 's/^\(Packaged: [^;]*;\) .*/\1 rfqontrol.tuner/' "$built_dir/rfqontrol.tuner/DESCRIPTION" > "$work_dir/DESCRIPTION"
+mv "$work_dir/DESCRIPTION" "$built_dir/rfqontrol.tuner"
+"$r_dir/../scripts/pack-folder.sh" "$built_dir/rfqontrol.tuner" "$archive"
 echo "$archive"
