@@ -85,7 +85,7 @@ print(names(compiled$clusters))
 
 | R | Gives |
 | --- | --- |
-| `compute_outputs(program, results, repetitions, ...)` | A list by name of each [`output`](./openqasm.md#outputs) of the program: its `kind`, `width`, `shape` and `values`, shot after shot. `inputs`, `includes`, `time_step` and `device` are those it was compiled with. |
+| `compute_outputs(program, results, repetitions, ...)` | A list by name of each [`output`](./openqasm.md#outputs) of the program: its `kind`, `width`, `shape` and `values`, shot after shot. `inputs`, `includes`, `time_step`, `loop_strategy` and `device` are those it was compiled with. |
 | `join_bits(results, register)` | The number that the bits of a register make, for each shot. |
 | `acquisition_result(protocol, bin_mode, repetitions, kind, values)` | A result, as for a test of your own code. |
 

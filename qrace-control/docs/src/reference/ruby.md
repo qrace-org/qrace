@@ -116,7 +116,7 @@ A value that nothing was acquired for is NaN. See [Results](./qblox-compiler.md#
 
 | Ruby | Gives |
 | --- | --- |
-| `Rfqontrol.compute_outputs(program, results, repetitions, ...)` | The `output` variables of a program from the results of a run of it, each an `OutputResult` by its name: `kind`, `width`, `shape` and `values`. It takes `inputs:`, `includes:`, `time_step:` and `device:`, as the program was compiled with. |
+| `Rfqontrol.compute_outputs(program, results, repetitions, ...)` | The `output` variables of a program from the results of a run of it, each an `OutputResult` by its name: `kind`, `width`, `shape` and `values`. It takes `inputs:`, `includes:`, `time_step:`, `loop_strategy:` and `device:`, as the program was compiled with. |
 | `Rfqontrol.join_bits(results, register)` | One number for each repetition, whose bit `k` is what `register[k]` was measured as. |
 
 ## Schedules

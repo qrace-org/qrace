@@ -135,7 +135,7 @@ A value that nothing was acquired for is NaN. See [Results](./qblox-compiler.md#
 
 | Dart | Gives, in a `Future` |
 | --- | --- |
-| `computeOutputs(program, results, repetitions, ...)` | The `output` variables of a program from the results of a run of it, each an `OutputResult` by its name: `kind`, `width`, `shape` and `values`. It takes `inputs`, `includes`, `timeStep` and `device`, as the program was compiled with. |
+| `computeOutputs(program, results, repetitions, ...)` | The `output` variables of a program from the results of a run of it, each an `OutputResult` by its name: `kind`, `width`, `shape` and `values`. It takes `inputs`, `includes`, `timeStep`, `loopStrategy` and `device`, as the program was compiled with. |
 | `joinBits(results, register)` | One number for each repetition, whose bit `k` is what `register[k]` was measured as. |
 
 ## Schedules

@@ -164,9 +164,10 @@ dimension varying fastest, and its dimensions if it has more than one:
 In the package `github.com/chalmersnextlabs/rfqontrol/bindings/go/qasm`, `qasm.Parse(program)`
 returns the [syntax tree](./openqasm.md#the-syntax-tree), as JSON text, and
 `qasm.ConvertToSchedule(program)` the [`schedule.Schedule`](./schedule.md) the program is, to be run
-once.
+once: `Repetitions` of the options, or `schedule.WithRepetitions(n)`, says how many times it is
+run otherwise.
 `examples/run_program` runs a program file and counts what each bit measured, and
-`examples/run_two_qubits` first sets the flux biases on an SPI rack. `Repetitions` of the options, or `schedule.WithRepetitions(n)`, says how many times it is run.
+`examples/run_two_qubits` first sets the flux biases on an SPI rack.
 
 ## Set an SPI rack
 

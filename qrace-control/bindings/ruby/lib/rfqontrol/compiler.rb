@@ -45,7 +45,6 @@ module Rfqontrol
     compiled&.close
   end
 
-  # Copies the options of a compilation into the library.
   # Converts an OpenQASM 3 program to a Schedule of gates, run `repetitions` times, which compile_to_device
   # takes. A `durationof` or a `stretch` of gates needs the `device`.
   def self.convert_to_schedule(program, repetitions: 1, inputs: {}, includes: {}, time_step: nil,
@@ -82,6 +81,7 @@ module Rfqontrol
     options&.close
   end
 
+  # Copies the options of a compilation into the library.
   def self.make_options(inputs, includes, time_step, max_operations, loop_strategy = nil)
     options = RfqontrolLayer.conversion_options_new
     inputs.each { |name, value| Input.add(options, name.to_s, value) }
