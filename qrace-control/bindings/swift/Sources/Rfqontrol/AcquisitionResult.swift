@@ -37,6 +37,23 @@ public struct AcquisitionResult: Equatable, Sendable {
     public let repetitions: Int
     public let values: Values
 
+    public init(
+        acquisitionProtocol: AcquisitionProtocol,
+        binMode: BinMode,
+        repetitions: Int,
+        values: Values
+    ) {
+        self.acquisitionProtocol = acquisitionProtocol
+        self.binMode = binMode
+        self.repetitions = repetitions
+        self.values = values
+    }
+
+    /// Copies the results of a run into what the library takes.
+    static func writeAll(_ results: [String: AcquisitionResult]) throws -> [RfqontrolLayer.AcquisitionResult] {
+        try results.sorted { $0.key < $1.key }.map { label, result in try result.write(label) }
+    }
+
     /// Copies one result.
     init(_ result: RfqontrolLayer.AcquisitionResult) {
         acquisitionProtocol = AcquisitionProtocol(rawValue: result.protocol_.rawValue)!
@@ -73,6 +90,53 @@ public struct AcquisitionResult: Equatable, Sendable {
         }
     }
 
+    private func write(_ label: String) throws -> RfqontrolLayer.AcquisitionResult {
+        var written = RfqontrolLayer.AcquisitionResult(
+            label: label,
+            protocol_: RfqontrolLayer.AcquisitionProtocol(rawValue: acquisitionProtocol.rawValue)!,
+            binMode: RfqontrolLayer.BinMode(rawValue: binMode.rawValue)!,
+            repetitions: try Checks.checkCount(repetitions, "repetitions"),
+            kind: .iq,
+            values: [],
+            imaginary: [],
+            counts: [],
+            occurrences: [],
+            traceEnds: []
+        )
+        switch values {
+        case .thresholded(let bits):
+            written.kind = .thresholded
+            written.values = bits
+        case .iq(let points):
+            written.values = points.map(\.i)
+        case .counts(let counts):
+            written.kind = .counts
+            written.values = counts
+        case .distribution(let found):
+            written.kind = .distribution
+            written.counts = try found.map { try Checks.checkCount($0.count, "a count") }
+            written.occurrences = try found.map { try Checks.checkCount($0.occurrences, "occurrences") }
+        case .times(let times):
+            written.kind = .times
+            written.values = times
+        case .timeTraces(let windows):
+            written.kind = .timeTraces
+            written.values = windows.flatMap { $0 }
+            var end = 0
+            written.traceEnds = windows.map { window in
+                end += window.count
+                return end
+            }
+        }
+        // The library takes as many imaginary parts as values.
+        if case .iq(let points) = values {
+            written.imaginary = points.map(\.q)
+        } else {
+            written.imaginary = Array(repeating: 0, count: written.values.count)
+        }
+        return written
+    }
+
     /// Cuts the times of all windows, which are one after the other, where each window ends.
     private static func readTraces(_ result: RfqontrolLayer.AcquisitionResult) -> [[Double]] {
         var traces: [[Double]] = []
@@ -89,10 +153,20 @@ public struct AcquisitionResult: Equatable, Sendable {
 public struct IQPoint: Hashable, Sendable {
     public let i: Double
     public let q: Double
+
+    public init(i: Double, q: Double) {
+        self.i = i
+        self.q = q
+    }
 }
 
 /// How many repetitions had a count of triggers.
 public struct TriggerCount: Hashable, Sendable {
     public let count: Int
     public let occurrences: Int
+
+    public init(count: Int, occurrences: Int) {
+        self.count = count
+        self.occurrences = occurrences
+    }
 }

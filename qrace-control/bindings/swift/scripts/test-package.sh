@@ -46,6 +46,50 @@ swift run --quiet bell > output.txt
 diff "$swift_dir/examples/bell.txt" output.txt
 echo "ok"
 
+echo "The other examples, on the emulator:"
+cargo build --release --locked --package rfqontrol-emulator --manifest-path "$swift_dir/../../Cargo.toml"
+emulator=${CARGO_TARGET_DIR:-$swift_dir/../../target}/release/rfqontrol-emulator
+data=$swift_dir/../../crates/interface/rust/examples/data
+emulators=""
+trap 'kill $emulators 2>/dev/null || true; rm -rf "$work_dir"' EXIT
+
+# Starts an emulator and leaves where it listens in `address`.
+start_emulator() {
+    listening=$(mktemp "$work_dir/listening.XXXXXX")
+    "$emulator" "$@" >"$listening" &
+    emulators="$emulators $!"
+    tries=0
+    until grep -q . "$listening"; do
+        tries=$((tries + 1))
+        [ "$tries" -le 100 ] || { echo "the emulator said nothing" >&2; exit 1; }
+        sleep 0.1
+    done
+    address=$(awk 'NR == 1 { print $NF }' "$listening")
+}
+
+# Runs an example with its arguments; it must print the text given first.
+run_example() {
+    expected=$1
+    cp "$swift_dir/examples/$2.swift" Sources/bell/main.swift
+    shift 2
+    swift run --quiet bell "$@" >output.txt
+    grep -q "$expected" output.txt || { cat output.txt >&2; exit 1; }
+    echo "ok"
+}
+
+start_emulator qblox --port 0 --module 2=qcm-rf --module 4=qrm-rf
+run_example "q0: " run_schedule "$address" "$data/gates.json" "$data/hardware_config.json" \
+    "$data/device_config.yaml"
+start_emulator qblox --port 0
+run_example "Sequencer 0 in slot 4: stopped" run_sequence "$address" 4 0 "$data/sequence.json"
+start_emulator spirack --module 2=s4g
+run_example "dac 0 of module 2: 0.0 A -> 0.001" set_spi_rack "$address" 2 S4g 0 1.5e-3
+start_emulator spirack --module 2=s4g
+port=$address
+start_emulator qblox --port 0 --module 2=qcm-rf --module 4=qrm-rf --module 6=qcm
+run_example "1024 shots" run_two_qubits "$address" "$port" 2 "$data/two_qubits.qasm" \
+    "$data/two_qubits_device_config.json" "$data/two_qubits_hardware_config.json" 1.5e-3
+
 echo "The examples of the docs:"
 for page in "$swift_dir/README.md" "$swift_dir/../../docs/src/reference/swift.md"; do
     rm -f "$work_dir"/example*.swift

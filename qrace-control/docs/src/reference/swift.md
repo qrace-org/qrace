@@ -1,8 +1,9 @@
 # Swift
 
 The package is in `bindings/swift`, for Swift 6 or later. It is written by hand over the
-[generated low layer](./bindgen.md#swift) of the [C ABI](./c-abi.md). It compiles a program, runs it on a cluster and
-starts a [twin](./twin.md); what it does not have yet is on the [roadmap](../roadmap.md#wrappers-in-other-languages).
+[generated low layer](./bindgen.md#swift) of the [C ABI](./c-abi.md). It compiles programs and schedules,
+runs them on a cluster, sets an SPI rack and starts a [twin](./twin.md). The examples are in
+`bindings/swift/examples`.
 
 ```swift
 import Foundation
@@ -131,13 +132,93 @@ hold and the `values`, an enum:
 
 A value that nothing was acquired for is NaN. See [Results](./qblox-compiler.md#results).
 
+## Outputs
+
+| Swift | Gives |
+| --- | --- |
+| `computeOutputs(_:results:repetitions:...)` | The `output` variables of a program from the results of a run of it, each an `OutputResult` by its name: `kind`, `width`, `shape` and `values`, an enum of `.booleans`, `.integers` and `.numbers`. It takes `inputs`, `includes`, `timeStep` and `device`, as the program was compiled with. |
+| `joinBits(_:register:)` | One number for each repetition, whose bit `k` is what `register[k]` was measured as. |
+
+## Schedules
+
+A schedule is built of [operations](./schedule.md), or read from a file, placed in time with the device configuration
+and compiled for the clusters:
+
+```swift
+import Rfqontrol
+
+let builder = try ScheduleBuilder(name: "excite", repetitions: 100)
+try builder.add(.reset(qubits: ["q0"]))
+try builder.add(.x(qubit: "q0"))
+try builder.add(.measure(qubits: ["q0"]))
+
+let device = try DeviceConfig(contentsOfFile: "device.json")
+let hardware = try HardwareConfig(contentsOfFile: "hardware.json")
+let timed = try compileToDevice(builder.build(), device: device)
+let compiled = try compileTimedSchedule(timed, hardware: hardware)
+print(compiled.clusters.keys)
+```
+
+| Swift | Gives |
+| --- | --- |
+| `ScheduleOperation.x(qubit:)`, `.squarePulse(...)`, ... | Each operation, under Python's name in camel case and its fields as labelled arguments. `LoopOperation` is `.loop`, `SteppedOperation` `.stepped`, `ConditionalOperation` `.conditional`, and a schedule done as one operation `.schedule`. |
+| `ScheduleBuilder(name:repetitions:clocks:duration:)` | `add(_:label:relTime:refOp:refPt:refPtNew:timingConstraints:)` places one; `build()` gives the `Schedule`. |
+| `TimingConstraint(...)` | When an operation starts relative to another, from and to a `ReferencePoint`. |
+| `Schedule`, `TimedSchedule` | Read with `init(contentsOfFile:)` or `init(json:)`, and written with `toJSON()`. |
+| `compileToDevice(_:device:)` | The `TimedSchedule` of a schedule. |
+| `compileTimedSchedule(_:hardware:)` | `CompiledInstructions`, as `compile` gives them. |
+
+## Sequencers
+
+A `Cluster` also runs its sequencers one by one, under Python's names in camel case:
+`uploadSequence(slot:sequencer:_:)`, `armSequencer`, `startSequencer`, `stopSequencer`, `startAllSequencers`,
+`stopAllSequencers`, `arm`, `getSequencerStatus`, `waitForSequencer(slot:sequencer:timeout:)`, `getAcquisitions`,
+`deleteAcquisitionData`, `storeScopeAcquisition` and `checkErrorQueue`. A `Q1Sequence`, Python's `Sequence`, has a
+`program` in Q1ASM and, by name, its `waveforms`, `weights` and `acquisitions`; `Q1Sequence(contentsOfFile:)` reads
+one of [`qblox-instruments`' sequence files](./qblox-cluster.md).
+
+The settings are read and set with `setReferenceSource`, `setModuleParameter` and `getModuleParameter`,
+`getSequencerConfig` and `updateSequencerConfig(slot:sequencer:changes:)`, `getScopeConfig` and `updateScopeConfig`,
+`getIOChannelConfig`, `updateIOChannelConfig` and `getIOChannelScopeData`, and `getChannelMap`, `setChannelMap`,
+`getAcquisitionChannelMap` and `setAcquisitionChannelMap`. A configuration is a `JSONValue`.
+
+## SPI racks
+
+```swift
+import Rfqontrol
+
+let chip = try Chip(contentsOfFile: "chip.toml")
+let wiring = try Wiring(contentsOfFile: "wiring.toml")
+let twin = try Twin(chip: chip, wiring: wiring)
+defer { twin.stop() }
+// In the laboratory this is a serial port, such as `/dev/ttyACM0`.
+let rack = try await SpiRack.connect(to: twin.rackAddresses["spi"]!)
+try await rack.addSpiModule(4, .s4g)
+try await rack.setRamp(module: 4, dac: 1, Ramp(rate: 10e-3, maxStep: 0.1e-3))
+try await rack.setCurrent(module: 4, dac: 1, to: 1.5e-3)
+print(try await rack.getCurrent(module: 4, dac: 1))
+```
+
+| Swift | Gives |
+| --- | --- |
+| `SpiRack.connect(to:timeout:)` | A `SpiRack`, an actor, closed with `close()`. |
+| `getFirmwareVersion()`, `getTemperature()`, `getBatteryVoltages()` | What the controller reports. |
+| `addSpiModule(_:_:)`, `getModules()` | The modules of the rack, `.s4g` or `.d5a`, by address. |
+| `setCurrent`, `getCurrent`, `setVoltage`, `getVoltage`, `setDacsZero` | The outputs, in amperes and volts. |
+| `setSpan`, `getSpan`, `getStepsize` | The `Span` of a DAC, such as `.rangeMaxBi`. |
+| `setRamp`, `getRamp`, `clearRamp` | The `Ramp` of a DAC. |
+| `isRamping`, `stopRamp()` | Answered at once, without awaiting: they stop a ramp on its way. |
+
+The calls of a [rack](./spi-rack.md) are done one after the other, on a thread of its own.
+
 ## The twin
 
 | Swift | Gives |
 | --- | --- |
 | `Chip`, `Wiring` | What the [twin](./twin.md) plays. Each is made with `init(contentsOfFile:)`, for `.toml` too, or `init(toml:)`, and has `toJSON()`. |
-| `Twin(chip:wiring:options:)` | A twin. The `TwinOptions` are the name of the `cluster` in the wiring, the `port`, the `seed` of the noise and `modules`, a `ModuleType` by slot. |
-| `clusterAddress`, `rackAddresses` | Where the cluster listens, and where each SPI rack does, by name. |
+| `Chip(transmons:resonators:...)`, `Wiring(drives:feedlines:...)` | The same made of values: `Transmon`, `Resonator` and `Coupler`, and `Connector`, `Feedline`, `FluxLine`, `BiasLine` and `Crosstalk`. |
+| `Twin(chip:wiring:options:)` | A twin. The `TwinOptions` are the name of the `cluster` in the wiring, the `port`, the `seed` of the noise, `idn`, `modules`, a `ModuleType` by slot, and the `otherClusters` of the wiring, each an `OtherCluster` by name. |
+| `clusterAddress`, `rackAddresses`, `otherClusterAddresses` | Where the cluster listens, and where each SPI rack and further cluster does, by name. |
 | `stop()` | Nothing. Stops it: its instruments take no more connections. |
 
 Call `stop()` once the clusters that connect to it are used no more, as with `defer` above. Without that, Swift may

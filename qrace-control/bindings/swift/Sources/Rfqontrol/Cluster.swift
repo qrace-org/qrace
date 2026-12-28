@@ -39,7 +39,7 @@ public actor Cluster {
     /// How long a call waits for the cluster if it is not told.
     public static let defaultTimeout = Duration.seconds(10)
 
-    private let queue = ClusterQueue()
+    private let queue = InstrumentQueue(label: "rfqontrol.cluster")
     /// None before it is connected, and once it is closed.
     private var openHandle: RfqontrolLayer.QbloxCluster?
 
@@ -124,7 +124,7 @@ public actor Cluster {
         openHandle = nil
     }
 
-    private var handle: RfqontrolLayer.QbloxCluster {
+    var handle: RfqontrolLayer.QbloxCluster {
         get throws {
             guard let openHandle else {
                 throw RfqontrolError(.connection, "the connection to the cluster is closed")
@@ -140,8 +140,13 @@ public actor Cluster {
 
 /// Where the calls on one cluster are done. Swift does the calls of an actor on threads that all tasks share,
 /// and a call that waits for an instrument would hold one of them.
-private final class ClusterQueue: SerialExecutor {
-    private let queue = DispatchQueue(label: "rfqontrol.cluster")
+/// A thread of its own for the calls of an instrument, which wait for it.
+final class InstrumentQueue: SerialExecutor {
+    private let queue: DispatchQueue
+
+    init(label: String) {
+        queue = DispatchQueue(label: label)
+    }
 
     func enqueue(_ job: consuming ExecutorJob) {
         let job = UnownedJob(job)

@@ -29,6 +29,57 @@ public struct Wiring: @unchecked Sendable {
         handle = try RfqontrolTwinLayer.wiringRead(text: toml, format: .toml)
     }
 
+    /// Makes a wiring of values: `drives` by transmon, `fluxes` and `biases` by coupler.
+    public init(
+        drives: [String: Connector],
+        feedlines: [Feedline],
+        fluxes: [String: FluxLine] = [:],
+        biases: [String: BiasLine] = [:],
+        crosstalk: [Crosstalk] = [],
+        synq: [String] = []
+    ) throws {
+        let values = RfqontrolTwinLayer.WiringValues(
+            drives: try drives.sorted { $0.key < $1.key }.map { transmon, connector in
+                RfqontrolTwinLayer.Drive(transmon: transmon, connector: try Wiring.write(connector))
+            },
+            feedlines: try feedlines.map { feedline in
+                RfqontrolTwinLayer.Feedline(
+                    transmons: feedline.transmons,
+                    source: try Wiring.write(feedline.source),
+                    sink: try Wiring.write(feedline.sink),
+                    noise: feedline.noise,
+                    delay: Int64(feedline.delay)
+                )
+            },
+            fluxes: try fluxes.sorted { $0.key < $1.key }.map { coupler, line in
+                RfqontrolTwinLayer.FluxLine(
+                    coupler: coupler, port: try Wiring.write(line.port), mixerFrequency: line.mixerFrequency)
+            },
+            biases: try biases.sorted { $0.key < $1.key }.map { coupler, line in
+                guard let module = UInt8(exactly: line.module), let dac = UInt8(exactly: line.dac) else {
+                    throw RfqontrolError(.invalidInput, "the bias of \(coupler) is on no DAC of an SPI rack")
+                }
+                return RfqontrolTwinLayer.BiasLine(
+                    coupler: coupler, component: line.component, module: module, dac: dac,
+                    resistance: line.resistance)
+            },
+            crosstalk: crosstalk.map {
+                RfqontrolTwinLayer.Crosstalk(line: $0.line, transmon: $0.transmon, gain: $0.gain, phase: $0.phase)
+            },
+            synq: synq
+        )
+        handle = try RfqontrolTwinLayer.wiringNew(values: values)
+    }
+
+    private static func write(_ connector: Connector) throws -> RfqontrolTwinLayer.Connector {
+        RfqontrolTwinLayer.Connector(
+            component: connector.component,
+            slot: try Checks.checkCount(connector.slot, "a slot"),
+            index: try Checks.checkCount(connector.index, "an index"),
+            gain: connector.gain
+        )
+    }
+
     /// Gives what was read as the text of JSON.
     public func toJSON() throws -> String {
         try RfqontrolTwinLayer.wiringToJson(wiring: handle)!

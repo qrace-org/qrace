@@ -29,6 +29,63 @@ public struct Chip: @unchecked Sendable {
         handle = try RfqontrolTwinLayer.chipRead(text: toml, format: .toml)
     }
 
+    /// Makes a chip of values, its parts by name.
+    public init(
+        transmons: [String: Transmon],
+        resonators: [String: Resonator],
+        couplers: [String: Coupler] = [:],
+        staticZZ: Bool = true,
+        noiseSeed: UInt64? = nil,
+        fluxPhaseBins: Int? = nil
+    ) throws {
+        let values = RfqontrolTwinLayer.ChipValues(
+            transmons: transmons.sorted { $0.key < $1.key }.map { name, transmon in
+                RfqontrolTwinLayer.Transmon(
+                    name: name,
+                    frequency: transmon.frequency,
+                    anharmonicity: transmon.anharmonicity,
+                    rabiFrequency: transmon.rabiFrequency,
+                    t1: transmon.t1,
+                    t2: transmon.t2,
+                    phaseDirection: RfqontrolTwinLayer.PhaseDirection(rawValue: transmon.phaseDirection.rawValue)!,
+                    residualPopulation: transmon.residualPopulation,
+                    frequencyDrift: transmon.frequencyDrift
+                )
+            },
+            resonators: resonators.sorted { $0.key < $1.key }.map { name, resonator in
+                RfqontrolTwinLayer.Resonator(
+                    name: name,
+                    frequency: resonator.frequency,
+                    dispersiveShift: resonator.dispersiveShift,
+                    bareFrequency: resonator.bareFrequency,
+                    criticalAmplitude: resonator.criticalAmplitude,
+                    internalQuality: resonator.internalQuality,
+                    couplingQuality: resonator.couplingQuality
+                )
+            },
+            couplers: couplers.sorted { $0.key < $1.key }.map { name, coupler in
+                RfqontrolTwinLayer.Coupler(
+                    name: name,
+                    transmons: coupler.transmons,
+                    maxFrequency: coupler.maxFrequency,
+                    asymmetry: coupler.asymmetry,
+                    anharmonicity: coupler.anharmonicity,
+                    couplings: coupler.couplings,
+                    directCoupling: coupler.directCoupling,
+                    t1: coupler.t1,
+                    t2: coupler.t2,
+                    fluxOffset: coupler.fluxOffset,
+                    fluxPerCurrent: coupler.fluxPerCurrent,
+                    fluxPerAmplitude: coupler.fluxPerAmplitude
+                )
+            },
+            staticZz: staticZZ,
+            noiseSeed: noiseSeed,
+            fluxPhaseBins: try fluxPhaseBins.map { try Checks.checkCount($0, "fluxPhaseBins") }
+        )
+        handle = try RfqontrolTwinLayer.chipNew(values: values)
+    }
+
     /// Gives what was read as the text of JSON.
     public func toJSON() throws -> String {
         try RfqontrolTwinLayer.chipToJson(chip: handle)!
