@@ -153,9 +153,19 @@ fn write_function(code: &mut Code, abi: &Abi, function: &Function) {
     );
     code.open(&format!("{keyword} {name}({}) {{", parameters.join(", ")));
     code.open("try {");
+    let handles_among_results = get_handles_among_results(function, &plan);
     match get_handle_result(function, &plan) {
         Some(type_name) => code.line(&format!("return new {type_name}({call});")),
-        None => code.line(&format!("return {call};")),
+        None if handles_among_results.is_empty() => code.line(&format!("return {call};")),
+        None => {
+            code.line(&format!("const results = {call};"));
+            for (field, type_name) in handles_among_results {
+                code.line(&format!(
+                    "results.{field} = new {type_name}(results.{field});"
+                ));
+            }
+            code.line("return results;");
+        }
     }
     code.close("} catch (error) {");
     code.line("  throw convert(error);");
@@ -183,6 +193,21 @@ fn get_handle_result<'a>(function: &'a Function, plan: &Plan<'a>) -> Option<&'a 
         ValueType::Handle(type_name) => Some(type_name),
         _ => None,
     }
+}
+
+/// The handles among the several results of a function: the field each is in, and its type.
+fn get_handles_among_results<'a>(function: &Function, plan: &Plan<'a>) -> Vec<(String, &'a str)> {
+    if matches!(function.returns, Returns::Value(_)) || plan.results.len() < 2 {
+        return Vec::new();
+    }
+    (plan.results.iter())
+        .filter_map(|result| match &result.value {
+            ValueType::Handle(type_name) => {
+                Some((get_script_name(&result.name), type_name.as_str()))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// The text of `index.d.ts`: the type of everything `index.js` exports, with its docs.

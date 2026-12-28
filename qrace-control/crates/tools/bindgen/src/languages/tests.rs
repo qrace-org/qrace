@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-use crate::abi::{Abi, Pass};
+use crate::abi::{Abi, Parameter, Pass, ValueType};
 use crate::classify::{Settings, classify};
 use crate::source::{Manifest, Source, add_source_text};
 
@@ -109,6 +109,23 @@ const SMALL_SOURCE: &str = r#"
     pub unsafe extern "C" fn abc_drawing_free(drawing: *mut AbcDrawing) {}
 "#;
 
+/// Two functions for `SMALL_SOURCE`: one takes an array of an enum's values, and one gives one.
+const COLORS_SOURCE: &str = r#"
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_set_colors(
+        drawing: *mut AbcDrawing,
+        colors: *const AbcColor,
+        color_count: usize,
+    ) -> AbcStatus { todo!() }
+
+    #[unsafe(no_mangle)]
+    pub unsafe extern "C" fn abc_drawing_get_colors(
+        drawing: *const AbcDrawing,
+        colors: *mut *const AbcColor,
+        color_count: *mut usize,
+    ) -> AbcStatus { todo!() }
+"#;
+
 /// The small ABI with the scale of a drawing a pointer that must be given.
 pub fn get_abi_with_required_scale() -> Abi {
     let mut abi = get_small_abi();
@@ -122,10 +139,35 @@ pub fn get_abi_with_required_scale() -> Abi {
     abi
 }
 
+/// The small ABI with the colors of a drawing, an array of an enum's values, set and read.
+pub fn get_abi_with_colors() -> Abi {
+    get_abi(&[SMALL_SOURCE, COLORS_SOURCE])
+}
+
+/// The small ABI with a copy of the drawing, a handle, among the results of
+/// `abc_drawing_get_size`.
+pub fn get_abi_with_copy_among_results() -> Abi {
+    let mut abi = get_small_abi();
+    let function = (abi.functions.iter_mut()).find(|item| item.name == "abc_drawing_get_size");
+    function.unwrap().parameters.push(Parameter {
+        name: "copy".to_owned(),
+        value: ValueType::Handle("AbcDrawing".to_owned()),
+        pass: Pass::Out,
+    });
+    abi
+}
+
 /// The ABI of `SMALL_SOURCE`, with a header on its files.
 pub fn get_small_abi() -> Abi {
+    get_abi(&[SMALL_SOURCE])
+}
+
+/// The ABI of the texts of a crate's source files, with a header on its files.
+fn get_abi(texts: &[&str]) -> Abi {
     let mut source = Source::default();
-    add_source_text(&mut source, "src/lib.rs", SMALL_SOURCE).unwrap();
+    for (index, text) in texts.iter().enumerate() {
+        add_source_text(&mut source, &format!("src/file{index}.rs"), text).unwrap();
+    }
     let manifest = Manifest {
         package: "abc-ffi".to_owned(),
         library: "abc_ffi".to_owned(),

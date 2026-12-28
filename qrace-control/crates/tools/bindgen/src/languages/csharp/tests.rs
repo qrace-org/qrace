@@ -14,7 +14,7 @@ use super::generate;
 use super::types::{get_constant_name, get_function_name, get_local_name};
 use super::types::{get_native_field_name, get_property_name};
 use crate::abi::{Abi, InternalLayer};
-use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
+use crate::languages::tests::{get_abi_with_colors, get_abi_with_required_scale, get_small_abi};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, name: &str) -> String {
@@ -48,6 +48,19 @@ fn a_failure_is_thrown_as_the_class_of_the_wrapper_if_it_has_one() {
     assert!(get_text(&abi, "AbcApi.cs").contains(
         "throw new global::Abc.AbcException((AbcStatus)status, message, line, column, detail);"
     ));
+}
+
+#[test]
+fn an_array_of_enums_is_copied_value_by_value() {
+    let api = get_text(&get_abi_with_colors(), "AbcApi.cs");
+
+    assert!(
+        api.contains("public static void DrawingSetColors(AbcDrawing? drawing, AbcColor[] colors)")
+    );
+    assert!(api.contains("var colorsNative = arena.Allocate<int>(colors.Length);"));
+    assert!(api.contains("colorsNative[i] = (int)Arena.Checked(colors[i]);"));
+    assert!(api.contains("public static AbcColor[] DrawingGetColors(AbcDrawing? drawing)"));
+    assert!(api.contains("colorsNativeRead[i] = (AbcColor)colorsNative[i];"));
 }
 
 #[test]

@@ -13,7 +13,8 @@
 use super::generate;
 use super::types::{get_addon_name, get_constant_name, get_function_name, get_parameter_name};
 use crate::abi::Abi;
-use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
+use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_copy_among_results, get_abi_with_required_scale};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, path: &str) -> String {
@@ -226,4 +227,22 @@ fn a_pointer_that_must_be_given_is_the_value_itself() {
     assert!(addon.contains("lines: Vec<AbcLine>, scale: f64) -> Result<NativeHandle>"));
     assert!(addon.contains("let scale_native = arena.value(scale_native);"));
     assert!(types.contains("lines: AbcLine[], scale: number): AbcDrawing;"));
+}
+
+#[test]
+fn a_handle_among_several_results_is_wrapped_in_its_class() {
+    let abi = get_abi_with_copy_among_results();
+
+    let addon = get_text(&abi, "addon/src/generated.rs");
+    assert!(addon.contains("    #[napi(js_name = \"copy\")]\n    pub copy: NativeHandle,\n"));
+    assert!(addon.contains(
+        "let copy_read = make_handle(copy_native, library::abc_drawing_free, \"AbcDrawing\", false);"
+    ));
+    let script = get_text(&abi, "index.js");
+    assert!(script.contains(
+        "    const results = addon.abcDrawingGetSize(unwrap(drawing, AbcDrawing, 'drawing'));\n    \
+         results.copy = new AbcDrawing(results.copy);\n    return results;\n"
+    ));
+    let declarations = get_text(&abi, "index.d.ts");
+    assert!(declarations.contains("{ width: number; height: number; copy: AbcDrawing };"));
 }

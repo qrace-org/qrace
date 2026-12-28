@@ -12,8 +12,9 @@
 
 use super::generate;
 use super::types::{get_local_name, get_type_name};
-use crate::abi::{Abi, Parameter, Pass, ValueType};
-use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
+use crate::abi::{Abi, ValueType};
+use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_copy_among_results, get_abi_with_required_scale};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, name: &str) -> String {
@@ -81,13 +82,7 @@ fn a_handle_crosses_to_an_isolate_as_its_address() {
 
 #[test]
 fn a_handle_among_several_results_is_refused() {
-    let mut abi = get_small_abi();
-    let function = (abi.functions.iter_mut()).find(|item| item.name == "abc_drawing_get_size");
-    function.unwrap().parameters.push(Parameter {
-        name: "copy".to_owned(),
-        value: ValueType::Handle("AbcDrawing".to_owned()),
-        pass: Pass::Out,
-    });
+    let abi = get_abi_with_copy_among_results();
 
     let error = generate(&abi).unwrap_err();
 

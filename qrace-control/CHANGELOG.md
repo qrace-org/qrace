@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The generator writes an array of enums for C#, and a handle among several results for JavaScript, where it is
+  wrapped in its class. It refused both.
 - The generator checks the functions it read against those the C header of the crate declares, in `include/<name>.h`.
   A function that a macro writes was left out of every wrapper without a word.
 - `required` in the `bindings.toml` of a C ABI says which pointers to one value must be given, and a layer then takes

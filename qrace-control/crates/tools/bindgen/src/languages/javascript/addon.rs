@@ -20,7 +20,7 @@ use super::types::{get_addon_name, is_float_array, to_native};
 use super::types::{get_c_member_type, get_c_type, get_c_zero, get_script_name, get_values_name};
 use crate::abi::is_called_by_users;
 use crate::abi::{Abi, Field, Function, Parameter, Pass, Returns, Struct, ValueType};
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::languages::code::{Code, get_template_body};
 use crate::languages::names::{check_own_names, split_words, to_pascal_case};
 use crate::languages::plan::{Plan, get_arrays_counted_by, get_fields_counted_by};
@@ -439,7 +439,7 @@ fn write_function(code: &mut Code, abi: &Abi, function: &Function) -> Result<()>
     let result_name = format!("{}Result", to_pascal_case(&split_words(&function.name)));
     if plan.results.len() > 1 {
         check_own_names(abi, std::slice::from_ref(&result_name))?;
-        write_result_object(code, &result_name, &plan)?;
+        write_result_object(code, &result_name, &plan);
     }
     let returned = get_return_type(function, &result_name, &plan);
     write_exported_function(code, function, &plan, &returned);
@@ -582,16 +582,11 @@ fn is_handle(parameter: &Parameter) -> bool {
 }
 
 /// The object a function with several results returns them in.
-fn write_result_object(code: &mut Code, result_name: &str, plan: &Plan) -> Result<()> {
+fn write_result_object(code: &mut Code, result_name: &str, plan: &Plan) {
     code.line("");
     code.line("#[napi(object, object_from_js = false)]");
     code.open(&format!("pub struct {result_name} {{"));
     for result in &plan.results {
-        if let ValueType::Handle(_) = result.value {
-            return Err(Error::new(
-                "JavaScript: a handle among several results is not written yet",
-            ));
-        }
         let addon_type = get_addon_member_type(&result.value, &result.pass);
         code.line(&format!(
             "#[napi(js_name = \"{}\")]",
@@ -600,7 +595,6 @@ fn write_result_object(code: &mut Code, result_name: &str, plan: &Plan) -> Resul
         code.line(&format!("pub {}: {addon_type},", result.name));
     }
     code.close("}");
-    Ok(())
 }
 
 fn get_return_type(function: &Function, result_name: &str, plan: &Plan) -> String {

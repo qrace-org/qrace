@@ -28,7 +28,7 @@ pub fn write_array_to_native(
     match value {
         ValueType::Bool => code.line(&format!("var {target} = arena.Bools({managed});")),
         ValueType::Text => code.line(&format!("var {target} = arena.Texts({managed});")),
-        ValueType::Struct(_) => {
+        ValueType::Struct(_) | ValueType::Enum(_) => {
             let native = get_native_type(value);
             code.line(&format!(
                 "var {target} = arena.Allocate<{native}>({managed}.Length);"
@@ -38,7 +38,7 @@ pub fn write_array_to_native(
             code.line(&format!("{target}[i] = {element};"));
             code.close("}");
         }
-        ValueType::Enum(_) | ValueType::Handle(_) | ValueType::OwnedText => {
+        ValueType::Handle(_) | ValueType::OwnedText => {
             return Err(Error::new(format!(
                 "C#: an array of {value:?} is not written yet"
             )));
@@ -64,7 +64,7 @@ pub fn write_array_from_native(
         ValueType::Text => code.line(&format!(
             "var {target} = Arena.ReadTexts({pointer}, {count});"
         )),
-        ValueType::Struct(_) => {
+        ValueType::Struct(_) | ValueType::Enum(_) => {
             let managed = get_managed_type(value);
             code.line(&format!(
                 "var {target} = new {managed}[{pointer} == null ? 0 : checked((int){count})];"
@@ -74,7 +74,7 @@ pub fn write_array_from_native(
             code.line(&format!("{target}[i] = {element};"));
             code.close("}");
         }
-        ValueType::Enum(_) | ValueType::Handle(_) | ValueType::OwnedText => {
+        ValueType::Handle(_) | ValueType::OwnedText => {
             return Err(Error::new(format!(
                 "C#: an array of {value:?} is not written yet"
             )));
