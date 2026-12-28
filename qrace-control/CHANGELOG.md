@@ -211,9 +211,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - JavaScript: long calls run on threads of their own, max(4, processors) of them at once, and a handle is freed off the
   event loop. They ran on Node's pool, where one that waited for a handle held a thread, so `UV_THREADPOOL_SIZE` no
   longer matters.
-- `rfqontrol-ffi`: `rfq_operation_gate` takes its gate as an `RfqGate`, and `rfq_qblox_set_module_parameter` and
-  `rfq_qblox_get_module_parameter` their parameter as an `RfqModuleParameter`, so that the layers take the enum. They
-  were `uint32_t`: C++, cgo and Rust callers that pass a plain number now need a cast, and C compiles as before.
+- `rfqontrol-ffi`: `rfq_operation_gate` takes an `RfqGate`, and the two functions of a module parameter an
+  `RfqModuleParameter`, where they took a `uint32_t` and refused a number that names none: a caller must now give a
+  value of the enum. C compiles as before; C++ and cgo need a cast from a number, and Rust the variant itself.
 - C#: the generated layers, `Rfqontrol.Generated` and `RfqontrolTwin.Generated`, are internal. A program could build on
   them, and break when they changed.
 - Java: the generated layers are internal, as `rfqontrol.RfqontrolLayer` and `rfqontrol.RfqontrolTwinLayer`. The packages
