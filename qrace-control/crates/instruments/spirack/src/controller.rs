@@ -57,8 +57,38 @@ pub trait Stream: Read + Write + Send {}
 // Every type with those abilities is a stream, without saying so.
 impl<T: Read + Write + Send> Stream for T {}
 
-/// A serial port as a stream.
+/// A serial port that is kept to one connection, as a stream.
 struct Port(SerialPort);
+
+impl Port {
+    /// Keeps the port to this connection: two that write to a rack at once garble each other's
+    /// bytes, and the rack takes what is left as values to set.
+    #[cfg(unix)]
+    fn lock(port: SerialPort) -> io::Result<Self> {
+        use rustix::fs::{FlockOperation, flock};
+
+        // A lock stops another connection of this library and any program that asks for one. The
+        // terminal's own exclusive mode stops others where the system keeps to it, which a
+        // pseudo-terminal on macOS does not.
+        flock(&port, FlockOperation::NonBlockingLockExclusive)?;
+        rustix::termios::ioctl_tiocexcl(&port)?;
+        Ok(Self(port))
+    }
+
+    /// Windows opens a serial port for one program at a time.
+    #[cfg(not(unix))]
+    fn lock(port: SerialPort) -> io::Result<Self> {
+        Ok(Self(port))
+    }
+}
+
+// Linux keeps a port exclusive after this connection if another program has it open too.
+#[cfg(unix)]
+impl Drop for Port {
+    fn drop(&mut self) {
+        let _ = rustix::termios::ioctl_tiocnxcl(&self.0);
+    }
+}
 
 impl Read for Port {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
@@ -104,26 +134,6 @@ pub(crate) struct Controller {
     active: Option<Chip>,
 }
 
-/// Keeps the port to this connection: two that write to a rack at once garble each other's
-/// bytes, and the rack takes what is left as values to set.
-#[cfg(unix)]
-fn lock(port: &SerialPort) -> io::Result<()> {
-    use rustix::fs::{FlockOperation, flock};
-
-    // A lock stops another connection of this library and any program that asks for one. The
-    // terminal's own exclusive mode stops others where the system keeps to it, which a
-    // pseudo-terminal on macOS does not.
-    flock(port, FlockOperation::NonBlockingLockExclusive)?;
-    rustix::termios::ioctl_tiocexcl(port)?;
-    Ok(())
-}
-
-/// Windows opens a serial port for one program at a time.
-#[cfg(not(unix))]
-fn lock(_port: &SerialPort) -> io::Result<()> {
-    Ok(())
-}
-
 impl Controller {
     pub(crate) fn open(port: &str, timeout: Duration) -> Result<Self> {
         if let Some(address) = port.strip_prefix(SOCKET_PREFIX) {
@@ -140,24 +150,18 @@ impl Controller {
                 format!("cannot open the serial port '{port}': {error}"),
             )
         };
-        let mut serial_port = SerialPort::open(port, BAUD_RATE).map_err(to_error)?;
-        lock(&serial_port).map_err(|error| {
-            Error::new(
-                ErrorKind::Connection,
-                format!(
-                    "the serial port '{port}' is in use: {error}; a rack takes one connection \
-                     at a time"
-                ),
-            )
-        })?;
-        serial_port.set_read_timeout(timeout).map_err(to_error)?;
-        serial_port.set_write_timeout(timeout).map_err(to_error)?;
+        let to_open_error = |error: io::Error| match error.kind() {
+            io::ErrorKind::ResourceBusy => to_lock_error(port, &error),
+            _ => to_error(error),
+        };
+        let serial_port = SerialPort::open(port, BAUD_RATE).map_err(to_open_error)?;
+        let mut locked_port =
+            Port::lock(serial_port).map_err(|error| to_lock_error(port, &error))?;
+        locked_port.0.set_read_timeout(timeout).map_err(to_error)?;
+        locked_port.0.set_write_timeout(timeout).map_err(to_error)?;
         // What an earlier program left unread is not an answer to this one.
-        serial_port.discard_buffers().map_err(to_error)?;
-        Ok(Self::new(Box::new(TimedStream::new(
-            Port(serial_port),
-            timeout,
-        ))))
+        locked_port.0.discard_buffers().map_err(to_error)?;
+        Ok(Self::new(Box::new(TimedStream::new(locked_port, timeout))))
     }
 
     /// Connects to a rack that is on a TCP socket, as an emulated one may be.
@@ -299,6 +303,16 @@ impl Controller {
             }
         }
     }
+}
+
+/// The error for a serial port that another connection has.
+fn to_lock_error(port: &str, error: &io::Error) -> Error {
+    Error::new(
+        ErrorKind::Connection,
+        format!(
+            "the serial port '{port}' is in use: {error}; a rack takes one connection at a time"
+        ),
+    )
 }
 
 /// The error for bytes that could not be sent to the rack.
