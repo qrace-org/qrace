@@ -1,7 +1,7 @@
 # rfqontrol for C++
 
-OpenQASM 3 programs compiled for Qblox clusters and run on them, in C++17, with no Python. A twin of a chip stands
-in where there is no hardware.
+OpenQASM 3 programs and schedules compiled for Qblox clusters and run on them, and SPI racks set, in C++17, with no
+Python. A twin of a chip stands in where there is no hardware.
 
 > Nothing is published yet: build the package here.
 
@@ -37,6 +37,7 @@ rest.
 | Folder | What it is |
 | --- | --- |
 | `include/` | The package, headers written by hand over the low layers |
+| `examples/`, `tests/` | Programs that use the package, and its tests, which run on the emulator |
 | `generated/` | The low layers of the library and of its twin, from the [wrapper generator](../../docs/src/reference/bindgen.md). Do not edit them: change the generator |
 | `pkgconfig/`, `cmake/` | What pkg-config and CMake read of the package to find it |
 | `packages/` | The package put together with its libraries, by `scripts/build-package.sh` |
@@ -49,5 +50,5 @@ scripts/build-package.sh
 scripts/test.sh
 ```
 
-`scripts/test-cmake.sh` builds the tests and the example with CMake against the package it finds. The toolchain
+`scripts/test-cmake.sh` builds the tests and the examples with CMake against the package it finds. The toolchain
 image has no CMake: run it where there is one, with the archive that `build-package.sh` named.

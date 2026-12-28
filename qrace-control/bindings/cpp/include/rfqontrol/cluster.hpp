@@ -22,8 +22,10 @@
 #include <string>
 
 #include <rfqontrol/compile.hpp>
+#include <rfqontrol/detail/check.hpp>
 #include <rfqontrol/generated/rfqontrol/api.hpp>
 #include <rfqontrol/results.hpp>
+#include <rfqontrol/sequencers.hpp>
 
 namespace rfqontrol {
 
@@ -132,7 +134,149 @@ public:
         return get_results(instructions);
     }
 
+    /// Replaces the sequence of a sequencer. Slots count from 1 and sequencers from 0.
+    void upload_sequence(int slot, int sequencer, const Sequence& sequence) {
+        generated::qblox_upload_sequence(handle_, check_slot(slot), check_sequencer(sequencer), sequence.handle());
+    }
+
+    void arm_sequencer(int slot, int sequencer) {
+        generated::qblox_arm_sequencer(handle_, check_slot(slot), check_sequencer(sequencer));
+    }
+
+    void start_sequencer(int slot, int sequencer) {
+        generated::qblox_start_sequencer(handle_, check_slot(slot), check_sequencer(sequencer));
+    }
+
+    void stop_sequencer(int slot, int sequencer) {
+        generated::qblox_stop_sequencer(handle_, check_slot(slot), check_sequencer(sequencer));
+    }
+
+    void start_all_sequencers() {
+        generated::qblox_start_all_sequencers(handle_);
+    }
+
+    void stop_all_sequencers() {
+        generated::qblox_stop_all_sequencers(handle_);
+    }
+
+    void check_error_queue() {
+        generated::qblox_check_error_queue(handle_);
+    }
+
+    /// Arms the sequencers that the instructions use.
+    void arm(const ClusterInstructions& instructions) {
+        generated::qblox_arm(handle_, instructions.handle());
+    }
+
+    SequencerStatus get_sequencer_status(int slot, int sequencer) {
+        return detail::read_status(
+            generated::qblox_get_sequencer_status(handle_, check_slot(slot), check_sequencer(sequencer)));
+    }
+
+    /// Waits until a sequencer no longer runs, and gives how it is then.
+    SequencerStatus wait_for_sequencer(
+        int slot,
+        int sequencer,
+        std::chrono::milliseconds timeout = detail::default_timeout
+    ) {
+        return detail::read_status(generated::qblox_wait_for_sequencer(
+            handle_, check_slot(slot), check_sequencer(sequencer), detail::check_timeout(timeout)));
+    }
+
+    /// Gives what a sequencer acquired, by the name of each acquisition.
+    std::map<std::string, SequencerAcquisition> get_acquisitions(int slot, int sequencer) {
+        return detail::read_acquisitions(
+            generated::qblox_get_acquisitions(handle_, check_slot(slot), check_sequencer(sequencer)));
+    }
+
+    /// Clears what a sequencer acquired, keeping its acquisitions.
+    void delete_acquisition_data(int slot, int sequencer) {
+        generated::qblox_delete_acquisition_data(handle_, check_slot(slot), check_sequencer(sequencer));
+    }
+
+    /// Moves the trace that the scope of a module recorded into an acquisition.
+    void store_scope_acquisition(int slot, int sequencer, const std::string& name) {
+        generated::qblox_store_scope_acquisition(handle_, check_slot(slot), check_sequencer(sequencer), name);
+    }
+
+    void set_reference_source(bool is_internal) {
+        generated::qblox_set_reference_source(handle_, is_internal);
+    }
+
+    /// Sets one number of a module. The index says which output, input or oscillator.
+    void set_module_parameter(int slot, ModuleParameter parameter, int index, double value) {
+        generated::qblox_set_module_parameter(
+            handle_, check_slot(slot), parameter, detail::check_count(index, "an index"), value);
+    }
+
+    double get_module_parameter(int slot, ModuleParameter parameter, int index) {
+        return generated::qblox_get_module_parameter(
+            handle_, check_slot(slot), parameter, detail::check_count(index, "an index"));
+    }
+
+    /// Gives the configuration of a sequencer as the text of JSON.
+    std::string get_sequencer_config(int slot, int sequencer) {
+        return generated::qblox_get_sequencer_config(handle_, check_slot(slot), check_sequencer(sequencer)).value();
+    }
+
+    /// Changes parts of a configuration: a JSON object of each new value by its JSON pointer, as
+    /// `{"/seq_proc/sync_en": true}`.
+    void update_sequencer_config(int slot, int sequencer, const std::string& changes_json) {
+        generated::qblox_update_sequencer_config(
+            handle_, check_slot(slot), check_sequencer(sequencer), changes_json);
+    }
+
+    std::string get_scope_config(int slot) {
+        return generated::qblox_get_scope_config(handle_, check_slot(slot)).value();
+    }
+
+    void update_scope_config(int slot, const std::string& changes_json) {
+        generated::qblox_update_scope_config(handle_, check_slot(slot), changes_json);
+    }
+
+    std::string get_io_channel_config(int slot, int channel) {
+        return generated::qblox_get_io_channel_config(handle_, check_slot(slot), check_channel(channel)).value();
+    }
+
+    void update_io_channel_config(int slot, int channel, const std::string& changes_json) {
+        generated::qblox_update_io_channel_config(handle_, check_slot(slot), check_channel(channel), changes_json);
+    }
+
+    std::string get_io_channel_scope_data(int slot, int channel) {
+        return generated::qblox_get_io_channel_scope_data(handle_, check_slot(slot), check_channel(channel)).value();
+    }
+
+    ChannelMap get_channel_map(int slot, int sequencer) {
+        return generated::channels_get(
+            generated::qblox_get_channel_map(handle_, check_slot(slot), check_sequencer(sequencer)));
+    }
+
+    void set_channel_map(int slot, int sequencer, const ChannelMap& map) {
+        generated::qblox_set_channel_map(handle_, check_slot(slot), check_sequencer(sequencer), map);
+    }
+
+    ChannelMap get_acquisition_channel_map(int slot, int sequencer) {
+        return generated::channels_get(
+            generated::qblox_get_acquisition_channel_map(handle_, check_slot(slot), check_sequencer(sequencer)));
+    }
+
+    void set_acquisition_channel_map(int slot, int sequencer, const ChannelMap& map) {
+        generated::qblox_set_acquisition_channel_map(handle_, check_slot(slot), check_sequencer(sequencer), map);
+    }
+
 private:
+    static std::uint32_t check_slot(int slot) {
+        return detail::check_count(slot, "a slot");
+    }
+
+    static std::uint32_t check_sequencer(int sequencer) {
+        return detail::check_count(sequencer, "a sequencer");
+    }
+
+    static std::uint32_t check_channel(int channel) {
+        return detail::check_count(channel, "a channel");
+    }
+
     generated::QbloxCluster handle_;
 };
 

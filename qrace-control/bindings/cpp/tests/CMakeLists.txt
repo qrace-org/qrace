@@ -27,6 +27,11 @@ target_link_libraries(tests PRIVATE rfqontrol::twin Threads::Threads)
 add_executable(bell ../examples/bell.cpp)
 target_link_libraries(bell PRIVATE rfqontrol::twin)
 
+foreach(example run_schedule run_sequence run_two_qubits set_spi_rack)
+    add_executable(${example} ../examples/${example}.cpp)
+    target_link_libraries(${example} PRIVATE rfqontrol::rfqontrol)
+endforeach()
+
 # A program without the twin needs nothing of it.
 add_executable(without_twin without_twin.cpp)
 target_link_libraries(without_twin PRIVATE rfqontrol::rfqontrol)

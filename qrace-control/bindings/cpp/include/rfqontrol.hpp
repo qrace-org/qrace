@@ -17,4 +17,9 @@
 #include <rfqontrol/compile.hpp>
 #include <rfqontrol/config.hpp>
 #include <rfqontrol/error.hpp>
+#include <rfqontrol/operations.hpp>
+#include <rfqontrol/outputs.hpp>
 #include <rfqontrol/results.hpp>
+#include <rfqontrol/schedule.hpp>
+#include <rfqontrol/sequencers.hpp>
+#include <rfqontrol/spi_rack.hpp>

@@ -1,8 +1,8 @@
 # C++
 
 The package is in `bindings/cpp`, headers for C++17 or later. It is written by hand over the
-[generated low layer](./bindgen.md#c) of the [C ABI](./c-abi.md). It compiles a program, runs it on a cluster and
-starts a [twin](./twin.md); what it does not have yet is on the [roadmap](../roadmap.md#wrappers-in-other-languages).
+[generated low layer](./bindgen.md#c) of the [C ABI](./c-abi.md). It compiles programs and schedules, runs them on
+a cluster, sets SPI racks and starts a [twin](./twin.md).
 
 ```cpp
 #include <iostream>
@@ -148,13 +148,84 @@ The results are by the label of an acquisition, `c` for a bit and `c[0]` for one
 Each has the `protocol` it was acquired with, the `bin_mode` and the `repetitions` its values hold. A value that
 nothing was acquired for is NaN. See [Results](./qblox-compiler.md#results).
 
+## Schedules
+
+A schedule is built from [operations](./schedule.md), which have the names and units of qblox-scheduler. What
+may be left out of a call is in a struct that is its last argument, such as `MeasureOptions`.
+
+| C++ | Gives |
+| --- | --- |
+| `Operation::x(qubit)`, `Operation::square_pulse(amplitude, duration, port, options)`, ... | An `Operation`. A gate takes `DeviceOverrides` too, as `{{"amp180", 0.2}}`. |
+| `ScheduleBuilder(options)` | A builder, with the `ScheduleOptions` `name`, `repetitions`, `clocks` and `duration`. |
+| `add(operation, placement)`, `build()` | Places an operation, after the one before it if the `Placement` says nothing else; the `Schedule`. |
+| `Operation::schedule(schedule)`, `loop`, `conditional` | A schedule as one operation, and control flow. |
+| `compile_to_device(schedule, device)` | A `TimedSchedule`. |
+| `compile_timed_schedule(timed, hardware)` | A `CompiledInstructions`, for `Cluster::run`. |
+
+`Schedule` and `TimedSchedule` have `from_file(path)`, `from_json(text)` and `to_json()`.
+
+```cpp
+#include <iostream>
+
+#include <rfqontrol.hpp>
+
+int main() {
+    rfqontrol::ScheduleBuilder builder;
+    builder.add(rfqontrol::Operation::reset({"q0"}));
+    builder.add(rfqontrol::Operation::x90("q0"));
+    builder.add(rfqontrol::Operation::measure({"q0"}));
+
+    const auto device = rfqontrol::DeviceConfig::from_file("device.json");
+    const auto timed = rfqontrol::compile_to_device(builder.build(), device);
+    std::cout << timed.to_json() << "\n";
+}
+```
+
+## Sequencers
+
+Each sequencer may be [run on its own](./qblox-cluster.md) with Q1ASM that was written by hand. Slots count from 1
+and sequencers from 0. A setting that has parts is taken and given as the text of JSON.
+
+| C++ | Gives |
+| --- | --- |
+| `Sequence(program, waveforms, weights, acquisitions)` | A sequence, with maps by name of `Waveform{data, index}` and `AcquisitionSpec{num_bins, index}`. |
+| `Sequence::from_file(path)`, `Sequence::from_json(text)` | A sequence read from one of `qblox-instruments`' sequence files. |
+| `upload_sequence(slot, sequencer, sequence)`, `arm_sequencer`, `start_sequencer`, `stop_sequencer` | Control one sequencer. `start_all_sequencers`, `stop_all_sequencers` and `arm(instructions)` do as named. |
+| `get_sequencer_status(slot, sequencer)`, `wait_for_sequencer(..., timeout)` | A `SequencerStatus`. |
+| `get_acquisitions(slot, sequencer)` | Each `SequencerAcquisition` by name: `index`, the two scope paths and `bins`. `delete_acquisition_data` and `store_scope_acquisition` change what is kept. |
+| `get_sequencer_config`, `get_scope_config`, `get_io_channel_config` and the three `update_...` | The configuration as JSON; a change is a JSON object of values by their JSON pointers. |
+| `get_channel_map`, `set_channel_map`, and the two of `acquisition_channel_map` | A `ChannelMap`: `path0` and `path1`. |
+| `get_module_parameter`, `set_module_parameter`, `set_reference_source`, `get_io_channel_scope_data`, `check_error_queue` | As named. |
+
+## SPI racks
+
+The [S4g and D5a modules](./spi-rack.md) of a rack are set over its serial port, with an `SpiRack(port, timeout)`,
+which closes when it is destroyed. DACs count from 0.
+
+| C++ | Gives |
+| --- | --- |
+| `add_spi_module(address, SpiModuleType::s4g)`, `get_modules()` | Takes a module into use, and lists them. |
+| `set_current`, `get_current`, `set_voltage`, `get_voltage` | Amperes of an S4g, volts of a D5a. |
+| `set_span`, `get_span`, `get_stepsize` | The range of a DAC, as `Span::span_max_bi`. |
+| `set_ramp(module, dac, {rate, max_step})`, `get_ramp`, `clear_ramp` | How fast a DAC goes to a value. |
+| `stop_ramp()`, `is_ramping()` | For another thread, while a call ramps. |
+| `set_dacs_zero`, `get_firmware_version`, `get_temperature`, `get_battery_voltages` | As named. |
+
+## Outputs
+
+| C++ | Gives |
+| --- | --- |
+| `compute_outputs(program, results, repetitions, options)` | Each [`output`](./openqasm.md) of a program by name: its `type`, `width`, `shape` and `values`, repetition by repetition. |
+| `join_bits(results, register_name)` | The bits of a register as one number a repetition. |
+
 ## The twin
 
 | C++ | Gives |
 | --- | --- |
 | `Chip`, `Wiring` | What the [twin](./twin.md) plays. Each has `from_file(path)`, for `.toml` too; `from_toml(text)`; and `to_json()`. |
-| `Twin(chip, wiring, options)` | A twin, which stops when it is destroyed. The `TwinOptions` are the name of the `cluster` in the wiring, the `port`, the `seed` of the noise and `modules`, a `ModuleType` by slot. |
-| `cluster_address()`, `rack_addresses()` | Where the cluster listens, and where each SPI rack does, by name. |
+| `Chip(transmons, resonators, couplers, options)`, `Wiring(lines)` | The same, [made of values](./twin.md): `Transmon`, `Resonator`, `Coupler`, and in `WiringLines` `Connector`, `Feedline`, `FluxLine`, `BiasLine` and `Crosstalk`. |
+| `Twin(chip, wiring, options)` | A twin, which stops when it is destroyed. The `TwinOptions` are the name of the `cluster` in the wiring, the `port`, the `seed` of the noise, `modules`, a `ModuleType` by slot, `idn` and the `other_clusters` by name. |
+| `cluster_address()`, `rack_addresses()`, `other_cluster_addresses()` | Where the cluster listens, and where each SPI rack and each further cluster does, by name. |
 
 Keep the `Twin` for as long as clusters connect to it.
 
