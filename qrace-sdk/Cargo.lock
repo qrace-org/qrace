@@ -1299,7 +1299,6 @@ checksum = "60a357793950651c4ed0f3f52338f53b2f809f32d83a07f72909fa13e4c6c1e3"
 [[package]]
 name = "rfqontrol"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "rfqontrol-error",
  "rfqontrol-gates",
@@ -1312,7 +1311,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-bindgen"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "clap",
  "serde",
@@ -1324,7 +1322,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-emulator"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "clap",
  "num-complex",
@@ -1335,7 +1332,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-error"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "serde",
 ]
@@ -1343,7 +1339,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-gates"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "num-complex",
 ]
@@ -1351,7 +1346,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-qasm"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "rfqontrol-error",
  "serde",
@@ -1360,7 +1354,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-qblox"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "rfqontrol-error",
  "rfqontrol-schedule",
@@ -1373,7 +1366,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-schedule"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "num-complex",
  "rfqontrol-error",
@@ -1387,7 +1379,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-spirack"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "rfqontrol-error",
  "rfqontrol-timeouts",
@@ -1398,7 +1389,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-timeouts"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "rustix",
 ]
@@ -1406,7 +1396,6 @@ dependencies = [
 [[package]]
 name = "rfqontrol-twin"
 version = "2026.12.0"
-source = "git+ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git?rev=0d2706c2fc03fd0091c308bc9cdc1da80545a906#0d2706c2fc03fd0091c308bc9cdc1da80545a906"
 dependencies = [
  "clap",
  "nalgebra",

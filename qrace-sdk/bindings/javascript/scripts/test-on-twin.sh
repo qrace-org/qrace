@@ -11,9 +11,8 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, from this package and that of rfqontrol, both
-# installed in a project of their own. rfqontrol is the commit in Cargo.toml, or the checkout that
-# RFQONTROL_SOURCE names.
+# Runs circuits on rfqontrol's twin of a chip, from this package and that of rfqontrol, both installed in a
+# project of their own.
 
 set -eu
 
@@ -22,7 +21,7 @@ repository_dir=$(cd "$javascript_dir/../.." && pwd)
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$repository_dir/bindings/scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$repository_dir/bindings/scripts/find-rfqontrol.sh")
 cd "$rfqontrol_dir/bindings/javascript"
 npm ci --silent --no-audit --no-fund
 npm run --silent build

@@ -15,8 +15,6 @@
 # example and those of the docs. The package is the one in the folder given, or else one built now.
 #
 #   scripts/test.sh [folder]
-#
-# RFQONTROL_SOURCE is where rfqontrol's source is, if not the one that Cargo.toml names.
 
 set -eu
 
@@ -35,7 +33,7 @@ else
     dotnet format "$csharp_dir/src" --no-restore --verify-no-changes
 fi
 
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$csharp_dir/../scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$csharp_dir/../scripts/find-rfqontrol.sh")
 "$rfqontrol_dir/bindings/csharp/scripts/build-libraries.sh"
 dotnet pack "$rfqontrol_dir/bindings/csharp/src" --output "$work_dir/rfqontrol"
 

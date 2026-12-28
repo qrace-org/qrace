@@ -19,10 +19,9 @@ classifiers = [
 [dependency-groups]
 dev = ["pytest>=8"]
 
-# rfqontrol's Python package, at the commit the Rust crates are built with (the root Cargo.toml),
-# until it is published: a session takes its hardware configuration, and tests use its twin.
+# A session takes rfqontrol's hardware configuration, and the tests use its twin.
 [tool.uv.sources]
-rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "78cc79b9708605f3f412ae37669fb42f65ab49c6", subdirectory = "bindings/python" }
+rfqontrol = { path = "../../../qrace-control/bindings/python" }
 
 [tool.maturin]
 module-name = "rfqontrol_tuner._native"

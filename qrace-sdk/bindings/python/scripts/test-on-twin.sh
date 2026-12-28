@@ -11,8 +11,8 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, with this wheel and that of rfqontrol, which is the commit in Cargo.toml,
-# or the checkout that RFQONTROL_SOURCE names. The wheel is the one given, or else one made now.
+# Runs circuits on rfqontrol's twin of a chip, with this wheel and that of rfqontrol. The wheel is the one
+# given, or else one made now.
 #
 #   scripts/test-on-twin.sh [wheel]
 
@@ -20,7 +20,7 @@ set -eu
 
 python_dir=$(cd "$(dirname "$0")/.." && pwd)
 wheel=$(realpath "${1:-$("$python_dir/scripts/build-package.sh")}")
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$python_dir/../scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$python_dir/../scripts/find-rfqontrol.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 cd "$work_dir"

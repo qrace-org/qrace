@@ -11,9 +11,8 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, with this package and that of rfqontrol, which is the commit in
-# Cargo.toml, or the checkout that RFQONTROL_SOURCE names. This package is the archive given, or else one made now
-# of the library that scripts/build-library.sh built.
+# Runs circuits on rfqontrol's twin of a chip, with this package and that of rfqontrol. This package is the
+# archive given, or else one made now of the library that scripts/build-library.sh built.
 #
 #   scripts/test-on-twin.sh [archive]
 
@@ -22,7 +21,7 @@ set -eu
 go_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$go_dir/../.." && pwd)
 archive=${1:-$("$go_dir/scripts/build-package.sh")}
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$go_dir/../scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$go_dir/../scripts/find-rfqontrol.sh")
 # rfqontrol's package for Go finds its libraries where its own checkout builds them.
 (
     unset CARGO_TARGET_DIR

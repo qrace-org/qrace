@@ -11,8 +11,8 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 #
-# Runs circuits on rfqontrol's twin of a chip, with this package and that of rfqontrol, which is the commit in
-# Cargo.toml, or the checkout that RFQONTROL_SOURCE names. This package is the archive given, or else one made now.
+# Runs circuits on rfqontrol's twin of a chip, with this package and that of rfqontrol. This package is the
+# archive given, or else one made now.
 #
 #   scripts/test-on-twin.sh [archive]
 
@@ -21,7 +21,7 @@ set -eu
 dart_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$dart_dir/../.." && pwd)
 archive=${1:-$("$dart_dir/scripts/build-package.sh")}
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$dart_dir/../scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$dart_dir/../scripts/find-rfqontrol.sh")
 rfqontrol_archive=$("$rfqontrol_dir/bindings/dart/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT

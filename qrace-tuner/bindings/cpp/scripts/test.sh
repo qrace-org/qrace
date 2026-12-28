@@ -15,15 +15,13 @@
 # one built now.
 #
 #   scripts/test.sh [archive]
-#
-# RFQONTROL_SOURCE is where rfqontrol's source is, if not the one that Cargo.toml names.
 
 set -eu
 
 cpp_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$cpp_dir/../.." && pwd)
 archive=${1:-$("$cpp_dir/scripts/build-package.sh")}
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$cpp_dir/../scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$cpp_dir/../scripts/find-rfqontrol.sh")
 rfqontrol_archive=$("$rfqontrol_dir/bindings/cpp/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT

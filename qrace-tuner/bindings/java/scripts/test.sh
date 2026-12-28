@@ -15,8 +15,6 @@
 # example and those of the docs. The package is the one in the folder given, or else one built now.
 #
 #   scripts/test.sh [folder]
-#
-# RFQONTROL_SOURCE is where rfqontrol's source is, if not the one that Cargo.toml names.
 
 set -eu
 
@@ -34,7 +32,7 @@ else
     "$java_dir/gradlew" --project-dir "$java_dir" publish
 fi
 
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$java_dir/../scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$java_dir/../scripts/find-rfqontrol.sh")
 rfqontrol_dir=$(cd "$rfqontrol_dir" && pwd)
 "$rfqontrol_dir/bindings/java/scripts/build-libraries.sh"
 "$java_dir/gradlew" --project-dir "$rfqontrol_dir/bindings/java" publish

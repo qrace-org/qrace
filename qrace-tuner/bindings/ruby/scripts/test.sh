@@ -15,8 +15,6 @@
 # docs on the twin of rfqontrol's own gem. The gem is the one given, or else one built now.
 #
 #   scripts/test.sh [gem]
-#
-# RFQONTROL_SOURCE is where rfqontrol's source is, if not the one that Cargo.toml names.
 
 set -eu
 
@@ -29,7 +27,7 @@ for file in lib/*.rb lib/*/*.rb generated/*/*.rb examples/*.rb test/*.rb test/*/
 done
 
 gem=$(realpath "${1:-$(scripts/build-package.sh)}")
-rfqontrol_dir=${RFQONTROL_SOURCE:-$(../scripts/copy-rfqontrol.sh)}
+rfqontrol_dir=$(../scripts/find-rfqontrol.sh)
 rfqontrol_gem=$("$rfqontrol_dir/bindings/ruby/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT

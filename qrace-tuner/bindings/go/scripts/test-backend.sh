@@ -14,14 +14,12 @@
 # Builds the minimal backend in Go, with rfqontrol's own module, and checks it.
 #
 #   scripts/test-backend.sh
-#
-# RFQONTROL_SOURCE is where rfqontrol's source is, if not the one that Cargo.toml names.
 
 set -eu
 
 go_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$go_dir/../.." && pwd)
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$go_dir/../scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$go_dir/../scripts/find-rfqontrol.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 

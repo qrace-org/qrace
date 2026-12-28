@@ -190,7 +190,7 @@ part calls circuits, and has the counts of a simulation and the target of the co
 measured and what it is are the same types.
 
 From rfqontrol it uses the parser (`rfqontrol-qasm`), the matrices and decompositions of gates
-(`rfqontrol-gates`) and the error type (`rfqontrol-error`), pinned to one commit. The compiler also uses its
+(`rfqontrol-gates`) and the error type (`rfqontrol-error`). The compiler also uses its
 reader of device configurations (`rfqontrol-schedule`), so that the two read a file alike. The rest of rfqontrol
 is for tests and examples only.
 

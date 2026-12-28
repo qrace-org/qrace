@@ -32,7 +32,7 @@ trap 'git worktree remove --force "$work_dir/checkout"; rm -rf "$work_dir"' EXIT
 
 echo "Building bcc of $(git log -1 --format='%h %s' "$commit")"
 git worktree add --quiet --detach "$work_dir/checkout" "$commit"
-(cd "$work_dir/checkout" && CARGO_TARGET_DIR="$other_target_dir" cargo build --release --locked -p bcc --bin bcc)
+(cd "$work_dir/checkout/qrace-backend" && CARGO_TARGET_DIR="$other_target_dir" cargo build --release --locked -p bcc --bin bcc)
 
 echo "Measuring it in turn with this checkout"
 BCC_PERF_AGAINST="$other_target_dir/release/bcc" cargo test --release --locked -p bcc --test performance -- --ignored --nocapture

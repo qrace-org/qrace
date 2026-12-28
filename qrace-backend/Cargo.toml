@@ -29,7 +29,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 clap = { version = "4.6", features = ["derive"] }
 indexmap = { version = "2", features = ["serde"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode-gencat"] }
-rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "8d2011077f856b51bdacde7fe3a0b6db11b79fb3" }
+rfqontrol = { path = "../qrace-control/crates/interface/rust", version = "2026.12.0" }
+rfqontrol-tuner = { path = "../qrace-tuner/crates/tuner", version = "2026.12.0" }
+rfqontrol-twin = { path = "../qrace-control/crates/twin/twin", version = "2026.12.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 serde_yaml_ng = "0.10"

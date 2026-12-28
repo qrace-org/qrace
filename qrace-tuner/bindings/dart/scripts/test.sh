@@ -16,8 +16,6 @@
 # given, or else one built now.
 #
 #   scripts/test.sh [archive]
-#
-# RFQONTROL_SOURCE is where rfqontrol's source is, if not the one that Cargo.toml names.
 
 set -eu
 
@@ -29,7 +27,7 @@ dart format --output none --set-exit-if-changed lib/*.dart lib/src/*.dart exampl
     "$repository_dir/examples/minimal-backend/dart"
 
 archive=${1:-$(scripts/build-package.sh)}
-rfqontrol_dir=${RFQONTROL_SOURCE:-$(../scripts/copy-rfqontrol.sh)}
+rfqontrol_dir=$(../scripts/find-rfqontrol.sh)
 rfqontrol_archive=$("$rfqontrol_dir/bindings/dart/scripts/build-package.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT

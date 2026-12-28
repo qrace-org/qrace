@@ -18,11 +18,10 @@ rfqontrol-tuner = { path = "crates/tuner" }
 rfqontrol-tuner-fit = { path = "crates/libs/fit" }
 # The C ABI, which the generated addon for JavaScript links.
 rfqontrol-tuner-ffi = { path = "crates/interface/c" }
-# One commit of rfqontrol, until it is published.
-rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "78cc79b9708605f3f412ae37669fb42f65ab49c6" }
-rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "78cc79b9708605f3f412ae37669fb42f65ab49c6" }
+rfqontrol = { path = "../qrace-control/crates/interface/rust", version = "2026.12.0" }
+rfqontrol-twin = { path = "../qrace-control/crates/twin/twin", version = "2026.12.0" }
 # The generator of the wrappers.
-rfqontrol-bindgen = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "78cc79b9708605f3f412ae37669fb42f65ab49c6" }
+rfqontrol-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2026.12.0" }
 cbindgen = { version = "0.29", default-features = false }
 pyo3 = { version = "0.30", features = ["abi3-py310"] }
 pyo3-build-config = "0.30"

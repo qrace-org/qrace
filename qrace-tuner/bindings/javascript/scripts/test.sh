@@ -15,15 +15,13 @@
 # example and those of the docs. The package is the one given, or else one built now.
 #
 #   scripts/test.sh [package.tgz]
-#
-# RFQONTROL_SOURCE is where rfqontrol's source is, if not the one that Cargo.toml names.
 
 set -eu
 
 javascript_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$javascript_dir/../.." && pwd)
 package=$(realpath "${1:-$("$javascript_dir/scripts/build-package.sh")}")
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$javascript_dir/../scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$javascript_dir/../scripts/find-rfqontrol.sh")
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 

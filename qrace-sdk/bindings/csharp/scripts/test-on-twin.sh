@@ -11,8 +11,7 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-# Runs circuits on rfqontrol's twin of a chip, with this package and that of rfqontrol, which is the commit
-# in Cargo.toml, or the checkout that RFQONTROL_SOURCE names.
+# Runs circuits on rfqontrol's twin of a chip, with this package and that of rfqontrol.
 
 set -eu
 
@@ -20,7 +19,7 @@ csharp_dir=$(cd "$(dirname "$0")/.." && pwd)
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
-rfqontrol_dir=${RFQONTROL_SOURCE:-$("$csharp_dir/../scripts/copy-rfqontrol.sh")}
+rfqontrol_dir=$("$csharp_dir/../scripts/find-rfqontrol.sh")
 "$rfqontrol_dir/bindings/csharp/scripts/build-libraries.sh"
 dotnet pack "$rfqontrol_dir/bindings/csharp/src" --output "$work_dir/packages"
 

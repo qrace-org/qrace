@@ -1,0 +1,4 @@
+# The components are Cargo workspaces of their own. What they build on the way is kept in one folder, so that a crate
+# that several use is compiled once. What each makes is in its own target folder.
+[build]
+build-dir = "target/build"

@@ -21,20 +21,19 @@ alqontrol-simulator = { path = "crates/simulation/simulator", version = "2026.12
 # Tests only.
 alqontrol-stand-in = { path = "crates/remote/stand-in", version = "2026.12.0" }
 alqontrol-transpiler = { path = "crates/compiler/transpiler", version = "2026.12.0" }
-# One commit of rfqontrol, until it is published.
-rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
-rfqontrol-error = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
-rfqontrol-gates = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
-rfqontrol-qasm = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
-rfqontrol-emulator = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
-rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+rfqontrol = { path = "../qrace-control/crates/interface/rust", version = "2026.12.0" }
+rfqontrol-error = { path = "../qrace-control/crates/libs/error", version = "2026.12.0" }
+rfqontrol-gates = { path = "../qrace-control/crates/libs/gates", version = "2026.12.0" }
+rfqontrol-qasm = { path = "../qrace-control/crates/compiler/qasm", version = "2026.12.0" }
+rfqontrol-emulator = { path = "../qrace-control/crates/twin/emulator", version = "2026.12.0" }
+rfqontrol-twin = { path = "../qrace-control/crates/twin/twin", version = "2026.12.0" }
 # Signs requests, and is what rustls encrypts them with already.
 aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "ring-io"] }
 base64 = "0.23"
 cbindgen = { version = "0.29", default-features = false }
-rfqontrol-schedule = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+rfqontrol-schedule = { path = "../qrace-control/crates/compiler/schedule", version = "2026.12.0" }
 # The generator of wrappers, which only a test uses.
-rfqontrol-bindgen = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+rfqontrol-bindgen = { path = "../qrace-control/crates/tools/bindgen", version = "2026.12.0" }
 clap = { version = "4", features = ["derive"] }
 # Node-API, with the BigInt of its version 6: the generated addon for JavaScript.
 napi = { version = "3", features = ["napi6"] }
