@@ -13,19 +13,28 @@
 package rfqontrol.tests.utils;
 
 import java.util.List;
+import java.util.Map;
 import rfqontrol.Chip;
 import rfqontrol.Cluster;
 import rfqontrol.ClusterInstructions;
 import rfqontrol.DeviceConfig;
 import rfqontrol.HardwareConfig;
+import rfqontrol.Operations;
+import rfqontrol.Outputs;
 import rfqontrol.RfqontrolException;
+import rfqontrol.Schedule;
+import rfqontrol.ScheduleBuilder;
+import rfqontrol.Sequence;
+import rfqontrol.SpiRack;
+import rfqontrol.TimedSchedule;
 import rfqontrol.Wiring;
 
 /** A program whose first use of the package is the class it is given the name of. */
 public final class FirstUse {
     /** The classes a program can start with: any other is given an object of one of them. */
-    public static final List<String> CLASSES =
-        List.of("Chip", "Cluster", "ClusterInstructions", "DeviceConfig", "HardwareConfig", "Wiring");
+    public static final List<String> CLASSES = List.of(
+        "Chip", "Cluster", "ClusterInstructions", "DeviceConfig", "HardwareConfig", "Operations", "Outputs",
+        "Schedule", "ScheduleBuilder", "Sequence", "SpiRack", "TimedSchedule", "Wiring");
 
     private FirstUse() {
     }
@@ -39,6 +48,13 @@ public final class FirstUse {
                 case "ClusterInstructions" -> ClusterInstructions.fromJson("?");
                 case "DeviceConfig" -> DeviceConfig.fromJson("?");
                 case "HardwareConfig" -> HardwareConfig.fromJson("?");
+                case "Operations" -> Operations.idlePulse(-1);
+                case "Outputs" -> Outputs.joinBits(Map.of(), "c");
+                case "Schedule" -> Schedule.fromJson("?");
+                case "ScheduleBuilder" -> new ScheduleBuilder("never", 0);
+                case "Sequence" -> Sequence.fromJson("?");
+                case "SpiRack" -> SpiRack.connect("/dev/rfqontrol-no-such-port");
+                case "TimedSchedule" -> TimedSchedule.fromJson("?");
                 case "Wiring" -> Wiring.fromToml("?");
                 default -> throw new IllegalArgumentException("no use of " + args[0]);
             }

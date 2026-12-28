@@ -68,12 +68,21 @@ tasks.javadoc {
     (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)
 }
 
+// The emulators of a cluster and of an SPI rack, which the tests start as programs of their own.
+val buildEmulator = tasks.register<Exec>("buildEmulator") {
+    commandLine("scripts/build-emulator.sh")
+}
+
 tasks.test {
+    dependsOn(buildEmulator)
     useJUnitPlatform()
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("rfqontrol.version", version)
     // What the tests read, besides the classes: a change to it runs them again.
     inputs.dir("../../crates/twin/twin/examples/data")
+    inputs.dir("../../crates/interface/rust/examples/data")
+    inputs.dir("../fixtures")
+    inputs.dir("examples")
     inputs.files("README.md", "../../docs/src/reference/java.md")
 }
 

@@ -49,6 +49,7 @@ on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64). Run a p
 | `src/` | The package, written by hand over the low layers, and its tests |
 | `generated/` | The low layers of the library and of its twin, from the [wrapper generator](../../docs/src/reference/bindgen.md). Do not edit them: change the generator |
 | `native/` | The libraries built for each system, by `scripts/build-libraries.sh` |
+| `examples/` | Programs that run on a twin, a cluster or an SPI rack: the tests run them on emulators |
 
 Build and test it here, with a JDK of version 22 or later:
 

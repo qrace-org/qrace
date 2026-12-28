@@ -41,6 +41,11 @@ final class Arguments {
         return text;
     }
 
+    /** A text that may be left out: null, or one without a zero character. */
+    static String checkOptionalText(String text, String name) {
+        return text == null ? null : checkText(text, name);
+    }
+
     /** A time to wait, in milliseconds: 10 seconds if it is null. */
     static long checkTimeout(Duration timeout) {
         Duration checked = Objects.requireNonNullElse(timeout, DEFAULT_TIMEOUT);

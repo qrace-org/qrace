@@ -20,6 +20,7 @@ import rfqontrol.RfqontrolTwinLayer.RfqTwin;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinAddresses;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinApi;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinCluster;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinClusterAddress;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinModule;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinModuleType;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinOptions;
@@ -33,12 +34,18 @@ import rfqontrol.RfqontrolTwinLayer.RfqTwinRack;
 public final class Twin implements AutoCloseable {
     private final RfqTwin handle;
     private final String clusterAddress;
+    private final Map<String, String> otherClusterAddresses;
     private final Map<String, String> rackAddresses;
 
     private Twin(RfqTwin handle) {
         this.handle = handle;
         RfqTwinAddresses addresses = RfqTwinApi.getAddresses(handle);
         clusterAddress = addresses.cluster();
+        Map<String, String> others = new TreeMap<>();
+        for (RfqTwinClusterAddress other : addresses.otherClusters()) {
+            others.put(other.name(), other.address());
+        }
+        otherClusterAddresses = Collections.unmodifiableMap(others);
         Map<String, String> racks = new TreeMap<>();
         for (RfqTwinRack rack : addresses.racks()) {
             racks.put(rack.name(), rack.address());
@@ -64,7 +71,12 @@ public final class Twin implements AutoCloseable {
         return clusterAddress;
     }
 
-    /** Where each SPI rack listens, by its name. */
+    /** Where each further cluster listens, by its name. */
+    public Map<String, String> otherClusterAddresses() {
+        return otherClusterAddresses;
+    }
+
+    /** Where each SPI rack listens, by its name, for {@link SpiRack#connect(String)}. */
     public Map<String, String> rackAddresses() {
         return rackAddresses;
     }
@@ -77,10 +89,18 @@ public final class Twin implements AutoCloseable {
 
     /** The options as the generated layer takes them. */
     private static RfqTwinOptions toLayer(TwinOptions options) {
-        RfqTwinModule[] modules = options.modules().entrySet().stream()
+        RfqTwinCluster[] others = options.otherClusters().entrySet().stream()
+            .map(other -> new RfqTwinCluster(
+                other.getKey(), other.getValue().port(), toLayer(other.getValue().modules())))
+            .toArray(RfqTwinCluster[]::new);
+        return new RfqTwinOptions(
+            options.cluster(), options.port(), options.seed(), toLayer(options.modules()), options.idn(),
+            others);
+    }
+
+    private static RfqTwinModule[] toLayer(Map<Integer, ModuleType> modules) {
+        return modules.entrySet().stream()
             .map(module -> new RfqTwinModule(module.getKey(), RfqTwinModuleType.valueOf(module.getValue().name())))
             .toArray(RfqTwinModule[]::new);
-        return new RfqTwinOptions(
-            options.cluster(), options.port(), options.seed(), modules, null, new RfqTwinCluster[0]);
     }
 }

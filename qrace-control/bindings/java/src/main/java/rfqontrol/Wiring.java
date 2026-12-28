@@ -14,6 +14,7 @@ package rfqontrol;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Objects;
 import rfqontrol.RfqontrolTwinLayer.RfqFormat;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinApi;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinWiring;
@@ -30,6 +31,11 @@ public final class Wiring implements AutoCloseable {
         this.handle = handle;
     }
 
+    /** Makes a wiring of values, checked as one that is read. */
+    public Wiring(WiringValues values) {
+        this(RfqTwinApi.wiringNew(Objects.requireNonNull(values, "values").toLayer()));
+    }
+
     /**
      * Reads a file by the end of its name: {@code .toml}, {@code .json}, {@code .yaml} or
      * {@code .yml}.
@@ -42,6 +48,11 @@ public final class Wiring implements AutoCloseable {
     /** Reads the text of a TOML file. */
     public static Wiring fromToml(String text) {
         return new Wiring(RfqTwinApi.wiringRead(Arguments.checkText(text, "text"), RfqFormat.TOML));
+    }
+
+    /** Gives what the wiring is made of, with what was left out. */
+    public WiringValues getValues() {
+        return WiringValues.read(RfqTwinApi.wiringGetValues(getHandle()));
     }
 
     /** Gives what was read as the text of JSON. */

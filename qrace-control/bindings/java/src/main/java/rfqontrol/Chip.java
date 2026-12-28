@@ -14,6 +14,7 @@ package rfqontrol;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Objects;
 import rfqontrol.RfqontrolTwinLayer.RfqFormat;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinApi;
 import rfqontrol.RfqontrolTwinLayer.RfqTwinChip;
@@ -30,6 +31,11 @@ public final class Chip implements AutoCloseable {
         this.handle = handle;
     }
 
+    /** Makes a chip of values, checked as one that is read. */
+    public Chip(ChipValues values) {
+        this(RfqTwinApi.chipNew(Objects.requireNonNull(values, "values").toLayer()));
+    }
+
     /**
      * Reads a file by the end of its name: {@code .toml}, {@code .json}, {@code .yaml} or
      * {@code .yml}.
@@ -42,6 +48,11 @@ public final class Chip implements AutoCloseable {
     /** Reads the text of a TOML file. */
     public static Chip fromToml(String text) {
         return new Chip(RfqTwinApi.chipRead(Arguments.checkText(text, "text"), RfqFormat.TOML));
+    }
+
+    /** Gives what the chip is made of, with what was left out. */
+    public ChipValues getValues() {
+        return ChipValues.read(RfqTwinApi.chipGetValues(getHandle()));
     }
 
     /** Gives what was read as the text of JSON. */

@@ -15,11 +15,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   names, dropped a misspelled key and ignored case.
 - `rfq_sequence_read` and `Sequence::from_json` read a sequence file, and refuse an attribute it lacks and a name given
   twice. The C ABI had no reader of one.
-- C#, C++, Dart, JavaScript, R, Ruby and Swift: schedules built in code, sequencers one by one, SPI racks, the outputs
-  of a program and the joined bits of a register, a chip and a wiring made of values, and twins of several clusters,
-  as the Python wrapper has them.
-- C++, C#, Dart, R, Ruby and Swift: converting a program to a schedule, its loop strategy, repetitions for a schedule,
-  and, but in C++ and R, inspecting a program, as Python has. Go has the repetitions too.
+- C#, C++, Dart, Java, JavaScript, R, Ruby and Swift: schedules built in code, sequencers one by one, SPI racks, the
+  outputs of a program and the joined bits of a register, a chip and a wiring made of values, and twins of several
+  clusters, as the Python wrapper has them.
+- C++, C#, Dart, Java, R, Ruby and Swift: converting a program to a schedule, its loop strategy, repetitions for a
+  schedule, and, but in C++, Java and R, inspecting a program, as Python has. Go has the repetitions too.
+- Java: `CompileOptions` has a `loopStrategy`, and `TwinOptions` an `idn` and `otherClusters`. Each keeps the
+  constructor it had.
 - JavaScript: `convertToSchedule` and `inspectProgram`, which the Python and Go wrappers have.
 - JavaScript: `repetitions` for `convertToSchedule`, and `Schedule.withRepetitions(n)`, as Python has. A converted
   program ran once.

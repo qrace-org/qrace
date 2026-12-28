@@ -17,10 +17,13 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import rfqontrol.RfqontrolLayer.RfqAcquisitions;
 import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqChannels;
 import rfqontrol.RfqontrolLayer.RfqClusterInstructions;
 import rfqontrol.RfqontrolLayer.RfqIdentity;
 import rfqontrol.RfqontrolLayer.RfqModule;
+import rfqontrol.RfqontrolLayer.RfqModuleParameter;
 import rfqontrol.RfqontrolLayer.RfqQbloxCluster;
 import rfqontrol.RfqontrolLayer.RfqResults;
 
@@ -128,6 +131,171 @@ public final class Cluster implements AutoCloseable {
     }
 
     /**
+     * Arms the sequencers of prepared instructions, to be started by {@link #startAllSequencers}: with those
+     * of other clusters, each is armed before any is started.
+     */
+    public synchronized void arm(ClusterInstructions instructions) {
+        RfqApi.qbloxArm(getHandle(), getHandle(instructions));
+    }
+
+    /** Empties the error queue of the cluster, and fails if it held anything. */
+    public synchronized void checkErrorQueue() {
+        RfqApi.qbloxCheckErrorQueue(getHandle());
+    }
+
+    /** Replaces the sequence of a sequencer. */
+    public synchronized void uploadSequence(int slot, int sequencer, Sequence sequence) {
+        Objects.requireNonNull(sequence, "sequence");
+        RfqApi.qbloxUploadSequence(getHandle(), slot, sequencer, sequence.getHandle());
+    }
+
+    /** Readies a sequencer to start. What it acquired before is kept. */
+    public synchronized void armSequencer(int slot, int sequencer) {
+        RfqApi.qbloxArmSequencer(getHandle(), slot, sequencer);
+    }
+
+    /** Starts an armed sequencer. */
+    public synchronized void startSequencer(int slot, int sequencer) {
+        RfqApi.qbloxStartSequencer(getHandle(), slot, sequencer);
+    }
+
+    /** Stops a sequencer. */
+    public synchronized void stopSequencer(int slot, int sequencer) {
+        RfqApi.qbloxStopSequencer(getHandle(), slot, sequencer);
+    }
+
+    /** Starts every armed sequencer of every module together. */
+    public synchronized void startAllSequencers() {
+        RfqApi.qbloxStartAllSequencers(getHandle());
+    }
+
+    /** Stops every sequencer of every module, armed ones included. */
+    public synchronized void stopAllSequencers() {
+        RfqApi.qbloxStopAllSequencers(getHandle());
+    }
+
+    /** Clears what a sequencer acquired, keeping its acquisitions. */
+    public synchronized void deleteAcquisitionData(int slot, int sequencer) {
+        RfqApi.qbloxDeleteAcquisitionData(getHandle(), slot, sequencer);
+    }
+
+    /** Moves the trace the module's scope recorded into an acquisition of a sequencer. */
+    public synchronized void storeScopeAcquisition(int slot, int sequencer, String name) {
+        RfqApi.qbloxStoreScopeAcquisition(getHandle(), slot, sequencer, Arguments.checkText(name, "name"));
+    }
+
+    /** Asks a sequencer for its status. */
+    public synchronized SequencerStatus getSequencerStatus(int slot, int sequencer) {
+        return SequencerStatus.read(RfqApi.qbloxGetSequencerStatus(getHandle(), slot, sequencer));
+    }
+
+    /** Waits, 10 seconds at most, until a sequencer is no longer running, and gives its status then. */
+    public SequencerStatus waitForSequencer(int slot, int sequencer) {
+        return waitForSequencer(slot, sequencer, null);
+    }
+
+    /**
+     * Waits until a sequencer is no longer running, and gives its status then. One that still runs after the
+     * timeout is an {@link RfqontrolException} of the kind {@link ErrorKind#TIMEOUT}.
+     */
+    public synchronized SequencerStatus waitForSequencer(int slot, int sequencer, Duration timeout) {
+        long milliseconds = Arguments.checkTimeout(timeout);
+        return SequencerStatus.read(RfqApi.qbloxWaitForSequencer(getHandle(), slot, sequencer, milliseconds));
+    }
+
+    /** Gives everything a sequencer acquired, by the name of the acquisition. */
+    public synchronized Map<String, Acquisition> getAcquisitions(int slot, int sequencer) {
+        try (RfqAcquisitions acquisitions = RfqApi.qbloxGetAcquisitions(getHandle(), slot, sequencer)) {
+            return Acquisition.readAll(acquisitions);
+        }
+    }
+
+    /** Takes the 10 MHz reference from the cluster's own clock, or from its reference input. */
+    public synchronized void setReferenceSource(boolean isInternal) {
+        RfqApi.qbloxSetReferenceSource(getHandle(), isInternal);
+    }
+
+    /** Sets a setting of a module. The index says which output, input or oscillator of the module. */
+    public synchronized void setModuleParameter(int slot, ModuleParameter parameter, int index, double value) {
+        RfqApi.qbloxSetModuleParameter(getHandle(), slot, toLayer(parameter), index, value);
+    }
+
+    /** Asks a module for a setting. */
+    public synchronized double getModuleParameter(int slot, ModuleParameter parameter, int index) {
+        return RfqApi.qbloxGetModuleParameter(getHandle(), slot, toLayer(parameter), index);
+    }
+
+    /** Gives the whole configuration of a sequencer, as the cluster keeps it: the text of its own JSON. */
+    public synchronized String getSequencerConfig(int slot, int sequencer) {
+        return RfqApi.qbloxGetSequencerConfig(getHandle(), slot, sequencer);
+    }
+
+    /**
+     * Sets some values of the configuration of a sequencer and leaves the rest as it is. The changes are the
+     * text of a JSON object, each name of which is a JSON pointer into the configuration:
+     * {@code {"/awg/0/nco/freq_hz": 1e8}}.
+     */
+    public synchronized void updateSequencerConfig(int slot, int sequencer, String changesJson) {
+        Arguments.checkText(changesJson, "changesJson");
+        RfqApi.qbloxUpdateSequencerConfig(getHandle(), slot, sequencer, changesJson);
+    }
+
+    /** Gives the outputs the paths of a sequencer are connected to. */
+    public synchronized ChannelMap getChannelMap(int slot, int sequencer) {
+        try (RfqChannels channels = RfqApi.qbloxGetChannelMap(getHandle(), slot, sequencer)) {
+            return ChannelMap.read(RfqApi.channelsGet(channels));
+        }
+    }
+
+    /** Connects the paths of a sequencer to the outputs of its module. */
+    public synchronized void setChannelMap(int slot, int sequencer, ChannelMap map) {
+        Objects.requireNonNull(map, "map");
+        RfqApi.qbloxSetChannelMap(getHandle(), slot, sequencer, map.toLayer());
+    }
+
+    /** Gives the inputs the acquisition paths of a sequencer are connected to. Readout modules only. */
+    public synchronized ChannelMap getAcquisitionChannelMap(int slot, int sequencer) {
+        try (RfqChannels channels = RfqApi.qbloxGetAcquisitionChannelMap(getHandle(), slot, sequencer)) {
+            return ChannelMap.read(RfqApi.channelsGet(channels));
+        }
+    }
+
+    /** Connects the acquisition paths of a sequencer to the inputs of its module. */
+    public synchronized void setAcquisitionChannelMap(int slot, int sequencer, ChannelMap map) {
+        Objects.requireNonNull(map, "map");
+        RfqApi.qbloxSetAcquisitionChannelMap(getHandle(), slot, sequencer, map.toLayer());
+    }
+
+    /** Gives the configuration of the scope of a readout module, which records raw input: its own JSON. */
+    public synchronized String getScopeConfig(int slot) {
+        return RfqApi.qbloxGetScopeConfig(getHandle(), slot);
+    }
+
+    /** Sets some values of the configuration of a scope, as {@link #updateSequencerConfig} does. */
+    public synchronized void updateScopeConfig(int slot, String changesJson) {
+        RfqApi.qbloxUpdateScopeConfig(getHandle(), slot, Arguments.checkText(changesJson, "changesJson"));
+    }
+
+    /** Gives the configuration of a channel of a QTM: its own JSON. */
+    public synchronized String getIoChannelConfig(int slot, int channel) {
+        return RfqApi.qbloxGetIoChannelConfig(getHandle(), slot, channel);
+    }
+
+    /**
+     * Sets some values of the configuration of a channel of a QTM and leaves the rest as it is. Each name of
+     * the JSON object is the name of a value: {@code {"out_mode": "high"}}.
+     */
+    public synchronized void updateIoChannelConfig(int slot, int channel, String changesJson) {
+        Arguments.checkText(changesJson, "changesJson");
+        RfqApi.qbloxUpdateIoChannelConfig(getHandle(), slot, channel, changesJson);
+    }
+
+    /** Gives what the scope of a channel of a QTM recorded since it was last read: a JSON array. */
+    public synchronized String getIoChannelScopeData(int slot, int channel) {
+        return RfqApi.qbloxGetIoChannelScopeData(getHandle(), slot, channel);
+    }
+
+    /**
      * Closes the connection. A run that is under way on another thread fails at its next step, and what the
      * cluster was playing by then, it plays to its end.
      */
@@ -145,5 +313,9 @@ public final class Cluster implements AutoCloseable {
 
     private static RfqClusterInstructions getHandle(ClusterInstructions instructions) {
         return Objects.requireNonNull(instructions, "instructions").getHandle();
+    }
+
+    private static RfqModuleParameter toLayer(ModuleParameter parameter) {
+        return RfqModuleParameter.valueOf(Objects.requireNonNull(parameter, "parameter").name());
     }
 }

@@ -17,7 +17,7 @@ import rfqontrol.RfqontrolLayer.RfqApi;
 import rfqontrol.RfqontrolLayer.RfqCompiledInstructions;
 import rfqontrol.RfqontrolLayer.RfqConversionOptions;
 
-/** Compiles OpenQASM 3 programs for Qblox clusters. */
+/** Compiles OpenQASM 3 programs and schedules for Qblox clusters. */
 public final class Compiler {
     private Compiler() {
     }
@@ -46,8 +46,60 @@ public final class Compiler {
         }
     }
 
+    /** Converts a program that is run once, and is given no inputs. */
+    public static Schedule convertToSchedule(String program) {
+        return convertToSchedule(program, new CompileOptions(), null);
+    }
+
+    /** Converts a program that has no {@code durationof} or {@code stretch} of its gates. */
+    public static Schedule convertToSchedule(String program, CompileOptions options) {
+        return convertToSchedule(program, options, null);
+    }
+
+    /**
+     * Converts an OpenQASM 3 program to a schedule of gates, which {@link #compileToDevice} takes.
+     *
+     * @param program The program.
+     * @param options As for {@link #compile(String, DeviceConfig, HardwareConfig, CompileOptions)}: the
+     *     schedule is run as many times as its repetitions.
+     * @param device The device the program is for, which a {@code durationof} or a {@code stretch} of its
+     *     gates needs, or null.
+     */
+    public static Schedule convertToSchedule(String program, CompileOptions options, DeviceConfig device) {
+        Arguments.checkText(program, "program");
+        Objects.requireNonNull(options, "options");
+        try (RfqConversionOptions handle = RfqApi.conversionOptionsNew()) {
+            writeOptions(handle, options);
+            if (device != null) {
+                RfqApi.conversionOptionsSetDevice(handle, device.getHandle());
+            }
+            try (Schedule once = new Schedule(RfqApi.convertToSchedule(program, handle))) {
+                return once.withRepetitions(options.repetitions());
+            }
+        }
+    }
+
+    /** Compiles a schedule of gates into a timed schedule for a device. */
+    public static TimedSchedule compileToDevice(Schedule schedule, DeviceConfig device) {
+        Objects.requireNonNull(schedule, "schedule");
+        Objects.requireNonNull(device, "device");
+        return new TimedSchedule(RfqApi.compileToDevice(schedule.getHandle(), device.getHandle()));
+    }
+
+    /**
+     * Compiles a timed schedule for the clusters of a hardware configuration, as
+     * {@link #compile(String, DeviceConfig, HardwareConfig)} does a program.
+     */
+    public static CompiledInstructions compileTimedSchedule(TimedSchedule schedule, HardwareConfig hardware) {
+        Objects.requireNonNull(schedule, "schedule");
+        Objects.requireNonNull(hardware, "hardware");
+        try (RfqCompiledInstructions compiled = RfqApi.qbloxCompile(schedule.getHandle(), hardware.getHandle())) {
+            return new CompiledInstructions(compiled);
+        }
+    }
+
     /** Copies options into the library. */
-    private static void writeOptions(RfqConversionOptions handle, CompileOptions options) {
+    static void writeOptions(RfqConversionOptions handle, CompileOptions options) {
         options.inputs().forEach((name, value) -> Input.of(name, value).addTo(handle));
         options.includes().forEach((name, text) -> RfqApi.conversionOptionsAddInclude(handle, name, text));
         if (options.timeStep() != null) {
@@ -55,6 +107,9 @@ public final class Compiler {
         }
         if (options.maxOperations() != null) {
             RfqApi.conversionOptionsSetMaxOperations(handle, options.maxOperations());
+        }
+        if (options.loopStrategy() != null) {
+            RfqApi.conversionOptionsSetLoopStrategy(handle, Operations.toNumber(options.loopStrategy()));
         }
     }
 }
