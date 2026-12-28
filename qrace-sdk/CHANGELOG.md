@@ -273,6 +273,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `alqontrol`: a register named as a gate of `stdgates.inc`, and an angle that names a qubit register, are
+  refused when they are added. The circuit failed only when it was evaluated.
 - `alqontrol-cli`: `alq fmt` names every file that has a mistake or cannot be written. It stopped at the first.
 - `alqontrol`: `popcount(uint[f()](x))`, and `rotl` and `rotr` of such a cast, call `f` once. It was called twice.
 - `bindings/r`: the package names nobody but its authors. It had the login name of whoever built it.

@@ -486,6 +486,22 @@ fn what_is_no_angle_is_refused_and_changes_nothing() {
 }
 
 #[test]
+fn what_could_not_be_evaluated_is_refused_when_it_is_added() {
+    let mut circuit = QuantumCircuit::new(1, 0).unwrap();
+    let before = circuit.clone();
+
+    let as_register = circuit.add_quantum_register(1, "rx").unwrap_err();
+    let as_angle = circuit.append_expressions("rx", &["q"], &[0]).unwrap_err();
+
+    assert_eq!(
+        as_register.message,
+        "'rx' is a gate of \"stdgates.inc\", and cannot be the name of a register"
+    );
+    assert_eq!(as_angle.message, "'q' is a qubit, and no angle");
+    assert_eq!(circuit, before);
+}
+
+#[test]
 fn a_parameter_is_given_a_value_of_its_type_before_the_circuit_is_evaluated() {
     let text = "input float theta; input int turns; input bool is_on; qubit q; rx(theta) q;";
     let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");

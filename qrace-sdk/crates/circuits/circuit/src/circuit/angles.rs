@@ -52,6 +52,9 @@ impl QuantumCircuit {
         for name in angles.iter().flat_map(get_names_used) {
             // `to_owned` makes a `String`, which is what the lists have, of a borrowed text.
             let name = name.to_owned();
+            if self.qregs.iter().any(|register| register.name == name) {
+                return Err(get_invalid(format!("'{name}' is a qubit, and no angle")));
+            }
             if names.contains(&name) || self.has_name(&name) {
                 continue;
             }

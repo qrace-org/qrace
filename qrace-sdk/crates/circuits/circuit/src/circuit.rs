@@ -24,7 +24,7 @@ use alqontrol_evaluator::{
     find_registers, get_input_names, get_size, get_standard_gate,
 };
 use rfqontrol_error::{Error, ErrorKind, Result};
-use rfqontrol_qasm::ast::{Operand, Program, Statement, TimeUnit};
+use rfqontrol_qasm::ast::{Operand, Program, Statement, StatementKind, TimeUnit};
 
 use crate::blocks::{has_calibration, has_end};
 use crate::reading::{self, parse_with_sources};
@@ -361,6 +361,11 @@ impl QuantumCircuit {
                 )));
             }
         }
+        if get_standard_gate(name).is_some() && includes_standard_library(&self.program) {
+            return Err(get_invalid(format!(
+                "'{name}' is a gate of \"{STANDARD_LIBRARY}\", and cannot be the name of a register"
+            )));
+        }
         if syntax::get_declared_names(&self.program).contains(&name) {
             return Err(get_invalid(format!(
                 "the program of the circuit uses the name '{name}' already"
@@ -425,6 +430,13 @@ fn get_time_unit(unit: &str) -> Result<TimeUnit> {
             Err(get_invalid(message))
         }
     }
+}
+
+/// Whether a program includes the gates of `stdgates.inc`.
+fn includes_standard_library(program: &Program) -> bool {
+    program.statements.iter().any(|statement| {
+        matches!(&statement.kind, StatementKind::Include { filename } if filename == STANDARD_LIBRARY)
+    })
 }
 
 /// A name a program can declare: letters, digits and `_`, not starting with a digit.
