@@ -7,6 +7,15 @@ pushed. Releases are tagged.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. What the
 prototypes grow into is in [the design](./design.md).
 
+## Where it stands
+
+The prototypes before 15 are finished. A chip on rfqontrol's twin is tuned from rough values to a CZ from Rust, and its
+single qubits from Python, JavaScript and TypeScript, Java, C#, C++, Go, R, Swift, Dart and Ruby too. No real chip has
+been tuned, and no package is published.
+
+- Tune a CZ from each language, in its tests and in the minimal backends. They take couplers and run the same nodes, and
+  no test goes that far.
+
 What each prototype needs of rfqontrol, whose roadmap numbers its own:
 
 | Here | Needs of rfqontrol |
@@ -29,15 +38,14 @@ A chip is tuned from rough values to a CZ. This is the first release meant for u
 
 Answers these prototypes wait on. None is a prototype.
 
-- How CI fetches rfqontrol: it is a git dependency on one commit of CNL's GitLab, over SSH, which neither
-  GitLab's nor GitHub's CI can reach without a deploy key or a token. Until rfqontrol is published, the
-  checks run on a developer's machine.
+- How GitHub's CI fetches rfqontrol: it is a git dependency on one commit of CNL's GitLab, which needs a deploy token
+  there. GitLab's own CI fetches it with the token of its job.
 - Who writes the seed file tergite-backend takes: this library, or its caller from `results.json`, which
   keeps tergite-tuner's shape, `inv_cm_opt` included.
 - Whether a dataset must stay readable by tergite-autocalibration's tools, which read HDF5. Datasets are
   `.npy` files, which need no C library.
 - Whether the device also comes out as a `qblox-scheduler` device configuration, for callers that run gates
-  through rfqontrol's own transmon element. Needed by prototype 4.
+  through rfqontrol's own transmon element.
 - What `tof`, the time of flight, measures: tergite-tuner names the node and does not implement it.
 - The Go module path, and how the wrappers are packaged: as rfqontrol answers them. Once rfqontrol's Go
   module is published and links a library it can find, the tuner's Go takes its `qblox.HardwareConfig`,
