@@ -32,6 +32,7 @@ import {
   HardwareConfig,
 } from './documents.js';
 import { native } from './native.js';
+import { findLoopStrategy, type LoopStrategy } from './operations/control.js';
 import { Schedule, TimedSchedule } from './schedule.js';
 
 /**
@@ -39,7 +40,14 @@ import { Schedule, TimedSchedule } from './schedule.js';
  *
  * @internal
  */
-export const OPTION_NAMES = ['repetitions', 'inputs', 'includes', 'timeStep', 'maxOperations'];
+export const OPTION_NAMES = [
+  'repetitions',
+  'inputs',
+  'includes',
+  'timeStep',
+  'loopStrategy',
+  'maxOperations',
+];
 const CONVERT_NAMES = [...OPTION_NAMES, 'device'];
 
 /** The value of an `input` of a program. An array has a list in it for each dimension after one. */
@@ -58,6 +66,11 @@ export interface CompileOptions {
   includes?: Record<string, string>;
   /** How long `1dt` is, in seconds. */
   timeStep?: number;
+  /**
+   * `unrolled` writes every loop out. Left out, a `for` over a range that the instrument can
+   * step is run as its loop.
+   */
+  loopStrategy?: LoopStrategy;
   /** The most operations the program may come to. There is no limit if left out. */
   maxOperations?: number;
 }
@@ -129,7 +142,7 @@ export async function compileTimedSchedule(
  * @internal
  */
 export function writeOptions(handle: RfqConversionOptions, options: CompileOptions): void {
-  const { inputs = {}, includes = {}, timeStep, maxOperations } = options;
+  const { inputs = {}, includes = {}, timeStep, loopStrategy, maxOperations } = options;
   for (const [name, value] of Object.entries(checkPlainObject(inputs, 'inputs'))) {
     writeInput(handle, checkText(name, 'the name of an input'), value);
   }
@@ -139,6 +152,9 @@ export function writeOptions(handle: RfqConversionOptions, options: CompileOptio
   }
   if (timeStep !== undefined) {
     native.conversionOptionsSetTimeStep(handle, checkNumber(timeStep, 'timeStep'));
+  }
+  if (loopStrategy !== undefined) {
+    native.conversionOptionsSetLoopStrategy(handle, findLoopStrategy(loopStrategy));
   }
   if (maxOperations !== undefined) {
     const most = checkCount(maxOperations, 'maxOperations');

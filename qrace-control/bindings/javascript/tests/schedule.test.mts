@@ -196,6 +196,25 @@ test('a program is converted with its inputs, its time step and its device', asy
   await assert.rejects(convertToSchedule(stepped, { device: HARDWARE } as never), /device must be a DeviceConfig/);
 });
 
+test('a sweep is a loop unless loops are written out', async () => {
+  const program = 'qubit q; for int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }';
+
+  const looped = await convertToSchedule(program);
+  const written = await convertToSchedule(program, { loopStrategy: 'unrolled' });
+
+  const names = JSON.parse(looped.toJson()).operations.map((operation: { name: string }) => operation.name);
+  assert.deepEqual(names, ['LoopOperation']);
+  assert.equal(JSON.parse(written.toJson()).operations.length, 8);
+  assert.equal((await convertToSchedule(program, { loopStrategy: 'realtime' })).toJson(), looped.toJson());
+  const stepped = await compile(program, DEVICE, HARDWARE);
+  const unrolled = await compile(program, DEVICE, HARDWARE, { loopStrategy: 'unrolled' });
+  assert.notEqual(unrolled.clusters.get('cluster0')!.toJson(), stepped.clusters.get('cluster0')!.toJson());
+  await assert.rejects(
+    convertToSchedule(program, { loopStrategy: 'rolled' } as never),
+    /a loop strategy is one of realtime, unrolled, and not "rolled"/,
+  );
+});
+
 test('a schedule is given its repetitions without changing it', async () => {
   const program = 'qubit q; x q;';
   const schedule = await convertToSchedule(program, { repetitions: 5 });

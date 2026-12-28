@@ -52,8 +52,7 @@ with `--allow-read` and `--allow-env`.
 | `ClusterInstructions` | What one cluster does. `toJson()` and `fromJson(text)` take it to another process. |
 | `inspectProgram(program, { includes })` | A promise of what a program declares, read without converting it: `qubitRegisters` and `bitRegisters` (each a `name`, a `size` and whether it `isGlobal`), the `highestHardwareQubit` if one is named, `calibrations`, `externs` and `frames`. |
 
-The options of `compile` may each be left out. The [`loop_strategy`](./openqasm.md) of Python and Go is not among
-them: a `for` that the instrument can step is run as its loop.
+The options of `compile` may each be left out.
 
 | Option | What it is |
 | --- | --- |
@@ -61,6 +60,7 @@ them: a `for` that the instrument can step is run as its loop.
 | `inputs` | The value of each [`input`](./openqasm.md#inputs), by name: a number, a `bigint`, `true` or `false`, or an array, with an array in it for each dimension after the first. A duration is in seconds. |
 | `includes` | The text of each [file it includes](./openqasm.md#included-files), by name. |
 | `timeStep` | How long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
+| `loopStrategy` | `'unrolled'` writes every loop out. Left out, or `'realtime'`, a `for` that the instrument can step is [run as its loop](./openqasm.md#sweeps). |
 | `maxOperations` | The most operations the program may come to, those inside loops counted once. |
 
 ```js

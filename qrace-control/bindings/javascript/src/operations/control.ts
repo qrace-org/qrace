@@ -59,12 +59,17 @@ const LOOP_OPERATION_NAMES = [
 /** An operation done `repetitions` times. */
 export function loopOperation(options: LoopOperation): Operation {
   return make(options, 'loopOperation', LOOP_OPERATION_NAMES, ({ body, repetitions, strategy }) =>
-    native.operationLoop(
-      getOperationHandle(body, 'body'),
-      repetitions,
-      findOptional(LOOP_STRATEGIES, strategy, 'a loop strategy'),
-    ),
+    native.operationLoop(getOperationHandle(body, 'body'), repetitions, findLoopStrategy(strategy)),
   );
+}
+
+/**
+ * The number the C ABI has for a loop strategy, or 0, which is its default, for none.
+ *
+ * @internal
+ */
+export function findLoopStrategy(strategy: LoopStrategy | undefined): number {
+  return findOptional(LOOP_STRATEGIES, strategy, 'a loop strategy');
 }
 
 export interface SteppedOperation {
