@@ -273,6 +273,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `alqontrol-cli`: `alq fmt` names every file that has a mistake or cannot be written. It stopped at the first.
 - `alqontrol`: `popcount(uint[f()](x))`, and `rotl` and `rotr` of such a cast, call `f` once. It was called twice.
 - `bindings/r`: the package names nobody but its authors. It had the login name of whoever built it.
 - `bindings/cpp`, `bindings/dart`, `bindings/go`, `bindings/swift`: an archive packed on macOS has the files of the

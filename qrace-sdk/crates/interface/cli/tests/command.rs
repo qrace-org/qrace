@@ -162,6 +162,30 @@ fn fmt_writes_files_back_and_checks_them() {
 }
 
 #[test]
+fn fmt_says_every_file_that_has_a_mistake_and_writes_none() {
+    let folder = std::env::temp_dir().join(format!("alq-fmt-mistakes-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let paths = ["one.qasm", "two.qasm", "three.qasm"].map(|name| folder.join(name));
+    for (path, text) in paths.iter().zip(["qubit", "qubit   q;", "bit"]) {
+        std::fs::write(path, text).unwrap();
+    }
+    let files = paths.each_ref().map(|path| path.to_str().unwrap());
+
+    let output = run_alq(&["fmt", "--write", files[0], files[1], files[2]]);
+
+    let untouched = std::fs::read_to_string(&paths[1]).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    let errors = get_stderr(&output);
+    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(errors.lines().count(), 2, "{errors}");
+    assert!(
+        errors.contains("one.qasm") && errors.contains("three.qasm"),
+        "{errors}"
+    );
+    assert_eq!(untouched, "qubit   q;");
+}
+
+#[test]
 fn fmt_cannot_write_what_is_piped_in() {
     let output = pipe_into_alq(&["fmt", "--write", "-"], "qubit   q;");
 

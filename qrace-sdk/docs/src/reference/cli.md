@@ -133,7 +133,7 @@ alq fmt examples/bell.qasm
 | `--write` | Writes the program back to its file, in place of printing it |
 | `--check` | Prints nothing if the program is formatted, and else names its file and ends with status 1, as a check in CI needs |
 
-Several files may be given. If one has a mistake, none is written. An OpenQASM 2 program is written back as OpenQASM 3.
+Several files may be given. If one has a mistake, none is written, and each that has one is named. An OpenQASM 2 program is written back as OpenQASM 3.
 Lines end as on Linux and macOS, also where they ended as on Windows.
 
 ## Errors

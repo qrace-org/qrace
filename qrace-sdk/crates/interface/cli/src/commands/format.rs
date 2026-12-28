@@ -16,11 +16,17 @@ use super::{PIPED_IN, describe, read_text};
 use crate::arguments::FmtArguments;
 
 /// Formats every file before any is written, so that a mistake in one leaves them all as they are.
+/// Every file that fails is said, and not only the first.
 pub(super) fn format(arguments: &FmtArguments) -> Result<String, String> {
     let mut programs = Vec::with_capacity(arguments.files.len());
+    let mut mistakes = Vec::new();
     for file in &arguments.files {
-        programs.push(read_program(file)?);
+        match read_program(file) {
+            Ok(program) => programs.push(program),
+            Err(mistake) => mistakes.push(mistake),
+        }
     }
+    check_none_failed(&mistakes)?;
     if arguments.check {
         return check(&programs);
     }
@@ -75,11 +81,24 @@ fn write(programs: &[Program]) -> Result<String, String> {
     if programs.iter().any(|program| program.file == PIPED_IN) {
         return Err("what is piped in has no file to write to".to_owned());
     }
+    let mut failures = Vec::new();
     for program in programs {
-        if !program.is_formatted() {
-            std::fs::write(program.file, &program.formatted)
-                .map_err(|error| format!("{} cannot be written: {error}", program.file))?;
+        if program.is_formatted() {
+            continue;
+        }
+        if let Err(error) = std::fs::write(program.file, &program.formatted) {
+            failures.push(format!("{} cannot be written: {error}", program.file));
         }
     }
+    check_none_failed(&failures)?;
     Ok(String::new())
+}
+
+/// An error that says each failure on a line of its own, if there is one.
+fn check_none_failed(failures: &[String]) -> Result<(), String> {
+    if failures.is_empty() {
+        return Ok(());
+    }
+    // The first line is given its `error:` where every error is printed.
+    Err(failures.join("\nerror: "))
 }
