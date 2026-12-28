@@ -25,7 +25,8 @@
     "swift": "LibraryFailure"
   },
   "internal": [
-    "csharp"
+    "csharp",
+    "java"
   ],
   "free_text": "rfq_free_string",
   "constants": [

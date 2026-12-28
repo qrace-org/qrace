@@ -15,8 +15,8 @@ package rfqontrol;
 import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.List;
-import rfqontrol.generated.RfqApi;
-import rfqontrol.generated.RfqConversionOptions;
+import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqConversionOptions;
 
 /**
  * The value of an input as the library takes it.

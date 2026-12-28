@@ -25,9 +25,9 @@ import java.util.Locale;
 /** The libraries the generated layers call, which the package has in it for each system. */
 enum NativeLibrary {
     /** What compiles programs and runs them. */
-    RFQONTROL("rfqontrol_ffi", "rfqontrol.library", "rfqontrol.generated.Native"),
+    RFQONTROL("rfqontrol_ffi", "rfqontrol.library", "rfqontrol.RfqontrolLayer$Native"),
     /** The twin of a chip. */
-    TWIN("rfqontrol_twin_ffi", "rfqontrol.twin.library", "rfqontrol.twin.generated.Native");
+    TWIN("rfqontrol_twin_ffi", "rfqontrol.twin.library", "rfqontrol.RfqontrolTwinLayer$Native");
 
     private final String fileName;
     /** The system property that names the file the generated layer opens. */

@@ -11,6 +11,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `internal` in the `bindings.toml` of a C ABI keeps the generated layer of C# from the users of the package it is in.
   Its types were public, beside those of the package.
+- `internal` takes `java` too, and the layer is then one class of the wrapper's package that is not public, with the
+  others nested in it. A program on the class path, where no module hides a package, could call every class of the
+  layer.
 - `rfqontrol`: `qasm::format` writes a program anew with its comments and a blank line where it has any. Writing a
   tree as text loses them.
 - The generator writes the low layer of Go, for a library other than rfqontrol: before, a wrapper for Go had to call
@@ -192,6 +195,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - C#: the generated layers, `Rfqontrol.Generated` and `RfqontrolTwin.Generated`, are internal. A program could build on
   them, and break when they changed.
+- Java: the generated layers are internal, as `rfqontrol.RfqontrolLayer` and `rfqontrol.RfqontrolTwinLayer`. The packages
+  `rfqontrol.generated` and `rfqontrol.twin.generated` are gone, which a program on the class path could build on.
 - The C ABI lets several threads read one device configuration, hardware configuration, cluster instructions, chip or
   wiring at the same time. Before, its reference asked for one thread at a time, though nothing changes them.
 - The crates are grouped by what they are for: `crates/interface` (the Rust API and the C ABI),

@@ -62,7 +62,7 @@ tasks.withType<Jar>().configureEach {
 
 // The generated layer is no part of what a user calls: the docs see its classes, and do not show them.
 tasks.javadoc {
-    exclude("module-info.java", "rfqontrol/generated/**", "rfqontrol/twin/generated/**")
+    exclude("module-info.java", "rfqontrol/RfqontrolLayer.java", "rfqontrol/RfqontrolTwinLayer.java")
     classpath += sourceSets.main.get().output
     modularity.inferModulePath = false
     (options as StandardJavadocDocletOptions).addBooleanOption("Xdoclint:all,-missing", true)

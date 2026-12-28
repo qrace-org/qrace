@@ -47,7 +47,7 @@ pub fn classify(
     check_no_function_is_named_as_the_version(source, prefix)?;
     check_settings_name_what_exists(source, settings)?;
     check_errors_name_classes(&settings.errors)?;
-    check_internal_layer_throws_a_public_class(settings)?;
+    check_internal_layers_throw_a_public_class(settings)?;
     let types = types::get_types(source);
 
     let status = functions::find_status(source, &types)?;
@@ -110,14 +110,18 @@ fn leave_out_skipped(source: &Source, settings: &Settings) -> Source {
 
 /// Checks that a program can catch by type what an internal layer throws: its own exception is as
 /// internal as the rest of it.
-fn check_internal_layer_throws_a_public_class(settings: &Settings) -> Result<()> {
-    let is_internal = settings.internal.contains(&InternalLayer::Csharp);
-    if is_internal && settings.errors.csharp.is_none() {
-        return Err(Error::new(
-            "bindings.toml: `internal` has csharp, so `csharp` under [errors] must name a class that \
-             a program can catch"
-                .to_owned(),
-        ));
+fn check_internal_layers_throw_a_public_class(settings: &Settings) -> Result<()> {
+    for layer in &settings.internal {
+        let (language, class) = match layer {
+            InternalLayer::Csharp => ("csharp", &settings.errors.csharp),
+            InternalLayer::Java => ("java", &settings.errors.java),
+        };
+        if class.is_none() {
+            return Err(Error::new(format!(
+                "bindings.toml: `internal` has {language}, so `{language}` under [errors] must name a \
+                 class that a program can catch"
+            )));
+        }
     }
     Ok(())
 }

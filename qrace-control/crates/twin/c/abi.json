@@ -25,7 +25,8 @@
     "swift": "TwinLibraryFailure"
   },
   "internal": [
-    "csharp"
+    "csharp",
+    "java"
   ],
   "free_text": "rfq_twin_free_string",
   "constants": [],

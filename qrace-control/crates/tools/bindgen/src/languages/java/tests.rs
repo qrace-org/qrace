@@ -12,7 +12,7 @@
 
 use super::generate;
 use super::types::{get_constant_name, get_function_name, get_local_name};
-use crate::abi::Abi;
+use crate::abi::{Abi, InternalLayer};
 use crate::languages::tests::get_small_abi;
 
 /// The text of the generated file of a class.
@@ -212,4 +212,52 @@ fn a_failure_is_thrown_as_the_class_of_the_wrapper_if_it_has_one() {
 
     assert!(files.iter().all(|file| !file.path.contains("Exception")));
     assert!(get_text(&abi, "AbcApi").contains("throw new abc.AbcException(AbcStatus.of(status), "));
+}
+
+#[test]
+fn an_internal_layer_is_one_class_in_the_package_of_the_wrapper() {
+    let mut abi = get_small_abi();
+    abi.internal = vec![InternalLayer::Java];
+    abi.error_classes.java = Some("abc.AbcException".to_owned());
+
+    let files = generate(&abi).unwrap();
+
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].path, "abc/AbcLayer.java");
+    let text = &files[0].text;
+    assert!(text.starts_with("// Part of abc.\n//\n"));
+    assert_eq!(text.matches("package abc;\n").count(), 1);
+    assert_eq!(text.matches("import java.lang.foreign.Arena;").count(), 1);
+    assert!(text.contains("\nfinal class AbcLayer {\n    private AbcLayer() {}\n"));
+    assert!(text.contains("\n    public static final class AbcDrawing extends AbcHandle {\n"));
+    assert!(
+        text.contains("\n    public abstract static class AbcHandle implements AutoCloseable {")
+    );
+    assert!(text.contains("\n    static final class Memory {\n"));
+    assert!(text.contains("\n    public enum AbcColor {\n"));
+    assert!(text.contains("\n    public record AbcPoint("));
+    assert!(!text.contains("\npublic "));
+}
+
+#[test]
+fn an_internal_layer_is_refused_a_class_to_throw_that_is_in_no_package() {
+    let mut abi = get_small_abi();
+    abi.internal = vec![InternalLayer::Java];
+    abi.error_classes.java = Some("AbcException".to_owned());
+
+    let message = generate(&abi).err().unwrap().message;
+
+    assert!(message.contains("`AbcException`, must be in a package"));
+}
+
+#[test]
+fn a_type_named_as_the_class_of_an_internal_layer_is_refused() {
+    let mut abi = get_small_abi();
+    abi.internal = vec![InternalLayer::Java];
+    abi.error_classes.java = Some("abc.AbcException".to_owned());
+    abi.handles[0].name = "AbcLayer".to_owned();
+
+    let message = generate(&abi).err().unwrap().message;
+
+    assert!(message.contains("`AbcLayer` is a type of the ABI"));
 }

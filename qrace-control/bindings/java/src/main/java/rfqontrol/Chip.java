@@ -14,9 +14,9 @@ package rfqontrol;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import rfqontrol.twin.generated.RfqFormat;
-import rfqontrol.twin.generated.RfqTwinApi;
-import rfqontrol.twin.generated.RfqTwinChip;
+import rfqontrol.RfqontrolTwinLayer.RfqFormat;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinApi;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinChip;
 
 /** The transmons, resonators and couplers of a chip, for a {@link Twin}. */
 public final class Chip implements AutoCloseable {

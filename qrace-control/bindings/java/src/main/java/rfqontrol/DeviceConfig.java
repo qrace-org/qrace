@@ -14,9 +14,9 @@ package rfqontrol;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import rfqontrol.generated.RfqApi;
-import rfqontrol.generated.RfqDeviceConfig;
-import rfqontrol.generated.RfqFormat;
+import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqDeviceConfig;
+import rfqontrol.RfqontrolLayer.RfqFormat;
 
 /** How each gate is played on each qubit of a chip: a device configuration of qblox-scheduler. */
 public final class DeviceConfig implements AutoCloseable {

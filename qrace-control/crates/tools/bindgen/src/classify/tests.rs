@@ -841,17 +841,24 @@ fn an_error_class_that_no_language_could_name_is_refused() {
 
 #[test]
 fn the_settings_name_the_languages_whose_layer_is_internal() {
-    let settings: Settings = toml::from_str(r#"internal = ["csharp"]"#).unwrap();
-    assert_eq!(settings.internal, [InternalLayer::Csharp]);
+    let settings: Settings = toml::from_str(r#"internal = ["csharp", "java"]"#).unwrap();
+    assert_eq!(
+        settings.internal,
+        [InternalLayer::Csharp, InternalLayer::Java]
+    );
 
-    let error = toml::from_str::<Settings>(r#"internal = ["java"]"#).unwrap_err();
-    assert!(error.message().contains("java"), "{error}");
+    let error = toml::from_str::<Settings>(r#"internal = ["ruby"]"#).unwrap_err();
+    assert!(error.message().contains("ruby"), "{error}");
 }
 
 #[test]
 fn an_internal_layer_with_no_error_class_of_the_wrapper_is_refused() {
-    let message = get_message(classify_text("", r#"internal = ["csharp"]"#));
-    assert!(message.contains("`csharp` under [errors]"), "{message}");
+    for language in ["csharp", "java"] {
+        let settings = format!(r#"internal = ["{language}"]"#);
+        let message = get_message(classify_text("", &settings));
+        let expected = format!("`{language}` under [errors]");
+        assert!(message.contains(&expected), "{message}");
+    }
 }
 
 #[test]

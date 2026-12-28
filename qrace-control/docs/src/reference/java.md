@@ -3,6 +3,8 @@
 The package is in `bindings/java`, for Java 22 or later. It is written by hand over the
 [generated low layer](./bindgen.md#java) of the [C ABI](./c-abi.md). It compiles a program, runs it on a cluster and
 starts a [twin](./twin.md); what it does not have yet is on the [roadmap](../roadmap.md#wrappers-in-other-languages).
+The layer is two classes that are not `public`, `RfqontrolLayer` and `RfqontrolTwinLayer`: a program sees the classes of
+`rfqontrol` and none of it, whether it is a module or not.
 
 ```java
 import java.nio.file.Files;

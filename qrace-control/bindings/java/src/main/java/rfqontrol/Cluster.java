@@ -17,12 +17,12 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
-import rfqontrol.generated.RfqApi;
-import rfqontrol.generated.RfqClusterInstructions;
-import rfqontrol.generated.RfqIdentity;
-import rfqontrol.generated.RfqModule;
-import rfqontrol.generated.RfqQbloxCluster;
-import rfqontrol.generated.RfqResults;
+import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqClusterInstructions;
+import rfqontrol.RfqontrolLayer.RfqIdentity;
+import rfqontrol.RfqontrolLayer.RfqModule;
+import rfqontrol.RfqontrolLayer.RfqQbloxCluster;
+import rfqontrol.RfqontrolLayer.RfqResults;
 
 /**
  * A connection to a Qblox cluster, which {@link #close} closes.

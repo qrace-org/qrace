@@ -20,9 +20,9 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.DoubleStream;
 import java.util.stream.LongStream;
-import rfqontrol.generated.RfqAcquisitionResult;
-import rfqontrol.generated.RfqApi;
-import rfqontrol.generated.RfqResults;
+import rfqontrol.RfqontrolLayer.RfqAcquisitionResult;
+import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqResults;
 
 /** Copies the results of a run out of the library. */
 final class ResultReader {

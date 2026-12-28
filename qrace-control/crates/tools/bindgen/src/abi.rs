@@ -63,6 +63,7 @@ pub struct ErrorFunctions {
 #[serde(rename_all = "lowercase")]
 pub enum InternalLayer {
     Csharp,
+    Java,
 }
 
 /// By language: the class of the wrapper over the layer that a failure is thrown as, or none if

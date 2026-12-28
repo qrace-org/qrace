@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-package rfqontrol.tests;
+package rfqontrol;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Modifier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -28,42 +29,38 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
-import rfqontrol.Chip;
-import rfqontrol.DeviceConfig;
-import rfqontrol.ErrorKind;
-import rfqontrol.RfqontrolException;
-import rfqontrol.generated.RfqAcquisitionProtocol;
-import rfqontrol.generated.RfqAcquisitionResult;
-import rfqontrol.generated.RfqApi;
-import rfqontrol.generated.RfqBinMode;
-import rfqontrol.generated.RfqComplex;
-import rfqontrol.generated.RfqConversionOptions;
-import rfqontrol.generated.RfqDeviceConfig;
-import rfqontrol.generated.RfqHardwareConfig;
-import rfqontrol.generated.RfqNumbers;
-import rfqontrol.generated.RfqOperation;
-import rfqontrol.generated.RfqOutput;
-import rfqontrol.generated.RfqOutputType;
-import rfqontrol.generated.RfqOutputs;
-import rfqontrol.generated.RfqSchedule;
-import rfqontrol.generated.RfqScheduleBuilder;
-import rfqontrol.generated.RfqSpiModule;
-import rfqontrol.generated.RfqSpiModuleType;
-import rfqontrol.generated.RfqSpiRack;
-import rfqontrol.generated.RfqTimingConstraint;
-import rfqontrol.generated.RfqValuesKind;
+import rfqontrol.RfqontrolLayer.RfqAcquisitionProtocol;
+import rfqontrol.RfqontrolLayer.RfqAcquisitionResult;
+import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqBinMode;
+import rfqontrol.RfqontrolLayer.RfqComplex;
+import rfqontrol.RfqontrolLayer.RfqConversionOptions;
+import rfqontrol.RfqontrolLayer.RfqDeviceConfig;
+import rfqontrol.RfqontrolLayer.RfqHardwareConfig;
+import rfqontrol.RfqontrolLayer.RfqNumbers;
+import rfqontrol.RfqontrolLayer.RfqOperation;
+import rfqontrol.RfqontrolLayer.RfqOutput;
+import rfqontrol.RfqontrolLayer.RfqOutputType;
+import rfqontrol.RfqontrolLayer.RfqOutputs;
+import rfqontrol.RfqontrolLayer.RfqSchedule;
+import rfqontrol.RfqontrolLayer.RfqScheduleBuilder;
+import rfqontrol.RfqontrolLayer.RfqSpiModule;
+import rfqontrol.RfqontrolLayer.RfqSpiModuleType;
+import rfqontrol.RfqontrolLayer.RfqSpiRack;
+import rfqontrol.RfqontrolLayer.RfqTimingConstraint;
+import rfqontrol.RfqontrolLayer.RfqValuesKind;
+import rfqontrol.RfqontrolTwinLayer.RfqFormat;
+import rfqontrol.RfqontrolTwinLayer.RfqTwin;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinAddresses;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinApi;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinChip;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinChipValues;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinCoupler;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinPhaseDirection;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinResonator;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinTransmon;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinWiring;
 import rfqontrol.tests.utils.Repository;
-import rfqontrol.twin.generated.RfqFormat;
-import rfqontrol.twin.generated.RfqTwin;
-import rfqontrol.twin.generated.RfqTwinAddresses;
-import rfqontrol.twin.generated.RfqTwinApi;
-import rfqontrol.twin.generated.RfqTwinChip;
-import rfqontrol.twin.generated.RfqTwinChipValues;
-import rfqontrol.twin.generated.RfqTwinCoupler;
-import rfqontrol.twin.generated.RfqTwinPhaseDirection;
-import rfqontrol.twin.generated.RfqTwinResonator;
-import rfqontrol.twin.generated.RfqTwinTransmon;
-import rfqontrol.twin.generated.RfqTwinWiring;
 
 /** The generated layers, called as the package calls them. */
 class LayerTests {
@@ -73,7 +70,7 @@ class LayerTests {
     private static final Path CHIP_PATH = Repository.getPath("crates/twin/twin/tests/data/pair_chip.toml");
     private static final Path WIRING_PATH = Repository.getPath("crates/twin/twin/tests/data/pair_wiring.toml");
 
-    private static final rfqontrol.generated.RfqFormat JSON = rfqontrol.generated.RfqFormat.JSON;
+    private static final RfqontrolLayer.RfqFormat JSON = RfqontrolLayer.RfqFormat.JSON;
 
     /** How long, in ms, threads that should end are waited for, before the test says they never will. */
     private static final long PATIENCE = 60_000;
@@ -85,6 +82,12 @@ class LayerTests {
     LayerTests() throws IOException {
         DeviceConfig.fromFile(DEVICE_PATH).close();
         Chip.fromFile(CHIP_PATH).close();
+    }
+
+    @Test
+    void only_the_package_sees_the_layers() {
+        assertFalse(Modifier.isPublic(RfqontrolLayer.class.getModifiers()));
+        assertFalse(Modifier.isPublic(RfqontrolTwinLayer.class.getModifiers()));
     }
 
     @Test

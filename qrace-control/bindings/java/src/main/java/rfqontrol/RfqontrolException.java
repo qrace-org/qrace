@@ -12,8 +12,8 @@
 
 package rfqontrol;
 
-import rfqontrol.generated.RfqStatus;
-import rfqontrol.twin.generated.RfqTwinStatus;
+import rfqontrol.RfqontrolLayer.RfqStatus;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinStatus;
 
 /** The library refused what it was asked, or an instrument failed. */
 public final class RfqontrolException extends RuntimeException {
@@ -33,23 +33,13 @@ public final class RfqontrolException extends RuntimeException {
         this.detail = detail;
     }
 
-    /**
-     * The exception of a status of the C ABI, which the generated layer makes.
-     *
-     * @hidden
-     */
-    @SuppressWarnings("exports")
-    public RfqontrolException(RfqStatus status, String message, long line, long column, String detail) {
+    /** The exception of a status of the C ABI, which the generated layer makes. */
+    RfqontrolException(RfqStatus status, String message, long line, long column, String detail) {
         this(message, getKind(status), Math.toIntExact(line), Math.toIntExact(column), detail);
     }
 
-    /**
-     * The exception of a status of the twin's C ABI.
-     *
-     * @hidden
-     */
-    @SuppressWarnings("exports")
-    public RfqontrolException(RfqTwinStatus status, String message, long line, long column, String detail) {
+    /** The exception of a status of the twin's C ABI. */
+    RfqontrolException(RfqTwinStatus status, String message, long line, long column, String detail) {
         this(message, getKind(status), Math.toIntExact(line), Math.toIntExact(column), detail);
     }
 

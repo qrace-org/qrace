@@ -12,9 +12,9 @@
 
 package rfqontrol;
 
-import rfqontrol.generated.RfqApi;
-import rfqontrol.generated.RfqClusterInstructions;
-import rfqontrol.generated.RfqFormat;
+import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqClusterInstructions;
+import rfqontrol.RfqontrolLayer.RfqFormat;
 
 /** What one cluster does to run a program: its settings, and what each of its sequencers plays. */
 public final class ClusterInstructions implements AutoCloseable {

@@ -14,9 +14,9 @@ package rfqontrol;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import rfqontrol.generated.RfqApi;
-import rfqontrol.generated.RfqFormat;
-import rfqontrol.generated.RfqHardwareConfig;
+import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqFormat;
+import rfqontrol.RfqontrolLayer.RfqHardwareConfig;
 
 /** The modules of a cluster, and what each output and input is wired to. */
 public final class HardwareConfig implements AutoCloseable {

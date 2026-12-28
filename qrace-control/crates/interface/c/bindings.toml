@@ -31,7 +31,7 @@ long = [
 # What several threads may read at the same time, as src/documents.rs checks.
 shared = ["RfqClusterInstructions", "RfqDeviceConfig", "RfqHardwareConfig"]
 
-internal = ["csharp"]
+internal = ["csharp", "java"]
 
 # The length of each array that is not named `<array>_count` or `<array>_length`.
 [arrays]

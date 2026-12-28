@@ -15,8 +15,8 @@ package rfqontrol;
 import java.util.Collections;
 import java.util.Map;
 import java.util.TreeMap;
-import rfqontrol.generated.RfqApi;
-import rfqontrol.generated.RfqCompiledInstructions;
+import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqCompiledInstructions;
 
 /** A program as instructions, for every cluster it runs on. */
 public final class CompiledInstructions implements AutoCloseable {

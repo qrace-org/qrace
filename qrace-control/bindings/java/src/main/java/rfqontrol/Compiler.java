@@ -13,9 +13,9 @@
 package rfqontrol;
 
 import java.util.Objects;
-import rfqontrol.generated.RfqApi;
-import rfqontrol.generated.RfqCompiledInstructions;
-import rfqontrol.generated.RfqConversionOptions;
+import rfqontrol.RfqontrolLayer.RfqApi;
+import rfqontrol.RfqontrolLayer.RfqCompiledInstructions;
+import rfqontrol.RfqontrolLayer.RfqConversionOptions;
 
 /** Compiles OpenQASM 3 programs for Qblox clusters. */
 public final class Compiler {

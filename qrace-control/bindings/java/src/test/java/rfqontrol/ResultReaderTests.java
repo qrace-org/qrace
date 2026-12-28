@@ -17,11 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
-import rfqontrol.generated.RfqAcquisitionProtocol;
-import rfqontrol.generated.RfqAcquisitionResult;
-import rfqontrol.generated.RfqBinMode;
-import rfqontrol.generated.RfqValuesKind;
-import rfqontrol.twin.generated.RfqTwinModuleType;
+import rfqontrol.RfqontrolLayer.RfqAcquisitionProtocol;
+import rfqontrol.RfqontrolLayer.RfqAcquisitionResult;
+import rfqontrol.RfqontrolLayer.RfqBinMode;
+import rfqontrol.RfqontrolLayer.RfqValuesKind;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinModuleType;
 
 /** What the package makes of the values of the library, for those that no program here measures. */
 class ResultReaderTests {

@@ -112,7 +112,7 @@ swift = "AbcFailure"
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
 | `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait. |
 | `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. See [the error of a wrapper](#the-error-of-a-wrapper). |
-| `internal` | The languages whose layer only the wrapper it is part of can use, so that nobody else builds on it: `["csharp"]`, whose types are then `internal`. `errors` must name a class of the wrapper, as a program cannot catch an internal one. Other languages keep it in a folder or a package that says so. |
+| `internal` | The languages whose layer only the wrapper it is part of can use, so that nobody else builds on it: `csharp`, whose types are then `internal`, and `java`, whose classes are then [nested in one](#java) that only the wrapper's package sees. `errors` must name a class of the wrapper, as a program cannot catch an internal one. Other languages keep it in a folder or a package that says so. |
 
 An entry that names nothing is an error, so the file cannot keep saying what no longer holds.
 
@@ -128,7 +128,7 @@ is made of five values, in this order:
 | C++ | `(std::int32_t kind, const std::string& message, std::uint32_t line, std::uint32_t column, std::optional<std::string> detail)` |
 | C# | `(<Status> kind, string message, uint line, uint column, string? detail)`, which may be `internal` |
 | Dart | `(<Status> kind, String message, int line, int column, String? detail)` |
-| Java | `(<Status> kind, String message, long line, long column, String detail)`, `public`, with a detail that may be null |
+| Java | `(<Status> kind, String message, long line, long column, String detail)`, with a detail that may be null; `public`, unless the layer is `internal` |
 | JavaScript | `(kind: number, message: string, line: number, column: number, detail: string \| null)` |
 | Python | `(status: Status, message: str, line: int, column: int, detail: str \| None)` |
 
@@ -333,13 +333,18 @@ tools/toolchains/image.sh run sh -c 'cd bindings/csharp && scripts/build-librari
 ### Java
 
 For Java 22 or later, through its foreign function and memory API, with no library but Java's
-own. The package is `<name>.generated`, in the folders of that name: `rfqontrol.generated`,
-`rfqontrol.twin.generated`. `Native` holds the library and a method for each function as C
+own. The package is `<name>.generated`, in the folders of that name, with a `.` for each `_`:
+`abc.twin.generated` for `abc_twin`. `Native` holds the library and a method for each function as C
 declares it; over it there is a record for each struct, which reads and writes itself at the
 offsets C has its fields at, an enum for each enum, a class for each handle, and `<Prefix>Api`
 with a static method for each function, which throw `<Prefix>Exception`, or
 [the error of the wrapper](#the-error-of-a-wrapper). A handle is `AutoCloseable`, so `try` closes it,
 and a `Cleaner` frees one nobody closed.
+
+A layer that is [`internal`](#what-bindingstoml-states) is one file: `<Name>Layer`, a class that is not `public`, in the
+package of the class a failure is thrown as, with every other class nested in it, as `RfqontrolLayer.RfqApi`. Java
+keeps a class from a program only so, where the wrapper is not used as a module, and nested, the classes that two
+layers of one wrapper both have, as `Native`, do not meet.
 
 Java has no unsigned numbers, so a `uint8_t` or `uint16_t` is an `int` and a `uint32_t` a `long`,
 and a value that does not fit is refused; a `uint64_t` or `size_t` is a `long`. A record holds its
@@ -355,7 +360,7 @@ try (RfqSchedule schedule = RfqApi.convertToSchedule(program, null)) {
 
 The library is the one of its name that the system finds, or the file the system property
 `<name>.library` names: `-Drfqontrol.library=/opt/lib/librfqontrol_ffi.so`. Java asks that
-native access be allowed, with `--enable-native-access`. Its test is `LayerTests.java` among those of
+native access be allowed, with `--enable-native-access`. Its test is `LayerTests.java`, in the package of the wrapper, among those of
 [the package](./java.md), which compile the layer with every warning an error:
 
 ```sh

@@ -17,14 +17,15 @@
 mod arrays;
 mod functions;
 mod native;
+mod nested;
 mod structs;
 mod types;
 
 use super::code::{Code, get_file_header, get_template_body};
 use super::names::{check_own_names, get_prefix_words, get_variant_words, split_words};
 use super::names::{to_pascal_case, to_upper_snake_case};
-use crate::abi::{Abi, Enum, Handle};
-use crate::error::Result;
+use crate::abi::{Abi, Enum, Handle, InternalLayer};
+use crate::error::{Error, Result};
 use crate::files::GeneratedFile;
 
 const MEMORY: &str = include_str!("Memory.java");
@@ -36,8 +37,11 @@ const INDENT: &str = "    ";
 /// long the ABI is there, which is longer than this.
 pub struct Context<'a> {
     pub abi: &'a Abi,
-    /// The package of the layer: `rfqontrol.generated`.
+    /// The package of the layer: `rfqontrol.generated`, or that of the wrapper if only it may use
+    /// the layer.
     pub package: String,
+    /// The class every other is nested in, if only the wrapper may use the layer: `RfqontrolLayer`.
+    pub layer_class: Option<String>,
     /// What the layer's own types start with: `Rfq`.
     pub prefix: String,
     /// The class of the functions: `RfqApi`.
@@ -48,39 +52,41 @@ pub struct Context<'a> {
     pub exception: String,
 }
 
-/// The files of the layer for Java, one for each class.
-pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
-    let context = get_context(abi);
-    let exception_name = format!("{}Exception", context.prefix);
-    let handle_name = format!("{}Handle", context.prefix);
-    check_names_are_free(&context, &exception_name, &handle_name)?;
+/// A class of the layer: its name, and its file from the line of its package on.
+pub struct Class {
+    pub name: String,
+    pub text: String,
+}
 
-    let mut files = vec![
-        get_file(&context, "Memory", fill_template(&context, MEMORY)),
-        get_file(&context, &handle_name, fill_template(&context, HANDLE)),
-        get_file(&context, "Native", native::write_native(&context)),
-        get_file(
-            &context,
-            &context.class_name,
-            functions::write_functions(&context)?,
-        ),
-    ];
-    if abi.error_classes.java.is_none() {
-        let text = fill_template(&context, EXCEPTION);
-        files.push(get_file(&context, &exception_name, text));
+/// The files of the layer for Java: one for each class, or one for them all if only the wrapper
+/// may use the layer.
+pub fn generate(abi: &Abi) -> Result<Vec<GeneratedFile>> {
+    let context = get_context(abi)?;
+    let classes = write_classes(&context)?;
+    if let Some(layer_class) = &context.layer_class {
+        let text = nested::write_nested_classes(&context, layer_class, &classes);
+        return Ok(vec![get_file(&context, layer_class, &text)]);
     }
-    add_enum_files(&mut files, &context);
-    add_handle_files(&mut files, &context);
-    add_struct_files(&mut files, &context)?;
+    let mut files = Vec::new();
+    for class in &classes {
+        files.push(get_file(&context, &class.name, &class.text));
+    }
     Ok(files)
 }
 
-fn get_context(abi: &Abi) -> Context<'_> {
+fn get_context(abi: &Abi) -> Result<Context<'_>> {
     let prefix = to_pascal_case(&get_prefix_words(abi));
-    let name = split_words(&abi.name).join(".");
-    Context {
+    let words = split_words(&abi.name);
+    let name = words.join(".");
+    let is_internal = abi.internal.contains(&InternalLayer::Java);
+    Ok(Context {
         abi,
-        package: format!("{name}.generated"),
+        package: if is_internal {
+            get_wrapper_package(abi)?
+        } else {
+            format!("{name}.generated")
+        },
+        layer_class: is_internal.then(|| format!("{}Layer", to_pascal_case(&words))),
         class_name: format!("{prefix}Api"),
         exception: match &abi.error_classes.java {
             Some(class_name) => class_name.clone(),
@@ -88,40 +94,69 @@ fn get_context(abi: &Abi) -> Context<'_> {
         },
         prefix,
         library_property: format!("{name}.library"),
+    })
+}
+
+/// The package of the wrapper, which is that of the class it throws: only classes of one
+/// package can be kept from every other.
+fn get_wrapper_package(abi: &Abi) -> Result<String> {
+    let class = abi.error_classes.java.as_deref().unwrap_or_default();
+    match class.rsplit_once('.') {
+        Some((package, _)) => Ok(package.to_owned()),
+        None => Err(Error::new(format!(
+            "the layer of Java is internal, so the class a failure is thrown as, `{class}`, must \
+             be in a package: the layer is written into it"
+        ))),
     }
+}
+
+/// Every class of the layer, those every ABI has first.
+fn write_classes(context: &Context) -> Result<Vec<Class>> {
+    let exception_name = format!("{}Exception", context.prefix);
+    let handle_name = format!("{}Handle", context.prefix);
+    check_names_are_free(context, &exception_name, &handle_name)?;
+
+    let mut classes = vec![
+        get_class("Memory", fill_template(context, MEMORY)),
+        get_class(&handle_name, fill_template(context, HANDLE)),
+        get_class("Native", native::write_native(context)),
+        get_class(&context.class_name, functions::write_functions(context)?),
+    ];
+    if context.abi.error_classes.java.is_none() {
+        let text = fill_template(context, EXCEPTION);
+        classes.push(get_class(&exception_name, text));
+    }
+    for item in &context.abi.enums {
+        classes.push(get_class(&item.name, write_enum(context, item)));
+    }
+    for handle in &context.abi.handles {
+        classes.push(get_class(&handle.name, write_handle(context, handle)));
+    }
+    for item in &context.abi.structs {
+        let text = structs::write_struct(context, item)?;
+        classes.push(get_class(&item.name, text));
+    }
+    Ok(classes)
 }
 
 /// Refuses an ABI one of whose types is named as a class of the layer's own.
 fn check_names_are_free(context: &Context, exception_name: &str, handle_name: &str) -> Result<()> {
-    let own_names = [
+    let mut own_names = vec![
         context.class_name.clone(),
         exception_name.to_owned(),
         handle_name.to_owned(),
         "Native".to_owned(),
         "Memory".to_owned(),
     ];
+    own_names.extend(context.layer_class.clone());
     check_own_names(context.abi, &own_names)
 }
 
-fn add_enum_files(files: &mut Vec<GeneratedFile>, context: &Context) {
-    for item in &context.abi.enums {
-        files.push(get_file(context, &item.name, write_enum(context, item)));
+fn get_class(name: &str, text: String) -> Class {
+    Class {
+        name: name.to_owned(),
+        text,
     }
-}
-
-fn add_handle_files(files: &mut Vec<GeneratedFile>, context: &Context) {
-    for handle in &context.abi.handles {
-        let text = write_handle(context, handle);
-        files.push(get_file(context, &handle.name, text));
-    }
-}
-
-fn add_struct_files(files: &mut Vec<GeneratedFile>, context: &Context) -> Result<()> {
-    for item in &context.abi.structs {
-        let text = structs::write_struct(context, item)?;
-        files.push(get_file(context, &item.name, text));
-    }
-    Ok(())
 }
 
 /// Starts a file of the layer: its package, and what it uses of Java's.
@@ -171,7 +206,7 @@ pub fn write_docs(code: &mut Code, docs: &str) {
 }
 
 /// A file of the layer, in the folder of its package.
-fn get_file(context: &Context, class_name: &str, text: String) -> GeneratedFile {
+fn get_file(context: &Context, class_name: &str, text: &str) -> GeneratedFile {
     let header = get_file_header(&context.abi.header, &context.abi.name, "//");
     let folder = context.package.replace('.', "/");
     GeneratedFile {

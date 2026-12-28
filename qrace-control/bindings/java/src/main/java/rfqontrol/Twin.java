@@ -16,14 +16,14 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
-import rfqontrol.twin.generated.RfqTwin;
-import rfqontrol.twin.generated.RfqTwinAddresses;
-import rfqontrol.twin.generated.RfqTwinApi;
-import rfqontrol.twin.generated.RfqTwinCluster;
-import rfqontrol.twin.generated.RfqTwinModule;
-import rfqontrol.twin.generated.RfqTwinModuleType;
-import rfqontrol.twin.generated.RfqTwinOptions;
-import rfqontrol.twin.generated.RfqTwinRack;
+import rfqontrol.RfqontrolTwinLayer.RfqTwin;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinAddresses;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinApi;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinCluster;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinModule;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinModuleType;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinOptions;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinRack;
 
 /**
  * A chip behind an emulated cluster and SPI racks, to run programs on without hardware. Its instruments are

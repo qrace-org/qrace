@@ -14,9 +14,9 @@ package rfqontrol;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import rfqontrol.twin.generated.RfqFormat;
-import rfqontrol.twin.generated.RfqTwinApi;
-import rfqontrol.twin.generated.RfqTwinWiring;
+import rfqontrol.RfqontrolTwinLayer.RfqFormat;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinApi;
+import rfqontrol.RfqontrolTwinLayer.RfqTwinWiring;
 
 /** Which output and input of which instrument drives and reads each part of a chip. */
 public final class Wiring implements AutoCloseable {
