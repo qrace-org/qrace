@@ -50,9 +50,9 @@ pub use evaluation::{
 };
 pub use evaluator::{
     MAX_REGISTER_MEMBERS, Runner, evaluate, evaluate_after_another, evaluate_and_note_roundings,
-    evaluate_moved, evaluate_static, evaluate_within, get_registers,
+    evaluate_moved, evaluate_static, evaluate_within, find_registers, get_registers,
 };
-pub use inputs::{bind_inputs, get_input_names};
+pub use inputs::{bind_inputs, check_inputs, get_input_names};
 pub use rfqontrol_gates::one_qubit::Matrix;
 pub use roundings::Roundings;
 pub use standard_gates::{STANDARD_GATES, StandardGate, get_operation, get_standard_gate};

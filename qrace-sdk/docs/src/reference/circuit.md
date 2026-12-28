@@ -194,6 +194,10 @@ circuit.append_expressions("rz", &["2 * theta + pi / 2"], &[0])?;
 
 A circuit is evaluated, simulated and drawn once every parameter has a value.
 
+An input that is an array or a `complex` is several parameters, `a[0]` and `a[1]`, or `real(z)` and `imag(z)`, which
+are given their values together. An input may be a size: `input int n; qubit[n] q;` is a circuit with no qubits and
+no bits until `n` is given. Nothing is added to it before that.
+
 ## Refused
 
 A method that cannot add what it is asked returns an `InvalidInput` error and leaves the circuit as it was: a

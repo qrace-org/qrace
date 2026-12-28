@@ -12,7 +12,6 @@ prototypes grow into is in [the design](./design.md).
 - Durations in `dt`, `stretch`, `durationof`, and a gate or a `box` with a duration: each depends on how long the gates
   and the steps of a device are, which a circuit does not say.
 - Integers of more than 64 bits.
-- An `input` as the size of a register, and one that is an array or a `complex`.
 
 ## Prototype 3: JavaScript, C# and Java
 

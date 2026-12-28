@@ -30,7 +30,8 @@ use std::rc::Rc;
 
 use rfqontrol_error::Result;
 use rfqontrol_qasm::ast::{
-    ClassicalType, IOKeyword, Program, Span, Statement, StatementKind, SubroutineArgument,
+    ClassicalType, ClassicalTypeKind, IOKeyword, Program, Span, Statement, StatementKind,
+    SubroutineArgument,
 };
 
 use crate::device::Device;
@@ -44,6 +45,10 @@ use crate::values::Value;
 
 /// The most qubits a program may have, and the most bits.
 pub const MAX_REGISTER_MEMBERS: usize = 1 << 16;
+
+/// The most numbers that the arrays a program takes as inputs are given by, all together.
+const MAX_INPUT_VALUES: usize = 1 << 16;
+
 /// How deep a gate may apply gates that apply gates, and a subroutine call subroutines. One
 /// that applies or calls itself stops here.
 const MAX_DEPTH: usize = 64;
@@ -142,6 +147,93 @@ pub fn get_registers(program: &Program) -> Result<Registers> {
     })
 }
 
+/// The same as [`get_registers`], but none where a size of one needs an input that has no
+/// value yet.
+pub fn find_registers(program: &Program) -> Result<Option<Registers>> {
+    let mut evaluator = Evaluator::new(None);
+    evaluator.declare_hardware_qubits(count_hardware_qubits(program)?)?;
+    for statement in &program.statements {
+        match evaluator.run_if_declaration(statement) {
+            Ok(()) => {}
+            Err(_) if evaluator.is_input_needed => return Ok(None),
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(Some(Registers {
+        qregs: evaluator.qregs,
+        cregs: evaluator.cregs,
+    }))
+}
+
+/// The sizes of the arrays that are inputs, by their names: those that can be worked out
+/// before the inputs have values.
+///
+/// A size that no array may have is refused, and so are inputs that take too many values in all.
+pub(crate) fn get_input_array_sizes(program: &Program) -> Result<BTreeMap<String, Vec<usize>>> {
+    let mut sizes = BTreeMap::new();
+    if !program.statements.iter().any(is_input_array) {
+        return Ok(sizes);
+    }
+    let mut evaluator = Evaluator::new(None);
+    let mut value_count = 0;
+    for statement in &program.statements {
+        if let StatementKind::IODeclaration {
+            io_identifier: IOKeyword::Input,
+            classical_type,
+            identifier,
+        } = &statement.kind
+            && let ClassicalTypeKind::ArrayType {
+                base_type,
+                dimensions,
+            } = &classical_type.kind
+        {
+            evaluator.is_input_needed = false;
+            match evaluator.get_array_sizes(dimensions) {
+                Ok(dimensions) => {
+                    value_count += count_values(base_type, &dimensions);
+                    check_value_count(identifier.span, value_count)?;
+                    sizes.insert(identifier.name.clone(), dimensions);
+                }
+                Err(_) if evaluator.is_input_needed => {}
+                Err(error) => return Err(error),
+            }
+        }
+        // Only the constants are wanted here: what else is wrong is told when it is run.
+        let _ = evaluator.run_if_declaration(statement);
+    }
+    Ok(sizes)
+}
+
+/// How many numbers an input array is given by: two for each of its values that is `complex`.
+fn count_values(base_type: &ClassicalType, sizes: &[usize]) -> usize {
+    let value_count: usize = sizes.iter().product();
+    match base_type.kind {
+        ClassicalTypeKind::ComplexType { .. } => value_count * 2,
+        _ => value_count,
+    }
+}
+
+/// Refuses input arrays that take more numbers in all than a program may be given.
+fn check_value_count(span: Span, value_count: usize) -> Result<()> {
+    if value_count <= MAX_INPUT_VALUES {
+        return Ok(());
+    }
+    let message = format!("the arrays that are inputs take {MAX_INPUT_VALUES} numbers at most");
+    Err(get_unsupported(span, message))
+}
+
+/// Whether a statement declares an input that is an array.
+fn is_input_array(statement: &Statement) -> bool {
+    matches!(
+        &statement.kind,
+        StatementKind::IODeclaration {
+            io_identifier: IOKeyword::Input,
+            classical_type,
+            ..
+        } if matches!(classical_type.kind, ClassicalTypeKind::ArrayType { .. })
+    )
+}
+
 /// How much a program may do before it is stopped, so that none runs without end or takes
 /// all the memory there is.
 #[derive(Debug, Clone, Copy)]
@@ -220,9 +312,13 @@ struct Evaluator<'device> {
     subroutines: BTreeMap<String, Rc<Subroutine>>,
     /// The names a `defcal` gives pulses to.
     calibrated: BTreeSet<String>,
-    /// The inputs that are seen while only the qubits and bits are read. They have no value
-    /// then, and a size that needs one is refused in words that say so.
+    /// The inputs, and the constants worked out of them, that are seen while only the qubits and bits are
+    /// read. They have no value then, and a size that needs one is refused in words that say so.
     inputs_without_value: BTreeSet<String>,
+    /// The arrays among the inputs that are seen then. A size cannot be read from one.
+    input_arrays: BTreeSet<String>,
+    /// Whether an input without a value was read.
+    is_input_needed: bool,
     instructions: Vec<Instruction>,
     /// How many instructions were written down so far, those within branches among them.
     instruction_count: usize,
@@ -315,6 +411,8 @@ impl<'device> Evaluator<'device> {
             subroutines: BTreeMap::new(),
             calibrated: BTreeSet::new(),
             inputs_without_value: BTreeSet::new(),
+            input_arrays: BTreeSet::new(),
+            is_input_needed: false,
             instructions: Vec::new(),
             instruction_count: 0,
             array_changes: 0,
@@ -493,10 +591,14 @@ impl<'device> Evaluator<'device> {
             } => self.declare_if_clbits(classical_type, identifier),
             StatementKind::IODeclaration {
                 io_identifier: IOKeyword::Input,
+                classical_type,
                 identifier,
-                ..
             } => {
-                self.inputs_without_value.insert(identifier.name.clone());
+                if matches!(classical_type.kind, ClassicalTypeKind::ArrayType { .. }) {
+                    self.input_arrays.insert(identifier.name.clone());
+                } else {
+                    self.inputs_without_value.insert(identifier.name.clone());
+                }
                 Ok(())
             }
             StatementKind::ConstantDeclaration {
@@ -504,9 +606,14 @@ impl<'device> Evaluator<'device> {
                 identifier,
                 init_expression,
             } => {
+                let was_needed = std::mem::replace(&mut self.is_input_needed, false);
                 // A constant that is not worked out is missed only by a size that uses it, and
-                // that size is then refused by name.
-                let _ = self.declare_constant(classical_type, identifier, init_expression);
+                // that size is then refused by name. One that needs an input is as an input.
+                let declared = self.declare_constant(classical_type, identifier, init_expression);
+                if declared.is_err() && self.is_input_needed {
+                    self.inputs_without_value.insert(identifier.name.clone());
+                }
+                self.is_input_needed = was_needed;
                 Ok(())
             }
             _ => Ok(()),

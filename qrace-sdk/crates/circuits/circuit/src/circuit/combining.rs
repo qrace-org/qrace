@@ -36,6 +36,7 @@ impl QuantumCircuit {
     /// comes to, so its parameters need values. An `end` in this one's program, after which
     /// nothing is done, is refused, and so are calibrations in the other's.
     pub fn compose(&self, other: &Self, qubits: &[usize], clbits: &[usize]) -> Result<Self> {
+        self.check_sizes_are_known()?;
         self.check_defines_no_standard_gate()?;
         other.check_has_no_calibrations()?;
         let qubits = get_places(qubits, other.num_qubits(), "qubits")?;

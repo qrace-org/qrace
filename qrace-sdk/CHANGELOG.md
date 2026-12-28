@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `alqontrol` and every language: an `input` that is an array or a `complex` is given its values, as the parameters
+  `a[0]` or `real(z)`, and one may be the size of a register. Both were refused.
 - `alqontrol`: `uint[64]`, and `bit[64]` in a block, are evaluated. They were refused.
 - `alqontrol`: `let` gives another name to bits a block declares, `let low = b[0:1];`. It was refused.
 - `alqontrol-ffi`: `alq_get_version` gives the version of the library that is loaded. A program knew only the one it was

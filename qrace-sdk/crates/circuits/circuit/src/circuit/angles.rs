@@ -31,6 +31,7 @@ impl QuantumCircuit {
         params: &[&str],
         qubits: &[usize],
     ) -> Result<()> {
+        self.check_sizes_are_known()?;
         check_is_name(name)?;
         check_are_distinct(name, qubits)?;
         check_counts(name, params.len(), qubits.len())?;

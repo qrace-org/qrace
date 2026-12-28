@@ -79,8 +79,15 @@ let evaluation = alqontrol_evaluator::evaluate(&bound)?;
 ```
 
 An integer is given as a whole number, a `bool` or a `bit` as 0 or 1, and a `duration` in seconds. An input
-is given one value, and wraps it as its type does: 300 given to an `int[8]` is 44. The size of a register is not an
-input: the qubits and bits of a program are read before its inputs have values.
+is given one value, and wraps it as its type does: 300 given to an `int[8]` is 44.
+
+An array and a `complex` are given number by number, and all at once: `input array[float, 2] a;` takes `a[0]` and
+`a[1]`, and `input complex z;` takes `real(z)` and `imag(z)`. An array that was given its values is an array like
+any other, which a program may change and which a gate and a subroutine do not see.
+
+An input may be the size of a register, `input int n; qubit[n] q;`. `get_registers` needs its value. It is a
+number: a size cannot be read from an input that is an array. The arrays that are inputs take 65536 numbers at
+most, all together.
 
 ## Gates
 
@@ -183,7 +190,6 @@ Not evaluated yet, and listed in [the roadmap](../roadmap.md):
 
 - An alias (`let`) that joins bits a block declares with bits declared outside every block.
 - A duration in `dt`, a `stretch`, `durationof`, and a gate with a duration.
-- An `input` that is an array or a `complex`.
 
 An `extern` is refused as `Unsupported`: a program says how it is called, and not what it does.
 

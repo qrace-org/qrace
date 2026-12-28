@@ -20,8 +20,8 @@ mod size;
 use std::path::Path;
 
 use alqontrol_evaluator::{
-    Evaluation, MAX_REGISTER_MEMBERS, Register, bind_inputs, evaluate, get_input_names,
-    get_registers, get_size, get_standard_gate,
+    Evaluation, MAX_REGISTER_MEMBERS, Register, bind_inputs, check_inputs, evaluate,
+    find_registers, get_input_names, get_size, get_standard_gate,
 };
 use rfqontrol_error::{Error, ErrorKind, Result};
 use rfqontrol_qasm::ast::{Operand, Program, Statement, TimeUnit};
@@ -53,6 +53,9 @@ pub struct QuantumCircuit {
     sources: Sources,
     /// Whether the program has an `end`. Looked for once, and not each time a gate is added.
     has_end: bool,
+    /// Whether the size of a register is an input that has no value, so that the registers
+    /// are not known.
+    has_unbound_size: bool,
 }
 
 // `impl PartialEq` says what `==` compares, as `__eq__` does in Python: two circuits are equal
@@ -94,10 +97,18 @@ impl QuantumCircuit {
     }
 
     /// The circuit a syntax tree is.
+    ///
+    /// Where the size of a register is an input, `input int n; qubit[n] q;`, the circuit has no
+    /// qubits and no bits until [`assign_parameters`](Self::assign_parameters) gives it one, and
+    /// nothing is added to it before that.
     pub fn from_program(program: Program) -> Result<Self> {
-        let registers = get_registers(&program)?;
+        check_inputs(&program)?;
+        let found = find_registers(&program)?;
+        let has_unbound_size = found.is_none();
+        let registers = found.unwrap_or_default();
         Ok(Self {
             has_end: has_end(&program.statements),
+            has_unbound_size,
             parameters: get_input_names(&program),
             program,
             qregs: registers.qregs,
@@ -146,11 +157,16 @@ impl QuantumCircuit {
     /// given stay parameters.
     pub fn assign_parameters(&self, values: &[(&str, f64)]) -> Result<Self> {
         let program = bind_inputs(&self.program, values)?;
+        // A size may have been one of the values.
+        let found = find_registers(&program).map_err(|error| self.place_error(error))?;
+        let has_unbound_size = found.is_none();
+        let registers = found.unwrap_or_default();
         Ok(Self {
+            has_unbound_size,
             parameters: get_input_names(&program),
             program,
-            qregs: self.qregs.clone(),
-            cregs: self.cregs.clone(),
+            qregs: registers.qregs,
+            cregs: registers.cregs,
             sources: self.sources.clone(),
             has_end: self.has_end,
         })
@@ -191,6 +207,7 @@ impl QuantumCircuit {
 
     /// Adds `size` qubits under a name. They are numbered after the qubits there are.
     pub fn add_quantum_register(&mut self, size: usize, name: &str) -> Result<()> {
+        self.check_sizes_are_known()?;
         self.check_is_new_register(size, name)?;
         check_fits(self.num_qubits(), size, name, "qubits")?;
         self.declare_qubits(get_register(size, name))
@@ -198,6 +215,7 @@ impl QuantumCircuit {
 
     /// Adds `size` bits under a name. They are numbered after the bits there are.
     pub fn add_classical_register(&mut self, size: usize, name: &str) -> Result<()> {
+        self.check_sizes_are_known()?;
         self.check_is_new_register(size, name)?;
         check_fits(self.num_clbits(), size, name, "bits")?;
         self.declare_clbits(get_register(size, name))
@@ -207,6 +225,7 @@ impl QuantumCircuit {
     /// `params` are its angles, in radians. [`append_expressions`](Self::append_expressions) takes
     /// angles with parameters in them.
     pub fn append(&mut self, name: &str, params: &[f64], qubits: &[usize]) -> Result<()> {
+        self.check_sizes_are_known()?;
         check_is_name(name)?;
         check_are_angles(name, params)?;
         check_are_distinct(name, qubits)?;
@@ -217,6 +236,7 @@ impl QuantumCircuit {
 
     /// Measures a qubit into a bit.
     pub fn measure(&mut self, qubit: usize, clbit: usize) -> Result<()> {
+        self.check_sizes_are_known()?;
         let qubit = get_operand(&self.qregs, qubit, "qubit")?;
         let clbit = get_operand(&self.cregs, clbit, "bit")?;
         self.add(syntax::get_measurement(qubit, Some(clbit)))
@@ -224,6 +244,7 @@ impl QuantumCircuit {
 
     /// Measures every qubit into a new register of bits, `meas`, after a barrier.
     pub fn measure_all(&mut self) -> Result<()> {
+        self.check_sizes_are_known()?;
         let num_qubits = self.num_qubits();
         if num_qubits == 0 {
             return Err(get_invalid("the circuit has no qubits to measure"));
@@ -239,6 +260,7 @@ impl QuantumCircuit {
 
     /// Puts a qubit back to 0.
     pub fn reset(&mut self, qubit: usize) -> Result<()> {
+        self.check_sizes_are_known()?;
         let qubit = get_operand(&self.qregs, qubit, "qubit")?;
         self.add(syntax::get_reset(qubit))
     }
@@ -246,6 +268,7 @@ impl QuantumCircuit {
     /// Keeps what is before it on these qubits apart from what is after it, in a drawing and
     /// when gates are merged. With no qubits, it is on all of them.
     pub fn barrier(&mut self, qubits: &[usize]) -> Result<()> {
+        self.check_sizes_are_known()?;
         let operands = get_operands(&self.qregs, qubits)?;
         self.add(syntax::get_barrier(operands))
     }
@@ -253,6 +276,7 @@ impl QuantumCircuit {
     /// Makes qubits wait: `delay(100.0, &[0], "ns")`. The unit is `ns`, `us`, `ms` or `s`.
     /// With no qubits, all of them wait.
     pub fn delay(&mut self, duration: f64, qubits: &[usize], unit: &str) -> Result<()> {
+        self.check_sizes_are_known()?;
         if !(duration.is_finite() && duration >= 0.0) {
             let message = format!("a delay lasts 0 or more, and not {duration}");
             return Err(get_invalid(message));
@@ -275,6 +299,7 @@ impl QuantumCircuit {
             parameters: Vec::new(),
             sources: Sources::default(),
             has_end: false,
+            has_unbound_size: false,
         }
     }
 
@@ -308,6 +333,17 @@ impl QuantumCircuit {
         }
         self.program.statements.push(statement);
         Ok(())
+    }
+
+    /// Refuses to add to a circuit whose registers are not known yet.
+    pub(crate) fn check_sizes_are_known(&self) -> Result<()> {
+        if !self.has_unbound_size {
+            return Ok(());
+        }
+        Err(get_invalid(
+            "a register of the circuit has a size that is an input: give it a value before \
+             adding to the circuit",
+        ))
     }
 
     fn check_is_new_register(&self, size: usize, name: &str) -> Result<()> {

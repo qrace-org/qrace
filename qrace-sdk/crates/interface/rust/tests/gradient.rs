@@ -274,6 +274,22 @@ fn a_gradient_needs_every_value_and_an_operator_of_the_qubits() {
 }
 
 #[test]
+fn an_array_and_a_complex_input_have_a_gradient_value_by_value() {
+    let text = "input array[float, 2] a; input complex z; qubit q; \
+                rx(a[0]) q; ry(a[1] * real(z)) q; rx(imag(z)) q;";
+    let circuit = QuantumCircuit::from_qasm(text).unwrap();
+    let operator = SparsePauliOp::from_list(&[("Z", 1.0)]).unwrap();
+    let values = [
+        ("a[0]", 0.3),
+        ("a[1]", 0.7),
+        ("real(z)", 1.1),
+        ("imag(z)", -0.4),
+    ];
+
+    check_gradient(&circuit, &values, &operator);
+}
+
+#[test]
 fn a_circuit_with_no_parameters_has_an_empty_gradient() {
     let circuit = QuantumCircuit::from_qasm("qubit q; h q;").unwrap();
     let operator = SparsePauliOp::from_list(&[("Z", 1.0)]).unwrap();

@@ -27,7 +27,7 @@ pub struct Evaluation {
 
 /// The qubits and the bits a program declares, in the order it declares them. Its hardware
 /// qubits come first, `$0` and up, each a register of its own.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Registers {
     pub qregs: Vec<Register>,
     pub cregs: Vec<Register>,

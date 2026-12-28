@@ -147,10 +147,10 @@ impl Evaluator<'_> {
             Some(Binding::Array { .. }) => {
                 format!("'{name}' is an array, and has a value at each index")
             }
-            None if self.inputs_without_value.contains(name) => format!(
-                "the input '{name}' has no value here: the qubits and bits of a program are \
-                 read before its inputs are given values"
-            ),
+            None if self.inputs_without_value.contains(name) => {
+                self.is_input_needed = true;
+                format!("'{name}' has no value yet: it is an input, or is worked out from one")
+            }
             None => match values::get_constant(name) {
                 Some(number) => return Ok(Value::Float(number)),
                 None => format!("there is no variable named '{name}'"),
@@ -238,6 +238,18 @@ impl Evaluator<'_> {
         };
         if self.is_array_name(&name.name) {
             return self.get_array_member(&name, &indices);
+        }
+        if self.input_arrays.contains(&name.name) {
+            let message = format!(
+                "'{}' is an array that is an input, and a size cannot be read from it",
+                name.name
+            );
+            return Err(get_unsupported(name.span, message));
+        }
+        if self.inputs_without_value.contains(&name.name) {
+            self.is_input_needed = true;
+            let message = format!("'{}' has no value yet", name.name);
+            return Err(get_invalid(name.span, message));
         }
         match (self.scopes.get(&name.name), indices.as_slice()) {
             (Some(Binding::Clbits(_)), [index]) => {

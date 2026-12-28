@@ -317,6 +317,120 @@ fn the_inputs_of_a_program_are_parameters_that_are_given_values() {
 }
 
 #[test]
+fn an_array_and_a_complex_input_are_parameters_value_by_value() {
+    let text = "input array[float, 2, 2] a; input complex z; qubit q; \
+                rx(a[1][0]) q; ry(imag(z)) q;";
+    let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+    let names = [
+        "a[0][0]", "a[0][1]", "a[1][0]", "a[1][1]", "real(z)", "imag(z)",
+    ];
+    let values = [1.0, 2.0, -3.0, 4.0, 0.5, -0.25];
+    let given: Vec<(&str, f64)> = names.into_iter().zip(values).collect();
+
+    let bound = circuit.assign_parameters(&given).unwrap();
+    let in_part = circuit.assign_parameters(&given[..1]).unwrap_err();
+
+    assert_eq!(circuit.parameters(), names);
+    assert!(bound.parameters().is_empty());
+    let angles: Vec<Vec<f64>> = evaluate(bound.get_program())
+        .unwrap()
+        .instructions
+        .iter()
+        .map(|instruction| instruction.params())
+        .collect();
+    assert_eq!(angles, [[-3.0], [-0.25]]);
+    assert!(QuantumCircuit::from_qasm(&bound.to_qasm()).is_ok());
+    assert_eq!(
+        in_part.message,
+        "the input 'a' takes all its values at once, and 'a[0][1]' is not given"
+    );
+}
+
+#[test]
+fn an_input_that_is_a_size_gives_the_circuit_its_qubits_when_it_is_given() {
+    let text = "input int n; input array[float, n] a; qubit[n] q; bit[n] c; \
+                rx(a[n - 1]) q[n - 1];";
+    let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+
+    let sized = circuit.assign_parameters(&[("n", 2.0)]).unwrap();
+    let at_once = circuit
+        .assign_parameters(&[("a[0]", 1.0), ("n", 2.0), ("a[1]", 2.0)])
+        .unwrap();
+    let empty = circuit.assign_parameters(&[("n", 0.0)]).unwrap_err();
+
+    assert_eq!(circuit.parameters(), ["n", "a"]);
+    assert_eq!((circuit.num_qubits(), circuit.num_clbits()), (0, 0));
+    assert_eq!(sized.parameters(), ["a[0]", "a[1]"]);
+    assert_eq!((sized.num_qubits(), sized.num_clbits()), (2, 2));
+    assert_eq!(
+        evaluate(at_once.get_program()).unwrap().instructions.len(),
+        1
+    );
+    assert!(empty.message.contains("1 to 65536"), "{empty}");
+}
+
+#[test]
+fn nothing_is_added_while_a_size_is_an_input_without_a_value() {
+    let text = "input int n; input int m; qubit[n] q; qubit[m] r;";
+    let mut circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+
+    let mut in_part = circuit.assign_parameters(&[("n", 2.0)]).unwrap();
+    let refusals = [
+        circuit.add_quantum_register(1, "extra").unwrap_err(),
+        in_part.add_classical_register(1, "extra").unwrap_err(),
+        in_part.append("h", &[], &[0]).unwrap_err(),
+        in_part.barrier(&[]).unwrap_err(),
+    ];
+    let mut bound = in_part.assign_parameters(&[("m", 1.0)]).unwrap();
+
+    for refusal in refusals {
+        assert!(refusal.message.contains("give it a value"), "{refusal}");
+    }
+    bound.add_quantum_register(1, "extra").unwrap();
+    assert_eq!(bound.num_qubits(), 4);
+}
+
+#[test]
+fn a_size_may_be_a_constant_worked_out_from_an_input() {
+    let text = "input uint[4] n; const int m = 2 * n; const int k = m; input array[float, k] a; \
+                const int low = n[0:1]; qubit[k] q; qubit[low] r; rx(a[1]) q;";
+    let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+
+    let at_once = circuit.assign_parameters(&[("n", 1.0), ("a[0]", 1.0), ("a[1]", 2.0)]);
+
+    assert_eq!(circuit.parameters(), ["n", "a"]);
+    assert_eq!(at_once.unwrap().num_qubits(), 3);
+}
+
+#[test]
+fn an_input_array_of_a_size_no_array_has_is_refused_with_the_limit() {
+    let text = "input int n; input array[float, n] a; qubit q;";
+    let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+    let many = "input array[float, 65536] a; input array[float, 1] b; qubit q;";
+
+    let refusals = [
+        circuit.assign_parameters(&[("n", 0.0)]).unwrap_err(),
+        circuit.assign_parameters(&[("n", 70000.0)]).unwrap_err(),
+        QuantumCircuit::from_qasm(many).unwrap_err(),
+        QuantumCircuit::from_qasm("input array[int, 2] d; qubit[d[0]] q;").unwrap_err(),
+    ];
+
+    let messages = refusals.map(|refusal| refusal.message);
+    assert!(messages[0].contains("1 to 65536 values"), "{}", messages[0]);
+    assert!(messages[1].contains("1 to 65536 values"), "{}", messages[1]);
+    assert!(
+        messages[2].contains("65536 numbers at most"),
+        "{}",
+        messages[2]
+    );
+    assert!(
+        messages[3].contains("a size cannot be read from it"),
+        "{}",
+        messages[3]
+    );
+}
+
+#[test]
 fn an_angle_may_have_parameters_in_it_which_are_declared_once() {
     let mut circuit = QuantumCircuit::new(1, 0).unwrap();
     circuit
