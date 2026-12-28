@@ -170,7 +170,7 @@ A `Cluster` also runs its sequencers one by one, under Python's names: `uploadSe
 `getSequencerStatus`, `waitForSequencer(slot, sequencer, timeout)`, `getAcquisitions`, `deleteAcquisitionData`,
 `storeScopeAcquisition` and `checkErrorQueue`. A `Sequence` has a `program` in Q1ASM and, by name, its `waveforms`,
 `weights` and `acquisitions`: `new Sequence({ program })`, or `Sequence.fromFile(path)` for one of
-[qblox-scheduler's files](./qblox-cluster.md). An attribute a sequence lacks, and a name given twice in a file, are
+[qblox-instruments' files](./qblox-cluster.md). An attribute a sequence lacks, and a name given twice in a file, are
 refused.
 
 The settings are read and set with `setReferenceSource`, `setModuleParameter` and `getModuleParameter`,
