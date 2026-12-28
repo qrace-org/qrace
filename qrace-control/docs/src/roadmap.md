@@ -7,8 +7,11 @@ stays available.
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [the design](./design.md).
 
-Prototype 20 waits for a real cluster and SPI rack. `rfqontrol-tuner`, a repository of its own, tests
-on [the twin](./design.md#the-twin), from Rust or another language.
+## Where it stands
+
+The prototypes before 20 are finished. A program is compiled, run and read back on an emulated cluster, on
+[the twin](./design.md#the-twin) and on an emulated SPI rack, from Rust, C, Python, JavaScript and TypeScript, Java,
+C#, C++, Go, R, Swift, Dart and Ruby. Nothing has run on a real instrument, and no package is published.
 
 ## Prototype 20: real hardware
 
@@ -17,7 +20,6 @@ All of the above runs on a real cluster and SPI rack. This is the first release 
 - Run on the lowest and the newest supported firmware: 0.13.0, and the newest below 3.0.0. A cluster is
   taken or refused by the SCPI version it reports, as `qblox-instruments` does; refuse one by its firmware
   version too, once a real cluster shows which field of its identity carries it.
-- Run the tests on Windows: the emulated SPI rack is on a socket there, and was run on one on macOS only.
 - Run on a real SPI rack: what a controller answers while it is locked, what a module powers up as, and that a
   span changes without a jump, are checked against an emulator only.
 - External local oscillators: a schedule through an IQ mixer, with the oscillator set from `generic`.
@@ -49,8 +51,9 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 [Ruby](reference/ruby.md) have a wrapper over it, which compiles a program, runs it on a cluster and starts a twin.
 
 - What the Python wrapper has besides: `inspect_program` in C++, Java and R, and stopping a ramp in R.
-- Package each: NuGet, Maven and npm, with the library or the addon built for each system, so that a user
-  installs a package and builds nothing. The npm package holds the addons of the system it is built on.
+- Publish a package of each language, with the library or the addon built for each system, so that a user installs it
+  and builds nothing. Each is made for the system it is built on, and a release has only Python's wheel and the C
+  libraries.
 - Run the tests of the wrappers on macOS and on Linux on arm64 in CI too: its jobs are for Linux on x86_64.
 - Declare a parameter that takes an enum's value or 0 for a default as that enum in the C ABI, where it is a
   `uint32_t` today, as the strategy of `rfq_operation_loop` is: the layers then take the enum and not a number.
@@ -75,18 +78,18 @@ Answers these prototypes wait on. None is a prototype.
   transmon. Needed by prototype 20.
 - Whether SPI rack settings need a configuration file; `qblox-scheduler` has none to follow. For now a program
   sets its rack itself, as `examples/run_two_qubits` does. Needed by prototype 20.
-- Whether the twin's files stay exactly tergite-twin's, so one chip file serves both. Needed by prototype 24.
-- How `rfqontrol-tuner` depends on rfqontrol before either is published. A git dependency on one commit is
-  assumed, and on a tag once prototypes are tagged: none is yet.
+- Whether the twin's files stay exactly tergite-twin's, so one chip file serves both.
+- How `rfqontrol-tuner`, `alqontrol` and `tergite-backend-rs` depend on rfqontrol before it is published. Each has a
+  git dependency on one commit, and not on the same one.
 - The Go module path. It is `github.com/chalmersnextlabs/rfqontrol/bindings/go`, a guess until the GitHub remote
   exists.
-- How the wrappers are packaged: wheels for Python, and a prebuilt library for Go, which today links the one in
-  `target/release`.
+- How a user of Go gets the library, which the module links from `target/release` today.
 - The GitHub remote. The documentation workflow has never run, and its mdBook 0.5.4 is newer than the 0.4.52
   the site was built with locally.
 
 ## Later
 
+- Windows. Nothing is built for it or tested on it; the emulated SPI rack is on a socket there.
 - What the [Qblox compiler](reference/qblox-compiler.md#not-supported-yet) lists as not supported
   yet and no prototype names: the QRC, the QSM and optical modulators.
 - A `ConditionalOperation` on a result acquired outside the loop that the instrument runs it is in, a
