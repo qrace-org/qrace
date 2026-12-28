@@ -341,7 +341,7 @@ Its test is `LayerTests.cs` among those of [the package](./csharp.md), run in th
 [toolchain image](../CONTRIBUTING.md#checks):
 
 ```sh
-tools/toolchains/image.sh run sh -c 'cd bindings/csharp && scripts/build-libraries.sh && dotnet test tests'
+../tools/toolchains/image.sh run bindings/csharp/scripts/check.sh
 ```
 
 ### Java
@@ -378,7 +378,7 @@ native access be allowed, with `--enable-native-access`. Its test is `LayerTests
 [the package](./java.md), which compile the layer with every warning an error:
 
 ```sh
-tools/toolchains/image.sh run sh -c 'cd bindings/java && scripts/build-libraries.sh && ./gradlew test'
+../tools/toolchains/image.sh run bindings/java/scripts/check.sh
 ```
 
 ### JavaScript and TypeScript

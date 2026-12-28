@@ -16,14 +16,14 @@
 #   tools/toolchains/image.sh build
 #   tools/toolchains/image.sh run <command> [argument...]
 #
-# The command runs at the root of the repository, as the user of the host. Cargo builds into
-# target/toolchains, apart from what the host built, and the libraries of a release build are
-# found by the languages that load one.
+# The command runs in the folder of the repository that this is called from, as the user of the host.
+# Cargo builds into target/toolchains, apart from what the host built, and the libraries of a release
+# build are found by the languages that load one.
 
 set -eu
 
 toolchains_dir=$(cd "$(dirname "$0")" && pwd)
-repository_dir=$(cd "$toolchains_dir/../.." && pwd)
+repository_dir=$(cd "$toolchains_dir/../.." && pwd -P)
 # The image is named for its files, so that a changed Dockerfile is never run as the old one.
 # They are read apart from the sum: a file that cannot be read then stops the script.
 image_text=$(cat "$toolchains_dir/Dockerfile" "$toolchains_dir/versions.sh")
@@ -43,6 +43,10 @@ run)
         echo "The toolchain image is not built: run '$0 build' first." >&2
         exit 1
     fi
+    case "$(pwd -P)/" in
+    "$repository_dir"/*) folder=$(pwd -P) && folder=${folder#"$repository_dir"} ;;
+    *) folder="" ;;
+    esac
     # The command runs as the user of the host, whom the image has no name for, and .NET does
     # not start for a user without one. The image's list of users is mounted, not to be
     # written to, with that user in it.
@@ -59,8 +63,9 @@ run)
         --volume "$repository_dir:/work" \
         --volume "$passwd_file:/etc/passwd:ro" \
         --volume rfqontrol-toolchains-cargo:/usr/local/cargo/registry \
-        --workdir /work \
+        --workdir "/work$folder" \
         --env CARGO_TARGET_DIR="$target_dir" \
+        --env CARGO_BUILD_BUILD_DIR="$target_dir/build" \
         --env LD_LIBRARY_PATH="$target_dir/release" \
         "$image" "$@"
     ;;
