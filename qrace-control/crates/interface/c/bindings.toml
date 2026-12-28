@@ -57,6 +57,10 @@ RfqWaveform = { data = "length" }
 [values]
 RfqAcquisitionSpec = ["index"]
 
+[required]
+rfq_qblox_set_acquisition_channel_map = ["map"]
+rfq_qblox_set_channel_map = ["map"]
+
 # The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
 [errors]
 cpp = "rfqontrol/error.hpp#rfqontrol::detail::LibraryError"

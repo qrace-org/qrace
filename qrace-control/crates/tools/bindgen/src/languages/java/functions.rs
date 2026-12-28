@@ -180,7 +180,7 @@ fn write_argument_setup(code: &mut Code, function: &Function, parameter: &Parame
                 "MemorySegment {native_local} = uses.getPointer({local});"
             ));
         }
-        (Pass::Value, ValueType::Struct(_)) => {
+        (Pass::Value, ValueType::Struct(_)) | (Pass::Required, _) => {
             code.line(&format!(
                 "MemorySegment {native_local} = arena.allocate({size}, {alignment});"
             ));

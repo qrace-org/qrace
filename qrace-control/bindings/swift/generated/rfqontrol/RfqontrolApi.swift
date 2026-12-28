@@ -1414,7 +1414,7 @@ extension RfqontrolLayer {
         cluster: QbloxCluster?,
         slot: UInt32,
         sequencer: UInt32,
-        map: ChannelMap?
+        map: ChannelMap
     ) throws {
         let arena = Arena()
         defer { arena.free() }
@@ -1422,19 +1422,19 @@ extension RfqontrolLayer {
         let clusterNative = cluster?.pointer
         let slotNative = slot
         let sequencerNative = sequencer
-        let mapNative = arena.copyOptional(try map.map { try $0.makeNative(arena) })
+        let mapNative = arena.copyOptional(try Optional(map).map { try $0.makeNative(arena) })
         try check(rfq_qblox_set_acquisition_channel_map(clusterNative, slotNative, sequencerNative, mapNative))
     }
 
     /// Connects a sequencer's paths to the module's outputs; a map of two empty lists disconnects it.
-    static func qbloxSetChannelMap(cluster: QbloxCluster?, slot: UInt32, sequencer: UInt32, map: ChannelMap?) throws {
+    static func qbloxSetChannelMap(cluster: QbloxCluster?, slot: UInt32, sequencer: UInt32, map: ChannelMap) throws {
         let arena = Arena()
         defer { arena.free() }
         defer { withExtendedLifetime(cluster) {} }
         let clusterNative = cluster?.pointer
         let slotNative = slot
         let sequencerNative = sequencer
-        let mapNative = arena.copyOptional(try map.map { try $0.makeNative(arena) })
+        let mapNative = arena.copyOptional(try Optional(map).map { try $0.makeNative(arena) })
         try check(rfq_qblox_set_channel_map(clusterNative, slotNative, sequencerNative, mapNative))
     }
 

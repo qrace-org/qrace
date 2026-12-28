@@ -13,7 +13,7 @@
 use super::generate;
 use super::types::{get_function_name, get_local_name, get_type_name, get_variant_name};
 use crate::abi::Abi;
-use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, name: &str) -> String {
@@ -137,4 +137,13 @@ fn a_name_that_is_taken_is_escaped() {
     assert_eq!(get_type_name(&abi, "AbcLine"), "Line");
     assert_eq!(get_type_name(&abi, "AbcError"), "Error_");
     assert_eq!(get_type_name(&abi, "Other"), "Other");
+}
+
+#[test]
+fn a_pointer_that_must_be_given_is_the_value_itself() {
+    let abi = get_abi_with_required_scale();
+    let api = get_text(&abi, "api.hpp");
+
+    assert!(api.contains("    const double& scale\n"));
+    assert!(api.contains("copy_optional(std::make_optional(scale), arena);"));
 }

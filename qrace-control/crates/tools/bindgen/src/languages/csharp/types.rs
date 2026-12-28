@@ -143,7 +143,7 @@ pub fn get_native_member_type(value: &ValueType, pass: &Pass) -> String {
     let native = get_native_type(value);
     match pass {
         Pass::Value | Pass::FixedArray { .. } => native,
-        Pass::Optional | Pass::Array { .. } | Pass::Out => format!("{native}*"),
+        Pass::Optional | Pass::Required | Pass::Array { .. } | Pass::Out => format!("{native}*"),
         Pass::OutArray { .. } => format!("{native}**"),
         Pass::Length => "nuint".to_owned(),
         Pass::OutLength => "nuint*".to_owned(),
@@ -166,7 +166,7 @@ pub fn get_managed_member_type(value: &ValueType, pass: &Pass) -> String {
     match pass {
         // A handle that is passed may be null, and one that is given is not.
         Pass::Value if matches!(value, ValueType::Handle(_)) => format!("{managed}?"),
-        Pass::Value | Pass::Out | Pass::Length | Pass::OutLength => managed,
+        Pass::Value | Pass::Required | Pass::Out | Pass::Length | Pass::OutLength => managed,
         Pass::Optional => format!("{}?", managed.trim_end_matches('?')),
         Pass::Array { .. } | Pass::FixedArray { .. } | Pass::OutArray { .. } => {
             format!("{managed}[]")

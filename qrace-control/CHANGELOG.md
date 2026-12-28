@@ -9,6 +9,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `required` in the `bindings.toml` of a C ABI says which pointers to one value must be given, and a layer then takes
+  the value itself. The map of `rfq_qblox_set_channel_map` and the values of a twin's chip or wiring could be left out
+  in every layer, which the library refuses.
 - The C ABIs give the version of the library that is loaded, with `rfq_get_version` and `rfq_twin_get_version`, and so
   does every generated layer. A program knew only the version its layer was generated from.
 - `internal` in the `bindings.toml` of a C ABI keeps the generated layer of C# from the users of the package it is in.

@@ -66,9 +66,9 @@ inline ChipValues chip_get_values(const Chip& chip) {
 /// twice is refused. The values are copied: they may be freed once it returns.
 ///
 /// On success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.
-inline Chip chip_new(const std::optional<ChipValues>& values) {
+inline Chip chip_new(const ChipValues& values) {
     Arena arena;
-    const auto* values_native = copy_optional(values, arena);
+    const auto* values_native = copy_optional(std::make_optional(values), arena);
     ::RfqTwinChip* chip_native = nullptr;
     check(::rfq_twin_chip_new(values_native, &chip_native));
     return Chip(chip_native);
@@ -137,9 +137,9 @@ inline WiringValues wiring_get_values(const Wiring& wiring) {
 
 /// Makes a wiring of values, and checks it as `rfq_twin_wiring_read` checks one it reads, as
 /// `rfq_twin_chip_new` makes a chip. Free it with `rfq_twin_wiring_free`.
-inline Wiring wiring_new(const std::optional<WiringValues>& values) {
+inline Wiring wiring_new(const WiringValues& values) {
     Arena arena;
-    const auto* values_native = copy_optional(values, arena);
+    const auto* values_native = copy_optional(std::make_optional(values), arena);
     ::RfqTwinWiring* wiring_native = nullptr;
     check(::rfq_twin_wiring_new(values_native, &wiring_native));
     return Wiring(wiring_native);

@@ -2182,19 +2182,19 @@ Future<void> qbloxSetAcquisitionChannelMap(
   QbloxCluster? cluster,
   int slot,
   int sequencer,
-  ChannelMap? map,
+  ChannelMap map,
 ) async {
   final clusterAddress = getAddress(cluster);
   return await runApart([cluster], () => _qbloxSetAcquisitionChannelMap(clusterAddress, slot, sequencer, map));
 }
 
-void _qbloxSetAcquisitionChannelMap(int clusterAddress, int slot, int sequencer, ChannelMap? map) {
+void _qbloxSetAcquisitionChannelMap(int clusterAddress, int slot, int sequencer, ChannelMap map) {
   final arena = Arena();
   try {
     final clusterNative = Pointer<Void>.fromAddress(clusterAddress);
     final slotNative = checkRange(slot, 0, 0xFFFFFFFF, 'slot');
     final sequencerNative = checkRange(sequencer, 0, 0xFFFFFFFF, 'sequencer');
-    final mapNative = ChannelMap.copyAll([?map], arena);
+    final mapNative = ChannelMap.copyAll([map], arena);
     check(native.qbloxSetAcquisitionChannelMap(clusterNative, slotNative, sequencerNative, mapNative));
   } finally {
     arena.freeAll();
@@ -2202,18 +2202,18 @@ void _qbloxSetAcquisitionChannelMap(int clusterAddress, int slot, int sequencer,
 }
 
 /// Connects a sequencer's paths to the module's outputs; a map of two empty lists disconnects it.
-Future<void> qbloxSetChannelMap(QbloxCluster? cluster, int slot, int sequencer, ChannelMap? map) async {
+Future<void> qbloxSetChannelMap(QbloxCluster? cluster, int slot, int sequencer, ChannelMap map) async {
   final clusterAddress = getAddress(cluster);
   return await runApart([cluster], () => _qbloxSetChannelMap(clusterAddress, slot, sequencer, map));
 }
 
-void _qbloxSetChannelMap(int clusterAddress, int slot, int sequencer, ChannelMap? map) {
+void _qbloxSetChannelMap(int clusterAddress, int slot, int sequencer, ChannelMap map) {
   final arena = Arena();
   try {
     final clusterNative = Pointer<Void>.fromAddress(clusterAddress);
     final slotNative = checkRange(slot, 0, 0xFFFFFFFF, 'slot');
     final sequencerNative = checkRange(sequencer, 0, 0xFFFFFFFF, 'sequencer');
-    final mapNative = ChannelMap.copyAll([?map], arena);
+    final mapNative = ChannelMap.copyAll([map], arena);
     check(native.qbloxSetChannelMap(clusterNative, slotNative, sequencerNative, mapNative));
   } finally {
     arena.freeAll();

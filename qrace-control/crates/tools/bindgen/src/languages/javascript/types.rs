@@ -137,7 +137,7 @@ pub fn get_c_member_type(value: &ValueType, pass: &Pass) -> String {
     let one = get_c_type(value);
     match pass {
         Pass::Value | Pass::Length => one,
-        Pass::Optional | Pass::Array { .. } => format!("*const {one}"),
+        Pass::Optional | Pass::Required | Pass::Array { .. } => format!("*const {one}"),
         Pass::FixedArray { size, .. } => format!("[{one}; {size}]"),
         Pass::Out => format!("*mut {one}"),
         Pass::OutArray { .. } => format!("*mut *const {one}"),
@@ -187,7 +187,7 @@ pub fn get_addon_member_type(value: &ValueType, pass: &Pass) -> String {
     }
     let one = get_addon_type(value);
     match pass {
-        Pass::Value | Pass::Out | Pass::Length | Pass::OutLength => one,
+        Pass::Value | Pass::Required | Pass::Out | Pass::Length | Pass::OutLength => one,
         Pass::Optional => format!("Option<{one}>"),
         Pass::Array { .. } | Pass::FixedArray { .. } | Pass::OutArray { .. } => {
             format!("Vec<{one}>")
@@ -308,7 +308,7 @@ pub fn get_script_member_type(value: &ValueType, pass: &Pass) -> String {
     match pass {
         Pass::Value if is_text || is_handle => format!("{one} | null"),
         Pass::Out if is_text => format!("{one} | null"),
-        Pass::Value | Pass::Out | Pass::Length | Pass::OutLength => one,
+        Pass::Value | Pass::Required | Pass::Out | Pass::Length | Pass::OutLength => one,
         Pass::Optional => format!("{one} | null"),
         Pass::Array { .. } | Pass::FixedArray { .. } | Pass::OutArray { .. } if is_text => {
             format!("({one} | null)[]")

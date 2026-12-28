@@ -154,7 +154,7 @@ pub fn get_type(abi: &Abi, value: &ValueType) -> String {
 pub fn get_member_type(abi: &Abi, value: &ValueType, pass: &Pass) -> String {
     let one = get_type(abi, value);
     match pass {
-        Pass::Value | Pass::Out | Pass::Length | Pass::OutLength => one,
+        Pass::Value | Pass::Required | Pass::Out | Pass::Length | Pass::OutLength => one,
         Pass::Optional => format!("std::optional<{one}>"),
         Pass::FixedArray { size, length: None } => format!("std::array<{one}, {size}>"),
         Pass::Array { .. } | Pass::FixedArray { .. } | Pass::OutArray { .. } => {

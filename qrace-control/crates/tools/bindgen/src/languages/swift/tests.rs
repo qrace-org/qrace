@@ -13,7 +13,7 @@
 use super::generate;
 use super::types::{get_function_name, get_local_name, get_type_name, get_variant_name};
 use crate::abi::{Abi, ValueType};
-use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, name: &str) -> String {
@@ -153,4 +153,13 @@ fn an_array_that_c_gives_has_the_type_of_c() {
 
     assert!(functions.contains("var weightsNative: UnsafePointer<CAbc.AbcPoint>?"));
     assert!(functions.contains("throws -> [Point] {"));
+}
+
+#[test]
+fn a_pointer_that_must_be_given_is_the_value_itself() {
+    let abi = get_abi_with_required_scale();
+    let api = get_text(&abi, "AbcApi.swift");
+
+    assert!(api.contains("lines: [Line], scale: Double) throws -> Drawing"));
+    assert!(api.contains("arena.copyOptional(Optional(scale))"));
 }

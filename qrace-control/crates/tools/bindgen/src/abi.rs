@@ -214,6 +214,8 @@ pub enum Pass {
     Value,
     /// A pointer to the value, or null for none.
     Optional,
+    /// A pointer to the value, which a parameter must be given: the library refuses null.
+    Required,
     /// A pointer to as many values as the parameter or field `length` says.
     Array { length: String },
     /// `size` values in place. Only the first few are used if a field `length` says how many.

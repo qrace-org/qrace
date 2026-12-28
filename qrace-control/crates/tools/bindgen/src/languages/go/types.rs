@@ -117,6 +117,7 @@ pub fn get_member_type(abi: &Abi, value: &ValueType, pass: &Pass) -> String {
     match pass {
         Pass::Value | Pass::Out | Pass::Length | Pass::OutLength => get_type(abi, value),
         Pass::Optional => format!("*{item}"),
+        Pass::Required => item,
         Pass::FixedArray { size, length: None } => format!("[{size}]{item}"),
         Pass::Array { .. } | Pass::FixedArray { .. } | Pass::OutArray { .. } => format!("[]{item}"),
     }

@@ -13,7 +13,7 @@
 use super::generate;
 use super::types::{get_local_name, get_type_name};
 use crate::abi::{Abi, Parameter, Pass, ValueType};
-use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, name: &str) -> String {
@@ -153,4 +153,13 @@ fn enums_are_imported_only_for_a_struct_that_has_one() {
     }
 
     assert!(!get_text(&abi, "structs.dart").contains("import 'enums.dart';"));
+}
+
+#[test]
+fn a_pointer_that_must_be_given_is_the_value_itself() {
+    let abi = get_abi_with_required_scale();
+    let api = get_text(&abi, "api.dart");
+
+    assert!(api.contains("Drawing drawingNew(String? name, List<Line> lines, double scale) {"));
+    assert!(api.contains("arena.copyDoubles([scale]);"));
 }

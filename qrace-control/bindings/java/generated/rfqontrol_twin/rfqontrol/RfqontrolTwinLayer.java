@@ -517,11 +517,8 @@ final class RfqontrolTwinLayer {
          */
         public static RfqTwinChip chipNew(RfqTwinChipValues values) {
             try (Arena arena = Arena.ofConfined()) {
-                MemorySegment valuesNative = MemorySegment.NULL;
-                if (values != null) {
-                    valuesNative = arena.allocate(RfqTwinChipValues.SIZE, RfqTwinChipValues.ALIGNMENT);
-                    values.write(valuesNative, 0, arena);
-                }
+                MemorySegment valuesNative = arena.allocate(RfqTwinChipValues.SIZE, RfqTwinChipValues.ALIGNMENT);
+                values.write(valuesNative, 0, arena);
                 MemorySegment chipNative = arena.allocate(8L, 8L);
                 check(Native.rfq_twin_chip_new(valuesNative, chipNative));
                 return new RfqTwinChip(chipNative.get(ADDRESS, 0));
@@ -619,11 +616,8 @@ final class RfqontrolTwinLayer {
          */
         public static RfqTwinWiring wiringNew(RfqTwinWiringValues values) {
             try (Arena arena = Arena.ofConfined()) {
-                MemorySegment valuesNative = MemorySegment.NULL;
-                if (values != null) {
-                    valuesNative = arena.allocate(RfqTwinWiringValues.SIZE, RfqTwinWiringValues.ALIGNMENT);
-                    values.write(valuesNative, 0, arena);
-                }
+                MemorySegment valuesNative = arena.allocate(RfqTwinWiringValues.SIZE, RfqTwinWiringValues.ALIGNMENT);
+                values.write(valuesNative, 0, arena);
                 MemorySegment wiringNative = arena.allocate(8L, 8L);
                 check(Native.rfq_twin_wiring_new(valuesNative, wiringNative));
                 return new RfqTwinWiring(wiringNative.get(ADDRESS, 0));

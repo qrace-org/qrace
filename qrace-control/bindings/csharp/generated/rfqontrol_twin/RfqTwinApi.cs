@@ -45,10 +45,11 @@ internal static unsafe class RfqTwinApi
     ///
     /// On success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.
     /// </summary>
-    public static RfqTwinChip ChipNew(RfqTwinChipValues? values)
+    public static RfqTwinChip ChipNew(RfqTwinChipValues values)
     {
         using var arena = new Arena();
-        var valuesNative = values is { } valuesNativeGiven ? arena.Value(valuesNativeGiven.ToNative(arena)) : null;
+        ArgumentNullException.ThrowIfNull(values);
+        var valuesNative = arena.Value(values.ToNative(arena));
         nint chipNative = default;
         Check(Native.rfq_twin_chip_new(valuesNative, &chipNative));
         return new RfqTwinChip(chipNative);
@@ -138,10 +139,11 @@ internal static unsafe class RfqTwinApi
     /// Makes a wiring of values, and checks it as `rfq_twin_wiring_read` checks one it reads, as
     /// `rfq_twin_chip_new` makes a chip. Free it with `rfq_twin_wiring_free`.
     /// </summary>
-    public static RfqTwinWiring WiringNew(RfqTwinWiringValues? values)
+    public static RfqTwinWiring WiringNew(RfqTwinWiringValues values)
     {
         using var arena = new Arena();
-        var valuesNative = values is { } valuesNativeGiven ? arena.Value(valuesNativeGiven.ToNative(arena)) : null;
+        ArgumentNullException.ThrowIfNull(values);
+        var valuesNative = arena.Value(values.ToNative(arena));
         nint wiringNative = default;
         Check(Native.rfq_twin_wiring_new(valuesNative, &wiringNative));
         return new RfqTwinWiring(wiringNative);

@@ -184,6 +184,10 @@ fn write_argument_setup(code: &mut Code, abi: &Abi, function: &Function, paramet
     code.line(&match (&parameter.pass, &parameter.value) {
         (Pass::Value, value) => format!("let {native_local} = {}", get_to_native(value, &local)),
         (Pass::Optional, _) => format!("let {native_local} = arena.copyOptional({all})"),
+        (Pass::Required, value) => {
+            let given = get_all_to_native(value, &format!("Optional({local})"));
+            format!("let {native_local} = arena.copyOptional({given})")
+        }
         (Pass::Array { .. } | Pass::FixedArray { .. }, _) => {
             format!("let {native_local} = arena.copyArray({all})")
         }

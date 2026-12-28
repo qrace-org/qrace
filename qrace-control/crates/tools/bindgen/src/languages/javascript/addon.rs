@@ -239,7 +239,7 @@ fn write_field_to_native(code: &mut Code, item: &Struct, field: &Field) -> Resul
                 lengths.join(", ")
             ));
         }
-        Pass::Out | Pass::OutArray { .. } | Pass::OutLength => {}
+        Pass::Required | Pass::Out | Pass::OutArray { .. } | Pass::OutLength => {}
     }
     Ok(())
 }
@@ -341,7 +341,7 @@ fn write_field_from_native(code: &mut Code, abi: &Abi, field: &Field) -> Result<
             code.line(&format!("{read}.push(read);"));
             code.close("}");
         }
-        Pass::Length | Pass::Out | Pass::OutArray { .. } | Pass::OutLength => {}
+        Pass::Required | Pass::Length | Pass::Out | Pass::OutArray { .. } | Pass::OutLength => {}
     }
     Ok(())
 }
@@ -548,7 +548,7 @@ fn write_calling_function(
 /// point to something.
 fn is_kept_by_arena(value: &ValueType, pass: &Pass) -> bool {
     match pass {
-        Pass::Optional | Pass::Array { .. } => true,
+        Pass::Optional | Pass::Required | Pass::Array { .. } => true,
         Pass::Value | Pass::FixedArray { .. } => {
             matches!(value, ValueType::Text | ValueType::Struct(_))
         }
@@ -628,6 +628,11 @@ fn write_argument_setup(code: &mut Code, function: &Function, parameter: &Parame
             code.line(&format!("let {local} = {native};"));
         }
         (Pass::Optional, value) => write_optional_to_native(code, value, given, &local, name)?,
+        (Pass::Required, value) => {
+            let native = to_native(value, given, false, name)?;
+            code.line(&format!("let {local} = {native};"));
+            code.line(&format!("let {local} = arena.value({local});"));
+        }
         (Pass::Array { .. }, value) => write_array_to_native(code, value, given, &local, name)?,
         (Pass::Length, _) => {
             let arrays = get_arrays_counted_by(function, name);

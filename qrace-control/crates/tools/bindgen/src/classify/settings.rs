@@ -43,6 +43,10 @@ pub struct Settings {
     /// is a pointer and one beside it is named as a length.
     #[serde(default)]
     pub values: BTreeMap<String, Vec<String>>,
+    /// By function: the parameters that point to one value which must be given, where the
+    /// library refuses null.
+    #[serde(default)]
+    pub required: BTreeMap<String, Vec<String>>,
     /// By handle: the function that frees it, where its name does not end as one that frees.
     #[serde(default)]
     pub free: BTreeMap<String, String>,
@@ -66,6 +70,14 @@ impl Settings {
     /// The members of a function or a struct that are stated to be one value each.
     pub fn get_stated_values(&self, owner: &str) -> &[String] {
         match self.values.get(owner) {
+            Some(names) => names,
+            None => &[],
+        }
+    }
+
+    /// The parameters of a function that are stated to point to a value which must be given.
+    pub fn get_required(&self, function: &str) -> &[String] {
+        match self.required.get(function) {
             Some(names) => names,
             None => &[],
         }

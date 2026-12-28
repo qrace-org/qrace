@@ -50,10 +50,10 @@ extension RfqontrolTwinLayer {
     /// twice is refused. The values are copied: they may be freed once it returns.
     ///
     /// On success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.
-    static func chipNew(values: ChipValues?) throws -> Chip {
+    static func chipNew(values: ChipValues) throws -> Chip {
         let arena = Arena()
         defer { arena.free() }
-        let valuesNative = arena.copyOptional(try values.map { try $0.makeNative(arena) })
+        let valuesNative = arena.copyOptional(try Optional(values).map { try $0.makeNative(arena) })
         var chipNative: OpaquePointer?
         try check(rfq_twin_chip_new(valuesNative, &chipNative))
         return Chip(chipNative)
@@ -129,10 +129,10 @@ extension RfqontrolTwinLayer {
 
     /// Makes a wiring of values, and checks it as `rfq_twin_wiring_read` checks one it reads, as
     /// `rfq_twin_chip_new` makes a chip. Free it with `rfq_twin_wiring_free`.
-    static func wiringNew(values: WiringValues?) throws -> Wiring {
+    static func wiringNew(values: WiringValues) throws -> Wiring {
         let arena = Arena()
         defer { arena.free() }
-        let valuesNative = arena.copyOptional(try values.map { try $0.makeNative(arena) })
+        let valuesNative = arena.copyOptional(try Optional(values).map { try $0.makeNative(arena) })
         var wiringNative: OpaquePointer?
         try check(rfq_twin_wiring_new(valuesNative, &wiringNative))
         return Wiring(wiringNative)

@@ -13,7 +13,7 @@
 use super::generate;
 use super::types::{get_enum_name, get_function_name, get_local_name, get_type_name};
 use crate::abi::{Abi, Parameter, Pass, ValueType};
-use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, name: &str) -> String {
@@ -177,4 +177,13 @@ fn a_name_that_is_taken_is_escaped() {
     assert_eq!(get_type_name(&abi, "AbcStruct"), "Struct_");
     assert_eq!(get_type_name(&abi, "AbcLine"), "Line");
     assert_eq!(get_enum_name(&abi, "AbcRunState"), "RUN_STATE");
+}
+
+#[test]
+fn a_pointer_that_must_be_given_is_passed_as_one_that_may_be_left_out() {
+    let required = generate(&get_abi_with_required_scale()).unwrap();
+    let optional = generate(&get_small_abi()).unwrap();
+
+    // Ruby has no type to say it with, and the library refuses what is left out.
+    assert_eq!(required, optional);
 }

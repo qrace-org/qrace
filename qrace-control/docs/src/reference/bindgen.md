@@ -85,6 +85,9 @@ RfqScopePath = { data = "length" }
 [values]
 RfqAcquisitionSpec = ["index"]
 
+[required]
+rfq_qblox_set_channel_map = ["map"]
+
 [free]
 AbcThing = "abc_thing_release"
 
@@ -109,6 +112,7 @@ swift = "AbcFailure"
 | `long` | The functions that may take long, by name: those that talk to an instrument, parse or compile. A `*` stands for any run of characters. A wrapper for a language with an event loop runs these off it. |
 | `arrays` | By function or struct, then by array: the parameter or field that is its length, where the name of the length is not the array's own with `_count` or `_length`. Several arrays may share one length. |
 | `values` | By function or struct: the parameters or fields that are one value each, though one is a pointer or a text and one beside it is named as its length. `index` above is one number that may be left out, beside `num_bins`. |
+| `required` | By function: the parameters that point to one value which must be given, as the library refuses null. A layer then takes the value itself where its language has a type for one that may be left out, and not that type. `map` above is one struct, passed by a pointer as C passes a struct. |
 | `free` | By handle: the function that frees it, where its name does not end in `_free`, `_close` or `_stop`. It takes only the handle and returns nothing. No ABI of ours needs it. |
 | `shared` | The handles that several threads may read at the same time. A language whose layer makes the calls on a handle wait for each other does not make those on these wait. |
 | `errors` | By language: the class of the wrapper that a failure is thrown as, in place of one of the layer's own. See [the error of a wrapper](#the-error-of-a-wrapper). |
@@ -210,6 +214,7 @@ A `type` is what one value is: `bool`, `u8`, `u16`, `u32`, `i32`, `i64`, `u64`, 
 | --- | --- |
 | `value` | The value itself. |
 | `optional` | A pointer to the value, or null for none. |
+| `required` | A pointer to the value, which a parameter must be given. |
 | `array` | A pointer to as many values as the parameter or field `length` says. |
 | `fixed_array` | `size` values in place; if it has a `length`, that field says how many are used. |
 | `length` | How many values the arrays that name it hold. A wrapper works it out. |

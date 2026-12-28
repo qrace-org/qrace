@@ -168,7 +168,7 @@ pub fn get_managed_type(value: &ValueType) -> String {
 pub fn get_managed_member_type(value: &ValueType, pass: &Pass) -> String {
     let managed = get_managed_type(value);
     match pass {
-        Pass::Value | Pass::Out | Pass::Length | Pass::OutLength => managed,
+        Pass::Value | Pass::Required | Pass::Out | Pass::Length | Pass::OutLength => managed,
         Pass::Optional => match managed.as_str() {
             "boolean" => "Boolean".to_owned(),
             "int" => "Integer".to_owned(),

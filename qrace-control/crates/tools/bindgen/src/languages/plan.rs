@@ -35,7 +35,11 @@ pub fn get_plan(function: &Function) -> Plan<'_> {
     };
     for parameter in &function.parameters {
         match parameter.pass {
-            Pass::Value | Pass::Optional | Pass::Array { .. } | Pass::FixedArray { .. } => {
+            Pass::Value
+            | Pass::Optional
+            | Pass::Required
+            | Pass::Array { .. }
+            | Pass::FixedArray { .. } => {
                 plan.inputs.push(parameter);
             }
             Pass::Length => plan.lengths.push(parameter),

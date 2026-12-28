@@ -1962,19 +1962,14 @@ fn call_rfq_twin_chip_get_values(chip: Option<Arc<Handle>>, is_waiting: bool) ->
 }
 
 #[napi(js_name = "rfqTwinChipNew")]
-pub fn rfq_twin_chip_new(values: Option<RfqTwinChipValues>) -> Result<NativeHandle> {
+pub fn rfq_twin_chip_new(values: RfqTwinChipValues) -> Result<NativeHandle> {
     call_rfq_twin_chip_new(values)
 }
 
-fn call_rfq_twin_chip_new(values: Option<RfqTwinChipValues>) -> Result<NativeHandle> {
+fn call_rfq_twin_chip_new(values: RfqTwinChipValues) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let values_native = match &values {
-        Some(given) => {
-            let value = given.to_native(arena)?;
-            arena.value(value)
-        }
-        None => ptr::null(),
-    };
+    let values_native = values.to_native(arena)?;
+    let values_native = arena.value(values_native);
     let mut chip_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_chip_new(values_native, &mut chip_native) };
@@ -2097,19 +2092,14 @@ fn call_rfq_twin_wiring_get_values(wiring: Option<Arc<Handle>>, is_waiting: bool
 }
 
 #[napi(js_name = "rfqTwinWiringNew")]
-pub fn rfq_twin_wiring_new(values: Option<RfqTwinWiringValues>) -> Result<NativeHandle> {
+pub fn rfq_twin_wiring_new(values: RfqTwinWiringValues) -> Result<NativeHandle> {
     call_rfq_twin_wiring_new(values)
 }
 
-fn call_rfq_twin_wiring_new(values: Option<RfqTwinWiringValues>) -> Result<NativeHandle> {
+fn call_rfq_twin_wiring_new(values: RfqTwinWiringValues) -> Result<NativeHandle> {
     let arena = &mut Arena::default();
-    let values_native = match &values {
-        Some(given) => {
-            let value = given.to_native(arena)?;
-            arena.value(value)
-        }
-        None => ptr::null(),
-    };
+    let values_native = values.to_native(arena)?;
+    let values_native = arena.value(values_native);
     let mut wiring_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_twin_wiring_new(values_native, &mut wiring_native) };

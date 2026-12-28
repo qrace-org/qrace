@@ -13,7 +13,7 @@
 use super::generate;
 use super::types::{get_addon_name, get_constant_name, get_function_name, get_parameter_name};
 use crate::abi::Abi;
-use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, path: &str) -> String {
@@ -215,4 +215,15 @@ fn a_failure_is_thrown_as_the_class_of_the_wrapper_if_it_has_one() {
     assert!(script.contains("return new WrapperError(fields.kind, fields.message, "));
     assert!(!script.contains("AbcError"));
     assert!(!get_text(&abi, "index.d.ts").contains("extends Error"));
+}
+
+#[test]
+fn a_pointer_that_must_be_given_is_the_value_itself() {
+    let abi = get_abi_with_required_scale();
+    let addon = get_text(&abi, "addon/src/generated.rs");
+    let types = get_text(&abi, "index.d.ts");
+
+    assert!(addon.contains("lines: Vec<AbcLine>, scale: f64) -> Result<NativeHandle>"));
+    assert!(addon.contains("let scale_native = arena.value(scale_native);"));
+    assert!(types.contains("lines: AbcLine[], scale: number): AbcDrawing;"));
 }

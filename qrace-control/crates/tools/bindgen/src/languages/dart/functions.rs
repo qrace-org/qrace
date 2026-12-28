@@ -305,6 +305,7 @@ fn write_argument_setup(code: &mut Code, abi: &Abi, function: &Function, paramet
         }
         Pass::Value => get_to_native(abi, &parameter.value, &source, name),
         Pass::Optional => get_copy(abi, &parameter.value, &format!("[?{source}]"), name),
+        Pass::Required => get_copy(abi, &parameter.value, &format!("[{source}]"), name),
         Pass::Array { .. } => get_copy(abi, &parameter.value, &source, name),
         Pass::FixedArray { size, .. } => {
             code.line(&format!(

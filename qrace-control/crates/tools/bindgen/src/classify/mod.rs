@@ -173,6 +173,9 @@ fn check_settings_name_what_exists(source: &Source, settings: &Settings) -> Resu
     for name in settings.values.keys() {
         check_names_function_or_struct(source, "values", name)?;
     }
+    for name in settings.required.keys() {
+        check_names_function(source, "required", name)?;
+    }
     for name in settings.free.keys() {
         check_names_handle(source, "[free]", name)?;
     }
@@ -259,6 +262,15 @@ fn is_python_module(module: &str) -> bool {
 fn is_import_path(path: &str) -> bool {
     let is_allowed = |c: char| c.is_ascii_alphanumeric() || "-._~/".contains(c);
     !path.is_empty() && path.chars().all(is_allowed)
+}
+
+fn check_names_function(source: &Source, table: &str, name: &str) -> Result<()> {
+    if !source.functions.iter().any(|item| item.name == name) {
+        return Err(Error::new(format!(
+            "bindings.toml: `{name}` under [{table}] names no function"
+        )));
+    }
+    Ok(())
 }
 
 fn check_names_function_or_struct(source: &Source, table: &str, name: &str) -> Result<()> {

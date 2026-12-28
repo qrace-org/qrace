@@ -1282,22 +1282,24 @@ internal static unsafe class RfqApi
     /// <summary>
     /// Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.
     /// </summary>
-    public static void QbloxSetAcquisitionChannelMap(RfqQbloxCluster? cluster, uint slot, uint sequencer, RfqChannelMap? map)
+    public static void QbloxSetAcquisitionChannelMap(RfqQbloxCluster? cluster, uint slot, uint sequencer, RfqChannelMap map)
     {
         using var arena = new Arena();
         using var uses = new HandleUses(cluster);
-        var mapNative = map is { } mapNativeGiven ? arena.Value(mapNativeGiven.ToNative(arena)) : null;
+        ArgumentNullException.ThrowIfNull(map);
+        var mapNative = arena.Value(map.ToNative(arena));
         Check(Native.rfq_qblox_set_acquisition_channel_map(uses.GetPointer(cluster), slot, sequencer, mapNative));
     }
 
     /// <summary>
     /// Connects a sequencer's paths to the module's outputs; a map of two empty lists disconnects it.
     /// </summary>
-    public static void QbloxSetChannelMap(RfqQbloxCluster? cluster, uint slot, uint sequencer, RfqChannelMap? map)
+    public static void QbloxSetChannelMap(RfqQbloxCluster? cluster, uint slot, uint sequencer, RfqChannelMap map)
     {
         using var arena = new Arena();
         using var uses = new HandleUses(cluster);
-        var mapNative = map is { } mapNativeGiven ? arena.Value(mapNativeGiven.ToNative(arena)) : null;
+        ArgumentNullException.ThrowIfNull(map);
+        var mapNative = arena.Value(map.ToNative(arena));
         Check(Native.rfq_qblox_set_channel_map(uses.GetPointer(cluster), slot, sequencer, mapNative));
     }
 

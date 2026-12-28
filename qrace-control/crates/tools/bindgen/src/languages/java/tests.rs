@@ -13,7 +13,7 @@
 use super::generate;
 use super::types::{get_constant_name, get_function_name, get_local_name};
 use crate::abi::{Abi, InternalLayer};
-use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
 
 /// The text of the generated file of a class.
 fn get_text(abi: &Abi, class_name: &str) -> String {
@@ -260,4 +260,13 @@ fn a_type_named_as_the_class_of_an_internal_layer_is_refused() {
     let message = generate(&abi).err().unwrap().message;
 
     assert!(message.contains("`AbcLayer` is a type of the ABI"));
+}
+
+#[test]
+fn a_pointer_that_must_be_given_is_the_value_itself() {
+    let abi = get_abi_with_required_scale();
+    let api = get_text(&abi, "AbcApi");
+
+    assert!(api.contains("drawingNew(String name, AbcLine[] lines, double scale)"));
+    assert!(api.contains("scaleNative.set(JAVA_DOUBLE, 0, scale);"));
 }

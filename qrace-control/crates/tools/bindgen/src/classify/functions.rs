@@ -104,6 +104,7 @@ fn classify_function(
             pass,
         });
     }
+    require_stated_parameters(&mut parameters, settings.get_required(&function.name))?;
     check_results_come_last(&parameters)?;
     let returns = classify_return(function.returns.as_ref(), types)?;
     check_value_is_the_only_result(&returns, &parameters)?;
@@ -115,6 +116,29 @@ fn classify_function(
         returns,
         parameters,
     })
+}
+
+/// Makes each parameter that `bindings.toml` lists under [required] one that must be given. Only
+/// a pointer to one value can be: a layer takes a text or a handle that may be null as it is.
+fn require_stated_parameters(parameters: &mut [Parameter], required: &[String]) -> Result<()> {
+    for name in required {
+        let parameter = parameters.iter_mut().find(|item| item.name == *name);
+        match parameter {
+            Some(parameter) if parameter.pass == Pass::Optional => parameter.pass = Pass::Required,
+            Some(_) => {
+                return Err(Error::new(format!(
+                    "`{name}`: bindings.toml lists it under [required], and it is no pointer to \
+                     one value that may be left out"
+                )));
+            }
+            None => {
+                return Err(Error::new(format!(
+                    "`{name}`: bindings.toml lists it under [required], and there is no `{name}`"
+                )));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// A function gives its results by returning one value or by writing them, and a layer

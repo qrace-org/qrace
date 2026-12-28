@@ -145,6 +145,7 @@ fn write_argument_setup(code: &mut Code, abi: &Abi, function: &Function, paramet
             )
         }
         Pass::Optional => format!("{native_local} := copyOptional(call, {local}, {convert})"),
+        Pass::Required => format!("{native_local} := copyOptional(call, &{local}, {convert})"),
         Pass::Array { .. }
         | Pass::FixedArray {
             length: Some(_), ..

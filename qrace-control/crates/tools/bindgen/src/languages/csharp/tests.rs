@@ -14,7 +14,7 @@ use super::generate;
 use super::types::{get_constant_name, get_function_name, get_local_name};
 use super::types::{get_native_field_name, get_property_name};
 use crate::abi::{Abi, InternalLayer};
-use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, name: &str) -> String {
@@ -189,4 +189,13 @@ fn a_name_that_is_taken_is_escaped() {
     assert_eq!(get_local_name("arena"), "arena_");
     assert_eq!(get_local_name("event"), "@event");
     assert_eq!(get_native_field_name("event"), "@event");
+}
+
+#[test]
+fn a_pointer_that_must_be_given_is_the_value_itself() {
+    let abi = get_abi_with_required_scale();
+    let api = get_text(&abi, "AbcApi.cs");
+
+    assert!(api.contains("DrawingNew(string? name, AbcLine[] lines, double scale)"));
+    assert!(api.contains("var scaleNative = arena.Value(scale);"));
 }

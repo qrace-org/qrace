@@ -3690,24 +3690,19 @@ fn call_rfq_qblox_prepare(cluster: Option<Arc<Handle>>, instructions: Option<Arc
 }
 
 #[napi(js_name = "rfqQbloxSetAcquisitionChannelMap")]
-pub fn rfq_qblox_set_acquisition_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_set_acquisition_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: RfqChannelMap) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_set_acquisition_channel_map(cluster, slot, sequencer, map, true))
 }
 
-fn call_rfq_qblox_set_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_set_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: RfqChannelMap, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
     let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
-    let map_native = match &map {
-        Some(given) => {
-            let value = given.to_native(arena)?;
-            arena.value(value)
-        }
-        None => ptr::null(),
-    };
+    let map_native = map.to_native(arena)?;
+    let map_native = arena.value(map_native);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_set_acquisition_channel_map(cluster_native, slot_native, sequencer_native, map_native) };
     check(status)?;
@@ -3715,24 +3710,19 @@ fn call_rfq_qblox_set_acquisition_channel_map(cluster: Option<Arc<Handle>>, slot
 }
 
 #[napi(js_name = "rfqQbloxSetChannelMap")]
-pub fn rfq_qblox_set_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_qblox_set_channel_map(cluster: Option<&NativeHandle>, slot: f64, sequencer: f64, map: RfqChannelMap) -> AsyncTask<LongCall<()>> {
     let cluster = share(cluster);
     LongCall::start(move || call_rfq_qblox_set_channel_map(cluster, slot, sequencer, map, true))
 }
 
-fn call_rfq_qblox_set_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: Option<RfqChannelMap>, is_waiting: bool) -> Result<()> {
+fn call_rfq_qblox_set_channel_map(cluster: Option<Arc<Handle>>, slot: f64, sequencer: f64, map: RfqChannelMap, is_waiting: bool) -> Result<()> {
     let arena = &mut Arena::default();
     let holds = Holds::new(&[(&cluster, "RfqQbloxCluster")], is_waiting)?;
     let cluster_native = holds.get_pointer(&cluster);
     let slot_native = to_u32("slot", slot)?;
     let sequencer_native = to_u32("sequencer", sequencer)?;
-    let map_native = match &map {
-        Some(given) => {
-            let value = given.to_native(arena)?;
-            arena.value(value)
-        }
-        None => ptr::null(),
-    };
+    let map_native = map.to_native(arena)?;
+    let map_native = arena.value(map_native);
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_qblox_set_channel_map(cluster_native, slot_native, sequencer_native, map_native) };
     check(status)?;

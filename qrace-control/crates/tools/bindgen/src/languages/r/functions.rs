@@ -168,7 +168,7 @@ fn write_argument_setup(code: &mut Code, function: &Function, parameter: &Parame
             let read = get_read_only(&parameter.value, source, &name);
             code.line(&format!("{} = {read};", declare(&c_type, &local)));
         }
-        Pass::Optional => {
+        Pass::Optional | Pass::Required => {
             let read = get_optional_read(&parameter.value, source, &name);
             code.line(&format!("{pointer} *{local} = {read};"));
         }

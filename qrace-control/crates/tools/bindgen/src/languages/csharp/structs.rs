@@ -125,7 +125,7 @@ fn write_field_to_native(code: &mut Code, item: &Struct, field: &Field) -> Resul
                 lengths.join(", ")
             ));
         }
-        Pass::Out | Pass::OutArray { .. } | Pass::OutLength => {}
+        Pass::Required | Pass::Out | Pass::OutArray { .. } | Pass::OutLength => {}
     }
     Ok(())
 }
@@ -197,7 +197,7 @@ fn write_field_from_native(code: &mut Code, field: &Field, read: &str) -> Result
             code.line(&format!("{read}[i] = {element};"));
             code.close("}");
         }
-        Pass::Length | Pass::Out | Pass::OutArray { .. } | Pass::OutLength => {}
+        Pass::Required | Pass::Length | Pass::Out | Pass::OutArray { .. } | Pass::OutLength => {}
     }
     Ok(())
 }

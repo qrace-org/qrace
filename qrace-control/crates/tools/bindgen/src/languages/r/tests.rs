@@ -13,7 +13,7 @@
 use super::generate;
 use super::types::get_local_name;
 use crate::abi::Abi;
-use crate::languages::tests::get_small_abi;
+use crate::languages::tests::{get_abi_with_required_scale, get_small_abi};
 
 /// The text of one generated file.
 fn get_text(abi: &Abi, name: &str) -> String {
@@ -136,4 +136,13 @@ fn a_name_that_r_keeps_is_escaped() {
     assert_eq!(get_local_name("repeat"), "repeat_");
     assert_eq!(get_local_name("function"), "function_");
     assert_eq!(get_local_name("register_"), "register");
+}
+
+#[test]
+fn a_pointer_that_must_be_given_is_passed_as_one_that_may_be_left_out() {
+    let required = generate(&get_abi_with_required_scale()).unwrap();
+    let optional = generate(&get_small_abi()).unwrap();
+
+    // R has no type to say it with, and the library refuses what is left out.
+    assert_eq!(required, optional);
 }

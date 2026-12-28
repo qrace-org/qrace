@@ -24,6 +24,10 @@ shared = ["RfqTwinChip", "RfqTwinWiring"]
 
 internal = ["csharp", "java"]
 
+[required]
+rfq_twin_chip_new = ["values"]
+rfq_twin_wiring_new = ["values"]
+
 # The class of each wrapper that a failure is thrown as. That of JavaScript is from where its package has the layer.
 [errors]
 cpp = "rfqontrol/error.hpp#rfqontrol::detail::TwinLibraryError"

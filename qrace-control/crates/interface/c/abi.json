@@ -4735,7 +4735,7 @@
           "type": {
             "struct": "RfqChannelMap"
           },
-          "pass": "optional"
+          "pass": "required"
         }
       ]
     },
@@ -4767,7 +4767,7 @@
           "type": {
             "struct": "RfqChannelMap"
           },
-          "pass": "optional"
+          "pass": "required"
         }
       ]
     },

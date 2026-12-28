@@ -1411,12 +1411,12 @@ export declare function qbloxPrepare(cluster: RfqQbloxCluster | null, instructio
 /**
  * Connects a sequencer's acquisition paths to the module's inputs. Readout modules only.
  */
-export declare function qbloxSetAcquisitionChannelMap(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, map: RfqChannelMap | null): Promise<void>;
+export declare function qbloxSetAcquisitionChannelMap(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, map: RfqChannelMap): Promise<void>;
 
 /**
  * Connects a sequencer's paths to the module's outputs; a map of two empty lists disconnects it.
  */
-export declare function qbloxSetChannelMap(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, map: RfqChannelMap | null): Promise<void>;
+export declare function qbloxSetChannelMap(cluster: RfqQbloxCluster | null, slot: number, sequencer: number, map: RfqChannelMap): Promise<void>;
 
 /**
  * Sets a setting of a module that is one number. `parameter` is an `RfqModuleParameter`, and

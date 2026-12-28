@@ -95,7 +95,7 @@ fn get_field_size(abi: &Abi, field: &Field) -> Result<Size> {
             bytes: value.bytes * size,
             alignment: value.alignment,
         },
-        Pass::Optional | Pass::Array { .. } | Pass::Out => Size {
+        Pass::Optional | Pass::Required | Pass::Array { .. } | Pass::Out => Size {
             bytes: POINTER_SIZE,
             alignment: POINTER_SIZE,
         },

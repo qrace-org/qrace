@@ -164,6 +164,13 @@ fn write_argument_setup(code: &mut Code, function: &Function, parameter: &Parame
                 "var {native_local} = {local} is {{ }} {given} ? arena.Value({copied}) : null;"
             ));
         }
+        (Pass::Required, value) => {
+            if matches!(value, ValueType::Struct(_)) {
+                code.line(&format!("ArgumentNullException.ThrowIfNull({local});"));
+            }
+            let copied = to_native(value, &local);
+            code.line(&format!("var {native_local} = arena.Value({copied});"));
+        }
         (Pass::Array { .. }, value) => {
             write_array_to_native(code, value, &local, &native_local)?;
         }

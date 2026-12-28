@@ -3644,11 +3644,8 @@ final class RfqontrolLayer {
         public static void qbloxSetAcquisitionChannelMap(RfqQbloxCluster cluster, long slot, long sequencer, RfqChannelMap map) {
             try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
                 MemorySegment clusterNative = uses.getPointer(cluster);
-                MemorySegment mapNative = MemorySegment.NULL;
-                if (map != null) {
-                    mapNative = arena.allocate(RfqChannelMap.SIZE, RfqChannelMap.ALIGNMENT);
-                    map.write(mapNative, 0, arena);
-                }
+                MemorySegment mapNative = arena.allocate(RfqChannelMap.SIZE, RfqChannelMap.ALIGNMENT);
+                map.write(mapNative, 0, arena);
                 check(Native.rfq_qblox_set_acquisition_channel_map(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), mapNative));
             }
         }
@@ -3659,11 +3656,8 @@ final class RfqontrolLayer {
         public static void qbloxSetChannelMap(RfqQbloxCluster cluster, long slot, long sequencer, RfqChannelMap map) {
             try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(cluster)) {
                 MemorySegment clusterNative = uses.getPointer(cluster);
-                MemorySegment mapNative = MemorySegment.NULL;
-                if (map != null) {
-                    mapNative = arena.allocate(RfqChannelMap.SIZE, RfqChannelMap.ALIGNMENT);
-                    map.write(mapNative, 0, arena);
-                }
+                MemorySegment mapNative = arena.allocate(RfqChannelMap.SIZE, RfqChannelMap.ALIGNMENT);
+                map.write(mapNative, 0, arena);
                 check(Native.rfq_qblox_set_channel_map(clusterNative, Memory.toU32(slot), Memory.toU32(sequencer), mapNative));
             }
         }

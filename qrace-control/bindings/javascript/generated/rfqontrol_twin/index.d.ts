@@ -478,7 +478,7 @@ export declare function chipGetValues(chip: RfqTwinChip | null): RfqTwinChipValu
  *
  * On success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.
  */
-export declare function chipNew(values: RfqTwinChipValues | null): RfqTwinChip;
+export declare function chipNew(values: RfqTwinChipValues): RfqTwinChip;
 
 /**
  * Reads a chip from text of a format, and checks it: that it has the attributes of a chip and no
@@ -523,7 +523,7 @@ export declare function wiringGetValues(wiring: RfqTwinWiring | null): RfqTwinWi
  * Makes a wiring of values, and checks it as `rfq_twin_wiring_read` checks one it reads, as
  * `rfq_twin_chip_new` makes a chip. Free it with `rfq_twin_wiring_free`.
  */
-export declare function wiringNew(values: RfqTwinWiringValues | null): RfqTwinWiring;
+export declare function wiringNew(values: RfqTwinWiringValues): RfqTwinWiring;
 
 /**
  * Reads a wiring from text of a format, as `rfq_twin_chip_read` reads a chip. Its values are

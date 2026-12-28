@@ -746,6 +746,49 @@ fn a_setting_that_names_nothing_is_refused() {
         message,
         "bindings.toml: `abc_gone` under [values] names no function or struct"
     );
+
+    let message = get_message(classify_text("", r#"required.abc_gone = ["a"]"#));
+    assert_eq!(
+        message,
+        "bindings.toml: `abc_gone` under [required] names no function"
+    );
+}
+
+#[test]
+fn the_settings_state_which_pointer_to_one_value_must_be_given() {
+    let text = r#"
+        #[repr(C)]
+        pub struct AbcPoint { pub x: f64 }
+
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn abc_move(point: *const AbcPoint, by: *const f64, name: *const c_char) -> AbcStatus {}
+    "#;
+
+    let abi = classify_text(text, r#"required.abc_move = ["point"]"#).unwrap();
+
+    assert_eq!(
+        get_passes(get_function(&abi, "abc_move")),
+        [
+            (ValueType::Struct("AbcPoint".to_owned()), Pass::Required),
+            (ValueType::F64, Pass::Optional),
+            (ValueType::Text, Pass::Value),
+        ]
+    );
+    let cases = [
+        (
+            "name",
+            "`name`: bindings.toml lists it under [required], and it is no pointer to one value",
+        ),
+        (
+            "gone",
+            "`gone`: bindings.toml lists it under [required], and there is no `gone`",
+        ),
+    ];
+    for (name, expected) in cases {
+        let settings = format!(r#"required.abc_move = ["{name}"]"#);
+        let message = get_message(classify_text(text, &settings));
+        assert!(message.contains(expected), "{message}");
+    }
 }
 
 #[test]

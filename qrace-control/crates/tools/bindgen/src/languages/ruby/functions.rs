@@ -171,7 +171,9 @@ fn write_argument_setup(
     let given = match &parameter.pass {
         Pass::Value if matches!(parameter.value, ValueType::Struct(_)) => return Ok(()),
         Pass::Value => get_to_native(abi, &parameter.value, &source, name),
-        Pass::Optional => get_copy(abi, &parameter.value, &format!("[{source}].compact"), name),
+        Pass::Optional | Pass::Required => {
+            get_copy(abi, &parameter.value, &format!("[{source}].compact"), name)
+        }
         Pass::Array { .. } => get_copy(abi, &parameter.value, &source, name),
         Pass::FixedArray { size, .. } => format!(
             "arena.copy(pack_in_place({source}, {size}, '{}', '{name}', is_whole: true) {{ |value| {} }})",

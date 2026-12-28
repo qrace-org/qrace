@@ -72,14 +72,14 @@ ChipValues _chipGetValues(int chipAddress) {
 /// twice is refused. The values are copied: they may be freed once it returns.
 ///
 /// On success `*chip` is a handle to free with `rfq_twin_chip_free`; on failure it is null.
-Chip chipNew(ChipValues? values) {
+Chip chipNew(ChipValues values) {
   return Chip(runNow([], () => _chipNew(values)));
 }
 
-int _chipNew(ChipValues? values) {
+int _chipNew(ChipValues values) {
   final arena = Arena();
   try {
-    final valuesNative = ChipValues.copyAll([?values], arena);
+    final valuesNative = ChipValues.copyAll([values], arena);
     final chipNative = arena<Pointer<Void>>();
     check(native.chipNew(valuesNative, chipNative));
     return chipNative.value.address;
@@ -208,14 +208,14 @@ WiringValues _wiringGetValues(int wiringAddress) {
 
 /// Makes a wiring of values, and checks it as `rfq_twin_wiring_read` checks one it reads, as
 /// `rfq_twin_chip_new` makes a chip. Free it with `rfq_twin_wiring_free`.
-Wiring wiringNew(WiringValues? values) {
+Wiring wiringNew(WiringValues values) {
   return Wiring(runNow([], () => _wiringNew(values)));
 }
 
-int _wiringNew(WiringValues? values) {
+int _wiringNew(WiringValues values) {
   final arena = Arena();
   try {
-    final valuesNative = WiringValues.copyAll([?values], arena);
+    final valuesNative = WiringValues.copyAll([values], arena);
     final wiringNative = arena<Pointer<Void>>();
     check(native.wiringNew(valuesNative, wiringNative));
     return wiringNative.value.address;

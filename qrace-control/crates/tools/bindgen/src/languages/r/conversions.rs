@@ -383,7 +383,7 @@ fn get_array_types(abi: &Abi) -> ArrayTypes {
 fn add_if_read_as_array(types: &mut Vec<ValueType>, value: &ValueType, pass: &Pass) {
     let is_read = match pass {
         Pass::Array { .. } | Pass::FixedArray { .. } => true,
-        Pass::Optional => !matches!(value, ValueType::Struct(_)),
+        Pass::Optional | Pass::Required => !matches!(value, ValueType::Struct(_)),
         _ => false,
     };
     if is_read {
@@ -405,7 +405,8 @@ fn get_optional_structs(abi: &Abi) -> Vec<String> {
         .flat_map(|function| &function.parameters);
     let mut found = Vec::new();
     for parameter in parameters {
-        if let (ValueType::Struct(name), Pass::Optional) = (&parameter.value, &parameter.pass)
+        if let (ValueType::Struct(name), Pass::Optional | Pass::Required) =
+            (&parameter.value, &parameter.pass)
             && !found.contains(name)
         {
             found.push(name.clone());

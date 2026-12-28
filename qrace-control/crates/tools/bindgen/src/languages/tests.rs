@@ -10,7 +10,7 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-use crate::abi::Abi;
+use crate::abi::{Abi, Pass};
 use crate::classify::{Settings, classify};
 use crate::source::{Manifest, Source, add_source_text};
 
@@ -108,6 +108,19 @@ const SMALL_SOURCE: &str = r#"
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn abc_drawing_free(drawing: *mut AbcDrawing) {}
 "#;
+
+/// The small ABI with the scale of a drawing a pointer that must be given.
+pub fn get_abi_with_required_scale() -> Abi {
+    let mut abi = get_small_abi();
+    for function in &mut abi.functions {
+        for parameter in &mut function.parameters {
+            if parameter.name == "scale" {
+                parameter.pass = Pass::Required;
+            }
+        }
+    }
+    abi
+}
 
 /// The ABI of `SMALL_SOURCE`, with a header on its files.
 pub fn get_small_abi() -> Abi {

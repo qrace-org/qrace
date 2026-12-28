@@ -61,9 +61,6 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 - In JavaScript, queue the calls on a handle and free it off the event loop. A long call that waits for a
   handle holds one of the few threads of Node's pool while it waits, and a handle that is closed or
   collected is freed on the event loop, however long the library takes to free it.
-- A way to state in `bindings.toml` that a pointer must be given. The `map` of
-  `rfq_qblox_set_channel_map` is a value that may be left out in every layer, and the library refuses it
-  left out.
 - Check the functions the generator read against those of the C header. It reads the source as it is
   written, so a function that a macro writes is left out of the wrappers without a word.
 - An array of enums in C#, and a handle among several results in JavaScript: `abi.json` can say both, no ABI

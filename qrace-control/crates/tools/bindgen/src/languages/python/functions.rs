@@ -247,6 +247,10 @@ fn write_argument_setup(code: &mut Code, abi: &Abi, function: &Function, paramet
             let values = get_list(&format!("runtime.list_optional({source})"));
             format!("runtime.copy_array({kind}, {values})")
         }
+        Pass::Required => {
+            let values = get_list(&format!("[{source}]"));
+            format!("runtime.copy_array({kind}, {values})")
+        }
         Pass::Array { .. } => format!("runtime.copy_array({kind}, {})", get_list(&source)),
         Pass::FixedArray { size, .. } => {
             let values = get_list(&source);
