@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 import type { RfqAcquisitionResult, RfqResults } from '../generated/rfqontrol/index.js';
+import { callLayerAsync, checkInstance, checkText, findNumber } from './arguments.js';
 import { native } from './native.js';
 
 /** How an acquisition was made, as qblox-scheduler names it, at the number the C ABI has for it. */
@@ -72,6 +73,32 @@ export type AcquisitionResult = Measured &
 export type Results = Map<string, AcquisitionResult>;
 
 /**
+ * Joins the bits of a register into one number for each repetition: bit `k` of the number is
+ * what `register[k]` was measured as. A bit that was not measured into is 0.
+ */
+export async function joinBits(
+  results: ReadonlyMap<string, AcquisitionResult>,
+  register: string,
+): Promise<bigint[]> {
+  const written = writeResults(results);
+  checkText(register, 'register');
+  using numbers = await callLayerAsync(() => native.qbloxJoinBits(written, register));
+  return native.numbersGet(numbers);
+}
+
+/**
+ * The results of a run as the library takes them back.
+ *
+ * @internal
+ */
+export function writeResults(
+  results: ReadonlyMap<string, AcquisitionResult>,
+): RfqAcquisitionResult[] {
+  checkInstance(results, Map, 'results');
+  return [...results].map(([label, result]) => ({ ...writeResult(result), label }));
+}
+
+/**
  * Copies the results of a run out of the library.
  *
  * @internal
@@ -110,8 +137,46 @@ function readResult(result: RfqAcquisitionResult): AcquisitionResult {
   }
 }
 
+function writeResult(result: AcquisitionResult): RfqAcquisitionResult {
+  const kinds = native.RfqValuesKind;
+  const measured = {
+    protocol: findNumber<RfqAcquisitionResult['protocol']>(PROTOCOLS, result.protocol, 'a protocol'),
+    binMode: findNumber<RfqAcquisitionResult['binMode']>(BIN_MODES, result.binMode, 'a bin mode'),
+    repetitions: result.repetitions,
+    values: [],
+    imaginary: [],
+    counts: [],
+    occurrences: [],
+    traceEnds: [],
+  };
+  switch (result.kind) {
+    case 'iq':
+      const [values, imaginary] = [result.values.map(({ re }) => re), result.values.map(({ im }) => im)];
+      return { ...measured, kind: kinds.IQ, values, imaginary };
+    case 'thresholded':
+      return { ...measured, kind: kinds.THRESHOLDED, values: result.values };
+    case 'counts':
+      return { ...measured, kind: kinds.COUNTS, values: result.values };
+    case 'distribution':
+      const { counts, occurrences } = result;
+      return { ...measured, kind: kinds.DISTRIBUTION, counts, occurrences };
+    case 'times':
+      return { ...measured, kind: kinds.TIMES, values: result.values };
+    case 'time traces':
+      const traces = result.values;
+      const traceEnds = findTraceEnds(traces);
+      return { ...measured, kind: kinds.TIME_TRACES, values: traces.flat(), traceEnds };
+  }
+}
+
 function readPoints(result: RfqAcquisitionResult): Complex[] {
   return result.values.map((re, index) => ({ re, im: result.imaginary[index]! }));
+}
+
+/** Where each window ends, once the times of all windows are one after the other. */
+function findTraceEnds(traces: readonly (readonly number[])[]): number[] {
+  let end = 0;
+  return traces.map((trace) => (end += trace.length));
 }
 
 /** Cuts the times of all windows, which are one after the other, where each window ends. */

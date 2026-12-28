@@ -32,9 +32,15 @@ import {
   HardwareConfig,
 } from './documents.js';
 import { native } from './native.js';
+import { Schedule, TimedSchedule } from './schedule.js';
 
-/** The names `CompileOptions` has. */
-const OPTION_NAMES = ['repetitions', 'inputs', 'includes', 'timeStep', 'maxOperations'];
+/**
+ * The names `CompileOptions` has.
+ *
+ * @internal
+ */
+export const OPTION_NAMES = ['repetitions', 'inputs', 'includes', 'timeStep', 'maxOperations'];
+const CONVERT_NAMES = ['inputs', 'includes', 'timeStep', 'maxOperations', 'device'];
 
 /** The value of an `input` of a program. An array has a list in it for each dimension after one. */
 export type Input = number | bigint | boolean | readonly Input[];
@@ -84,8 +90,45 @@ export async function compile(
   return { clusters: readClusters(compiled), generic: readGeneric(compiled) };
 }
 
-/** Copies options into the library. */
-function writeOptions(handle: RfqConversionOptions, options: CompileOptions): void {
+/** How a program is converted to a schedule: as it is compiled, but for one run. */
+export interface ConvertOptions extends Omit<CompileOptions, 'repetitions'> {
+  /** A program with a `durationof` or a `stretch` of its gates needs it. */
+  device?: DeviceConfig;
+}
+
+/**
+ * Converts an OpenQASM 3 program to a schedule of gates that is run once, which
+ * `compileToDevice` takes.
+ */
+export async function convertToSchedule(
+  program: string,
+  options: ConvertOptions = {},
+): Promise<Schedule> {
+  const text = checkText(program, 'program');
+  checkOptions(options, 'options', CONVERT_NAMES);
+  using optionsHandle = native.conversionOptionsNew();
+  writeOptions(optionsHandle, options);
+  writeDevice(optionsHandle, options.device);
+  return new Schedule(await native.convertToSchedule(text, optionsHandle));
+}
+
+/** Compiles a timed schedule for the clusters of a hardware configuration, as `compile` does a program. */
+export async function compileTimedSchedule(
+  schedule: TimedSchedule,
+  hardware: HardwareConfig,
+): Promise<CompiledInstructions> {
+  const scheduleHandle = checkInstance(schedule, TimedSchedule, 'schedule').handle;
+  const hardwareHandle = checkInstance(hardware, HardwareConfig, 'hardware').handle;
+  using compiled = await native.qbloxCompile(scheduleHandle, hardwareHandle);
+  return { clusters: readClusters(compiled), generic: readGeneric(compiled) };
+}
+
+/**
+ * Copies options into the library.
+ *
+ * @internal
+ */
+export function writeOptions(handle: RfqConversionOptions, options: CompileOptions): void {
   const { inputs = {}, includes = {}, timeStep, maxOperations } = options;
   for (const [name, value] of Object.entries(checkPlainObject(inputs, 'inputs'))) {
     writeInput(handle, checkText(name, 'the name of an input'), value);
@@ -100,6 +143,18 @@ function writeOptions(handle: RfqConversionOptions, options: CompileOptions): vo
   if (maxOperations !== undefined) {
     const most = checkCount(maxOperations, 'maxOperations');
     native.conversionOptionsSetMaxOperations(handle, BigInt(most));
+  }
+}
+
+/**
+ * Tells the library which device a program is for, if one is given.
+ *
+ * @internal
+ */
+export function writeDevice(handle: RfqConversionOptions, device: DeviceConfig | undefined): void {
+  if (device !== undefined) {
+    const deviceHandle = checkInstance(device, DeviceConfig, 'device').handle;
+    native.conversionOptionsSetDevice(handle, deviceHandle);
   }
 }
 

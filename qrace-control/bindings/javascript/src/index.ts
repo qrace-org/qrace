@@ -15,20 +15,70 @@
 
 /** OpenQASM 3 programs compiled for Qblox clusters, and run on them. */
 
-export { compile, type CompileOptions, type Input } from './compile.js';
+export {
+  compile,
+  type CompileOptions,
+  compileTimedSchedule,
+  type ConvertOptions,
+  convertToSchedule,
+  type Input,
+} from './compile.js';
+export {
+  type CalibrationSummary,
+  type ExternSummary,
+  type InspectOptions,
+  inspectProgram,
+  type ProgramSummary,
+  type RegisterSummary,
+} from './inspect.js';
+export {
+  compileToDevice,
+  type Operation,
+  type Placement,
+  type ReferencePoint,
+  Schedule,
+  ScheduleBuilder,
+  type ScheduleOptions,
+  TimedSchedule,
+  type TimingConstraint,
+} from './schedule.js';
 export {
   ClusterInstructions,
   type CompiledInstructions,
   DeviceConfig,
   HardwareConfig,
 } from './documents.js';
-export { Cluster, type ConnectOptions, type Identity, type Module } from './cluster.js';
-export type {
-  AcquisitionProtocol,
-  AcquisitionResult,
-  BinMode,
-  Complex,
-  Results,
+export {
+  type ChannelMap,
+  Cluster,
+  type ConnectOptions,
+  type Identity,
+  type Module,
+  type ModuleParameter,
+} from './cluster.js';
+export {
+  type AcquisitionProtocol,
+  type AcquisitionResult,
+  type BinMode,
+  type Complex,
+  joinBits,
+  type Results,
 } from './results.js';
+export {
+  computeOutputs,
+  type OutputOptions,
+  type OutputResult,
+  type OutputType,
+} from './outputs.js';
+export {
+  type Acquisition,
+  type AcquisitionSpec,
+  type ScopePath,
+  Sequence,
+  type SequenceValues,
+  type SequencerStatus,
+  type Waveform,
+} from './sequence.js';
+export { type Ramp, type Span, type SpiModuleType, SpiRack } from './spi-rack.js';
 export { RfqontrolError, type ErrorKind } from './errors.js';
 export { version } from './native.js';

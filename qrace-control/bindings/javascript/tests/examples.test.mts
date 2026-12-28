@@ -19,6 +19,8 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { getDataPath, startCluster, startEmulator } from './utils/emulator.mts';
+
 /** The pages with examples in JavaScript, from the top of the repository. */
 const PAGES = ['docs/src/reference/javascript.md', 'bindings/javascript/README.md'];
 const REPOSITORY = new URL('../../../', import.meta.url);
@@ -36,6 +38,34 @@ for (const page of PAGES) {
     });
   }
 }
+
+test('the examples that use a cluster run on the emulator', async () => {
+  using cluster = await startCluster();
+  const files = ['gates.json', 'hardware_config.json', 'device_config.yaml'].map(getDataPath);
+  assert.match(runExampleFile('run_schedule', cluster.address, ...files), /^q0: \[/m);
+
+  using bare = await startEmulator('qblox', '--port', '0');
+  const printed = runExampleFile('run_sequence', bare.address, '4', '0', getDataPath('sequence.json'));
+  assert.match(printed, /Sequencer 0 in slot 4: STOPPED/);
+});
+
+test('the example that sets a rack runs on the emulator', async () => {
+  using rack = await startEmulator('spirack', '--module', '2=s4g');
+
+  const printed = runExampleFile('set_spi_rack', rack.address, '2', 'S4g', '0', '1.5e-3');
+
+  assert.match(printed, /dac 0 of module 2: 0 A -> 0\.001(5|4999)/);
+});
+
+test('the example that uses a rack and a cluster runs on the emulator', async () => {
+  using rack = await startEmulator('spirack', '--module', '2=s4g');
+  using cluster = await startCluster('2=qcm-rf', '4=qrm-rf', '6=qcm');
+  const names = ['two_qubits.qasm', 'two_qubits_device_config.json', 'two_qubits_hardware_config.json'];
+
+  const printed = runExampleFile('run_two_qubits', cluster.address, rack.address, '2', ...names.map(getDataPath), '1.5e-3');
+
+  assert.match(printed, /1024 shots/);
+});
 
 /** A folder as a user has it: the files of a chip, and the package among its modules. */
 function newProject(): string {
@@ -60,6 +90,12 @@ function readExamples(page: string): { line: number; code: string }[] {
     throw new Error(`${page} has no example in JavaScript`);
   }
   return examples;
+}
+
+/** Runs a file of `examples` in the folder of a user, and gives what it prints. */
+function runExampleFile(name: string, ...given: string[]): string {
+  cpSync(new URL(`examples/${name}.mjs`, PACKAGE), join(folder, `${name}.mjs`));
+  return execFileSync(process.execPath, [`${name}.mjs`, ...given], { cwd: folder, encoding: 'utf8' });
 }
 
 /** Runs a program as it is written, in the folder of a user, and gives what it prints. */

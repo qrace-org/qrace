@@ -1,7 +1,7 @@
 # rfqontrol for JavaScript and TypeScript
 
-OpenQASM 3 programs compiled for Qblox clusters and run on them, in Node, with no Python. A twin of a chip
-stands in where there is no hardware.
+OpenQASM 3 programs and schedules compiled for Qblox clusters and run on them, in Node, with no Python. A twin
+of a chip stands in where there is no hardware.
 
 > `@placeholder/rfqontrol` stands for the name of the package, which is not chosen yet. Nothing is published.
 
@@ -31,6 +31,7 @@ later, or Bun or Deno, on Linux with glibc 2.35 or later (x86_64 or arm64) or on
 | Folder | What it is |
 | --- | --- |
 | `src/` | The package, written by hand over the low layers |
+| `examples/` | Programs that run on a twin, on a cluster or on an SPI rack |
 | `generated/` | The low layers of the library and of its twin, from the [wrapper generator](../../docs/src/reference/bindgen.md). Do not edit them: change the generator |
 | `native/` | The addons built for each system, by `npm run build` |
 
@@ -43,10 +44,16 @@ npm test
 npm run test:package
 ```
 
-The same tests run on Bun and on Deno, which load the addons as Node does, once the package is built. The
-toolchain image has neither: their own images do, with the repository at `/work`:
+`npm test` also builds the emulator, which the tests of sequencers and SPI racks run. It runs one file of tests
+at a time: each starts instruments on ports the system chooses, and a test that connects to one it stopped must
+not find another's there.
+
+The same tests run on Bun and on Deno, which load the addons as Node does, once `npm test` has built the package
+and the emulator. The toolchain image has neither: their own images do, with the repository at `/work` and the
+emulator where the toolchain image built it:
 
 ```sh
-docker run --rm -v "$PWD/../..:/work:ro" -w /work/bindings/javascript oven/bun bun run test:bun
-docker run --rm -v "$PWD/../..:/work:ro" -w /work/bindings/javascript denoland/deno task test:deno
+emulator=/work/target/toolchains/release/rfqontrol-emulator
+docker run --rm -v "$PWD/../..:/work:ro" -w /work/bindings/javascript -e RFQONTROL_EMULATOR=$emulator oven/bun bun run test:bun
+docker run --rm -v "$PWD/../..:/work:ro" -w /work/bindings/javascript -e RFQONTROL_EMULATOR=$emulator denoland/deno task test:deno
 ```

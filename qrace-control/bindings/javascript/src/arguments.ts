@@ -110,6 +110,53 @@ export function checkInstance<T>(
   return value as T;
 }
 
+/**
+ * The error to throw for one that a call of the generated layer threw. What the layer refuses for
+ * its type, as a text where a number is wanted, is an `RfqontrolError` as any other refusal is.
+ */
+export function toRefusal(error: unknown): unknown {
+  const isRefusedType = error instanceof Error && !(error instanceof RfqontrolError);
+  return isRefusedType ? refuse(error.message) : error;
+}
+
+/** Makes a call of the generated layer with values that the layer checks itself. */
+export function callLayer<T>(call: () => T): T {
+  try {
+    return call();
+  } catch (error) {
+    throw toRefusal(error);
+  }
+}
+
+/** The same, of a call that gives a promise. */
+export async function callLayerAsync<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    throw toRefusal(error);
+  }
+}
+
+/**
+ * The number the C ABI has for a name, where its numbers go up from `first` in the order of
+ * `names`.
+ */
+export function findNumber<T>(names: readonly string[], name: string, what: string, first = 0): T {
+  const place = names.indexOf(name);
+  if (place === -1) {
+    throw refuse(`${what} is one of ${names.join(', ')}, and not ${describe(name)}`);
+  }
+  return (place + first) as T;
+}
+
+/** A list, and not a text or another object that can be gone through. */
+export function checkList(value: unknown, name: string): readonly unknown[] {
+  if (!Array.isArray(value)) {
+    throw refuse(`${name} must be a list, not ${describe(value)}`);
+  }
+  return value;
+}
+
 /** What the library keeps for an object that a function gives. `origin` is that function. */
 export function checkHandle<T>(value: T, type: Function, name: string, origin: string): T {
   if (!(value instanceof type)) {
