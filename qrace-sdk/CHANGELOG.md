@@ -277,6 +277,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- JavaScript: a TypeScript project that checks the types of its packages takes the installed package. Two of its files
+  named a file that the package has not.
 - `alqontrol-cli`: `alq fmt` keeps an `else` whose braces hold only a comment. It left the `else` out.
 - `alqontrol`: an OpenQASM 2 program with both `qreg p[1];` and `qreg p_[1];` is converted. The two were given
   one name.

@@ -41,7 +41,11 @@ export interface Condition {
   values: number[];
 }
 
-/** Copies instructions out of the library. */
+/**
+ * Copies instructions out of the library.
+ *
+ * @internal
+ */
 export function readInstructions(instructions: AlqInstructions): Instruction[] {
   const read: Instruction[] = [];
   const count = native.instructionsGetCount(instructions);
