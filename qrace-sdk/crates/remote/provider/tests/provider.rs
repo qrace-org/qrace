@@ -1,0 +1,246 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Jobs sent to a stand-in for a server and its backend.
+
+mod utils;
+
+use std::net::TcpListener;
+use std::time::Duration;
+
+use alqontrol_circuit::QuantumCircuit;
+use alqontrol_provider::{Backend, Job, JobStatus, Provider, RunOptions};
+use rfqontrol_error::ErrorKind;
+use utils::StandIn;
+
+const DEVICES: (&str, u16, &str) = (
+    "GET /devices/",
+    200,
+    r#"{"skip": 0, "limit": null, "data": [{
+        "name": "sim_2q", "version": "1.0", "description": "A chip", "number_of_qubits": 3,
+        "is_online": true, "is_simulator": true, "characterized": true,
+        "coupling_map": [[0, 1], [1, 0], [1, 2]],
+        "qubit_ids_coupler_map": [[[6, 7], 0], [[7, 8], 1]]
+    }]}"#,
+);
+const CALIBRATION: (&str, u16, &str) = (
+    "GET /calibrations/sim_2q",
+    200,
+    r#"{"last_calibrated": "2026-12-28T10:00:00Z",
+        "qubits": [{"id": 6}, {"id": 7}, {"id": 8}], "couplers": [{"id": 0}]}"#,
+);
+const CREATED: (&str, u16, &str) = (
+    "POST /jobs/",
+    201,
+    r#"{"job_id": "job-1", "upload_url": "{url}/backend/jobs", "access_token": "job-token"}"#,
+);
+const UPLOADED: (&str, u16, &str) = ("POST /backend/jobs", 201, "{}");
+const PENDING: (&str, u16, &str) = ("GET /jobs/job-1", 200, r#"{"status": "pending"}"#);
+const DONE: (&str, u16, &str) = (
+    "GET /jobs/job-1",
+    200,
+    r#"{"status": "successful", "result": {
+        "shots": 3, "memory": [["0x1", "0x5", "0x1"]], "circuits": [{"name": "a", "num_clbits": 3}]
+    }}"#,
+);
+
+fn get_provider(server: &StandIn) -> Provider {
+    Provider::new(&server.url, Some("app-token")).unwrap()
+}
+
+fn get_backend(server: &StandIn) -> Backend {
+    get_provider(server).get_backend("sim_2q").unwrap()
+}
+
+/// A circuit whose three bits are in two registers.
+fn get_circuit() -> QuantumCircuit {
+    let mut circuit = QuantumCircuit::new(1, 2).unwrap();
+    circuit.add_classical_register(1, "flag").unwrap();
+    circuit.x(0).unwrap();
+    circuit.measure(0, 0).unwrap();
+    circuit
+}
+
+fn send_job(server: &StandIn) -> Job {
+    let options = RunOptions { shots: 3 };
+    get_backend(server).run(&[get_circuit()], &options).unwrap()
+}
+
+#[test]
+fn a_job_is_sent_to_the_backend_and_its_shots_are_counted() {
+    let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED, PENDING, DONE]);
+
+    let result = send_job(&server).result().unwrap();
+
+    let expected = [("0 01".to_owned(), 2), ("1 01".to_owned(), 1)];
+    assert_eq!(result.counts, [expected.into()]);
+    assert_eq!(result.shots, 3);
+}
+
+#[test]
+fn the_backend_is_given_the_token_of_the_job_and_not_that_of_the_account() {
+    let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED]);
+
+    send_job(&server);
+
+    let requests = server.get_requests();
+    let tokens: Vec<_> = requests.iter().map(|found| &*found.authorization).collect();
+    let account = "Bearer app-token";
+    assert_eq!(tokens, [account, account, account, "Bearer job-token"]);
+    let uploaded = &requests[3].body;
+    assert!(uploaded.contains("name=\"upload_file\"; filename=\"job-1.json\""));
+    assert!(uploaded.contains(r#""shots":3,"meas_level":2,"meas_return":"single""#));
+    assert!(uploaded.contains(r#""num_clbits":3"#));
+    assert!(uploaded.contains("bit[1] flag;"));
+}
+
+#[test]
+fn a_job_the_backend_refuses_is_deleted_and_says_why() {
+    let refusal = r#"{"detail": {"message": "circuit 0 has too many qubits", "circuit_index": 0}}"#;
+    let refused = ("POST /backend/jobs", 422, refusal);
+    let deleted = ("DELETE /jobs/job-1", 200, "{}");
+    let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, refused, deleted]);
+
+    let sent = get_backend(&server).run(&[get_circuit()], &RunOptions::default());
+
+    let error = sent.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert!(error.message.ends_with("circuit 0 has too many qubits"));
+    assert_eq!(server.get_lines().last().unwrap(), "DELETE /jobs/job-1");
+}
+
+#[test]
+fn a_circuit_with_a_parameter_left_is_refused_before_a_job_is_made() {
+    let server = StandIn::start(&[DEVICES]);
+    let circuit = QuantumCircuit::from_qasm("input float a; qubit q; rx(a) q;").unwrap();
+
+    let sent = get_backend(&server).run(&[circuit], &RunOptions::default());
+
+    assert_eq!(sent.unwrap_err().kind, ErrorKind::InvalidInput);
+    assert_eq!(server.get_lines(), ["GET /devices/"]);
+}
+
+#[test]
+fn a_target_has_the_pairs_whose_coupler_is_calibrated() {
+    let server = StandIn::start(&[DEVICES, CALIBRATION]);
+
+    let target = get_backend(&server).target().unwrap();
+
+    assert_eq!(target.qubits, [0, 1, 2]);
+    assert_eq!(target.coupling_map, [(0, 1)]);
+    assert_eq!(target.basis_gates, ["rz", "sx", "x", "rx", "cz"]);
+}
+
+#[test]
+fn a_job_found_by_its_id_has_the_registers_of_the_circuits_the_server_kept() {
+    let kept = r#"{"status": "successful", "source": {"circuits": [
+        {"name": "a", "qasm": "qubit q; bit[2] c; bit[1] flag; c[0] = measure q;"}
+    ]}, "result": {"memory": [["0x5"]]}}"#;
+    let server = StandIn::start(&[("GET /jobs/job-1", 200, kept)]);
+
+    let result = get_provider(&server)
+        .job("job-1")
+        .unwrap()
+        .result()
+        .unwrap();
+
+    assert_eq!(result.counts, [[("1 01".to_owned(), 1)].into()]);
+}
+
+#[test]
+fn a_job_found_by_its_id_without_its_circuits_has_one_register() {
+    let server = StandIn::start(&[DONE]);
+
+    let result = get_provider(&server)
+        .job("job-1")
+        .unwrap()
+        .result()
+        .unwrap();
+
+    let expected = [("001".to_owned(), 2), ("101".to_owned(), 1)];
+    assert_eq!(result.counts, [expected.into()]);
+}
+
+#[test]
+fn a_job_that_failed_says_why() {
+    let failed = r#"{"status": "failed", "failure_reason": "q0 is not calibrated"}"#;
+    let failed = ("GET /jobs/job-1", 200, failed);
+    let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED, failed]);
+
+    let job = send_job(&server);
+
+    assert_eq!(job.status().unwrap(), JobStatus::Failed);
+    let error = job.result().unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Instrument);
+    assert_eq!(error.message, "job job-1 failed: q0 is not calibrated");
+}
+
+#[test]
+fn waiting_ends_at_the_timeout_with_the_job_as_it_is() {
+    let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED, PENDING]);
+
+    let status = send_job(&server).wait(Some(Duration::from_millis(50)));
+
+    assert_eq!(status.unwrap(), JobStatus::Queued);
+}
+
+#[test]
+fn a_job_is_cancelled_at_the_backend_with_its_own_token() {
+    let cancelled = ("POST /backend/jobs/job-1/cancel", 200, "{}");
+    let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED, cancelled]);
+
+    send_job(&server).cancel().unwrap();
+
+    let last = server.get_requests().pop().unwrap();
+    assert_eq!(last.line, "POST /backend/jobs/job-1/cancel");
+    assert_eq!(last.authorization, "Bearer job-token");
+}
+
+#[test]
+fn a_backend_that_is_not_there_is_refused_with_those_that_are() {
+    let server = StandIn::start(&[DEVICES]);
+
+    let error = get_provider(&server).get_backend("loke").unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert!(error.message.contains("[sim_2q]"), "{}", error.message);
+}
+
+#[test]
+fn a_server_that_does_not_answer_is_a_connection_error() {
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr();
+    let provider = Provider::new(&format!("http://{}", port.unwrap()), None).unwrap();
+
+    let error = provider.backends().unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Connection);
+}
+
+#[test]
+fn a_url_or_a_job_id_that_cannot_be_one_is_refused() {
+    let url = Provider::new("localhost:8002", None).unwrap_err();
+    assert_eq!(url.kind, ErrorKind::InvalidInput);
+
+    let provider = Provider::new("http://localhost:1", None).unwrap();
+    let job = provider.job("../devices").unwrap_err();
+    assert_eq!(job.kind, ErrorKind::InvalidInput);
+}
+
+#[test]
+fn what_is_printed_of_a_provider_and_a_job_has_no_token() {
+    let server = StandIn::start(&[DEVICES, CALIBRATION, CREATED, UPLOADED]);
+
+    let printed = format!("{:?} {:?}", get_provider(&server), send_job(&server));
+
+    assert!(!printed.contains("token\""), "{printed}");
+    assert!(!printed.contains("app-token") && !printed.contains("job-token"));
+}

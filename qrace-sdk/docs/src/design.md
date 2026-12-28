@@ -7,8 +7,9 @@ that exposes a C ABI, so any language that can call C can use it, and no Python 
 It is for the programmer who does not work in Python. Qiskit has a C API, but one that builds and transpiles
 circuits only: it reads and writes no OpenQASM 3, draws nothing and simulates nothing.
 
-To run on hardware, a circuit goes to [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) as the
-OpenQASM 3 it is, and rfqontrol turns it into what a controller plays. alqontrol knows no instrument.
+To run on hardware, a circuit is sent as a job to a server, whose backend runs it, as the tergite SDK does for Python.
+What is sent is the OpenQASM 3 the circuit is, and [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) turns
+it into what a controller plays. alqontrol knows no instrument.
 
 What is left to build, and in what order, is in [the roadmap](./roadmap.md).
 
@@ -25,22 +26,29 @@ The first version covers:
 - **Drawing**: a circuit, and what a run counted, as text for a terminal and as SVG for a page. A circuit also
   as LaTeX for a paper.
 - **Fitting a circuit to a device**: its gates, and which qubits are coupled.
+- **Sending circuits to a backend** as jobs, through a [Tergite](https://github.com/tergite) server, and reading
+  what they measured.
 
 It leaves out:
 
-- **Running on hardware.** rfqontrol does that, and alqontrol gives it the program.
+- **Driving instruments.** rfqontrol does that, on a backend or in the program itself, and alqontrol gives it the
+  circuit.
 - **Pulses.** A calibration is carried through and never simulated: the twin of rfqontrol simulates pulses on a
   chip.
-- **Jobs on someone's cloud.** There are no providers, sessions or queues here.
+- **Accounts and queues.** The server has those: alqontrol sends the token it is given.
 
 ## How a circuit travels
 
 ```
  your language ──► alqontrol: build, draw, simulate, fit to a device
-                       │  OpenQASM 3 text (with cal and defcal)
+                       │  a job: OpenQASM 3 text
                        ▼
+                   a server and its backend, tergite-backend-rs, which has
                    rfqontrol: compile, run on a cluster or its twin ──► bits ──► alqontrol: counts, drawings
 ```
+
+A program on the computer that has the instruments can also [give rfqontrol the circuit](./running-on-hardware.md)
+itself, with no server between.
 
 Inside alqontrol:
 
@@ -82,8 +90,8 @@ Where alqontrol departs:
 
 - **A circuit is a program.** It can hold what Qiskit's cannot write to OpenQASM 3, and holds nothing else.
 - **A gate is named as `stdgates.inc` names it** where Qiskit's name differs.
-- **There are no providers, jobs or primitives.** A circuit is simulated by one function, and run on hardware
-  by rfqontrol.
+- **There are no primitives.** A circuit is simulated by one function, and a backend runs circuits and counts what
+  they measure. `Provider`, `Backend` and `Job` are named as Qiskit's, and a provider is given the URL of any server.
 - **`u` is OpenQASM's `U`**, which has a phase of half its first angle more than Qiskit's. No measurement
   shows it; a controlled `U` does, and `cu` is Qiskit's.
 - **A qubit is a number.** A circuit read from a program numbers its qubits in the order they are declared,
@@ -173,9 +181,13 @@ that needs it:
 | `simulation/simulator` | `alqontrol-simulator` | States as vectors and as stabilizers, gates on them, noise, counts, and gradients |
 | `simulation/observables` | `alqontrol-observables` | Pauli operators and what they are expected to measure |
 | `compiler/transpiler` | `alqontrol-transpiler` | A circuit fitted to a device |
+| `remote/provider` | `alqontrol-provider` | Circuits sent to a backend as jobs, and what they measured |
+| `remote/stand-in` | `alqontrol-stand-in` | A stand-in for a server and its backend, for the tests of every language |
 | `drawing/diagram` | `alqontrol-diagram` | Circuits and results as text, SVG and LaTeX |
 
-The interface calls the rest. Simulation, the compiler and drawing call circuits, and not one another.
+The interface calls the rest. Simulation, the compiler and drawing call circuits, and not one another. The remote
+part calls circuits, and has the counts of a simulation and the target of the compiler, so that what a backend
+measured and what it is are the same types.
 
 From rfqontrol it uses the parser (`rfqontrol-qasm`), the matrices and decompositions of gates
 (`rfqontrol-gates`) and the error type (`rfqontrol-error`), pinned to one commit. The compiler also uses its
@@ -207,6 +219,8 @@ is for tests and examples only.
 ## Behaviour as a library
 
 - **Calls block.** A long simulation is the caller's to put on a thread.
+- **Only a provider uses the network**, and only with the server it is given and the backend that server names. The
+  backend is sent the token of the job, and never that of the account. No token is printed.
 - **A circuit is changed by one thread at a time**, and read by any number of them while none changes it. Simulating
   holds no state between calls.
 - **Errors are one type**, rfqontrol's: a kind, a message, and the line and column of what a program is refused
@@ -221,12 +235,15 @@ is for tests and examples only.
   Qiskit Aer on fixtures. Python is needed to write the fixtures only.
 - **What is written is what rfqontrol converts**: its gates give the same unitary, up to a global phase.
 - **Drawings are compared with text kept in the repository.**
+- **Jobs are sent to a stand-in** for the server and its backend, over HTTP on the computer of the tests.
 
 ## What it is built from
 
 alqontrol is Apache-2.0.
 
 - **rfqontrol** (Apache-2.0): the OpenQASM 3 parser and printer, the gate maths and the error type.
+- **ureq** (MIT or Apache-2.0) and **rustls** (Apache-2.0, ISC or MIT): HTTP and its encryption. Both are Rust, so a
+  package needs no OpenSSL.
 - **Qiskit** (Apache-2.0): its names and the look of its drawings. No code is derived from it.
 
 ## Risks

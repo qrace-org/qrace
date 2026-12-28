@@ -1,5 +1,8 @@
 # Running on hardware
 
+This page is for a program on the computer that has the instruments. A quantum computer behind a server is sent
+[a job](running-on-a-backend.md).
+
 A circuit is an OpenQASM 3 program, and [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) runs one on a
 Qblox cluster, or on its [twin](https://github.com/chalmersnextlabs/rfqontrol/blob/main/docs/src/reference/twin.md),
 which simulates the chip and the instruments on this computer. Four steps take a circuit there and back, in Rust:

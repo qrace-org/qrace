@@ -22,8 +22,8 @@ use alqontrol_evaluator::Register;
 /// as in a binary number, and the registers apart by a space, the first register last.
 pub type Counts = BTreeMap<String, u64>;
 
-/// The key of one value of the bits.
-pub(crate) fn get_key(bits: &[bool], cregs: &[Register]) -> String {
+/// The key of one value of the bits, those of the first register first.
+pub fn get_key(bits: &[bool], cregs: &[Register]) -> String {
     let mut key = String::with_capacity(bits.len() + cregs.len());
     let mut end = bits.len();
     for register in cregs.iter().rev() {

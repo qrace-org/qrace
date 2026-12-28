@@ -4,6 +4,7 @@
 
 - [Getting started](getting-started.md)
 - [Tutorial](tutorial.md)
+- [Running on a backend](running-on-a-backend.md)
 - [Running on hardware](running-on-hardware.md)
 - [Design](design.md)
 - [Roadmap](roadmap.md)
@@ -14,6 +15,7 @@
   - [Simulating](reference/simulator.md)
   - [Observables](reference/observables.md)
   - [Fitting a circuit to a device](reference/transpiler.md)
+  - [Sending jobs to a backend](reference/provider.md)
   - [Drawing](reference/drawing.md)
   - [The alq command](reference/cli.md)
   - [C ABI](reference/c.md)

@@ -1,20 +1,22 @@
 # alqontrol
 
-A native library for quantum circuits: it builds them, draws them, simulates them and fits them to a device, and what
-it builds is an [OpenQASM 3](https://openqasm.com) program.
+A native library for quantum circuits: it builds them, draws them, simulates them, fits them to a device and sends them
+to one, and what it builds is an [OpenQASM 3](https://openqasm.com) program.
 
 It is written in Rust and exposes a C ABI, so that it can be used from JavaScript, Java, C#, C++, Swift, Python,
 Ruby, Dart, R, Go, or any language that can call C. No Python is needed at runtime. Its names are
 [Qiskit](https://www.ibm.com/quantum/qiskit)'s wherever Qiskit has one, so what is known from there carries
-over. A circuit runs on hardware through [rfqontrol](https://github.com/chalmersnextlabs/rfqontrol), which
-takes the OpenQASM 3 it is.
+over. A circuit runs on hardware as a job: it is sent to a [Tergite](https://github.com/tergite) server, on the
+internet or on the same computer, whose backend runs it with
+[rfqontrol](https://github.com/chalmersnextlabs/rfqontrol).
 
 ## Status
 
 The first two prototypes work, in Rust, in C, in JavaScript, in C#, in Java, in C++, in Swift, in Python,
 in Ruby, in Dart, in R, in Go and in a terminal: a circuit is built or read from OpenQASM 3 or 2, drawn as text, SVG or
 LaTeX, and simulated, exactly or with noise, with what it measures and branches on. It is fitted to a device's gates and
-couplings, and what the device measures is counted as a simulation is. The packages for JavaScript, C#, Java,
+couplings, sent to a [backend](./docs/src/running-on-a-backend.md) as a job, and what the device measures is counted as
+a simulation is. The packages for JavaScript, C#, Java,
 C++, Swift, Python, Ruby, Dart, R and Go are built from this repository and not published yet. What comes next is on the
 [roadmap](./docs/src/roadmap.md).
 

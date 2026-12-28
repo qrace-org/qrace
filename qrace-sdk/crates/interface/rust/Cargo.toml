@@ -11,6 +11,7 @@ alqontrol-circuit.workspace = true
 alqontrol-diagram.workspace = true
 alqontrol-evaluator.workspace = true
 alqontrol-observables.workspace = true
+alqontrol-provider.workspace = true
 alqontrol-simulator.workspace = true
 alqontrol-transpiler.workspace = true
 rfqontrol-error.workspace = true

@@ -1,0 +1,44 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Sends circuits to quantum computers as jobs, and reads what they measured.
+//!
+//! A [`Provider`] is a server that knows some quantum computers: tergite-frontend's API. Each of
+//! them is a [`Backend`], which runs circuits as a [`Job`]. The server may be anywhere: on the
+//! internet, on the network of a lab, or on this computer.
+//!
+//! ```no_run
+//! use alqontrol_circuit::QuantumCircuit;
+//! use alqontrol_provider::{Provider, RunOptions};
+//!
+//! let provider = Provider::new("http://localhost:8002", Some("my-app-token"))?;
+//! let backend = provider.get_backend("sim_2q")?;
+//!
+//! let mut circuit = QuantumCircuit::new(1, 0)?;
+//! circuit.x(0)?;
+//! circuit.measure_all()?;
+//! let job = backend.run(&[circuit], &RunOptions::default())?;
+//!
+//! println!("{:?}", job.result()?.counts[0]);
+//! # Ok::<(), rfqontrol_error::Error>(())
+//! ```
+
+mod backend;
+mod connection;
+mod job;
+mod memory;
+mod messages;
+mod provider;
+
+pub use backend::{Backend, RunOptions};
+pub use job::{Job, JobResult, JobStatus};
+pub use provider::Provider;

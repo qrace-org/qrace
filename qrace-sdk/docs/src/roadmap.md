@@ -52,6 +52,6 @@ prototypes grow into is in [the design](./design.md).
 - Several runs side by side in one histogram, and probabilities in place of counts.
 - PHP, MATLAB, Perl, Fortran, Julia and OCaml, each when someone needs it.
 - Simulators on a GPU, and by tensor networks.
-- Jobs on tergite and other remote backends.
+- Jobs on the servers of others than tergite.
 - Error mitigation.
 - QIR.

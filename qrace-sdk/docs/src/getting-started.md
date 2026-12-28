@@ -83,7 +83,8 @@ cargo run -p alqontrol --example bell
 ```
 
 `to_qasm` gives the OpenQASM 3 program the circuit is, which is what
-[rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) runs on a cluster.
+[rfqontrol](https://github.com/chalmersnextlabs/rfqontrol) runs on a cluster. To run it on a quantum computer that others
+use too, [send it as a job](running-on-a-backend.md).
 
 ## From JavaScript
 

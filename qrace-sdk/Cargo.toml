@@ -16,7 +16,10 @@ alqontrol-evaluator = { path = "crates/circuits/evaluator", version = "2026.12.0
 # The C ABI, which the generated addon for JavaScript links.
 alqontrol-ffi = { path = "crates/interface/c", version = "2026.12.0" }
 alqontrol-observables = { path = "crates/simulation/observables", version = "2026.12.0" }
+alqontrol-provider = { path = "crates/remote/provider", version = "2026.12.0" }
 alqontrol-simulator = { path = "crates/simulation/simulator", version = "2026.12.0" }
+# Tests only.
+alqontrol-stand-in = { path = "crates/remote/stand-in", version = "2026.12.0" }
 alqontrol-transpiler = { path = "crates/compiler/transpiler", version = "2026.12.0" }
 # One commit of rfqontrol, until it is published.
 rfqontrol = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
@@ -37,6 +40,8 @@ napi-derive = "3"
 num-complex = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# HTTP, with the certificates the operating system trusts.
+ureq = { version = "3.6", default-features = false, features = ["rustls", "platform-verifier", "json"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

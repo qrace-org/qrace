@@ -151,15 +151,16 @@ uv run --python 3.13 --with qiskit==2.6.1 tests/reference/qiskit_fixtures.py
 The folders show the architecture, so that the path from a circuit to its counts or its diagram can be read off
 the tree. A crate is added by the prototype that needs it, not before.
 
-1. **Five parts.** `crates/interface` is how a caller reaches the library: the Rust API, the C ABI and the `alq`
+1. **Six parts.** `crates/interface` is how a caller reaches the library: the Rust API, the C ABI and the `alq`
    command, with the wrappers for other languages in `bindings/`. `crates/circuits` holds what a circuit is,
    what its program comes to, and ready-made circuits. `crates/simulation` runs a circuit. `crates/compiler` fits
-   a circuit to a device. `crates/drawing` draws circuits and results.
+   a circuit to a device. `crates/remote` sends circuits to a backend. `crates/drawing` draws circuits and results.
 2. **Follow the caller.** What a caller names directly is interface. What it reaches through the interface is
-   one of the other four, by what it does.
+   one of the other five, by what it does.
 3. **Inward only.** The interface calls the rest. Simulation, the compiler and drawing call circuits, and not
-   one another. Circuits call rfqontrol's parser and gate maths, and the compiler its reader of device
-   configurations too; nothing calls anything else of rfqontrol.
+   one another. The remote part calls circuits, and has the simulator's counts and the compiler's target.
+   Circuits call rfqontrol's parser and gate maths, and the compiler its reader of device configurations too;
+   nothing calls anything else of rfqontrol.
 4. **A folder holds one kind of thing, and so does a file.** A module that builds a circuit does not also draw
    it. A file past about a thousand lines of code is usually doing several things: split it along them, into a
    folder of modules named for each.
@@ -175,6 +176,7 @@ the tree. A crate is added by the prototype that needs it, not before.
 | What a statement of OpenQASM does when it runs | `crates/circuits/evaluator` |
 | How a gate changes a state, or a kind of noise | `crates/simulation/simulator` |
 | A pass that rewrites a circuit for a device | `crates/compiler/transpiler` |
+| What is asked of a server or a backend | `crates/remote/provider`, then `crates/remote/stand-in` for the tests |
 | How something is drawn | `crates/drawing/diagram` |
 | A command of `alq` | `crates/interface/cli` |
 | A function of the C ABI | `crates/interface/c`, then its header and what is generated from it |

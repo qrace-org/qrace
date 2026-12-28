@@ -15,7 +15,8 @@
 //! A [`QuantumCircuit`] is built with Qiskit's methods and is an OpenQASM 3 program underneath.
 //! [`draw`] draws it for a terminal, [`draw_svg`] for a page and [`draw_latex`] for a paper,
 //! [`simulate`] runs it, with noise if asked, and counts what it measures, and
-//! [`draw_histogram_svg`] draws the counts. [`transpile`] fits it to a device.
+//! [`draw_histogram_svg`] draws the counts. [`transpile`] fits it to a device, and a [`Provider`]
+//! sends it to one.
 //!
 //! ```
 //! use alqontrol::{QuantumCircuit, SimulationOptions, simulate};
@@ -42,6 +43,7 @@ pub use alqontrol_diagram::{
     DrawOptions, HistogramOptions, LatexOptions, SvgOptions, Theme, draw_histogram_svg,
 };
 pub use alqontrol_observables::{SparsePauliOp, get_expectation_value_of_counts};
+pub use alqontrol_provider::{Backend, Job, JobResult, JobStatus, Provider, RunOptions};
 pub use alqontrol_simulator::{
     Complex64, Counts, LocalNoise, NoiseModel, Relaxation, SimulationOptions, SimulationResult,
     Statevector,
