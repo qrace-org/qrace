@@ -30,6 +30,9 @@ The languages are `cpp`, `csharp`, `dart`, `go`, `java`, `javascript`, `python`,
   changes nothing. Modules under `#[cfg(test)]` are skipped.
 - **Functions** that are `extern "C"` and `#[unsafe(no_mangle)]`. One that a macro writes is not
   read: the generator reads the source as it is written.
+- **The C header**, `include/<name>.h` in the crate, if it is there: only the names of the functions
+  it declares, each of which must have been read. One that a macro writes is in the header, and
+  would be left out of every wrapper.
 - **Public structs.** One with `#[repr(C)]` is a struct C reads the fields of. Any other is only
   ever pointed to: a handle.
 - **Public enums** with `#[repr(C)]`, `#[repr(i32)]` or `#[repr(u32)]`, and the value of each
@@ -176,6 +179,7 @@ than write a wrapper that may be wrong:
   value and writes a result: a layer returns the one or the others.
 - A function named `<prefix>version`, which is what every layer names the version of the source
   it was generated from.
+- A function that the C header declares and the source does not have as it is written.
 - A handle nothing frees, or two functions that could. One that frees and returns a status is
   not one the layers can call when a handle is collected.
 - A text given away with no `<prefix>free_string`, or an ABI with no `<prefix>last_error_message`.

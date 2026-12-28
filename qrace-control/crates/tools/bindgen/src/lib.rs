@@ -21,6 +21,7 @@ pub mod abi;
 pub mod classify;
 pub mod error;
 pub mod files;
+pub mod header;
 pub mod languages;
 pub mod source;
 
@@ -37,12 +38,15 @@ pub const SETTINGS_NAME: &str = "bindings.toml";
 pub const ABI_NAME: &str = "abi.json";
 
 /// Reads the ABI of the crate in `crate_dir` from its source, its manifest and its
-/// `bindings.toml`. `prefix` is what the name of each of its functions starts with.
+/// `bindings.toml`, and checks it against the crate's C header if it has one. `prefix` is what
+/// the name of each of its functions starts with.
 pub fn read_abi(crate_dir: &Path, prefix: &str) -> Result<Abi> {
     let source = source::read_source(crate_dir)?;
     let manifest = source::read_manifest(crate_dir)?;
     let settings = classify::read_settings(&crate_dir.join(SETTINGS_NAME))?;
-    classify::classify(&source, &manifest, prefix, &settings)
+    let abi = classify::classify(&source, &manifest, prefix, &settings)?;
+    header::check_header(crate_dir, &abi.name, prefix, &source)?;
+    Ok(abi)
 }
 
 /// The ABI as the `abi.json` to write beside the crate's `Cargo.toml`.

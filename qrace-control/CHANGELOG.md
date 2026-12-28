@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- The generator checks the functions it read against those the C header of the crate declares, in `include/<name>.h`.
+  A function that a macro writes was left out of every wrapper without a word.
 - `required` in the `bindings.toml` of a C ABI says which pointers to one value must be given, and a layer then takes
   the value itself. The map of `rfq_qblox_set_channel_map` and the values of a twin's chip or wiring could be left out
   in every layer, which the library refuses.
