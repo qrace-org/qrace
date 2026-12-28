@@ -6,6 +6,12 @@ working software: it runs end to end, has automated tests, is shown working, and
 The commit that finishes an item deletes it here; one that finds or leaves a gap adds it. The design the
 prototypes grow into is in [the design](./design.md).
 
+## Where it stands
+
+Prototypes 1, 4 and 5 are finished, and the others but for what is listed here. A circuit is built, drawn, simulated,
+fitted to a device and sent to a backend as a job, from Rust, C, Python, JavaScript and TypeScript, Java, C#, C++, Go,
+R, Swift, Dart and Ruby. No package is published.
+
 ## Prototype 2: the whole language
 
 - An alias (`let`) that joins bits a block declares with bits declared outside every block.
@@ -34,6 +40,12 @@ prototypes grow into is in [the design](./design.md).
 - The Go package fetched by its address: the module has to have the library in it, which a repository does not.
 - The Swift package named by an address and a version: a package so named may not have the unsafe flags that say where
   its library is, so it is only taken from a folder.
+
+## Sending jobs
+
+- A result that takes a server more than 30 seconds to begin to send is given up on, however large it is.
+- Every language's package downloads the result of a finished job twice.
+- Go's calls take no `context`, but for the two that wait for a job.
 
 ## Open questions
 
