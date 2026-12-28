@@ -38,6 +38,7 @@ pub struct StandIn {
 impl StandIn {
     /// Starts a server that gives each request the first answer left for its method and path, and
     /// the last one again when no other is left. `{url}` in an answer is the server's own URL.
+    /// The text of an answer of status 307 is the address that it sends the caller to.
     pub fn start(answers: &[(&str, u16, &str)]) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -53,9 +54,13 @@ impl StandIn {
                 let request = read_request(&stream);
                 let (status, body) = take_answer(&mut left, &request.line);
                 seen.lock().unwrap().push(request);
+                let location = match status {
+                    307 => format!("Location: {body}\r\n"),
+                    _ => String::new(),
+                };
                 write!(
                     stream,
-                    "HTTP/1.1 {status} Any\r\nContent-Type: application/json\r\n\
+                    "HTTP/1.1 {status} Any\r\nContent-Type: application/json\r\n{location}\
                      Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
                     body.len()
                 )

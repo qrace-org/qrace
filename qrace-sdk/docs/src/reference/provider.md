@@ -63,10 +63,13 @@ let provider = Provider::with_key("http://192.168.1.20:8000", "lab-laptop", "lab
 - **`provider.for_user(user)`** is the same backend asked for one of your own users, whose jobs no other user sees. With
   it a server sends jobs for the people who use it, as a frontend does. Check who they are first: the backend takes your
   word for it. A user is named with letters, digits and any of `-_.@`.
-- **Keep the private key to yourself**: readable by its owner only, out of version control, and one for each program.
-  The admin cuts one off by taking it out of the backend's file.
+- **Keep the private key to yourself**: readable by its owner only, out of version control, and one for each program at
+  each backend. A key that every user of the computer can read is refused. The admin cuts one off by taking it out of
+  the backend's file.
 - **Use `https`** here too, unless all is on one computer. A signature keeps a request from being changed or sent again,
   not from being read, and the answers are not signed.
+- **The URL is that of the backend's root.** A path in it is not signed, so it works only behind a proxy that takes it
+  away again.
 - **The clock must be right**, as a request holds for a short time only.
 - **A refusal says only `user not authenticated`**, whatever is wrong. The reason is in the backend's log: a name or a
   key it does not know, a key that has expired, a network that is not allowed, or a clock that is off.
@@ -78,13 +81,15 @@ let provider = Provider::with_key("http://192.168.1.20:8000", "lab-laptop", "lab
 | `provider.backends()` | Those the server knows, offline ones too |
 | `provider.get_backend(name)` | The one of a name |
 | `backend.name`, `version`, `description` | What the server says of it |
-| `backend.num_qubits`, `is_online`, `is_simulator` | How many qubits it has, whether it takes jobs, and whether it simulates |
+| `backend.num_qubits`, `is_online`, `is_simulator` | How many qubits it has, whether it is in use, and whether it simulates |
 | `backend.target()` | Its gates and couplings, to [fit a circuit](transpiler.md) to |
 
 A target has the gates `rz`, `sx`, `x` and `rx`, and `cz` on the pairs of qubits whose coupler is in the latest
 calibration. Qubit 0 is the first qubit of the backend, whatever the backend calls it.
 
-What a backend is does not change by itself: ask for it again to know whether it is online now.
+What a backend is does not change by itself: ask for it again to know whether it is online now. A backend that is asked
+with a key says there whether its admin has it in use. One that is switched off for a while is still online, and refuses
+a job.
 
 ## Jobs
 
@@ -111,8 +116,15 @@ named, so the key `10 0` of two registers is `100` there.
 | Kind | When |
 | --- | --- |
 | `Connection` | The server or the backend cannot be reached |
-| `Timeout` | It did not answer: 30 seconds for a question, 5 minutes for sending a job |
+| `Timeout` | It took too long: 30 seconds to begin an answer, 5 minutes to take a job or to send a result |
 | `InvalidInput` | It refused what it was asked, and says why: a token or a key it does not know, too many shots, a gate it lacks |
 | `Instrument` | It failed itself, or the job did or was cancelled |
+
+**A server that sends its callers to another address is not followed**, as whoever is there could use the token or the
+signature. The error says which address: give the provider that one, if it is right.
+
+**A proxy is used if the environment names one**, in `HTTPS_PROXY`, `HTTP_PROXY` or `ALL_PROXY`, but for the hosts in
+`NO_PROXY`. A backend that is asked with a key then sees the proxy's address, which must be in the networks its admin
+allows.
 
 A job that could not be sent is deleted at the server, so that none is left there waiting for good.

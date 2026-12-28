@@ -216,6 +216,21 @@ fn a_backend_that_is_not_there_is_refused_with_those_that_are() {
 }
 
 #[test]
+fn a_backend_of_more_qubits_than_there_can_be_is_refused() {
+    let device = format!(
+        r#"{{"data": [{{"name": "huge", "version": "1", "number_of_qubits": {}, "is_online": true,
+            "is_simulator": true, "coupling_map": [], "qubit_ids_coupler_map": []}}]}}"#,
+        u64::MAX
+    );
+    let server = StandIn::start(&[("GET /devices/", 200, &device)]);
+
+    let error = get_provider(&server).backends().unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Instrument);
+    assert!(error.message.contains("huge"));
+}
+
+#[test]
 fn a_server_that_does_not_answer_is_a_connection_error() {
     let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr();
     let provider = Provider::new(&format!("http://{}", port.unwrap()), None).unwrap();

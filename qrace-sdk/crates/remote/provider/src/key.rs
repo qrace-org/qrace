@@ -17,6 +17,8 @@
 //! way, and a number that is used once, so that it cannot be sent again.
 
 use std::fmt;
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -33,6 +35,16 @@ use rustls_pki_types::pem::PemObject;
 
 const SCHEME: &str = "tergite-client-v1";
 const BYTES_OF_AN_ID: usize = 16;
+/// The sizes of a key that a backend takes, in bits.
+const SMALLEST_KEY: usize = 3072;
+const LARGEST_KEY: usize = 4096;
+/// The permissions of a file that hold for every user of the computer.
+const FOR_EVERYONE: u32 = 0o007;
+/// What a backend takes in a name besides letters and digits, and how long it may be.
+const CLIENT_NAME_MARKS: &str = "-_.";
+const LONGEST_CLIENT_NAME: usize = 64;
+const USER_NAME_MARKS: &str = "-_.@";
+const LONGEST_USER_NAME: usize = 128;
 
 /// A client's name at a backend, its private key, and which of its users it acts for.
 #[derive(Clone)]
@@ -62,22 +74,18 @@ impl fmt::Debug for ClientKey {
 impl ClientKey {
     /// Reads the RSA private key of a PEM file that has no password.
     pub(crate) fn load(client: &str, key_file: &Path) -> Result<Self> {
-        check_is_plain(client, "the name of a client")?;
-        let refuse = |reason: String| {
+        if !is_plain(client, CLIENT_NAME_MARKS, LONGEST_CLIENT_NAME) {
             let message = format!(
-                "the private key {} cannot be used: {reason}",
-                key_file.display()
+                "'{client}' is not the name of a client: 1 to {LONGEST_CLIENT_NAME} letters, \
+                 digits and any of {CLIENT_NAME_MARKS}"
             );
+            return Err(Error::new(ErrorKind::InvalidInput, message));
+        }
+        let key = read_key(key_file).map_err(|reason| {
+            let file = key_file.display();
+            let message = format!("the private key {file} cannot be used: {reason}");
             Error::new(ErrorKind::InvalidInput, message)
-        };
-        let der =
-            PrivateKeyDer::from_pem_file(key_file).map_err(|error| refuse(error.to_string()))?;
-        let key = match &der {
-            PrivateKeyDer::Pkcs1(der) => KeyPair::from_der(der.secret_pkcs1_der()),
-            other => KeyPair::from_pkcs8(other.secret_der()),
-        };
-        let key =
-            key.map_err(|_| refuse("it is not an RSA key of 2048 bits or more".to_owned()))?;
+        })?;
         Ok(Self {
             client: client.to_owned(),
             user: String::new(),
@@ -87,7 +95,13 @@ impl ClientKey {
 
     /// The same key, used for one of the client's users.
     pub(crate) fn with_user(&self, user: &str) -> Result<Self> {
-        check_is_plain(user, "the name of a user")?;
+        if !is_plain(user, USER_NAME_MARKS, LONGEST_USER_NAME) {
+            let message = format!(
+                "'{user}' is not the name of a user: 1 to {LONGEST_USER_NAME} letters, digits \
+                 and any of {USER_NAME_MARKS}"
+            );
+            return Err(Error::new(ErrorKind::InvalidInput, message));
+        }
         Ok(Self {
             user: user.to_owned(),
             ..self.clone()
@@ -137,6 +151,28 @@ impl ClientKey {
     }
 }
 
+/// Reads the private key of a PEM file, or says why it cannot be used.
+fn read_key(file: &Path) -> std::result::Result<KeyPair, String> {
+    let metadata = fs::metadata(file).map_err(|error| error.to_string())?;
+    if metadata.permissions().mode() & FOR_EVERYONE != 0 {
+        let reason = "every user of this computer can open it. Run chmod 600 on it";
+        return Err(reason.to_owned());
+    }
+    let der = PrivateKeyDer::from_pem_file(file).map_err(|error| error.to_string())?;
+    let key = match &der {
+        PrivateKeyDer::Pkcs1(der) => KeyPair::from_der(der.secret_pkcs1_der()),
+        other => KeyPair::from_pkcs8(other.secret_der()),
+    };
+    match key {
+        Ok(key) if (SMALLEST_KEY..=LARGEST_KEY).contains(&(key.public_modulus_len() * 8)) => {
+            Ok(key)
+        }
+        _ => Err(format!(
+            "it is not an RSA key of {SMALLEST_KEY} to {LARGEST_KEY} bits"
+        )),
+    }
+}
+
 /// A new id for a job: a random UUID, of version 4.
 pub(crate) fn get_random_uuid() -> Result<String> {
     let mut bytes = get_random_bytes()?;
@@ -176,13 +212,8 @@ fn get_timestamp() -> String {
     format!("{:.6}", elapsed.as_secs_f64())
 }
 
-/// Refuses a name that a backend would refuse, or that would not fit in a header.
-fn check_is_plain(name: &str, what: &str) -> Result<()> {
-    let is_plain =
-        |character: char| character.is_ascii_alphanumeric() || "-_.@".contains(character);
-    if name.is_empty() || !name.chars().all(is_plain) {
-        let message = format!("'{name}' is not {what}: letters, digits and any of -_.@");
-        return Err(Error::new(ErrorKind::InvalidInput, message));
-    }
-    Ok(())
+/// Whether a backend takes a name, which is then also safe in a header.
+fn is_plain(name: &str, marks: &str, longest: usize) -> bool {
+    let is_taken = |character: char| character.is_ascii_alphanumeric() || marks.contains(character);
+    !name.is_empty() && name.len() <= longest && name.chars().all(is_taken)
 }

@@ -26,7 +26,7 @@ use crate::key::{ClientKey, Question};
 use crate::messages::{JobFile, Refusal};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long a job may take to upload, and what it measured to download.
+/// How long the backend may take over a job, and what it measured to download.
 const TRANSFER_TIMEOUT: Duration = Duration::from_secs(300);
 /// More than the largest job measures: 20 circuits of a million shots.
 const MAX_ANSWER_BYTES: u64 = 1 << 30;
@@ -229,12 +229,12 @@ impl Connection {
                 let request = request.header("Content-Type", content.content_type);
                 self.run(request.body(content.body), content.timeout)
             }
-            None if method == "GET" => self.run(request.body(()), TRANSFER_TIMEOUT),
             None => self.run(request.body(()), REQUEST_TIMEOUT),
         };
         check_answer(answer, action)
     }
 
+    /// Sends a request. The server has until `timeout` to begin its answer, and longer to end it.
     // `impl AsSendBody` is whatever ureq can send: here a text, or `()` for nothing.
     fn run(
         &self,
@@ -242,7 +242,9 @@ impl Connection {
         timeout: Duration,
     ) -> Answer {
         let request = self.agent.configure_request(request?);
-        let request = request.timeout_global(Some(timeout));
+        let request = request
+            .timeout_recv_response(Some(timeout))
+            .timeout_global(Some(TRANSFER_TIMEOUT));
         self.agent.run(request.build())
     }
 
@@ -290,7 +292,9 @@ fn get_agent() -> Agent {
         .root_certs(RootCerts::PlatformVerifier)
         .build();
     let config = Agent::config_builder()
-        .timeout_global(Some(REQUEST_TIMEOUT))
+        .timeout_connect(Some(REQUEST_TIMEOUT))
+        // Another address would be sent what proves who asks, and could use it.
+        .max_redirects(0)
         // A refusal is an answer to read, since the server says in it what is wrong.
         .http_status_as_error(false)
         .tls_config(tls)
@@ -310,6 +314,13 @@ fn check_answer(answer: Answer, action: &str) -> Result<Response<Body>> {
     if status.is_success() {
         return Ok(response);
     }
+    if status.is_redirection() {
+        let reason = get_new_address(&response);
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("{action}: {reason}"),
+        ));
+    }
     let text = response.body_mut().read_to_string().unwrap_or_default();
     let reason = get_reason(&text, status);
     let kind = match status.is_client_error() {
@@ -317,6 +328,14 @@ fn check_answer(answer: Answer, action: &str) -> Result<Response<Body>> {
         false => ErrorKind::Instrument,
     };
     Err(Error::new(kind, format!("{action}: {reason}")))
+}
+
+/// Where a server says that it is now.
+fn get_new_address(response: &Response<Body>) -> String {
+    let location = response.headers().get("Location");
+    let location = location.and_then(|location| location.to_str().ok());
+    let address = location.unwrap_or("another address");
+    format!("the server sends its callers to {address}, so give the provider the URL it has there")
 }
 
 /// What a server says is wrong, from the text of its refusal.

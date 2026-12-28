@@ -56,7 +56,8 @@ pub(crate) struct NewJob<'a> {
 }
 
 /// The answer to `POST /jobs/`.
-#[derive(Debug, Deserialize)]
+// Without `Debug`, so that its token is never printed.
+#[derive(Deserialize)]
 pub(crate) struct CreatedJob {
     pub job_id: String,
     pub upload_url: String,

@@ -14,13 +14,15 @@
 
 mod utils;
 
-use std::fs;
-use std::path::PathBuf;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 
 use alqontrol_circuit::QuantumCircuit;
 use alqontrol_provider::{JobStatus, Provider, RunOptions};
 use aws_lc_rs::digest::{SHA256, digest};
-use aws_lc_rs::rsa::KeyPair;
+use aws_lc_rs::encoding::AsDer;
+use aws_lc_rs::rsa::{KeyPair, KeySize};
 use aws_lc_rs::signature::{KeyPair as _, RSA_PSS_2048_8192_SHA256, UnparsedPublicKey};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -40,10 +42,17 @@ const DEVICE: (&str, u16, &str) = (
 const UPLOADED: (&str, u16, &str) = ("POST /sim_1q/jobs", 200, "{}");
 
 fn get_key_file() -> PathBuf {
-    PathBuf::from(concat!(
+    let file = PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../stand-in/client_key.pem"
-    ))
+    ));
+    // Git does not keep who may read a file.
+    set_mode(&file, 0o600);
+    file
+}
+
+fn set_mode(file: &Path, mode: u32) {
+    fs::set_permissions(file, Permissions::from_mode(mode)).unwrap();
 }
 
 fn get_provider(server: &StandIn) -> Provider {
@@ -131,6 +140,53 @@ fn a_job_is_found_and_cancelled_by_its_id() {
 }
 
 #[test]
+fn a_device_that_is_off_or_new_does_not_hide_the_others() {
+    let names = ("GET /devices", 200, r#"["new", "off", "sim_1q"]"#);
+    let off = (
+        "GET /off/jobs/a-job",
+        503,
+        r#"{"detail": "device is offline"}"#,
+    );
+    let off_device = ("GET /off/static-properties", 200, DEVICE.2);
+    let known = ("GET /sim_1q/jobs/a-job", 200, r#"{"status": "pending"}"#);
+    let server = StandIn::start(&[names, off, off_device, DEVICE, known]);
+    let provider = get_provider(&server);
+
+    let backends = provider.backends().unwrap();
+    let found = provider.job("a-job").unwrap();
+    let unsure = StandIn::start(&[names, off]);
+    let unsure = get_provider(&unsure).job("a-job").unwrap_err();
+
+    let names: Vec<&str> = backends.iter().map(|found| found.name.as_str()).collect();
+    assert_eq!(names, ["off", "sim_1q"]);
+    assert_eq!(found.status().unwrap(), JobStatus::Queued);
+    assert!(unsure.message.contains("offline"), "{unsure}");
+}
+
+#[test]
+fn a_device_whose_name_is_no_part_of_a_path_is_refused() {
+    let server = StandIn::start(&[("GET /devices", 200, r#"["a/../b"]"#)]);
+
+    let error = get_provider(&server).backends().unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::Instrument);
+    assert_eq!(server.get_lines(), ["GET /devices"]);
+}
+
+#[test]
+fn a_signature_is_not_taken_to_another_address() {
+    let other = StandIn::start(&[NAMES]);
+    let address = format!("{}/devices", other.url);
+    let server = StandIn::start(&[("GET /devices", 307, &address)]);
+
+    let error = get_provider(&server).backends().unwrap_err();
+
+    assert_eq!(error.kind, ErrorKind::InvalidInput);
+    assert!(error.message.contains(&address), "{error}");
+    assert!(other.get_requests().is_empty());
+}
+
+#[test]
 fn requests_can_be_made_for_a_user_of_the_client() {
     let server = StandIn::start(&[NAMES, DEVICE]);
     let provider = get_provider(&server);
@@ -152,17 +208,41 @@ fn a_key_that_cannot_be_used_is_refused_before_anything_is_sent() {
     let folder = std::env::temp_dir().join(format!("alqontrol-key-{}", std::process::id()));
     fs::create_dir_all(&folder).unwrap();
     let not_a_key = folder.join("not_a_key.pem");
-    fs::write(&not_a_key, "hello").unwrap();
+    write_private(&not_a_key, "hello");
     let url = "http://localhost:8000";
 
     let missing = Provider::with_key(url, "lab", folder.join("missing.pem")).unwrap_err();
     let unreadable = Provider::with_key(url, "lab", &not_a_key).unwrap_err();
     let unnamed = Provider::with_key(url, "", get_key_file()).unwrap_err();
+    let misnamed = Provider::with_key(url, "lab@home", get_key_file()).unwrap_err();
+    let open_key = folder.join("open_key.pem");
+    fs::copy(get_key_file(), &open_key).unwrap();
+    set_mode(&open_key, 0o644);
+    let open_to_all = Provider::with_key(url, "lab", &open_key).unwrap_err();
+    let short_key = folder.join("short_key.pem");
+    write_private(&short_key, &get_short_key());
+    let short = Provider::with_key(url, "lab", &short_key).unwrap_err();
 
     fs::remove_dir_all(&folder).unwrap();
     assert!(missing.message.contains("missing.pem"));
     assert!(unreadable.message.contains("not_a_key.pem"));
     assert!(unnamed.message.contains("name of a client"));
+    assert!(misnamed.message.contains("name of a client"));
+    assert!(open_to_all.message.contains("chmod 600"));
+    assert!(short.message.contains("3072"));
+}
+
+fn write_private(file: &Path, text: &str) {
+    fs::write(file, text).unwrap();
+    set_mode(file, 0o600);
+}
+
+/// The PEM text of a key of 2048 bits.
+fn get_short_key() -> String {
+    let key = KeyPair::generate(KeySize::Rsa2048).unwrap();
+    let der = key.as_der().unwrap();
+    let text = STANDARD.encode(der.as_ref());
+    format!("-----BEGIN PRIVATE KEY-----\n{text}\n-----END PRIVATE KEY-----\n")
 }
 
 #[test]

@@ -18,16 +18,30 @@ use rfqontrol_error::{Error, ErrorKind, Result};
 
 const HEX_PREFIX: &str = "0x";
 const BITS_PER_DIGIT: usize = 4;
+/// More than any backend measures. What a server says is not to use up the memory.
+const MAX_CLBITS: usize = 1 << 12;
 
 /// Counts the shots of one circuit, each the value of its bits in hexadecimal, such as `0x3`.
 pub(crate) fn get_counts(shots: &[String], cregs: &[Register]) -> Result<Counts> {
-    let num_bits = cregs.iter().map(|register| register.size).sum();
+    let num_bits = get_bit_count(cregs)?;
     let mut counts = Counts::new();
     for shot in shots {
         let bits = get_bits(shot, num_bits)?;
         *counts.entry(get_key(&bits, cregs)).or_insert(0) += 1;
     }
     Ok(counts)
+}
+
+fn get_bit_count(cregs: &[Register]) -> Result<usize> {
+    let mut count: usize = 0;
+    for register in cregs {
+        count = count.saturating_add(register.size);
+    }
+    if count > MAX_CLBITS {
+        let message = format!("a circuit of {count} bits is too large: {MAX_CLBITS} is the most");
+        return Err(Error::new(ErrorKind::Instrument, message));
+    }
+    Ok(count)
 }
 
 /// The bits of a number in hexadecimal, the lowest first.
@@ -90,6 +104,15 @@ mod tests {
 
         let key = format!("1{}", "0".repeat(199));
         assert_eq!(counts, Counts::from([(key, 1)]));
+    }
+
+    #[test]
+    fn more_bits_than_a_backend_measures_are_refused() {
+        for size in [MAX_CLBITS, usize::MAX] {
+            let cregs = [get_register("c", size), get_register("flag", 1)];
+            let error = get_counts(&get_shots(&["0x0"]), &cregs).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::Instrument);
+        }
     }
 
     #[test]

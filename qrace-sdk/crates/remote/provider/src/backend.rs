@@ -13,7 +13,7 @@
 //! A quantum computer that runs circuits.
 
 use alqontrol_circuit::{QuantumCircuit, Register};
-use alqontrol_transpiler::Target;
+use alqontrol_transpiler::{MAX_TARGET_QUBITS, Target};
 use rfqontrol_error::{Error, ErrorKind, Result};
 
 use crate::connection::Connection;
@@ -58,8 +58,15 @@ impl Default for RunOptions {
 }
 
 impl Backend {
-    pub(crate) fn new(device: Device, connection: Connection) -> Self {
-        Self {
+    pub(crate) fn new(device: Device, connection: Connection) -> Result<Self> {
+        if device.number_of_qubits > MAX_TARGET_QUBITS {
+            let message = format!(
+                "the server says that '{}' has {} qubits, and {MAX_TARGET_QUBITS} is the most",
+                device.name, device.number_of_qubits
+            );
+            return Err(Error::new(ErrorKind::Instrument, message));
+        }
+        Ok(Self {
             name: device.name.clone(),
             version: device.version.clone(),
             description: device.description.clone().unwrap_or_default(),
@@ -68,7 +75,7 @@ impl Backend {
             is_simulator: device.is_simulator,
             device,
             connection,
-        }
+        })
     }
 
     /// The gates of the backend and the qubits it couples, as its latest calibration has them:

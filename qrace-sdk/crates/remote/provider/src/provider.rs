@@ -48,8 +48,9 @@ impl Provider {
     /// The backend at a URL, such as `http://192.168.1.20:8000`, with no frontend in between.
     ///
     /// The backend's admin must have registered the public key of `client`, and `key_file` is the
-    /// PEM file of its private key: RSA, of 3072 bits or more, without a password. The key stays
-    /// in this program, which signs each request with it. Nothing is sent yet.
+    /// PEM file of its private key: RSA, of 3072 to 4096 bits, without a password, that not every
+    /// user of this computer can read. The key stays in this program, which signs each request with
+    /// it. Nothing is sent yet.
     pub fn with_key(url: &str, client: &str, key_file: impl AsRef<Path>) -> Result<Self> {
         let key = ClientKey::load(client, key_file.as_ref())?;
         let connection = Connection::new(url, Account::Key(key))?;
@@ -81,7 +82,7 @@ impl Provider {
         };
         let mut backends = Vec::new();
         for device in devices {
-            backends.push(Backend::new(device, self.connection.clone()));
+            backends.push(Backend::new(device, self.connection.clone())?);
         }
         Ok(backends)
     }
@@ -116,31 +117,53 @@ impl Provider {
         Ok(devices.data)
     }
 
-    /// The devices of a backend, which gives their names first.
+    /// The devices of a backend, which gives their names first. One that has not told what it is
+    /// yet is left out.
     fn get_devices_of_backend(&self) -> Result<Vec<Device>> {
         let mut devices = Vec::new();
         for name in self.get_device_names()? {
             let path = format!("/{name}/static-properties");
-            devices.push(self.connection.get(&path, LISTING)?);
+            match self.connection.get::<Device>(&path, LISTING) {
+                Ok(device) => devices.push(Device { name, ..device }),
+                Err(error) if error.kind == ErrorKind::InvalidInput => {}
+                Err(error) => return Err(error),
+            }
         }
         Ok(devices)
     }
 
     fn get_device_names(&self) -> Result<Vec<String>> {
-        self.connection.get("/devices", LISTING)
+        let names: Vec<String> = self.connection.get("/devices", LISTING)?;
+        for name in &names {
+            check_device_name(name)?;
+        }
+        Ok(names)
     }
 
-    /// The job, at whichever of the backend's devices knows it.
+    /// The job, at whichever of the backend's devices knows it. One that cannot be asked matters
+    /// only if no other has the job.
     fn find_job_at_backend(&self, job_id: &str) -> Result<Job> {
+        let mut failure = None;
         for name in self.get_device_names()? {
             let path = get_jobs_path(&name);
             let job = Job::at_backend(job_id.to_owned(), path, self.connection.clone());
             match job.check_known() {
+                Ok(job) => return Ok(job),
                 Err(error) if error.kind == ErrorKind::InvalidInput => {}
-                found => return found,
+                Err(error) => failure = Some(error),
             }
         }
         let message = format!("no job of yours has the id {job_id}");
-        Err(Error::new(ErrorKind::InvalidInput, message))
+        Err(failure.unwrap_or(Error::new(ErrorKind::InvalidInput, message)))
     }
+}
+
+/// Refuses a name that would change the meaning of a path it is made part of.
+fn check_device_name(name: &str) -> Result<()> {
+    let is_plain = |character: char| character.is_alphanumeric() || "-_.".contains(character);
+    if name.is_empty() || !name.chars().all(is_plain) {
+        let message = format!("{LISTING}: the server has one of the name '{name}'");
+        return Err(Error::new(ErrorKind::Instrument, message));
+    }
+    Ok(())
 }

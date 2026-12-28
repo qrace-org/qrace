@@ -27,8 +27,10 @@
 mod http;
 
 use std::collections::HashMap;
+use std::fs::{self, Permissions};
 use std::io;
 use std::net::TcpListener;
+use std::os::unix::fs::PermissionsExt;
 use std::thread;
 
 use http::{Request, read_request, write_answer};
@@ -37,6 +39,7 @@ use serde_json::{Value, json};
 const APP_TOKEN: &str = "Bearer app-token";
 const JOB_TOKEN: &str = "Bearer job-token";
 const CLIENT: &str = "lab";
+const CLIENT_KEY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/client_key.pem");
 const MAX_SHOTS: u64 = 1_000_000;
 
 /// An HTTP status and the JSON that goes with it.
@@ -45,6 +48,8 @@ type Answer = (u16, Value);
 /// Starts a stand-in on a free port of this computer, and gives its URL. It runs until the
 /// program ends.
 pub fn start() -> io::Result<String> {
+    // Git does not keep who may read a file, and a key that everyone can read is refused.
+    fs::set_permissions(CLIENT_KEY, Permissions::from_mode(0o600))?;
     let listener = TcpListener::bind("127.0.0.1:0")?;
     let url = format!("http://{}", listener.local_addr()?);
     let mut server = Server {

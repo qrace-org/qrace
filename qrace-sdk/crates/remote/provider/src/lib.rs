@@ -12,9 +12,10 @@
 
 //! Sends circuits to quantum computers as jobs, and reads what they measured.
 //!
-//! A [`Provider`] is a server that knows some quantum computers: tergite-frontend's API. Each of
-//! them is a [`Backend`], which runs circuits as a [`Job`]. The server may be anywhere: on the
-//! internet, on the network of a lab, or on this computer.
+//! A [`Provider`] is a server that knows some quantum computers: tergite-frontend's API, or a
+//! backend itself, asked with a key. Each of them is a [`Backend`], which runs circuits as a
+//! [`Job`]. The server may be anywhere: on the internet, on the network of a lab, or on this
+//! computer.
 //!
 //! ```no_run
 //! use alqontrol_circuit::QuantumCircuit;

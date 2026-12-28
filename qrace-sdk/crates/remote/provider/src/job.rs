@@ -167,24 +167,13 @@ impl Job {
     /// Waits until the job has ended, or for `timeout` if it is given, and gives how far the job
     /// is then.
     pub fn wait(&self, timeout: Option<Duration>) -> Result<JobStatus> {
-        let start = Instant::now();
-        loop {
-            let status = self.status()?;
-            let left = timeout.map(|timeout| timeout.saturating_sub(start.elapsed()));
-            if status.is_final() || left == Some(Duration::ZERO) {
-                return Ok(status);
-            }
-            let pause = self.known_since.elapsed() / PAUSE_PART;
-            let pause = pause.clamp(SHORTEST_PAUSE, LONGEST_PAUSE);
-            thread::sleep(pause.min(left.unwrap_or(pause)));
-        }
+        JobStatus::from_name(&self.wait_for_state(timeout)?.status)
     }
 
     /// Waits until the job has ended, and gives what its circuits measured. A job that failed or
     /// was cancelled is an error, which says why.
     pub fn result(&self) -> Result<JobResult> {
-        self.wait(None)?;
-        let state = self.get_state()?;
+        let state = self.wait_for_state(None)?;
         self.check_done(&state)?;
         let cregs = self.get_cregs(&state)?;
         let Some(JobMemory {
@@ -216,6 +205,22 @@ impl Job {
     /// program that sent it.
     pub fn cancel(&self) -> Result<()> {
         self.connection.cancel(self.get_route()?, &self.job_id)
+    }
+
+    /// What the server says of the job once it has ended, or once `timeout` is over.
+    fn wait_for_state(&self, timeout: Option<Duration>) -> Result<JobState> {
+        let start = Instant::now();
+        loop {
+            let state = self.get_state()?;
+            let is_final = JobStatus::from_name(&state.status)?.is_final();
+            let left = timeout.map(|timeout| timeout.saturating_sub(start.elapsed()));
+            if is_final || left == Some(Duration::ZERO) {
+                return Ok(state);
+            }
+            let pause = self.known_since.elapsed() / PAUSE_PART;
+            let pause = pause.clamp(SHORTEST_PAUSE, LONGEST_PAUSE);
+            thread::sleep(pause.min(left.unwrap_or(pause)));
+        }
     }
 
     fn get_route(&self) -> Result<&JobRoute> {

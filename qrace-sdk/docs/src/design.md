@@ -219,8 +219,9 @@ is for tests and examples only.
 ## Behaviour as a library
 
 - **Calls block.** A long simulation is the caller's to put on a thread.
-- **Only a provider uses the network**, and only with the server it is given and the backend that server names. The
-  backend is sent the token of the job, and never that of the account. No token or key is printed.
+- **Only a provider uses the network**, and only with the server it is given and the backend that server names, through
+  the proxy that the environment names, if any. It follows no redirect. The backend is sent the token of the job, and
+  never that of the account. No token or key is printed.
 - **A key signs and is never sent.** A provider of a backend itself signs each request with the caller's private key, as
   tergite-backend-rs's `docs/auth.md` says. The key stays in the library, so a frontend written in any language can
   leave the signing to it.
