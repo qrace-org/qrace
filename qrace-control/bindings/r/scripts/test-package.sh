@@ -36,6 +36,49 @@ Rscript "$r_dir/examples/bell.R" > output.txt
 diff "$r_dir/examples/bell.txt" output.txt
 echo "ok"
 
+echo "The other examples, on the emulator:"
+repository_dir=$(cd "$r_dir/../.." && pwd)
+cargo build --release --locked --package rfqontrol-emulator --manifest-path "$repository_dir/Cargo.toml"
+emulator="${CARGO_TARGET_DIR:-$repository_dir/target}/release/rfqontrol-emulator"
+data="$repository_dir/crates/interface/rust/examples/data"
+emulators=""
+trap 'kill $emulators 2>/dev/null || true; rm -rf "$work_dir"' EXIT
+
+# Starts an emulator in the background and leaves where it listens in $address.
+start_emulator() {
+    output=$(mktemp "$work_dir/emulator.XXXXXX")
+    "$emulator" "$@" > "$output" &
+    emulators="$emulators $!"
+    tries=0
+    until [ "$(wc -l < "$output")" -ge 1 ]; do
+        tries=$((tries + 1))
+        [ "$tries" -le 100 ] || { echo "the emulator said nothing" >&2; exit 1; }
+        sleep 0.1
+    done
+    address=$(sed -n '1s/.* //p' "$output")
+}
+
+# Runs an example and checks that it prints what it should: run_example EXPECTED NAME ARGUMENT...
+run_example() {
+    expected=$1
+    name=$2
+    shift 2
+    Rscript "$r_dir/examples/$name.R" "$@" > example.txt
+    grep -q "$expected" example.txt || { cat example.txt >&2; exit 1; }
+    echo "ok"
+}
+
+start_emulator qblox --port 0 --module 2=qcm-rf --module 4=qrm-rf --module 6=qcm
+cluster=$address
+run_example "averaged: " run_sequence "$cluster" 4 0 "$data/sequence.json"
+run_example "q0: " run_schedule "$cluster" "$data/gates.json" "$data/hardware_config.json" "$data/device_config.yaml"
+# One emulator a program: its serial port cannot be opened again once it is closed.
+start_emulator spirack
+run_example "0 A -> 0.001" set_spi_rack "$address" 2 S4g 0 0.0015
+start_emulator spirack --module 2=s4g
+run_example "flux bias 1: " run_two_qubits "$cluster" "$address" 2 "$data/two_qubits.qasm" \
+    "$data/two_qubits_device_config.json" "$data/two_qubits_hardware_config.json" 0.001 0.002
+
 if ! tar -xzOf "$archive" rfqontrol/DESCRIPTION | grep -q "^Packaged: [^;]*; rfqontrol$"; then
     echo "The package names who built it" >&2
     exit 1

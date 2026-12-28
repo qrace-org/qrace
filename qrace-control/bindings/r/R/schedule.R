@@ -1,0 +1,113 @@
+# This code is part of rfqontrol.
+#
+# (C) Copyright Chalmers Next Labs 2026
+#
+# This code is licensed under the Apache License, Version 2.0. You may
+# obtain a copy of this license in the LICENSE file in the root directory
+# of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+#
+# Any modifications or derivative works of this code must retain this
+# copyright notice, and modified files need to carry a notice indicating
+# that they have been altered from the originals.
+
+REFERENCE_POINTS <- c("start", "center", "end")
+
+read_schedule <- function(file) {
+  document <- read_document(file)
+  parse_schedule(document$text, document$format)
+}
+
+parse_schedule <- function(text, format = "json") {
+  new_object("schedule", rfq_schedule_read(text, format))
+}
+
+read_timed_schedule <- function(file) {
+  document <- read_document(file)
+  parse_timed_schedule(document$text, document$format)
+}
+
+parse_timed_schedule <- function(text, format = "json") {
+  new_object("timed_schedule", rfq_timed_schedule_read(text, format))
+}
+
+to_json.rfqontrol_schedule <- function(x) {
+  rfq_schedule_to_json(x$handle)
+}
+
+to_json.rfqontrol_timed_schedule <- function(x) {
+  rfq_timed_schedule_to_json(x$handle)
+}
+
+schedule_builder <- function(name = "", repetitions = 1, clocks = list(), duration = NULL) {
+  handle <- rfq_schedule_builder_new(name, repetitions)
+  for (clock in get_names(clocks, "clocks")) {
+    rfq_schedule_builder_set_clock(handle, clock, clocks[[clock]])
+  }
+  if (!is.null(duration)) {
+    rfq_schedule_builder_set_duration(handle, duration)
+  }
+  new_object("schedule_builder", handle)
+}
+
+schedule_add <- function(
+  builder,
+  operation,
+  label = NULL,
+  rel_time = 0,
+  ref_op = NULL,
+  ref_pt = NULL,
+  ref_pt_new = NULL,
+  timing_constraints = list()
+) {
+  placement <- RfqPlacement(
+    label = label,
+    rel_time = rel_time,
+    ref_op = ref_op,
+    ref_pt = get_point(ref_pt),
+    ref_pt_new = get_point(ref_pt_new)
+  )
+  constraints <- lapply(timing_constraints, function(constraint) {
+    constraint <- check_object(constraint, "timing_constraint")
+    RfqTimingConstraint(
+      rel_time = constraint$rel_time,
+      ref_schedulable = constraint$ref_schedulable,
+      ref_pt = get_point(constraint$ref_pt),
+      ref_pt_new = get_point(constraint$ref_pt_new)
+    )
+  })
+  handle <- check_object(builder, "schedule_builder")$handle
+  rfq_schedule_builder_add(handle, get_operation_handle(operation), placement, constraints)
+  invisible(builder)
+}
+
+schedule_build <- function(builder) {
+  new_object("schedule", rfq_schedule_builder_build(check_object(builder, "schedule_builder")$handle))
+}
+
+timing_constraint <- function(rel_time = 0, ref_schedulable = NULL, ref_pt = NULL, ref_pt_new = NULL) {
+  structure(
+    list(rel_time = rel_time, ref_schedulable = ref_schedulable, ref_pt = ref_pt, ref_pt_new = ref_pt_new),
+    class = "rfqontrol_timing_constraint"
+  )
+}
+
+compile_to_device <- function(schedule, device) {
+  timed <- rfq_compile_to_device(
+    check_object(schedule, "schedule")$handle,
+    check_object(device, "device_config")$handle
+  )
+  new_object("timed_schedule", timed)
+}
+
+compile_timed_schedule <- function(schedule, hardware) {
+  compiled <- rfq_qblox_compile(
+    check_object(schedule, "timed_schedule")$handle,
+    check_object(hardware, "hardware_config")$handle
+  )
+  list(clusters = read_clusters(compiled), generic = read_generic(compiled))
+}
+
+# 0 is the default point.
+get_point <- function(point) {
+  if (is.null(point)) 0 else get_number(REFERENCE_POINTS, point, "ref_pt")
+}

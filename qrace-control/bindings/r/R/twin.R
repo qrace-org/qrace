@@ -10,23 +10,39 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
-twin_start <- function(chip, wiring, cluster = NULL, port = NULL, seed = NULL, modules = NULL) {
-  layer_modules <- Map(
-    function(slot, type) RfqTwinModule(slot = as.numeric(slot), module_type = type),
-    get_names(modules, "modules"),
-    modules
-  )
+twin_start <- function(
+  chip,
+  wiring,
+  cluster = NULL,
+  port = NULL,
+  seed = NULL,
+  modules = NULL,
+  idn = NULL,
+  other_clusters = list()
+) {
+  others <- lapply(get_names(other_clusters, "other_clusters"), function(name) {
+    other <- other_clusters[[name]]
+    RfqTwinCluster(name = name, port = other$port, modules = make_modules(other$modules))
+  })
   handle <- rfq_twin_start(
     check_object(chip, "chip")$handle,
     check_object(wiring, "wiring")$handle,
-    RfqTwinOptions(cluster = cluster, port = port, seed = seed, modules = layer_modules)
+    RfqTwinOptions(
+      cluster = cluster,
+      port = port,
+      seed = seed,
+      modules = make_modules(modules),
+      idn = idn,
+      other_clusters = others
+    )
   )
   addresses <- rfq_twin_get_addresses(handle)
   new_object(
     "twin",
     handle,
     cluster_address = addresses$cluster,
-    rack_addresses = read_addresses(addresses$racks)
+    rack_addresses = read_addresses(addresses$racks),
+    other_cluster_addresses = read_addresses(addresses$other_clusters)
   )
 }
 
@@ -35,8 +51,16 @@ close.rfqontrol_twin <- function(con, ...) {
 }
 
 # The address of each instrument, by its name.
-read_addresses <- function(racks) {
-  addresses <- vapply(racks, function(rack) rack$address, character(1))
-  names(addresses) <- vapply(racks, function(rack) rack$name, character(1))
+make_modules <- function(modules) {
+  unname(Map(
+    function(slot, type) RfqTwinModule(slot = as.numeric(slot), module_type = type),
+    get_names(modules, "modules"),
+    modules
+  ))
+}
+
+read_addresses <- function(found) {
+  addresses <- vapply(found, function(one) one$address, character(1))
+  names(addresses) <- vapply(found, function(one) one$name, character(1))
   addresses
 }

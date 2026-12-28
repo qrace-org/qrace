@@ -21,18 +21,27 @@ read_results <- function(results) {
 }
 
 # What one acquisition measured, from the struct the library has for it.
-read_result <- function(result) {
-  read <- list(
-    protocol = result$protocol,
-    bin_mode = result$bin_mode,
-    repetitions = result$repetitions,
-    kind = result$kind,
-    values = read_values(result)
+acquisition_result <- function(protocol, bin_mode, repetitions, kind, values) {
+  result <- list(
+    protocol = protocol,
+    bin_mode = bin_mode,
+    repetitions = repetitions,
+    kind = kind,
+    values = values
   )
-  structure(read, class = "rfqontrol_result")
+  structure(result, class = "rfqontrol_result")
 }
 
-# The values of a result, as its kind has them.
+read_result <- function(result) {
+  acquisition_result(
+    result$protocol,
+    result$bin_mode,
+    result$repetitions,
+    result$kind,
+    read_values(result)
+  )
+}
+
 read_values <- function(result) {
   switch(
     result$kind,

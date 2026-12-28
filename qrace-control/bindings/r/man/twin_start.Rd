@@ -18,7 +18,8 @@
   \code{close}, once its instruments are used no more.
 }
 \usage{
-twin_start(chip, wiring, cluster = NULL, port = NULL, seed = NULL, modules = NULL)
+twin_start(chip, wiring, cluster = NULL, port = NULL, seed = NULL, modules = NULL,
+  idn = NULL, other_clusters = list())
 }
 \arguments{
   \item{chip}{The chip, from \code{\link{read_chip}}.}
@@ -28,8 +29,11 @@ twin_start(chip, wiring, cluster = NULL, port = NULL, seed = NULL, modules = NUL
   \item{seed}{What its noise starts from: the seed of the chip if left out.}
   \item{modules}{A list by slot of the module it has where the wiring would have another, as \code{list("8" = "qtm")}:
     \code{"qcm"}, \code{"qcm_rf"}, \code{"qrm"}, \code{"qrm_rf"} or \code{"qtm"}.}
+  \item{idn}{What the cluster says it is: as a Qblox cluster does if left out.}
+  \item{other_clusters}{A list by the name the wiring gives it of each further cluster, from
+    \code{\link{other_cluster}}.}
 }
 \value{
   A twin, with a \code{cluster_address} for \code{\link{cluster_connect}} and the \code{rack_addresses}, where each
-  SPI rack listens, by its name.
+  SPI rack listens, by its name, and the \code{other_cluster_addresses}.
 }

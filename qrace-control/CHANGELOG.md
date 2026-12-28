@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `rfq_sequence_read` and `Sequence::from_json` read a sequence file, and refuse an attribute it lacks and a name given
   twice. The C ABI had no reader of one.
-- Dart, Ruby and Swift: schedules built in code, sequencers one by one, SPI racks, the outputs of a program and the
+- Dart, R, Ruby and Swift: schedules built in code, sequencers one by one, SPI racks, the outputs of a program and the
   joined bits of a register, a chip and a wiring made of values, and twins of several clusters, as the Python wrapper
   has them.
 - JavaScript: the package runs on Bun and on Deno as on Node, and `npm run test:bun` and `test:deno` run its tests

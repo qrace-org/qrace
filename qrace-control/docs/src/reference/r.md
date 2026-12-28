@@ -1,8 +1,8 @@
 # R
 
 The package is in `bindings/r`, for R 4.3 or later. It is written by hand over the [generated low
-layer](./bindgen.md#r) of the [C ABI](./c-abi.md). It compiles a program, runs it on a cluster and starts a
-[twin](./twin.md); what it does not have yet is on the [roadmap](../roadmap.md#wrappers-in-other-languages).
+layer](./bindgen.md#r) of the [C ABI](./c-abi.md). It compiles programs and schedules, runs them on a cluster, sets SPI
+racks and starts a [twin](./twin.md).
 
 ```r
 library(rfqontrol)
@@ -38,8 +38,8 @@ Then install the archive, which needs a C compiler, as any package of R with C i
 install.packages("rfqontrol_2026.12.0.tar.gz", repos = NULL)
 ```
 
-It runs on Linux with glibc 2.35 or later (x86_64 or arm64). `?compile_program`, `?cluster` and `?twin_start` are its
-manual.
+It runs on Linux with glibc 2.35 or later (x86_64 or arm64). `?compile_program`, `?cluster`, `?schedules`, `?operations`,
+`?sequencers`, `?spi_racks`, `?outputs`, `?twin_start` and `?twin_values` are its manual.
 
 ## Compile a program
 
@@ -78,6 +78,42 @@ compiled <- compile_program(program, device, hardware, inputs = list(theta = pi 
 print(names(compiled$clusters))
 ```
 
+## Outputs
+
+| R | Gives |
+| --- | --- |
+| `compute_outputs(program, results, repetitions, ...)` | A list by name of each [`output`](./openqasm.md#outputs) of the program: its `kind`, `width`, `shape` and `values`, shot after shot. `inputs`, `includes`, `time_step` and `device` are those it was compiled with. |
+| `join_bits(results, register)` | The number that the bits of a register make, for each shot. |
+| `acquisition_result(protocol, bin_mode, repetitions, kind, values)` | A result, as for a test of your own code. |
+
+## Schedules
+
+A schedule is built from [operations](./schedule.md), which have the names and units of qblox-scheduler:
+`operation_x(qubit)`, `operation_square_pulse(amplitude, duration, port, clock)`, `operation_loop(body, repetitions)`
+and so on.
+
+| R | Gives |
+| --- | --- |
+| `schedule_builder(name, repetitions, clocks, duration)` | A builder. |
+| `schedule_add(builder, operation, ...)` | The builder, invisibly. An operation may be given a `label` and be placed with `rel_time`, `ref_op`, `ref_pt`, `ref_pt_new` and `timing_constraint()`s; a schedule is done as one operation. |
+| `schedule_build(builder)` | The schedule. |
+| `read_schedule(file)`, `read_timed_schedule(file)` | A schedule from a file. `parse_schedule(text, format)` and `parse_timed_schedule(text, format)` take the text. |
+| `compile_to_device(schedule, device)` | The timed schedule of a schedule of gates. |
+| `compile_timed_schedule(schedule, hardware)` | The `clusters` and `generic` settings, as of `compile_program`. |
+
+```r
+library(rfqontrol)
+
+builder <- schedule_builder("flip", repetitions = 100)
+schedule_add(builder, operation_reset("q0"))
+schedule_add(builder, operation_x("q0"))
+schedule_add(builder, operation_measure("q0"))
+
+timed <- compile_to_device(schedule_build(builder), read_device_config("device.json"))
+compiled <- compile_timed_schedule(timed, read_hardware_config("hardware.json"))
+print(names(compiled$clusters))
+```
+
 ## Run it on a cluster
 
 | R | Gives |
@@ -93,6 +129,51 @@ print(names(compiled$clusters))
 
 A timeout is in seconds, and 10 if left out. R waits while a call does, and cannot be interrupted until the call is
 done or its timeout is over.
+
+## Sequencers
+
+Each sequencer may be [run on its own](./qblox-cluster.md) with Q1ASM that was written by hand. Slots and
+sequencers are numbers, a timeout is in seconds, and a setting is named by a string, as `"dac_offset"`.
+
+| R | Gives |
+| --- | --- |
+| `q1_sequence(program, waveforms, weights, acquisitions)` | A sequence, with lists by name of `waveform(data, index)` and `acquisition_spec(num_bins, index)`. |
+| `read_sequence(file)`, `parse_sequence(text)` | A sequence read from one of `qblox-instruments`' sequence files. |
+| `cluster_upload_sequence(cluster, slot, sequencer, sequence)`, `cluster_arm_sequencer`, `cluster_start_sequencer`, `cluster_stop_sequencer` | The cluster, invisibly. `cluster_start_all_sequencers`, `cluster_stop_all_sequencers` and `cluster_arm(cluster, instructions)` do as named. |
+| `cluster_sequencer_status(cluster, slot, sequencer)`, `cluster_wait_for_sequencer(..., timeout)` | A list of the `status`, `state`, `exit_code`, flags and `log`. |
+| `cluster_acquisitions(cluster, slot, sequencer)` | A list by name of the `index`, `scope` and `bins` of each. `cluster_delete_acquisition_data` and `cluster_store_scope_acquisition` change what is kept. |
+| `cluster_sequencer_config`, `cluster_scope_config`, `cluster_io_channel_config` | The text of JSON of the configuration. |
+| `cluster_update_sequencer_config`, `cluster_update_scope_config`, `cluster_update_io_channel_config` | Change parts of it, from a list by JSON pointer, as `list("/seq_proc/sync_en" = TRUE)`. |
+| `cluster_channel_map`, `cluster_set_channel_map`, and the two of `acquisition_channel_map` | The outputs or inputs of `path0` and `path1`. |
+| `cluster_module_parameter`, `cluster_set_module_parameter`, `cluster_set_reference_source`, `cluster_io_channel_scope_data`, `cluster_check_error_queue` | As named. |
+
+## SPI racks
+
+The [S4g and D5a modules](./spi-rack.md) of a rack are set over its serial port. DACs count from 0.
+
+| R | Gives |
+| --- | --- |
+| `spi_rack_connect(port, timeout)`, `close(rack)` | A connection, and its end. |
+| `spi_rack_add_module(rack, address, "s4g")`, `spi_rack_modules(rack)` | Takes a module into use, and lists them. |
+| `spi_rack_set_current`, `spi_rack_current`, `spi_rack_set_voltage`, `spi_rack_voltage` | Amperes of an S4g, volts of a D5a. |
+| `spi_rack_set_span`, `spi_rack_span`, `spi_rack_stepsize` | The range of a DAC, as `"range_max_bi"`. |
+| `spi_rack_set_ramp(rack, module, dac, rate, max_step)`, `spi_rack_ramp`, `spi_rack_clear_ramp` | How fast a DAC goes to a value. |
+| `spi_rack_set_dacs_zero`, `spi_rack_firmware_version`, `spi_rack_temperature`, `spi_rack_battery_voltages` | As named. |
+
+R waits while a ramp goes, which cannot be stopped from R.
+
+```r
+library(rfqontrol)
+
+twin <- twin_start(read_chip("chip.toml"), read_wiring("wiring.toml"))
+rack <- spi_rack_connect(twin$rack_addresses[["spi"]])
+spi_rack_add_module(rack, 4, "s4g")
+spi_rack_set_ramp(rack, 4, 1, rate = 10e-3, max_step = 0.1e-3)
+spi_rack_set_current(rack, 4, 1, 1e-3)
+print(spi_rack_current(rack, 4, 1))
+close(rack)
+close(twin)
+```
 
 ## Results
 
@@ -116,8 +197,9 @@ A value that nothing was acquired for is `NaN`. See [Results](./qblox-compiler.m
 | R | Gives |
 | --- | --- |
 | `read_chip(file)`, `read_wiring(file)` | What the [twin](./twin.md) plays, from a file in TOML too. `parse_chip(text, format)` and `parse_wiring(text, format)` take the text, in `"toml"` if not told. |
-| `twin_start(chip, wiring, ...)` | A twin. It may be told the name of the `cluster` in the wiring, the `port`, the `seed` of the noise and `modules`, as `list("8" = "qtm")` by slot. |
-| `twin$cluster_address`, `twin$rack_addresses` | Where the cluster listens, and where each SPI rack does, by name. |
+| `chip(transmons, resonators, ...)`, `wiring(drives, feedlines, ...)` | The same, [made of values](./twin.md): `transmon()`, `resonator()`, `coupler()`, `connector()`, `feedline()`, `flux_line()`, `bias_line()` and `crosstalk()`. |
+| `twin_start(chip, wiring, ...)` | A twin. It may be told the name of the `cluster` in the wiring, the `port`, the `seed` of the noise, `modules`, as `list("8" = "qtm")` by slot, the `idn` and `other_clusters`, from `other_cluster(port, modules)` by name. |
+| `twin$cluster_address`, `twin$rack_addresses`, `twin$other_cluster_addresses` | Where the cluster listens, and where each SPI rack and further cluster does, by name. |
 | `close(twin)` | Nothing. Stops it: its instruments take no more connections. |
 
 A twin that nothing holds any more is stopped too, so keep it for as long as a cluster is connected to it.

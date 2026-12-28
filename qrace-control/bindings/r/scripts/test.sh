@@ -11,12 +11,13 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 #
-# Builds the package, installs it in a folder of its own and runs the tests on it.
+# Builds the package and the emulator, installs it in a folder of its own and runs the tests on it.
 
 set -eu
 
 r_dir=$(cd "$(dirname "$0")/.." && pwd)
 archive=$("$r_dir/scripts/build-package.sh")
+cargo build --release --locked --package rfqontrol-emulator --manifest-path "$r_dir/../../Cargo.toml"
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 export R_LIBS="$work_dir"
