@@ -25,4 +25,4 @@ mod routes;
 mod server;
 
 pub use device::StartError;
-pub use server::{Api, ServeError, ServeOptions, serve};
+pub use server::{Api, CLIENTS_LOG, ServeError, ServeOptions, serve};

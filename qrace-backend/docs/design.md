@@ -60,6 +60,9 @@ BCC and MSS meet in three places:
 3. **Job tokens.** MSS gets a token from BCC for each job and hands it to the user's SDK,
    which uploads the job to BCC directly with it.
 
+A program whose key an admin has registered can also use the API without MSS, and MSS is not told of its jobs. See
+[auth.md](./auth.md#registered-clients).
+
 ## A job's journey
 
 ```mermaid
@@ -114,7 +117,7 @@ The code is in three parts, so that a request can be followed down the tree:
 │   │       └── cli/            # the commands: start, serve, worker, check-gate-level
 │   │           └── worker/     # the dispatcher, which hands the services to the scheduler
 │   ├── services/
-│   │   ├── access/             # users, MSS's request signatures and nonces, job tokens
+│   │   ├── access/             # users, request signatures and nonces, job tokens, registered clients
 │   │   ├── bookings/           # bookings and their rules
 │   │   ├── devices/            # what a device publishes, its switch, what a worker runs it with
 │   │   ├── jobs/               # jobs: upload, store, queue, stages, tasks, MSS updates
@@ -200,8 +203,8 @@ executor.
    device.
 2. CORS, if a device sets `BCC_CORS_ORIGINS`.
 3. The reply is given the `X-Request-ID` header.
-4. The route is given its device's resources, after MSS's signature or the job token is
-   checked ([auth.md](./auth.md)).
+4. The route is given its device's resources, after MSS's signature, a registered client's or the job
+   token is checked ([auth.md](./auth.md)).
 5. An error becomes its status code and `detail`.
 
 ## Devices
@@ -222,7 +225,7 @@ several: [deployment.md](./deployment.md#serve-several-devices-from-one-process)
 | `recalibration` | recalibrations done, kept for `BCC_RECALIBRATIONS_TTL`, running and due |
 | `device_parameters` | each device's properties and calibration |
 | `switched_off_device` | devices that are switched off |
-| `mss_nonce` | MSS's request ids, against replays |
+| `mss_nonce` | MSS's and the registered clients' request ids, against replays |
 | `mss_event` | events kept while MSS was unreachable |
 
 The API and the heavy workers migrate it as they start, recording the revision in

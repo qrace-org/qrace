@@ -26,6 +26,9 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
 - Added a CI job to GitLab, `performance`, started by hand, which compares a branch's speed and
   memory with those of the commit it left `main` at
 - Added readable-code rules to `CONTRIBUTING.md`
+- Added registered clients: programs whose public keys an admin lists in `BCC_CLIENTS_FILE` can submit jobs and read
+  their results without MSS. None is taken by default. See `docs/auth.md`
+- Added `GET /devices`, which gives a registered client the names of the devices that take it
 
 ### Changed
 
@@ -57,6 +60,11 @@ and this project follows versions of format `{year}.{month}.{patch_number}`.
   submitting, cancelling and deleting a job, and a deleted user's jobs
 - Redrew the code map in `docs/design.md` as interface, services and libs, with the way a job
   upload travels through them
+
+### Fixed
+
+- Fixed two uploads of one job id at the same moment: the one that was refused could leave its circuits to be run as
+  the other's job
 
 ## [2027.02.0-rc.0] - 2026-12-23
 

@@ -18,8 +18,11 @@
 #[path = "../../../libs/mss/tests/common/mss.rs"]
 pub mod mss;
 
+use std::net::{IpAddr, SocketAddr};
+
 use axum::Router;
 use axum::body::Body;
+use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use base64::Engine;
 use bcc::http::Api;
@@ -287,12 +290,27 @@ impl TestApi {
         headers: &[(String, String)],
         body: impl Into<Body>,
     ) -> Response {
+        self.send_from(None, method, path, headers, body).await
+    }
+
+    /// Sends a request from the address, or from none, and reads the whole answer
+    pub async fn send_from(
+        &self,
+        address: Option<IpAddr>,
+        method: &str,
+        path: &str,
+        headers: &[(String, String)],
+        body: impl Into<Body>,
+    ) -> Response {
         let mut request = Request::builder()
             .method(Method::from_bytes(method.as_bytes()).expect("a method"))
             .uri(path)
             .header("host", "testserver");
         for (name, value) in headers {
             request = request.header(name, value);
+        }
+        if let Some(address) = address {
+            request = request.extension(ConnectInfo(SocketAddr::new(address, 50_000)));
         }
         let request = request.body(body.into()).expect("a request");
         let response = self
@@ -457,16 +475,10 @@ impl TestApi {
 
     /// Uploads the job file with the job's token
     pub async fn upload(&self, token: &str, content: &str, query: &str) -> Response {
-        let body = format!(
-            "--b\r\ncontent-disposition: form-data; name=\"upload_file\"; \
-             filename=\"job.json\"\r\ncontent-type: application/json\r\n\r\n{content}\r\n--b--\r\n"
-        );
+        let (content_type, body) = get_upload_form(content);
         let headers = [
             ("authorization".to_owned(), format!("Bearer {token}")),
-            (
-                "content-type".to_owned(),
-                "multipart/form-data; boundary=b".to_owned(),
-            ),
+            content_type,
         ];
         self.send("POST", &format!("/jobs{query}"), &headers, body)
             .await
@@ -479,6 +491,16 @@ impl TestApi {
         let response = self.upload(&token, &job_file(&job_id), "").await;
         (job_id, response)
     }
+}
+
+/// The form that uploads the job file: its content type's header, and its body
+pub fn get_upload_form(content: &str) -> ((String, String), String) {
+    let content_type = "multipart/form-data; boundary=b".to_owned();
+    let body = format!(
+        "--b\r\ncontent-disposition: form-data; name=\"upload_file\"; \
+         filename=\"job.json\"\r\ncontent-type: application/json\r\n\r\n{content}\r\n--b--\r\n"
+    );
+    (("content-type".to_owned(), content_type), body)
 }
 
 /// Stores what the device's heavy worker would publish of it

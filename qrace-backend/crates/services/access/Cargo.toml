@@ -1,6 +1,6 @@
 [package]
 name = "bcc-access"
-description = "Access to the Backend Control Computer: users, MSS's signatures and job tokens"
+description = "Access to the Backend Control Computer: users, signatures, job tokens and registered clients"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,10 +13,12 @@ bcc-db.workspace = true
 bcc-mss.workspace = true
 chrono.workspace = true
 hmac = "0.12"
+ipnet = { version = "2", features = ["serde"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2 = "0.10"
 thiserror.workspace = true
+toml.workspace = true
 tracing = "0.1"
 
 [dev-dependencies]

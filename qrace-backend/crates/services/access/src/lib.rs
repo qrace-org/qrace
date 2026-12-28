@@ -10,9 +10,11 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Access to the backend: the users MSS names, its signatures of their requests, and the
-//! tokens of their jobs
+//! Access to the backend: the users MSS names, its signatures of their requests, the tokens of
+//! their jobs, and the clients that an admin registers
 
+pub mod client_signatures;
+pub mod clients;
 pub mod nonces;
 pub mod signatures;
 pub mod tokens;

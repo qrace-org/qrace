@@ -16,26 +16,35 @@ use bcc_config::device_parameters::{Device as DeviceInfo, DeviceCalibration};
 use bcc_devices::{DeviceParameters, parameters};
 
 use crate::http::device::Device;
-use crate::http::middleware::auth::verify_mss_user;
+use crate::http::middleware::auth::{list_devices_of_client, verify_caller};
 use crate::http::reply::{ApiError, Reply, not_found, plain};
 use crate::http::request::Request;
 use crate::http::router::{Route, routes};
+use crate::http::server::Api;
 
 pub(super) const ROUTES: &[Route] = routes![
+    GET "/devices" => list_devices(api, request),
     GET "/static-properties" => static_properties(device, request),
     GET "/dynamic-properties" => dynamic_properties(device, request),
 ];
 
+/// The names of the devices that the registered client may use
+async fn list_devices(api: &Api, request: &Request) -> Result<Reply, ApiError> {
+    let devices = list_devices_of_client(api.devices(), request).await?;
+    let names: Vec<&str> = devices.iter().map(|device| device.name()).collect();
+    plain(&names)
+}
+
 /// The device's properties, as its heavy worker published them
 async fn static_properties(device: &Device, request: &Request) -> Result<Reply, ApiError> {
-    verify_mss_user(device, request).await?;
+    verify_caller(device, request).await?;
     let info: DeviceInfo = serde_json::from_str(&get_published(device).await?.device_info)?;
     plain(&info)
 }
 
-/// The device's latest calibration, for any user of MSS's
+/// The device's latest calibration, for any user of MSS's or of a client's
 async fn dynamic_properties(device: &Device, request: &Request) -> Result<Reply, ApiError> {
-    verify_mss_user(device, request).await?;
+    verify_caller(device, request).await?;
     plain(&get_calibration(device).await?)
 }
 

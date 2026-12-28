@@ -143,15 +143,31 @@ impl PublicKey {
         key.map(Self)
     }
 
-    /// Whether the signature, in base64, is the message's
+    /// How long the key is
+    pub fn bit_count(&self) -> usize {
+        self.0.n().bits()
+    }
+
+    /// Whether the signature, in base64 and with the longest salt, is the message's
     pub fn verify(&self, message: &[u8], signature: &str) -> bool {
+        self.verify_with(get_pss(&self.0), message, signature)
+    }
+
+    /// Whether the signature, in base64 and with a salt as long as a SHA-256 digest, as most
+    /// libraries make it, is the message's
+    pub fn verify_short_salt(&self, message: &[u8], signature: &str) -> bool {
+        self.verify_with(Pss::new::<Sha256>(), message, signature)
+    }
+
+    /// Whether the signature, in base64, is the message's in the scheme
+    fn verify_with(&self, scheme: Pss, message: &[u8], signature: &str) -> bool {
         let Some(signature) = decode_base64(signature) else {
             return false;
         };
         signature.len() == self.0.size()
             && self
                 .0
-                .verify(get_pss(&self.0), &Sha256::digest(message), &signature)
+                .verify(scheme, &Sha256::digest(message), &signature)
                 .is_ok()
     }
 

@@ -16,7 +16,9 @@ use bcc_validation::json::Json;
 use bcc_validation::values::Detail;
 
 use crate::http::device::Device;
-use crate::http::middleware::auth::verify_job_claims;
+use crate::http::middleware::auth::{
+    get_accessible_job, is_from_client, verify_client, verify_job_claims,
+};
 use crate::http::reply::{ApiError, Reply, file, not_found};
 use crate::http::request::Request;
 use crate::http::router::{Route, routes};
@@ -25,9 +27,14 @@ pub(super) const ROUTES: &[Route] = routes![
     GET "/logfiles/{logfile_id}" => download(device, request, logfile_id),
 ];
 
-/// The log file of a job, for whoever holds the job's token
+/// The log file of a job, for the client's user it is of, or whoever holds the job's token
 async fn download(device: &Device, request: &Request, logfile_id: &str) -> Result<Reply, ApiError> {
-    verify_job_claims(device, request, logfile_id, true).await?;
+    if is_from_client(request) {
+        let (_, user_id) = verify_client(device, request).await?;
+        get_accessible_job(device, logfile_id, &user_id, false).await?;
+    } else {
+        verify_job_claims(device, request, logfile_id, true).await?;
+    }
     let id = parse_logfile_id(logfile_id)?;
     let path = device.settings.log_file_pool().join(format!("{id}.hdf5"));
     if tokio::fs::try_exists(&path).await? {

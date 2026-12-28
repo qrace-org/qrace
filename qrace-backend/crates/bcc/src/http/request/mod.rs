@@ -15,6 +15,8 @@
 pub(crate) mod body;
 pub(crate) mod multipart;
 
+use std::net::IpAddr;
+
 use axum::body::Bytes;
 use axum::http::{HeaderMap, HeaderValue, Method};
 
@@ -27,6 +29,8 @@ pub(crate) struct Request {
     pub query: String,
     pub headers: HeaderMap,
     pub body: Bytes,
+    /// the address it came from, a proxy's if one passed it on
+    pub address: Option<IpAddr>,
 }
 
 impl Request {

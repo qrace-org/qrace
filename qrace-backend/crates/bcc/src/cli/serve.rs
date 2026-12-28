@@ -17,15 +17,16 @@ use tracing_subscriber::filter::{LevelFilter, Targets};
 
 use crate::cli::ServeArgs;
 use crate::cli::logs::{parse_level, set_up_logging};
-use crate::http::{ServeOptions, serve};
+use crate::http::{CLIENTS_LOG, ServeOptions, serve};
 
 /// Serves the REST API until the process is told to stop, logging at the first device's
 /// LOG_LEVEL
 pub fn run(devices: &Devices, args: &ServeArgs) -> Result<(), String> {
-    // and each request served, whatever the level
+    // and each request served, and each of a client's, whatever the level
     let filter = Targets::new()
         .with_default(parse_level(&devices.default_device().log_level))
-        .with_target("uvicorn.access", LevelFilter::INFO);
+        .with_target("uvicorn.access", LevelFilter::INFO)
+        .with_target(CLIENTS_LOG, LevelFilter::INFO);
     set_up_logging(filter);
     let options = ServeOptions {
         host: args.api.host.clone(),

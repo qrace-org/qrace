@@ -93,6 +93,8 @@ pub struct DeviceSettings {
     pub port: i64,
     pub mss_public_key_path: PathBuf,
     pub mss_nonce_ttl: f64,
+    /// the file of the clients that may use the device without MSS; none takes no client
+    pub clients_file: Option<PathBuf>,
     pub jobs_store_ttl: f64,
     pub private_key_file: PathBuf,
     pub private_key_password: Option<Secret>,
@@ -610,6 +612,9 @@ impl<'a> Source<'a> {
                 |path| format!("{} does not exist", path.display()),
             ),
             mss_nonce_ttl: self.read_float("mss_nonce_ttl", 300.0),
+            clients_file: self
+                .get_raw("CLIENTS_FILE")
+                .map(|given| resolve_path(&context.current_dir, Path::new(&given))),
             jobs_store_ttl: self.read_float("jobs_store_ttl", 14.0 * 86_400.0),
             private_key_file: self.read_key_file(
                 "private_key_file",

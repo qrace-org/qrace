@@ -15,7 +15,7 @@
 mod common;
 mod workers;
 
-use bcc_jobs::{Job, JobStatus, Stage};
+use bcc_jobs::{Job, JobError, JobStatus, Stage, actions};
 use common::*;
 use serde_json::{Value, json};
 use workers::*;
@@ -513,6 +513,28 @@ async fn job_forced_to_the_normal_queue_waits_outside_bookings() {
         assert_eq!(response.status, 200);
         assert_eq!(is_booking_excluded(&api, &job_id).await, expected);
     }
+}
+
+#[tokio::test]
+async fn an_upload_that_loses_a_job_id_to_another_leaves_its_file_alone() {
+    let (api, user) = ready().await;
+    let job_id = submit(&api, &user).await;
+    let settings = api.devices.default_device();
+    let pool = settings.job_upload_pool();
+    let uploaded = std::fs::read(pool.join(&job_id)).unwrap();
+
+    // as if both had been found to be new at the same time
+    let late = actions::Upload {
+        job_id: job_id.clone(),
+        user_id: "another".to_owned(),
+        content: b"another's circuits",
+        is_booking_excluded: false,
+    };
+    let refused = actions::enqueue(&api.jobs(), &api.db, settings, &api.device, late).await;
+
+    assert!(matches!(refused, Err(JobError::Exists(_))), "{refused:?}");
+    assert_eq!(std::fs::read(pool.join(&job_id)).unwrap(), uploaded);
+    assert_eq!(std::fs::read_dir(&pool).unwrap().count(), 1);
 }
 
 #[tokio::test]

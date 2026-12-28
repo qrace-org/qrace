@@ -10,8 +10,11 @@
 // copyright notice, and modified files need to carry a notice indicating
 // that they have been altered from the originals.
 
-//! Who a request is from: MSS's signature, a job's token, and whether the device takes it
+//! Who a request is from: MSS's signature, a registered client's or a job's token, and whether
+//! the device takes it
 
+use bcc_access::client_signatures::{self, ClientRequest, Refusal};
+use bcc_access::clients::{self, Client, is_client_user};
 use bcc_access::signatures::{self, SignatureError, SignedRequest};
 use bcc_access::{Claims, tokens, users};
 use bcc_devices::switch;
@@ -20,9 +23,173 @@ use bcc_jobs::Job;
 use crate::http::device::Device;
 use crate::http::reply::{ApiError, conflict, forbidden, not_found, unauthorized};
 use crate::http::request::Request;
+use crate::http::server::CLIENTS_LOG;
 
 /// What a request that nobody is shown to have sent is answered
 const UNAUTHENTICATED: &str = "user not authenticated";
+/// how much of what a client's header holds is logged, as anyone may send any
+const MAX_LOGGED_LENGTH: usize = 128;
+
+/// Who sent a request
+pub(crate) struct Caller {
+    pub user_id: String,
+    /// whether an admin of MSS did, which no client is
+    pub is_admin: bool,
+}
+
+/// What a registered client signed of a request, and who its user is
+struct ClientHeaders {
+    name: String,
+    user: String,
+    nonce: String,
+    timestamp: String,
+    signature: String,
+}
+
+/// The registered client's or MSS's user that signed the request
+pub(crate) async fn verify_caller(device: &Device, request: &Request) -> Result<Caller, ApiError> {
+    if is_from_client(request) {
+        let (_, user_id) = verify_client(device, request).await?;
+        return Ok(Caller {
+            user_id,
+            is_admin: false,
+        });
+    }
+    Ok(Caller {
+        user_id: verify_mss_user(device, request).await?,
+        is_admin: is_mss_admin(request),
+    })
+}
+
+/// Whether the request says it is from a registered client
+pub(crate) fn is_from_client(request: &Request) -> bool {
+    request.headers.contains_key("x-client-name")
+}
+
+/// The registered client that signed the request to the device, and the id of its user, whose
+/// nonce this claims
+pub(crate) async fn verify_client(
+    device: &Device,
+    request: &Request,
+) -> Result<(Client, String), ApiError> {
+    let headers = read_client_headers(request);
+    let signed = headers.get_signed(request);
+    let clients_file = device.settings.clients_file.as_deref();
+    let max_age = device.settings.mss_nonce_ttl;
+    let outcome =
+        client_signatures::verify(&device.db, device.name(), clients_file, max_age, &signed).await;
+    log_client_request(&headers, request, outcome.as_ref().err());
+    match outcome {
+        Ok(client) => {
+            let user_id = clients::get_user_id(&client.name, &headers.user);
+            Ok((client, user_id))
+        }
+        Err(_) => Err(unauthorized(UNAUTHENTICATED)),
+    }
+}
+
+/// Those of the devices that take the registered client that signed the request, whose nonce
+/// this claims
+pub(crate) async fn list_devices_of_client<'d>(
+    devices: impl Iterator<Item = &'d Device>,
+    request: &Request,
+) -> Result<Vec<&'d Device>, ApiError> {
+    let headers = read_client_headers(request);
+    let signed = headers.get_signed(request);
+    let outcome = match find_devices_taking(devices, &signed) {
+        Ok(taking) => claim_nonce_at_first(&taking, &signed)
+            .await
+            .map(|()| taking),
+        Err(refusal) => Err(refusal),
+    };
+    log_client_request(&headers, request, outcome.as_ref().err());
+    outcome.map_err(|_| unauthorized(UNAUTHENTICATED))
+}
+
+/// Those of the devices that take the client, or why the last of them does not if none does
+fn find_devices_taking<'d>(
+    devices: impl Iterator<Item = &'d Device>,
+    signed: &ClientRequest<'_>,
+) -> Result<Vec<&'d Device>, Refusal> {
+    let mut taking = Vec::new();
+    let mut refusal = Refusal::NoClients;
+    for device in devices {
+        let clients_file = device.settings.clients_file.as_deref();
+        match client_signatures::identify(clients_file, device.settings.mss_nonce_ttl, signed) {
+            Ok(_) => taking.push(device),
+            Err(error) => refusal = error,
+        }
+    }
+    if taking.is_empty() {
+        return Err(refusal);
+    }
+    Ok(taking)
+}
+
+/// Claims the request's nonce at the first of the devices, the same one each time
+async fn claim_nonce_at_first(
+    devices: &[&Device],
+    signed: &ClientRequest<'_>,
+) -> Result<(), Refusal> {
+    let device = devices.first().ok_or(Refusal::NoClients)?;
+    let max_age = device.settings.mss_nonce_ttl;
+    client_signatures::claim_nonce(&device.db, device.name(), max_age, signed).await
+}
+
+impl ClientHeaders {
+    /// What the client signed of the request
+    fn get_signed<'r>(&'r self, request: &'r Request) -> ClientRequest<'r> {
+        ClientRequest {
+            client_name: &self.name,
+            user: &self.user,
+            nonce: &self.nonce,
+            timestamp: &self.timestamp,
+            signature: &self.signature,
+            method: request.method.as_str(),
+            path: &request.path,
+            query: &request.query,
+            body: &request.body,
+            address: request.address,
+        }
+    }
+}
+
+/// The headers that a registered client signs a request with. One that is missing is read as
+/// empty, which only the user's may be
+fn read_client_headers(request: &Request) -> ClientHeaders {
+    let header = |name: &str| request.header(name).unwrap_or_default();
+    ClientHeaders {
+        name: header("x-client-name"),
+        user: header("x-client-user"),
+        nonce: header("x-client-request-id"),
+        timestamp: header("x-client-timestamp"),
+        signature: header("x-client-signature"),
+    }
+}
+
+/// Logs what a client asked for, and why it was refused if it was, which it is not told
+fn log_client_request(headers: &ClientHeaders, request: &Request, refusal: Option<&Refusal>) {
+    // written with `{:?}`, which escapes what could pass for another line of the log
+    let line = format!(
+        "client {:?}, user {:?}, from {}: {} {:?}",
+        shorten(&headers.name),
+        shorten(&headers.user),
+        request
+            .address
+            .map_or("-".to_owned(), |address| address.to_string()),
+        request.method,
+        shorten(&request.path)
+    );
+    match refusal {
+        None => tracing::info!(target: CLIENTS_LOG, "{line} accepted"),
+        Some(refusal) => tracing::warn!(target: CLIENTS_LOG, "{line} refused: {refusal}"),
+    }
+}
+
+/// The start of a text, as much as is logged of it
+fn shorten(text: &str) -> String {
+    text.chars().take(MAX_LOGGED_LENGTH).collect()
+}
 
 /// The MSS user that signed the request, whose nonce this claims
 pub(crate) async fn verify_mss_user(
@@ -112,7 +279,8 @@ pub(crate) async fn get_accessible_job(
     }
     let job = device.jobs.get_one(job_id).await?;
     // MSS knows its admins before they have used this device
-    let is_admin = is_mss_admin || user.is_some_and(|user| user.is_admin);
+    let is_known_admin = user.is_some_and(|user| user.is_admin) && !is_client_user(user_id);
+    let is_admin = is_mss_admin || is_known_admin;
     if is_admin || job.user_id.as_deref() == Some(user_id) {
         return Ok(job);
     }
