@@ -22,7 +22,7 @@ Future<void> main() async {
 }
 ```
 
-It needs Dart 3.8 or later, on Linux with glibc 2.35 or later (x86_64 or arm64), as Ubuntu 22.04 has, or on macOS
+It needs Dart 3.8 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
 (arm64). It has no library for Android, iOS or the web.
 
 Until it is published, a package is made from the repository, for the system it is made on, with Rust:

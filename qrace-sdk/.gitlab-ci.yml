@@ -422,11 +422,10 @@ cpp package macos arm64:
 # Tests the package on the oldest Linux it is for, with the compiler of that, and none of what it was built with.
 .cpp-install:
   stage: install
-  image: ubuntu:22.04
+  image: almalinux:9
   # Not a `before_script`, which would replace that of the system, and its check of the processor.
   script:
-    - apt-get update
-    - apt-get install -y --no-install-recommends cmake g++ make pkg-config
+    - dnf install -y cmake diffutils gawk gcc-c++ gzip make pkgconf-pkg-config tar
     - bindings/cpp/scripts/test.sh bindings/cpp/packages/*.tar.gz
 
 cpp install linux x86_64:

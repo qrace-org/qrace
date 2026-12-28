@@ -17,8 +17,7 @@ prototypes grow into is in [the design](./design.md).
 
 - The packages built in CI on all three systems: the jobs are there, and need runners for Linux on arm64 and for
   macOS.
-- The packages on Linux with musl, as Alpine has, and with a glibc older than 2.35, as RHEL 9 has: only the function
-  `hypot` needs 2.35, and nothing else more than 2.34.
+- The packages on Linux with musl, as Alpine has.
 - The memory of a state told to JavaScript's garbage collector, which frees one that nobody closed later than it
   would.
 

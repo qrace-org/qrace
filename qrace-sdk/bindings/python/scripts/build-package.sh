@@ -21,7 +21,7 @@ trap 'rm -rf "$work_dir"' EXIT
 
 case "$(uname -s)" in
 Darwin) system=macosx_11_0_arm64 ;;
-*) system="manylinux_2_35_$(uname -m)" ;;
+*) system="manylinux_2_34_$(uname -m)" ;;
 esac
 
 "$python_dir/scripts/build-library.sh" >&2

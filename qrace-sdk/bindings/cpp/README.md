@@ -25,4 +25,4 @@ int main() {
 }
 ```
 
-It needs a compiler for C++17, on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64).
+It needs a compiler for C++17, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS (arm64).

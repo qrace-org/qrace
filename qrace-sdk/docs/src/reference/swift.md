@@ -22,7 +22,7 @@ for (bits, count) in result.getCounts().sorted(by: <) {
 print(circuit.toQASM())
 ```
 
-It needs Swift 6 or later, on Linux with glibc 2.35 or later (x86_64 or arm64), as Ubuntu 22.04 has, or on macOS 14 or
+It needs Swift 6 or later, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS 14 or
 later (arm64).
 
 Until it is published, a package is made from the repository, for the system it is made on, with Rust:

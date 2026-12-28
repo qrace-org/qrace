@@ -227,6 +227,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Every language: the packages on Linux need glibc 2.34, as RHEL 9 has. They needed 2.35.
 - `alqontrol`: a sized integer keeps its size through an expression: two `uint[8]` that are 200 and 100 add up to
   44. The sum was 300 until it was stored.
 - `alqontrol`: a program is worked out up to three times faster, as its gates are not written out as text to find

@@ -39,5 +39,5 @@ func main() {
 }
 ```
 
-It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS
+It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64) or on macOS
 (arm64).

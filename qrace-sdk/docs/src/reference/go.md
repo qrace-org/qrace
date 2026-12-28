@@ -39,8 +39,8 @@ func main() {
 }
 ```
 
-It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.35 or later (x86_64 or arm64), as Ubuntu
-22.04 has, or on macOS (arm64).
+It needs Go 1.24 or later with cgo and a C compiler, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9
+has, or on macOS (arm64).
 
 Until it is published, a package is made from the repository, for the system it is made on, with Rust:
 

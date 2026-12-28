@@ -19,7 +19,7 @@
 set -eu
 
 # The oldest glibc that the packages say they work with.
-GLIBC_VERSION=2.35
+GLIBC_VERSION=2.34
 
 crate=$1
 library_file=$2
@@ -35,7 +35,14 @@ Darwin)
     # macOS writes into a library the path it was built at, unless it is given a name.
     set -- -C "link-arg=-Wl,-install_name,@rpath/$(basename "$library_file")"
     ;;
-*) built_name="$built_name.so" ;;
+*)
+    built_name="$built_name.so"
+    # The calls of `hypot` go to old_hypot.c, which asks glibc for one that 2.34 has too.
+    hypot_dir=$(mktemp -d)
+    trap 'rm -rf "$hypot_dir"' EXIT
+    cc -O2 -fPIC -c "$repository_dir/bindings/scripts/old_hypot.c" -o "$hypot_dir/old_hypot.o"
+    set -- -C "link-arg=$hypot_dir/old_hypot.o" -C link-arg=-Wl,--wrap=hypot
+    ;;
 esac
 
 # A panic names the source it is in, by the path it had where it was built: the paths are written

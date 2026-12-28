@@ -13,7 +13,7 @@ print(circuit.draw())
 print(simulate(circuit, shots=1000).get_counts())
 ```
 
-It runs on Linux with glibc 2.35 or later (x86_64 or arm64), and on macOS (arm64). The reference,
+It runs on Linux with glibc 2.34 or later (x86_64 or arm64), and on macOS (arm64). The reference,
 `docs/src/reference/python.md`, has the rest.
 
 | Folder | What it is |
