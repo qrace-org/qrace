@@ -40,12 +40,11 @@ npm pack
 ## What gives a promise
 
 `simulate`, `getStatevector`, `getExpectationValue`, `estimateExpectationValue`, `getGradient` and `transpile` may take
-long, so each gives a promise and runs on another thread: a server goes on answering meanwhile. Everything else gives
-its result at once.
+long, and so may `evolve`, `measure` and `sampleCounts` of a state. Each gives a promise and runs on another thread: a
+server goes on answering meanwhile. Everything else gives its result at once.
 
-They run on the threads Node keeps for work of this kind, which reading a file uses too: there are 4, or as many as
-the environment variable `UV_THREADPOOL_SIZE` says when Node starts. While as many simulations run, a file read
-waits for one of them to end. A simulation cannot be stopped once it runs.
+As many of them run at once as the computer has processors, or 4 if it has fewer, and the rest wait their turn. They
+have threads of their own, so reading a file does not wait for them. A simulation cannot be stopped once it runs.
 
 A circuit is taken as it is when the function is called. It may be added to, or closed, before the
 promise is kept. An observable and a target may be closed too.

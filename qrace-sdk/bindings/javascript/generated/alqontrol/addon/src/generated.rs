@@ -19,13 +19,19 @@
 #![allow(clippy::too_many_arguments)]
 
 use std::any::Any;
+use std::cell::Cell;
+use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_void};
+use std::panic::{self, AssertUnwindSafe};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::thread;
 
-use napi::bindgen_prelude::{AsyncTask, BigInt, Float64ArraySlice, ToNapiValue, TypeName};
-use napi::{Env, Error, Result, Status, Task, ValueType, sys};
+use napi::bindgen_prelude::{BigInt, Float64ArraySlice, Object, ObjectFinalize};
+use napi::bindgen_prelude::{ToNapiValue, TypeName};
+use napi::{Env, Error, Result, Status, ValueType, sys};
 use napi_derive::napi;
 
 // Links the library, whose functions are declared below as C has them.
@@ -38,11 +44,44 @@ const ERROR_MARK: &str = "alqontrol-error:";
 /// The largest whole number below which JavaScript's numbers hold every whole number.
 const MOST_WHOLE_NUMBER: f64 = 9_007_199_254_740_991.0;
 
+/// How many long calls run at once, at the least: as many as Node's pool has threads.
+const LEAST_LONG_CALLS: usize = 4;
+
+/// The bytes of stack a long call has: as many as a thread of Node's pool.
+const LONG_CALL_STACK_SIZE: usize = 8 * 1024 * 1024;
+
 /// The number of the handle made last.
 static LAST_NUMBER: AtomicU64 = AtomicU64::new(0);
 
+/// The long calls that run and those that wait. Everything that starts, queues or ends one
+/// locks it.
+static LONG_CALLS: Mutex<LongCalls> = Mutex::new(LongCalls {
+    waiting: VecDeque::new(),
+    running_count: 0,
+});
+
+/// What is to free, and how far the freeing has come. `FREES_CHANGED` tells of every change.
+static FREES: Mutex<Frees> = Mutex::new(Frees {
+    waiting: VecDeque::new(),
+    asked_count: 0,
+    done_count: 0,
+    is_started: false,
+    live_count: 0,
+    is_ending: false,
+});
+static FREES_CHANGED: Condvar = Condvar::new();
+
+// A worker has JavaScript of its own, on a thread of its own, which ends before the rest.
+thread_local! {
+    /// Whether Node was told what to do when the JavaScript of this thread ends.
+    static IS_ENDING_HOOKED: Cell<bool> = const { Cell::new(false) };
+}
+
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
+
+/// What says how many bytes the handle a pointer is to holds.
+type ReadMemory = unsafe extern "C" fn(*mut c_void) -> usize;
 
 /// Something the library keeps and JavaScript points to. It is freed when it is closed, or
 /// when JavaScript lets go of it.
@@ -52,6 +91,12 @@ pub struct Handle {
     pointer: RwLock<*mut c_void>,
     is_shared: bool,
     is_closed: AtomicBool,
+    /// Whether a long call has it for itself. Changed only under the lock of `LONG_CALLS`.
+    is_taken: AtomicBool,
+    /// How many bytes the library said it holds when it was made; 0 if it does not say.
+    memory: i64,
+    /// Whether JavaScript's collector counts those bytes as held.
+    is_memory_told: AtomicBool,
     /// What a call that takes several handles orders them by to wait for each: see `Holds`.
     /// No two handles have one number, and it never changes.
     number: u64,
@@ -84,13 +129,29 @@ impl Handle {
         }
     }
 
+    /// Tells JavaScript's collector that the handle holds its bytes, or that it no longer
+    /// does. The collector cannot see them, and collects sooner when it knows of many.
+    fn tell_memory(&self, env: &Env, is_held: bool) -> Result<()> {
+        let was_held = self.is_memory_told.swap(is_held, Ordering::SeqCst);
+        if self.memory == 0 || was_held == is_held {
+            return Ok(());
+        }
+        let change = if is_held { self.memory } else { -self.memory };
+        env.adjust_external_memory(change)?;
+        Ok(())
+    }
+
+    /// Leaves the pointer to be freed off the event loop, and null here.
     fn free_pointer(&self, pointer: &mut *mut c_void) {
         if pointer.is_null() {
             return;
         }
-        // SAFETY: the pointer is the library's, not yet freed, and no call is using it, as
-        // the caller holds its lock.
-        unsafe { (self.free)(*pointer) };
+        // No call is using the pointer, as the caller holds its lock, and none will: it is
+        // null from here on.
+        free_off_the_event_loop(Freeing {
+            pointer: *pointer,
+            free: self.free,
+        });
         *pointer = ptr::null_mut();
     }
 }
@@ -218,8 +279,116 @@ impl<'a> Holds<'a> {
     }
 }
 
+/// A pointer of the library's to free, with what frees it.
+struct Freeing {
+    pointer: *mut c_void,
+    free: Free,
+}
+
+// SAFETY: nothing else has the pointer, and the library lets it be freed on another thread
+// than made it.
+unsafe impl Send for Freeing {}
+
+impl Freeing {
+    fn free(self) {
+        // SAFETY: the pointer is the library's, not yet freed, and nothing else has it.
+        unsafe { (self.free)(self.pointer) };
+    }
+}
+
+/// The pointers that wait to be freed, on a thread that does nothing else: the library may
+/// take long to free one, and the event loop must not wait for it.
+struct Frees {
+    waiting: VecDeque<Freeing>,
+    /// How many were ever left to be freed, and how many of them are.
+    asked_count: u64,
+    done_count: u64,
+    /// Whether the thread that frees is running.
+    is_started: bool,
+    /// How many threads have JavaScript that Node frees everything for at its end, and that
+    /// has not ended.
+    live_count: u32,
+    /// Whether the last of them ended: a pointer is then freed where it is let go of, as no
+    /// thread outlives the end.
+    is_ending: bool,
+}
+
+/// Locks what several threads change. A thread that broke off with the lock leaves what it
+/// held as it was, which is whole between any two steps here.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn free_off_the_event_loop(freeing: Freeing) {
+    let mut frees = lock(&FREES);
+    if frees.is_ending {
+        drop(frees);
+        freeing.free();
+        return;
+    }
+    frees.waiting.push_back(freeing);
+    frees.asked_count += 1;
+    if !frees.is_started {
+        frees.is_started = true;
+        thread::spawn(free_what_waits);
+    }
+    FREES_CHANGED.notify_all();
+}
+
+/// Frees each pointer that waits, oldest first, for as long as the addon is loaded.
+fn free_what_waits() {
+    let mut frees = lock(&FREES);
+    loop {
+        let Some(freeing) = frees.waiting.pop_front() else {
+            frees = wait_for_change(frees);
+            continue;
+        };
+        drop(frees);
+        freeing.free();
+        frees = lock(&FREES);
+        frees.done_count += 1;
+        FREES_CHANGED.notify_all();
+    }
+}
+
+fn wait_for_change(frees: MutexGuard<'static, Frees>) -> MutexGuard<'static, Frees> {
+    (FREES_CHANGED.wait(frees)).unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Waits until the first `count` pointers left to be freed are freed.
+fn wait_for_frees(count: u64) {
+    let mut frees = lock(&FREES);
+    while frees.done_count < count {
+        frees = wait_for_change(frees);
+    }
+}
+
+/// Has Node free everything that waits before the JavaScript of this thread ends, and what
+/// is let go of after the last JavaScript ended where it is let go of.
+fn free_all_at_the_end(env: &Env) {
+    if IS_ENDING_HOOKED.replace(true) {
+        return;
+    }
+    // If Node refuses the hook, what waits when JavaScript ends is not freed: the system
+    // takes it back.
+    if env.add_env_cleanup_hook((), |()| free_all_now()).is_ok() {
+        let mut frees = lock(&FREES);
+        frees.live_count += 1;
+        frees.is_ending = false;
+    }
+}
+
+fn free_all_now() {
+    let mut frees = lock(&FREES);
+    frees.live_count -= 1;
+    frees.is_ending = frees.live_count == 0;
+    let asked_count = frees.asked_count;
+    drop(frees);
+    wait_for_frees(asked_count);
+}
+
 /// A handle as JavaScript holds it. `index.js` wraps it in the class of its type.
-#[napi]
+#[napi(custom_finalize)]
 pub struct NativeHandle {
     handle: Arc<Handle>,
 }
@@ -227,8 +396,17 @@ pub struct NativeHandle {
 #[napi]
 impl NativeHandle {
     #[napi]
-    pub fn close(&self) {
+    pub fn close(&self, env: &Env) -> Result<()> {
+        free_all_at_the_end(env);
         self.handle.close();
+        self.handle.tell_memory(env, false)
+    }
+
+    /// Has the collector count the bytes the handle holds. `index.js` calls it for a handle
+    /// whose library says how many they are.
+    #[napi(js_name = "tellMemory")]
+    pub fn tell_memory(&self, env: &Env) -> Result<()> {
+        self.handle.tell_memory(env, true)
     }
 
     #[napi(getter, js_name = "isClosed")]
@@ -237,16 +415,35 @@ impl NativeHandle {
     }
 }
 
+// What JavaScript no longer holds is let go of here, on the thread of the event loop, and
+// freed when the last call that uses it has returned.
+impl ObjectFinalize for NativeHandle {
+    fn finalize(self, env: Env) -> Result<()> {
+        free_all_at_the_end(&env);
+        self.handle.tell_memory(&env, false)
+    }
+}
+
 fn make_handle(
     pointer: *mut c_void,
     free: Free,
     type_name: &'static str,
     is_shared: bool,
+    read_memory: Option<ReadMemory>,
 ) -> NativeHandle {
+    let memory = match read_memory {
+        // SAFETY: the pointer is to a handle the library just gave, which nothing else has.
+        Some(read_memory) if !pointer.is_null() => unsafe { read_memory(pointer) },
+        _ => 0,
+    };
     let handle = Handle {
         pointer: RwLock::new(pointer),
         is_shared,
         is_closed: AtomicBool::new(false),
+        is_taken: AtomicBool::new(false),
+        // More bytes than an `i64` counts are told as the most it counts.
+        memory: i64::try_from(memory).unwrap_or(i64::MAX),
+        is_memory_told: AtomicBool::new(false),
         number: LAST_NUMBER.fetch_add(1, Ordering::SeqCst) + 1,
         free,
         type_name,
@@ -302,41 +499,120 @@ impl Arena {
     }
 }
 
-/// A call that may take long, run off the event loop. JavaScript gets a promise of what it
-/// returns.
-pub struct LongCall<T> {
-    // The call, as a function to run once on another thread (`Send`). It is boxed as each
-    // call is a function of its own type, and taken out of the `Option` when it is run.
-    run: Option<Box<dyn FnOnce() -> Result<T> + Send>>,
+/// A call that may take long. It runs on a thread of its own, so that neither the event loop
+/// nor a thread of Node's pool waits for it, and JavaScript gets a promise of what it returns.
+struct LongCall {
+    /// The handles it uses. One that calls may not share is used by one long call at a time.
+    handles: Vec<Arc<Handle>>,
+    /// How many pointers had been left to be freed when it was made. It runs when they are
+    /// freed, so that it finds closed what JavaScript closed before it.
+    frees_before: u64,
+    /// Makes the call and settles the promise. It is boxed as each call is a function of its
+    /// own type, and `Send` as it runs on another thread.
+    run: Box<dyn FnOnce() + Send>,
 }
 
-impl<T> LongCall<T> {
-    /// Starts `run` off the event loop. `T` is what it returns: something Node-API can give
-    /// to JavaScript (`ToNapiValue`, `TypeName`) from another thread (`Send`).
-    fn start(run: impl FnOnce() -> Result<T> + Send + 'static) -> AsyncTask<LongCall<T>>
+/// The long calls that wait, oldest first, and how many run.
+struct LongCalls {
+    waiting: VecDeque<LongCall>,
+    running_count: usize,
+}
+
+impl LongCall {
+    /// Starts `call` off the event loop, when no other long call is using one of `handles`,
+    /// and gives the promise of what it returns. `T` is what it returns: something Node-API
+    /// can give to JavaScript (`ToNapiValue`) from another thread (`Send`).
+    fn start<'env, T>(
+        env: &'env Env,
+        handles: Vec<Option<Arc<Handle>>>,
+        call: impl FnOnce() -> Result<T> + Send + 'static,
+    ) -> Result<Object<'env>>
     where
-        T: ToNapiValue + TypeName + Send + 'static,
+        T: ToNapiValue + Send + 'static,
     {
-        AsyncTask::new(LongCall {
-            run: Some(Box::new(run)),
-        })
+        // What settles the promise, on the event loop: a function that gives the value.
+        type Settle<T> = Box<dyn FnOnce(Env) -> Result<T>>;
+        let (deferred, promise) = env.create_deferred::<T, Settle<T>>()?;
+        // A call that breaks off is caught, so that it settles its promise and lets go of
+        // its handles as any other.
+        let run = move || match panic::catch_unwind(AssertUnwindSafe(call)) {
+            Ok(Ok(value)) => deferred.resolve(Box::new(move |_| Ok(value))),
+            Ok(Err(error)) => deferred.reject(error),
+            Err(_) => deferred.reject(get_usage_error("a call broke off".to_owned())),
+        };
+        let long_call = LongCall {
+            // `flatten` leaves out each handle that was not given.
+            handles: handles.into_iter().flatten().collect(),
+            frees_before: lock(&FREES).asked_count,
+            run: Box::new(run),
+        };
+        let mut long_calls = lock(&LONG_CALLS);
+        long_calls.waiting.push_back(long_call);
+        start_ready_calls(&mut long_calls);
+        Ok(promise)
     }
-}
 
-impl<T: ToNapiValue + TypeName + Send + 'static> Task for LongCall<T> {
-    type Output = T;
-    type JsValue = T;
+    /// Whether no long call has a handle of this one for itself.
+    fn is_ready(&self) -> bool {
+        (self.handles.iter()).all(|handle| !handle.is_taken.load(Ordering::SeqCst))
+    }
 
-    fn compute(&mut self) -> Result<T> {
-        match self.run.take() {
-            Some(run) => run(),
-            None => Err(get_usage_error("a call was run twice".to_owned())),
+    fn uses_one_of(&self, numbers: &[u64]) -> bool {
+        (self.handles.iter()).any(|handle| numbers.contains(&handle.number))
+    }
+
+    /// The numbers of the handles it has for itself while it runs: those calls may not share.
+    fn get_numbers_taken(&self) -> Vec<u64> {
+        let taken = self.handles.iter().filter(|handle| !handle.is_shared);
+        taken.map(|handle| handle.number).collect()
+    }
+
+    /// Takes each handle that calls may not share, or lets go of it.
+    fn set_handles_taken(&self, is_taken: bool) {
+        for handle in &self.handles {
+            if !handle.is_shared {
+                handle.is_taken.store(is_taken, Ordering::SeqCst);
+            }
         }
     }
 
-    fn resolve(&mut self, _env: Env, output: T) -> Result<T> {
-        Ok(output)
+    /// Makes the call, then starts those that waited for it.
+    fn run(self) {
+        wait_for_frees(self.frees_before);
+        (self.run)();
+        let mut long_calls = lock(&LONG_CALLS);
+        for handle in &self.handles {
+            handle.is_taken.store(false, Ordering::SeqCst);
+        }
+        long_calls.running_count -= 1;
+        start_ready_calls(&mut long_calls);
     }
+}
+
+/// Starts each call that waits and whose handles are free, oldest first, while fewer run than
+/// may at once. A call that goes on waiting keeps its handles from the calls made after it,
+/// so the calls on a handle run in the order they were made.
+fn start_ready_calls(long_calls: &mut LongCalls) {
+    let most_running = thread::available_parallelism()
+        .map_or(LEAST_LONG_CALLS, |count| count.get().max(LEAST_LONG_CALLS));
+    let mut awaited = Vec::new();
+    let mut still_waiting = VecDeque::new();
+    for long_call in std::mem::take(&mut long_calls.waiting) {
+        let is_started = long_calls.running_count < most_running
+            && long_call.is_ready()
+            && !long_call.uses_one_of(&awaited);
+        if is_started {
+            long_call.set_handles_taken(true);
+            long_calls.running_count += 1;
+            let thread = thread::Builder::new().stack_size(LONG_CALL_STACK_SIZE);
+            (thread.spawn(move || long_call.run()))
+                .expect("the system has no thread left for a long call");
+        } else {
+            awaited.extend(long_call.get_numbers_taken());
+            still_waiting.push_back(long_call);
+        }
+    }
+    long_calls.waiting = still_waiting;
 }
 
 /// The error of a caller who passed what cannot be passed on to the library.
@@ -949,7 +1225,7 @@ fn call_alq_adder(num_state_qubits: f64) -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_adder(num_state_qubits_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -993,7 +1269,7 @@ fn call_alq_counts_from_list(keys: Vec<Option<String>>, values: Vec<BigInt>) -> 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_counts_from_list(keys_native, key_count_native, values_native, value_count_native, &mut counts_native) };
     check(status)?;
-    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true);
+    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true, None);
     Ok(counts_read)
 }
 
@@ -1103,7 +1379,7 @@ fn call_alq_draw_options_new() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_draw_options_new(&mut options_native) };
     check(status)?;
-    let options_read = make_handle(options_native, library::alq_draw_options_free, "AlqDrawOptions", false);
+    let options_read = make_handle(options_native, library::alq_draw_options_free, "AlqDrawOptions", false, None);
     Ok(options_read)
 }
 
@@ -1156,16 +1432,17 @@ fn call_alq_efficient_su2(num_qubits: f64, entanglement: f64, reps: f64) -> Resu
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_efficient_su2(num_qubits_native, entanglement_native, reps_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
 #[napi(js_name = "alqEstimateExpectationValue")]
-pub fn alq_estimate_expectation_value(circuit: Option<&NativeHandle>, observable: Option<&NativeHandle>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<f64>> {
+pub fn alq_estimate_expectation_value<'env>(env: &'env Env, circuit: Option<&NativeHandle>, observable: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Object<'env>> {
     let circuit = share(circuit);
     let observable = share(observable);
     let options = share(options);
-    LongCall::start(move || call_alq_estimate_expectation_value(circuit, observable, options, true))
+    let handles = vec![circuit.clone(), observable.clone(), options.clone()];
+    LongCall::start(env, handles, move || call_alq_estimate_expectation_value(circuit, observable, options, true))
 }
 
 fn call_alq_estimate_expectation_value(circuit: Option<Arc<Handle>>, observable: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
@@ -1194,7 +1471,7 @@ fn call_alq_fitted_circuit_get_circuit(fitted: Option<Arc<Handle>>, is_waiting: 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_fitted_circuit_get_circuit(fitted_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -1278,15 +1555,16 @@ fn call_alq_get_counts_of_shots(circuit: Option<Arc<Handle>>, measured: Option<A
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_get_counts_of_shots(circuit_native, measured_native, &mut counts_native) };
     check(status)?;
-    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true);
+    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true, None);
     Ok(counts_read)
 }
 
 #[napi(js_name = "alqGetExpectationValue")]
-pub fn alq_get_expectation_value(circuit: Option<&NativeHandle>, observable: Option<&NativeHandle>) -> AsyncTask<LongCall<f64>> {
+pub fn alq_get_expectation_value<'env>(env: &'env Env, circuit: Option<&NativeHandle>, observable: Option<&NativeHandle>) -> Result<Object<'env>> {
     let circuit = share(circuit);
     let observable = share(observable);
-    LongCall::start(move || call_alq_get_expectation_value(circuit, observable, true))
+    let handles = vec![circuit.clone(), observable.clone()];
+    LongCall::start(env, handles, move || call_alq_get_expectation_value(circuit, observable, true))
 }
 
 fn call_alq_get_expectation_value(circuit: Option<Arc<Handle>>, observable: Option<Arc<Handle>>, is_waiting: bool) -> Result<f64> {
@@ -1321,10 +1599,11 @@ fn call_alq_get_expectation_value_of_counts(counts: Option<Arc<Handle>>, observa
 }
 
 #[napi(js_name = "alqGetGradient")]
-pub fn alq_get_gradient(circuit: Option<&NativeHandle>, names: Vec<Option<String>>, values: Vec<f64>, observable: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn alq_get_gradient<'env>(env: &'env Env, circuit: Option<&NativeHandle>, names: Vec<Option<String>>, values: Vec<f64>, observable: Option<&NativeHandle>) -> Result<Object<'env>> {
     let circuit = share(circuit);
     let observable = share(observable);
-    LongCall::start(move || call_alq_get_gradient(circuit, names, values, observable, true))
+    let handles = vec![circuit.clone(), observable.clone()];
+    LongCall::start(env, handles, move || call_alq_get_gradient(circuit, names, values, observable, true))
 }
 
 fn call_alq_get_gradient(circuit: Option<Arc<Handle>>, names: Vec<Option<String>>, values: Vec<f64>, observable: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -1348,14 +1627,15 @@ fn call_alq_get_gradient(circuit: Option<Arc<Handle>>, names: Vec<Option<String>
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_get_gradient(circuit_native, names_native, name_count_native, values_native, value_count_native, observable_native, &mut gradient_native) };
     check(status)?;
-    let gradient_read = make_handle(gradient_native, library::alq_gradient_free, "AlqGradient", true);
+    let gradient_read = make_handle(gradient_native, library::alq_gradient_free, "AlqGradient", true, None);
     Ok(gradient_read)
 }
 
 #[napi(js_name = "alqGetStatevector")]
-pub fn alq_get_statevector(circuit: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn alq_get_statevector<'env>(env: &'env Env, circuit: Option<&NativeHandle>) -> Result<Object<'env>> {
     let circuit = share(circuit);
-    LongCall::start(move || call_alq_get_statevector(circuit, true))
+    let handles = vec![circuit.clone()];
+    LongCall::start(env, handles, move || call_alq_get_statevector(circuit, true))
 }
 
 fn call_alq_get_statevector(circuit: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -1365,7 +1645,7 @@ fn call_alq_get_statevector(circuit: Option<Arc<Handle>>, is_waiting: bool) -> R
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_get_statevector(circuit_native, &mut statevector_native) };
     check(status)?;
-    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true);
+    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true, None);
     Ok(statevector_read)
 }
 
@@ -1418,7 +1698,7 @@ fn call_alq_grover_operator(oracle: Option<Arc<Handle>>, state_preparation: Opti
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_grover_operator(oracle_native, state_preparation_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -1439,7 +1719,7 @@ fn call_alq_grover_oracle(marked_states: Vec<Option<String>>) -> Result<NativeHa
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_grover_oracle(marked_states_native, marked_state_count_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -1453,7 +1733,7 @@ fn call_alq_histogram_options_new() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_histogram_options_new(&mut options_native) };
     check(status)?;
-    let options_read = make_handle(options_native, library::alq_histogram_options_free, "AlqHistogramOptions", false);
+    let options_read = make_handle(options_native, library::alq_histogram_options_free, "AlqHistogramOptions", false, None);
     Ok(options_read)
 }
 
@@ -1595,7 +1875,7 @@ fn call_alq_instructions_get_else_block(instructions: Option<Arc<Handle>>, index
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_instructions_get_else_block(instructions_native, index_native, &mut block_native) };
     check(status)?;
-    let block_read = make_handle(block_native, library::alq_instructions_free, "AlqInstructions", false);
+    let block_read = make_handle(block_native, library::alq_instructions_free, "AlqInstructions", false, None);
     Ok(block_read)
 }
 
@@ -1613,7 +1893,7 @@ fn call_alq_instructions_get_if_block(instructions: Option<Arc<Handle>>, index: 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_instructions_get_if_block(instructions_native, index_native, &mut block_native) };
     check(status)?;
-    let block_read = make_handle(block_native, library::alq_instructions_free, "AlqInstructions", false);
+    let block_read = make_handle(block_native, library::alq_instructions_free, "AlqInstructions", false, None);
     Ok(block_read)
 }
 
@@ -1691,7 +1971,7 @@ fn call_alq_latex_options_new() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_latex_options_new(&mut options_native) };
     check(status)?;
-    let options_read = make_handle(options_native, library::alq_latex_options_free, "AlqLatexOptions", false);
+    let options_read = make_handle(options_native, library::alq_latex_options_free, "AlqLatexOptions", false, None);
     Ok(options_read)
 }
 
@@ -1721,7 +2001,7 @@ fn call_alq_measured_bits_new() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_measured_bits_new(&mut measured_native) };
     check(status)?;
-    let measured_read = make_handle(measured_native, library::alq_measured_bits_free, "AlqMeasuredBits", false);
+    let measured_read = make_handle(measured_native, library::alq_measured_bits_free, "AlqMeasuredBits", false, None);
     Ok(measured_read)
 }
 
@@ -1761,7 +2041,7 @@ fn call_alq_measured_state_get_statevector(measured: Option<Arc<Handle>>, is_wai
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_measured_state_get_statevector(measured_native, &mut statevector_native) };
     check(status)?;
-    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true);
+    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true, None);
     Ok(statevector_read)
 }
 
@@ -1794,7 +2074,7 @@ fn call_alq_multiplier(num_state_qubits: f64) -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_multiplier(num_state_qubits_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -1833,7 +2113,7 @@ fn call_alq_noise_model_new() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_noise_model_new(&mut noise_native) };
     check(status)?;
-    let noise_read = make_handle(noise_native, library::alq_noise_model_free, "AlqNoiseModel", false);
+    let noise_read = make_handle(noise_native, library::alq_noise_model_free, "AlqNoiseModel", false, None);
     Ok(noise_read)
 }
 
@@ -1997,7 +2277,7 @@ fn call_alq_phase_estimation(num_evaluation_qubits: f64, unitary: Option<Arc<Han
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_phase_estimation(num_evaluation_qubits_native, unitary_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -2018,7 +2298,7 @@ fn call_alq_prepare_state(amplitudes: Vec<AlqComplex>) -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_prepare_state(amplitudes_native, amplitude_count_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -2036,7 +2316,7 @@ fn call_alq_qaoa_ansatz(cost_operator: Option<Arc<Handle>>, reps: f64, is_waitin
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_qaoa_ansatz(cost_operator_native, reps_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -2051,7 +2331,7 @@ fn call_alq_qft(num_qubits: f64) -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_qft(num_qubits_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -2175,7 +2455,7 @@ fn call_alq_quantum_circuit_assign_parameters(circuit: Option<Arc<Handle>>, name
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_assign_parameters(circuit_native, names_native, name_count_native, values_native, value_count_native, &mut assigned_native) };
     check(status)?;
-    let assigned_read = make_handle(assigned_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let assigned_read = make_handle(assigned_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(assigned_read)
 }
 
@@ -2229,7 +2509,7 @@ fn call_alq_quantum_circuit_compose(circuit: Option<Arc<Handle>>, other: Option<
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_compose(circuit_native, other_native, qubits_native, qubit_count_native, clbits_native, clbit_count_native, &mut composed_native) };
     check(status)?;
-    let composed_read = make_handle(composed_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let composed_read = make_handle(composed_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(composed_read)
 }
 
@@ -2247,7 +2527,7 @@ fn call_alq_quantum_circuit_control(circuit: Option<Arc<Handle>>, num_ctrl_qubit
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_control(circuit_native, num_ctrl_qubits_native, &mut controlled_native) };
     check(status)?;
-    let controlled_read = make_handle(controlled_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let controlled_read = make_handle(controlled_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(controlled_read)
 }
 
@@ -2264,7 +2544,7 @@ fn call_alq_quantum_circuit_copy(circuit: Option<Arc<Handle>>, is_waiting: bool)
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_copy(circuit_native, &mut copy_native) };
     check(status)?;
-    let copy_read = make_handle(copy_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let copy_read = make_handle(copy_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(copy_read)
 }
 
@@ -2281,7 +2561,7 @@ fn call_alq_quantum_circuit_count_ops(circuit: Option<Arc<Handle>>, is_waiting: 
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_count_ops(circuit_native, &mut counts_native) };
     check(status)?;
-    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true);
+    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true, None);
     Ok(counts_read)
 }
 
@@ -2338,7 +2618,7 @@ fn call_alq_quantum_circuit_from_qasm(qasm: Option<String>) -> Result<NativeHand
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_from_qasm(qasm_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -2354,7 +2634,7 @@ fn call_alq_quantum_circuit_from_qasm_file(path: Option<String>) -> Result<Nativ
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_from_qasm_file(path_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -2407,7 +2687,7 @@ fn call_alq_quantum_circuit_get_instructions(circuit: Option<Arc<Handle>>, is_wa
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_get_instructions(circuit_native, &mut instructions_native) };
     check(status)?;
-    let instructions_read = make_handle(instructions_native, library::alq_instructions_free, "AlqInstructions", false);
+    let instructions_read = make_handle(instructions_native, library::alq_instructions_free, "AlqInstructions", false, None);
     Ok(instructions_read)
 }
 
@@ -2496,7 +2776,7 @@ fn call_alq_quantum_circuit_inverse(circuit: Option<Arc<Handle>>, is_waiting: bo
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_inverse(circuit_native, &mut inverse_native) };
     check(status)?;
-    let inverse_read = make_handle(inverse_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let inverse_read = make_handle(inverse_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(inverse_read)
 }
 
@@ -2544,7 +2824,7 @@ fn call_alq_quantum_circuit_new(num_qubits: f64, num_clbits: f64) -> Result<Nati
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_new(num_qubits_native, num_clbits_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
@@ -2596,7 +2876,7 @@ fn call_alq_quantum_circuit_power(circuit: Option<Arc<Handle>>, exponent: f64, i
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_quantum_circuit_power(circuit_native, exponent_native, &mut power_native) };
     check(status)?;
-    let power_read = make_handle(power_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let power_read = make_handle(power_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(power_read)
 }
 
@@ -2664,15 +2944,16 @@ fn call_alq_real_amplitudes(num_qubits: f64, entanglement: f64, reps: f64) -> Re
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_real_amplitudes(num_qubits_native, entanglement_native, reps_native, &mut circuit_native) };
     check(status)?;
-    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false);
+    let circuit_read = make_handle(circuit_native, library::alq_quantum_circuit_free, "AlqQuantumCircuit", false, None);
     Ok(circuit_read)
 }
 
 #[napi(js_name = "alqSimulate")]
-pub fn alq_simulate(circuit: Option<&NativeHandle>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn alq_simulate<'env>(env: &'env Env, circuit: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Object<'env>> {
     let circuit = share(circuit);
     let options = share(options);
-    LongCall::start(move || call_alq_simulate(circuit, options, true))
+    let handles = vec![circuit.clone(), options.clone()];
+    LongCall::start(env, handles, move || call_alq_simulate(circuit, options, true))
 }
 
 fn call_alq_simulate(circuit: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -2683,7 +2964,7 @@ fn call_alq_simulate(circuit: Option<Arc<Handle>>, options: Option<Arc<Handle>>,
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_simulate(circuit_native, options_native, &mut result_native) };
     check(status)?;
-    let result_read = make_handle(result_native, library::alq_simulation_result_free, "AlqSimulationResult", true);
+    let result_read = make_handle(result_native, library::alq_simulation_result_free, "AlqSimulationResult", true, None);
     Ok(result_read)
 }
 
@@ -2697,7 +2978,7 @@ fn call_alq_simulation_options_new() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_simulation_options_new(&mut options_native) };
     check(status)?;
-    let options_read = make_handle(options_native, library::alq_simulation_options_free, "AlqSimulationOptions", false);
+    let options_read = make_handle(options_native, library::alq_simulation_options_free, "AlqSimulationOptions", false, None);
     Ok(options_read)
 }
 
@@ -2779,7 +3060,7 @@ fn call_alq_simulation_result_get_counts(result: Option<Arc<Handle>>, is_waiting
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_simulation_result_get_counts(result_native, &mut counts_native) };
     check(status)?;
-    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true);
+    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true, None);
     Ok(counts_read)
 }
 
@@ -2830,7 +3111,7 @@ fn call_alq_sparse_pauli_op_copy(observable: Option<Arc<Handle>>, is_waiting: bo
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_sparse_pauli_op_copy(observable_native, &mut copy_native) };
     check(status)?;
-    let copy_read = make_handle(copy_native, library::alq_sparse_pauli_op_free, "AlqSparsePauliOp", true);
+    let copy_read = make_handle(copy_native, library::alq_sparse_pauli_op_free, "AlqSparsePauliOp", true, None);
     Ok(copy_read)
 }
 
@@ -2857,7 +3138,7 @@ fn call_alq_sparse_pauli_op_from_list(labels: Vec<Option<String>>, coefficients:
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_sparse_pauli_op_from_list(labels_native, label_count_native, coefficients_native, coefficient_count_native, &mut observable_native) };
     check(status)?;
-    let observable_read = make_handle(observable_native, library::alq_sparse_pauli_op_free, "AlqSparsePauliOp", true);
+    let observable_read = make_handle(observable_native, library::alq_sparse_pauli_op_free, "AlqSparsePauliOp", true, None);
     Ok(observable_read)
 }
 
@@ -2915,10 +3196,11 @@ fn call_alq_sparse_pauli_op_num_qubits(observable: Option<Arc<Handle>>, is_waiti
 }
 
 #[napi(js_name = "alqStatevectorEvolve")]
-pub fn alq_statevector_evolve(statevector: Option<&NativeHandle>, circuit: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn alq_statevector_evolve<'env>(env: &'env Env, statevector: Option<&NativeHandle>, circuit: Option<&NativeHandle>) -> Result<Object<'env>> {
     let statevector = share(statevector);
     let circuit = share(circuit);
-    LongCall::start(move || call_alq_statevector_evolve(statevector, circuit, true))
+    let handles = vec![statevector.clone(), circuit.clone()];
+    LongCall::start(env, handles, move || call_alq_statevector_evolve(statevector, circuit, true))
 }
 
 fn call_alq_statevector_evolve(statevector: Option<Arc<Handle>>, circuit: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -2929,7 +3211,7 @@ fn call_alq_statevector_evolve(statevector: Option<Arc<Handle>>, circuit: Option
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_statevector_evolve(statevector_native, circuit_native, &mut evolved_native) };
     check(status)?;
-    let evolved_read = make_handle(evolved_native, library::alq_statevector_free, "AlqStatevector", true);
+    let evolved_read = make_handle(evolved_native, library::alq_statevector_free, "AlqStatevector", true, None);
     Ok(evolved_read)
 }
 
@@ -2964,7 +3246,7 @@ fn call_alq_statevector_from_label(label: Option<String>) -> Result<NativeHandle
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_statevector_from_label(label_native, &mut statevector_native) };
     check(status)?;
-    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true);
+    let statevector_read = make_handle(statevector_native, library::alq_statevector_free, "AlqStatevector", true, None);
     Ok(statevector_read)
 }
 
@@ -3032,9 +3314,10 @@ fn call_alq_statevector_get_probabilities(statevector: Option<Arc<Handle>>, is_w
 }
 
 #[napi(js_name = "alqStatevectorMeasure")]
-pub fn alq_statevector_measure(statevector: Option<&NativeHandle>, qubits: Vec<f64>, seed: Option<BigInt>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn alq_statevector_measure<'env>(env: &'env Env, statevector: Option<&NativeHandle>, qubits: Vec<f64>, seed: Option<BigInt>) -> Result<Object<'env>> {
     let statevector = share(statevector);
-    LongCall::start(move || call_alq_statevector_measure(statevector, qubits, seed, true))
+    let handles = vec![statevector.clone()];
+    LongCall::start(env, handles, move || call_alq_statevector_measure(statevector, qubits, seed, true))
 }
 
 fn call_alq_statevector_measure(statevector: Option<Arc<Handle>>, qubits: Vec<f64>, seed: Option<BigInt>, is_waiting: bool) -> Result<NativeHandle> {
@@ -3058,7 +3341,7 @@ fn call_alq_statevector_measure(statevector: Option<Arc<Handle>>, qubits: Vec<f6
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_statevector_measure(statevector_native, qubits_native, qubit_count_native, seed_native, &mut measured_native) };
     check(status)?;
-    let measured_read = make_handle(measured_native, library::alq_measured_state_free, "AlqMeasuredState", true);
+    let measured_read = make_handle(measured_native, library::alq_measured_state_free, "AlqMeasuredState", true, None);
     Ok(measured_read)
 }
 
@@ -3080,9 +3363,10 @@ fn call_alq_statevector_num_qubits(statevector: Option<Arc<Handle>>, is_waiting:
 }
 
 #[napi(js_name = "alqStatevectorSampleCounts")]
-pub fn alq_statevector_sample_counts(statevector: Option<&NativeHandle>, shots: BigInt, seed: Option<BigInt>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn alq_statevector_sample_counts<'env>(env: &'env Env, statevector: Option<&NativeHandle>, shots: BigInt, seed: Option<BigInt>) -> Result<Object<'env>> {
     let statevector = share(statevector);
-    LongCall::start(move || call_alq_statevector_sample_counts(statevector, shots, seed, true))
+    let handles = vec![statevector.clone()];
+    LongCall::start(env, handles, move || call_alq_statevector_sample_counts(statevector, shots, seed, true))
 }
 
 fn call_alq_statevector_sample_counts(statevector: Option<Arc<Handle>>, shots: BigInt, seed: Option<BigInt>, is_waiting: bool) -> Result<NativeHandle> {
@@ -3101,7 +3385,7 @@ fn call_alq_statevector_sample_counts(statevector: Option<Arc<Handle>>, shots: B
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_statevector_sample_counts(statevector_native, shots_native, seed_native, &mut counts_native) };
     check(status)?;
-    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true);
+    let counts_read = make_handle(counts_native, library::alq_counts_free, "AlqCounts", true, None);
     Ok(counts_read)
 }
 
@@ -3115,7 +3399,7 @@ fn call_alq_svg_options_new() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_svg_options_new(&mut options_native) };
     check(status)?;
-    let options_read = make_handle(options_native, library::alq_svg_options_free, "AlqSvgOptions", false);
+    let options_read = make_handle(options_native, library::alq_svg_options_free, "AlqSvgOptions", false, None);
     Ok(options_read)
 }
 
@@ -3180,7 +3464,7 @@ fn call_alq_target_copy(target: Option<Arc<Handle>>, is_waiting: bool) -> Result
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_target_copy(target_native, &mut copy_native) };
     check(status)?;
-    let copy_read = make_handle(copy_native, library::alq_target_free, "AlqTarget", true);
+    let copy_read = make_handle(copy_native, library::alq_target_free, "AlqTarget", true, None);
     Ok(copy_read)
 }
 
@@ -3196,7 +3480,7 @@ fn call_alq_target_from_device_config(text: Option<String>) -> Result<NativeHand
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_target_from_device_config(text_native, &mut target_native) };
     check(status)?;
-    let target_read = make_handle(target_native, library::alq_target_free, "AlqTarget", true);
+    let target_read = make_handle(target_native, library::alq_target_free, "AlqTarget", true, None);
     Ok(target_read)
 }
 
@@ -3284,16 +3568,17 @@ fn call_alq_target_new(num_qubits: f64, couplings: Vec<AlqCoupling>, basis_gates
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_target_new(num_qubits_native, couplings_native, coupling_count_native, basis_gates_native, basis_gate_count_native, &mut target_native) };
     check(status)?;
-    let target_read = make_handle(target_native, library::alq_target_free, "AlqTarget", true);
+    let target_read = make_handle(target_native, library::alq_target_free, "AlqTarget", true, None);
     Ok(target_read)
 }
 
 #[napi(js_name = "alqTranspile")]
-pub fn alq_transpile(circuit: Option<&NativeHandle>, target: Option<&NativeHandle>, options: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn alq_transpile<'env>(env: &'env Env, circuit: Option<&NativeHandle>, target: Option<&NativeHandle>, options: Option<&NativeHandle>) -> Result<Object<'env>> {
     let circuit = share(circuit);
     let target = share(target);
     let options = share(options);
-    LongCall::start(move || call_alq_transpile(circuit, target, options, true))
+    let handles = vec![circuit.clone(), target.clone(), options.clone()];
+    LongCall::start(env, handles, move || call_alq_transpile(circuit, target, options, true))
 }
 
 fn call_alq_transpile(circuit: Option<Arc<Handle>>, target: Option<Arc<Handle>>, options: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -3305,7 +3590,7 @@ fn call_alq_transpile(circuit: Option<Arc<Handle>>, target: Option<Arc<Handle>>,
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_transpile(circuit_native, target_native, options_native, &mut fitted_native) };
     check(status)?;
-    let fitted_read = make_handle(fitted_native, library::alq_fitted_circuit_free, "AlqFittedCircuit", true);
+    let fitted_read = make_handle(fitted_native, library::alq_fitted_circuit_free, "AlqFittedCircuit", true, None);
     Ok(fitted_read)
 }
 
@@ -3319,7 +3604,7 @@ fn call_alq_transpile_options_new() -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::alq_transpile_options_new(&mut options_native) };
     check(status)?;
-    let options_read = make_handle(options_native, library::alq_transpile_options_free, "AlqTranspileOptions", false);
+    let options_read = make_handle(options_native, library::alq_transpile_options_free, "AlqTranspileOptions", false, None);
     Ok(options_read)
 }
 

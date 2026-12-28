@@ -227,6 +227,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- JavaScript: a long call runs on a thread of its own and waits its turn for a handle in a queue, and a handle is freed
+  off the event loop. As many run at once as there are processors, at least four, and `UV_THREADPOOL_SIZE` has no say.
 - Every language: the packages on Linux need glibc 2.34, as RHEL 9 has. They needed 2.35.
 - `alqontrol`: a sized integer keeps its size through an expression: two `uint[8]` that are 200 and 100 add up to
   44. The sum was 300 until it was stored.
@@ -273,6 +275,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `alqontrol-cli`: `alq fmt` keeps an `else` whose braces hold only a comment. It left the `else` out.
 - `alqontrol`: an OpenQASM 2 program with both `qreg p[1];` and `qreg p_[1];` is converted. The two were given
   one name.
 - `alqontrol`: a register named as a gate of `stdgates.inc`, and an angle that names a qubit register, are
