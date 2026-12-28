@@ -35,6 +35,7 @@
 mod backend;
 mod connection;
 mod job;
+mod key;
 mod memory;
 mod messages;
 mod provider;

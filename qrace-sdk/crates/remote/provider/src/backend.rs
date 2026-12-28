@@ -12,13 +12,14 @@
 
 //! A quantum computer that runs circuits.
 
-use alqontrol_circuit::QuantumCircuit;
+use alqontrol_circuit::{QuantumCircuit, Register};
 use alqontrol_transpiler::Target;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
 use crate::connection::Connection;
-use crate::job::Job;
-use crate::messages::{Calibration, CreatedJob, Device, JobCircuit, JobFile, JobParams, NewJob};
+use crate::job::{Job, get_jobs_path};
+use crate::key::get_random_uuid;
+use crate::messages::{Calibration, CreatedJob, Device, JobCircuit, JobParams, NewJob};
 
 const DEFAULT_SHOTS: u64 = 1024;
 /// What a backend plays as one pulse or none on one qubit.
@@ -106,12 +107,25 @@ impl Backend {
             meas_level: COUNTS_LEVEL,
             meas_return: EACH_SHOT,
         };
-        let created = self.create_job()?;
-        self.upload_job(&created, params)?;
-        Ok(Job::new(created, cregs, self.connection.clone()))
+        let job = self.make_job(cregs)?;
+        job.upload(params)?;
+        Ok(job)
     }
 
-    /// Asks the server for a job, which it gives an id, and a token to send it with.
+    /// A job that is yet to be uploaded. A frontend gives it an id and a token to send it with;
+    /// a backend takes the id it is given.
+    fn make_job(&self, cregs: Vec<Vec<Register>>) -> Result<Job> {
+        let connection = self.connection.clone();
+        if self.connection.is_to_backend() {
+            let path = get_jobs_path(&self.name);
+            let job = Job::at_backend(get_random_uuid()?, path, connection);
+            return Ok(job.with_cregs(cregs));
+        }
+        let created = self.create_job()?;
+        Ok(Job::at_frontend(created, connection).with_cregs(cregs))
+    }
+
+    /// Asks a frontend for a job.
     fn create_job(&self) -> Result<CreatedJob> {
         let calibration = self.get_calibration()?;
         let calibration_date = calibration.and_then(|found| found.last_calibrated);
@@ -123,31 +137,15 @@ impl Backend {
         self.connection.post("/jobs/", &message, action)
     }
 
-    fn upload_job(&self, created: &CreatedJob, params: JobParams) -> Result<()> {
-        let file = JobFile {
-            job_id: &created.job_id,
-            params,
-        };
-        let sent = self
-            .connection
-            .upload(&created.upload_url, &created.access_token, &file);
-        if sent.is_err() {
-            // The server would wait for this job for good. What went wrong with sending it is
-            // what the caller needs to know, so a failure of the deletion is not reported.
-            let path = format!("/jobs/{}", created.job_id);
-            let _ = self
-                .connection
-                .delete(&path, "the job could not be deleted");
-        }
-        sent
-    }
-
     /// The latest calibration, or `None` if the backend has not been calibrated yet.
     fn get_calibration(&self) -> Result<Option<Calibration>> {
         if !self.device.characterized {
             return Ok(None);
         }
-        let path = format!("/calibrations/{}", self.name);
+        let path = match self.connection.is_to_backend() {
+            true => format!("/{}/dynamic-properties", self.name),
+            false => format!("/calibrations/{}", self.name),
+        };
         let action = "the calibration of the backend could not be read";
         let calibration = self.connection.get(&path, action)?;
         Ok(Some(calibration))

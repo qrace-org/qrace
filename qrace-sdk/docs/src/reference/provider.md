@@ -30,14 +30,46 @@ println!("{:?}", job.result()?.counts[0]);
 | On another computer of the network | `http://192.168.1.20:8002` |
 | On this computer | `http://localhost:8002` |
 
-- **The token** is the app token that the server's dashboard gives an account. A server that asks for none is given none.
+- **The token** is the app token that the server's dashboard gives an account. One that asks for none is given none.
 - **Use `https`** for a server that is not on this computer: with `http`, anyone on the way can read the token. The
   certificates that the operating system trusts are trusted here.
 - **The backend is reached too.** The server says where a job is to be sent, which is the URL that the backend
   told it. A backend that calls itself `http://localhost:8000` can only be sent jobs from its own computer: its
   settings must name an address that yours can reach.
 - **The frontend and the backend both run**, also when all is on one computer: the backend takes a job only with the
-  token that the server asked it for.
+  token that the server asked it for. Without a frontend, a program needs [a key](#straight-to-a-backend).
+
+## Straight to a backend
+
+A backend also takes jobs from a program whose public key its admin has registered, with no frontend in between. A key
+is to a backend what an API key is to a web service, except that it is never sent: each request is signed with it.
+
+```rust,ignore
+let provider = Provider::with_key("http://192.168.1.20:8000", "lab-laptop", "lab-laptop.key")?;
+```
+
+1. Make a pair of keys. The first file is yours alone, and the second is for the admin:
+
+   ```shell
+   (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out lab-laptop.key)
+   openssl pkey -in lab-laptop.key -pubout -out lab-laptop.pem
+   ```
+
+2. The admin registers `lab-laptop.pem` under a name, as "Registered clients" of tergite-backend-rs's `docs/auth.md`
+   says, with the networks it may be used from and the day it expires.
+3. Give `Provider::with_key` the URL of the backend, that name and the file of the private key. The rest is as with a
+   frontend: the same `Backend` and `Job`.
+
+- **`provider.for_user(user)`** is the same backend asked for one of your own users, whose jobs no other user sees. With
+  it a server sends jobs for the people who use it, as a frontend does. Check who they are first: the backend takes your
+  word for it. A user is named with letters, digits and any of `-_.@`.
+- **Keep the private key to yourself**: readable by its owner only, out of version control, and one for each program.
+  The admin cuts one off by taking it out of the backend's file.
+- **Use `https`** here too, unless all is on one computer. A signature keeps a request from being changed or sent again,
+  not from being read, and the answers are not signed.
+- **The clock must be right**, as a request holds for a short time only.
+- **A refusal says only `user not authenticated`**, whatever is wrong. The reason is in the backend's log: a name or a
+  key it does not know, a key that has expired, a network that is not allowed, or a clock that is off.
 
 ## Backends
 
@@ -66,7 +98,7 @@ one option is `shots`, how many times each circuit is run: 1024 unless told othe
 | `job.status()` | `Queued`, `Running`, `Done`, `Cancelled` or `Failed`, asked of the server |
 | `job.wait(timeout)` | The same, once the job has ended or the time is over |
 | `job.result()` | What was measured. It waits for the end of the job |
-| `job.cancel()` | Asks the backend to cancel it. Only the program that sent a job can |
+| `job.cancel()` | Asks the backend to cancel it. At a frontend, only the program that sent a job can |
 
 A result has the `shots`, and the `counts` of each circuit in the order they were sent, with the keys that
 [a simulation](simulator.md#counts) has.
@@ -80,7 +112,7 @@ named, so the key `10 0` of two registers is `100` there.
 | --- | --- |
 | `Connection` | The server or the backend cannot be reached |
 | `Timeout` | It did not answer: 30 seconds for a question, 5 minutes for sending a job |
-| `InvalidInput` | It refused what it was asked, and says why: a token it does not know, too many shots, a gate it lacks |
+| `InvalidInput` | It refused what it was asked, and says why: a token or a key it does not know, too many shots, a gate it lacks |
 | `Instrument` | It failed itself, or the job did or was cancelled |
 
 A job that could not be sent is deleted at the server, so that none is left there waiting for good.

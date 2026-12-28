@@ -18,10 +18,11 @@ use std::time::Duration;
 use rfqontrol_error::{Error, ErrorKind, Result};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use ureq::http::{Response, StatusCode};
+use ureq::http::{Request, Response, StatusCode};
 use ureq::tls::{RootCerts, TlsConfig};
-use ureq::{Agent, Body};
+use ureq::{Agent, AsSendBody, Body};
 
+use crate::key::{ClientKey, Question};
 use crate::messages::{JobFile, Refusal};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -30,24 +31,64 @@ const TRANSFER_TIMEOUT: Duration = Duration::from_secs(300);
 /// More than the largest job measures: 20 circuits of a million shots.
 const MAX_ANSWER_BYTES: u64 = 1 << 30;
 
-/// A server, the token of an account on it, and the connections that are open.
+/// A server, what proves who asks it, and the connections that are open.
 #[derive(Clone)]
 pub(crate) struct Connection {
     url: String,
-    token: Option<String>,
+    account: Account,
     // ureq shares the open connections between the copies of an agent.
     agent: Agent,
 }
 
-// Written by hand so that the token is never printed.
+/// What proves who sends a request.
+#[derive(Clone)]
+pub(crate) enum Account {
+    /// Nothing: the server lets anyone in.
+    Anyone,
+    /// A token that a frontend gave.
+    Token(String),
+    /// A key that a backend knows, which signs each request.
+    Key(ClientKey),
+}
+
+/// Where a backend takes a job, and what proves whose it is.
+#[derive(Clone)]
+pub(crate) enum JobRoute {
+    /// The URL that a frontend named, with the token it gave for this job alone.
+    Token { url: String, token: String },
+    /// A path of the backend itself, asked with the account's key.
+    Key { path: String },
+}
+
+/// What a request carries.
+struct Content {
+    content_type: String,
+    body: String,
+    timeout: Duration,
+}
+
+type Headers = Vec<(&'static str, String)>;
+type Answer = std::result::Result<Response<Body>, ureq::Error>;
+
+// Written by hand so that no token is ever printed.
 impl fmt::Debug for Connection {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "Connection({})", self.url)
     }
 }
 
+// Written by hand so that no token is ever printed.
+impl fmt::Debug for JobRoute {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Token { url, .. } => write!(formatter, "JobRoute({url})"),
+            Self::Key { path } => write!(formatter, "JobRoute({path})"),
+        }
+    }
+}
+
 impl Connection {
-    pub(crate) fn new(url: &str, token: Option<&str>) -> Result<Self> {
+    pub(crate) fn new(url: &str, account: Account) -> Result<Self> {
         let url = url.trim_end_matches('/');
         if !url.starts_with("http://") && !url.starts_with("https://") {
             let message = format!("the URL '{url}' starts with neither http:// nor https://");
@@ -55,7 +96,7 @@ impl Connection {
         }
         Ok(Self {
             url: url.to_owned(),
-            token: token.map(str::to_owned),
+            account,
             agent: get_agent(),
         })
     }
@@ -64,14 +105,28 @@ impl Connection {
         &self.url
     }
 
+    pub(crate) fn account(&self) -> &Account {
+        &self.account
+    }
+
+    /// The same server, asked by another account.
+    pub(crate) fn with_account(&self, account: Account) -> Self {
+        Self {
+            account,
+            ..self.clone()
+        }
+    }
+
+    /// Whether the server is a backend itself, rather than a frontend that knows some.
+    pub(crate) fn is_to_backend(&self) -> bool {
+        matches!(self.account, Account::Key(_))
+    }
+
     /// Gets what the server has at a path. `action` starts the message of an error.
     pub(crate) fn get<T: DeserializeOwned>(&self, path: &str, action: &str) -> Result<T> {
-        let mut request = self.agent.get(self.get_address(path));
-        if let Some(token) = &self.token {
-            request = request.header("Authorization", get_authorization(token));
-        }
-        let request = request.config().timeout_global(Some(TRANSFER_TIMEOUT));
-        read_answer(request.build().call(), action)
+        let mut response = self.ask("GET", path, None, action)?;
+        let body = response.body_mut().with_config().limit(MAX_ANSWER_BYTES);
+        body.read_json().map_err(|error| get_failure(error, action))
     }
 
     /// Sends a message to a path of the server, and gives what it answers.
@@ -81,60 +136,153 @@ impl Connection {
         message: &impl Serialize,
         action: &str,
     ) -> Result<T> {
-        let mut request = self.agent.post(self.get_address(path));
-        if let Some(token) = &self.token {
-            request = request.header("Authorization", get_authorization(token));
-        }
-        read_answer(request.send_json(message), action)
+        let content = Content::json(message)?;
+        let mut response = self.ask("POST", path, Some(content), action)?;
+        let answer = response.body_mut().read_json();
+        answer.map_err(|error| get_failure(error, action))
     }
 
     pub(crate) fn delete(&self, path: &str, action: &str) -> Result<()> {
-        let mut request = self.agent.delete(self.get_address(path));
-        if let Some(token) = &self.token {
-            request = request.header("Authorization", get_authorization(token));
-        }
-        check_answer(request.call(), action)?;
+        self.ask("DELETE", path, None, action)?;
         Ok(())
     }
 
-    /// Uploads a job to the backend that runs it, with the token of that job alone.
-    pub(crate) fn upload(&self, url: &str, job_token: &str, file: &JobFile) -> Result<()> {
+    /// Uploads a job to the backend that runs it.
+    pub(crate) fn upload(&self, route: &JobRoute, file: &JobFile) -> Result<()> {
+        let content = Content::form(file)?;
         let action = "the job could not be sent to the backend";
-        let content = serde_json::to_string(file)
-            .map_err(|error| Error::new(ErrorKind::InvalidInput, error.to_string()))?;
+        self.ask_backend(route, "", content, action)
+    }
+
+    /// Asks the backend that runs a job to cancel it.
+    pub(crate) fn cancel(&self, route: &JobRoute, job_id: &str) -> Result<()> {
+        let content = Content::json(&serde_json::json!({}))?;
+        let action = "the job could not be cancelled";
+        self.ask_backend(route, &format!("/{job_id}/cancel"), content, action)
+    }
+
+    /// Sends a request about a job to where its backend takes them, or to a path below that.
+    fn ask_backend(
+        &self,
+        route: &JobRoute,
+        path: &str,
+        content: Content,
+        action: &str,
+    ) -> Result<()> {
+        match route {
+            JobRoute::Token { url, token } => {
+                let address = format!("{url}{path}");
+                let headers = vec![get_authorization(token)];
+                self.send("POST", &address, headers, Some(content), action)?;
+            }
+            JobRoute::Key { path: root } => {
+                self.ask("POST", &format!("{root}{path}"), Some(content), action)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Sends a request to a path of the server, with what proves who sends it.
+    fn ask(
+        &self,
+        method: &'static str,
+        path: &str,
+        content: Option<Content>,
+        action: &str,
+    ) -> Result<Response<Body>> {
+        let headers = self.get_headers(method, path, content.as_ref())?;
+        self.send(method, &self.get_address(path), headers, content, action)
+    }
+
+    /// The headers that prove who sends a request.
+    fn get_headers(
+        &self,
+        method: &'static str,
+        path: &str,
+        content: Option<&Content>,
+    ) -> Result<Headers> {
+        match &self.account {
+            Account::Anyone => Ok(Vec::new()),
+            Account::Token(token) => Ok(vec![get_authorization(token)]),
+            Account::Key(key) => {
+                let body = content.map_or("", |content| &content.body).as_bytes();
+                key.get_headers(&Question { method, path, body })
+            }
+        }
+    }
+
+    /// Sends a request, and gives the answer if the server did as it was asked.
+    fn send(
+        &self,
+        method: &str,
+        address: &str,
+        headers: Headers,
+        content: Option<Content>,
+        action: &str,
+    ) -> Result<Response<Body>> {
+        let mut request = Request::builder().method(method).uri(address);
+        for (name, value) in headers {
+            request = request.header(name, value);
+        }
+        let answer = match content {
+            Some(content) => {
+                let request = request.header("Content-Type", content.content_type);
+                self.run(request.body(content.body), content.timeout)
+            }
+            None if method == "GET" => self.run(request.body(()), TRANSFER_TIMEOUT),
+            None => self.run(request.body(()), REQUEST_TIMEOUT),
+        };
+        check_answer(answer, action)
+    }
+
+    // `impl AsSendBody` is whatever ureq can send: here a text, or `()` for nothing.
+    fn run(
+        &self,
+        request: ureq::http::Result<Request<impl AsSendBody>>,
+        timeout: Duration,
+    ) -> Answer {
+        let request = self.agent.configure_request(request?);
+        let request = request.timeout_global(Some(timeout));
+        self.agent.run(request.build())
+    }
+
+    fn get_address(&self, path: &str) -> String {
+        format!("{}{path}", self.url)
+    }
+}
+
+impl Content {
+    fn json(message: &impl Serialize) -> Result<Self> {
+        Ok(Self {
+            content_type: "application/json".to_owned(),
+            body: get_json(message)?,
+            timeout: REQUEST_TIMEOUT,
+        })
+    }
+
+    /// The form that uploads the file of a job.
+    fn form(file: &JobFile) -> Result<Self> {
+        let content = get_json(file)?;
         // JSON on one line cannot hold the line that ends a part, whatever the circuits have.
         let boundary = format!("alqontrol-{}", file.job_id);
-        let form = format!(
+        let body = format!(
             "--{boundary}\r\n\
              Content-Disposition: form-data; name=\"upload_file\"; filename=\"{}.json\"\r\n\
              Content-Type: application/json\r\n\r\n\
              {content}\r\n--{boundary}--\r\n",
             file.job_id
         );
-        let request = self
-            .agent
-            .post(url)
-            .header("Authorization", get_authorization(job_token))
-            .content_type(format!("multipart/form-data; boundary={boundary}"));
-        let request = request.config().timeout_global(Some(TRANSFER_TIMEOUT));
-        check_answer(request.build().send(form), action)?;
-        Ok(())
+        Ok(Self {
+            content_type: format!("multipart/form-data; boundary={boundary}"),
+            body,
+            timeout: TRANSFER_TIMEOUT,
+        })
     }
+}
 
-    /// Asks the backend that runs a job to cancel it, with the token of that job alone.
-    pub(crate) fn cancel(&self, url: &str, job_token: &str) -> Result<()> {
-        let request = self
-            .agent
-            .post(url)
-            .header("Authorization", get_authorization(job_token));
-        let answer = request.send_json(serde_json::json!({}));
-        check_answer(answer, "the job could not be cancelled")?;
-        Ok(())
-    }
-
-    fn get_address(&self, path: &str) -> String {
-        format!("{}{path}", self.url)
-    }
+fn get_json(message: &impl Serialize) -> Result<String> {
+    serde_json::to_string(message)
+        .map_err(|error| Error::new(ErrorKind::InvalidInput, error.to_string()))
 }
 
 fn get_agent() -> Agent {
@@ -151,24 +299,12 @@ fn get_agent() -> Agent {
     Agent::new_with_config(config)
 }
 
-fn get_authorization(token: &str) -> String {
-    format!("Bearer {token}")
-}
-
-fn read_answer<T: DeserializeOwned>(
-    answer: std::result::Result<Response<Body>, ureq::Error>,
-    action: &str,
-) -> Result<T> {
-    let mut response = check_answer(answer, action)?;
-    let body = response.body_mut().with_config().limit(MAX_ANSWER_BYTES);
-    body.read_json().map_err(|error| get_failure(error, action))
+fn get_authorization(token: &str) -> (&'static str, String) {
+    ("Authorization", format!("Bearer {token}"))
 }
 
 /// The answer to a request that the server did as it was asked.
-fn check_answer(
-    answer: std::result::Result<Response<Body>, ureq::Error>,
-    action: &str,
-) -> Result<Response<Body>> {
+fn check_answer(answer: Answer, action: &str) -> Result<Response<Body>> {
     let mut response = answer.map_err(|error| get_failure(error, action))?;
     let status = response.status();
     if status.is_success() {

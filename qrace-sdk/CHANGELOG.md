@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `alqontrol` and every language: circuits are sent as jobs to the backends of a Tergite server at any URL, this
   computer's too, with `Provider`, `Backend` and `Job`. A circuit left the library only as text.
+- `alqontrol`: `Provider::with_key` sends jobs straight to a backend that has the caller's public key, and
+  `provider.for_user` for the caller's own users. Jobs needed a frontend.
 - `alqontrol-ffi`: `ALQ_CONNECTION_ERROR`, `ALQ_TIMEOUT` and `ALQ_BACKEND_ERROR`, and a kind of error for each in every
   language. Only a provider and what comes from it give them.
 - `alqontrol-ffi`: `alq_statevector_get_memory_size` gives how many bytes a state takes, and JavaScript's garbage

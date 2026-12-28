@@ -220,7 +220,10 @@ is for tests and examples only.
 
 - **Calls block.** A long simulation is the caller's to put on a thread.
 - **Only a provider uses the network**, and only with the server it is given and the backend that server names. The
-  backend is sent the token of the job, and never that of the account. No token is printed.
+  backend is sent the token of the job, and never that of the account. No token or key is printed.
+- **A key signs and is never sent.** A provider of a backend itself signs each request with the caller's private key, as
+  tergite-backend-rs's `docs/auth.md` says. The key stays in the library, so a frontend written in any language can
+  leave the signing to it.
 - **A circuit is changed by one thread at a time**, and read by any number of them while none changes it. Simulating
   holds no state between calls.
 - **Errors are one type**, rfqontrol's: a kind, a message, and the line and column of what a program is refused
@@ -235,7 +238,8 @@ is for tests and examples only.
   Qiskit Aer on fixtures. Python is needed to write the fixtures only.
 - **What is written is what rfqontrol converts**: its gates give the same unitary, up to a global phase.
 - **Drawings are compared with text kept in the repository.**
-- **Jobs are sent to a stand-in** for the server and its backend, over HTTP on the computer of the tests.
+- **Jobs are sent to a stand-in** for the server and its backend, over HTTP on the computer of the tests. Its private
+  key, `crates/remote/stand-in/client_key.pem`, was made for the tests and opens nothing else.
 
 ## What it is built from
 
@@ -243,7 +247,7 @@ alqontrol is Apache-2.0.
 
 - **rfqontrol** (Apache-2.0): the OpenQASM 3 parser and printer, the gate maths and the error type.
 - **ureq** (MIT or Apache-2.0) and **rustls** (Apache-2.0, ISC or MIT): HTTP and its encryption. Both are Rust, so a
-  package needs no OpenSSL.
+  package needs no OpenSSL. **AWS-LC** (Apache-2.0 or ISC, and others), which rustls encrypts with, also signs.
 - **Qiskit** (Apache-2.0): its names and the look of its drawings. No code is derived from it.
 
 ## Risks

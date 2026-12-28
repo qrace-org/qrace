@@ -1,0 +1,178 @@
+// This code is part of alqontrol.
+//
+// (C) Copyright Chalmers Next Labs 2026
+//
+// This code is licensed under the Apache License, Version 2.0. You may
+// obtain a copy of this license in the LICENSE file in the root directory
+// of this source tree or at http://www.apache.org/licenses/LICENSE-2.0.
+//
+// Any modifications or derivative works of this code must retain this
+// copyright notice, and modified files need to carry a notice indicating
+// that they have been altered from the originals.
+
+//! Jobs sent to a stand-in for a backend, with no frontend in between.
+
+mod utils;
+
+use std::fs;
+use std::path::PathBuf;
+
+use alqontrol_circuit::QuantumCircuit;
+use alqontrol_provider::{JobStatus, Provider, RunOptions};
+use aws_lc_rs::digest::{SHA256, digest};
+use aws_lc_rs::rsa::KeyPair;
+use aws_lc_rs::signature::{KeyPair as _, RSA_PSS_2048_8192_SHA256, UnparsedPublicKey};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use rfqontrol_error::ErrorKind;
+use rustls_pki_types::PrivatePkcs8KeyDer;
+use rustls_pki_types::pem::PemObject;
+use utils::{Request, StandIn};
+
+const NAMES: (&str, u16, &str) = ("GET /devices", 200, r#"["sim_1q"]"#);
+const DEVICE: (&str, u16, &str) = (
+    "GET /sim_1q/static-properties",
+    200,
+    r#"{"name": "sim_1q", "version": "1.0", "number_of_qubits": 1, "is_online": true,
+        "is_simulator": true, "characterized": true, "coupling_map": [],
+        "qubit_ids_coupler_map": []}"#,
+);
+const UPLOADED: (&str, u16, &str) = ("POST /sim_1q/jobs", 200, "{}");
+
+fn get_key_file() -> PathBuf {
+    PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../stand-in/client_key.pem"
+    ))
+}
+
+fn get_provider(server: &StandIn) -> Provider {
+    Provider::with_key(&server.url, "lab", get_key_file()).unwrap()
+}
+
+fn get_circuit() -> QuantumCircuit {
+    let mut circuit = QuantumCircuit::new(1, 1).unwrap();
+    circuit.x(0).unwrap();
+    circuit.measure(0, 0).unwrap();
+    circuit
+}
+
+/// Refuses a request whose signature is not of all it says.
+fn check_signature(request: &Request) {
+    let header = |name: &str| match request.client_headers.get(name) {
+        Some(value) => value.as_str(),
+        None => "",
+    };
+    let (method, path) = request.line.split_once(' ').unwrap();
+    let body_digest = digest(&SHA256, request.body.as_bytes());
+    let body_digest: String = body_digest
+        .as_ref()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let message = format!(
+        "tergite-client-v1\n{}\n{}\n{}\n{}\n{method}\n{path}\n\n{body_digest}",
+        header("x-client-name"),
+        header("x-client-user"),
+        header("x-client-request-id"),
+        header("x-client-timestamp"),
+    );
+    let der = PrivatePkcs8KeyDer::from_pem_file(get_key_file()).unwrap();
+    let key = KeyPair::from_pkcs8(der.secret_pkcs8_der()).unwrap();
+    let signature = STANDARD.decode(header("x-client-signature")).unwrap();
+    UnparsedPublicKey::new(&RSA_PSS_2048_8192_SHA256, key.public_key())
+        .verify(message.as_bytes(), &signature)
+        .unwrap();
+}
+
+#[test]
+fn a_job_is_sent_with_requests_that_are_each_signed_once() {
+    let server = StandIn::start(&[NAMES, DEVICE, UPLOADED]);
+    let backend = get_provider(&server).get_backend("sim_1q").unwrap();
+
+    let job = backend
+        .run(&[get_circuit()], &RunOptions::default())
+        .unwrap();
+
+    let requests = server.get_requests();
+    let mut request_ids = Vec::new();
+    for request in &requests {
+        check_signature(request);
+        assert!(request.authorization.is_empty());
+        request_ids.push(&request.client_headers["x-client-request-id"]);
+    }
+    request_ids.sort();
+    request_ids.dedup();
+    assert_eq!(request_ids.len(), 3);
+    assert!(requests[2].body.contains(job.job_id()));
+    let parts: Vec<usize> = job.job_id().split('-').map(str::len).collect();
+    assert_eq!(parts, [8, 4, 4, 4, 12]);
+    assert_eq!(&job.job_id()[14..15], "4");
+}
+
+#[test]
+fn a_job_is_found_and_cancelled_by_its_id() {
+    let known = ("GET /sim_1q/jobs/a-job", 200, r#"{"status": "pending"}"#);
+    let cancelled = ("POST /sim_1q/jobs/a-job/cancel", 200, "{}");
+    let server = StandIn::start(&[NAMES, known, cancelled]);
+    let provider = get_provider(&server);
+
+    let job = provider.job("a-job").unwrap();
+    job.cancel().unwrap();
+
+    assert_eq!(
+        server.get_lines().last().unwrap(),
+        "POST /sim_1q/jobs/a-job/cancel"
+    );
+    assert_eq!(job.status().unwrap(), JobStatus::Queued);
+    let missing = provider.job("another").unwrap_err();
+    assert_eq!(missing.kind, ErrorKind::InvalidInput);
+    assert!(missing.message.contains("another"));
+}
+
+#[test]
+fn requests_can_be_made_for_a_user_of_the_client() {
+    let server = StandIn::start(&[NAMES, DEVICE]);
+    let provider = get_provider(&server);
+
+    provider.for_user("ada").unwrap().backends().unwrap();
+
+    for request in server.get_requests() {
+        check_signature(&request);
+        assert_eq!(request.client_headers["x-client-user"], "ada");
+    }
+    assert!(provider.for_user("a b").is_err());
+    let frontend = Provider::new(&server.url, Some("app-token")).unwrap();
+    let refused = frontend.for_user("ada").unwrap_err();
+    assert_eq!(refused.kind, ErrorKind::Unsupported);
+}
+
+#[test]
+fn a_key_that_cannot_be_used_is_refused_before_anything_is_sent() {
+    let folder = std::env::temp_dir().join(format!("alqontrol-key-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let not_a_key = folder.join("not_a_key.pem");
+    fs::write(&not_a_key, "hello").unwrap();
+    let url = "http://localhost:8000";
+
+    let missing = Provider::with_key(url, "lab", folder.join("missing.pem")).unwrap_err();
+    let unreadable = Provider::with_key(url, "lab", &not_a_key).unwrap_err();
+    let unnamed = Provider::with_key(url, "", get_key_file()).unwrap_err();
+
+    fs::remove_dir_all(&folder).unwrap();
+    assert!(missing.message.contains("missing.pem"));
+    assert!(unreadable.message.contains("not_a_key.pem"));
+    assert!(unnamed.message.contains("name of a client"));
+}
+
+#[test]
+fn a_provider_never_prints_its_key() {
+    let provider = Provider::with_key("http://localhost:8000", "lab", get_key_file()).unwrap();
+
+    let printed = format!("{provider:?}");
+
+    assert_eq!(
+        printed,
+        "Provider { connection: Connection(http://localhost:8000) }"
+    );
+}

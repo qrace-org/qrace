@@ -19,6 +19,10 @@
 //! - Half the shots of a circuit measure 0 on every bit, and the others measure 1.
 //! - A job of more than 1,000,000 shots is refused.
 //! - The job `failed-job` has failed, and `queued-job` waits forever.
+//!
+//! It is also a backend that can be asked directly, by the client `lab` with the key in
+//! `client_key.pem`, whose signatures it does not check. Each user of the client has jobs of
+//! their own.
 
 mod http;
 
@@ -32,6 +36,7 @@ use serde_json::{Value, json};
 
 const APP_TOKEN: &str = "Bearer app-token";
 const JOB_TOKEN: &str = "Bearer job-token";
+const CLIENT: &str = "lab";
 const MAX_SHOTS: u64 = 1_000_000;
 
 /// An HTTP status and the JSON that goes with it.
@@ -67,12 +72,17 @@ struct Server {
 struct Job {
     /// What was uploaded: the circuits and how to run them.
     params: Value,
+    /// Whom of a client's users it is of, if a client sent it.
+    user: String,
     is_cancelled: bool,
     was_asked_about: bool,
 }
 
 impl Server {
     fn get_answer(&mut self, request: &Request) -> Answer {
+        if !request.client.is_empty() {
+            return self.get_answer_to_client(request);
+        }
         let path: Vec<&str> = request.path.trim_matches('/').split('/').collect();
         let expected_token = match path[0] {
             "backend" => JOB_TOKEN,
@@ -91,6 +101,43 @@ impl Server {
             ("POST", ["backend", "jobs", job_id, "cancel"]) => self.cancel_job(job_id),
             _ => refuse(404, &format!("there is no {}", request.path)),
         }
+    }
+
+    /// Answers as a backend with no frontend.
+    fn get_answer_to_client(&mut self, request: &Request) -> Answer {
+        if request.client != CLIENT {
+            return refuse(401, "user not authenticated");
+        }
+        let path: Vec<&str> = request.path.trim_matches('/').split('/').collect();
+        if let ["sim_3q", "jobs", job_id, ..] = path.as_slice()
+            && let Some(job) = self.jobs.get(*job_id)
+            && job.user != request.user
+        {
+            return refuse(404, "there is no such job");
+        }
+        match (request.method.as_str(), path.as_slice()) {
+            ("GET", ["devices"]) => (200, json!(["sim_3q", "offline"])),
+            ("GET", ["sim_3q", "static-properties"]) => (200, get_simulator()),
+            ("GET", ["offline", "static-properties"]) => (200, get_offline_device()),
+            ("GET", ["sim_3q", "dynamic-properties"]) => (200, get_calibration()),
+            ("POST", ["sim_3q", "jobs"]) => self.take_job(request),
+            ("GET", ["sim_3q", "jobs", job_id]) => self.get_job(job_id),
+            ("DELETE", ["sim_3q", "jobs", job_id]) => self.delete_job(job_id),
+            ("POST", ["sim_3q", "jobs", job_id, "cancel"]) => self.cancel_job(job_id),
+            _ => refuse(404, &format!("there is no {}", request.path)),
+        }
+    }
+
+    /// Takes a job that a client made itself.
+    fn take_job(&mut self, request: &Request) -> Answer {
+        let uploaded = read_json_part(&request.body).unwrap_or_default();
+        let job_id = uploaded["job_id"].as_str().unwrap_or_default().to_owned();
+        let job = Job {
+            user: request.user.clone(),
+            ..Job::default()
+        };
+        self.jobs.insert(job_id, job);
+        self.upload_job(&request.body)
     }
 
     fn make_job(&mut self) -> Answer {
@@ -169,7 +216,11 @@ fn refuse(status: u16, reason: &str) -> Answer {
 }
 
 fn get_devices() -> Value {
-    let simulator = json!({
+    json!([get_simulator(), get_offline_device()])
+}
+
+fn get_simulator() -> Value {
+    json!({
         "name": "sim_3q",
         "version": "2026.12.0",
         "description": "Three qubits in a row",
@@ -179,8 +230,11 @@ fn get_devices() -> Value {
         "characterized": true,
         "coupling_map": [[0, 1], [1, 0], [1, 2], [2, 1]],
         "qubit_ids_coupler_map": [[[0, 1], 0], [[1, 2], 1]],
-    });
-    let offline = json!({
+    })
+}
+
+fn get_offline_device() -> Value {
+    json!({
         "name": "offline",
         "version": "2026.12.0",
         "number_of_qubits": 1,
@@ -188,8 +242,7 @@ fn get_devices() -> Value {
         "is_simulator": false,
         "characterized": false,
         "coupling_map": [],
-    });
-    json!([simulator, offline])
+    })
 }
 
 fn get_calibration() -> Value {

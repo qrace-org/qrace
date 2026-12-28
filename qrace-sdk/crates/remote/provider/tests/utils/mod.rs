@@ -12,6 +12,7 @@
 
 //! A stand-in for a server and the backend beside it.
 
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
@@ -23,6 +24,8 @@ pub struct Request {
     /// The method and the path: `GET /devices/`.
     pub line: String,
     pub authorization: String,
+    /// The headers that a client's key signs a request with, by their names.
+    pub client_headers: HashMap<String, String>,
     pub body: String,
 }
 
@@ -93,6 +96,7 @@ fn read_request(stream: &TcpStream) -> Request {
     reader.read_line(&mut first).unwrap();
     let mut length = 0;
     let mut authorization = String::new();
+    let mut client_headers = HashMap::new();
     loop {
         let mut line = String::new();
         reader.read_line(&mut line).unwrap();
@@ -102,6 +106,9 @@ fn read_request(stream: &TcpStream) -> Request {
         match name.to_ascii_lowercase().as_str() {
             "content-length" => length = value.parse().unwrap(),
             "authorization" => authorization = value.to_owned(),
+            name if name.starts_with("x-client-") => {
+                client_headers.insert(name.to_owned(), value.to_owned());
+            }
             _ => {}
         }
     }
@@ -110,6 +117,7 @@ fn read_request(stream: &TcpStream) -> Request {
     Request {
         line: first.trim_end().replace(" HTTP/1.1", ""),
         authorization,
+        client_headers,
         body: String::from_utf8(body).unwrap(),
     }
 }

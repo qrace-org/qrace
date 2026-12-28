@@ -15,6 +15,11 @@
 //! The server and the token are read from the environment:
 //!
 //! `ALQONTROL_URL=http://localhost:8002 ALQONTROL_TOKEN=... cargo run -p alqontrol --example run_on_backend sim_2q`
+//!
+//! With `ALQONTROL_CLIENT` and `ALQONTROL_KEY`, the URL is that of a backend itself, which knows
+//! the client of that name by the public key of the one in that file:
+//!
+//! `ALQONTROL_URL=http://localhost:8000 ALQONTROL_CLIENT=lab ALQONTROL_KEY=lab.key cargo run ...`
 
 use std::env;
 
@@ -25,11 +30,9 @@ const DEFAULT_URL: &str = "http://localhost:8002";
 const DEFAULT_BACKEND: &str = "sim_2q";
 
 fn main() -> Result<()> {
-    let url = env::var("ALQONTROL_URL").unwrap_or(DEFAULT_URL.to_owned());
-    let token = env::var("ALQONTROL_TOKEN").ok();
     let name = env::args().nth(1).unwrap_or(DEFAULT_BACKEND.to_owned());
 
-    let provider = Provider::new(&url, token.as_deref())?;
+    let provider = get_provider()?;
     let backend = provider.get_backend(&name)?;
     if !backend.is_online {
         let message = format!("the backend {name} is offline");
@@ -49,4 +52,14 @@ fn main() -> Result<()> {
         println!("{bits}: {count}");
     }
     Ok(())
+}
+
+fn get_provider() -> Result<Provider> {
+    let url = env::var("ALQONTROL_URL").unwrap_or(DEFAULT_URL.to_owned());
+    if let Ok(client) = env::var("ALQONTROL_CLIENT") {
+        let key_file = env::var("ALQONTROL_KEY").unwrap_or_default();
+        return Provider::with_key(&url, &client, key_file);
+    }
+    let token = env::var("ALQONTROL_TOKEN").ok();
+    Provider::new(&url, token.as_deref())
 }

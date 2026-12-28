@@ -28,6 +28,9 @@ rfqontrol-gates = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahind
 rfqontrol-qasm = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
 rfqontrol-emulator = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
 rfqontrol-twin = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
+# Signs requests, and is what rustls encrypts them with already.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc", "ring-io"] }
+base64 = "0.23"
 cbindgen = { version = "0.29", default-features = false }
 rfqontrol-schedule = { git = "ssh://git@gitlab.quantum.chalmersnextlabs.se/ch-ahindura/rfqontrol.git", rev = "0d2706c2fc03fd0091c308bc9cdc1da80545a906" }
 # The generator of wrappers, which only a test uses.
@@ -38,6 +41,7 @@ napi = { version = "3", features = ["napi6"] }
 napi-build = "2"
 napi-derive = "3"
 num-complex = "0.4"
+rustls-pki-types = { version = "1.16", features = ["std"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # HTTP, with the certificates the operating system trusts.

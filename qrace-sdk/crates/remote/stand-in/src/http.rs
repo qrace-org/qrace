@@ -22,6 +22,9 @@ pub(crate) struct Request {
     pub method: String,
     pub path: String,
     pub authorization: String,
+    /// The name and the user of a client that signed the request.
+    pub client: String,
+    pub user: String,
     pub body: String,
 }
 
@@ -34,6 +37,8 @@ pub(crate) fn read_request(stream: &TcpStream) -> io::Result<Request> {
     let path = words.next().unwrap_or_default().to_owned();
 
     let mut authorization = String::new();
+    let mut client = String::new();
+    let mut user = String::new();
     let mut length = 0;
     loop {
         let mut line = String::new();
@@ -44,6 +49,8 @@ pub(crate) fn read_request(stream: &TcpStream) -> io::Result<Request> {
         };
         match name.to_ascii_lowercase().as_str() {
             "authorization" => authorization = value.to_owned(),
+            "x-client-name" => client = value.to_owned(),
+            "x-client-user" => user = value.to_owned(),
             "content-length" => length = value.parse().unwrap_or(0),
             _ => {}
         }
@@ -55,6 +62,8 @@ pub(crate) fn read_request(stream: &TcpStream) -> io::Result<Request> {
         method,
         path,
         authorization,
+        client,
+        user,
         body: String::from_utf8_lossy(&body).into_owned(),
     })
 }

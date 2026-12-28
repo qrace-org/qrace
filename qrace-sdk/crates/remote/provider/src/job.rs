@@ -19,9 +19,9 @@ use alqontrol_circuit::{QuantumCircuit, Register};
 use alqontrol_simulator::Counts;
 use rfqontrol_error::{Error, ErrorKind, Result};
 
-use crate::connection::Connection;
+use crate::connection::{Connection, JobRoute};
 use crate::memory::get_counts;
-use crate::messages::{CreatedJob, JobMemory, JobState, ResultCircuit};
+use crate::messages::{CreatedJob, JobFile, JobMemory, JobParams, JobState, ResultCircuit};
 
 /// The pause between two questions about a job is this part of the time it has taken, so that a
 /// short job is not waited for long, and a long one is not asked about often.
@@ -30,6 +30,7 @@ const SHORTEST_PAUSE: Duration = Duration::from_millis(100);
 const LONGEST_PAUSE: Duration = Duration::from_secs(2);
 /// The register of a circuit that is known only by how many bits it has.
 const CLBITS_NAME: &str = "c";
+const FRONTEND_JOBS_PATH: &str = "/jobs";
 
 /// Circuits that were sent to a backend.
 #[derive(Debug, Clone)]
@@ -37,8 +38,10 @@ pub struct Job {
     job_id: String,
     /// The registers of each circuit, if this program sent the job.
     cregs: Option<Vec<Vec<Register>>>,
-    /// How the backend is reached about this job, if this program sent it.
-    upload: Option<Upload>,
+    /// The path of the server's jobs, below which this one is.
+    jobs_path: String,
+    /// How the backend is asked about this job, if this program may.
+    route: Option<JobRoute>,
     /// When this program sent the job or found it.
     known_since: Instant,
     connection: Connection,
@@ -65,20 +68,6 @@ pub struct JobResult {
     pub shots: u64,
 }
 
-/// Where a job was sent, and the token for it.
-#[derive(Clone)]
-struct Upload {
-    url: String,
-    token: String,
-}
-
-// Written by hand so that the token is never printed.
-impl std::fmt::Debug for Upload {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "Upload({})", self.url)
-    }
-}
-
 impl JobStatus {
     /// Whether nothing more happens to the job.
     pub fn is_final(self) -> bool {
@@ -98,40 +87,70 @@ impl JobStatus {
 }
 
 impl Job {
-    /// A job that was just sent.
-    pub(crate) fn new(
-        created: CreatedJob,
-        cregs: Vec<Vec<Register>>,
-        connection: Connection,
-    ) -> Self {
+    /// A job that a frontend has just made, to be uploaded to the backend it names.
+    pub(crate) fn at_frontend(created: CreatedJob, connection: Connection) -> Self {
+        let route = JobRoute::Token {
+            url: created.upload_url,
+            token: created.access_token,
+        };
         Self {
-            job_id: created.job_id,
-            cregs: Some(cregs),
-            upload: Some(Upload {
-                url: created.upload_url,
-                token: created.access_token,
-            }),
+            route: Some(route),
+            ..Self::found_at_frontend(created.job_id, connection)
+        }
+    }
+
+    /// A job of a frontend that is only known by its id.
+    pub(crate) fn found_at_frontend(job_id: String, connection: Connection) -> Self {
+        Self {
+            job_id,
+            cregs: None,
+            jobs_path: FRONTEND_JOBS_PATH.to_owned(),
+            route: None,
             known_since: Instant::now(),
             connection,
         }
     }
 
-    /// A job that was sent before, which the server must know.
-    pub(crate) fn find(job_id: &str, connection: Connection) -> Result<Self> {
-        let is_plain = |character: char| character.is_ascii_alphanumeric() || character == '-';
-        if job_id.is_empty() || !job_id.chars().all(is_plain) {
-            let message = format!("'{job_id}' is not the id of a job");
-            return Err(Error::new(ErrorKind::InvalidInput, message));
-        }
-        let job = Self {
-            job_id: job_id.to_owned(),
-            cregs: None,
-            upload: None,
-            known_since: Instant::now(),
-            connection,
+    /// A job of a backend that is asked directly, new or known by its id.
+    pub(crate) fn at_backend(job_id: String, jobs_path: String, connection: Connection) -> Self {
+        let route = JobRoute::Key {
+            path: jobs_path.clone(),
         };
-        job.get_state()?;
-        Ok(job)
+        Self {
+            jobs_path,
+            route: Some(route),
+            ..Self::found_at_frontend(job_id, connection)
+        }
+    }
+
+    /// The job, with the registers of its circuits.
+    pub(crate) fn with_cregs(self, cregs: Vec<Vec<Register>>) -> Self {
+        Self {
+            cregs: Some(cregs),
+            ..self
+        }
+    }
+
+    /// Sends the backend the circuits of the job.
+    pub(crate) fn upload(&self, params: JobParams) -> Result<()> {
+        let file = JobFile {
+            job_id: &self.job_id,
+            params,
+        };
+        let sent = self.connection.upload(self.get_route()?, &file);
+        if sent.is_err() {
+            // The server would wait for this job for good. What went wrong with sending it is
+            // what the caller needs to know, so a failure of the deletion is not reported.
+            let action = "the job could not be deleted";
+            let _ = self.connection.delete(&self.get_path(), action);
+        }
+        sent
+    }
+
+    /// The same job, if the server knows it.
+    pub(crate) fn check_known(self) -> Result<Self> {
+        self.get_state()?;
+        Ok(self)
     }
 
     /// The id that the server knows the job by, to find it again with
@@ -193,19 +212,26 @@ impl Job {
         })
     }
 
-    /// Asks the backend to cancel the job. Only the program that sent a job can.
+    /// Asks the backend to cancel the job. One that a frontend knows can only be cancelled by the
+    /// program that sent it.
     pub fn cancel(&self) -> Result<()> {
-        let Some(upload) = &self.upload else {
+        self.connection.cancel(self.get_route()?, &self.job_id)
+    }
+
+    fn get_route(&self) -> Result<&JobRoute> {
+        self.route.as_ref().ok_or_else(|| {
             let message = "a job can only be cancelled by the program that sent it";
-            return Err(Error::new(ErrorKind::Unsupported, message));
-        };
-        let url = format!("{}/{}/cancel", upload.url, self.job_id);
-        self.connection.cancel(&url, &upload.token)
+            Error::new(ErrorKind::Unsupported, message)
+        })
+    }
+
+    fn get_path(&self) -> String {
+        format!("{}/{}", self.jobs_path, self.job_id)
     }
 
     fn get_state(&self) -> Result<JobState> {
-        let path = format!("/jobs/{}", self.job_id);
-        self.connection.get(&path, "the job could not be read")
+        self.connection
+            .get(&self.get_path(), "the job could not be read")
     }
 
     fn check_done(&self, state: &JobState) -> Result<()> {
@@ -241,6 +267,21 @@ impl Job {
         };
         Ok(circuits.iter().map(get_only_register).collect())
     }
+}
+
+/// The path of the jobs of a backend that is asked directly.
+pub(crate) fn get_jobs_path(backend: &str) -> String {
+    format!("/{backend}/jobs")
+}
+
+/// Refuses an id that cannot be one, before it is made part of a path.
+pub(crate) fn check_job_id(job_id: &str) -> Result<()> {
+    let is_plain = |character: char| character.is_ascii_alphanumeric() || character == '-';
+    if job_id.is_empty() || !job_id.chars().all(is_plain) {
+        let message = format!("'{job_id}' is not the id of a job");
+        return Err(Error::new(ErrorKind::InvalidInput, message));
+    }
+    Ok(())
 }
 
 fn get_only_register(circuit: &ResultCircuit) -> Vec<Register> {
