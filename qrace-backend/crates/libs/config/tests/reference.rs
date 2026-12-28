@@ -292,7 +292,12 @@ fn settings_are_read_as_python_reads_them() {
     for (environment, expected) in environments.into_iter().zip(expected) {
         let context = context(&cwd, environment);
         let got = match bcc_config::read_device_settings(&env_file, &context) {
-            Ok(settings) => json!({"ok": serde_json::to_value(settings).unwrap()}),
+            Ok(settings) => {
+                let mut settings = serde_json::to_value(settings).unwrap();
+                // the Python backend had no such setting
+                settings.as_object_mut().unwrap().remove("clients_file");
+                json!({"ok": settings})
+            }
             Err(error) => refusal(error),
         };
 

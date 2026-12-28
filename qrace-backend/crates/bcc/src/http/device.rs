@@ -15,6 +15,7 @@
 use std::io;
 use std::sync::Arc;
 
+use bcc_access::clients::{self, ClientsError};
 use bcc_config::device_parameters::BackendConfig;
 use bcc_config::folders::{create_device_folders, wake_workers};
 use bcc_config::{ConfigError, DeviceSettings};
@@ -31,6 +32,8 @@ pub enum StartError {
     Db(#[from] DbError),
     #[error(transparent)]
     Key(#[from] KeyError),
+    #[error(transparent)]
+    Clients(#[from] ClientsError),
     #[error("{0}: {1}")]
     Io(String, std::io::Error),
 }
@@ -61,6 +64,9 @@ impl Device {
     /// makes the schedules of its recipes follow its config
     pub async fn start(settings: DeviceSettings) -> Result<Self, StartError> {
         create_device_folders(&settings)?;
+        if let Some(file) = &settings.clients_file {
+            clients::read_all(file)?;
+        }
         // one API at a time, as starting a device migrates its database and restarts its
         // recalibration; the lock is held until `_lock` leaves scope, at the end
         let _lock = lock_start_up(&settings).await?;

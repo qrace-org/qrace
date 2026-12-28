@@ -15,6 +15,7 @@
 use std::sync::Arc;
 
 use bcc_access::Claims;
+use bcc_access::clients::Client;
 use bcc_circuits::check_upload;
 use bcc_config::pyjson::to_model_json;
 use bcc_jobs::actions::{self, Upload};
@@ -25,14 +26,15 @@ use serde::Serialize;
 
 use crate::http::device::Device;
 use crate::http::middleware::auth::{
-    check_online, decode_token_claims, get_accessible_job, is_mss_admin, read_bearer_token,
-    verify_job_claims, verify_mss_user,
+    Caller, check_online, decode_token_claims, get_accessible_job, is_from_client,
+    read_bearer_token, verify_caller, verify_client, verify_job_claims,
 };
 use crate::http::reply::{ApiError, Reply, bad_request, forbidden, model, success};
 use crate::http::request::Request;
 use crate::http::request::body::{self, Fields, Query};
 use crate::http::request::multipart::{FormValue, read_form};
 use crate::http::router::{Route, routes};
+use crate::http::routes::users::get_or_create_user;
 use crate::http::server::Api;
 
 pub(super) const ROUTES: &[Route] = routes![
@@ -57,11 +59,15 @@ struct Jobs {
 
 /// Queues the job of an uploaded file
 async fn submit_job(api: &Api, device: &Device, request: &Request) -> Result<Reply, ApiError> {
+    let client = find_client(device, request).await?;
     let upload = read_form(request)?.take("upload_file");
     check_online(device).await?;
     let content = read_file_content(upload)?;
     let job_file = read_job_file(&content)?;
-    let claims = verify_job_claims(device, request, &job_file.job_id, false).await?;
+    let claims = match client {
+        Some(client) => get_client_claims(device, client, &job_file.job_id).await?,
+        None => verify_job_claims(device, request, &job_file.job_id, false).await?,
+    };
     let is_booking_excluded = read_force_normal_queue(request)?;
     actions::check_new(&device.jobs, &claims.job_id).await?;
     check_circuits(api, device, job_file, claims.is_pulse_allowed).await?;
@@ -72,17 +78,24 @@ async fn submit_job(api: &Api, device: &Device, request: &Request) -> Result<Rep
 /// One job of the user's, or anyone's for an admin
 async fn view_job(device: &Device, request: &Request, job_id: &str) -> Result<Reply, ApiError> {
     check_online(device).await?;
-    let user_id = verify_mss_user(device, request).await?;
-    model(&get_accessible_job(device, job_id, &user_id, is_mss_admin(request)).await?)
+    let caller = verify_caller(device, request).await?;
+    model(&get_accessible_job(device, job_id, &caller.user_id, caller.is_admin).await?)
 }
 
 /// Cancels a job for its user or an admin, with the reason the body may give
 async fn cancel_job(device: &Device, request: &Request, job_id: &str) -> Result<Reply, ApiError> {
+    let client = find_client(device, request).await?;
     let body = body::read(request)?;
     check_online(device).await?;
-    let (user_id, is_admin) = verify_canceller(device, request, job_id).await?;
+    let caller = match client {
+        Some((_, user_id)) => Caller {
+            user_id,
+            is_admin: false,
+        },
+        None => verify_canceller(device, request, job_id).await?,
+    };
     let reason = read_reason(body)?;
-    get_accessible_job(device, job_id, &user_id, is_admin).await?;
+    get_accessible_job(device, job_id, &caller.user_id, caller.is_admin).await?;
     let reason = reason.unwrap_or_else(|| "Cancelled by a user".to_owned());
     actions::cancel(&device.jobs, &device.db, &device.mss, job_id, reason).await?;
     success(format!("Job of id {job_id} cancelled"))
@@ -91,8 +104,8 @@ async fn cancel_job(device: &Device, request: &Request, job_id: &str) -> Result<
 /// Deletes a job and its files
 async fn remove_job(device: &Device, request: &Request, job_id: &str) -> Result<Reply, ApiError> {
     check_online(device).await?;
-    let user_id = verify_mss_user(device, request).await?;
-    let job = get_accessible_job(device, job_id, &user_id, is_mss_admin(request)).await?;
+    let caller = verify_caller(device, request).await?;
+    let job = get_accessible_job(device, job_id, &caller.user_id, caller.is_admin).await?;
     actions::delete(
         &device.jobs,
         &device.db,
@@ -107,7 +120,7 @@ async fn remove_job(device: &Device, request: &Request, job_id: &str) -> Result<
 /// A page of the user's jobs, of one status if asked
 async fn view_jobs(device: &Device, request: &Request) -> Result<Reply, ApiError> {
     check_online(device).await?;
-    let user_id = verify_mss_user(device, request).await?;
+    let user_id = verify_caller(device, request).await?.user_id;
     let mut query = Query::of(request);
     let status = read_status(&mut query, request);
     let skip = read_bounded(&mut query, request, "skip", (0, None)).unwrap_or(0);
@@ -154,6 +167,33 @@ fn is_uuid4(text: &str) -> bool {
         id.hyphenated().to_string() == text
             && id.get_version_num() == 4
             && id.get_variant() == uuid::Variant::RFC4122
+    })
+}
+
+/// The registered client that signed the request and the id of its user, if it says it is from one.
+/// It is found before anything of the request is read, as anyone may send any
+async fn find_client(
+    device: &Device,
+    request: &Request,
+) -> Result<Option<(Client, String)>, ApiError> {
+    if !is_from_client(request) {
+        return Ok(None);
+    }
+    verify_client(device, request).await.map(Some)
+}
+
+/// What a registered client's user may do with the job it submits, as a job's token says it of
+/// a user of MSS's
+async fn get_client_claims(
+    device: &Device,
+    (client, user_id): (Client, String),
+    job_id: &str,
+) -> Result<Claims, ApiError> {
+    let user = get_or_create_user(device, &user_id).await?;
+    Ok(Claims {
+        job_id: job_id.to_owned(),
+        user_id: user.id,
+        is_pulse_allowed: client.is_pulse_allowed,
     })
 }
 
@@ -205,21 +245,23 @@ async fn queue_job(
     Ok(job)
 }
 
-/// Who asks to cancel the job, and whether as an admin: MSS's user, or whoever holds the
-/// job's token
+/// Who asks to cancel the job: MSS's user, or whoever holds the job's token
 async fn verify_canceller(
     device: &Device,
     request: &Request,
     job_id: &str,
-) -> Result<(String, bool), ApiError> {
-    match verify_mss_user(device, request).await {
-        Ok(user_id) => Ok((user_id, is_mss_admin(request))),
+) -> Result<Caller, ApiError> {
+    match verify_caller(device, request).await {
+        Ok(caller) => Ok(caller),
         Err(ApiError::Status(..)) => {
             let claims = decode_token_claims(device, &read_bearer_token(request)?)?;
             if claims.job_id != job_id {
                 return Err(forbidden("forbidden"));
             }
-            Ok((claims.user_id, false))
+            Ok(Caller {
+                user_id: claims.user_id,
+                is_admin: false,
+            })
         }
         Err(error) => Err(error),
     }

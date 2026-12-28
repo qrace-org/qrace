@@ -12,6 +12,7 @@
 
 //! What MSS is told of the jobs: each change it should see
 
+use bcc_access::clients::is_client_user;
 use bcc_db::{Db, DbError};
 use bcc_mss::{Event, MssClient, send_mss_event};
 use serde::Serialize;
@@ -37,8 +38,12 @@ impl Event for JobUpdated<'_> {
     }
 }
 
-/// Sends MSS the job, or keeps it for MSS until MSS can be reached
+/// Sends MSS the job, or keeps it for MSS until MSS can be reached, unless it is of a
+/// registered client's user, whom MSS does not know
 pub async fn send(db: &Db, mss: &MssClient, job: &Job) -> Result<(), DbError> {
+    if job.user_id.as_deref().is_some_and(is_client_user) {
+        return Ok(());
+    }
     let event = JobUpdated {
         id: uuid::Uuid::new_v4().to_string(),
         name: "job_updated",

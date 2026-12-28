@@ -55,22 +55,126 @@ A user's SDK uploads a job to BCC directly, not through MSS, so it needs a crede
 - The same token cancels that job (`POST /jobs/{job_id}/cancel`) and downloads its log file
   (`GET /logfiles/{job_id}`) without MSS; the other job routes take MSS's signed headers.
 
+## Registered clients
+
+A program can use a device without MSS if an admin of the backend has registered its public key: a person's own
+program, or another frontend that submits jobs for its users. No client is registered by default.
+
+### Register a client
+
+1. The client makes a key pair and keeps the private key to itself. RSA keys of 3072 to 4096 bits are taken.
+
+   ```shell
+   (umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out lab-laptop.key)
+   openssl pkey -in lab-laptop.key -pubout -out lab-laptop.pem
+   ```
+
+2. The client gives the admin `lab-laptop.pem`, in a way that lets the admin know whose it is.
+3. The admin adds it to the file that the device's `BCC_CLIENTS_FILE` names:
+
+   ```toml
+   [clients.lab-laptop]
+   # from this file's folder, or absolute
+   public_key_path = "lab-laptop.pem"
+   # when the key stops working; register a new one before then
+   expires_at = 2027-12-31T00:00:00Z
+   # where its requests may come from
+   networks = ["10.20.0.0/16"]
+   # whether its jobs may be pulse-level; false if left out
+   is_pulse_allowed = false
+   ```
+
+Setting `BCC_CLIENTS_FILE` needs a restart. The file itself is read at each request of a client's, so an entry works
+as soon as it is saved, and one taken out is refused from its next request on; its jobs that have not ended still
+run. The backend does not start with a file it cannot use. One that breaks later refuses every client until it is
+mended, with the reason in the log. The file, the keys and the folders they are in may be writable by their owner only
+(`chmod go-w`), who should be an admin: whoever can write there can register themselves.
+
+### Cut a client off
+
+Take its entry out of the file. Its jobs that have not ended still run; an MSS admin stops them with
+`DELETE /users/client:<client>`, and the same for each of its users, `client:<client>:<user>`.
+
+**Never give a client's name to another program or person**: they would get the old one's jobs and results.
+
+### What a client may do
+
+| It may | It may not |
+| --- | --- |
+| submit jobs, and see, cancel, delete and download the results of its own | see the jobs of MSS's users or of other clients |
+| read the device's properties and calibration | book, recalibrate, switch the device off, manage users, or get job tokens |
+| ask which devices take it, with `GET /devices` | do anything as an admin |
+
+A client may name the user a request is for, in `x-client-user`. Users of one client do not see each other's jobs. The
+backend trusts the client to name the right one, as it does MSS. It keeps them as `client:<client>:<user>`, or
+`client:<client>` where none is named, so they never meet MSS's users. MSS is not told of their jobs, but its admins
+can see and cancel a job whose id they know, and see the clients' users in `GET /users`.
+
+There is no limit yet on how many jobs a client may submit, and none of MSS's applies.
+
+### How a client signs a request
+
+| Header | Holds |
+| --- | --- |
+| `x-client-name` | the name it is registered under |
+| `x-client-user` | the user it is for, up to 128 letters, digits and `-_.@`; may be left out |
+| `x-client-request-id` | a new random id, of the same characters |
+| `x-client-timestamp` | the seconds since 1970 |
+| `x-client-signature` | the signature, in base64 |
+
+The signature is RSA-PSS with SHA-256 and a salt of 32 bytes, of these lines, joined with `\n`:
+
+```
+tergite-client-v1
+<x-client-name>
+<x-client-user, or empty>
+<x-client-request-id>
+<x-client-timestamp>
+<HTTP method>
+<path, its escapes decoded>
+<query as sent, without the ?>
+<SHA-256 of the body, in lower-case hex>
+```
+
+- The body is signed, so a job cannot be swapped on its way.
+- The path must start with the device's name, as in `/loke/jobs`, so a request copied from one backend does not hold
+  on another. `/devices` is the exception: it only gives names. **Give each backend a name of its own**: of two that
+  share a name and a client, each would take the same request once.
+- A request is taken once, and for `BCC_MSS_NONCE_TTL` seconds, 300 at most. The client's clock may be up to 30 seconds
+  ahead.
+- A signature that is not taken is always the same `401`, `user not authenticated`. The reason is in the log only.
+
+### Keep it safe
+
+- **Use HTTPS outside one machine.** Signatures stop a request from being changed or repeated, but circuits and results
+  can still be read on the way, and replies are not signed. Put a reverse proxy with a certificate in front.
+- **Behind a proxy, limit the networks there too.** The backend sees the proxy's address, so `networks` must hold that
+  one, and says nothing of where the client is.
+- **One key for each program or person**, with the shortest expiry that is practical, so that one can be cut off alone.
+- **Follow the log.** Each signature that is checked is a line of the logger `bcc.clients`, whatever `BCC_LOG_LEVEL`:
+  the client, its user, its address, what it asked for, and why it was refused if it was. While a device is switched
+  off, some routes answer `503` before they look at who asks.
+
+MSS's key is still needed to start the backend, though MSS need not be running.
+
 ## Who may call what
 
 Every path may be prefixed with a device's name (`/loke/jobs`); without one it reaches the first device.
 Interactive docs are at `/docs`.
+"Client" is a [registered client](#registered-clients), whose paths always start with the device's name.
 
 | Path | Auth | Notes |
 | --- | --- | --- |
 | `GET /` | MSS | a greeting, for MSS to check its signature |
 | `GET /health` | none | `{"status": "ok"}` while the API runs |
-| `/static-properties`, `/dynamic-properties` | MSS | the device's properties and calibration |
+| `GET /devices` | client | the names of the devices that take the client |
+| `/static-properties`, `/dynamic-properties` | MSS or client | the device's properties and calibration |
 | `POST /token` | MSS | a job token; creates the user if new |
 | `/me` | MSS | `GET` the user's profile; `DELETE` erases the user, as `DELETE /users/{user_id}` does |
 | `/users`, `/users/{user_id}` | MSS admin | create, list; `DELETE /users/{user_id}` erases the user: deletes them and their bookings that have not ended, keeps their ended bookings and jobs without them, and cancels their jobs that have not ended. It answers while the device is offline, and succeeds for an unknown user, so that MSS can retry it |
 | `/bookings` | MSS | create, list, `/{booking_id}/cancel`, `/config` |
-| `/jobs` | job token or MSS | `POST` uploads (token); `GET` lists (MSS), `GET`/`DELETE /{job_id}` (MSS); `/{job_id}/cancel` (either) |
-| `/logfiles/{job_id}` | job token | the job's results, as HDF5 |
+| `/jobs` | job token, MSS or client | `POST` uploads (token or client); `GET` lists, `GET`/`DELETE /{job_id}` (MSS or client); `/{job_id}/cancel` (any) |
+| `/logfiles/{job_id}` | job token or client | the job's results, as HDF5 |
 | `/recalibration` | MSS admin | `/init`, `/info`, `/cancel`, `/recipes`, `/recipes/{name}/run`, `/runs`, `/runs/{run_id}/cancel` |
 | `/switch` | MSS admin, or MSS for `/status` | `/off`, `/on`, `/status` |
 

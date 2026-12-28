@@ -2845,6 +2845,29 @@
         "summary": "Cancel Booking"
       }
     },
+    "/devices": {
+      "get": {
+        "description": "Lists the devices that take the registered client that signed the request\n\nReturns:\n    the names of the devices",
+        "operationId": "get_devices_devices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Get Devices Devices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Devices"
+      }
+    },
     "/dynamic-properties": {
       "get": {
         "description": "Retrieves the device properties that are changing with time i.e. calibration data\n\nArgs:\n    device: what the device runs on\n\nReturns:\n    the device's latest calibration data",

@@ -36,6 +36,9 @@ use crate::http::router::{self, Call, Matched};
 /// The target of the lines that log each request served
 pub const ACCESS_LOG: &str = "uvicorn.access";
 
+/// The target of the lines that log what each registered client asked for
+pub const CLIENTS_LOG: &str = "bcc.clients";
+
 /// Why the API could not be served
 #[derive(Debug, thiserror::Error)]
 pub enum ServeError {
@@ -93,12 +96,17 @@ impl Api {
             .with_state(Arc::new(self))
     }
 
+    /// The devices served
+    pub(crate) fn devices(&self) -> impl Iterator<Item = &Device> {
+        self.devices.values()
+    }
+
     /// Answers a request, with what the Python backend's middleware adds
-    async fn answer(&self, request: Request, client: Option<IpAddr>) -> Response {
+    async fn answer(&self, request: Request) -> Response {
         let preflight = self.cors.as_ref().and_then(|cors| cors.preflight(&request));
         let outcome = match preflight {
             Some(reply) => Ok(reply),
-            None => self.dispatch(&request, client).await,
+            None => self.dispatch(&request).await,
         };
         // an internal error is one that no middleware of the Python backend's handles, so
         // its reply gets neither the CORS headers nor a request id
@@ -116,7 +124,7 @@ impl Api {
     }
 
     /// Answers the request by the route of its path and method
-    async fn dispatch(&self, request: &Request, client: Option<IpAddr>) -> Result<Reply, ApiError> {
+    async fn dispatch(&self, request: &Request) -> Result<Reply, ApiError> {
         let (device, prefix, rest) = self
             .find_device(&request.path)
             .ok_or_else(|| ApiError::Internal("no device is served".to_owned()))?;
@@ -135,7 +143,7 @@ impl Api {
                 let body = "{\"detail\":\"Method Not Allowed\"}".to_owned();
                 Ok(Reply::json(StatusCode::METHOD_NOT_ALLOWED, body).header("allow", allowed))
             }
-            Matched::None => self.answer_unknown_path(request, client, &prefix, rest),
+            Matched::None => self.answer_unknown_path(request, &prefix, rest),
         }
     }
 
@@ -161,13 +169,12 @@ impl Api {
     fn answer_unknown_path(
         &self,
         request: &Request,
-        client: Option<IpAddr>,
         prefix: &str,
         rest: &str,
     ) -> Result<Reply, ApiError> {
         if let Some(path) = find_slash_redirect(&request.path, prefix, rest) {
             let host = request.header("host").unwrap_or_default();
-            let mut url = format!("{}://{host}{path}", self.get_scheme(request, client));
+            let mut url = format!("{}://{host}{path}", self.get_scheme(request));
             if !request.query.is_empty() {
                 url = format!("{url}?{}", request.query);
             }
@@ -182,10 +189,13 @@ impl Api {
     }
 
     /// The scheme the client used, as a proxy that is trusted says
-    fn get_scheme(&self, request: &Request, client: Option<IpAddr>) -> &'static str {
+    fn get_scheme(&self, request: &Request) -> &'static str {
         let is_trusted = self.forwarded_allow_ips.split(',').any(|trusted| {
             let trusted = trusted.trim();
-            trusted == "*" || client.is_some_and(|client| trusted.parse() == Ok(client))
+            trusted == "*"
+                || request
+                    .address
+                    .is_some_and(|address| trusted.parse() == Ok(address))
         });
         let forwarded = if is_trusted {
             request.header("x-forwarded-proto")
@@ -271,8 +281,8 @@ async fn answer_in_task(
     let task = tokio::spawn(async move {
         // the client gave up on the body, so nothing is to be done
         let body = axum::body::to_bytes(body, usize::MAX).await.ok()?;
-        let request = get_request(parts, body);
-        Some(api.answer(request, client.map(|client| client.ip())).await)
+        let address = client.map(|client| client.ip());
+        Some(api.answer(get_request(parts, body, address)).await)
     });
     match task.await {
         Ok(Some(response)) => response,
@@ -284,13 +294,14 @@ async fn answer_in_task(
 }
 
 /// The request as the routes read it
-fn get_request(parts: Parts, body: Bytes) -> Request {
+fn get_request(parts: Parts, body: Bytes, address: Option<IpAddr>) -> Request {
     Request {
         method: parts.method,
         path: percent_decode(parts.uri.path()),
         query: parts.uri.query().unwrap_or_default().to_owned(),
         headers: parts.headers,
         body,
+        address,
     }
 }
 

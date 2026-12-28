@@ -218,8 +218,10 @@ dependencies = [
  "md-5 0.10.6",
  "num-complex",
  "rand 0.8.8",
+ "rsa",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "sqlx",
  "tempfile",
  "thiserror",
@@ -241,12 +243,14 @@ dependencies = [
  "bcc-mss",
  "chrono",
  "hmac 0.12.1",
+ "ipnet",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "thiserror",
  "tokio",
+ "toml 1.2.3+spec-1.1.0",
  "tracing",
 ]
 
@@ -365,6 +369,7 @@ dependencies = [
 name = "bcc-jobs"
 version = "2027.2.0-rc.0"
 dependencies = [
+ "bcc-access",
  "bcc-bookings",
  "bcc-circuits",
  "bcc-config",
@@ -1496,6 +1501,15 @@ checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
 dependencies = [
  "block-padding",
  "generic-array",
+]
+
+[[package]]
+name = "ipnet"
+version = "2.12.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
+dependencies = [
+ "serde",
 ]
 
 [[package]]

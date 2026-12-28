@@ -53,6 +53,16 @@ fn a_signature_of_a_shorter_salt_is_refused() {
 }
 
 #[test]
+fn a_signature_that_openssl_made_with_a_short_salt_verifies_as_one() {
+    let public_key = PublicKey::load(&fixture("client_public_key.pem")).unwrap();
+    let signature = std::fs::read_to_string(fixture("client_signature.txt")).unwrap();
+
+    assert!(public_key.verify_short_salt(b"signed by openssl", &signature));
+    assert!(!public_key.verify_short_salt(b"another message", &signature));
+    assert!(!public_key.verify(b"signed by openssl", &signature));
+}
+
+#[test]
 fn encrypted_tokens_decrypt() {
     let private_key = private_key("mss_private_key.pem");
     let ours = PublicKey::load(&fixture("mss_public_key.pem"))

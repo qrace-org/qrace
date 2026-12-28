@@ -42,6 +42,8 @@ base64 = "0.22"
 bcc-results.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }
 num-complex = "0.4"
+rsa = { version = "0.9", features = ["pem", "sha2"] }
+sha2 = "0.10"
 sqlx = { workspace = true }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
