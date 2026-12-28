@@ -9,6 +9,7 @@ tmp/
 *.swp
 *~
 .idea
+.DS_Store
 
 # environment files and secrets
 .env
