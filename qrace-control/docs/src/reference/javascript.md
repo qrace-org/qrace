@@ -95,8 +95,9 @@ are done one after the other, in the order they are made. Timeouts are in second
 A cluster and a twin close themselves at the end of a block that declares them with `using`, where the language
 has it: Node 24 or later, and TypeScript.
 
-A call that waits takes one of Node's four threads for files and names of hosts. A program that waits for many
-clusters at one time sets `UV_THREADPOOL_SIZE` higher.
+A call that waits runs on a thread of the package's own, and takes none of Node's for files and names of hosts.
+As many run at one time as the computer has processors, and no fewer than four: a program that waits for more
+clusters than that at one time has the rest wait their turn.
 
 ## Results
 
