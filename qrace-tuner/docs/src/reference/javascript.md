@@ -98,8 +98,8 @@ it did not. These are each a `Map`. A `Fit` is a `value` and its standard `error
 points `{ re, im }`, which `isComplex` says, the last axis varying fastest; `shape` is the length of each axis.
 `attributes` are objects, read from JSON.
 
-A call that waits takes one of Node's four threads for files and names of hosts. A program with many sessions at one
-time sets `UV_THREADPOOL_SIZE` higher.
+As many calls that wait run at once as the computer has processors, or 4 if it has fewer, and the rest wait their turn.
+They have threads of their own, so reading a file does not wait for them.
 
 ## Without an instrument
 

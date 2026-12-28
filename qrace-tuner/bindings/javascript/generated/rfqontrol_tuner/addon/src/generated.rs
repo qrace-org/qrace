@@ -19,13 +19,19 @@
 #![allow(clippy::too_many_arguments)]
 
 use std::any::Any;
+use std::cell::Cell;
+use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_void};
+use std::panic::{self, AssertUnwindSafe};
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
+use std::thread;
 
-use napi::bindgen_prelude::{AsyncTask, BigInt, Float64ArraySlice, ToNapiValue, TypeName};
-use napi::{Env, Error, Result, Status, Task, ValueType, sys};
+use napi::bindgen_prelude::{BigInt, Float64ArraySlice, Object, ObjectFinalize};
+use napi::bindgen_prelude::{ToNapiValue, TypeName};
+use napi::{Env, Error, Result, Status, ValueType, sys};
 use napi_derive::napi;
 
 // Links the library, whose functions are declared below as C has them.
@@ -38,11 +44,45 @@ const ERROR_MARK: &str = "rfqontrol_tuner-error:";
 /// The largest whole number below which JavaScript's numbers hold every whole number.
 const MOST_WHOLE_NUMBER: f64 = 9_007_199_254_740_991.0;
 
+/// How many long calls run at once, at the least: as many as Node's pool has threads.
+const LEAST_LONG_CALLS: usize = 4;
+
+/// The bytes of stack a long call has: as many as a thread of Node's pool.
+const LONG_CALL_STACK_SIZE: usize = 8 * 1024 * 1024;
+
 /// The number of the handle made last.
 static LAST_NUMBER: AtomicU64 = AtomicU64::new(0);
 
+/// The long calls that run and those that wait. Everything that starts, queues or ends one
+/// locks it.
+static LONG_CALLS: Mutex<LongCalls> = Mutex::new(LongCalls {
+    waiting: VecDeque::new(),
+    running_count: 0,
+});
+
+/// What is to free, and how far the freeing has come. `FREES_CHANGED` tells of every change.
+static FREES: Mutex<Frees> = Mutex::new(Frees {
+    waiting: VecDeque::new(),
+    asked_count: 0,
+    done_count: 0,
+    is_started: false,
+});
+static FREES_CHANGED: Condvar = Condvar::new();
+
+// A worker has JavaScript of its own, on a thread of its own, which ends before the rest.
+thread_local! {
+    /// Whether Node was told what to do when the JavaScript of this thread ends.
+    static IS_ENDING_HOOKED: Cell<bool> = const { Cell::new(false) };
+    /// Whether the JavaScript of this thread is ending: what it lets go of is then freed where
+    /// it is let go of, as the thread that frees may not outlive the end.
+    static IS_ENDING: Cell<bool> = const { Cell::new(false) };
+}
+
 /// What frees the handle a pointer is to.
 type Free = unsafe extern "C" fn(*mut c_void);
+
+/// What says how many bytes the handle a pointer is to holds.
+type ReadMemory = unsafe extern "C" fn(*mut c_void) -> usize;
 
 /// Something the library keeps and JavaScript points to. It is freed when it is closed, or
 /// when JavaScript lets go of it.
@@ -52,6 +92,12 @@ pub struct Handle {
     pointer: RwLock<*mut c_void>,
     is_shared: bool,
     is_closed: AtomicBool,
+    /// Whether a long call has it for itself. Changed only under the lock of `LONG_CALLS`.
+    is_taken: AtomicBool,
+    /// How many bytes the library said it holds when it was made; 0 if it does not say.
+    memory: i64,
+    /// Whether JavaScript's collector counts those bytes as held.
+    is_memory_told: AtomicBool,
     /// What a call that takes several handles orders them by to wait for each: see `Holds`.
     /// No two handles have one number, and it never changes.
     number: u64,
@@ -84,13 +130,29 @@ impl Handle {
         }
     }
 
+    /// Tells JavaScript's collector that the handle holds its bytes, or that it no longer
+    /// does. The collector cannot see them, and collects sooner when it knows of many.
+    fn tell_memory(&self, env: &Env, is_held: bool) -> Result<()> {
+        let was_held = self.is_memory_told.swap(is_held, Ordering::SeqCst);
+        if self.memory == 0 || was_held == is_held {
+            return Ok(());
+        }
+        let change = if is_held { self.memory } else { -self.memory };
+        env.adjust_external_memory(change)?;
+        Ok(())
+    }
+
+    /// Leaves the pointer to be freed off the event loop, and null here.
     fn free_pointer(&self, pointer: &mut *mut c_void) {
         if pointer.is_null() {
             return;
         }
-        // SAFETY: the pointer is the library's, not yet freed, and no call is using it, as
-        // the caller holds its lock.
-        unsafe { (self.free)(*pointer) };
+        // No call is using the pointer, as the caller holds its lock, and none will: it is
+        // null from here on.
+        free_off_the_event_loop(Freeing {
+            pointer: *pointer,
+            free: self.free,
+        });
         *pointer = ptr::null_mut();
     }
 }
@@ -218,8 +280,111 @@ impl<'a> Holds<'a> {
     }
 }
 
+/// A pointer of the library's to free, with what frees it.
+struct Freeing {
+    pointer: *mut c_void,
+    free: Free,
+}
+
+// SAFETY: nothing else has the pointer, and the library lets it be freed on another thread
+// than made it.
+unsafe impl Send for Freeing {}
+
+impl Freeing {
+    fn free(self) {
+        // SAFETY: the pointer is the library's, not yet freed, and nothing else has it.
+        unsafe { (self.free)(self.pointer) };
+    }
+}
+
+/// The pointers that wait to be freed, on a thread that does nothing else: the library may
+/// take long to free one, and the event loop must not wait for it.
+struct Frees {
+    waiting: VecDeque<Freeing>,
+    /// How many were ever left to be freed, and how many of them are.
+    asked_count: u64,
+    done_count: u64,
+    /// Whether the thread that frees is running.
+    is_started: bool,
+}
+
+/// Locks what several threads change. A thread that broke off with the lock leaves what it
+/// held as it was, which is whole between any two steps here.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn free_off_the_event_loop(freeing: Freeing) {
+    if IS_ENDING.get() {
+        freeing.free();
+        return;
+    }
+    let mut frees = lock(&FREES);
+    frees.waiting.push_back(freeing);
+    frees.asked_count += 1;
+    if !frees.is_started {
+        frees.is_started = true;
+        thread::spawn(free_what_waits);
+    }
+    FREES_CHANGED.notify_all();
+}
+
+/// Frees each pointer that waits, oldest first, for as long as the addon is loaded.
+fn free_what_waits() {
+    let mut frees = lock(&FREES);
+    loop {
+        let Some(freeing) = frees.waiting.pop_front() else {
+            frees = wait_for_change(frees);
+            continue;
+        };
+        drop(frees);
+        freeing.free();
+        frees = lock(&FREES);
+        frees.done_count += 1;
+        FREES_CHANGED.notify_all();
+    }
+}
+
+fn wait_for_change(frees: MutexGuard<'static, Frees>) -> MutexGuard<'static, Frees> {
+    (FREES_CHANGED.wait(frees)).unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Waits until the first `count` pointers left to be freed are freed.
+fn wait_for_frees(count: u64) {
+    let mut frees = lock(&FREES);
+    while frees.done_count < count {
+        frees = wait_for_change(frees);
+    }
+}
+
+/// Has Node free everything that waits before the JavaScript of this thread ends. Node runs
+/// the hook on the thread of that JavaScript.
+fn free_all_at_the_end(env: &Env) {
+    if IS_ENDING_HOOKED.replace(true) {
+        return;
+    }
+    // If Node refuses the hook, what waits when JavaScript ends is not freed: the system
+    // takes it back.
+    let _ = env.add_env_cleanup_hook((), |()| free_all_now());
+}
+
+/// Run when JavaScript loads the addon, on its thread. Other JavaScript may have ended on
+/// that thread, as each file of tests does in Deno: this one has not.
+#[napi(module_exports)]
+pub fn begin(_exports: Object) -> Result<()> {
+    IS_ENDING_HOOKED.set(false);
+    IS_ENDING.set(false);
+    Ok(())
+}
+
+fn free_all_now() {
+    IS_ENDING.set(true);
+    let asked_count = lock(&FREES).asked_count;
+    wait_for_frees(asked_count);
+}
+
 /// A handle as JavaScript holds it. `index.js` wraps it in the class of its type.
-#[napi]
+#[napi(custom_finalize)]
 pub struct NativeHandle {
     handle: Arc<Handle>,
 }
@@ -227,8 +392,17 @@ pub struct NativeHandle {
 #[napi]
 impl NativeHandle {
     #[napi]
-    pub fn close(&self) {
+    pub fn close(&self, env: &Env) -> Result<()> {
+        free_all_at_the_end(env);
         self.handle.close();
+        self.handle.tell_memory(env, false)
+    }
+
+    /// Has the collector count the bytes the handle holds. `index.js` calls it for a handle
+    /// whose library says how many they are.
+    #[napi(js_name = "tellMemory")]
+    pub fn tell_memory(&self, env: &Env) -> Result<()> {
+        self.handle.tell_memory(env, true)
     }
 
     #[napi(getter, js_name = "isClosed")]
@@ -237,16 +411,35 @@ impl NativeHandle {
     }
 }
 
+// What JavaScript no longer holds is let go of here, on the thread of the event loop, and
+// freed when the last call that uses it has returned.
+impl ObjectFinalize for NativeHandle {
+    fn finalize(self, env: Env) -> Result<()> {
+        free_all_at_the_end(&env);
+        self.handle.tell_memory(&env, false)
+    }
+}
+
 fn make_handle(
     pointer: *mut c_void,
     free: Free,
     type_name: &'static str,
     is_shared: bool,
+    read_memory: Option<ReadMemory>,
 ) -> NativeHandle {
+    let memory = match read_memory {
+        // SAFETY: the pointer is to a handle the library just gave, which nothing else has.
+        Some(read_memory) if !pointer.is_null() => unsafe { read_memory(pointer) },
+        _ => 0,
+    };
     let handle = Handle {
         pointer: RwLock::new(pointer),
         is_shared,
         is_closed: AtomicBool::new(false),
+        is_taken: AtomicBool::new(false),
+        // More bytes than an `i64` counts are told as the most it counts.
+        memory: i64::try_from(memory).unwrap_or(i64::MAX),
+        is_memory_told: AtomicBool::new(false),
         number: LAST_NUMBER.fetch_add(1, Ordering::SeqCst) + 1,
         free,
         type_name,
@@ -302,41 +495,120 @@ impl Arena {
     }
 }
 
-/// A call that may take long, run off the event loop. JavaScript gets a promise of what it
-/// returns.
-pub struct LongCall<T> {
-    // The call, as a function to run once on another thread (`Send`). It is boxed as each
-    // call is a function of its own type, and taken out of the `Option` when it is run.
-    run: Option<Box<dyn FnOnce() -> Result<T> + Send>>,
+/// A call that may take long. It runs on a thread of its own, so that neither the event loop
+/// nor a thread of Node's pool waits for it, and JavaScript gets a promise of what it returns.
+struct LongCall {
+    /// The handles it uses. One that calls may not share is used by one long call at a time.
+    handles: Vec<Arc<Handle>>,
+    /// How many pointers had been left to be freed when it was made. It runs when they are
+    /// freed, so that it finds closed what JavaScript closed before it.
+    frees_before: u64,
+    /// Makes the call and settles the promise. It is boxed as each call is a function of its
+    /// own type, and `Send` as it runs on another thread.
+    run: Box<dyn FnOnce() + Send>,
 }
 
-impl<T> LongCall<T> {
-    /// Starts `run` off the event loop. `T` is what it returns: something Node-API can give
-    /// to JavaScript (`ToNapiValue`, `TypeName`) from another thread (`Send`).
-    fn start(run: impl FnOnce() -> Result<T> + Send + 'static) -> AsyncTask<LongCall<T>>
+/// The long calls that wait, oldest first, and how many run.
+struct LongCalls {
+    waiting: VecDeque<LongCall>,
+    running_count: usize,
+}
+
+impl LongCall {
+    /// Starts `call` off the event loop, when no other long call is using one of `handles`,
+    /// and gives the promise of what it returns. `T` is what it returns: something Node-API
+    /// can give to JavaScript (`ToNapiValue`) from another thread (`Send`).
+    fn start<'env, T>(
+        env: &'env Env,
+        handles: Vec<Option<Arc<Handle>>>,
+        call: impl FnOnce() -> Result<T> + Send + 'static,
+    ) -> Result<Object<'env>>
     where
-        T: ToNapiValue + TypeName + Send + 'static,
+        T: ToNapiValue + Send + 'static,
     {
-        AsyncTask::new(LongCall {
-            run: Some(Box::new(run)),
-        })
+        // What settles the promise, on the event loop: a function that gives the value.
+        type Settle<T> = Box<dyn FnOnce(Env) -> Result<T>>;
+        let (deferred, promise) = env.create_deferred::<T, Settle<T>>()?;
+        // A call that breaks off is caught, so that it settles its promise and lets go of
+        // its handles as any other.
+        let run = move || match panic::catch_unwind(AssertUnwindSafe(call)) {
+            Ok(Ok(value)) => deferred.resolve(Box::new(move |_| Ok(value))),
+            Ok(Err(error)) => deferred.reject(error),
+            Err(_) => deferred.reject(get_usage_error("a call broke off".to_owned())),
+        };
+        let long_call = LongCall {
+            // `flatten` leaves out each handle that was not given.
+            handles: handles.into_iter().flatten().collect(),
+            frees_before: lock(&FREES).asked_count,
+            run: Box::new(run),
+        };
+        let mut long_calls = lock(&LONG_CALLS);
+        long_calls.waiting.push_back(long_call);
+        start_ready_calls(&mut long_calls);
+        Ok(promise)
     }
-}
 
-impl<T: ToNapiValue + TypeName + Send + 'static> Task for LongCall<T> {
-    type Output = T;
-    type JsValue = T;
+    /// Whether no long call has a handle of this one for itself.
+    fn is_ready(&self) -> bool {
+        (self.handles.iter()).all(|handle| !handle.is_taken.load(Ordering::SeqCst))
+    }
 
-    fn compute(&mut self) -> Result<T> {
-        match self.run.take() {
-            Some(run) => run(),
-            None => Err(get_usage_error("a call was run twice".to_owned())),
+    fn uses_one_of(&self, numbers: &[u64]) -> bool {
+        (self.handles.iter()).any(|handle| numbers.contains(&handle.number))
+    }
+
+    /// The numbers of the handles it has for itself while it runs: those calls may not share.
+    fn get_numbers_taken(&self) -> Vec<u64> {
+        let taken = self.handles.iter().filter(|handle| !handle.is_shared);
+        taken.map(|handle| handle.number).collect()
+    }
+
+    /// Takes each handle that calls may not share, or lets go of it.
+    fn set_handles_taken(&self, is_taken: bool) {
+        for handle in &self.handles {
+            if !handle.is_shared {
+                handle.is_taken.store(is_taken, Ordering::SeqCst);
+            }
         }
     }
 
-    fn resolve(&mut self, _env: Env, output: T) -> Result<T> {
-        Ok(output)
+    /// Makes the call, then starts those that waited for it.
+    fn run(self) {
+        wait_for_frees(self.frees_before);
+        (self.run)();
+        let mut long_calls = lock(&LONG_CALLS);
+        for handle in &self.handles {
+            handle.is_taken.store(false, Ordering::SeqCst);
+        }
+        long_calls.running_count -= 1;
+        start_ready_calls(&mut long_calls);
     }
+}
+
+/// Starts each call that waits and whose handles are free, oldest first, while fewer run than
+/// may at once. A call that goes on waiting keeps its handles from the calls made after it,
+/// so the calls on a handle run in the order they were made.
+fn start_ready_calls(long_calls: &mut LongCalls) {
+    let most_running = thread::available_parallelism()
+        .map_or(LEAST_LONG_CALLS, |count| count.get().max(LEAST_LONG_CALLS));
+    let mut awaited = Vec::new();
+    let mut still_waiting = VecDeque::new();
+    for long_call in std::mem::take(&mut long_calls.waiting) {
+        let is_started = long_calls.running_count < most_running
+            && long_call.is_ready()
+            && !long_call.uses_one_of(&awaited);
+        if is_started {
+            long_call.set_handles_taken(true);
+            long_calls.running_count += 1;
+            let thread = thread::Builder::new().stack_size(LONG_CALL_STACK_SIZE);
+            (thread.spawn(move || long_call.run()))
+                .expect("the system has no thread left for a long call");
+        } else {
+            awaited.extend(long_call.get_numbers_taken());
+            still_waiting.push_back(long_call);
+        }
+    }
+    long_calls.waiting = still_waiting;
 }
 
 /// The error of a caller who passed what cannot be passed on to the library.
@@ -900,9 +1172,10 @@ unsafe fn take_text(pointer: *mut c_char) -> Option<String> {
 }
 
 #[napi(js_name = "rfqTunerAnalyse")]
-pub fn rfq_tuner_analyse(node: Option<String>, dataset: Option<&NativeHandle>, element: Option<String>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_tuner_analyse<'env>(env: &'env Env, node: Option<String>, dataset: Option<&NativeHandle>, element: Option<String>) -> Result<Object<'env>> {
     let dataset = share(dataset);
-    LongCall::start(move || call_rfq_tuner_analyse(node, dataset, element, true))
+    let handles = vec![dataset.clone()];
+    LongCall::start(env, handles, move || call_rfq_tuner_analyse(node, dataset, element, true))
 }
 
 fn call_rfq_tuner_analyse(node: Option<String>, dataset: Option<Arc<Handle>>, element: Option<String>, is_waiting: bool) -> Result<NativeHandle> {
@@ -915,7 +1188,7 @@ fn call_rfq_tuner_analyse(node: Option<String>, dataset: Option<Arc<Handle>>, el
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_analyse(node_native, dataset_native, element_native, &mut fits_native) };
     check(status)?;
-    let fits_read = make_handle(fits_native, library::rfq_tuner_fits_free, "RfqTunerFits", true);
+    let fits_read = make_handle(fits_native, library::rfq_tuner_fits_free, "RfqTunerFits", true, None);
     Ok(fits_read)
 }
 
@@ -1010,8 +1283,9 @@ fn call_rfq_tuner_dataset_get_variable_count(dataset: Option<Arc<Handle>>, is_wa
 }
 
 #[napi(js_name = "rfqTunerDatasetRead")]
-pub fn rfq_tuner_dataset_read(path: Option<String>) -> AsyncTask<LongCall<NativeHandle>> {
-    LongCall::start(move || call_rfq_tuner_dataset_read(path))
+pub fn rfq_tuner_dataset_read<'env>(env: &'env Env, path: Option<String>) -> Result<Object<'env>> {
+    let handles = vec![];
+    LongCall::start(env, handles, move || call_rfq_tuner_dataset_read(path))
 }
 
 fn call_rfq_tuner_dataset_read(path: Option<String>) -> Result<NativeHandle> {
@@ -1021,7 +1295,7 @@ fn call_rfq_tuner_dataset_read(path: Option<String>) -> Result<NativeHandle> {
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_dataset_read(path_native, &mut dataset_native) };
     check(status)?;
-    let dataset_read = make_handle(dataset_native, library::rfq_tuner_dataset_free, "RfqTunerDataset", true);
+    let dataset_read = make_handle(dataset_native, library::rfq_tuner_dataset_free, "RfqTunerDataset", true, None);
     Ok(dataset_read)
 }
 
@@ -1038,7 +1312,7 @@ fn call_rfq_tuner_device_config_read(text: Option<String>, format: f64) -> Resul
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_device_config_read(text_native, format_native, &mut config_native) };
     check(status)?;
-    let config_read = make_handle(config_native, library::rfq_tuner_device_config_free, "RfqTunerDeviceConfig", true);
+    let config_read = make_handle(config_native, library::rfq_tuner_device_config_free, "RfqTunerDeviceConfig", true, None);
     Ok(config_read)
 }
 
@@ -1073,7 +1347,7 @@ fn call_rfq_tuner_device_state_read(text: Option<String>, format: f64) -> Result
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_device_state_read(text_native, format_native, &mut state_native) };
     check(status)?;
-    let state_read = make_handle(state_native, library::rfq_tuner_device_state_free, "RfqTunerDeviceState", true);
+    let state_read = make_handle(state_native, library::rfq_tuner_device_state_free, "RfqTunerDeviceState", true, None);
     Ok(state_read)
 }
 
@@ -1132,9 +1406,10 @@ fn call_rfq_tuner_fits_get_count(fits: Option<Arc<Handle>>, is_waiting: bool) ->
 }
 
 #[napi(js_name = "rfqTunerGetDeviceFile")]
-pub fn rfq_tuner_get_device_file(session: Option<&NativeHandle>) -> AsyncTask<LongCall<Option<String>>> {
+pub fn rfq_tuner_get_device_file<'env>(env: &'env Env, session: Option<&NativeHandle>) -> Result<Object<'env>> {
     let session = share(session);
-    LongCall::start(move || call_rfq_tuner_get_device_file(session, true))
+    let handles = vec![session.clone()];
+    LongCall::start(env, handles, move || call_rfq_tuner_get_device_file(session, true))
 }
 
 fn call_rfq_tuner_get_device_file(session: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
@@ -1150,9 +1425,10 @@ fn call_rfq_tuner_get_device_file(session: Option<Arc<Handle>>, is_waiting: bool
 }
 
 #[napi(js_name = "rfqTunerGetDeviceState")]
-pub fn rfq_tuner_get_device_state(session: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_tuner_get_device_state<'env>(env: &'env Env, session: Option<&NativeHandle>) -> Result<Object<'env>> {
     let session = share(session);
-    LongCall::start(move || call_rfq_tuner_get_device_state(session, true))
+    let handles = vec![session.clone()];
+    LongCall::start(env, handles, move || call_rfq_tuner_get_device_state(session, true))
 }
 
 fn call_rfq_tuner_get_device_state(session: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -1162,7 +1438,7 @@ fn call_rfq_tuner_get_device_state(session: Option<Arc<Handle>>, is_waiting: boo
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_get_device_state(session_native, &mut state_native) };
     check(status)?;
-    let state_read = make_handle(state_native, library::rfq_tuner_device_state_free, "RfqTunerDeviceState", true);
+    let state_read = make_handle(state_native, library::rfq_tuner_device_state_free, "RfqTunerDeviceState", true, None);
     Ok(state_read)
 }
 
@@ -1179,7 +1455,7 @@ fn call_rfq_tuner_hardware_config_read(text: Option<String>, format: f64) -> Res
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_hardware_config_read(text_native, format_native, &mut config_native) };
     check(status)?;
-    let config_read = make_handle(config_native, library::rfq_tuner_hardware_config_free, "RfqTunerHardwareConfig", true);
+    let config_read = make_handle(config_native, library::rfq_tuner_hardware_config_free, "RfqTunerHardwareConfig", true, None);
     Ok(config_read)
 }
 
@@ -1214,7 +1490,7 @@ fn call_rfq_tuner_node_config_read(text: Option<String>, format: f64) -> Result<
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_node_config_read(text_native, format_native, &mut config_native) };
     check(status)?;
-    let config_read = make_handle(config_native, library::rfq_tuner_node_config_free, "RfqTunerNodeConfig", true);
+    let config_read = make_handle(config_native, library::rfq_tuner_node_config_free, "RfqTunerNodeConfig", true, None);
     Ok(config_read)
 }
 
@@ -1237,9 +1513,10 @@ fn call_rfq_tuner_node_config_to_json(config: Option<Arc<Handle>>, is_waiting: b
 }
 
 #[napi(js_name = "rfqTunerOpen")]
-pub fn rfq_tuner_open(config: Option<&NativeHandle>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_tuner_open<'env>(env: &'env Env, config: Option<&NativeHandle>) -> Result<Object<'env>> {
     let config = share(config);
-    LongCall::start(move || call_rfq_tuner_open(config, true))
+    let handles = vec![config.clone()];
+    LongCall::start(env, handles, move || call_rfq_tuner_open(config, true))
 }
 
 fn call_rfq_tuner_open(config: Option<Arc<Handle>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -1249,7 +1526,7 @@ fn call_rfq_tuner_open(config: Option<Arc<Handle>>, is_waiting: bool) -> Result<
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_open(config_native, &mut session_native) };
     check(status)?;
-    let session_read = make_handle(session_native, library::rfq_tuner_close, "RfqTunerSession", true);
+    let session_read = make_handle(session_native, library::rfq_tuner_close, "RfqTunerSession", true, None);
     Ok(session_read)
 }
 
@@ -1302,7 +1579,7 @@ fn call_rfq_tuner_run_get_dataset(run: Option<Arc<Handle>>, is_waiting: bool) ->
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_run_get_dataset(run_native, &mut dataset_native) };
     check(status)?;
-    let dataset_read = make_handle(dataset_native, library::rfq_tuner_dataset_free, "RfqTunerDataset", true);
+    let dataset_read = make_handle(dataset_native, library::rfq_tuner_dataset_free, "RfqTunerDataset", true, None);
     Ok(dataset_read)
 }
 
@@ -1320,7 +1597,7 @@ fn call_rfq_tuner_run_get_fits(run: Option<Arc<Handle>>, index: f64, is_waiting:
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_run_get_fits(run_native, index_native, &mut fits_native) };
     check(status)?;
-    let fits_read = make_handle(fits_native, library::rfq_tuner_fits_free, "RfqTunerFits", true);
+    let fits_read = make_handle(fits_native, library::rfq_tuner_fits_free, "RfqTunerFits", true, None);
     Ok(fits_read)
 }
 
@@ -1343,9 +1620,10 @@ fn call_rfq_tuner_run_get_node(run: Option<Arc<Handle>>, is_waiting: bool) -> Re
 }
 
 #[napi(js_name = "rfqTunerRunNode")]
-pub fn rfq_tuner_run_node(session: Option<&NativeHandle>, node: Option<String>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_tuner_run_node<'env>(env: &'env Env, session: Option<&NativeHandle>, node: Option<String>) -> Result<Object<'env>> {
     let session = share(session);
-    LongCall::start(move || call_rfq_tuner_run_node(session, node, true))
+    let handles = vec![session.clone()];
+    LongCall::start(env, handles, move || call_rfq_tuner_run_node(session, node, true))
 }
 
 fn call_rfq_tuner_run_node(session: Option<Arc<Handle>>, node: Option<String>, is_waiting: bool) -> Result<NativeHandle> {
@@ -1357,7 +1635,7 @@ fn call_rfq_tuner_run_node(session: Option<Arc<Handle>>, node: Option<String>, i
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_run_node(session_native, node_native, &mut run_native) };
     check(status)?;
-    let run_read = make_handle(run_native, library::rfq_tuner_run_free, "RfqTunerRun", true);
+    let run_read = make_handle(run_native, library::rfq_tuner_run_free, "RfqTunerRun", true, None);
     Ok(run_read)
 }
 
@@ -1424,7 +1702,7 @@ fn call_rfq_tuner_session_config_new(qubits: Vec<Option<String>>, device_config:
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_session_config_new(qubits_native, qubit_count_native, device_config_native, hardware_config_native, &mut config_native) };
     check(status)?;
-    let config_read = make_handle(config_native, library::rfq_tuner_session_config_free, "RfqTunerSessionConfig", false);
+    let config_read = make_handle(config_native, library::rfq_tuner_session_config_free, "RfqTunerSessionConfig", false, None);
     Ok(config_read)
 }
 
@@ -1549,7 +1827,7 @@ fn call_rfq_tuner_spi_config_read(text: Option<String>, format: f64) -> Result<N
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_spi_config_read(text_native, format_native, &mut config_native) };
     check(status)?;
-    let config_read = make_handle(config_native, library::rfq_tuner_spi_config_free, "RfqTunerSpiConfig", true);
+    let config_read = make_handle(config_native, library::rfq_tuner_spi_config_free, "RfqTunerSpiConfig", true, None);
     Ok(config_read)
 }
 
@@ -1572,9 +1850,10 @@ fn call_rfq_tuner_spi_config_to_json(config: Option<Arc<Handle>>, is_waiting: bo
 }
 
 #[napi(js_name = "rfqTunerStartNodes")]
-pub fn rfq_tuner_start_nodes(session: Option<&NativeHandle>, nodes: Vec<Option<String>>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_tuner_start_nodes<'env>(env: &'env Env, session: Option<&NativeHandle>, nodes: Vec<Option<String>>) -> Result<Object<'env>> {
     let session = share(session);
-    LongCall::start(move || call_rfq_tuner_start_nodes(session, nodes, true))
+    let handles = vec![session.clone()];
+    LongCall::start(env, handles, move || call_rfq_tuner_start_nodes(session, nodes, true))
 }
 
 fn call_rfq_tuner_start_nodes(session: Option<Arc<Handle>>, nodes: Vec<Option<String>>, is_waiting: bool) -> Result<NativeHandle> {
@@ -1591,14 +1870,15 @@ fn call_rfq_tuner_start_nodes(session: Option<Arc<Handle>>, nodes: Vec<Option<St
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_start_nodes(session_native, nodes_native, node_count_native, &mut tune_native) };
     check(status)?;
-    let tune_read = make_handle(tune_native, library::rfq_tuner_tune_free, "RfqTunerTune", false);
+    let tune_read = make_handle(tune_native, library::rfq_tuner_tune_free, "RfqTunerTune", false, None);
     Ok(tune_read)
 }
 
 #[napi(js_name = "rfqTunerStartTune")]
-pub fn rfq_tuner_start_tune(session: Option<&NativeHandle>, target: Option<String>) -> AsyncTask<LongCall<NativeHandle>> {
+pub fn rfq_tuner_start_tune<'env>(env: &'env Env, session: Option<&NativeHandle>, target: Option<String>) -> Result<Object<'env>> {
     let session = share(session);
-    LongCall::start(move || call_rfq_tuner_start_tune(session, target, true))
+    let handles = vec![session.clone()];
+    LongCall::start(env, handles, move || call_rfq_tuner_start_tune(session, target, true))
 }
 
 fn call_rfq_tuner_start_tune(session: Option<Arc<Handle>>, target: Option<String>, is_waiting: bool) -> Result<NativeHandle> {
@@ -1610,7 +1890,7 @@ fn call_rfq_tuner_start_tune(session: Option<Arc<Handle>>, target: Option<String
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_start_tune(session_native, target_native, &mut tune_native) };
     check(status)?;
-    let tune_read = make_handle(tune_native, library::rfq_tuner_tune_free, "RfqTunerTune", false);
+    let tune_read = make_handle(tune_native, library::rfq_tuner_tune_free, "RfqTunerTune", false, None);
     Ok(tune_read)
 }
 
@@ -1629,9 +1909,10 @@ fn call_rfq_tuner_stop(session: Option<Arc<Handle>>, is_waiting: bool) -> Result
 }
 
 #[napi(js_name = "rfqTunerTuneAdvance")]
-pub fn rfq_tuner_tune_advance(tune: Option<&NativeHandle>) -> AsyncTask<LongCall<bool>> {
+pub fn rfq_tuner_tune_advance<'env>(env: &'env Env, tune: Option<&NativeHandle>) -> Result<Object<'env>> {
     let tune = share(tune);
-    LongCall::start(move || call_rfq_tuner_tune_advance(tune, true))
+    let handles = vec![tune.clone()];
+    LongCall::start(env, handles, move || call_rfq_tuner_tune_advance(tune, true))
 }
 
 fn call_rfq_tuner_tune_advance(tune: Option<Arc<Handle>>, is_waiting: bool) -> Result<bool> {
@@ -1646,9 +1927,10 @@ fn call_rfq_tuner_tune_advance(tune: Option<Arc<Handle>>, is_waiting: bool) -> R
 }
 
 #[napi(js_name = "rfqTunerTuneEnd")]
-pub fn rfq_tuner_tune_end(tune: Option<&NativeHandle>) -> AsyncTask<LongCall<()>> {
+pub fn rfq_tuner_tune_end<'env>(env: &'env Env, tune: Option<&NativeHandle>) -> Result<Object<'env>> {
     let tune = share(tune);
-    LongCall::start(move || call_rfq_tuner_tune_end(tune, true))
+    let handles = vec![tune.clone()];
+    LongCall::start(env, handles, move || call_rfq_tuner_tune_end(tune, true))
 }
 
 fn call_rfq_tuner_tune_end(tune: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
@@ -1691,6 +1973,6 @@ fn call_rfq_tuner_tune_get_run(tune: Option<Arc<Handle>>, is_waiting: bool) -> R
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_tuner_tune_get_run(tune_native, &mut run_native) };
     check(status)?;
-    let run_read = make_handle(run_native, library::rfq_tuner_run_free, "RfqTunerRun", true);
+    let run_read = make_handle(run_native, library::rfq_tuner_run_free, "RfqTunerRun", true, None);
     Ok(run_read)
 }
