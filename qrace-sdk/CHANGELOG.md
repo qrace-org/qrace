@@ -273,6 +273,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `alqontrol`: an OpenQASM 2 program with both `qreg p[1];` and `qreg p_[1];` is converted. The two were given
+  one name.
 - `alqontrol`: a register named as a gate of `stdgates.inc`, and an angle that names a qubit register, are
   refused when they are added. The circuit failed only when it was evaluated.
 - `alqontrol-cli`: `alq fmt` names every file that has a mistake or cannot be written. It stopped at the first.

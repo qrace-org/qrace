@@ -202,8 +202,9 @@ fn is_version_2(tokens: &[Token]) -> bool {
     }
 }
 
-/// The names of a program that OpenQASM 3 does not let a program use, as `input`, and those that
-/// it gives to something of its own while `stdgates.inc` has a gate of that name, as `p`.
+/// The names of a program that are written with a `_` more: those that OpenQASM 3 does not let a
+/// program use, as `input`, and those that it gives to something of its own while `stdgates.inc`
+/// has a gate of that name, as `p`. A `p_` of the program makes way for that `p`, as `p__`.
 fn get_kept_names<'text>(tokens: &[Token<'text>]) -> BTreeSet<&'text str> {
     let mut names = BTreeSet::new();
     for token in tokens {
@@ -219,6 +220,15 @@ fn get_kept_names<'text>(tokens: &[Token<'text>]) -> BTreeSet<&'text str> {
             }
         }
     }
+    let mut followers = Vec::new();
+    for token in tokens {
+        let is_follower =
+            token.text.ends_with('_') && names.contains(token.text.trim_end_matches('_'));
+        if token.kind == TokenKind::Name && is_follower {
+            followers.push(token.text);
+        }
+    }
+    names.extend(followers);
     names
 }
 

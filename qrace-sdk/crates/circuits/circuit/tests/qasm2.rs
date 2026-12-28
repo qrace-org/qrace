@@ -38,6 +38,19 @@ fn get_gate(name: &str, params: &[f64], qubits: &[usize]) -> (String, Vec<f64>, 
 }
 
 #[test]
+fn a_name_makes_way_for_one_that_is_given_an_underscore() {
+    let text = "OPENQASM 2.0; include \"qelib1.inc\"; qreg p[1]; qreg p_[1]; h p[0]; x p_[0];";
+
+    let circuit = QuantumCircuit::from_qasm(text).expect("a circuit");
+
+    let qasm = circuit.to_qasm();
+    assert!(
+        qasm.contains("qubit[1] p_;\nqubit[1] p__;\nh p_[0];\nx p__[0];"),
+        "{qasm}"
+    );
+}
+
+#[test]
 fn what_openqasm_3_lacks_is_changed_where_it_is() {
     let old = "OPENQASM 2.0;\ninclude \"qelib1.inc\";\n// kept\nqreg q[2];\ncreg c[2];\n\
                rx(2^3 + ln(2)) q[0];\nmeasure q -> c;\nif (c == 3) x q[1];\n";
