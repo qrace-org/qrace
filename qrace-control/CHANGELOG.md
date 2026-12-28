@@ -245,6 +245,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Python: `Sequence.from_json` and `from_file` refuse a name that is given twice. The last one was taken without a word,
+  so that another waveform could play.
 - `rfqontrol`: `qasm::format` keeps an `else` whose braces hold only a comment, with the comment in it. It left the
   `else` out and moved the comment after the closing brace.
 - `bindings/r`: the package names nobody but its authors. It had the login name of whoever built it.

@@ -356,3 +356,18 @@ def test_a_scope_configuration_and_the_reference_source_are_set(address):
 
         cluster.set_reference_source(False)
         cluster.set_reference_source(True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"program": "stop", "program": "stop"}',
+        '{"program": "stop", "waveforms": {"a": {"data": [0.1]}, "a": {"data": [0.9]}}}',
+        '{"program": "stop", "weights": {"a": {"data": [0.1], "data": [0.9]}}}',
+    ],
+)
+def test_a_name_given_twice_in_a_sequence_file_is_refused(text):
+    with pytest.raises(RfqontrolError, match="is given twice") as raised:
+        Sequence.from_json(text)
+
+    assert raised.value.kind == ErrorKind.INVALID_INPUT

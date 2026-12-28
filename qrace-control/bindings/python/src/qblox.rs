@@ -76,7 +76,10 @@ fn read_sequence(py: Python<'_>, text: &str) -> PyResult<RustSequence> {
     let value: Value = serde_json::from_str(text)
         .map_err(|error| get_invalid_input_err(&format!("not a sequence: {error}")))?;
     let data = pythonize(py, &value)?;
-    Sequence::build(Some(&data), None, &Place::new("Sequence", true))
+    let sequence = Sequence::build(Some(&data), None, &Place::new("Sequence", true))?;
+    // Both readers above keep the last of two entries of a name, and say nothing.
+    RustSequence::from_json(text).map_err(|error| to_py_err(&error))?;
+    Ok(sequence)
 }
 
 /// A sequence of a sequence file of JSON.
