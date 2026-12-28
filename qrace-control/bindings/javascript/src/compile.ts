@@ -40,7 +40,7 @@ import { Schedule, TimedSchedule } from './schedule.js';
  * @internal
  */
 export const OPTION_NAMES = ['repetitions', 'inputs', 'includes', 'timeStep', 'maxOperations'];
-const CONVERT_NAMES = ['inputs', 'includes', 'timeStep', 'maxOperations', 'device'];
+const CONVERT_NAMES = [...OPTION_NAMES, 'device'];
 
 /** The value of an `input` of a program. An array has a list in it for each dimension after one. */
 export type Input = number | bigint | boolean | readonly Input[];
@@ -90,26 +90,26 @@ export async function compile(
   return { clusters: readClusters(compiled), generic: readGeneric(compiled) };
 }
 
-/** How a program is converted to a schedule: as it is compiled, but for one run. */
-export interface ConvertOptions extends Omit<CompileOptions, 'repetitions'> {
+/** How a program is converted to a schedule: as it is compiled, and for which device. */
+export interface ConvertOptions extends CompileOptions {
   /** A program with a `durationof` or a `stretch` of its gates needs it. */
   device?: DeviceConfig;
 }
 
-/**
- * Converts an OpenQASM 3 program to a schedule of gates that is run once, which
- * `compileToDevice` takes.
- */
+/** Converts an OpenQASM 3 program to a schedule of gates, which `compileToDevice` takes. */
 export async function convertToSchedule(
   program: string,
   options: ConvertOptions = {},
 ): Promise<Schedule> {
   const text = checkText(program, 'program');
   checkOptions(options, 'options', CONVERT_NAMES);
+  const { repetitions } = options;
+  const count = repetitions === undefined ? undefined : checkCount(repetitions, 'repetitions');
   using optionsHandle = native.conversionOptionsNew();
   writeOptions(optionsHandle, options);
   writeDevice(optionsHandle, options.device);
-  return new Schedule(await native.convertToSchedule(text, optionsHandle));
+  const schedule = new Schedule(await native.convertToSchedule(text, optionsHandle));
+  return count === undefined ? schedule : schedule.withRepetitions(count);
 }
 
 /** Compiles a timed schedule for the clusters of a hardware configuration, as `compile` does a program. */

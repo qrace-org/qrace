@@ -19,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   of a program and the joined bits of a register, a chip and a wiring made of values, and twins of several clusters,
   as the Python wrapper has them.
 - JavaScript: `convertToSchedule` and `inspectProgram`, which the Python and Go wrappers have.
+- JavaScript: `repetitions` for `convertToSchedule`, and `Schedule.withRepetitions(n)`, as Python has. A converted
+  program ran once.
 - JavaScript: the package runs on Bun and on Deno as on Node, and `npm run test:bun` and `test:deno` run its tests
   there. Deno read the package as a module and found none of its names, since it did not say that it is CommonJS.
 - C++: CMake finds the package, with `find_package(rfqontrol)` and the targets `rfqontrol::rfqontrol` and

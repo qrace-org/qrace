@@ -154,6 +154,7 @@ export class SpiRack implements Disposable {
     return this.#call((rack) => native.spiRackSetSpan(rack, module, dac, number));
   }
 
+  /** The span of a DAC: the range of what it outputs. */
   async getSpan(module: number, dac: number): Promise<Span> {
     return SPANS[await this.#call((rack) => native.spiRackGetSpan(rack, module, dac))];
   }

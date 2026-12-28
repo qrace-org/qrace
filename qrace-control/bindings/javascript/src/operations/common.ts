@@ -17,7 +17,11 @@ import { callLayer, checkOptions, checkPlainObject, findNumber } from '../argume
 import type { Complex } from '../results.js';
 import { Operation } from '../schedule.js';
 
-/** Makes an operation of options that have no other names than `names`. */
+/**
+ * Makes an operation of options that have no other names than `names`.
+ *
+ * @internal
+ */
 export function make<T>(
   options: T,
   name: string,
@@ -28,11 +32,20 @@ export function make<T>(
   return new Operation(callLayer(() => call(options)));
 }
 
+/**
+ * A number as the complex number it is.
+ *
+ * @internal
+ */
 export function toComplex(value: number | Complex): Complex {
   return typeof value === 'number' ? { re: value, im: 0 } : value;
 }
 
-/** The number the C ABI has for a name of an enum, or 0, which is its default, for none. */
+/**
+ * The number the C ABI has for a name of an enum, or 0, which is its default, for none.
+ *
+ * @internal
+ */
 export function findOptional(
   names: readonly string[],
   name: string | undefined,
@@ -41,7 +54,11 @@ export function findOptional(
   return name === undefined ? 0 : findNumber(names, name, what, 1);
 }
 
-/** The names of an object and their values, as the two lists the C ABI takes. */
+/**
+ * The names of an object and their values, as the two lists the C ABI takes.
+ *
+ * @internal
+ */
 export function splitNamed(
   values: Readonly<Record<string, number>>,
   name: string,

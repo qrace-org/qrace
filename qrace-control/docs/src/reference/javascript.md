@@ -158,8 +158,8 @@ console.log(compiled.clusters.keys());
 | `@placeholder/rfqontrol/operations` | A function for each operation, with Python's name in camel case and its fields as one object: `LoopOperation` is `loopOperation({ body, repetitions })`, and so on. Each gives an `Operation`. A `Schedule` is an operation too. |
 | `new ScheduleBuilder({ name, repetitions, clocks, duration })` | `add(operation, { label, relTime, refOp, refPt, refPtNew, timingConstraints })` places one, and gives the builder back; `build()` gives the `Schedule`, and `length` how many were added. |
 | A timing constraint, `{ relTime, refSchedulable, refPt, refPtNew }` | When an operation starts relative to another; `refPt` and `refPtNew` are `'start'`, `'center'` or `'end'`. |
-| `Schedule`, `TimedSchedule` | Read with `fromFile(path)` or `fromJson(text)`, and written with `toJson()`. |
-| `convertToSchedule(program, options)` | A promise of the `Schedule` a program is, run once. The options are those of `compile` but `repetitions`, and the `device`, which a `durationof` or a `stretch` of gates needs. |
+| `Schedule`, `TimedSchedule` | Read with `fromFile(path)` or `fromJson(text)`, and written with `toJson()`. `schedule.withRepetitions(n)` is a copy run `n` times. |
+| `convertToSchedule(program, options)` | A promise of the `Schedule` a program is, run once if `repetitions` is not given. The options are those of `compile`, and the `device`, which a `durationof` or a `stretch` of gates needs. |
 | `compileToDevice(schedule, device)` | A promise of the `TimedSchedule` of a schedule. |
 | `compileTimedSchedule(timed, hardware)` | A promise of what `compile` gives. |
 

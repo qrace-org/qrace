@@ -192,8 +192,23 @@ test('a program is converted with its inputs, its time step and its device', asy
   assert.equal(schedule.toJson(), (await convertToSchedule('qubit q; delay[100ns] q; rx(0.5) q;')).toJson());
   assert.ok((await convertToSchedule(timed, { device: DEVICE })) instanceof Schedule);
   await assert.rejects(convertToSchedule(timed), /without the device/);
-  await assert.rejects(convertToSchedule(stepped, { repetitions: 2 } as never), /options has no 'repetitions'/);
+  await assert.rejects(convertToSchedule(stepped, { repeats: 2 } as never), /options has no 'repeats'/);
   await assert.rejects(convertToSchedule(stepped, { device: HARDWARE } as never), /device must be a DeviceConfig/);
+});
+
+test('a schedule is given its repetitions without changing it', async () => {
+  const program = 'qubit q; x q;';
+  const schedule = await convertToSchedule(program, { repetitions: 5 });
+
+  const timed = await compileToDevice(schedule.withRepetitions(7), DEVICE);
+
+  assert.equal(JSON.parse(schedule.toJson()).repetitions, 5);
+  assert.equal(JSON.parse(timed.toJson()).repetitions, 7);
+  assert.equal(JSON.parse((await convertToSchedule(program)).toJson()).repetitions, 1);
+  assertInvalid(() => schedule.withRepetitions(0), 'repetitions');
+  assertInvalid(() => schedule.withRepetitions(2.5), 'repetitions must be a whole number');
+  await assert.rejects(convertToSchedule(program, { repetitions: 0 }), /repetitions/);
+  await assert.rejects(convertToSchedule(program, { repetitions: '2' } as never), /a whole number/);
 });
 
 test('what the library refuses is invalid input', () => {

@@ -22,6 +22,7 @@ import type {
 import {
   callLayer,
   callLayerAsync,
+  checkCount,
   checkHandle,
   checkInstance,
   checkList,
@@ -64,6 +65,12 @@ export class Schedule {
 
   toJson(): string {
     return native.scheduleToJson(this.handle)!;
+  }
+
+  /** A copy that is run `repetitions` times. */
+  withRepetitions(repetitions: number): Schedule {
+    const count = checkCount(repetitions, 'repetitions');
+    return new Schedule(callLayer(() => native.scheduleWithRepetitions(this.handle, count)));
   }
 }
 
