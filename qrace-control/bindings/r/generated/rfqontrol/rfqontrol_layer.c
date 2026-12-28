@@ -3250,6 +3250,22 @@ static SEXP C_rfq_sequence_new(SEXP program_value, SEXP waveforms_value, SEXP we
     return result;
 }
 
+static SEXP C_rfq_sequence_read(SEXP text_value, SEXP format_value) {
+    const char *text_native = read_text_or_null(text_value, "text");
+    RfqFormat format_native = read_RfqFormat(get_only(format_value, "format"), 0, "format");
+    RfqSequence *sequence_native = NULL;
+    SEXP sequence_owner = PROTECT(make_owner("RfqSequence", free_RfqSequence));
+    RfqStatus status = rfq_sequence_read(text_native, format_native, &sequence_native);
+    R_SetExternalPtrAddr(sequence_owner, sequence_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(sequence_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_rfq_sequencer_report_get(SEXP report_value) {
     RfqSequencerReport *report_native = read_handle(report_value, "report", "RfqSequencerReport");
     RfqSequencerStatus status_native;
@@ -3676,6 +3692,7 @@ const R_CallMethodDef rfqontrol_functions[] = {
     {"C_rfq_schedule_read", (DL_FUNC)&C_rfq_schedule_read, 2},
     {"C_rfq_schedule_to_json", (DL_FUNC)&C_rfq_schedule_to_json, 1},
     {"C_rfq_sequence_new", (DL_FUNC)&C_rfq_sequence_new, 4},
+    {"C_rfq_sequence_read", (DL_FUNC)&C_rfq_sequence_read, 2},
     {"C_rfq_sequencer_report_get", (DL_FUNC)&C_rfq_sequencer_report_get, 1},
     {"C_rfq_spi_rack_add_spi_module", (DL_FUNC)&C_rfq_spi_rack_add_spi_module, 3},
     {"C_rfq_spi_rack_clear_ramp", (DL_FUNC)&C_rfq_spi_rack_clear_ramp, 3},

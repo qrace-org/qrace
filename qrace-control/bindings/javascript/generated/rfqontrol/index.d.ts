@@ -1585,6 +1585,15 @@ export declare function scheduleToJson(schedule: RfqSchedule | null): string | n
 export declare function sequenceNew(program: string | null, waveforms: RfqWaveform[], weights: RfqWaveform[], acquisitions: RfqAcquisitionSpec[]): RfqSequence;
 
 /**
+ * Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
+ * `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
+ * out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+ * is given twice and a list where an object belongs are refused. Free it with
+ * `rfq_sequence_free`.
+ */
+export declare function sequenceRead(text: string | null, format: RfqFormat): RfqSequence;
+
+/**
  * Writes to `*status` the status a report holds. Its pointers are valid until the report is
  * freed.
  */

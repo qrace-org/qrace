@@ -1625,6 +1625,21 @@ module RfqontrolLayer
     end
   end
 
+  # Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
+  # `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
+  # out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+  # is given twice and a list where an object belongs are refused. Free it with
+  # `rfq_sequence_free`.
+  def self.sequence_read(text, format)
+    call([]) do |arena|
+      text_native = arena.copy_text(text)
+      format_native = get_number(FORMAT, format, 'format')
+      sequence_native = arena.allocate(8)
+      check(Native::SEQUENCE_READ.call(text_native, format_native, sequence_native))
+      Sequence.new(read_numbers(sequence_native, 1, 8, 'J').first)
+    end
+  end
+
   # Writes to `*status` the status a report holds. Its pointers are valid until the report is
   # freed.
   def self.sequencer_report_get(report)

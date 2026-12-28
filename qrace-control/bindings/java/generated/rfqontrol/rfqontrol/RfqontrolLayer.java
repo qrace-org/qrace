@@ -1975,6 +1975,18 @@ final class RfqontrolLayer {
             }
         }
 
+        private static final MethodHandle rfq_sequence_read_handle = find("rfq_sequence_read", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
+
+        static int rfq_sequence_read(MemorySegment text, int format, MemorySegment sequence) {
+            try {
+                return (int) rfq_sequence_read_handle.invokeExact(text, format, sequence);
+            } catch (RuntimeException | Error error) {
+                throw error;
+            } catch (Throwable error) {
+                throw new IllegalStateException(error);
+            }
+        }
+
         private static final MethodHandle rfq_sequencer_report_free_handle = find("rfq_sequencer_report_free", FunctionDescriptor.ofVoid(ADDRESS));
 
         static void rfq_sequencer_report_free(MemorySegment report) {
@@ -3998,6 +4010,21 @@ final class RfqontrolLayer {
                 long acquisitionCountNative = Memory.length("acquisition_count", acquisitions.length);
                 MemorySegment sequenceNative = arena.allocate(8L, 8L);
                 check(Native.rfq_sequence_new(Memory.text(arena, program), waveformsNative, waveformCountNative, weightsNative, weightCountNative, acquisitionsNative, acquisitionCountNative, sequenceNative));
+                return new RfqSequence(sequenceNative.get(ADDRESS, 0));
+            }
+        }
+
+        /**
+         * Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
+         * `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
+         * out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+         * is given twice and a list where an object belongs are refused. Free it with
+         * `rfq_sequence_free`.
+         */
+        public static RfqSequence sequenceRead(String text, RfqFormat format) {
+            try (Arena arena = Arena.ofConfined()) {
+                MemorySegment sequenceNative = arena.allocate(8L, 8L);
+                check(Native.rfq_sequence_read(Memory.text(arena, text), format.value, sequenceNative));
                 return new RfqSequence(sequenceNative.get(ADDRESS, 0));
             }
         }

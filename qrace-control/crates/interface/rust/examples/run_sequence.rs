@@ -126,10 +126,5 @@ fn read_sequence(path: &str) -> Result<Sequence> {
             format!("could not read '{path}': {error}"),
         )
     })?;
-    serde_json::from_str(&text).map_err(|error| {
-        Error::new(
-            ErrorKind::InvalidInput,
-            format!("'{path}' is not a sequence file: {error}"),
-        )
-    })
+    Sequence::from_json(&text)
 }

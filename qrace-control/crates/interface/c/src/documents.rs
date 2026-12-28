@@ -21,7 +21,7 @@ use std::fmt::Display;
 use std::panic::AssertUnwindSafe;
 use std::ptr;
 
-use rfqontrol::qblox::{ClusterInstructions, CompiledInstructions, HardwareConfig};
+use rfqontrol::qblox::{ClusterInstructions, CompiledInstructions, HardwareConfig, Sequence};
 use rfqontrol::schedule::{QuantumDevice, Schedule, TimedSchedule};
 use rfqontrol::{Error, ErrorKind, Result};
 use serde::Serialize;
@@ -29,6 +29,7 @@ use serde_json::{Map, Value};
 
 use crate::answers::get_index_error;
 use crate::error::{RfqStatus, run};
+use crate::sequence::RfqSequence;
 use crate::text::{get_c_string, get_null_error, get_text, set_json};
 
 /// How the text of a document is written. Defined alike in `rfqontrol_twin.h`.
@@ -496,6 +497,33 @@ pub unsafe extern "C" fn rfq_cluster_instructions_read(
                 _ => return Err(get_format_error("a cluster's instructions", "JSON", format)),
             };
             Ok(RfqClusterInstructions(instructions))
+        })
+    }
+}
+
+/// Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
+/// `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
+/// out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+/// is given twice and a list where an object belongs are refused. Free it with
+/// `rfq_sequence_free`.
+///
+/// # Safety
+///
+/// As for `rfq_hardware_config_read`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rfq_sequence_read(
+    text: *const c_char,
+    format: RfqFormat,
+    sequence: *mut *mut RfqSequence,
+) -> RfqStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        read(text, sequence, "sequence", |text| {
+            let sequence = match format {
+                RfqFormat::RFQ_FORMAT_JSON => Sequence::from_json(text)?,
+                _ => return Err(get_format_error("a sequence", "JSON", format)),
+            };
+            Ok(RfqSequence(sequence))
         })
     }
 }

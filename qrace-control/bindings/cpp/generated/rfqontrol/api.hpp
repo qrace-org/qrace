@@ -1757,6 +1757,20 @@ inline Sequence sequence_new(
     return Sequence(sequence_native);
 }
 
+/// Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
+/// `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
+/// out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+/// is given twice and a list where an object belongs are refused. Free it with
+/// `rfq_sequence_free`.
+inline Sequence sequence_read(const std::optional<std::string>& text, Format format) {
+    Arena arena;
+    const auto text_native = to_native(text, arena);
+    const auto format_native = to_native(format, arena);
+    ::RfqSequence* sequence_native = nullptr;
+    check(::rfq_sequence_read(text_native, format_native, &sequence_native));
+    return Sequence(sequence_native);
+}
+
 /// Writes to `*status` the status a report holds. Its pointers are valid until the report is
 /// freed.
 inline SequencerStatus sequencer_report_get(const SequencerReport& report) {

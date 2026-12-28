@@ -445,6 +445,9 @@ internal static unsafe class Native
     internal static extern int rfq_sequence_new(byte* @program, RfqWaveformNative* @waveforms, nuint @waveform_count, RfqWaveformNative* @weights, nuint @weight_count, RfqAcquisitionSpecNative* @acquisitions, nuint @acquisition_count, nint* @sequence);
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern int rfq_sequence_read(byte* @text, int @format, nint* @sequence);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void rfq_sequencer_report_free(nint @report);
 
     [DllImport(Library, ExactSpelling = true)]

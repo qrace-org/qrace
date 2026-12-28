@@ -1640,6 +1640,21 @@ internal static unsafe class RfqApi
     }
 
     /// <summary>
+    /// Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
+    /// `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
+    /// out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+    /// is given twice and a list where an object belongs are refused. Free it with
+    /// `rfq_sequence_free`.
+    /// </summary>
+    public static RfqSequence SequenceRead(string? text, RfqFormat format)
+    {
+        using var arena = new Arena();
+        nint sequenceNative = default;
+        Check(Native.rfq_sequence_read(arena.Text(text), (int)Arena.Checked(format), &sequenceNative));
+        return new RfqSequence(sequenceNative);
+    }
+
+    /// <summary>
     /// Writes to `*status` the status a report holds. Its pointers are valid until the report is
     /// freed.
     /// </summary>

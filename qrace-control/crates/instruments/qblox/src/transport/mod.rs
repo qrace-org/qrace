@@ -18,6 +18,7 @@ mod identity;
 mod parameters;
 mod scpi;
 mod sequence;
+mod sequence_file;
 mod status;
 
 pub use acquisition::{Acquisition, AcquisitionData, Bins, Integration, Scope, ScopePath};

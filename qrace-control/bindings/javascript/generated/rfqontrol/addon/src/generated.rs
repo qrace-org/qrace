@@ -944,6 +944,7 @@ mod library {
         pub fn rfq_schedule_to_json(schedule: *mut c_void, json: *mut *mut c_char) -> i32;
         pub fn rfq_sequence_free(sequence: *mut c_void);
         pub fn rfq_sequence_new(program: *const c_char, waveforms: *const RfqWaveformNative, waveform_count: usize, weights: *const RfqWaveformNative, weight_count: usize, acquisitions: *const RfqAcquisitionSpecNative, acquisition_count: usize, sequence: *mut *mut c_void) -> i32;
+        pub fn rfq_sequence_read(text: *const c_char, format: i32, sequence: *mut *mut c_void) -> i32;
         pub fn rfq_sequencer_report_free(report: *mut c_void);
         pub fn rfq_sequencer_report_get(report: *mut c_void, status: *mut RfqSequencerStatusNative) -> i32;
         pub fn rfq_spi_rack_add_spi_module(rack: *mut c_void, address: u8, module_type: i32) -> i32;
@@ -4527,6 +4528,23 @@ fn call_rfq_sequence_new(program: Option<String>, waveforms: Vec<RfqWaveform>, w
     let mut sequence_native: *mut c_void = ptr::null_mut();
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::rfq_sequence_new(program_native, waveforms_native, waveform_count_native, weights_native, weight_count_native, acquisitions_native, acquisition_count_native, &mut sequence_native) };
+    check(status)?;
+    let sequence_read = make_handle(sequence_native, library::rfq_sequence_free, "RfqSequence", false, None);
+    Ok(sequence_read)
+}
+
+#[napi(js_name = "rfqSequenceRead")]
+pub fn rfq_sequence_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
+    call_rfq_sequence_read(text, format)
+}
+
+fn call_rfq_sequence_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let text_native = arena.text(&text)?;
+    let format_native = check_enum("RfqFormat", &RFQ_FORMAT_VALUES, format)?;
+    let mut sequence_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::rfq_sequence_read(text_native, format_native, &mut sequence_native) };
     check(status)?;
     let sequence_read = make_handle(sequence_native, library::rfq_sequence_free, "RfqSequence", false, None);
     Ok(sequence_read)

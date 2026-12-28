@@ -1243,6 +1243,14 @@ function sequenceNew(program, waveforms, weights, acquisitions) {
   }
 }
 
+function sequenceRead(text, format) {
+  try {
+    return new RfqSequence(addon.rfqSequenceRead(text, format));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function sequencerReportGet(report) {
   try {
     return addon.rfqSequencerReportGet(unwrap(report, RfqSequencerReport, 'report'));
@@ -1573,6 +1581,7 @@ module.exports = {
   scheduleRead,
   scheduleToJson,
   sequenceNew,
+  sequenceRead,
   sequencerReportGet,
   spiRackAddSpiModule,
   spiRackClearRamp,

@@ -903,6 +903,11 @@ final sequenceNew = library.lookupFunction<
   int Function(Pointer<Char>, Pointer<Waveform>, int, Pointer<Waveform>, int, Pointer<AcquisitionSpec>, int, Pointer<Pointer<Void>>)
 >('rfq_sequence_new');
 
+final sequenceRead = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Int32, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, int, Pointer<Pointer<Void>>)
+>('rfq_sequence_read');
+
 final sequencerReportFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)

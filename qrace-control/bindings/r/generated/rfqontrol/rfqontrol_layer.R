@@ -1126,6 +1126,15 @@ rfq_sequence_new <- function(program, waveforms, weights, acquisitions) {
   rfq_check(.Call(C_rfq_sequence_new, program, waveforms, weights, acquisitions))
 }
 
+# Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
+# `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
+# out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+# is given twice and a list where an object belongs are refused. Free it with
+# `rfq_sequence_free`.
+rfq_sequence_read <- function(text, format) {
+  rfq_check(.Call(C_rfq_sequence_read, text, format))
+}
+
 # Writes to `*status` the status a report holds. Its pointers are valid until the report is
 # freed.
 rfq_sequencer_report_get <- function(report) {

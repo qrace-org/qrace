@@ -859,6 +859,12 @@ module RfqontrolLayer
       Fiddle::TYPE_INT
     )
 
+    SEQUENCE_READ = Fiddle::Function.new(
+      LIBRARY['rfq_sequence_read'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     SEQUENCER_REPORT_FREE = Fiddle::Function.new(
       LIBRARY['rfq_sequencer_report_free'],
       [Fiddle::TYPE_VOIDP],

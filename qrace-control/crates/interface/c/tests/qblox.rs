@@ -170,6 +170,67 @@ fn connect(emulator: &ClusterEmulator) -> *mut RfqQbloxCluster {
 }
 
 #[test]
+fn a_sequence_is_read_from_the_text_of_a_sequence_file() {
+    let text = r#"{
+        "program": "move 0, R0\nacquire 0, R0, 100\nstop",
+        "waveforms": {"block": {"data": [0.5, -0.5], "index": null}},
+        "acquisitions": {"averaged": {"num_bins": 3, "index": 0}}
+    }"#;
+    let sequence = common::read(rfq_sequence_read, text, RfqFormat::RFQ_FORMAT_JSON).unwrap();
+    let emulator = start_emulator();
+    let cluster = connect(&emulator);
+
+    // SAFETY: the cluster is open until it is closed here, and the sequence until it is dropped.
+    let status = unsafe {
+        let status = rfq_qblox_upload_sequence(cluster, QRM_SLOT, SEQUENCER, sequence.get());
+        rfq_qblox_close(cluster);
+        status
+    };
+
+    assert_eq!(status, RfqStatus::RFQ_OK, "{}", get_last_error());
+}
+
+#[test]
+fn a_sequence_file_that_is_wrong_is_refused() {
+    let cases = [
+        (
+            r#"{"program": "stop", "waveforms": {"a": {"data": []}, "a": {"data": []}}}"#,
+            "waveforms: 'a' is given twice",
+        ),
+        (
+            r#"{"program": "stop", "waveforms": {"a": {"data": [], "indx": 0}}}"#,
+            "waveforms/a: there is no attribute 'indx'",
+        ),
+        (r#"["stop"]"#, "expected an object"),
+    ];
+    for (text, expected) in cases {
+        let refused = common::read(rfq_sequence_read, text, RfqFormat::RFQ_FORMAT_JSON);
+
+        let (status, message) = refused.err().unwrap();
+
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT, "{text}");
+        assert!(message.contains(expected), "{message}");
+    }
+    let yaml = common::read(rfq_sequence_read, "program: stop", YAML);
+    assert!(yaml.err().unwrap().1.contains("JSON"));
+}
+
+#[test]
+fn reading_a_sequence_into_or_from_nothing_is_invalid_input() {
+    let text = CString::new(r#"{"program": "stop"}"#).unwrap();
+    let mut sequence = ptr::dangling_mut();
+    // SAFETY: each pointer is null or valid.
+    unsafe {
+        let status = rfq_sequence_read(ptr::null(), RfqFormat::RFQ_FORMAT_JSON, &mut sequence);
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+        assert!(sequence.is_null());
+
+        let status = rfq_sequence_read(text.as_ptr(), RfqFormat::RFQ_FORMAT_JSON, ptr::null_mut());
+        assert_eq!(status, RfqStatus::RFQ_INVALID_INPUT);
+    }
+}
+
+#[test]
 fn a_sequence_runs_through_the_c_abi() {
     use RfqSequencerStates::*;
     let emulator = start_emulator();

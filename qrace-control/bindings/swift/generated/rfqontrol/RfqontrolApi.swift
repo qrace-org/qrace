@@ -1779,6 +1779,21 @@ extension RfqontrolLayer {
         return Sequence(sequenceNative)
     }
 
+    /// Reads what a sequencer runs from JSON, in the layout of qblox-instruments' sequence files:
+    /// `program`, and `waveforms`, `weights` and `acquisitions` by name, each of which may be left
+    /// out. It is checked as `rfq_sequence_new` checks it. An attribute a sequence lacks, a name that
+    /// is given twice and a list where an object belongs are refused. Free it with
+    /// `rfq_sequence_free`.
+    static func sequenceRead(text: String?, format: Format) throws -> Sequence {
+        let arena = Arena()
+        defer { arena.free() }
+        let textNative = try arena.copyText(text)
+        let formatNative = format.native
+        var sequenceNative: OpaquePointer?
+        try check(rfq_sequence_read(textNative, formatNative, &sequenceNative))
+        return Sequence(sequenceNative)
+    }
+
     /// Writes to `*status` the status a report holds. Its pointers are valid until the report is
     /// freed.
     static func sequencerReportGet(report: SequencerReport?) throws -> SequencerStatus {
