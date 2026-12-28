@@ -102,6 +102,28 @@ impl Layout {
         Some(self.index + before)
     }
 
+    /// Moves to the `else` of an `if` whose block was written last, if the text has one: an
+    /// `else` of an `if` within that block may have been left out before it.
+    pub(super) fn begin_else(&mut self, if_block: &[Statement]) {
+        let after = self.find_token_after(if_block);
+        if let Some(index) = after.filter(|index| self.is_kind(*index, TokenKind::Else)) {
+            self.index = index;
+        }
+    }
+
+    /// Whether the `else` begun has a comment in its braces, and no statement.
+    pub(super) fn has_comment_in_else(&self) -> bool {
+        let index = self.index;
+        let is_empty_else = self.is_kind(index, TokenKind::Else)
+            && self.is_kind(index + 1, TokenKind::LBrace)
+            && self.is_kind(index + 2, TokenKind::RBrace);
+        if !is_empty_else {
+            return false;
+        }
+        let (open, close) = (self.tokens[index + 1].start, self.tokens[index + 2].start);
+        (self.comments.iter()).any(|comment| open < comment.start && comment.start < close)
+    }
+
     /// Where the block written last ends, at its brace.
     pub(super) fn get_block_end(&self) -> Option<Place> {
         self.get_token_place(self.index)
@@ -119,6 +141,19 @@ impl Layout {
             start: token.start,
             end: token.end,
         })
+    }
+
+    /// The token after a block that was written last: after its closing brace, or after its
+    /// last statement if it has no braces.
+    fn find_token_after(&self, block: &[Statement]) -> Option<usize> {
+        let Some(last) = block.last() else {
+            return Some(self.index + 1);
+        };
+        let end = match self.find_braces(block) {
+            Some(braces) => braces.end,
+            None => self.find_token_from(get_place(last).end)?,
+        };
+        Some(end + 1)
     }
 
     fn is_kind(&self, index: usize, kind: TokenKind) -> bool {

@@ -1221,7 +1221,7 @@ base 10 however the program had it.
 `qasm::format` writes the text of a program anew in the same way, and keeps its comments. A comment
 on a line of its own stays on one, above the statement it was above. One beside a statement stays
 beside it, and one within a statement goes to the end of its line. Of the blank lines between two
-statements, one is kept.
+statements, one is kept. An `else` with no statement is left out, unless its braces hold a comment.
 
 ```rust
 let tree = rfqontrol::qasm::parse("qubit q;h q;")?;

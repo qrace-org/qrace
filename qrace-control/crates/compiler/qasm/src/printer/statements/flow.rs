@@ -18,7 +18,8 @@ use crate::ast::{
 use crate::printer::Printer;
 
 impl Printer {
-    /// `if (condition) { ... } else { ... }`, without the `else` if it has no statements.
+    /// `if (condition) { ... } else { ... }`, without the `else` if it has no statements and no
+    /// comment.
     pub(super) fn write_if(
         &mut self,
         condition: &Expression,
@@ -27,7 +28,8 @@ impl Printer {
     ) {
         self.write_condition("if", condition);
         self.write_block(if_block);
-        if !else_block.is_empty() {
+        self.layout.begin_else(if_block);
+        if !else_block.is_empty() || self.layout.has_comment_in_else() {
             self.write(" else ");
             self.write_block(else_block);
         }

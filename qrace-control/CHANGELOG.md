@@ -227,6 +227,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `rfqontrol`: `qasm::format` keeps an `else` whose braces hold only a comment, with the comment in it. It left the
+  `else` out and moved the comment after the closing brace.
 - `bindings/r`: the package names nobody but its authors. It had the login name of whoever built it.
 - `bindings/cpp`, `bindings/dart`, `bindings/swift`: the archive of the package names no user or group, and one packed on
   macOS has the files of the package alone. It had the login name of whoever built it, and a file `._name` beside each.

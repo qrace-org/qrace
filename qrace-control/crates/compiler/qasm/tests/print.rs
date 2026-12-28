@@ -249,6 +249,49 @@ x = q + 1; // one
 }
 
 #[test]
+fn an_else_that_holds_only_a_comment_is_kept_with_it() {
+    let kept = "\
+if (a) {
+    x q;
+} else {
+    // nothing to undo
+}
+y q;
+";
+    assert_eq!(format(kept).unwrap(), kept);
+
+    let without_braces = "if (a) x q; else { /* nothing */ }";
+    let expected = "if (a) {\n    x q;\n} else {\n    /* nothing */\n}\n";
+    assert_eq!(format(without_braces).unwrap(), expected);
+
+    let empty = "if (a) { x q; } else { } // after";
+    assert_eq!(format(empty).unwrap(), "if (a) {\n    x q;\n} // after\n");
+}
+
+#[test]
+fn an_else_with_a_comment_is_kept_after_an_if_whose_own_else_is_left_out() {
+    let expected = "\
+if (a) {
+    if (b) {
+        x q;
+    }
+} else {
+    /* c */
+}
+";
+    let cases = [
+        "if (a) if (b) x q; else {} else { /* c */ }",
+        "if (a) if (b) { x q; } else {} else { /* c */ }",
+        "if (a) { if (b) x q; else {} } else { /* c */ }",
+    ];
+    for case in cases {
+        let formatted = format(case).unwrap();
+        assert_eq!(formatted, expected, "{case}");
+        assert_eq!(format(&formatted).unwrap(), formatted, "{case}");
+    }
+}
+
+#[test]
 fn a_comment_between_the_parts_of_a_statement_finds_a_place_that_it_keeps() {
     let cases = [
         (
