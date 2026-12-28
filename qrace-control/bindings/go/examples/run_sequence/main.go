@@ -16,7 +16,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -52,7 +51,7 @@ func run(arguments []string) error {
 	if err != nil {
 		return err
 	}
-	sequence, err := readSequence(arguments[3])
+	sequence, err := qblox.ReadSequence(arguments[3])
 	if err != nil {
 		return err
 	}
@@ -140,17 +139,4 @@ func parseNumber(text string) (uint32, error) {
 		return 0, fmt.Errorf("invalid input: '%s' is not a number; %s", text, usage)
 	}
 	return uint32(number), nil
-}
-
-// readSequence reads a sequence file of qblox-instruments.
-func readSequence(path string) (qblox.Sequence, error) {
-	var file qblox.SequenceView
-	text, err := os.ReadFile(path)
-	if err != nil {
-		return qblox.Sequence{}, fmt.Errorf("invalid input: could not read '%s': %w", path, err)
-	}
-	if err := json.Unmarshal(text, &file); err != nil {
-		return qblox.Sequence{}, fmt.Errorf("invalid input: '%s' is not a sequence file: %w", path, err)
-	}
-	return qblox.NewSequence(file.Program, file.Waveforms, file.Weights, file.Acquisitions)
 }

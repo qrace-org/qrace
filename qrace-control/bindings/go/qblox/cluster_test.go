@@ -285,6 +285,24 @@ func TestASequenceIsCheckedAsItIsMade(t *testing.T) {
 	}
 }
 
+func TestASequenceFileIsRead(t *testing.T) {
+	_, err := qblox.ReadSequence("../../../crates/interface/rust/examples/data/sequence.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestASequenceFileWithANameGivenTwiceIsRefused(t *testing.T) {
+	text := `{"program": "stop", "weights": {"w": {"data": []}, "w": {"data": []}}}`
+
+	_, err := qblox.ParseSequence(text, rfqontrol.JSON)
+
+	refused := requireKind(t, err, rfqontrol.InvalidInput)
+	if !strings.Contains(refused.Message, "'w' is given twice") {
+		t.Fatalf("got %v", refused)
+	}
+}
+
 func TestConnectFailures(t *testing.T) {
 	_, err := qblox.Connect("127.0.0.1:1", timeout)
 	requireKind(t, err, rfqontrol.Connection)

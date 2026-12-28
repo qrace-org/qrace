@@ -94,7 +94,7 @@ err = cluster.SetChannelMap(2, 0, qblox.ChannelMap{{0}, {1}})
 | --- | --- |
 | `Identity` | `Manufacturer`, `Model`, `Serial`, `FirmwareVersion`, `ScpiVersion` (`Major`, `Minor`) |
 | `Module` | `Slot`, `Model`, `IsRF`; `GetModules` returns them by slot |
-| `Sequence` | Made by `NewSequence(program, waveforms, weights, acquisitions)`, which checks it; the zero value is refused |
+| `Sequence` | Made by `NewSequence(program, waveforms, weights, acquisitions)`, which checks it; the zero value is refused. `ReadSequence(path)` and `ParseSequence(text, rfqontrol.JSON)` read a sequence file of `qblox-instruments` as the library does: a misspelled key and a name given twice are refused |
 | `SequenceView` | `Program`, `Waveforms`, `Weights`, `Acquisitions`: what compiled instructions hold, and the layout of a sequence file |
 | `Waveform` | `Data`, `Index` |
 | `AcquisitionSpec` | `NumBins`, `Index` |

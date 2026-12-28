@@ -24,6 +24,7 @@ import (
 	"slices"
 	"unsafe"
 
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
@@ -77,8 +78,33 @@ func NewSequence(
 	if err != nil {
 		return nil, err
 	}
-	runtime.AddCleanup(sequence, func(pointer *C.RfqSequence) { C.rfq_sequence_free(pointer) }, sequence.pointer)
+	sequence.freeOnceUnused()
 	return sequence, nil
+}
+
+// ReadSequence has the library read and check the text of a sequence file.
+func ReadSequence(text string, format rfqontrol.Format) (*Sequence, error) {
+	cFormat, err := getFormat(format)
+	if err != nil {
+		return nil, err
+	}
+	cText, err := newText("the sequence", text)
+	if err != nil {
+		return nil, err
+	}
+	defer C.free(unsafe.Pointer(cText))
+	sequence := &Sequence{}
+	err = call(func() C.RfqStatus { return C.rfq_sequence_read(cText, cFormat, &sequence.pointer) })
+	if err != nil {
+		return nil, err
+	}
+	sequence.freeOnceUnused()
+	return sequence, nil
+}
+
+// freeOnceUnused frees the library's handle once nothing refers to the sequence.
+func (s *Sequence) freeOnceUnused() {
+	runtime.AddCleanup(s, func(pointer *C.RfqSequence) { C.rfq_sequence_free(pointer) }, s.pointer)
 }
 
 func newWaveforms(memory *arena, waveforms map[string]Waveform) ([]C.RfqWaveform, error) {

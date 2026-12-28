@@ -16,7 +16,9 @@ import (
 	"encoding/json"
 	"math"
 
+	rfqontrol "github.com/chalmersnextlabs/rfqontrol/bindings/go"
 	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/ffi"
+	"github.com/chalmersnextlabs/rfqontrol/bindings/go/internal/input"
 )
 
 // Identity is a cluster's answer to *IDN?.
@@ -63,6 +65,25 @@ func NewSequence(
 		}),
 	)
 	return Sequence{handle}, err
+}
+
+// ParseSequence has the library read and check the text of a sequence file of qblox-instruments,
+// which is JSON.
+//
+// It fails with rfqontrol.InvalidInput for what NewSequence refuses, an attribute a sequence
+// lacks and a name that is given twice.
+func ParseSequence(text string, format rfqontrol.Format) (Sequence, error) {
+	handle, err := ffi.ReadSequence(text, format)
+	return Sequence{handle}, err
+}
+
+// ReadSequence reads a sequence file, as ParseSequence does its text.
+func ReadSequence(path string) (Sequence, error) {
+	text, format, err := input.ReadFile(path)
+	if err != nil {
+		return Sequence{}, err
+	}
+	return ParseSequence(text, format)
 }
 
 func newWaveform(waveform Waveform) ffi.Waveform {
