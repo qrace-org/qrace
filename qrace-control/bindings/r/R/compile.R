@@ -18,9 +18,10 @@ compile_program <- function(
   inputs = list(),
   includes = list(),
   time_step = NULL,
-  max_operations = NULL
+  max_operations = NULL,
+  loop_strategy = NULL
 ) {
-  options <- make_options(inputs, includes, time_step, max_operations)
+  options <- make_options(inputs, includes, time_step, max_operations, loop_strategy)
   compiled <- rfq_compile(
     program,
     check_object(device, "device_config")$handle,
@@ -32,7 +33,7 @@ compile_program <- function(
 }
 
 # Copies the options of a compilation into the library.
-make_options <- function(inputs, includes, time_step, max_operations) {
+make_options <- function(inputs, includes, time_step, max_operations, loop_strategy = NULL) {
   options <- rfq_conversion_options_new()
   for (name in get_names(inputs, "inputs")) {
     add_input(options, name, inputs[[name]])
@@ -42,6 +43,10 @@ make_options <- function(inputs, includes, time_step, max_operations) {
   }
   if (!is.null(time_step)) {
     rfq_conversion_options_set_time_step(options, time_step)
+  }
+  if (!is.null(loop_strategy)) {
+    number <- get_number(LOOP_STRATEGIES, loop_strategy, "loop_strategy")
+    rfq_conversion_options_set_loop_strategy(options, number)
   }
   if (!is.null(max_operations)) {
     rfq_conversion_options_set_max_operations(options, max_operations)

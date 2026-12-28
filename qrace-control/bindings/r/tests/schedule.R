@@ -271,3 +271,14 @@ test("what the library refuses is an error", {
   stopifnot(is_rfqontrol_error(get_error(schedule_build(builder)), "invalid_input"))
   get_error(schedule_add(builder, pulse, ref_pt = "middle"))
 })
+
+test("A program is converted to a schedule that runs as often as said", {
+  program <- "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit q;\nfor int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }"
+  converted <- convert_to_schedule(program, repetitions = 7)
+  unrolled <- convert_to_schedule(program, repetitions = 7, loop_strategy = "unrolled")
+  runs <- function(schedule, times) grepl(sprintf("\"repetitions\":%d", times), to_json(schedule), fixed = TRUE)
+
+  stopifnot(runs(converted, 7), to_json(converted) != to_json(unrolled))
+  stopifnot(runs(schedule_with_repetitions(converted, 3), 3))
+  stopifnot(is_rfqontrol_error(get_error(schedule_with_repetitions(converted, 0)), "invalid_input"))
+})

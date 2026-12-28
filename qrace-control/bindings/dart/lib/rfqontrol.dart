@@ -46,10 +46,12 @@ export 'src/generated/rfqontrol/enums.dart'
         TriggerCondition,
         TriggerOperator;
 export 'src/generated/rfqontrol_twin/enums.dart' show ModuleType, PhaseDirection;
+export 'src/inspect.dart';
 export 'src/operations.dart' show Operation;
 export 'src/outputs.dart' show OutputResult, computeOutputs, joinBits;
 export 'src/results.dart' hide readResult, readResults, writeResults;
-export 'src/schedule.dart' show Schedule, ScheduleBuilder, TimedSchedule, TimingConstraint, compileToDevice;
+export 'src/schedule.dart'
+    show Schedule, ScheduleBuilder, TimedSchedule, TimingConstraint, compileToDevice, convertToSchedule;
 export 'src/sequence.dart' show AcquisitionSpec, Sequence, Waveform;
 export 'src/spi_rack.dart' show Ramp, Span, SpiRack;
 export 'src/twin.dart' show Twin;

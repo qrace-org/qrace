@@ -49,6 +49,7 @@ struct OutputOptions {
     std::optional<double> time_step{};
     /// The device whose gates are timed, or null. It is only read during the call.
     const DeviceConfig* device = nullptr;
+    std::optional<generated::LoopStrategy> loop_strategy{};
 };
 
 namespace detail {
@@ -131,6 +132,7 @@ inline std::map<std::string, Output> compute_outputs(
     conversion.inputs = options.inputs;
     conversion.includes = options.includes;
     conversion.time_step = options.time_step;
+    conversion.loop_strategy = options.loop_strategy;
     const generated::ConversionOptions handle = detail::write_options(conversion);
     if (options.device != nullptr) {
         generated::conversion_options_set_device(handle, options.device->handle());

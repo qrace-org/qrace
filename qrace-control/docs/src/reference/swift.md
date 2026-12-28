@@ -62,6 +62,8 @@ It runs on Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS 14 or l
 | Swift | Gives |
 | --- | --- |
 | `compile(_:device:hardware:options:)` | A `CompiledInstructions`: `clusters`, the `ClusterInstructions` of each cluster by name, and `generic`, what to set the local oscillators outside the clusters to, by name, as `lo0.frequency`. |
+| `convertToSchedule(_:options:device:)` | The `Schedule` of gates a program is, run `repetitions` times. The `device` is for a `durationof` or a `stretch` of gates. |
+| `inspectProgram(_:includes:)` | A `ProgramSummary` of what a program declares, without converting it. |
 | `DeviceConfig`, `HardwareConfig` | The [device](./device-configuration.md) and the hardware configuration. Each is made with `init(contentsOfFile:)`, read by the end of its name, `.json`, `.yaml` or `.yml`; `init(json:)`; or `init(yaml:)`; and has `toJSON()`. |
 | `ClusterInstructions` | What one cluster does. `toJSON()` and `init(json:)` take it to another process. |
 
@@ -74,6 +76,7 @@ All of them are `Sendable`: several tasks may use one. The `CompileOptions` may 
 | `includes` | The text of each [file it includes](./openqasm.md#included-files), by name. |
 | `timeStep` | How long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
 | `maxOperations` | The most operations the program may come to, those inside loops counted once. |
+| `loopStrategy` | `.unrolled` writes every `for` out, pass after pass; left out, one the instrument can loop over is a loop. |
 
 An array of several dimensions is an `Input` of its values, row by row, and its dimensions:
 `Input([7.0, 1.0, 2.0, 7.0], dimensions: [2, 2])`.
@@ -164,7 +167,7 @@ print(compiled.clusters.keys)
 | `ScheduleOperation.x(qubit:)`, `.squarePulse(...)`, ... | Each operation, under Python's name in camel case and its fields as labelled arguments. `LoopOperation` is `.loop`, `SteppedOperation` `.stepped`, `ConditionalOperation` `.conditional`, and a schedule done as one operation `.schedule`. |
 | `ScheduleBuilder(name:repetitions:clocks:duration:)` | `add(_:label:relTime:refOp:refPt:refPtNew:timingConstraints:)` places one; `build()` gives the `Schedule`. |
 | `TimingConstraint(...)` | When an operation starts relative to another, from and to a `ReferencePoint`. |
-| `Schedule`, `TimedSchedule` | Read with `init(contentsOfFile:)` or `init(json:)`, and written with `toJSON()`. |
+| `Schedule`, `TimedSchedule` | Read with `init(contentsOfFile:)` or `init(json:)`, and written with `toJSON()`. `schedule.withRepetitions(n)` is a copy run `n` times. |
 | `compileToDevice(_:device:)` | The `TimedSchedule` of a schedule. |
 | `compileTimedSchedule(_:hardware:)` | `CompiledInstructions`, as `compile` gives them. |
 

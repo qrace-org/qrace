@@ -108,6 +108,8 @@ struct CompileOptions {
     std::optional<double> time_step{};
     /// The most operations the program may come to. There is no limit if left out.
     std::optional<std::int64_t> max_operations{};
+    /// How a `for` that the instrument can loop over is written: as a loop, or pass after pass.
+    std::optional<generated::LoopStrategy> loop_strategy{};
 };
 
 /// What one cluster does to run a program: its settings, and what each of its sequencers plays.
@@ -156,6 +158,9 @@ inline generated::ConversionOptions write_options(const CompileOptions& options)
     }
     if (options.time_step) {
         generated::conversion_options_set_time_step(handle, *options.time_step);
+    }
+    if (options.loop_strategy) {
+        generated::conversion_options_set_loop_strategy(handle, static_cast<std::uint32_t>(*options.loop_strategy));
     }
     if (options.max_operations) {
         if (*options.max_operations < 0) {

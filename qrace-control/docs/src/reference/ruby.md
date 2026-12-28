@@ -42,6 +42,8 @@ All of these are in the module `Rfqontrol`.
 | Ruby | Gives |
 | --- | --- |
 | `compile(program, device:, hardware:, ...)` | A `CompiledInstructions`: `clusters`, the `ClusterInstructions` of each cluster by name, and `generic`, what to set the local oscillators outside the clusters to, by name, as `lo0.frequency`. |
+| `convert_to_schedule(program, repetitions:, device:, ...)` | The `Schedule` of gates a program is. The `device` is for a `durationof` or a `stretch` of gates; the other arguments are those of `compile`. |
+| `inspect_program(program, includes:)` | A `ProgramSummary` of what a program declares, without converting it. |
 | `DeviceConfig`, `HardwareConfig` | The [device](./device-configuration.md) and the hardware configuration. Each is made with `from_file(path)`, read by the end of its name, `.json`, `.yaml` or `.yml`; `from_json(text)`; or `from_yaml(text)`; and has `to_json`. |
 | `ClusterInstructions` | What one cluster does. `to_json` and `from_json(text)` take it to another process. |
 
@@ -54,6 +56,7 @@ The other arguments of `compile` may each be left out:
 | `includes` | The text of each [file it includes](./openqasm.md#included-files), by name. |
 | `time_step` | How long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
 | `max_operations` | The most operations the program may come to, those inside loops counted once. |
+| `loop_strategy` | `:unrolled` writes every `for` out, pass after pass; left out, one the instrument can loop over is a loop. |
 
 ```ruby
 require 'rfqontrol'
@@ -141,7 +144,7 @@ puts compiled.clusters.keys
 | `Operations` | A method for each operation, with Python's name in snake case and its fields as keywords. `LoopOperation` is `loop_operation`, and so on. A `Schedule` is an operation too. |
 | `ScheduleBuilder.new(name:, repetitions:, clocks:, duration:)` | `add(operation, label:, rel_time:, ref_op:, ref_pt:, ref_pt_new:, timing_constraints:)` places one, and gives the builder back; `build` gives the `Schedule`. |
 | `TimingConstraint.new(...)` | When an operation starts relative to another; `ref_pt` and `ref_pt_new` are `:start`, `:center` or `:end`. |
-| `Schedule`, `TimedSchedule` | Read with `from_file(path)` or `from_json(text)`, and written with `to_json`. |
+| `Schedule`, `TimedSchedule` | Read with `from_file(path)` or `from_json(text)`, and written with `to_json`. `schedule.with_repetitions(n)` is a copy run `n` times. |
 | `Rfqontrol.compile_to_device(schedule, device)` | The `TimedSchedule` of a schedule. |
 | `Rfqontrol.compile_timed_schedule(timed, hardware:)` | `CompiledInstructions`, as `compile` gives them. |
 

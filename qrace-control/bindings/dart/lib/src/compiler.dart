@@ -12,6 +12,7 @@
 
 import 'configuration.dart';
 import 'generated/rfqontrol/api.dart' as layer;
+import 'generated/rfqontrol/enums.dart';
 import 'input.dart';
 import 'schedule.dart';
 
@@ -43,8 +44,9 @@ Future<CompiledInstructions> compile(
   Map<String, String> includes = const {},
   double? timeStep,
   int? maxOperations,
+  LoopStrategy? loopStrategy,
 }) async {
-  final options = makeOptions(inputs, includes, timeStep, maxOperations);
+  final options = makeOptions(inputs, includes, timeStep, maxOperations, loopStrategy);
   final compiled = await layer.compile(
     program,
     getDeviceHandle(device),
@@ -69,13 +71,17 @@ layer.ConversionOptions makeOptions(
   Map<String, Object> inputs,
   Map<String, String> includes,
   double? timeStep,
-  int? maxOperations,
-) {
+  int? maxOperations, [
+  LoopStrategy? loopStrategy,
+]) {
   final options = layer.conversionOptionsNew();
   inputs.forEach((name, value) => addInput(options, name, value));
   includes.forEach((name, text) => layer.conversionOptionsAddInclude(options, name, text));
   if (timeStep != null) {
     layer.conversionOptionsSetTimeStep(options, timeStep);
+  }
+  if (loopStrategy != null) {
+    layer.conversionOptionsSetLoopStrategy(options, loopStrategy.value);
   }
   if (maxOperations != null) {
     layer.conversionOptionsSetMaxOperations(

@@ -23,19 +23,23 @@ public struct CompileOptions: Sendable {
     public var timeStep: Double?
     /// The most operations the program may come to. There is no limit if left out.
     public var maxOperations: Int?
+    /// How a `for` that the instrument can loop over is written: as a loop, if `nil`, or pass after pass.
+    public var loopStrategy: LoopStrategy?
 
     public init(
         repetitions: Int = 1,
         inputs: [String: Input] = [:],
         includes: [String: String] = [:],
         timeStep: Double? = nil,
-        maxOperations: Int? = nil
+        maxOperations: Int? = nil,
+        loopStrategy: LoopStrategy? = nil
     ) {
         self.repetitions = repetitions
         self.inputs = inputs
         self.includes = includes
         self.timeStep = timeStep
         self.maxOperations = maxOperations
+        self.loopStrategy = loopStrategy
     }
 
     /// Copies the options into the library.
@@ -49,6 +53,9 @@ public struct CompileOptions: Sendable {
         }
         if let timeStep {
             try RfqontrolLayer.conversionOptionsSetTimeStep(options: handle, timeStep: timeStep)
+        }
+        if let loopStrategy {
+            try RfqontrolLayer.conversionOptionsSetLoopStrategy(options: handle, strategy: UInt32(loopStrategy.rawValue))
         }
         if let maxOperations {
             let count = try Checks.checkCount(maxOperations, "maxOperations")
@@ -76,4 +83,19 @@ public func compile(
         options: optionsHandle
     )
     return try CompiledInstructions(compiled)
+}
+
+/// Converts an OpenQASM 3 program to a schedule of gates, run as many times as the options say, which
+/// `compileToDevice` takes. A `durationof` or a `stretch` of gates needs the `device`.
+public func convertToSchedule(
+    _ program: String,
+    options: CompileOptions = CompileOptions(),
+    device: DeviceConfig? = nil
+) throws -> Schedule {
+    let optionsHandle = try options.makeHandle()
+    if let device {
+        try RfqontrolLayer.conversionOptionsSetDevice(options: optionsHandle, device: device.handle)
+    }
+    let converted = try RfqontrolLayer.convertToSchedule(qasm: program, options: optionsHandle)
+    return try Schedule(converted).withRepetitions(options.repetitions)
 }

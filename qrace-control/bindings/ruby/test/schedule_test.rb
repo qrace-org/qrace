@@ -235,4 +235,26 @@ class ScheduleTest < Minitest::Test
                                        other_feedback_trigger_labels: ['m1'], feedback_trigger_operator: :and),
     ]
   end
+
+  def test_a_program_is_converted_to_a_schedule_that_runs_as_often_as_said
+    program = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit q;\nfor int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }"
+
+    converted = Rfqontrol.convert_to_schedule(program, repetitions: 7)
+    unrolled = Rfqontrol.convert_to_schedule(program, repetitions: 7, loop_strategy: :unrolled)
+
+    assert_equal 7, JSON.parse(converted.to_json)['repetitions']
+    refute_equal converted.to_json, unrolled.to_json
+    assert_equal 3, JSON.parse(converted.with_repetitions(3).to_json)['repetitions']
+  end
+
+  def test_a_program_is_inspected_without_converting_it
+    summary = Rfqontrol.inspect_program("qubit[100] q;\ninclude \"mine.inc\";\ndefcal measure $3 -> bit { }",
+                                        includes: { 'mine.inc' => 'creg e[4]; x $9;' })
+
+    assert_equal [100], summary.qubit_registers.map(&:size)
+    assert_equal ['e'], summary.bit_registers.map(&:name)
+    assert_equal 9, summary.highest_hardware_qubit
+    assert_equal [['$3']], summary.calibrations.map(&:qubits)
+    assert_nil Rfqontrol.inspect_program('qubit q;').highest_hardware_qubit
+  end
 end

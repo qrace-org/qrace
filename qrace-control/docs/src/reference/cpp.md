@@ -75,6 +75,7 @@ cmake --build build
 | C++ | Gives |
 | --- | --- |
 | `compile(program, device, hardware, options)` | A `CompiledInstructions`: `clusters`, the `ClusterInstructions` of each cluster by name, and `generic`, what to set the local oscillators outside the clusters to, by name, as `lo0.frequency`. |
+| `convert_to_schedule(program, options, device)` | The `Schedule` of gates a program is, run `repetitions` times. The `device` is for a `durationof` or a `stretch` of gates. |
 | `compile_file(path, device, hardware, options)` | The same, for the program in a file. |
 | `DeviceConfig`, `HardwareConfig` | The [device](./device-configuration.md) and the hardware configuration. Each has `from_file(path)`, read by the end of its name, `.json`, `.yaml` or `.yml`; `from_json(text)`; `from_yaml(text)`; and `to_json()`. |
 | `ClusterInstructions` | What one cluster does. `to_json()` and `from_json(text)` take it to another process. |
@@ -88,6 +89,7 @@ The `CompileOptions` may each be left out:
 | `includes` | The text of each [file it includes](./openqasm.md#included-files), by name. |
 | `time_step` | How long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
 | `max_operations` | The most operations the program may come to, those inside loops counted once. |
+| `loop_strategy` | `LoopStrategy::unrolled` writes every `for` out, pass after pass; left out, one the instrument can loop over is a loop. |
 
 An array of several dimensions is an `Input` of its values, row by row, and its dimensions:
 `Input(std::vector<double>{7, 1, 2, 7}, {2, 2})`.
@@ -162,7 +164,9 @@ may be left out of a call is in a struct that is its last argument, such as `Mea
 | `compile_to_device(schedule, device)` | A `TimedSchedule`. |
 | `compile_timed_schedule(timed, hardware)` | A `CompiledInstructions`, for `Cluster::run`. |
 
-`Schedule` and `TimedSchedule` have `from_file(path)`, `from_json(text)` and `to_json()`.
+`Schedule` and `TimedSchedule` have `from_file(path)`, `from_json(text)` and `to_json()`. `schedule.with_repetitions(n)` is a copy run `n` times.
+
+The Python wrapper's `inspect_program` is not here: C++ has no reader of the JSON the C ABI gives it as.
 
 ```cpp
 #include <iostream>

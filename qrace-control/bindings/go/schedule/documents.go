@@ -79,6 +79,17 @@ func NewDeviceConfig(name string, strategy SchedulingStrategy) (DeviceConfig, er
 // operations.
 type Schedule struct{ scheduleDocument }
 
+// WithRepetitions is a copy of the schedule that is run repetitions times.
+//
+// It fails with rfqontrol.InvalidInput if repetitions is 0, or the schedule is the zero value.
+func (s Schedule) WithRepetitions(repetitions uint32) (Schedule, error) {
+	repeated, err := ffi.ScheduleWithRepetitions(s.Document(), repetitions)
+	if err != nil {
+		return Schedule{}, err
+	}
+	return FromDocument(repeated), nil
+}
+
 // FromDocument is the schedule of a document the library holds, for the packages of rfqontrol
 // that make one; only they can name its type.
 func FromDocument(document ffi.Document[ffi.Schedule]) Schedule {

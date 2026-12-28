@@ -56,6 +56,8 @@ It runs on Linux with glibc 2.35 or later (x86_64 or arm64).
 | Dart | Gives |
 | --- | --- |
 | `compile(program, device:, hardware:, ...)` | A `CompiledInstructions`: `clusters`, the `ClusterInstructions` of each cluster by name, and `generic`, what to set the local oscillators outside the clusters to, by name, as `lo0.frequency`. |
+| `convertToSchedule(program, device:, repetitions:, ...)` | A `Future` of the `Schedule` of gates a program is. The `device` is for a `durationof` or a `stretch` of gates; the other arguments are those of `compile`. |
+| `inspectProgram(program, includes:)` | A `Future` of a `ProgramSummary`, a record of what a program declares, without converting it. |
 | `DeviceConfig`, `HardwareConfig` | The [device](./device-configuration.md) and the hardware configuration. Each is made with `fromFile(path)`, read by the end of its name, `.json`, `.yaml` or `.yml`; `fromJson(text)`; or `fromYaml(text)`; and has `toJson()`. |
 | `ClusterInstructions` | What one cluster does. `toJson()` and `fromJson(text)` take it to another isolate or process. |
 
@@ -69,6 +71,7 @@ out:
 | `includes` | The text of each [file it includes](./openqasm.md#included-files), by name. |
 | `timeStep` | How long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
 | `maxOperations` | The most operations the program may come to, those inside loops counted once. |
+| `loopStrategy` | `LoopStrategy.unrolled` writes every `for` out, pass after pass; left out, one the instrument can loop over is a loop. |
 
 ```dart
 import 'dart:math';
@@ -160,7 +163,7 @@ Future<void> main() async {
 | `Operation.x(qubit:)`, `Operation.squarePulse(...)`, ... | Each operation, under Python's name in camel case and its fields as named arguments. `LoopOperation` is `Operation.loop`, `SteppedOperation` `Operation.stepped`, `ConditionalOperation` `Operation.conditional`, and a schedule done as one operation `Operation.schedule`. |
 | `ScheduleBuilder(name:, repetitions:, clocks:, duration:)` | `add(operation, label:, relTime:, refOp:, refPt:, refPtNew:, timingConstraints:)` places one; `build()` gives the `Schedule`. |
 | `TimingConstraint(...)` | When an operation starts relative to another, from and to a `ReferencePoint`. |
-| `Schedule`, `TimedSchedule` | Read with `fromFile(path)` or `fromJson(text)`, and written with `toJson()`. |
+| `Schedule`, `TimedSchedule` | Read with `fromFile(path)` or `fromJson(text)`, and written with `toJson()`. `schedule.withRepetitions(n)` is a copy run `n` times. |
 | `compileToDevice(schedule, device)` | The `TimedSchedule` of a schedule, in a `Future`. |
 | `compileTimedSchedule(timed, hardware:)` | `CompiledInstructions`, as `compile` gives them, in a `Future`. |
 

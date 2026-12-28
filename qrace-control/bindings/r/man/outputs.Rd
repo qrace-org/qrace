@@ -28,7 +28,8 @@ compute_outputs(
   inputs = list(),
   includes = list(),
   time_step = NULL,
-  device = NULL
+  device = NULL,
+  loop_strategy = NULL
 )
 join_bits(results, register)
 acquisition_result(protocol, bin_mode, repetitions, kind, values)
@@ -40,6 +41,7 @@ acquisition_result(protocol, bin_mode, repetitions, kind, values)
   \item{inputs}{As for \code{\link{compile_program}}.}
   \item{includes}{As for \code{\link{compile_program}}.}
   \item{time_step}{As for \code{\link{compile_program}}.}
+  \item{loop_strategy}{As for \code{\link{compile_program}}.}
   \item{device}{The device configuration it was compiled with.}
   \item{register}{The name of the register, as \code{"c"}.}
   \item{protocol}{The protocol it was acquired with.}

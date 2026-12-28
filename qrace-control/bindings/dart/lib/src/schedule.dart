@@ -11,6 +11,7 @@
 // that they have been altered from the originals.
 
 import 'configuration.dart';
+import 'compiler.dart';
 import 'document.dart';
 import 'generated/rfqontrol/api.dart' as layer;
 import 'generated/rfqontrol/enums.dart';
@@ -31,8 +32,32 @@ final class Schedule {
 
   final handles.Schedule _handle;
 
+  /// A copy that is run [repetitions] times, at least once.
+  Schedule withRepetitions(int repetitions) => Schedule._(
+    layer.scheduleWithRepetitions(_handle, RangeError.checkNotNegative(repetitions, 'repetitions')),
+  );
+
   /// Gives the schedule as the text of JSON.
   String toJson() => layer.scheduleToJson(_handle)!;
+}
+
+/// Converts an OpenQASM 3 program to a schedule of gates, run [repetitions] times, which [compileToDevice] takes.
+/// A `durationof` or a `stretch` of gates needs the [device].
+Future<Schedule> convertToSchedule(
+  String program, {
+  int repetitions = 1,
+  Map<String, Object> inputs = const {},
+  Map<String, String> includes = const {},
+  double? timeStep,
+  int? maxOperations,
+  LoopStrategy? loopStrategy,
+  DeviceConfig? device,
+}) async {
+  final options = makeOptions(inputs, includes, timeStep, maxOperations, loopStrategy);
+  if (device != null) {
+    layer.conversionOptionsSetDevice(options, getDeviceHandle(device));
+  }
+  return Schedule._(await layer.convertToSchedule(program, options)).withRepetitions(repetitions);
 }
 
 /// A schedule compiled for a device: its pulses and acquisitions, each at its time.

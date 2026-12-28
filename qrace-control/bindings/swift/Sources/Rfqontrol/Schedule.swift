@@ -32,6 +32,12 @@ public struct Schedule: @unchecked Sendable {
         handle = try RfqontrolLayer.scheduleRead(text: json, format: .json)
     }
 
+    /// A copy that is run `repetitions` times, at least once.
+    public func withRepetitions(_ repetitions: Int) throws -> Schedule {
+        let count = try Checks.checkCount(repetitions, "repetitions")
+        return Schedule(try RfqontrolLayer.scheduleWithRepetitions(schedule: handle, repetitions: count))
+    }
+
     /// Gives the schedule as the text of JSON.
     public func toJSON() throws -> String {
         try RfqontrolLayer.scheduleToJson(schedule: handle)!

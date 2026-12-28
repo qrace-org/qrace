@@ -103,6 +103,32 @@ Future<void> main() async {
       expect(error.kind == ErrorKind.invalidInput, error);
     }
   });
+
+  await test('A program is converted to a schedule that runs as often as said', () async {
+    const program =
+        'OPENQASM 3.0;\ninclude "stdgates.inc";\nqubit q;\nfor int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }';
+
+    final converted = await convertToSchedule(program, repetitions: 7);
+    final unrolled = await convertToSchedule(program, repetitions: 7, loopStrategy: LoopStrategy.unrolled);
+
+    expect(converted.toJson().contains('"repetitions":7'));
+    expect(converted.toJson() != unrolled.toJson());
+    expect(converted.withRepetitions(3).toJson().contains('"repetitions":3'));
+  });
+
+  await test('A program is inspected without converting it', () async {
+    final summary = await inspectProgram(
+      'qubit[100] q;\ninclude "mine.inc";\ndefcal measure \$3 -> bit { }',
+      includes: {'mine.inc': 'creg e[4]; x \$9;'},
+    );
+
+    expect(summary.qubitRegisters.single == (name: 'q', size: 100, isGlobal: true));
+    expect(summary.bitRegisters.single == (name: 'e', size: 4, isGlobal: true));
+    expect(summary.highestHardwareQubit == 9);
+    final calibration = summary.calibrations.single;
+    expect(calibration.name == 'measure' && calibration.hasResult && calibration.qubits.single == r'$3');
+    expect((await inspectProgram('qubit q;')).highestHardwareQubit == null);
+  });
 }
 
 Operation _makePulse() {

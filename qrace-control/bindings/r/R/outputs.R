@@ -17,9 +17,10 @@ compute_outputs <- function(
   inputs = list(),
   includes = list(),
   time_step = NULL,
-  device = NULL
+  device = NULL,
+  loop_strategy = NULL
 ) {
-  options <- make_options(inputs, includes, time_step, NULL)
+  options <- make_options(inputs, includes, time_step, NULL, loop_strategy)
   if (!is.null(device)) {
     rfq_conversion_options_set_device(options, check_object(device, "device_config")$handle)
   }

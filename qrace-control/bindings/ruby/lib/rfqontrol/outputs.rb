@@ -19,8 +19,9 @@ module Rfqontrol
 
   # Works out the `output` variables of a program from the results of a run of it, and gives each OutputResult by
   # its name. The arguments are those the program was compiled with.
-  def self.compute_outputs(program, results, repetitions, inputs: {}, includes: {}, time_step: nil, device: nil)
-    options = make_options(inputs, includes, time_step, nil)
+  def self.compute_outputs(program, results, repetitions, inputs: {}, includes: {}, time_step: nil, device: nil,
+                           loop_strategy: nil)
+    options = make_options(inputs, includes, time_step, nil, loop_strategy)
     RfqontrolLayer.conversion_options_set_device(options, device.handle) if device
     measured = results.map { |label, result| Results.write(label, result) }
     outputs = RfqontrolLayer.compute_outputs(program, options, measured, repetitions)

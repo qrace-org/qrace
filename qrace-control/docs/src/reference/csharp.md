@@ -46,6 +46,8 @@ It runs on Linux with glibc 2.35 or later (x86_64 or arm64) and on macOS (arm64)
 | C# | Gives |
 | --- | --- |
 | `Compiler.Compile(program, device, hardware, options)` | A `CompiledInstructions`: `Clusters`, the `ClusterInstructions` of each cluster by name, and `Generic`, what to set the local oscillators outside the clusters to, by name, as `lo0.frequency`. |
+| `Compiler.ConvertToSchedule(program, options, device)` | The `Schedule` of gates a program is, run `Repetitions` times. The `device` is for a `durationof` or a `stretch` of gates. |
+| `Compiler.InspectProgram(program, includes)` | A `ProgramSummary` of what a program declares, without converting it. |
 | `DeviceConfig`, `HardwareConfig` | The [device](./device-configuration.md) and the hardware configuration. Each has `FromFile(path)`, read by the end of its name, `.json`, `.yaml` or `.yml`; `FromJson(text)`; `FromYaml(text)`; and `ToJson()`. |
 | `ClusterInstructions` | What one cluster does. `ToJson()` and `FromJson(text)` take it to another process. |
 
@@ -58,6 +60,7 @@ The `CompileOptions` may each be left out:
 | `Includes` | The text of each [file it includes](./openqasm.md#included-files), by name. |
 | `TimeStep` | How long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
 | `MaxOperations` | The most operations the program may come to, those inside loops counted once. |
+| `LoopStrategy` | `LoopStrategy.Unrolled` writes every `for` out, pass after pass; left out, one the instrument can loop over is a loop. |
 
 ```csharp
 using Rfqontrol;
@@ -125,7 +128,7 @@ left out of a call is an optional argument of it.
 | `Compiler.CompileToDevice(schedule, device)` | A `TimedSchedule`. |
 | `Compiler.CompileTimedSchedule(timed, hardware)` | A `CompiledInstructions`, for `Cluster.Run`. |
 
-`Schedule` and `TimedSchedule` have `FromFile(path)`, `FromJson(text)` and `ToJson()`.
+`Schedule` and `TimedSchedule` have `FromFile(path)`, `FromJson(text)` and `ToJson()`. `schedule.WithRepetitions(n)` is a copy run `n` times.
 
 ```csharp
 using Rfqontrol;

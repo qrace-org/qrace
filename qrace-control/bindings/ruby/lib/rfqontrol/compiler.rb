@@ -10,6 +10,8 @@
 # copyright notice, and modified files need to carry a notice indicating
 # that they have been altered from the originals.
 
+require 'json'
+
 require_relative 'input'
 
 module Rfqontrol
@@ -26,8 +28,8 @@ module Rfqontrol
   # them as. `time_step` is how long `1dt` is, in seconds. A program of more than `max_operations` operations is
   # refused.
   def self.compile(program, device:, hardware:, repetitions: 1, inputs: {}, includes: {}, time_step: nil,
-                   max_operations: nil)
-    options = make_options(inputs, includes, time_step, max_operations)
+                   max_operations: nil, loop_strategy: nil)
+    options = make_options(inputs, includes, time_step, max_operations, loop_strategy)
     compiled = RfqontrolLayer.compile(program, device.handle, hardware.handle, repetitions, options)
     CompiledInstructions.new(clusters: read_clusters(compiled), generic: read_generic(compiled))
   ensure
@@ -44,12 +46,52 @@ module Rfqontrol
   end
 
   # Copies the options of a compilation into the library.
-  def self.make_options(inputs, includes, time_step, max_operations)
+  # Converts an OpenQASM 3 program to a Schedule of gates, run `repetitions` times, which compile_to_device
+  # takes. A `durationof` or a `stretch` of gates needs the `device`.
+  def self.convert_to_schedule(program, repetitions: 1, inputs: {}, includes: {}, time_step: nil,
+                               max_operations: nil, loop_strategy: nil, device: nil)
+    options = make_options(inputs, includes, time_step, max_operations, loop_strategy)
+    RfqontrolLayer.conversion_options_set_device(options, device.handle) if device
+    Schedule.new(RfqontrolLayer.convert_to_schedule(program, options)).with_repetitions(repetitions)
+  ensure
+    options&.close
+  end
+
+  # What a program declares: `highest_hardware_qubit` is nil if it names none, and `frames` are their names.
+  ProgramSummary = Data.define(:qubit_registers, :bit_registers, :highest_hardware_qubit, :calibrations, :externs,
+                               :frames)
+  RegisterSummary = Data.define(:name, :size, :is_global)
+  CalibrationSummary = Data.define(:name, :qubits, :argument_count, :has_result)
+  ExternSummary = Data.define(:name, :argument_count)
+
+  # Reads what a program, and the files it includes, declare, without converting it. Registers of any size are
+  # reported, and what a conversion would refuse is not looked for.
+  def self.inspect_program(program, includes: {})
+    options = make_options({}, includes, nil, nil)
+    read = JSON.parse(RfqontrolLayer.qasm_inspect(program, options), symbolize_names: true)
+    make_each = ->(type, key) { read[key].map { |values| type.new(**values) } }
+    ProgramSummary.new(
+      qubit_registers: make_each.call(RegisterSummary, :qubit_registers),
+      bit_registers: make_each.call(RegisterSummary, :bit_registers),
+      highest_hardware_qubit: read[:highest_hardware_qubit],
+      calibrations: make_each.call(CalibrationSummary, :calibrations),
+      externs: make_each.call(ExternSummary, :externs),
+      frames: read[:frames]
+    )
+  ensure
+    options&.close
+  end
+
+  def self.make_options(inputs, includes, time_step, max_operations, loop_strategy = nil)
     options = RfqontrolLayer.conversion_options_new
     inputs.each { |name, value| Input.add(options, name.to_s, value) }
     includes.each { |name, text| RfqontrolLayer.conversion_options_add_include(options, name.to_s, text) }
     RfqontrolLayer.conversion_options_set_time_step(options, time_step) if time_step
     RfqontrolLayer.conversion_options_set_max_operations(options, max_operations) if max_operations
+    if loop_strategy
+      number = RfqontrolLayer.get_number(RfqontrolLayer::LOOP_STRATEGY, loop_strategy, 'loop_strategy')
+      RfqontrolLayer.conversion_options_set_loop_strategy(options, number)
+    end
     options
   end
 

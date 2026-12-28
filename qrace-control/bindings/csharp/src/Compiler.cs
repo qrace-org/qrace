@@ -38,6 +38,39 @@ public static class Compiler
         return new CompiledInstructions(compiled);
     }
 
+    /// <summary>
+    /// Converts an OpenQASM 3 program to a schedule of gates, run as many times as the options say, which
+    /// <see cref="CompileToDevice"/> takes. A <c>durationof</c> or a <c>stretch</c> of gates needs the device.
+    /// </summary>
+    public static Schedule ConvertToSchedule(
+        string program,
+        CompileOptions? options = null,
+        DeviceConfig? device = null)
+    {
+        Arguments.CheckText(program, nameof(program));
+        options ??= new CompileOptions();
+        using var handle = RfqApi.ConversionOptionsNew();
+        WriteOptions(handle, options);
+        if (device is not null)
+        {
+            RfqApi.ConversionOptionsSetDevice(handle, device.Handle);
+        }
+        using var converted = new Schedule(RfqApi.ConvertToSchedule(program, handle));
+        return converted.WithRepetitions(options.Repetitions);
+    }
+
+    /// <summary>
+    /// Reads what a program, and the files it includes, declare, without converting it. Registers of any size are
+    /// reported, and what a conversion would refuse is not looked for.
+    /// </summary>
+    public static ProgramSummary InspectProgram(string program, IReadOnlyDictionary<string, string>? includes = null)
+    {
+        Arguments.CheckText(program, nameof(program));
+        using var handle = RfqApi.ConversionOptionsNew();
+        WriteOptions(handle, new CompileOptions { Includes = includes });
+        return ProgramSummary.FromJson(RfqApi.QasmInspect(program, handle)!);
+    }
+
     /// <summary>Compiles a schedule to the pulses of a device, each at its time.</summary>
     public static TimedSchedule CompileToDevice(Schedule schedule, DeviceConfig device)
     {
@@ -107,6 +140,10 @@ public static class Compiler
         if (options.TimeStep is double timeStep)
         {
             RfqApi.ConversionOptionsSetTimeStep(handle, timeStep);
+        }
+        if (options.LoopStrategy is LoopStrategy loopStrategy)
+        {
+            RfqApi.ConversionOptionsSetLoopStrategy(handle, (uint)loopStrategy);
         }
         if (options.MaxOperations is long maxOperations)
         {

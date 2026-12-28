@@ -81,6 +81,21 @@ func ConvertToSchedule(program string, options *ConversionOptions) (Document[Sch
 	})
 }
 
+// ScheduleWithRepetitions gives a copy of a schedule that is run another number of times.
+func ScheduleWithRepetitions(gates Document[Schedule], repetitions uint32) (Document[Schedule], error) {
+	handle, err := gates.get()
+	if err != nil {
+		return Document[Schedule]{}, err
+	}
+	defer runtime.KeepAlive(handle)
+	return produce[Schedule](func(output *unsafe.Pointer) C.RfqStatus {
+		return C.rfq_schedule_with_repetitions(
+			(*C.RfqSchedule)(handle.pointer), C.uint32_t(repetitions),
+			(**C.RfqSchedule)(unsafe.Pointer(output)),
+		)
+	})
+}
+
 // Compile compiles an OpenQASM 3 program to instructions. Options that are nil are none.
 func Compile(
 	program string,

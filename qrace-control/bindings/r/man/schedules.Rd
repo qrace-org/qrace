@@ -22,6 +22,7 @@
 \alias{timing_constraint}
 \alias{compile_to_device}
 \alias{compile_timed_schedule}
+\alias{schedule_with_repetitions}
 \title{Schedules built in code and read from files}
 \description{
   Builds a schedule, or reads one, and compiles it for a cluster: \code{compile_to_device} turns a schedule of gates
@@ -48,13 +49,14 @@ schedule_build(builder)
 timing_constraint(rel_time = 0, ref_schedulable = NULL, ref_pt = NULL, ref_pt_new = NULL)
 compile_to_device(schedule, device)
 compile_timed_schedule(schedule, hardware)
+schedule_with_repetitions(schedule, repetitions)
 }
 \arguments{
   \item{file}{The path of a file whose name ends in \code{.json}, \code{.yaml} or \code{.yml}.}
   \item{text}{The text of such a file.}
   \item{format}{What the text is in: \code{"json"} or \code{"yaml"}.}
   \item{name}{The name of the schedule.}
-  \item{repetitions}{How many times it is run.}
+  \item{repetitions}{How many times it is run; \code{schedule_with_repetitions} gives a copy that is run so often.}
   \item{clocks}{A list by name of the frequency of each clock, in hertz.}
   \item{duration}{How long one repetition lasts, in seconds.}
   \item{builder}{What \code{schedule_builder} gave.}

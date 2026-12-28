@@ -166,7 +166,7 @@ returns the [syntax tree](./openqasm.md#the-syntax-tree), as JSON text, and
 `qasm.ConvertToSchedule(program)` the [`schedule.Schedule`](./schedule.md) the program is, to be run
 once.
 `examples/run_program` runs a program file and counts what each bit measured, and
-`examples/run_two_qubits` first sets the flux biases on an SPI rack.
+`examples/run_two_qubits` first sets the flux biases on an SPI rack. `Repetitions` of the options, or `schedule.WithRepetitions(n)`, says how many times it is run.
 
 ## Set an SPI rack
 

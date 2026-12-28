@@ -16,6 +16,11 @@ module Rfqontrol
     def self.read(text, format) = RfqontrolLayer.schedule_read(text, format)
     private_class_method :read
 
+    # A copy that is run `repetitions` times, at least once.
+    def with_repetitions(repetitions)
+      Schedule.new(RfqontrolLayer.schedule_with_repetitions(handle, repetitions))
+    end
+
     # Gives the schedule as the text of JSON.
     def to_json(*) = RfqontrolLayer.schedule_to_json(handle)
   end

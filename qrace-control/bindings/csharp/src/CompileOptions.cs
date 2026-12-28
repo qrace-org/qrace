@@ -29,4 +29,9 @@ public sealed record CompileOptions
 
     /// <summary>The most operations the program may come to. There is no limit if left out.</summary>
     public long? MaxOperations { get; init; }
+
+    /// <summary>
+    /// How a <c>for</c> that the instrument can loop over is written: as a loop, if left out, or pass after pass.
+    /// </summary>
+    public LoopStrategy? LoopStrategy { get; init; }
 }

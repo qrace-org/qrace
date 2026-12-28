@@ -53,9 +53,12 @@ public func computeOutputs(
     inputs: [String: Input] = [:],
     includes: [String: String] = [:],
     timeStep: Double? = nil,
-    device: DeviceConfig? = nil
+    device: DeviceConfig? = nil,
+    loopStrategy: LoopStrategy? = nil
 ) throws -> [String: OutputResult] {
-    let options = try CompileOptions(inputs: inputs, includes: includes, timeStep: timeStep).makeHandle()
+    let options = try CompileOptions(
+        inputs: inputs, includes: includes, timeStep: timeStep, loopStrategy: loopStrategy
+    ).makeHandle()
     if let device {
         try RfqontrolLayer.conversionOptionsSetDevice(options: options, device: device.handle)
     }

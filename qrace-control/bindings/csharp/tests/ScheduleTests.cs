@@ -64,4 +64,35 @@ public class ScheduleTests
         builder.Add(Operation.X("q0"), new Placement { RefOp = "later" });
         Assert.Throws<RfqontrolException>(builder.Build);
     }
+    [Fact]
+    public void A_program_is_converted_to_a_schedule_that_runs_as_often_as_said()
+    {
+        const string program = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit q;\nfor int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }";
+
+        using var converted = Compiler.ConvertToSchedule(program, new CompileOptions { Repetitions = 7 });
+        using var unrolled = Compiler.ConvertToSchedule(
+            program, new CompileOptions { Repetitions = 7, LoopStrategy = LoopStrategy.Unrolled });
+        using var copied = converted.WithRepetitions(3);
+
+        Assert.Contains("\"repetitions\":7", converted.ToJson());
+        Assert.NotEqual(converted.ToJson(), unrolled.ToJson());
+        Assert.Contains("\"repetitions\":3", copied.ToJson());
+        Assert.Throws<RfqontrolException>(() => converted.WithRepetitions(0));
+    }
+
+    [Fact]
+    public void A_program_is_inspected_without_converting_it()
+    {
+        var summary = Compiler.InspectProgram(
+            "qubit[100] q;\ninclude \"mine.inc\";\ndefcal measure $3 -> bit { }",
+            new Dictionary<string, string> { ["mine.inc"] = "creg e[4]; x $9;" });
+
+        Assert.Equal([new RegisterSummary("q", 100, true)], summary.QubitRegisters);
+        Assert.Equal([new RegisterSummary("e", 4, true)], summary.BitRegisters);
+        Assert.Equal(9, summary.HighestHardwareQubit);
+        var calibration = Assert.Single(summary.Calibrations);
+        Assert.Equal(("measure", 0, true), (calibration.Name, calibration.ArgumentCount, calibration.HasResult));
+        Assert.Equal(["$3"], calibration.Qubits);
+        Assert.Null(Compiler.InspectProgram("qubit q;").HighestHardwareQubit);
+    }
 }

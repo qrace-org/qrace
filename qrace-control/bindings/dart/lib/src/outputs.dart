@@ -42,8 +42,9 @@ Future<Map<String, OutputResult>> computeOutputs(
   Map<String, String> includes = const {},
   double? timeStep,
   DeviceConfig? device,
+  LoopStrategy? loopStrategy,
 }) async {
-  final options = makeOptions(inputs, includes, timeStep, null);
+  final options = makeOptions(inputs, includes, timeStep, null, loopStrategy);
   if (device != null) {
     layer.conversionOptionsSetDevice(options, getDeviceHandle(device));
   }

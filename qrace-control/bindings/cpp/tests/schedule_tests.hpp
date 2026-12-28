@@ -68,5 +68,21 @@ inline std::vector<Test> schedule_tests() {
             builder.add(Operation::x("q0"), placement);
             require_throws<Error>([&] { builder.build(); });
         }},
+        {"a program is converted to a schedule that runs as often as said", [] {
+            const std::string program = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit q;\n"
+                                        "for int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }";
+            CompileOptions options;
+            options.repetitions = 7;
+            const Schedule converted = convert_to_schedule(program, options);
+            options.loop_strategy = LoopStrategy::unrolled;
+            const Schedule unrolled = convert_to_schedule(program, options);
+
+            require(converted.to_json().find("\"repetitions\":7") != std::string::npos, "it does not run 7 times");
+            require(converted.to_json() != unrolled.to_json(), "the loop is not written out");
+            require(converted.with_repetitions(3).to_json().find("\"repetitions\":3") != std::string::npos,
+                    "the copy does not run 3 times");
+            require_throws<std::invalid_argument>([&] { converted.with_repetitions(-1); });
+            require_throws<Error>([&] { converted.with_repetitions(0); });
+        }},
     };
 }

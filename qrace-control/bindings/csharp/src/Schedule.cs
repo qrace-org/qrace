@@ -37,6 +37,13 @@ public sealed class Schedule : IDisposable
         return new Schedule(RfqApi.ScheduleRead(Arguments.CheckText(text, nameof(text)), RfqFormat.Json));
     }
 
+    /// <summary>A copy that is run <paramref name="repetitions"/> times, at least once.</summary>
+    public Schedule WithRepetitions(int repetitions)
+    {
+        var count = Arguments.CheckCount(repetitions, nameof(repetitions));
+        return new Schedule(RfqApi.ScheduleWithRepetitions(Handle, count));
+    }
+
     /// <summary>Gives the schedule as the text of JSON.</summary>
     public string ToJson()
     {

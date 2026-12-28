@@ -309,4 +309,30 @@ struct ScheduleTests {
                 feedbackTriggerOperator: .and),
         ]
     }
+
+    @Test("A program is converted to a schedule that runs as often as said")
+    func convertsProgram() throws {
+        let program = "OPENQASM 3.0;\ninclude \"stdgates.inc\";\nqubit q;\nfor int i in [0:3] { delay[i * 20ns + 40ns] q; x q; }"
+
+        let converted = try convertToSchedule(program, options: CompileOptions(repetitions: 7))
+        let unrolled = try convertToSchedule(
+            program, options: CompileOptions(repetitions: 7, loopStrategy: .unrolled))
+
+        #expect(try converted.toJSON().contains("\"repetitions\":7"))
+        #expect(try converted.toJSON() != unrolled.toJSON())
+        #expect(try converted.withRepetitions(3).toJSON().contains("\"repetitions\":3"))
+    }
+
+    @Test("A program is inspected without converting it")
+    func inspectsProgram() throws {
+        let summary = try inspectProgram(
+            "qubit[100] q;\ninclude \"mine.inc\";\ndefcal measure $3 -> bit { }",
+            includes: ["mine.inc": "creg e[4]; x $9;"])
+
+        #expect(summary.qubitRegisters.map(\.size) == [100])
+        #expect(summary.bitRegisters.map(\.name) == ["e"])
+        #expect(summary.highestHardwareQubit == 9)
+        #expect(summary.calibrations.map(\.qubits) == [["$3"]])
+        #expect(try inspectProgram("qubit q;").highestHardwareQubit == nil)
+    }
 }

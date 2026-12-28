@@ -30,6 +30,13 @@ namespace rfqontrol {
 
 using ReferencePoint = generated::ReferencePoint;
 
+class Schedule;
+
+/// Converts an OpenQASM 3 program to a schedule of gates, run as many times as the options say, which
+/// `compile_to_device` takes. A `durationof` or a `stretch` of gates needs the `device`.
+Schedule convert_to_schedule(
+    const std::string& program, const CompileOptions& options = {}, const DeviceConfig* device = nullptr);
+
 /// A schedule of gates and pulse-level operations: what a `ScheduleBuilder` builds, or what is read from its
 /// JSON.
 class Schedule {
@@ -44,6 +51,12 @@ public:
         return Schedule(generated::schedule_read(text, generated::Format::json));
     }
 
+    /// A copy that is run `repetitions` times, at least once.
+    Schedule with_repetitions(int repetitions) const {
+        const std::uint32_t count = detail::check_count(repetitions, "repetitions");
+        return Schedule(generated::schedule_with_repetitions(*handle_, count));
+    }
+
     /// Gives the schedule as the text of JSON.
     std::string to_json() const {
         return generated::schedule_to_json(*handle_).value();
@@ -56,6 +69,7 @@ public:
 
 private:
     friend class ScheduleBuilder;
+    friend Schedule convert_to_schedule(const std::string&, const CompileOptions&, const DeviceConfig*);
 
     explicit Schedule(generated::Schedule handle)
         : handle_(std::make_shared<const generated::Schedule>(std::move(handle))) {}
@@ -143,6 +157,19 @@ private:
 
     generated::ScheduleBuilder handle_;
 };
+
+inline Schedule convert_to_schedule(
+    const std::string& program,
+    const CompileOptions& options,
+    const DeviceConfig* device
+) {
+    const generated::ConversionOptions handle = detail::write_options(options);
+    if (device != nullptr) {
+        generated::conversion_options_set_device(handle, device->handle());
+    }
+    const Schedule converted(generated::convert_to_schedule(program, handle));
+    return converted.with_repetitions(options.repetitions);
+}
 
 /// A schedule compiled for a device: its pulses and acquisitions, each at its time.
 class TimedSchedule {

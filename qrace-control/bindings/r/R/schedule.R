@@ -21,6 +21,29 @@ parse_schedule <- function(text, format = "json") {
   new_object("schedule", rfq_schedule_read(text, format))
 }
 
+schedule_with_repetitions <- function(schedule, repetitions) {
+  handle <- check_object(schedule, "schedule")$handle
+  new_object("schedule", rfq_schedule_with_repetitions(handle, repetitions))
+}
+
+convert_to_schedule <- function(
+  program,
+  repetitions = 1,
+  inputs = list(),
+  includes = list(),
+  time_step = NULL,
+  max_operations = NULL,
+  loop_strategy = NULL,
+  device = NULL
+) {
+  options <- make_options(inputs, includes, time_step, max_operations, loop_strategy)
+  if (!is.null(device)) {
+    rfq_conversion_options_set_device(options, check_object(device, "device_config")$handle)
+  }
+  converted <- new_object("schedule", rfq_convert_to_schedule(program, options))
+  schedule_with_repetitions(converted, repetitions)
+}
+
 read_timed_schedule <- function(file) {
   document <- read_document(file)
   parse_timed_schedule(document$text, document$format)

@@ -45,6 +45,9 @@ type Options struct {
 	// counted once. A program that needs more is rfqontrol.Unsupported. At 0 there is no
 	// limit.
 	MaxOperations uint64
+	// Repetitions is how many times the schedule a program is converted to is run. At 0 it
+	// is once.
+	Repetitions uint32
 }
 
 type inputKind int
@@ -275,5 +278,8 @@ func ConvertToScheduleWith(program string, options Options) (schedule.Schedule, 
 	if err != nil {
 		return schedule.Schedule{}, err
 	}
-	return schedule.FromDocument(converted), nil
+	if options.Repetitions == 0 {
+		return schedule.FromDocument(converted), nil
+	}
+	return schedule.FromDocument(converted).WithRepetitions(options.Repetitions)
 }

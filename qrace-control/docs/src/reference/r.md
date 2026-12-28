@@ -46,6 +46,8 @@ It runs on Linux with glibc 2.35 or later (x86_64 or arm64). `?compile_program`,
 | R | Gives |
 | --- | --- |
 | `compile_program(program, device, hardware, ...)` | A list: `clusters`, the instructions of each cluster by name, and `generic`, what to set the local oscillators outside the clusters to, by name, as `lo0.frequency`. |
+| `convert_to_schedule(program, repetitions, ..., device)` | The schedule of gates a program is. The `device` is for a `durationof` or a `stretch` of gates; the other arguments are those of `compile_program`. |
+| `schedule_with_repetitions(schedule, repetitions)` | A copy of a schedule that is run `repetitions` times. |
 | `read_device_config(file)`, `read_hardware_config(file)` | The [device](./device-configuration.md) and the hardware configuration, read by the end of the file's name: `.json`, `.yaml` or `.yml`. `parse_device_config(text, format)` and `parse_hardware_config(text, format)` take the text, in `"json"` if not told. |
 | `to_json(x)` | The text of JSON of a configuration, a chip, a wiring or instructions. `parse_cluster_instructions(json)` reads the last back, as in another process. |
 
@@ -58,6 +60,7 @@ The other arguments of `compile_program` may each be left out:
 | `includes` | A list of the text of each [file it includes](./openqasm.md#included-files), by name. |
 | `time_step` | How long [`1dt`](./openqasm.md#the-unit-dt) is, in seconds. |
 | `max_operations` | The most operations the program may come to, those inside loops counted once. |
+| `loop_strategy` | `"unrolled"` writes every `for` out, pass after pass; left out, one the instrument can loop over is a loop. |
 
 `value[0, 1]` of an array in the program is `value[1, 2]` of the one in R, which counts from 1.
 
@@ -85,6 +88,8 @@ print(names(compiled$clusters))
 | `compute_outputs(program, results, repetitions, ...)` | A list by name of each [`output`](./openqasm.md#outputs) of the program: its `kind`, `width`, `shape` and `values`, shot after shot. `inputs`, `includes`, `time_step` and `device` are those it was compiled with. |
 | `join_bits(results, register)` | The number that the bits of a register make, for each shot. |
 | `acquisition_result(protocol, bin_mode, repetitions, kind, values)` | A result, as for a test of your own code. |
+
+The Python wrapper's `inspect_program` is not here: the package has no reader of the JSON the C ABI gives it as.
 
 ## Schedules
 
