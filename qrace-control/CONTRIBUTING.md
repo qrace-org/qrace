@@ -103,6 +103,10 @@ rewrite them all with
 function it cannot classify, name its parameters by the conventions, or state what they are in the crate's
 `bindings.toml`.
 
+The tests of every wrapper build two schedules of every operation and compare them with `bindings/fixtures`. After
+changing an operation, write those again in `bindings/python` with
+`RFQONTROL_UPDATE_FIXTURES=1 uv run pytest tests/test_golden_schedules.py`.
+
 The tests that compare a stage with its Python reference need Python; nothing else does. To run the cluster
 tests against the dummy cluster of `qblox-instruments`:
 
