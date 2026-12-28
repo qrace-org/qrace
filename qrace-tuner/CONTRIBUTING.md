@@ -76,7 +76,10 @@ bindings/javascript/scripts/test.sh
 bindings/r/scripts/test.sh
 bindings/ruby/scripts/test.sh
 bindings/swift/scripts/test.sh
+bindings/go/scripts/test-backend.sh
 ```
+
+Each also checks its language's [minimal backend](./examples/minimal-backend/README.md), with Python 3.
 
 GitLab CI runs them all, each in the small image its language publishes.
 
@@ -134,9 +137,9 @@ loads its fitting models from their file. A node whose analysis is ported adds i
 The folders show the architecture, so that the path from a caller to a node can be read off the tree.
 
 1. **Three parts.** `crates/interface` is how a caller reaches the library from another language: the C ABI,
-   with the wrappers in `bindings/`. `crates/tuner` is what the library is for: the Rust API, the session, the
-   device state and its file, and the nodes. `crates/libs` holds what the tuner builds on and that knows
-   nothing of it: the fitting layer.
+   with the wrappers in `bindings/`, and whole programs that use them in `examples/`. `crates/tuner` is what
+   the library is for: the Rust API, the session, the device state and its file, and the nodes. `crates/libs`
+   holds what the tuner builds on and that knows nothing of it: the fitting layer.
 2. **Follow the caller.** What only a caller from another language needs is interface. What knows of a node,
    a device or a session is the tuner. What would serve any caller, knowing neither, is a lib.
 3. **Inward only.** The interface calls the tuner; the tuner calls the libs; a lib calls nothing of ours.

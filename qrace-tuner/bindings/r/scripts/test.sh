@@ -68,6 +68,9 @@ Rscript "$r_dir/examples/tune_qubit.R" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
+echo "The minimal backend:"
+python3 "$repository_dir/examples/minimal-backend/check.py" Rscript "$repository_dir/examples/minimal-backend/r/backend.R"
+
 echo "The examples of the docs:"
 for page in "$r_dir/README.md" "$repository_dir/docs/src/reference/r.md"; do
     awk -v folder="$work_dir" '

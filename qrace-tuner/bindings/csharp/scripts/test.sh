@@ -51,11 +51,16 @@ dotnet new console --framework net8.0 --no-restore --output "$work_dir/program"
 dotnet add "$work_dir/program" package Placeholder.RfqontrolTuner --version 2026.12.0
 dotnet add "$work_dir/program" package Placeholder.Rfqontrol --version 2026.12.0
 
-# Builds a program with the installed packages, and runs it in the folder of the test chip.
-run_program() {
+# Builds a program with the installed packages.
+build_program() {
     cp "$1" "$work_dir/program/Program.cs"
     dotnet build "$work_dir/program" --output "$work_dir/built" -warnaserror > "$work_dir/build.txt" ||
         { cat "$work_dir/build.txt" >&2; return 1; }
+}
+
+# Builds a program, and runs it in the folder of the test chip.
+run_program() {
+    build_program "$1"
     (cd "$chip_dir" && dotnet "$work_dir/built/program.dll")
 }
 
@@ -63,6 +68,10 @@ echo "The example:"
 run_program "$csharp_dir/examples/TuneQubit.cs" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
+
+echo "The minimal backend:"
+build_program "$repository_dir/examples/minimal-backend/csharp/Backend.cs"
+python3 "$repository_dir/examples/minimal-backend/check.py" dotnet "$work_dir/built/program.dll"
 
 echo "The examples of the docs:"
 for page in "$csharp_dir/README.md" "$repository_dir/docs/src/reference/csharp.md"; do

@@ -59,6 +59,10 @@ node "$work_dir/examples/tune-qubit.mjs" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
+echo "The minimal backend:"
+cp "$repository_dir/examples/minimal-backend/javascript/backend.mjs" "$work_dir"
+python3 "$repository_dir/examples/minimal-backend/check.py" node "$work_dir/backend.mjs"
+
 echo "The examples of the docs:"
 for page in "$javascript_dir/README.md" "$repository_dir/docs/src/reference/javascript.md"; do
     rm -f "$work_dir"/example*.mjs

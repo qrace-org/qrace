@@ -57,6 +57,10 @@ run_program "$java_dir/examples/TuneQubit.java" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
+echo "The minimal backend:"
+python3 "$repository_dir/examples/minimal-backend/check.py" \
+    java --enable-native-access=ALL-UNNAMED --class-path "$class_path" "$repository_dir/examples/minimal-backend/java/Backend.java"
+
 echo "The examples of the docs:"
 for page in "$java_dir/README.md" "$repository_dir/docs/src/reference/java.md"; do
     rm -f "$work_dir"/Example*.java

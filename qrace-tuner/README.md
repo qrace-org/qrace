@@ -29,6 +29,9 @@ There is a package too for [C++](./docs/src/reference/cpp.md), [C#](./docs/src/r
 [JavaScript and TypeScript](./docs/src/reference/javascript.md), [R](./docs/src/reference/r.md),
 [Ruby](./docs/src/reference/ruby.md) and [Swift](./docs/src/reference/swift.md).
 
+[`examples/minimal-backend`](./examples/minimal-backend/README.md) is a small quantum backend in
+each of the ten languages: it calibrates a chip and runs OpenQASM 3 programs sent to it.
+
 ## Documentation
 
 - [Design](./docs/src/design.md): what the library does and how its parts fit.

@@ -25,7 +25,8 @@ dart_dir=$(cd "$(dirname "$0")/.." && pwd)
 repository_dir=$(cd "$dart_dir/../.." && pwd)
 cd "$dart_dir"
 dart pub get --offline
-dart format --output none --set-exit-if-changed lib/*.dart lib/src/*.dart example test
+dart format --output none --set-exit-if-changed lib/*.dart lib/src/*.dart example test \
+    "$repository_dir/examples/minimal-backend/dart"
 
 archive=${1:-$(scripts/build-package.sh)}
 rfqontrol_dir=${RFQONTROL_SOURCE:-$(../scripts/copy-rfqontrol.sh)}
@@ -49,7 +50,7 @@ dependencies:
 END
 cp "$dart_dir/analysis_options.yaml" .
 cp -R "$dart_dir/test" .
-cp "$dart_dir/example/tune_qubit.dart" bin
+cp "$dart_dir/example/tune_qubit.dart" "$repository_dir/examples/minimal-backend/dart/backend.dart" bin
 
 # Copies the examples of a page of the docs to bin/<name><number>.dart.
 copy_examples() {
@@ -88,6 +89,9 @@ cp "$work_dir"/rfqontrol*/lib/src/native/"$system"/* "$program_dir/compiled"
 "$program_dir/compiled/tune_qubit" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
+
+echo "The minimal backend:"
+python3 "$repository_dir/examples/minimal-backend/check.py" dart run "$program_dir/bin/backend.dart"
 
 echo "The examples of the docs:"
 for example in "$program_dir"/bin/readme*.dart "$program_dir"/bin/reference*.dart; do

@@ -47,6 +47,9 @@ ruby -w "$ruby_dir/examples/tune_qubit.rb" > "$work_dir/output.txt"
 grep -q '^rabi_oscillations: amp180 = ' "$work_dir/output.txt"
 echo "ok"
 
+echo "The minimal backend:"
+python3 "$repository_dir/examples/minimal-backend/check.py" ruby -w "$repository_dir/examples/minimal-backend/ruby/backend.rb"
+
 echo "The examples of the docs:"
 for page in "$ruby_dir/README.md" "$repository_dir/docs/src/reference/ruby.md"; do
     rm -f "$work_dir"/example*.rb

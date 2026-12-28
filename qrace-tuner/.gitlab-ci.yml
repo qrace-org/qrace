@@ -47,7 +47,7 @@ tests:
   needs: []
   before_script:
     - apt-get update
-    - apt-get install -y --no-install-recommends build-essential ca-certificates curl git pkg-config
+    - apt-get install -y --no-install-recommends build-essential ca-certificates curl git pkg-config python3
     - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y -q --profile minimal
     - export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
     - !reference [.rfqontrol-over-https, before_script]
@@ -99,6 +99,7 @@ go wrapper:
     - test -z "$(gofmt -l .)"
     - go vet ./...
     - go test -race ./...
+    - scripts/test-backend.sh
 
 # The jobs below make a release, on a tag v<version>.
 .release-tags:
