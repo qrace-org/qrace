@@ -25,7 +25,7 @@ twin.stop();
 ```
 
 The files are in [`crates/twin/twin/examples/data`](../../crates/twin/twin/examples/data). It needs Node 22 or
-later, on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64).
+later, or Bun or Deno, on Linux with glibc 2.35 or later (x86_64 or arm64) or on macOS (arm64).
 [The reference](../../docs/src/reference/javascript.md) has the rest.
 
 | Folder | What it is |
@@ -41,4 +41,12 @@ npm ci
 npm run build
 npm test
 npm run test:package
+```
+
+The same tests run on Bun and on Deno, which load the addons as Node does, once the package is built. The
+toolchain image has neither: their own images do, with the repository at `/work`:
+
+```sh
+docker run --rm -v "$PWD/../..:/work:ro" -w /work/bindings/javascript oven/bun bun run test:bun
+docker run --rm -v "$PWD/../..:/work:ro" -w /work/bindings/javascript denoland/deno task test:deno
 ```

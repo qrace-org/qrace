@@ -4,6 +4,7 @@
   "private": true,
   "description": "OpenQASM 3 programs compiled for Qblox clusters, and run on them. The name is a placeholder.",
   "license": "Apache-2.0",
+  "type": "commonjs",
   "engines": {
     "node": ">=22"
   },
@@ -37,7 +38,9 @@
     "build:package": "tsc --project tsconfig.build.json",
     "test": "npm run build:package && tsc && node --expose-gc --test \"tests/*.test.mts\"",
     "prepack": "cp ../../LICENSE ../../NOTICE .",
-    "test:package": "scripts/test-package.sh"
+    "test:package": "scripts/test-package.sh",
+    "test:bun": "bun test ./tests/",
+    "test:deno": "deno test --allow-all --no-check --v8-flags=--expose-gc tests/"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- JavaScript: the package runs on Bun and on Deno as on Node, and `npm run test:bun` and `test:deno` run its tests
+  there. Deno read the package as a module and found none of its names, since it did not say that it is CommonJS.
 - C++: CMake finds the package, with `find_package(rfqontrol)` and the targets `rfqontrol::rfqontrol` and
   `rfqontrol::twin`. Only pkg-config found it.
 - `memory` in the `bindings.toml` of a C ABI names, by handle, the function that says how many bytes one holds, and the

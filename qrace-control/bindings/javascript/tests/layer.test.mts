@@ -24,6 +24,7 @@ import { RfqontrolError } from '@placeholder/rfqontrol';
 
 import type * as rfqTypes from '../generated/rfqontrol/index.js';
 import type * as twinTypes from '../generated/rfqontrol_twin/index.js';
+import { getCollector } from './utils/collector.mts';
 
 const NATIVE = `../native/${process.platform}-${process.arch}`;
 const require = createRequire(import.meta.url);
@@ -219,8 +220,7 @@ test('a worker that closes a handle and ends leaves the rest freeing off the eve
 });
 
 test('a handle nobody holds is let go of, for the collector to free', async () => {
-  const collect = (globalThis as { gc?: () => void }).gc;
-  assert.ok(collect, 'run with --expose-gc');
+  const collect = getCollector();
   const handles: WeakRef<rfqTypes.RfqConversionOptions>[] = [];
   for (let round = 0; round < 1000; round++) {
     handles.push(new WeakRef(rfq.conversionOptionsNew()));

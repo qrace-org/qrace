@@ -54,7 +54,6 @@ libraries. A low layer is the C ABI in the language, not what a user of the lang
 - Package each: NuGet, Maven and npm, with the library or the addon built for each system, so that a user
   installs a package and builds nothing. The npm package holds the addons of the system it is built on.
 - Run the tests of the wrappers on macOS and on Linux on arm64 in CI too: its jobs are for Linux on x86_64.
-- Run the JavaScript layer on Bun and on Deno, which load Node-API addons. Neither is in the image.
 - Declare a parameter that takes an enum's value or 0 for a default as that enum in the C ABI, where it is a
   `uint32_t` today, as the strategy of `rfq_operation_loop` is: the layers then take the enum and not a number.
   The enum needs a value for 0, or the parameter a pointer that may be null, which is another header for C.

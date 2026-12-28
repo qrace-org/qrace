@@ -383,7 +383,7 @@ tools/toolchains/image.sh run sh -c 'cd bindings/java && scripts/build-libraries
 
 ### JavaScript and TypeScript
 
-For Node, and whatever else loads a Node-API addon. JavaScript cannot call C by itself, so the
+For Node, and for Bun and Deno, which load a Node-API addon as Node does. JavaScript cannot call C by itself, so the
 layer is three things:
 
 - **`addon/`**, a crate in Rust that links the library and is built into the addon, with

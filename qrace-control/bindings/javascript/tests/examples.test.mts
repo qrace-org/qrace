@@ -13,7 +13,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -41,6 +41,7 @@ for (const page of PAGES) {
 function newProject(): string {
   const project = mkdtempSync(join(tmpdir(), 'rfqontrol-'));
   cpSync(DATA, project, { recursive: true });
+  writeFileSync(join(project, 'package.json'), '{ "private": true }\n');
   const scope = join(project, 'node_modules', '@placeholder');
   mkdirSync(scope, { recursive: true });
   symlinkSync(fileURLToPath(PACKAGE), join(scope, 'rfqontrol'));
@@ -64,5 +65,6 @@ function readExamples(page: string): { line: number; code: string }[] {
 /** Runs a program as it is written, in the folder of a user, and gives what it prints. */
 function runExample(code: string): string {
   const options = { cwd: folder, encoding: 'utf8' } as const;
-  return execFileSync(process.execPath, ['--input-type=module', '--eval', code], options);
+  writeFileSync(join(folder, 'example.mjs'), code);
+  return execFileSync(process.execPath, ['example.mjs'], options);
 }
